@@ -869,6 +869,37 @@ export async function restoreFinder({io = defaultIo()} = {}) {
 // and the saved record stays until a teardown has brought the window's chrome back. -> {scene, down: boolean, ...}; a
 // scene still up (a process that would not exit, Finder's window still open or a preference not restored) stays in the
 // state so a later down can finish it.
+// One scene's answer to `down` (downScene) as the put-back keeps it (#612): whether it is
+// down and was up, how many of its processes were stopped and remained, the page server's likewise, and the fixed
+// sentence of a skip ("gone or no longer the run's launch": the app had already gone before the put-back quit it); a
+// Finder window left open or its residue by count. Never a pid, a window's text or a reason that may quote one.
+const countOf = list => (Array.isArray(list) ? list.length : null);
+const stoppedOf = s => ({stopped: countOf(s.stopped), remaining: countOf(s.remaining), ...(typeof s.skipped === 'string' ? {skipped: s.skipped} : {})});
+export const sceneDownOf = a => ({scene: a?.scene ?? null, down: a?.down === true, ...(typeof a?.wasUp === 'boolean' ? {wasUp: a.wasUp} : {}),
+  ...(a?.stopped && typeof a.stopped === 'object' ? stoppedOf(a.stopped) : {}), ...(a?.page && typeof a.page === 'object' ? {page: stoppedOf(a.page)} : {}),
+  ...(a?.windowOpen === true ? {windowOpen: true} : {}), ...(Array.isArray(a?.residue) ? {residue: a.residue.length} : {})});
+
+// `down all`'s journal of each scene's answer (sceneDownOf), one line as each completes; and its reading: the lines
+// that parse, or null when there is no journal.
+export const SCENES_DOWN_FILE = 'scenes-down.jsonl';
+// Every scene down, the last up first, each answer journaled as it completes (SCENES_DOWN_FILE), so a later scene's
+// throw or a cut-off step loses none of the earlier ones. -> the aggregate {down, scenes}.
+export async function downAll(run, {down = downScene} = {}) {
+  const journal = join(run, SCENES_DOWN_FILE);
+  fs.writeFileSync(journal, '', {mode: 0o600});
+  const results = [];
+  for (const id of [...SCENE_IDS].reverse()) {
+    const result = await down(id, {run});
+    fs.appendFileSync(journal, `${JSON.stringify(sceneDownOf(result))}\n`);
+    results.push(result);
+  }
+  return {down: results.every(r => r.down), scenes: results};
+}
+export function readScenesDown(run) {
+  let text;
+  try { text = fs.readFileSync(join(run, SCENES_DOWN_FILE), 'utf8'); } catch { return null; }
+  return text.split('\n').filter(Boolean).flatMap(line => { try { const s = JSON.parse(line); return s && typeof s.scene === 'string' ? [s] : []; } catch { return []; } });
+}
 export async function downScene(id, {run, io = defaultIo()}) {
   sceneOf(id);
   const state = readState(run), record = state.scenes[id];
@@ -1014,10 +1045,7 @@ export async function main(argv, {raiseWindow = null, enginePids = null} = {}) {
     case 'finder-baseline': return finderBaseline(target, {preparedAt: flags['prepared-at']});
     case 'down': {
       const run = runDir(flags);
-      if (target !== 'all') return downScene(target, {run});
-      const results = [];
-      for (const id of [...SCENE_IDS].reverse()) results.push(await downScene(id, {run}));
-      return {down: results.every(r => r.down), scenes: results};
+      return target === 'all' ? downAll(run) : downScene(target, {run});
     }
     case 'serve-page': await servePage(runDir(flags), flags.page ?? 'shared'); return undefined;
     default: throw new Error('usage: scenes-mac.mjs describe | preflight | place-chrome | build-electron | front | up <scene> | activate <scene> | teardown-steps <scene> | down <scene|all> (--run <dir>) | restore-finder | finder-baseline take|clear');

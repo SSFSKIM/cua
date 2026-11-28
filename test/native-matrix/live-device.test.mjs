@@ -1721,3 +1721,30 @@ test('putBack: scenes-down keeps each scene\'s answer, so a scene already gone b
     {scene: 'chrome', down: false, stopped: 1, remaining: 1, page: {stopped: 1, remaining: 0}},
     {scene: 'savePanel', down: false, windowOpen: true, residue: 2}]});
 });
+
+// The review's Minor: each scene's answer is journaled as it completes (scenes-mac.mjs downAll), so a later scene's
+// throw, or a step cut off at its bound, loses none of the earlier ones; the aggregate stays the answer.
+test('scenes-down: each scene journaled as it completes; a throw or a cut-off step keeps the ones before it', async () => {
+  const {downAll, readScenesDown} = await import('../../scripts/repl-parity/scenes-mac.mjs');
+  const run = scratch();
+  const order = [];
+  const down = async id => { order.push(id); if (order.length === 3) throw new Error('a scene would not answer'); return {scene: id, down: true, stopped: {stopped: [4100], remaining: []}}; };
+  await assert.rejects(downAll(run, {down}), /would not answer/);
+  assert.deepEqual(readScenesDown(run), order.slice(0, 2).map(scene => ({scene, down: true, stopped: 1, remaining: 0})));
+  const all = await downAll(run, {down: async id => ({scene: id, down: true, wasUp: false})});
+  assert.equal(all.down, true);
+  assert.equal(readScenesDown(run).length, all.scenes.length, 'a new down starts a new journal');
+  // The step: the whole threw, the journal's scenes kept with its error.
+  await downAll(run, {down: async id => ({scene: id, down: true, wasUp: false})}).catch(() => {});
+  fs.writeFileSync(join(run, 'scenes-down.jsonl'), `${JSON.stringify({scene: 'chrome', down: true, stopped: 1, remaining: 0})}\nnot json\n`);
+  fs.writeFileSync(join(run, 'scenes.json'), JSON.stringify({scenes: {textedit: TEXTEDIT}}));
+  const io = putBackIo(run, {scenes: async () => { throw new Error('scenes-mac.mjs down: a scene would not answer'); }});
+  const out = await putBack({run, io});
+  assert.deepEqual(out.steps['scenes-down'], {ok: false, error: 'scenes-mac.mjs down: a scene would not answer', scenes: [{scene: 'chrome', down: true, stopped: 1, remaining: 0}]});
+  // A step cut off at its bound: the journal's scenes beside its error.
+  const cut = await putBack({run, io: putBackIo(run, {startStep: step => (step === 'scenes-down'
+    ? (() => { let gone = false; return {result: new Promise(() => {}), running: () => !gone, kill: () => { gone = true; }}; })()
+    : {result: Promise.resolve({ok: true}), running: () => false, kill: () => {}})}), bounds: SCALED});
+  assert.match(cut.steps['scenes-down'].error, /did not finish within/);
+  assert.deepEqual(cut.steps['scenes-down'].scenes, [{scene: 'chrome', down: true, stopped: 1, remaining: 0}]);
+});

@@ -56,7 +56,7 @@ import {engineBuild, engineVersion} from '../../src/runtime/engine-bundle.mjs';
 import {configuredIdentity, readSignature} from '../../src/runtime/engine-sign.mjs';
 import {CHROME_FOR_TESTING_BUNDLE_ID} from './fixtures/chrome-for-testing.mjs';
 import {FIXTURE_BUNDLE_ID} from './fixtures/electron-fixture.mjs';
-import {FINDER_BUNDLE_ID, RESTORE_ROUNDS, RESTORE_SETTLE_MS, SCENE_BUNDLE_IDS, TEXTEDIT_BUNDLE_ID, activateScene, main as scenesMain, preflight as scenesPreflight, reactivateApp, readState} from '../repl-parity/scenes-mac.mjs';
+import {FINDER_BUNDLE_ID, RESTORE_ROUNDS, RESTORE_SETTLE_MS, SCENE_BUNDLE_IDS, TEXTEDIT_BUNDLE_ID, activateScene, main as scenesMain, preflight as scenesPreflight, reactivateApp, readScenesDown, readState, sceneDownOf} from '../repl-parity/scenes-mac.mjs';
 import {appWindows, frontWindow, frontmostProcess, readFinderPreferences, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {FINDER_KEYS, readSavedPreferences} from '../repl-parity/scenes-mac-finder.mjs';
 import {engineCheck, engineClientFor, main as goldensDeviceMain, ownershipProblems} from './goldens-device.mjs';
@@ -752,15 +752,8 @@ const RECORD_SHAPES = {
     && FINDER_KEYS.every(key => Object.hasOwn(v.keys, key) && (v.keys[key] === null || typeof v.keys[key] === 'boolean')), restore: 'check Finder\'s windows and its sidebar, status bar and path bar by hand'},
 };
 
-// One scene's answer to `down` (../repl-parity/scenes-mac.mjs downScene) as the put-back keeps it (#612): whether it is
-// down and was up, how many of its processes were stopped and remained, the page server's likewise, and the fixed
-// sentence of a skip ("gone or no longer the run's launch": the app had already gone before the put-back quit it); a
-// Finder window left open or its residue by count. Never a pid, a window's text or a reason that may quote one.
-const countOf = list => (Array.isArray(list) ? list.length : null);
-const stoppedOf = s => ({stopped: countOf(s.stopped), remaining: countOf(s.remaining), ...(typeof s.skipped === 'string' ? {skipped: s.skipped} : {})});
-export const sceneDownOf = a => ({scene: a?.scene ?? null, down: a?.down === true, ...(typeof a?.wasUp === 'boolean' ? {wasUp: a.wasUp} : {}),
-  ...(a?.stopped && typeof a.stopped === 'object' ? stoppedOf(a.stopped) : {}), ...(a?.page && typeof a.page === 'object' ? {page: stoppedOf(a.page)} : {}),
-  ...(a?.windowOpen === true ? {windowOpen: true} : {}), ...(Array.isArray(a?.residue) ? {residue: a.residue.length} : {})});
+// One scene's answer to `down` as the put-back keeps it (#612): ../repl-parity/scenes-mac.mjs sceneDownOf.
+export {sceneDownOf};
 
 // The put-back (./live-checks.mjs putBackPlan): each step tried whatever the one before answered, each bounded. The
 // steps, as functions of the run directory's records (each read when its step starts). -> {plan, stepFns,
@@ -783,7 +776,17 @@ function putBackSteps(run, io) {
       return {ok: gone, stopped: gone};
     },
     'finder-teardown': async () => { const out = await io.goldensSteps(['steps', 'finder', '--run', run, '--phase', 'teardown']); return {ok: true, steps: out?.steps?.length ?? 0}; },
-    'scenes-down': async () => { const out = await io.scenes(['down', 'all', '--run', run]); return {ok: out?.down === true, down: out?.down === true, ...(Array.isArray(out?.scenes) ? {scenes: out.scenes.map(sceneDownOf)} : {})}; },
+    // Each scene's answer as it completed (scenes-mac.mjs journals it, SCENES_DOWN_FILE), when the whole did not answer:
+    // a later scene's throw loses none of the earlier ones.
+    'scenes-down': async () => {
+      let out;
+      try { out = await io.scenes(['down', 'all', '--run', run]); } catch (error) {
+        const scenes = readScenesDown(run);
+        return {ok: false, error: String(error.message).slice(0, 300), ...(scenes ? {scenes} : {})};
+      }
+      const scenes = Array.isArray(out?.scenes) ? out.scenes.map(sceneDownOf) : readScenesDown(run);
+      return {ok: out?.down === true, down: out?.down === true, ...(scenes ? {scenes} : {})};
+    },
     'input-source': async () => { const out = await restoreInputSource({io}); return {ok: out.sourceRestored === true && out.perContextRestored === true, ...out}; },
     'engine-stop': async () => ({ok: true, ...await io.stop()}),
     'apps-check': async () => {
@@ -866,6 +869,8 @@ export async function putBack({run, io, bounds = RECOVERY_BOUNDS}) {
     }
     const stopped = await stopStep(handle, bounds);
     steps[step] = {ok: false, error: `${step} did not finish within ${bounds.stepMs / 1000} s; ${stopped ? 'its process group was stopped' : 'its process group could not be stopped'}`};
+    // The scenes that went down before the step was cut off, as they completed.
+    if (step === 'scenes-down') { const scenes = readScenesDown(run); if (scenes) steps[step].scenes = scenes; }
     if (!stopped) manual = `the put-back's ${step} step could not be stopped and may still act: check the Mac by hand (scenes, input source, front app), then run cleanup again`;
     else if (!await probesSettled()) manual = probeLine;
   }

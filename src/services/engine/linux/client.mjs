@@ -16,7 +16,8 @@
 // accessibility on for a picture, and which 0.4.6 refuses as an unknown field, #228), or one whose version line it
 // cannot read;
 // nothing is spawned then. It spawns `<engine> server --desktop <mode>` and sends `capabilities` as the new process's
-// first request, keeping that process's answer. A request may carry a check of the report, made against the process the request is then written to. Requests
+// first request, keeping that process's answer once its own `version` passes the same minimum (else the process is
+// ended and every request waiting on the start is refused with the same sentence). A request may carry a check of the report, made against the process the request is then written to. Requests
 // made while it starts wait for it, in call order.
 //
 // The wire is the vendor's (R/A §1.6): one `{id, command, input}` line per request on stdin, ids increasing from 1 for
@@ -74,6 +75,17 @@ function checkVersion(path, timeoutMs, env) {
       resolve();
     });
   });
+}
+
+// The refusal of a started server's own capability report, or null: its `version` must be one this cua reads and at
+// least MIN_ENGINE_VERSION. `--version` and `server` are two executions of one path, so an install from another checkout
+// can replace the file between them (#228's whole-branch review); the report is the running process's own word.
+function reportRefusal(path, report) {
+  const version = report?.version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
+    return `cua-engine at ${path} reported no version this cua recognizes in its capabilities (${version === undefined ? 'undefined' : JSON.stringify(bounded(String(version)))}); ${REMEDY}`;
+  if (isOlder(version, MIN_ENGINE_VERSION)) return `cua-engine ${version} is older than ${MIN_ENGINE_VERSION}, which this cua needs; ${REMEDY}`;
+  return null;
 }
 
 // `path` the engine; `desktop` the device mode it is started in; `env` its environment (this process's when absent);
@@ -168,7 +180,11 @@ export function createEngineClient({path, desktop = 'shared', env, versionTimeou
       const proc = launch();
       child = proc;
       try {
-        reports.set(proc, (await send(proc, 'capabilities', {})).output);
+        const report = (await send(proc, 'capabilities', {})).output;
+        // Checked before the start resolves, so no request queued behind it reaches a server this cua cannot drive.
+        const refusal = reportRefusal(path, report);
+        if (refusal !== null) throw new Error(refusal);
+        reports.set(proc, report);
       } catch (error) {
         retire(proc, error);
         throw error;

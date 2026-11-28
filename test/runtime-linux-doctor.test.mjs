@@ -500,9 +500,10 @@ test('accessibility.bus asks the session bus for AT-SPI, at the derived address 
 });
 
 // #171 M3 (Plan of Work, M3; Surprises, M0.4): Qt 6 puts its tree on the bus only when org.a11y.Status IsEnabled is
-// true at its start, so doctor reads it from the bus's own launcher. #228 (the pre-flight's E4): so does Chromium's
-// bridge, for an app launch_app did not start (it sets ACCESSIBILITY_ENABLED=1) outside a Debian or Ubuntu X session
-// (which exports QT_ACCESSIBILITY=1), so the sentences name it beside Qt 6.
+// true at its start, so doctor reads it from the bus's own launcher. #228 (the pre-flight's A and E4; the whole-branch
+// review): Chromium's bridge reads it too, but only from Chromium 112, and a bridge variable at the app's start
+// overrides it (1 starts the bridge, 0 keeps it off); launch_app sets ACCESSIBILITY_ENABLED=1, so the sentences make
+// Chromium's part conditional and name launch_app as the route that holds whatever the switch says.
 const GET_ENABLED = 'dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.freedesktop.DBus.Properties.Get string:org.a11y.Status string:IsEnabled';
 const LIST_NAMES = 'dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListNames';
 const REPLY = value => `method return time=1 sender=:1.5 -> destination=:1.9 serial=3 reply_serial=2\n   variant       boolean ${value}\n`;
@@ -512,13 +513,16 @@ test('accessibility.enabled reads org.a11y.Status IsEnabled from AT-SPI\'s bus l
   const on = system({answers: {[LIST_NAMES]: {stdout: NAMES(['org.a11y.Bus'])}, [GET_ENABLED]: {stdout: REPLY('true')}}});
   const enabled = (await rowsOf(env, on))['accessibility.enabled'];
   assert.deepEqual([enabled.status, enabled.detail], ['pass', 'org.a11y.Status IsEnabled is true on the session bus at unix:path=/run/user/1000/bus, so Qt applications put their accessibility trees on the bus '
-    + 'and Chromium applications (Electron apps, Chrome) join it as they start']);
+    + 'as they start, and so does a Chromium application (an Electron app, Chrome) on Chromium 112 or later with no bridge variable (ACCESSIBILITY_ENABLED, GNOME_ACCESSIBILITY, '
+    + 'QT_ACCESSIBILITY) set to 0 at its start; launch_app puts a Chromium application it starts on the bus whatever the switch says']);
   assert.equal(on.calls.find(c => c.args.includes('string:IsEnabled')).env.DBUS_SESSION_BUS_ADDRESS, 'unix:path=/run/user/1000/bus');
   const off = (await rowsOf(env, system({answers: {[LIST_NAMES]: {stdout: NAMES(['org.a11y.Bus'])}, [GET_ENABLED]: {stdout: REPLY('false')}}})))['accessibility.enabled'];
   assert.equal(off.status, 'warn');
   assert.equal(off.detail, 'org.a11y.Status IsEnabled is false on the session bus at unix:path=/run/user/1000/bus, so a Qt 6 application started now puts no accessibility tree on the bus, '
-    + 'and neither does a Chromium one (an Electron app, Chrome) not started by launch_app, outside a Debian or Ubuntu X session (cua sees their windows without their elements): turn it on with dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.freedesktop.DBus.Properties.Set '
-    + 'string:org.a11y.Status string:IsEnabled variant:boolean:true, then restart those applications');
+    + 'and neither does a Chromium one (an Electron app, Chrome) unless a bridge variable (ACCESSIBILITY_ENABLED, GNOME_ACCESSIBILITY, QT_ACCESSIBILITY) is 1 at its start, as a Debian or '
+    + 'Ubuntu X session sets QT_ACCESSIBILITY (cua sees their windows without their elements); launch_app puts a Chromium application it starts on the bus whatever the switch says: '
+    + 'turn it on with dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.freedesktop.DBus.Properties.Set '
+    + 'string:org.a11y.Status string:IsEnabled variant:boolean:true, then restart those applications (a Chromium application takes it only on Chromium 112 or later, and a bridge variable at its start overrides it)');
   // AT-SPI only activatable: the read starts it, as any client's first use does.
   const activatable = system({answers: {[LIST_NAMES]: {stdout: NAMES([':1.0'])}, 'dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.ListActivatableNames': {stdout: NAMES(['org.a11y.Bus'])},
     [GET_ENABLED]: {stdout: REPLY('true')}}});

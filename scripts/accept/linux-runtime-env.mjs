@@ -41,8 +41,10 @@ export function runEnvironment({run: given, env, exists = existsSync, realpath =
   const run = realAsFarAsExists(given, exists, realpath);
   const home = join(run, 'user');
   const runtimeDir = join(run, 'xdg-runtime');
-  for (const [dir, what] of [[home, 'HOME'], [runtimeDir, 'XDG_RUNTIME_DIR']]) {
-    if (exists(dir)) throw new Error(`${dir} already exists: the run's ${what} must be fresh, never a reused directory`);
+  // The proof's directory (linux-runtime-env.sh records its display and session bus there): fresh like the homes, so
+  // nothing in it predates this run, and nothing the run did not make is ever cleared (#228's re-review, P1).
+  for (const [dir, what] of [[home, 'HOME'], [runtimeDir, 'XDG_RUNTIME_DIR'], [join(run, 'env'), 'proof directory']]) {
+    if (exists(dir)) throw new Error(`${dir} already exists: the run's ${what} must be fresh, never a reused directory, and the run leaves it as it is`);
   }
   let cuaHome = join(home, '.local', 'share', 'cua');
   if (env.CUA_HOME !== undefined) {
@@ -67,6 +69,8 @@ export function prepareRun({run, env}) {
   for (const dir of [set.XDG_CONFIG_HOME, set.XDG_DATA_HOME, set.XDG_STATE_HOME, set.XDG_CACHE_HOME]) mkdirSync(dir, {recursive: true});
   mkdirSync(join(set.HOME, '.config', 'claude-secrets'), {mode: 0o700});
   mkdirSync(set.XDG_RUNTIME_DIR, {mode: 0o700});
+  // Not recursive: an existing one is refused here as well, never reused.
+  mkdirSync(join(dirname(set.HOME), 'env'), {mode: 0o700});
   return result;
 }
 

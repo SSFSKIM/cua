@@ -45,6 +45,92 @@ impl Transport for Bus {
     }
 }
 
+/// A read past its deadline (`read_by`).
+#[derive(Debug)]
+struct PastDeadline;
+
+impl std::fmt::Display for PastDeadline {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the read passed its deadline")
+    }
+}
+
+impl std::error::Error for PastDeadline {}
+
+/// The bus as a tree-read transport that ends the read at `deadline`: every wait ends by it, and once it has passed no
+/// call is queued and no reply already in is handed out, so the read stops wherever its processing has got to.
+struct ReadBy<'a> {
+    bus: &'a mut Bus,
+    deadline: std::time::Instant,
+}
+
+impl ReadBy<'_> {
+    fn in_time(&self) -> Result<()> {
+        if std::time::Instant::now() >= self.deadline {
+            return Err(PastDeadline.into());
+        }
+        Ok(())
+    }
+}
+
+impl Transport for ReadBy<'_> {
+    fn send(&mut self, obj: &ObjRef, field: Field) -> Result<u32> {
+        self.in_time()?;
+        Transport::send(self.bus, obj, field)
+    }
+
+    fn recv(&mut self) -> Result<(u32, CallResult)> {
+        self.bus.recv_until(self.deadline)?.ok_or_else(|| PastDeadline.into())
+    }
+
+    fn try_recv(&mut self) -> Result<Option<(u32, CallResult)>> {
+        self.in_time()?;
+        self.bus.try_recv()
+    }
+
+    fn in_flight(&self) -> usize {
+        self.bus.in_flight()
+    }
+
+    fn staged_bytes(&self) -> usize {
+        self.bus.staged_bytes()
+    }
+
+    fn call_until(&mut self, obj: &ObjRef, field: Field, deadline: std::time::Instant) -> Result<Option<CallResult>> {
+        // inside the read's deadline, so a call it catches unwritten is dropped, not `Broken` (`Bus::flush`)
+        let read_by = self.deadline;
+        self.bus.by(read_by, |bus| {
+            Transport::call_until(bus, obj, field, deadline.min(read_by))
+        })
+    }
+}
+
+/// The tree under `root` (`tree::read`), read no later than `deadline`: None when the deadline cut it, its calls then
+/// abandoned (`Bus::abandon`) and the connection kept, and None for a tree built only after the deadline. Nothing else
+/// may be outstanding on `bus`, as between the engine's requests.
+pub fn read_by(
+    bus: &mut Bus,
+    root: &ObjRef,
+    window: tree::Window,
+    deadline: std::time::Instant,
+) -> Result<Option<(Option<tree::AxNode>, tree::ReadStats)>> {
+    debug_assert_eq!(
+        bus.in_flight(),
+        0,
+        "a read by a deadline abandons every outstanding call"
+    );
+    let read = tree::read(&mut ReadBy { bus, deadline }, root, window);
+    match read {
+        Ok(_) if std::time::Instant::now() >= deadline => Ok(None),
+        Ok(read) => Ok(Some(read)),
+        Err(error) if error.downcast_ref::<PastDeadline>().is_some() => {
+            bus.abandon();
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 /// The accessibility bus address: the root window's `AT_SPI_BUS` property, else `org.a11y.Bus.GetAddress` on the
 /// session bus (`$DBUS_SESSION_BUS_ADDRESS`, else `unix:path=$XDG_RUNTIME_DIR/bus`), behaviour §19.
 pub fn bus_address(x: &X11) -> Result<String> {
@@ -110,6 +196,17 @@ fn refs_of(result: &CallResult) -> std::result::Result<Vec<ObjRef>, String> {
             _ => None,
         })
         .collect())
+}
+
+/// Whether a `GetChildren` reply lists every child as an object reference: `refs_of` leaves out an entry of another
+/// shape, so a listing that had one is not the whole of what was there (#228 T3's review).
+fn listed_whole(result: &CallResult) -> bool {
+    match result.as_ref().ok().and_then(|values| values.first()) {
+        Some(Value::Array(items)) => items.iter().all(
+            |item| matches!(item, Value::Struct(parts) if matches!(parts.as_slice(), [Value::Str(_), Value::Path(_)])),
+        ),
+        _ => false,
+    }
 }
 
 fn children_call(obj: &ObjRef) -> MethodCall<'_> {
@@ -192,6 +289,37 @@ pub fn toolkit_of(bus: &mut Bus, pid: u32) -> Result<Option<crate::families::Too
     }))
 }
 
+/// An application root's `Application.ToolkitName`: one `Properties.Get` (`ask.rs`). None when the application
+/// answers with something other than a string; an error when the call failed in any way (an error reply, the bus's
+/// I/O timeout, a broken connection), which says nothing of the toolkit, so nothing is kept of it.
+pub fn toolkit_name(bus: &mut Bus, app: &ObjRef) -> Result<Option<String>> {
+    const NAME: [Arg<'static>; 2] = [Arg::Str("org.a11y.atspi.Application"), Arg::Str("ToolkitName")];
+    let result = bus.call(&MethodCall {
+        dest: &app.bus,
+        path: &app.path,
+        iface: PROPERTIES,
+        member: "Get",
+        args: &NAME,
+    })?;
+    result
+        .as_ref()
+        .map_err(|error| anyhow!("its ToolkitName could not be read: {error}"))?;
+    Ok(first_str(&result))
+}
+
+/// One `Accessible.GetAttributes` to an application root, the request that sets a Chromium application's
+/// accessibility mode (`ask.rs`; the #228 pre-flight's §A). Its reply, the root's attributes, says nothing the engine
+/// uses; what matters is whether it was written, answered, refused or left unanswered (`Bus::call_answered`).
+pub fn ask_attributes(bus: &mut Bus, app: &ObjRef) -> Result<crate::dbus::Answer> {
+    bus.call_answered(&MethodCall {
+        dest: &app.bus,
+        path: &app.path,
+        iface: ACCESSIBLE,
+        member: "GetAttributes",
+        args: &[],
+    })
+}
+
 /// The accessible name of a process's application (the first the registry lists for the PID: its root's `Name`), read
 /// by `deadline` (`browser.rs`, the design session's ruling 899): `Ok(None)` when the process has none on the bus or
 /// its name is not a string, `Err` when a call fails or the deadline passes first (its late replies are discarded).
@@ -252,16 +380,32 @@ pub enum Association {
 
 /// Leave to answer a state read with the vendor's one-node X11 tree (`X11::fallback_tree` takes one). Only the
 /// vendor's own failures make one: none of cua's own association routes ever does, whatever follows, so a window whose
-/// association met duplicates can never end in a tree that looks like an empty window (F5; Acceptance 7).
+/// association met duplicates can never end in a tree that looks like an empty window (F5; Acceptance 7). It also says
+/// whether the window's process has no application on the bus at all ([`Fallback::no_provider`]), which the answer
+/// may tell (`unavailable.rs`, #228).
 #[derive(Debug)]
-pub struct Fallback(());
+pub struct Fallback(Why);
+
+/// Which of the vendor's failures gave the leave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Why {
+    /// No application on the bus is the window's process's, and the bus named every application's process.
+    NoProvider,
+    Other,
+}
 
 impl Fallback {
     /// For an error the vendor's own steps raised (no bus, a broken connection, a failed call before any route of cua's
     /// own): the vendor answers it with the X11 tree. cua's own routes never return an error to be taken for one of
     /// these: they answer [`Association::Identity`] instead, and a read on their frame refuses (`engine.rs`).
     pub fn after_vendor_error() -> Fallback {
-        Fallback(())
+        Fallback(Why::Other)
+    }
+
+    /// Whether association found no application on the bus for the window's process: the registry listed its
+    /// applications, the bus named every one's process, and none was the window's ([`of_process`]).
+    pub fn no_provider(&self) -> bool {
+        self.0 == Why::NoProvider
     }
 }
 
@@ -306,6 +450,8 @@ fn own_route(route: impl FnOnce() -> Result<Association>) -> Association {
 #[derive(Debug, Clone)]
 pub struct Associated {
     pub frame: ObjRef,
+    /// The frame's application root, as the registry lists it.
+    pub app: ObjRef,
     pub told: Told,
     window: u32,
 }
@@ -318,7 +464,7 @@ impl Associated {
 
     /// Leave for the X11 fallback when the frame's tree cannot be read: only on the vendor's own match.
     pub fn fallback(&self) -> Option<Fallback> {
-        (!self.own_route()).then_some(Fallback(()))
+        (!self.own_route()).then_some(Fallback(Why::Other))
     }
 
     /// Whether the window's association still names this frame, on what the server and the bus say now. Run just
@@ -339,6 +485,22 @@ impl Associated {
         };
         match associate(bus, x, &info)? {
             Association::Frame(again) => Ok(again.frame == self.frame),
+            Association::Identity(Unassociated::Failed(error)) => Err(error),
+            _ => Ok(false),
+        }
+    }
+
+    /// The confirmation right before #228's request (`ask.rs`; task 185's fix wave 2): the whole association runs again
+    /// on every route, the vendor's own title match included, and holds only when it again names this frame, of this
+    /// application root, unambiguously. The request turns on accessibility for the whole process and cannot be taken
+    /// back, so a window that was unique at the read and has since gained a same-title sibling is not asked. The reads
+    /// and the input keep [`Associated::confirm`].
+    pub fn confirm_for_ask(&self, bus: &mut Bus, x: &mut X11) -> Result<bool> {
+        let Ok(info) = x.get_window(self.window) else {
+            return Ok(false);
+        };
+        match associate(bus, x, &info)? {
+            Association::Frame(again) => Ok(again.frame == self.frame && again.app == self.app),
             Association::Identity(Unassociated::Failed(error)) => Err(error),
             _ => Ok(false),
         }
@@ -569,12 +731,14 @@ fn by_caption(
     Ok(identity::caption_holds(&placement(x, info), screen, at).then(|| ((*only).clone(), at.expect("held"))))
 }
 
-/// The window being associated, as association first described it: what re-verification compares with.
+/// The window being associated, as association first described it: what re-verification compares with. With its
+/// process's applications on the bus, which a frame's index names (`Named`).
 struct Subject<'a> {
     info: &'a WindowInfo,
     pid: u32,
     title: Option<String>,
     wm_name: Option<String>,
+    apps: &'a [&'a ObjRef],
 }
 
 /// Associates X11 window `window` (already described as `info`) with its AT-SPI frame, step by step as the vendor
@@ -584,22 +748,18 @@ struct Subject<'a> {
 /// leave for the fallback.
 pub fn associate(bus: &mut Bus, x: &mut X11, info: &WindowInfo) -> Result<Association> {
     let id = info.id;
-    let refused = |sentence: String| Ok(Association::Refused(sentence, Fallback(())));
+    let refused = |sentence: String| Ok(Association::Refused(sentence, Fallback(Why::Other)));
     let Some(pid) = x.pid(id) else {
         return refused(format!("X11 window {id} has no usable _NET_WM_PID"));
     };
-    let subject = Subject {
-        info,
-        pid,
-        title: info.title.clone(),
-        wm_name: x.wm_name(id),
-    };
+    let wm_name = x.wm_name(id);
 
     let registry = ObjRef {
         bus: REGISTRY.into(),
         path: ROOT_PATH.into(),
     };
-    let apps = match refs_of(&bus.call(&children_call(&registry))?) {
+    let listing = bus.call(&children_call(&registry))?;
+    let apps = match refs_of(&listing) {
         Ok(apps) => apps,
         Err(error) => return refused(error),
     };
@@ -615,17 +775,22 @@ pub fn associate(bus: &mut Bus, x: &mut X11, info: &WindowInfo) -> Result<Associ
         })
         .collect();
     let pids = call_all(bus, &pid_calls)?;
-    let matching: Vec<&ObjRef> = apps
-        .iter()
-        .zip(&pids)
-        .filter(|(_, r)| matches!(r.as_ref().ok().and_then(|v| v.first()), Some(Value::U32(p)) if *p == pid))
-        .map(|(a, _)| a)
-        .collect();
-    if matching.is_empty() {
-        return refused(format!(
-            "AT-SPI provider with process ID {pid} is unavailable for X11 window {id}"
-        ));
-    }
+    let matching = match of_process(pid, &apps, listed_whole(&listing), &pids) {
+        Ok(matching) => matching,
+        Err(leave) => {
+            return Ok(Association::Refused(
+                format!("AT-SPI provider with process ID {pid} is unavailable for X11 window {id}"),
+                leave,
+            ));
+        }
+    };
+    let subject = Subject {
+        info,
+        pid,
+        title: info.title.clone(),
+        wm_name,
+        apps: &matching,
+    };
     let mut frames: Vec<Named> = Vec::new();
     for (index, app) in matching.iter().enumerate() {
         let children = match refs_of(&bus.call(&children_call(app))?) {
@@ -653,10 +818,38 @@ pub fn associate(bus: &mut Bus, x: &mut X11, info: &WindowInfo) -> Result<Associ
     if candidates.is_empty() {
         return Ok(own_route(|| match by_caption(bus, x, info, &matching, &frames)? {
             Some((frame, at)) => verify(bus, x, &subject, frame, Told::Caption, None, Some(at)),
-            None => Ok(Association::NoMatch(Fallback(()))),
+            None => Ok(Association::NoMatch(Fallback(Why::Other))),
         }));
     }
     pick(bus, x, &subject, &matching, &candidates)
+}
+
+/// The registry's applications (`apps`) that are process `pid`'s, by the process the bus named for each one's
+/// connection (`pids`, in the same order); when there are none, the leave for the X11 tree. That leave says the process
+/// has no application on the bus ([`Fallback::no_provider`]) only when the registry's listing was `whole`
+/// ([`listed_whole`]) and the bus named every application's process: an entry left out, or a process it could not name,
+/// might have been the window's.
+fn of_process<'a>(
+    pid: u32,
+    apps: &'a [ObjRef],
+    whole: bool,
+    pids: &[CallResult],
+) -> std::result::Result<Vec<&'a ObjRef>, Fallback> {
+    let named = |r: &CallResult| match r.as_ref().ok().and_then(|v| v.first()) {
+        Some(Value::U32(p)) => Some(*p),
+        _ => None,
+    };
+    let matching: Vec<&ObjRef> = apps
+        .iter()
+        .zip(pids)
+        .filter(|(_, r)| named(r) == Some(pid))
+        .map(|(a, _)| a)
+        .collect();
+    if !matching.is_empty() {
+        return Ok(matching);
+    }
+    let every_one_named = whole && pids.iter().all(|r| named(r).is_some());
+    Err(Fallback(if every_one_named { Why::NoProvider } else { Why::Other }))
 }
 
 /// `associate` for a request that acts on the window: its frame with the proof, or the sentence that refuses it (a
@@ -702,7 +895,7 @@ fn pick(bus: &mut Bus, x: &mut X11, subject: &Subject, apps: &[&ObjRef], candida
     let ambiguous = |reason: String| {
         Ok(Association::Refused(
             format!("ambiguous AT-SPI window identity for X11 window {id}: {reason}"),
-            Fallback(()),
+            Fallback(Why::Other),
         ))
     };
     if candidates.len() == 1 && siblings.is_empty() {
@@ -786,7 +979,7 @@ fn verify(
     let id = info.id;
     let changed = || {
         Ok(if told == Told::Title {
-            Association::Refused(identity_changed(id), Fallback(()))
+            Association::Refused(identity_changed(id), Fallback(Why::Other))
         } else {
             Association::Identity(Unassociated::Changed(id))
         })
@@ -819,6 +1012,7 @@ fn verify(
     }
     Ok(Association::Frame(Associated {
         frame: frame.0,
+        app: subject.apps[frame.2].clone(),
         told,
         window: id,
     }))
@@ -943,8 +1137,87 @@ pub fn role_name(bus: &mut Bus, obj: &ObjRef) -> Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Associated, Association, Told, Unassociated, changed_before_acting, is_active, own_route};
-    use crate::dbus::Value;
+    use super::{
+        Associated, Association, Told, Unassociated, changed_before_acting, is_active, listed_whole, of_process,
+        own_route,
+    };
+    use crate::dbus::{CallResult, Value};
+
+    /// #228 task 3: which applications are the window's process's, and whether none at all is on the bus.
+    #[test]
+    fn a_process_has_no_application_on_the_bus_only_when_the_bus_named_every_applications_process() {
+        let apps: Vec<crate::tree::ObjRef> = (1..=3)
+            .map(|n| crate::tree::ObjRef {
+                bus: format!(":1.{n}"),
+                path: super::ROOT_PATH.into(),
+            })
+            .collect();
+        let pid = |p: u32| -> CallResult { Ok(vec![Value::U32(p)]) };
+        let buses = |found: Vec<&crate::tree::ObjRef>| found.iter().map(|a| a.bus.clone()).collect::<Vec<_>>();
+
+        // the process's applications, in the registry's order: never a leave
+        let found = of_process(20, &apps, true, &[pid(10), pid(20), pid(20)]).unwrap();
+        assert_eq!(buses(found), [":1.2", ":1.3"]);
+        // an application whose process the bus could not name is not the window's, and others still match
+        let found = of_process(20, &apps, true, &[Err("gone".into()), pid(20), pid(30)]).unwrap();
+        assert_eq!(buses(found), [":1.2"]);
+
+        // none of them: every process named, so the window's process has no application on the bus
+        assert!(
+            of_process(20, &apps, true, &[pid(10), pid(30), pid(40)])
+                .unwrap_err()
+                .no_provider()
+        );
+        assert!(
+            of_process(20, &[], true, &[]).unwrap_err().no_provider(),
+            "nothing on the bus at all"
+        );
+        // none of them, and the bus could not name one's process: that one might have been the window's
+        for unnamed in [
+            Err::<Vec<Value>, String>("org.freedesktop.DBus.Error.NameHasNoOwner".into()),
+            Ok(vec![]),
+            Ok(vec![Value::Str("20".into())]),
+        ] {
+            let leave = of_process(20, &apps, true, &[pid(10), unnamed.clone(), pid(40)]).unwrap_err();
+            assert!(!leave.no_provider(), "{unnamed:?}");
+        }
+        // none of them, every process named, but the registry's listing had an entry that was no object reference: the
+        // application it stood for might have been the window's (fix wave 1)
+        assert!(
+            !of_process(20, &apps, false, &[pid(10), pid(30), pid(40)])
+                .unwrap_err()
+                .no_provider()
+        );
+        assert!(!of_process(20, &[], false, &[]).unwrap_err().no_provider());
+        // the vendor's other leaves never say so (an error's leave is `Why::Other` by its definition, which
+        // tests/identity_boundary.rs keeps the only mention of its constructor in this file)
+        assert!(!associated(Told::Title).fallback().unwrap().no_provider());
+    }
+
+    /// #228 T3, fix wave 1: the registry's listing is whole only when every entry is an object reference, which is all
+    /// `refs_of` keeps.
+    #[test]
+    fn a_listing_is_whole_only_when_every_entry_is_an_object_reference() {
+        let entry = |bus: &str| Value::Struct(vec![Value::Str(bus.into()), Value::Path(super::ROOT_PATH.into())]);
+        let listing = |items: Vec<Value>| -> CallResult { Ok(vec![Value::Array(items)]) };
+        assert!(listed_whole(&listing(vec![entry(":1.1"), entry(":1.2")])));
+        assert!(listed_whole(&listing(vec![])), "an empty registry is whole");
+        for odd in [
+            Value::Str(":1.3".into()),
+            Value::Struct(vec![Value::Str(":1.3".into())]),
+            Value::Struct(vec![Value::Path("/a".into()), Value::Str(":1.3".into())]),
+        ] {
+            let partial = listing(vec![entry(":1.1"), odd.clone()]);
+            assert!(!listed_whole(&partial), "{odd:?}");
+            assert_eq!(
+                super::refs_of(&partial).unwrap().len(),
+                1,
+                "refs_of keeps the rest, as before"
+            );
+        }
+        assert!(!listed_whole(&Err("org.freedesktop.DBus.Error.Failed".into())));
+        assert!(!listed_whole(&Ok(vec![])), "no array");
+    }
 
     #[test]
     fn the_active_state_is_read_from_the_state_words_themselves() {
@@ -972,6 +1245,10 @@ mod tests {
             frame: crate::tree::ObjRef {
                 bus: ":1.2".into(),
                 path: "/frame".into(),
+            },
+            app: crate::tree::ObjRef {
+                bus: ":1.2".into(),
+                path: super::ROOT_PATH.into(),
             },
             told,
             window: 7,

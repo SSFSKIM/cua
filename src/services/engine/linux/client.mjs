@@ -11,10 +11,13 @@
 // press source's family's rest, where 0.4.3 rested the named window's, none for GTK 4, so its accept could answer for
 // a place the pointer had left, #487; 0.4.5: an in-floor Chrome drag whose path's last motion the X server acknowledged
 // after floor_until takes the after-path tail, where 0.4.4 released on the floor's schedule and Chrome's activation could
-// confirm a drop the page did not take, and a tail that dropped a visit answers unconfirmed, #512), or one whose
-// version line it cannot read;
+// confirm a drop the page did not take, and a tail that dropped a visit answers unconfirmed, #512; 0.4.7:
+// get_window_state takes `tree_wanted`, which getScreenshot sends as false so no Electron app is asked to turn its
+// accessibility on for a picture, and which 0.4.6 refuses as an unknown field, #228), or one whose version line it
+// cannot read;
 // nothing is spawned then. It spawns `<engine> server --desktop <mode>` and sends `capabilities` as the new process's
-// first request, keeping that process's answer. A request may carry a check of the report, made against the process the request is then written to. Requests
+// first request, keeping that process's answer once its own `version` passes the same minimum (else the process is
+// ended and every request waiting on the start is refused with the same sentence). A request may carry a check of the report, made against the process the request is then written to. Requests
 // made while it starts wait for it, in call order.
 //
 // The wire is the vendor's (R/A §1.6): one `{id, command, input}` line per request on stdin, ids increasing from 1 for
@@ -34,7 +37,7 @@ import {fileURLToPath} from 'node:url';
 import {heldRecordStdio} from './held-record.mjs';
 import {jsonLine} from '../../../repl-host/jsonl.mjs';
 
-export const MIN_ENGINE_VERSION = '0.4.5';
+export const MIN_ENGINE_VERSION = '0.4.7';
 const STDERR_TAIL = 8192;
 const VERSION_TIMEOUT_MS = 5000;
 // The remedy names this cua's own installer by its absolute path, with --engine, as src/runtime/installer.mjs's
@@ -72,6 +75,17 @@ function checkVersion(path, timeoutMs, env) {
       resolve();
     });
   });
+}
+
+// The refusal of a started server's own capability report, or null: its `version` must be one this cua reads and at
+// least MIN_ENGINE_VERSION. `--version` and `server` are two executions of one path, so an install from another checkout
+// can replace the file between them (#228's whole-branch review); the report is the running process's own word.
+function reportRefusal(path, report) {
+  const version = report?.version;
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
+    return `cua-engine at ${path} reported no version this cua recognizes in its capabilities (${version === undefined ? 'undefined' : JSON.stringify(bounded(String(version)))}); ${REMEDY}`;
+  if (isOlder(version, MIN_ENGINE_VERSION)) return `cua-engine ${version} is older than ${MIN_ENGINE_VERSION}, which this cua needs; ${REMEDY}`;
+  return null;
 }
 
 // `path` the engine; `desktop` the device mode it is started in; `env` its environment (this process's when absent);
@@ -166,7 +180,11 @@ export function createEngineClient({path, desktop = 'shared', env, versionTimeou
       const proc = launch();
       child = proc;
       try {
-        reports.set(proc, (await send(proc, 'capabilities', {})).output);
+        const report = (await send(proc, 'capabilities', {})).output;
+        // Checked before the start resolves, so no request queued behind it reaches a server this cua cannot drive.
+        const refusal = reportRefusal(path, report);
+        if (refusal !== null) throw new Error(refusal);
+        reports.set(proc, report);
       } catch (error) {
         retire(proc, error);
         throw error;

@@ -36,6 +36,30 @@ test('an engine older than MIN_ENGINE_VERSION is refused before it is started, w
   assert.deepEqual(engine.spawns(), [], 'no server was started');
 });
 
+test('the started server\'s own version is held to the minimum too: one swapped in after --version passed is ended before any request reaches it', async t => {
+  // #228 (the whole-branch review, P2): `--version` and `server` are two executions of one path, so an install from an
+  // older checkout can replace the file between them. The server then reports its real version in its capabilities,
+  // and a request carrying `tree_wanted` would reach a parser that refuses it. The handshake is checked as well.
+  for (const [reported, message] of [
+    ['0.4.6', `cua-engine 0.4.6 is older than 0.4.7, which this cua needs; ${REMEDY}`],
+    [undefined, `cua-engine at <path> reported no version this cua recognizes in its capabilities (undefined); ${REMEDY}`],
+    ['v0.4.7', `cua-engine at <path> reported no version this cua recognizes in its capabilities ("v0.4.7"); ${REMEDY}`],
+  ]) {
+    const engine = fakeLinuxEngine(t, {version: 'cua-engine 0.4.7 (3944622deb44)', behaviour: `export function answer(command, input, ctx) {
+      if (command === 'capabilities') return {output: {backend: 'x11', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: 'retained', desktop: true},
+        text: {paste: 'verified', literal: true}, desktop: ctx.desktop, ${reported === undefined ? '' : `version: ${JSON.stringify(reported)}, `}build: 'swapped'}};
+    }`});
+    const made = client(t, engine);
+    const expected = message.replace('<path>', engine.path);
+    await Promise.all([
+      assert.rejects(made.request('get_window_state', {window: {id: 7}, include_screenshot: true, tree_wanted: false}), {message: expected}, String(reported)),
+      assert.rejects(made.request('list_windows', {}), {message: expected}, `${reported}: a request queued behind the start`),
+    ]);
+    await assert.rejects(made.capabilities(), {message: expected});
+    assert.deepEqual(engine.requests().map(r => r.command), ['capabilities', 'capabilities'], `${reported}: only the handshakes were sent, one per start`);
+  }
+});
+
 test('an engine whose version cannot be read, or that cannot run, is refused before anything is sent', async t => {
   const garbled = fakeLinuxEngine(t, {version: 'hello'});
   await assert.rejects(client(t, garbled).request('list_windows', {}), {message: `cua-engine at ${garbled.path} printed no version this cua recognizes ("hello"); ${REMEDY}`});

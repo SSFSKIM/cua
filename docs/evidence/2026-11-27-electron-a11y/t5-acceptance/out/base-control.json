@@ -1,7 +1,7 @@
 {
  "driver": "linux-electron-a11y",
  "cli": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-t5-base/bin/cua.mjs",
- "home": "/Users/new/.local/share/cua-171/t183/run3/base-home",
+ "home": "/Users/new/.local/share/cua-171/t183/run5/base-home",
  "baseCli": null,
  "baseHome": null,
  "override": null,
@@ -36,12 +36,12 @@
      "what": "the window's process is the launched fixture, outside the sandbox (this PID namespace)",
      "ok": true,
      "detail": {
-      "pid": 3438827,
+      "pid": 3631665,
       "ours": [
-       3438827,
-       3438860,
-       3438863,
-       3438872
+       3631665,
+       3631697,
+       3631699,
+       3631707
       ]
      }
     },
@@ -77,7 +77,7 @@
     "IsEnabled": false,
     "ScreenReaderEnabled": false
    },
-   "entry": "cua-t5-fixture-73603af3.desktop",
+   "entry": "cua-t5-fixture-635d094f.desktop",
    "window": {
     "app": "cua-electron-fixture",
     "focused": false,
@@ -89,7 +89,7 @@
     "window_type": "normal",
     "x": 160,
     "y": 140,
-    "pid": 3438827
+    "pid": 3631665
    },
    "observations": [
     {
@@ -114,7 +114,7 @@
    "end": {
     "status": "ended",
     "ended": true,
-    "taskId": "5e389113-4b7b-4e3c-aa30-3c53ce06a748"
+    "taskId": "c7ba1dc0-4efe-40dc-b5e1-7019d73f9d6a"
    },
    "exit": {
     "code": 0,
@@ -149,8 +149,8 @@
      "what": "the window is the process this driver started",
      "ok": true,
      "detail": {
-      "window": 3438957,
-      "started": 3438957
+      "window": 3631812,
+      "started": 3631812
      }
     },
     {
@@ -192,7 +192,7 @@
     "window_type": "normal",
     "x": 160,
     "y": 140,
-    "pid": 3438957
+    "pid": 3631812
    },
    "observations": [
     {
@@ -214,7 +214,7 @@
    "end": {
     "status": "ended",
     "ended": true,
-    "taskId": "9b84d558-a9dd-42ce-b74d-2ea7e5748f65"
+    "taskId": "a4eb95cd-cb8e-4744-a1c2-01bbb5de60ed"
    },
    "exit": {
     "code": 0,
@@ -245,8 +245,8 @@
      "what": "the window is the process this driver started",
      "ok": true,
      "detail": {
-      "window": 3439171,
-      "started": 3439171
+      "window": 3632037,
+      "started": 3632037
      }
     },
     {
@@ -256,7 +256,7 @@
       "listed": [
        {
         "bus": ":1.33",
-        "pid": 3439171
+        "pid": 3632037
        }
       ],
       "reply": "([(':1.33', objectpath '/org/a11y/atspi/accessible/root')],)"
@@ -298,7 +298,7 @@
     "window_type": "normal",
     "x": 160,
     "y": 140,
-    "pid": 3439171
+    "pid": 3632037
    },
    "observations": [
     {
@@ -319,7 +319,7 @@
    "end": {
     "status": "ended",
     "ended": true,
-    "taskId": "3cfdbcf2-de22-422e-b834-6eedc11036d0"
+    "taskId": "38e9c84b-6871-4314-aee2-07f027b94fcb"
    },
    "exit": {
     "code": 0,
@@ -329,6 +329,16 @@
   }
  ],
  "preconditions": [],
- "a11yBus": "unix:path=/Users/new/.local/share/cua-171/t183/run3/xdg-runtime/at-spi/bus_99,guid=26a1b11cacc1fa406dc613b46b0b33a8",
+ "a11yBus": "unix:path=/Users/new/.local/share/cua-171/t183/run5/xdg-runtime/at-spi/bus_99,guid=b6b4c59a154c687e72d67caf6b0b5994",
+ "switches": {
+  "found": {
+   "IsEnabled": true,
+   "ScreenReaderEnabled": false
+  },
+  "restored": {
+   "IsEnabled": true,
+   "ScreenReaderEnabled": false
+  }
+ },
  "status": "FAIL"
 }

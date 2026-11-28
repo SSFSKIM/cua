@@ -206,7 +206,7 @@ test('the capability is checked against the engine that receives the command: on
         const first = !existsSync(marker);
         if (first) writeFileSync(marker, String(ctx.pid));
         return {output: {backend: first ? 'x11' : 'later', tree: 'at_spi', input: {background: first, desktop: true}, capture: {window: 'retained', desktop: true},
-          text: {paste: 'verified'}, desktop: ctx.desktop}};
+          text: {paste: 'verified'}, desktop: ctx.desktop, version: '0.4.7'}};
       }
       if (command === 'clipboard_release') return {exit: 1};
     }`);
@@ -739,7 +739,7 @@ test('each gated method names the capability it needs', async t => {
 
 test('a window\'s screenshot needs capture.window; the tree alone does not', async t => {
   const engine = fakeLinuxEngine(t, {behaviour: `export function answer(command, input, ctx) {
-    if (command === 'capabilities') return {output: {backend: 'x', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: false, desktop: true}, desktop: ctx.desktop}};
+    if (command === 'capabilities') return {output: {backend: 'x', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: false, desktop: true}, desktop: ctx.desktop, version: '0.4.7'}};
   }`});
   const svc = service(t, engine);
   await assert.rejects(execute(svc, 'get_window_state', {window: W}), {message: 'cua-engine cannot capture a window on this desktop: its x backend reports no capture.window capability'});

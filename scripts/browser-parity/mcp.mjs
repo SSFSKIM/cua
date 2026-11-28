@@ -24,6 +24,8 @@ export class StdioClient {
     }));
     // Runtime stderr is not parity evidence: only its bounded tail is kept, and written only for a diagnosis (above).
     this.child.stderr.on('data',chunk => {tail=Buffer.concat([tail,chunk]);if(tail.length>stderrBytes)tail=tail.subarray(tail.length-stderrBytes);});
+    // The bounded tail as it stands, for a harness diagnosing a connection still open (a stopped lane's capture).
+    this.stderrTail = () => tail.toString('utf8');
     this.child.once('error',e => this.failAll(e));
     this.child.stdin.on('error',e => this.failAll(e));
     const lines = createInterface({input:this.child.stdout});

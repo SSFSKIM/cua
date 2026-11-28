@@ -84,6 +84,7 @@ import {ABC, UNICODE_PLAN, unicodeRowsOf} from './unicode-plan.mjs';
 import {malformedBaseline, ownerInputNow, venueInputMarks} from './owner-input.mjs';
 import {REFOCUS_THROUGH, unicodeSection} from './unicode-run.mjs';
 import {FixtureChanged, typingWarmUp} from './warm-up-run.mjs';
+import {captureStop} from './stop-capture-run.mjs';
 
 export {PASTING};
 
@@ -398,6 +399,12 @@ async function runOnce(options, io) {
     }
     log(`run ${n} stopped: ${error.message}`);
   } finally {
+    // Ruling 1282 (2): a lane that stopped is captured as the stop found it, before anything of it is torn down (the
+    // witness finished, the lane closed, the put-back's scenes-down and apps-check): ./stop-capture-run.mjs.
+    if (!complete || problems.length) {
+      const lane = engine === 'cua' ? {engineExec: `${pre?.engine?.installed?.bundlePath ?? approvedEngine}/Contents/MacOS/cua-engine`} : {helperRoot: pre?.runtimeRoot ?? approvedRuntime};
+      try { await captureStop(ctx, {lane, since: Date.parse(started), client: ctx.lane?.client ?? null}); } catch (error) { meta.stopCapture = {captured: false, error: String(error.message).slice(0, 300)}; }
+    }
     let witnessed = null;
     try { witnessed = await finishWitness(ctx); } catch (error) { problems.push(`R3's witness tap could not be finished: ${error.message}`); }
     finishProbeWitness(ctx, witnessed);

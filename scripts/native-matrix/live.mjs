@@ -87,6 +87,7 @@ import {REPO_ROOT} from './goldens-install.mjs';
 import {counts} from './cell-result.mjs';
 import {EFFECT, MENU_BAR, MENU_ITEM, SCROLL_RIGHT, SELECT_FIRST_LINE} from './live-cells.mjs';
 import {JOURNAL_FILE, MENU_ITEMS, menuComparison, putBackBoundMs, recoverBoundMs} from './live-checks.mjs';
+import {CAPTURE_BOUND_MS} from './stop-capture.mjs';
 import {HSCROLL_START} from './residue-device.mjs';
 import {CHROME_NOT_JUDGED, RESIDUE_CELLS, asCellResult, gapProblem, hscrollStartProblem, hscrollVerdict, isResidueCell, residueGaps, residueRows} from './residue-checks.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -113,7 +114,7 @@ const STEP_TIMEOUTS = Object.freeze({
   'live-device.mjs begin': 120_000, 'live-device.mjs minimized': 240_000, 'live-device.mjs menu': 240_000, 'live-device.mjs paste': 420_000,
   'live-device.mjs enablement': 180_000, 'live-device.mjs input-source': 180_000, 'live-device.mjs route4': 240_000,
   'live-device.mjs minimized-select': 240_000, 'live-device.mjs hscroll': 180_000, 'live-device.mjs hscroll-read': 120_000, 'live-device.mjs watch': 60_000, 'live-device.mjs putback': putBackBoundMs() + BOUND_MARGIN_MS,
-  'live-device.mjs recover': recoverBoundMs() + BOUND_MARGIN_MS, 'scenes-mac.mjs up': 180_000, 'scenes-mac.mjs down': 180_000, 'scenes-mac.mjs activate': 60_000,
+  'live-device.mjs recover': recoverBoundMs() + BOUND_MARGIN_MS, 'live-device.mjs stop-capture': CAPTURE_BOUND_MS + 30_000, 'scenes-mac.mjs up': 180_000, 'scenes-mac.mjs down': 180_000, 'scenes-mac.mjs activate': 60_000,
   'scenes-mac.mjs frontmost': 60_000, 'prepare.mjs prepare': 300_000, 'prepare.mjs cleanup': 300_000,
 });
 const DEFAULT_STEP_MS = 180_000, PREFLIGHT_MS = 300_000, HOME_MS = 30_000;

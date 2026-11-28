@@ -303,7 +303,7 @@ export function missingFromPackage(files) {
 }
 
 // Strings that look like credentials or personal tokens in tracked text.
-const TOKEN_PATTERNS = [
+export const TOKEN_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/,
   /\bgh[pousr]_[A-Za-z0-9]{30,}/,

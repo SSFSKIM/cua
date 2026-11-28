@@ -205,7 +205,8 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
     }),
     goldens: step('goldens', {steps: [], stopped: true}),
     live: step('live', args => ({begin: {refusals: [], frontmost: {bundleId: 'com.example.owner'}, engineStop: {stopped: true}}, watch: args[1] === 'start' ? {watching: true, pid: 1} : {activations: []},
-      recover: {ok: true, putBack: {ok: true, steps: {'engine-stop': {ok: true}}}}})[args[0]] ?? {}),
+      recover: {ok: true, putBack: {ok: true, steps: {'engine-stop': {ok: true}}}},
+      'stop-capture': {hosted: true, at: new Date(clock()).toISOString(), boundMs: 90_000, spentMs: 0, steps: [], processes: [], samples: [], log: {text: '', timedOut: false, exit: 0, truncated: false}, reports: [], apps: {front: null, running: {}}}})[args[0]] ?? {}),
     matrix: step('matrix', args => {
       const at = [clock(), clock()];
       switch (args[0]) {

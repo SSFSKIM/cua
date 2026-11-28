@@ -1,61 +1,99 @@
 // A stopped lane's capture, the controller's side (ruling 1282 (2); run 46183449035's run job 1, #612). A lane that
-// ends incomplete (a lane timeout, a Stop, a guard's stop, FixtureChanged, a thrown error) is captured before anything
-// of it is torn down (./run.mjs: before the witness is finished, the lane closed and the put-back's scenes-down and
-// apps-check run), so its serve, its host and its engine are sampled as the stop found them (./stop-capture.mjs, on the
-// device). Beside the device's capture: the call the lane gave up on, still listened to (./lane.mjs LaneTimeout),
-// whether it answered, when, and with what; and the serve's stderr as it stands (the engine has none: it is launched
-// by open and logs to the unified log, which the capture holds). Only on a GitHub-hosted runner.
+// stops is captured at the first point the run knows it stopped, before anything of it is torn down (./run.mjs):
+//   lane timeout   the lane gave up on a call (./steps.mjs guardLane), before the error leaves the call
+//   lane connect   the lane stopped while it connected (./lane.mjs connectLane), before its client is closed
+//   launch row     a launch row threw, before its cleanup quits the app it launched
+//   run end        the fallback, before the witness is finished, the lane closed and the put-back runs
+// once only (snapshotStop: the first point's capture is the run's). Its serve, its host and its engine are sampled as
+// the stop found them (./stop-capture.mjs, on the device), while the call the lane gave up on is still listened to: a
+// late answer is recorded with when it came against the capture (before, during, or after it, the last approximate,
+// since the run's device steps after the capture hold the controller's event loop), its transport and its engine's
+// outcome (./lane.mjs outcomeOf), never a value.
 //
-// Every text is redacted (./stop-capture-redact.mjs) and written beside the run's result (`stop-capture-*.txt`), so the
-// job's artifact carries it; meta.stopCapture is its index: the files, the redactions by pattern, the steps and their
-// bounds, the processes sampled, the scene apps running and the front app at the stop, the in-flight call. Recorded,
-// never judged.
+// Admitted only when the run's hosted attestation verified this job's VM (meta.runner, ../hosted-sittings/runner.mjs
+// hostedRunOf), never on the environment alone; the device checks its own record again before it takes any path. The
+// controller's part and the device's fit one budget (CAPTURE_BUDGET_MS): the ssh is killed at what the budget leaves,
+// and the device's own bound is that less DEVICE_MARGIN_MS, past which it kills its command groups itself.
+//
+// What is written (CAPTURE_FILE beside the run's result, so the job's artifact carries it, and its index in
+// meta.stopCapture) is the device's parsed, allowlisted fields (./stop-capture-parse.mjs), every string passed through
+// the same gate again here: a string the gate refuses becomes `unparsed`, counted. The serve's stderr is its size alone.
+// Recorded, never judged.
 import * as fs from 'node:fs';
 import {join} from 'node:path';
-import {LIMITS, redactText} from './stop-capture-redact.mjs';
-import {OFF_HOSTED} from './stop-capture.mjs';
+import {gate} from './stop-capture-parse.mjs';
 
-// How long a call the lane gave up on is waited for before the device is sampled: a late answer's time is then exact.
-export const LATE_WAIT_MS = 15_000;
-const ENGINE_STDERR = 'none: the engine is launched by open and logs to the unified log (subsystem io.github.ssfskim.cua.engine), in stop-capture-log.txt';
-const fileName = (...parts) => `stop-capture-${parts.map(p => String(p).replace(/[^\w.-]+/g, '-')).join('-')}.txt`;
+export const CAPTURE_BUDGET_MS = 100_000;
+export const DEVICE_MARGIN_MS = 10_000;
+export const CAPTURE_FILE = 'stop-capture.json';
+export const NOT_ADMITTED = 'not captured: the run\'s hosted-runner attestation (meta.runner) did not verify this job\'s VM, so nothing is sampled';
+export const NO_LANE = 'not captured: the run stopped before its preflight named the lane\'s engine';
+const ENGINE_STDERR = 'none: the engine is launched by open and logs to the unified log (subsystem io.github.ssfskim.cua.engine), counted in the capture\'s log';
+
+// Whether the run may be captured: hosted, and attested by the device's own record of this job's run on this VM.
+export const captureAdmitted = meta => meta?.hosted === true && meta.runner?.kind === 'github-hosted' && /^\d+$/.test(meta.runner?.run?.id ?? '') && /^\d+$/.test(meta.runner?.run?.attempt ?? '');
+
+// Every string of the device's answer through the gate again (keys too): `unparsed` where it refuses, counted.
+// Format strings (an `engineFormats` key) may name a path separator, nothing else may.
+function regate(value, counts, slash = false) {
+  if (typeof value === 'string') return gate(value, counts, {slash}) ?? 'unparsed';
+  if (Array.isArray(value)) return value.map(v => regate(v, counts));
+  if (!value || typeof value !== 'object') return typeof value === 'number' || typeof value === 'boolean' || value === null ? value : null;
+  const out = {};
+  for (const [key, v] of Object.entries(value)) {
+    const k = gate(key, counts, {slash}) ?? 'unparsed';
+    const kept = regate(v, counts, key === 'engineFormats');
+    out[k] = k === 'unparsed' && typeof kept === 'number' && typeof out[k] === 'number' ? out[k] + kept : kept;
+  }
+  return out;
+}
 
 // The call the lane gave up on, as the capture keeps it: its label and sample, when it was sent, the lane's limit, and
-// whether, when and with what it answered (ok or an error name), never a value.
-const inFlightOf = t => (t ? {label: t.label, sample: t.sample, sentAt: t.call.sentAt, limitMs: t.call.limitMs, answered: t.call.answered,
-  answeredAt: t.call.answeredAt, durationMs: t.call.durationMs, answer: t.call.answer} : null);
+// whether, when and with what it answered (outcomeOf's), and when against the capture.
+function inFlightOf(t, capture) {
+  if (!t) return null;
+  const c = t.call;
+  const when = !c.answered ? null : c.answeredAt < capture.startedAt ? 'before' : capture.endedAt === null || c.answeredAt <= capture.endedAt ? 'during' : 'after';
+  return {label: t.label, sample: t.sample, sentAt: c.sentAt, limitMs: c.limitMs, answered: c.answered, answeredAt: c.answeredAt, durationMs: c.durationMs, answer: c.answer,
+    ...(when ? {when, ...(when === 'after' ? {approximate: true} : {})} : {})};
+}
+const errorOf = error => (error?.killed || error?.signal === 'SIGKILL' ? 'the capture\'s budget was spent: its ssh was killed'
+  : Number.isInteger(error?.code) ? `the device's capture exited ${error.code}` : 'the device\'s capture failed');
 
-// `lane`: {engineExec} or {helperRoot}, the lane's engine as ./stop-capture.mjs finds it; `since`: the run's start (ms).
-export async function captureStop(ctx, {lane, since, client = null}) {
-  if (ctx.meta.hosted !== true) { ctx.meta.stopCapture = {captured: false, skipped: OFF_HOSTED}; return; }
-  const late = ctx.laneTimeout ?? null;
-  if (late && !late.call.answered) await Promise.race([late.call.settled, ctx.sleep(LATE_WAIT_MS)]);
-  const startedAt = new Date().toISOString();
+// The run's capture, taken once: the first caller's point (`where`) is the run's. -> a promise of nothing.
+export function snapshotStop(ctx, where, client = ctx.lane?.client ?? null) {
+  ctx.stopSnapshot ??= takeSnapshot(ctx, where, client).catch(() => { ctx.meta.stopCapture = {captured: false, where, error: 'the capture failed on the controller'}; });
+  return ctx.stopSnapshot;
+}
+async function takeSnapshot(ctx, where, client) {
+  if (!captureAdmitted(ctx.meta)) { ctx.meta.stopCapture = {captured: false, where, skipped: NOT_ADMITTED}; return; }
+  if (!ctx.captureSpec) { ctx.meta.stopCapture = {captured: false, where, skipped: NO_LANE}; return; }
+  const {lane, since} = ctx.captureSpec, run = ctx.meta.runner.run;
+  const t0 = Date.now(), capture = {startedAt: new Date(t0).toISOString(), endedAt: null};
+  ctx.stopCaptureWindow = capture;
+  const timeoutMs = CAPTURE_BUDGET_MS - (Date.now() - t0);
   let answer = null, error = null;
-  try { answer = ctx.ops.live(['stop-capture', '--run', ctx.run, '--since', String(since), ...(lane.engineExec ? ['--engine-exec', lane.engineExec] : ['--helper-root', lane.helperRoot])]); } catch (e) { error = String(e.message).slice(0, 300); }
-  // An answer that came while the device was read is seen once the event loop runs again; its time is then approximate.
-  await new Promise(done => setImmediate(done));
-  const inFlight = inFlightOf(late);
-  if (inFlight?.answered && inFlight.answeredAt > startedAt) inFlight.answeredDuringCapture = true;
-  const counts = {}, files = [];
-  const write = (name, text, options) => {
-    const redacted = redactText(text, counts, options);
-    if (ctx.out) fs.mkdirSync(ctx.out, {recursive: true});
-    if (ctx.out) fs.writeFileSync(join(ctx.out, name), redacted.endsWith('\n') ? redacted : `${redacted}\n`, {mode: 0o644});
-    files.push(name);
-  };
+  try {
+    answer = await ctx.ops.liveAsync(['stop-capture', '--run', ctx.run, '--since', String(since), '--runner-run', `${run.id}:${run.attempt}`, '--bound-ms', String(timeoutMs - DEVICE_MARGIN_MS),
+      ...(lane.engineExec ? ['--engine-exec', lane.engineExec] : ['--helper-root', lane.helperRoot])], {timeoutMs});
+  } catch (e) { error = errorOf(e); }
+  capture.endedAt = new Date().toISOString();
+  const counts = {}, kept = answer?.hosted === true ? regate(answer, counts) : null;
   const stderr = client?.stderrTail?.() ?? null;
-  if (stderr) write(fileName('serve-stderr'), stderr);
-  if (answer?.hosted === true) {
-    for (const s of answer.samples ?? []) if (s.text) write(fileName(s.tool, s.role, s.pid), s.text);
-    if (answer.log?.text) write(fileName('log'), answer.log.text, {log: true});
-    for (const [i, r] of (answer.reports ?? []).entries()) if (r.text) write(fileName('report', i + 1, redactText(r.name, counts)), r.text);
+  if (kept && ctx.out) {
+    fs.mkdirSync(ctx.out, {recursive: true});
+    fs.writeFileSync(join(ctx.out, CAPTURE_FILE), `${JSON.stringify({where, ...kept, refusedHere: counts}, null, 2)}\n`, {mode: 0o644});
   }
-  ctx.meta.stopCapture = {captured: answer?.hosted === true, at: answer?.at ?? startedAt, ...(error ? {error} : {}), ...(answer && answer.hosted !== true ? {skipped: answer.skipped ?? 'the device captured nothing'} : {}),
-    ...(answer?.hosted === true ? {boundMs: answer.boundMs, spentMs: answer.spentMs, steps: answer.steps, processes: answer.processes,
-      samples: (answer.samples ?? []).map(s => ({role: s.role, pid: s.pid, name: s.name, tool: s.tool, timedOut: s.timedOut, exit: s.exit})),
-      log: {timedOut: answer.log?.timedOut === true, exit: answer.log?.exit ?? null, truncated: answer.log?.truncated === true},
-      reports: (answer.reports ?? []).length, apps: answer.apps} : {}),
-    stderr: {serve: stderr ? 'stop-capture-serve-stderr.txt' : 'none: the lane\'s client kept no stderr', engine: ENGINE_STDERR},
-    inFlight, files, redactions: counts, redactionLimits: LIMITS};
+  ctx.meta.stopCapture = {captured: kept !== null, where, startedAt: capture.startedAt, endedAt: capture.endedAt, budgetMs: CAPTURE_BUDGET_MS, ...(error ? {error} : {}),
+    ...(answer && !kept ? {skipped: regate(answer.skipped ?? answer.error ?? 'the device captured nothing', counts)} : {}),
+    ...(kept ? {file: CAPTURE_FILE, boundMs: kept.boundMs, spentMs: kept.spentMs, steps: kept.steps, processes: kept.processes, reports: (kept.reports ?? []).length, apps: kept.apps,
+      unparsed: kept.unparsed ?? {}, refusedHere: counts} : {}),
+    stderr: {serve: stderr === null ? 'none: the lane\'s client kept no stderr' : {bytes: Buffer.byteLength(stderr), lines: stderr.split('\n').filter(Boolean).length}, engine: ENGINE_STDERR},
+    inFlight: inFlightOf(ctx.laneTimeout ?? null, capture)};
+}
+
+// The in-flight call as it stands once the capture is over (./run.mjs, before the lane's client is closed): an
+// answer that came after the capture ended is recorded, its time approximate.
+export function finishStopCapture(ctx) {
+  if (ctx.meta.stopCapture && ctx.stopCaptureWindow && ctx.laneTimeout) ctx.meta.stopCapture.inFlight = inFlightOf(ctx.laneTimeout, ctx.stopCaptureWindow);
 }

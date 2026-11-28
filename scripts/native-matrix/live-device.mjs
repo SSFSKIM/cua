@@ -34,11 +34,12 @@
 //                                      serve, its probes; their start times matching) stopped first, a scene startup
 //                                      awaited, then the put-back: what the controller runs after every command, on
 //                                      an interrupt or a timeout, and as `cleanup`
-//   stop-capture --run <dir> --since <ms> (--engine-exec <path> | --helper-root <dir>)
+//   stop-capture --run <dir> --since <ms> --runner-run <id>:<attempt> [--bound-ms <n>] (--engine-exec <path> | --helper-root <dir>)
 //                                      a stopped lane's capture before its put-back (./stop-capture.mjs): the run's
-//                                      serve, host and engine sampled, the unified log, the crash reports since the
-//                                      run began, the scene apps running and the front app; only on a GitHub-hosted
-//                                      runner, every step bounded; raw text, which the controller redacts
+//                                      serve, host and engine sampled, the unified log counted, the crash reports
+//                                      since the run began, the scene apps running and the front app; only on a
+//                                      GitHub-hosted runner whose record attests this run on this VM, every step
+//                                      bounded; parsed, allowlisted fields alone (./stop-capture-parse.mjs)
 //
 // What leaves the device: booleans, counts, element counts, error names and the engine's bounded sentences,
 // input-source ids, bundle ids of apps that activated, the composition row's value of the run's own emptied document.
@@ -61,7 +62,7 @@ import {FINDER_KEYS, readSavedPreferences} from '../repl-parity/scenes-mac-finde
 import {engineCheck, engineClientFor, main as goldensDeviceMain, ownershipProblems} from './goldens-device.mjs';
 import {controllerCheckout} from './goldens.mjs';
 import {REPO_ROOT} from './goldens-install.mjs';
-import {runBounded, stopCapture} from './stop-capture.mjs';
+import {deviceCaptureIo, stopCaptureVerb} from './stop-capture.mjs';
 import {
   FIRST_LINE, KOREAN_2SET, alertWatch, bundlePids, finderCheck, compositionGuard, compositionReading, MENU_ITEMS, PASTE_TARGETS, allSelected, failureOf, firstLineBold, frontAppAction, inputSourceVerdict, liveRefusals,
   menuBarItem, menuItemAt, minimizeButton, minimizedVerdict, pasteVerdict, putBackPlan, restoreTarget, textArea,
@@ -69,7 +70,7 @@ import {
 } from './live-checks.mjs';
 import {PER_CONTEXT_NAME, assertInputWrite, inputWriteRefusal, ownerValueName, perContextCommand, readPerContextState, selectsSource, unsetPerContext, writePerContext} from './hitoolbox.mjs';
 import {malformedBaseline, ownerInputCause, venueInputCause} from './owner-input.mjs';
-import {readRunnerRecord, venueInputMissingOf} from '../hosted-sittings/runner.mjs';
+import {readRunnerRecord, venueInputMissingOf, vmIdentity} from '../hosted-sittings/runner.mjs';
 import {HSCROLL_SETTLE_MS, enablementCheck, hscrollCheck, hscrollRead, minimizedSelectCheck, route4Check, stripRestoredText} from './residue-device.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -1262,11 +1263,11 @@ function parse(argv) {
   }
   return {command, positional, flags};
 }
-const USAGE = 'usage: live-device.mjs begin --run <dir> --commit <sha> | minimized|enablement|paste|route4|minimized-select|hscroll|menu|putback|recover --run <dir> | hscroll-read --run <dir> [--settle-ms <n>] [--start <0..1>] | putback-step <step> --run <dir> | watch start|stop --run <dir> | input-source [--run <dir>] | input-source-restore | stop-capture --run <dir> --since <ms> (--engine-exec <path> | --helper-root <dir>)';
-// The capture's device io (./stop-capture.mjs): the run's journal, the process table, bounded commands, the reports.
-const captureIo = run => ({env: process.env, home: homedir(), now: Date.now, journal: () => readJournal(run), processes: () => processTable(), run: runBounded,
-  exists: path => fs.existsSync(path), list: dir => fs.readdirSync(dir), mtimeMs: path => fs.statSync(path).mtimeMs,
-  read: (path, maxBytes) => { const buffer = fs.readFileSync(path); return {text: buffer.subarray(0, maxBytes).toString('utf8'), truncated: buffer.length > maxBytes}; }});
+const USAGE = 'usage: live-device.mjs begin --run <dir> --commit <sha> | minimized|enablement|paste|route4|minimized-select|hscroll|menu|putback|recover --run <dir> | hscroll-read --run <dir> [--settle-ms <n>] [--start <0..1>] | putback-step <step> --run <dir> | watch start|stop --run <dir> | input-source [--run <dir>] | input-source-restore | stop-capture --run <dir> --since <ms> --runner-run <id>:<attempt> [--bound-ms <n>] (--engine-exec <path> | --helper-root <dir>)';
+// The capture's device io (./stop-capture.mjs): bounded commands and files, this runner's own record and VM, the scenes'
+// apps, and the process's own answer when its watchdog fires.
+const captureIo = () => ({...deviceCaptureIo(), env: process.env, platform: process.platform, home: homedir(), record: () => readRunnerRecord(), vm: () => vmIdentity(),
+  runDir: flags => runDir(flags), scenes: BUNDLES, answer: out => { process.stdout.write(JSON.stringify(out) + '\n'); process.exit(0); }});
 const runDir = flags => {
   if (!flags.run || !isAbsolute(flags.run)) throw new Error('--run <absolute directory> is required');
   fs.mkdirSync(flags.run, {recursive: true, mode: 0o700});
@@ -1285,10 +1286,10 @@ export async function main(argv, {io: given = {}} = {}) {
     return command === 'input-source' ? inputSourceCheck({io}) : restoreInputSource({io});
   }
   if (command === 'stop-capture') {
-    const since = Number(flags.since), lane = flags['engine-exec'] ? {engineExec: flags['engine-exec']} : flags['helper-root'] ? {helperRoot: flags['helper-root']} : null;
-    if (!Number.isSafeInteger(since) || !lane) throw new Error(USAGE);
-    const run = runDir(flags);
-    return stopCapture({since, lane, scenes: BUNDLES}, {...captureIo(run), ...given});
+    // Admitted before the run directory or any path from the arguments is taken (./stop-capture.mjs captureRefusal).
+    const out = await stopCaptureVerb(flags, {...captureIo(), ...given});
+    if (out === null) throw new Error(USAGE);
+    return out;
   }
   if (!['begin', 'minimized', 'menu', 'paste', 'enablement', 'route4', 'minimized-select', 'hscroll', 'hscroll-read', 'putback', 'putback-step', 'recover', 'watch'].includes(command)) throw new Error(USAGE);
   const run = runDir(flags), io = {...defaultIo(run), ...given};

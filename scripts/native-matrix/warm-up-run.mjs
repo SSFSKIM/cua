@@ -27,13 +27,13 @@ import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {cell} from '../native-baseline/cells.mjs';
 import {prelude} from './matrix-cells.mjs';
 import {FIELD_WHY} from './matrix-device.mjs';
-import {FOCUS_REASONS, TEXT_FIELDS} from './plan.mjs';
+import {FOCUS_REASONS, TEXT_FIELDS, WARM_UP_TEXT} from './plan.mjs';
 import {scheduledActCell} from './probe-plan.mjs';
 import {activate, AlertGuarded, AlertHeld, alertCheck, device, errorNameOf, js, keyWindowScene, notActivated, read, sendKeys, Stop} from './steps.mjs';
 
 const j = JSON.stringify;
-// A short sentence of dictionary words, capitalised, so no autocorrection or capitalisation in TextEdit rewrites it.
-export const WARM_UP_TEXT = 'Warm up';
+// What the warm-up types (./plan.mjs, beside the cases' own strings).
+export {WARM_UP_TEXT} from './plan.mjs';
 // The text venues, in the order the run brings them up; the web fields are where the Korean step composes.
 export const TYPING_VENUES = Object.freeze(['textedit', 'chrome', 'electron']);
 export const COMPOSITION_VENUES = Object.freeze(['chrome', 'electron']);

@@ -4,11 +4,12 @@
 // preparation of the approved home, and the serve of the requested host and engine (CUA_NATIVE_ENGINE pinned to
 // --engine, as the native baseline's lanes are) with its MCP client. Reused, not copied: the native baseline's remote
 // scripts and engine attestation, the goldens' checkout CLI and approval matcher, the live hold's bounded, journaled ssh.
-import {execFileSync} from 'node:child_process';
+import {execFile, execFileSync} from 'node:child_process';
+import {quote, remoteCommand} from '../browser-parity/topology.mjs';
 import {textOf} from '../browser-parity/mcp.mjs';
 import {FIRST, parseCell} from '../native-baseline/cells.mjs';
 import {attestEngine} from '../native-baseline/engine.mjs';
-import {classifyHelpers, preflightScript, serveCommand} from '../native-baseline/remote.mjs';
+import {PARITY_CHECKOUT, classifyHelpers, preflightScript, serveCommand} from '../native-baseline/remote.mjs';
 import {hostAttestationOf} from '../native-baseline.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {checkoutCli, deviceOps, isSceneApproval} from './goldens.mjs';
@@ -32,15 +33,20 @@ export const laneLimitMs = cellMs => cellMs + ENGINE_REQUEST_BOUND_MS + LANE_MAR
 // records it, ./stop-capture-run.mjs).
 const LATE_LISTEN_MS = 10 * 60_000;
 // A lane call that did not answer by its limit. `call`: {sentAt, limitMs, answered, answeredAt, durationMs, answer,
-// settled}, which a late answer completes (answer {ok} or {ok: false, errorName}: the outcome alone, never a value).
+// settled}, which a late answer completes (answer: outcomeOf's, the outcome alone, never a value).
 export class LaneTimeout extends Error {
   constructor(method, call) {
     super(`MCP ${method} timed out after ${Math.round(call.limitMs / 1000)} s (the lane's limit)`);
     this.call = call;
   }
 }
-// What a call answered, by kind alone: ok, or the engine's error name (an MCP error's code when it names none).
-const outcomeOf = result => (result?.isError ? {ok: false, errorName: result?._meta?.['cua/errorName'] ?? 'error'} : {ok: true});
+// What a call answered, by kind alone, its transport apart from its engine's outcome: an MCP answer (`transport: 'ok'`)
+// whose result may still be an error, and may carry the engine's own error name though the envelope succeeded (a cell
+// that caught timeoutReached answers ok with `cua/errorName` set), with the engine's own time for its last request
+// (`cua/engineMs`, the client's round trip on the socket); or an MCP error (`transport: 'mcp <code>'`), no engine outcome.
+export const outcomeOf = result => ({transport: 'ok', isError: result?.isError === true, errorName: result?._meta?.['cua/errorName'] ?? null,
+  engineMs: Number.isFinite(result?._meta?.['cua/engineMs']) ? result._meta['cua/engineMs'] : null});
+const transportError = code => ({transport: `mcp ${code}`, isError: null, errorName: null, engineMs: null});
 // `client.request(method, params)` given `limitMs`: its answer, or LaneTimeout at the limit, the call still listened to.
 export function requestWithin(client, method, params, limitMs) {
   const t0 = Date.now();
@@ -49,7 +55,7 @@ export function requestWithin(client, method, params, limitMs) {
   const answered = answer => { Object.assign(call, {answered: true, answeredAt: new Date().toISOString(), durationMs: Date.now() - t0, answer}); };
   call.settled = pending.then(result => answered(outcomeOf(result)), error => {
     // A connection that closed or a client that gave up is no answer; an MCP error is the server's.
-    if (Number.isInteger(error?.code)) answered({ok: false, errorName: `mcp ${error.code}`});
+    if (Number.isInteger(error?.code)) answered(transportError(error.code));
   });
   let timer;
   const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new LaneTimeout(method, call)), limitMs); });
@@ -86,8 +92,14 @@ export function helpersOf(output, runtimeRoot, engineBundle) {
 }
 
 // The device steps, each a bounded ssh whose node launch is journaled in the run's journal once `journalTo(run)` named
-// it (./live.mjs boundedExec). -> {home, scenes, goldens, live, matrix, keyRoute, prepare, cleanup, preflight, serveSpec, helpers, journalTo}.
-export function matrixOps(device, {exec = execFileSync} = {}) {
+// it (./live.mjs boundedExec). A stopped lane's capture (`liveAsync`, ./stop-capture-run.mjs) is the one step that does
+// not block: the lane's late answer is still listened to while it runs, and its ssh is killed at the controller's
+// remaining budget (`timeoutMs`), not a step bound of its own.
+// -> {home, scenes, goldens, live, liveAsync, matrix, keyRoute, prepare, cleanup, preflight, serveSpec, helpers, journalTo}.
+const execFileAsync = (command, args, options) => new Promise((resolve, reject) => {
+  execFile(command, args, options, (error, stdout) => (error ? reject(Object.assign(error, {stdout})) : resolve(stdout)));
+});
+export function matrixOps(device, {exec = execFileSync, execAsync = execFileAsync} = {}) {
   const journal = {run: null};
   const bounded = boundedExec(exec, journal);
   const base = deviceOps(device, {exec: bounded});
@@ -95,6 +107,20 @@ export function matrixOps(device, {exec = execFileSync} = {}) {
   return {
     home: base.home, scenes: base.scenes, goldens: base.goldens, prepare: base.prepare, cleanup: base.cleanup,
     live: args => cli(LIVE_DEVICE, args, {answersOnFailure: true}),
+    liveAsync: async (args, {timeoutMs}) => {
+      const {command, args: remote} = remoteCommand(device, `cd ${PARITY_CHECKOUT} && node ${LIVE_DEVICE} ${args.map(quote).join(' ')}`);
+      const argv = command === 'ssh' ? [...SSH_OPTIONS, ...remote.slice(0, -1), journaledScript(String(remote.at(-1)), journal.run)] : remote;
+      let stdout;
+      try { stdout = await execAsync(command, argv, {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, killSignal: 'SIGKILL'}); } catch (error) {
+        let answer = null;
+        try { answer = lastJson(error.stdout ?? ''); } catch {}
+        if (answer?.error) throw new Error(`live-device.mjs ${args[0]}: ${answer.error}`);
+        throw error;
+      }
+      const out = lastJson(stdout);
+      if (out?.error) throw new Error(`live-device.mjs ${args[0]}: ${out.error}`);
+      return out;
+    },
     matrix: args => cli(MATRIX_DEVICE, args),
     keyRoute: args => cli(KEY_ROUTE_DEVICE, args),
     preflight: ({host, engine, approvedEngine, prepared}) => lastJson(ssh(preflightScript({host, engine, approvedEngine, prepared, surface: 'computer'}))),
@@ -126,11 +152,12 @@ export function matrixOps(device, {exec = execFileSync} = {}) {
 // lengths on a mismatch) and a cut-off key target walk's pid (`cua/keyTargetCutOff`, #582) ride on its error too, which
 // a typeUnconfirmed row keeps (#590, ./steps.mjs readbackOf).
 // -> {actionInterval, receivedAt, hidIdleMs, entered, intervention, observation, activationGuardMs, activationClick, paste, elementClick,
-// coordinateClick, interruption, errorName, typeReadback, keyTargetCutOff}, each null when absent.
+// coordinateClick, interruption, errorName, typeReadback, keyTargetCutOff, engineMs}, each null when absent (`engineMs`: the
+// engine client's round trip for the cell's last engine request, cua/engineMs).
 export const engineMetaOf = meta => Object.fromEntries([['actionInterval', 'cua/actionInterval'], ['receivedAt', 'cua/receivedAt'], ['hidIdleMs', 'cua/hidIdleMs'],
   ['entered', 'cua/entered'], ['intervention', 'cua/intervention'], ['observation', 'cua/observation'], ['activationGuardMs', 'cua/activationGuardMs'],
   ['activationClick', 'cua/activationClick'], ['paste', 'cua/paste'], ['elementClick', 'cua/elementClick'], ['coordinateClick', 'cua/coordinateClick'], ['interruption', 'cua/interruption'],
-  ['errorName', 'cua/errorName'], ['typeReadback', 'cua/typeReadback'], ['keyTargetCutOff', 'cua/keyTargetCutOff']].map(([key, name]) => [key, meta?.[name] ?? null]));
+  ['errorName', 'cua/errorName'], ['typeReadback', 'cua/typeReadback'], ['keyTargetCutOff', 'cua/keyTargetCutOff'], ['engineMs', 'cua/engineMs']].map(([key, name]) => [key, meta?.[name] ?? null]));
 
 // The lane: the serve of `host` and `engine` on the prepared home, an MCP client that accepts only the computer-use
 // approval of one of the scenes' apps (recorded in meta.elicitations), and its first cell. Every js result's engine
@@ -138,12 +165,18 @@ export const engineMetaOf = meta => Object.fromEntries([['actionInterval', 'cua/
 // stops the lane at once; the first result attests the host. -> {client, js(code, timeoutMs) -> {ok, value|error,
 // inCellMs, wallMs, route, engine, at}} (`at`: the device-clock window around the call, timedCode; `engine`: the last
 // call's input meta, engineMetaOf).
-export async function connectLane({ops, pre, prepared, host, engine, connect, bundleIds, meta, stderrFile, now = () => performance.now()}) {
+// `onStop(error, client)`: called when the lane stops while it connects, before its client is closed (a stopped lane's
+// capture, ./stop-capture-run.mjs).
+export async function connectLane({ops, pre, prepared, host, engine, connect, bundleIds, meta, stderrFile, onStop = null, now = () => performance.now()}) {
   const client = connect({...ops.serveSpec({pre, prepared, host, engine}), clientName: 'cua-native-matrix',
     answer: msg => (isSceneApproval(msg, bundleIds) ? {action: 'accept', content: {}} : {action: 'decline'}),
     onElicitation: (row, msg) => meta.elicitations.push({t: row.t, app: msg.params?._meta?.tool_params?.app ?? null, action: row.action}),
     stderrFile});
-  const closing = async error => { try { await client.close(); } catch {} throw error; };
+  const closing = async error => {
+    try { await onStop?.(error, client); } catch {}
+    try { await client.close(); } catch {}
+    throw error;
+  };
   const serverInfo = await client.initialize().then(answer => answer?.serverInfo ?? null, closing);
   await client.request('tools/list').catch(closing);
   const js = async (code, timeoutMs = CELL_MS) => {
@@ -189,6 +222,11 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
   let pending = null, focusHash = sha256Hex(''), source = 'com.apple.keylayout.ABC';
   const reading = () => ({at: 0, frontmost: front ? {pid: front.pid, bundleId: front.bundleId, owned: true} : null,
     topWindow: front ? {ownerPid: front.pid, number: front.window.number, bounds, owned: true} : null});
+  // The live hold's device answers (`live` and the capture's `liveAsync`).
+  const liveAnswer = args => ({begin: {refusals: [], frontmost: {bundleId: 'com.example.owner'}, engineStop: {stopped: true}}, watch: args[1] === 'start' ? {watching: true, pid: 1} : {activations: []},
+      recover: {ok: true, putBack: {ok: true, steps: {'engine-stop': {ok: true}}}},
+      'stop-capture': {hosted: true, at: new Date(clock()).toISOString(), boundMs: 90_000, spentMs: 0, steps: [], processes: [], stacks: [],
+        log: {timedOut: false, exit: 0, truncated: false, processes: {}, subsystems: {}, engineFormats: {}, unparsed: 0}, reports: [], apps: {front: null, running: {}}, unparsed: {}}})[args[0]] ?? {};
   return {
     home: step('home', '/Users/owner'),
     scenes: step('scenes', args => {
@@ -204,9 +242,9 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
       }
     }),
     goldens: step('goldens', {steps: [], stopped: true}),
-    live: step('live', args => ({begin: {refusals: [], frontmost: {bundleId: 'com.example.owner'}, engineStop: {stopped: true}}, watch: args[1] === 'start' ? {watching: true, pid: 1} : {activations: []},
-      recover: {ok: true, putBack: {ok: true, steps: {'engine-stop': {ok: true}}}},
-      'stop-capture': {hosted: true, at: new Date(clock()).toISOString(), boundMs: 90_000, spentMs: 0, steps: [], processes: [], samples: [], log: {text: '', timedOut: false, exit: 0, truncated: false}, reports: [], apps: {front: null, running: {}}}})[args[0]] ?? {}),
+    live: step('live', liveAnswer),
+    // The capture's ssh does not block (matrixOps): logged as a `live` step all the same.
+    liveAsync: async args => step('live', liveAnswer)(args),
     matrix: step('matrix', args => {
       const at = [clock(), clock()];
       switch (args[0]) {

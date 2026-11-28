@@ -67,7 +67,7 @@ import {BACKGROUND_PAIRINGS, CONCURRENT_USE, CONCURRENT_USE_SHEET, SCENES} from 
 import {cellResult, validateCellResult, writeCellResult} from './cell-result.mjs';
 import {checkVendorPreflight} from './goldens.mjs';
 import {BIND} from './goldens-cells.mjs';
-import {BIND_MS, connectLane, helpersOf} from './lane.mjs';
+import {BIND_MS, LaneTimeout, connectLane, helpersOf} from './lane.mjs';
 import {caseCells, findingCell, launchCell, launchCheckCell, selectCell} from './matrix-cells.mjs';
 import {accountActivations, judgeInterference, userWindowOf} from './oracle.mjs';
 import {manifestOf} from './manifest.mjs';
@@ -84,7 +84,7 @@ import {ABC, UNICODE_PLAN, unicodeRowsOf} from './unicode-plan.mjs';
 import {malformedBaseline, ownerInputNow, venueInputMarks} from './owner-input.mjs';
 import {REFOCUS_THROUGH, unicodeSection} from './unicode-run.mjs';
 import {FixtureChanged, typingWarmUp} from './warm-up-run.mjs';
-import {captureStop} from './stop-capture-run.mjs';
+import {finishStopCapture, snapshotStop} from './stop-capture-run.mjs';
 
 export {PASTING};
 
@@ -318,6 +318,10 @@ async function runOnce(options, io) {
     // from both sides, meta.runner the run's attestation, its install the approved runtime and engine this run serves.
     Object.assign(meta, hostedRunOf(pre.runner ?? null, io.env ?? process.env, {approvedRuntime, approvedEngine, ...(io.vmIdentity ? {controllerVm: io.vmIdentity} : {})}));
     refuseKeyRouteUnattested(plan, meta, io);
+    // What a stopped lane's capture samples (./stop-capture-run.mjs): the lane's engine by its executable, the run's start.
+    ctx.captureSpec = {lane: engine === 'cua' ? {engineExec: `${pre.engine?.installed?.bundlePath ?? approvedEngine}/Contents/MacOS/cua-engine`} : {helperRoot: pre.runtimeRoot ?? approvedRuntime},
+      since: Date.parse(started)};
+    ctx.onLaneStop = where => snapshotStop(ctx, where);
 
     const scenes = scenesOf(plan);
     meta.fixtures = {
@@ -350,7 +354,12 @@ async function runOnce(options, io) {
     startWitness(ctx, [...new Set([...(plan.concurrent ?? []).map(driven => PROBE_ROWS.concurrent(driven).user), ...(plan.intervention?.includes('saveSheet') ? ['textedit'] : []),
       ...(plan.sheet ? [PROBE_ROWS.sheet.user] : [])])]);
     const stderrFile = dryRun ? undefined : join(mkdtempSync(join(tmpdir(), 'cua-matrix-serve-')), 'serve-stderr.txt');
-    ctx.lane = guardLane(ctx, await connectLane({ops, pre, prepared, host, engine, connect: io.connect, bundleIds: [...SCENE_ORDER.map(id => SCENES[id].bundleId), WINDOWLESS_BUNDLE_ID], meta, stderrFile}));
+    // A lane that stops while it connects is captured before its client is closed.
+    const onStop = (error, client) => {
+      if (error instanceof LaneTimeout) ctx.laneTimeout = {label: 'lane first cell', sample: n, call: error.call};
+      return snapshotStop(ctx, 'lane connect', client);
+    };
+    ctx.lane = guardLane(ctx, await connectLane({ops, pre, prepared, host, engine, connect: io.connect, bundleIds: [...SCENE_ORDER.map(id => SCENES[id].bundleId), WINDOWLESS_BUNDLE_ID], meta, stderrFile, onStop}));
     for (const id of scenes) {
       // getApp emits its text: the scene's own window in front first, so that text is the run's.
       const front = activate(ctx, id);
@@ -400,15 +409,15 @@ async function runOnce(options, io) {
     log(`run ${n} stopped: ${error.message}`);
   } finally {
     // Ruling 1282 (2): a lane that stopped is captured as the stop found it, before anything of it is torn down (the
-    // witness finished, the lane closed, the put-back's scenes-down and apps-check): ./stop-capture-run.mjs.
-    if (!complete || problems.length) {
-      const lane = engine === 'cua' ? {engineExec: `${pre?.engine?.installed?.bundlePath ?? approvedEngine}/Contents/MacOS/cua-engine`} : {helperRoot: pre?.runtimeRoot ?? approvedRuntime};
-      try { await captureStop(ctx, {lane, since: Date.parse(started), client: ctx.lane?.client ?? null}); } catch (error) { meta.stopCapture = {captured: false, error: String(error.message).slice(0, 300)}; }
-    }
+    // witness finished, the lane closed, the put-back's scenes-down and apps-check): ./stop-capture-run.mjs. The fallback
+    // of the points that capture it first (a lane timeout, a connect's stop, a launch row's throw); once only.
+    if (!complete || problems.length) await snapshotStop(ctx, 'run end');
     let witnessed = null;
     try { witnessed = await finishWitness(ctx); } catch (error) { problems.push(`R3's witness tap could not be finished: ${error.message}`); }
     finishProbeWitness(ctx, witnessed);
     if (ctx.watcher !== null) finishWatch(ctx, witnessed);
+    // The call the lane gave up on as it stands before its client is closed (a late answer after the capture).
+    finishStopCapture(ctx);
     if (ctx.lane) { try { await ctx.lane.client.close(); } catch {} }
     quitLaunched(ctx);
     exportElectronMode(ctx);
@@ -974,7 +983,7 @@ async function launchRowOf(ctx, {scene, user}) {
   if (!userWindow) return push(ctx, {...row, invalid: `the user window (${user}) was not in front before the launch`});
   if (before.watcher !== true) return push(ctx, {...row, invalid: 'the activation watcher was not running before the launch'});
   const readings = {apps, activate: activationOf(ctx, userApp), before: keyReading(before)};
-  let from = null, to = null, recorded = null;
+  let from = null, to = null, recorded = null, threw = false;
   try {
     const intent = ctx.ops.matrix(['launched', 'intent', scene, '--run', ctx.run]);
     if (!Number.isSafeInteger(intent?.at)) return push(ctx, {...row, invalid: 'the launch\'s intent could not be journaled: nothing was sent'});
@@ -1000,8 +1009,13 @@ async function launchRowOf(ctx, {scene, user}) {
       launched: SCENES[scene].bundleId, order: {before: before.windowOrder ?? null, after: after.windowOrder ?? null}, targets: [SCENES[scene].bundleId],
       userWindow: {pid: userWindow.pid, number: before.reading?.topWindow?.number ?? null}}});
     return row;
+  } catch (error) {
+    threw = true;
+    throw error;
   } finally {
     if (from !== null) mark(ctx, 'row', key, [from, to ?? from]);
+    // A launch row that threw stopped the run: captured before its cleanup quits the app it launched.
+    if (threw) await snapshotStop(ctx, 'launch row');
     const quit = quitLaunched(ctx);
     if (quit) row.outcome = {...(row.outcome ?? {}), quit: quit.quit};
   }

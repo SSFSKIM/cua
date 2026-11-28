@@ -28,6 +28,16 @@ test('a call that answered timeoutReached is listed apart, with its label and sa
   const {result} = await runWith({plan: planOf('speed-extra'), cellName: 'speed-extra', env: HOSTED, cell: slow});
   const listed = (result.meta.slowCalls ?? []).filter(s => s.label === 'method textedit/frontmost/paste.replace act');
   assert.ok(listed.length > 0, JSON.stringify(result.meta.slowCalls));
-  assert.deepEqual(Object.keys(listed[0]).sort(), ['errorName', 'label', 'ms', 'sample']);
+  assert.deepEqual(Object.keys(listed[0]).sort(), ['engineMs', 'errorName', 'label', 'ms', 'sample']);
   assert.equal(listed[0].errorName, 'timeoutReached');
+});
+
+// The review's Important 5: "at the engine deadline" rests on the engine's own error or its own time for the request
+// (cua/engineMs), never on the call's wall time, which a cell's other work fills.
+test('a call is listed by its engine\'s own time near the deadline, never by its wall time alone', async () => {
+  const near = code => (code.includes('__app.paste(') ? {threw: false, actMs: 5, _meta: {'cua/engineMs': 118_500}} : null);
+  const listed = (await runWith({plan: planOf('speed-extra'), cellName: 'speed-extra', env: HOSTED, cell: near})).result.meta.slowCalls ?? [];
+  assert.ok(listed.length > 0 && listed.every(s => s.engineMs === 118_500 && s.errorName === null), JSON.stringify(listed));
+  const fast = code => (code.includes('__app.paste(') ? {threw: false, actMs: 5, _meta: {'cua/engineMs': 900}} : null);
+  assert.equal((await runWith({plan: planOf('speed-extra'), cellName: 'speed-extra', env: HOSTED, cell: fast})).result.meta.slowCalls, undefined);
 });

@@ -53,6 +53,9 @@ const DOCUMENT = textEditDocument().lines;
 // to change, and none in any scene's fixed content.
 export const TYPED = 'The quick brown fox jumps over the lazy dog.';
 export const PASTED = 'Pack my box with five dozen liquor jugs.';
+// What the warm-up types (./warm-up-run.mjs): a short sentence of dictionary words, capitalised, so no autocorrection or
+// capitalisation in TextEdit rewrites it.
+export const WARM_UP_TEXT = 'Warm up';
 const INVALID_INDEX = 99999;
 // A refusal matched whole (`refusedAs` takes a regular expression's source): the sentence alone, or in the server
 // error's envelope the vendor's helper and cua's service wrap it in (`Computer Use server error <code>: `).

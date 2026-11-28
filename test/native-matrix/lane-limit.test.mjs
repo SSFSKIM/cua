@@ -7,7 +7,7 @@
 import {test, mock} from 'node:test';
 import assert from 'node:assert/strict';
 import {DEADLINE_GRACE_MS, DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
-import {CELL_MS, ENGINE_REQUEST_BOUND_MS, LANE_MARGIN_MS, LaneTimeout, laneLimitMs, requestWithin} from '../../scripts/native-matrix/lane.mjs';
+import {CELL_MS, ENGINE_REQUEST_BOUND_MS, LANE_MARGIN_MS, LaneTimeout, laneLimitMs, matrixOps, outcomeOf, requestWithin} from '../../scripts/native-matrix/lane.mjs';
 
 test('the lane limit is the cell\'s own time plus one engine request\'s bound plus a margin of at least 10 s, never a literal', () => {
   assert.equal(ENGINE_REQUEST_BOUND_MS, DEFAULT_DEADLINE_MS + DEADLINE_GRACE_MS);
@@ -62,7 +62,43 @@ test('a call the lane gave up on is still listened to: a late answer is recorded
     assert.equal(failed.call.answered, false);
     mock.timers.tick(5_000);
     await failed.call.settled;
-    assert.deepEqual([failed.call.answered, failed.call.durationMs, failed.call.answer], [true, limit + 5_000, {ok: false, errorName: 'timeoutReached'}]);
+    assert.deepEqual([failed.call.answered, failed.call.durationMs, failed.call.answer], [true, limit + 5_000, {transport: 'ok', isError: true, errorName: 'timeoutReached', engineMs: null}]);
     assert.ok(!JSON.stringify(failed.call).includes('document text'), 'never a value');
   } finally { mock.timers.reset(); }
+});
+
+// The review's Important 5: the transport apart from the engine's outcome. A cell that caught the engine's
+// timeoutReached answers an MCP envelope that succeeded, and is that error all the same; an MCP error has no engine
+// outcome at all.
+test('a late answer\'s outcome: its transport, and its engine\'s error even when the envelope succeeded, with the engine\'s own time', async () => {
+  assert.deepEqual(outcomeOf({content: [], _meta: {'cua/errorName': 'timeoutReached', 'cua/engineMs': 120_004.5}}), {transport: 'ok', isError: false, errorName: 'timeoutReached', engineMs: 120_004.5});
+  assert.deepEqual(outcomeOf({content: [], _meta: {}}), {transport: 'ok', isError: false, errorName: null, engineMs: null});
+  mock.timers.enable({apis: ['setTimeout', 'Date']});
+  try {
+    const failing = {request: () => new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error('MCP error'), {code: -32001})), 200_000))};
+    let failed = null;
+    const pending = requestWithin(failing, 'tools/call', {}, 100_000).catch(error => { failed = error; });
+    mock.timers.tick(100_000);
+    await pending;
+    mock.timers.tick(100_000);
+    await failed.call.settled;
+    assert.deepEqual(failed.call.answer, {transport: 'mcp -32001', isError: null, errorName: null, engineMs: null});
+  } finally { mock.timers.reset(); }
+});
+
+// The review's Important 1: the capture's ssh does not block (the late answer is listened to while it runs), carries the
+// ssh options and the run's journal, and is killed at the controller's remaining budget, not a step bound of its own.
+test('the capture\'s device call: an ssh killed at the given budget, journaled, its answer the last JSON line', async () => {
+  const calls = [];
+  const ops = matrixOps('mini', {execAsync: async (command, args, options) => { calls.push({command, args, options}); return 'progress\n{"hosted":true}\n'; }});
+  ops.journalTo('/r');
+  assert.deepEqual(await ops.liveAsync(['stop-capture', '--run', '/r'], {timeoutMs: 97_000}), {hosted: true});
+  const [{command, args, options}] = calls;
+  assert.equal(command, 'ssh');
+  assert.deepEqual([options.timeout, options.killSignal], [97_000, 'SIGKILL']);
+  assert.ok(args.includes('ConnectTimeout=15'));
+  assert.match(args.at(-1), /live-journal\.tsv/);
+  assert.match(args.at(-1), /node scripts\/native-matrix\/live-device\.mjs 'stop-capture' '--run' '\/r'/);
+  const failing = matrixOps('mini', {execAsync: async () => { throw Object.assign(new Error('Command failed: ssh /Users/owner/x'), {killed: true, stdout: ''}); }});
+  await assert.rejects(failing.liveAsync(['stop-capture'], {timeoutMs: 1}), {killed: true});
 });

@@ -274,14 +274,16 @@ export async function withLabel(ctx, label, fn) {
 const TAG = /(?:\/\/ cua-matrix-cell: ([\w.-]+))|(?:\/\* live:(\w+ [\w.-]+) \*\/)/;
 const callLabelOf = (ctx, code) => ctx.callLabel ?? (() => { const m = TAG.exec(code); return m ? m[1] ?? m[2] : 'cell'; })();
 // Every lane call's wall time by its label (meta.callTimes, recorded and never judged: the rows keep their own timings),
-// so a stop's call can be set beside the other samples of the same call on both lanes; and each call that took near the
-// engine's deadline or answered timeoutReached (meta.slowCalls: cua's #612 finding, ../hosted-sittings/split.mjs).
+// so a stop's call can be set beside the other samples of the same call on both lanes; and each call whose engine says
+// it reached its deadline, by its own error (timeoutReached) or its own time for the request (cua/engineMs within 10% of
+// the deadline), never by the call's wall time, which a cell's other work fills (meta.slowCalls: cua's #612 finding,
+// ../hosted-sittings/split.mjs).
 export const NEAR_DEADLINE_MS = 0.9 * DEFAULT_DEADLINE_MS;
 function recordCall(ctx, label, r) {
   if (!Number.isFinite(r?.wallMs)) return;
-  const ms = Math.round(r.wallMs), errorName = r.engine?.errorName ?? null;
+  const ms = Math.round(r.wallMs), errorName = r.engine?.errorName ?? null, engineMs = Number.isFinite(r.engine?.engineMs) ? Math.round(r.engine.engineMs) : null;
   ((ctx.meta.callTimes ??= {})[label] ??= []).push(ms);
-  if (ms >= NEAR_DEADLINE_MS || errorName === 'timeoutReached') (ctx.meta.slowCalls ??= []).push({label, sample: ctx.n, ms, errorName});
+  if (errorName === 'timeoutReached' || (engineMs !== null && engineMs >= NEAR_DEADLINE_MS)) (ctx.meta.slowCalls ??= []).push({label, sample: ctx.n, ms, engineMs, errorName});
 }
 export function guardLane(ctx, lane) {
   return {...lane, js: async (code, timeoutMs) => {
@@ -300,8 +302,12 @@ export function guardLane(ctx, lane) {
     const label = callLabelOf(ctx, code);
     let r;
     try { r = await lane.js(code, timeoutMs); } catch (error) {
-      // The call the lane gave up on, still listened to: the stop's capture records whether and how it answered.
-      if (error instanceof LaneTimeout) ctx.laneTimeout = {label, sample: ctx.n, call: error.call};
+      // The call the lane gave up on, still listened to: the stop is captured here, before the error leaves the call and
+      // anything of the lane is torn down (ctx.onLaneStop, ./stop-capture-run.mjs snapshotStop), its late answer kept.
+      if (error instanceof LaneTimeout) {
+        ctx.laneTimeout = {label, sample: ctx.n, call: error.call};
+        await ctx.onLaneStop?.('lane timeout');
+      }
       throw error;
     }
     recordCall(ctx, label, r);

@@ -720,7 +720,14 @@ test('jobs-check with no base reads the last judged sitting C\'s build from the 
     const dated = fs.readdirSync('docs/evidence').filter(d => /^\d{4}-\d{2}-\d{2}-m5-sitting-c-/.test(d)).sort();
     const day = dated.at(-1).slice(0, 10);
     const newest = `docs/evidence/${dated.filter(d => d.startsWith(day)).sort((a, b) => runIdOf(b) - runIdOf(a))[0]}`;
-    const jobs = fs.readdirSync(`${newest}/jobs`).sort().map(n => `${newest}/jobs/${n}/sitting`).filter(d => fs.existsSync(`${d}/cua`));
+    // Each run's latest attempt, as the judge takes it (m5-sitting-c-run-<run>-<attempt>): an earlier one that stopped is
+    // kept in the evidence but never handed to jobs-check.
+    const latest = new Map();
+    for (const n of fs.readdirSync(`${newest}/jobs`)) {
+      const [, run, attempt] = /^m5-sitting-c-run-(\d+)-(\d+)$/.exec(n) ?? [];
+      if (run && Number(attempt) > (latest.get(run)?.attempt ?? 0)) latest.set(run, {attempt: Number(attempt), name: n});
+    }
+    const jobs = [...latest.values()].map(l => l.name).sort().map(n => `${newest}/jobs/${n}/sitting`).filter(d => fs.existsSync(`${d}/cua`));
     const r = cli('jobs-check', '--jobs', jobs.join(','), '--out', out);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const {lastJudged} = JSON.parse(fs.readFileSync(out, 'utf8'));

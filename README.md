@@ -1294,7 +1294,7 @@ The Linux computer surface runs on one native engine, cua's own (cua's own engin
 - **cua's own engine, `cua-engine`** (#171; `docs/doperpowers/specs/2026-10-28-own-linux-engine-design.md`): a
   static binary built from `native/linux-engine/` for x86-64 and arm64, with no shared libraries. The release workflow
   `.github/workflows/linux-engine.yml` builds it, tests it and attests its build provenance, and
-  `runtime/engine/linux-engine.json` pins its version (0.4.6), URLs and SHA-256s. `cua install` fetches the asset for
+  `runtime/engine/linux-engine.json` pins its version (0.4.7), URLs and SHA-256s. `cua install` fetches the asset for
   this machine into `$CUA_HOME/engine/linux/cua-engine` and checks its hash; `cua install --engine` makes that step
   required, so a failed engine download fails the command (cua's own Linux runtime, below). cua's own Linux service
   (`src/services/engine/linux/`) drives it, so no OpenAI JavaScript runs for the computer surface.
@@ -1397,8 +1397,12 @@ Linux the denial is per directory: `profiles.json`, `current.json`, `staging/` a
 computer surface the trusted worker has the network, so the engine, its child, reaches X and the session bus; it
 keeps the same filesystem limits. `launch_app` on Linux starts the application outside the sandbox: cua checks the id
 against the engine's own `list_apps`, resolves it to a desktop entry outside every sandbox write root, and runs it
-with `gio launch` in the desktop session, so the application is not confined with the worker. A connection's own
-`profiles_list` check runs under the connection's mode. `CUA_SHIM_SANDBOX=disabled`, set in `cua serve`'s environment,
+with `gio launch` in the desktop session, so the application is not confined with the worker. That launch passes the
+application `ACCESSIBILITY_ENABLED=1`, beside the desktop session's own variables and nothing else of cua's
+environment (#228). A fresh process `gio` starts then puts its Chromium accessibility bridge on the bus, whatever the
+session's accessibility switch says, and what that process starts inherits the variable. A desktop entry the session
+bus starts itself (`DBusActivatable=true`) and an instance that is already running take the launch without it. A
+connection's own `profiles_list` check runs under the connection's mode. `CUA_SHIM_SANDBOX=disabled`, set in `cua serve`'s environment,
 is the operator's explicit opt-out: nothing is confined and cells reach X and the network again (doctor's `sandbox`
 row says which applies).
 
@@ -1480,22 +1484,26 @@ lack of `DISPLAY`.
   agent's X display answers with the extensions the helper needs.
 
 - **Chrome's own window.** Read through the native route, it exposes no accessibility tree by default. Chrome joins
-  AT-SPI when toolkit accessibility is on (`gsettings set org.gnome.desktop.interface toolkit-accessibility true`).
-  Web content appears only when Chrome is also started with `--force-renderer-accessibility`. The browser surface
-  needs neither.
+  AT-SPI when toolkit accessibility is on (`gsettings set org.gnome.desktop.interface toolkit-accessibility true`),
+  or, in a Debian or Ubuntu X session, whatever that setting says. Joined without
+  `--force-renderer-accessibility`, it still shows frames and nothing under them: no toolbar, no tabs, no page.
+  Once Chrome is on the bus, the flag is what shows its toolbar and its pages (it does not itself put Chrome on the
+  bus). The VM's `google-chrome` is the wrapper cua's provisioning writes, which adds the flag
+  (`deploy/cloud-vm/cua-provision.sh`), which is why Chrome showed its tree there. cua does not ask Chrome to turn its
+  accessibility on, as it does an Electron app (the Electron limitation below). The browser surface needs neither.
 
 ### cua's own Linux runtime
 
 Since #171 M6a every Linux session, browser-only ones included, runs from four parts that `cua install` places under
 `CUA_HOME`, none of them OpenAI's. `runtime/linux-runtime.json` names them, and the runtime's release is made from
-them, `cua-linux-x64-e0.4.6-n24.22.0-s0.163.0-mb71dc1f8185d` on x64 today, so a change to any part is a new release.
+them, `cua-linux-x64-e0.4.7-n24.22.0-s0.163.0-mb71dc1f8185d` on x64 today, so a change to any part is a new release.
 
 | Part | In `CUA_HOME` | Pinned in | Needed by | What a session accepts | Named stand-in |
 |---|---|---|---|---|---|
 | The module tree: the packages cells import (`playwright`, `sharp`, `pngjs`, `jpeg-js`, `pixelmatch`) and `classic-level`, which `cua profiles bind` loads, with their dependencies: 23 packages | `modules/<lock hash>/` | `runtime/modules/` | every session | this cua's tree, whole | none |
 | Node 24.22.0, which cua's own REPL host runs on | `node/<version>/` | `runtime/releases/node/` | every session | a Node cua installed, its bytes as recorded, at 24 or later | `CUA_NODE` |
 | The sandbox helper, `codex-linux-sandbox` (`rust-v0.163.0`; The sandbox, above) | `sandbox/<tag>/` | `runtime/sandbox/linux-sandbox.json` | every session but a `CUA_SHIM_SANDBOX=disabled` one | the pinned helper's bytes, checked at every launch | `CUA_SHIM_SANDBOX=disabled`, which runs none |
-| cua's engine, `cua-engine` 0.4.6 | `engine/linux/cua-engine` | `runtime/engine/linux-engine.json` | computer sessions on cua's engine | a release cua installed, at 0.4.5 or later | `CUA_LINUX_ENGINE_BIN`, for the development harnesses; a local build from `cua engine build` |
+| cua's engine, `cua-engine` 0.4.7 | `engine/linux/cua-engine` | `runtime/engine/linux-engine.json` | computer sessions on cua's engine | a release cua installed, at 0.4.7 or later | `CUA_LINUX_ENGINE_BIN`, for the development harnesses; a local build from `cua engine build` |
 
 A part that is missing, damaged or below that minimum refuses the session when it opens, and the refusal names this
 cua's installer by its absolute path: `runtime_not_installed` (no module tree of this cua's lock, or no Node),
@@ -1545,7 +1553,7 @@ own words, and `retired` lists the vendor releases step 7 names.
 their lock hash, version or tag, which an install never replaces, so an open session keeps those it opened with. The
 engine is one file, `engine/linux/cua-engine`, which an install of another version replaces in one rename: a running
 engine keeps running, but an open session runs whichever file is there the next time it starts its engine, after an
-idle stop for one. cua's service asks every engine it starts for its version first and refuses one older than 0.4.5,
+idle stop for one. cua's service asks every engine it starts for its version first and refuses one older than 0.4.7,
 so what runs is always an engine this cua can drive, though not always the one the session opened with.
 
 **Updating.** The update that brought this runtime, and any later one that moves the module tree or the sandbox
@@ -1561,7 +1569,7 @@ in effect is refused since cua 0.30.0 (`engine_retired`): the sentence names wha
 variable decided and the file also says vendor), then what to undo (unset `CUA_NATIVE_ENGINE`, remove `"engine"` from
 the file, or both) and the one command, `node <this cua>/bin/cua.mjs install --engine`; any other value is
 `invalid_setting`. cua's engine runs only when the
-installed one is at least the version this cua needs (0.4.5), read from the bytes, not by running it: the pinned asset's
+installed one is at least the version this cua needs (0.4.7), read from the bytes, not by running it: the pinned asset's
 version, or `install.json`'s while its SHA-256 is the file's (a file that is the pinned asset needs no `install.json`).
 A home with no engine of cua's, or with an older one, has its computer sessions refused when they open
 (`engine_not_installed`, `engine_outdated`); so has one whose engine neither matches the current pin nor is identified by
@@ -1571,7 +1579,7 @@ that leads the installed engine or its record into the vendor's tree, which the 
 that one command, with `--engine`. No session falls back to another engine. A connection resolves its engine once, when it opens, and keeps it for every launch
 after (an install in between may still replace the file: cua's own Linux runtime, above). cua's service checks the
 version again each time it starts the engine: one older than this cua needs is refused there, with ``cua-engine
-<found> is older than 0.4.5, which this cua needs; run `node <this cua>/bin/cua.mjs install --engine` ``, where `<this
+<found> is older than 0.4.7, which this cua needs; run `node <this cua>/bin/cua.mjs install --engine` ``, where `<this
 cua>` is the checkout or plugin copy that runs the session. `CUA_LINUX_ENGINE_BIN` names another engine file
 in place of the installed one, for the development harnesses only: its `--version` is read once when a session opens
 and held to the same minimum.
@@ -1620,8 +1628,20 @@ row is `skip`.
 
 ### Known limitations (cua's engine)
 
-- **Electron.** An Electron application exposes its tree only when started with `--force-renderer-accessibility`
-  (#228). Without it cua sees one X11 node. cua does not add the flag.
+- **Electron** (#228). Three things, in order. A fresh `launch_app` puts an Electron app on the accessibility bus, and
+  there it shows only its window until its accessibility is turned on. A read of such a window that finds the window
+  alone can ask the app to turn its accessibility on; once the app answers, cua waits up to 2 s for the elements, so that
+  read can take longer than later ones, and the elements come with it when they arrive in time. A screenshot never
+  asks, cua adds no flag to any command line, and only Electron's windows are asked: Chrome, CEF apps and NW.js are read
+  as before. Two answers, at the end of the observation, say there is still no tree:
+  `No accessibility tree: <app>, an Electron app by its window's role, is not on the accessibility bus, which it joins only as it starts; start it again with launch_app to get its elements.`
+  (an app that is not on the bus cannot be reached from outside; starting it again with `launch_app` is a remedy), and
+  `No accessibility tree yet: <app> was asked to turn its accessibility on and has not shown its elements; observe again.`
+  (the wait ended with the window still bare). **What it costs the app.** Where cua's request turned accessibility on,
+  it stays on until the app exits, so the app does more work when its page changes, and one that asks for its
+  accessibility features sees them on. In an Electron 37 or later app, Orca started after that request gets a lesser
+  mode (no inline text boxes, no screen-reader flag) until the app is restarted, which resolves it; Orca already running
+  when cua asks is not affected.
 - **GTK 4 needs `dedicated` mode for input.** Clicks at coordinates, keys, text, scroll, move and drag are refused in
   `shared` mode with `<App> does not accept background input; use a dedicated desktop or activate the window first`.
   Element actions work in both modes.

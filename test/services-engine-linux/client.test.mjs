@@ -17,8 +17,8 @@ const client = (t, engine, options = {}) => {
   return made;
 };
 
-test('MIN_ENGINE_VERSION is 0.4.5 (#512); versions read from the --version line and compare numerically', () => {
-  assert.equal(MIN_ENGINE_VERSION, '0.4.5');
+test('MIN_ENGINE_VERSION is 0.4.7 (#228); versions read from the --version line and compare numerically', () => {
+  assert.equal(MIN_ENGINE_VERSION, '0.4.7');
   assert.equal(engineVersionOf('cua-engine 0.3.0 (9381f166e106)'), '0.3.0');
   assert.equal(engineVersionOf('cua-engine 1.12.4 (local)\n'), '1.12.4');
   for (const line of ['', 'sky_linux 0.3.0', 'cua-engine 0.3 (x)', 'cua-engine v0.3.0 (x)']) assert.equal(engineVersionOf(line), null, line);
@@ -29,11 +29,35 @@ test('MIN_ENGINE_VERSION is 0.4.5 (#512); versions read from the --version line 
 });
 
 test('an engine older than MIN_ENGINE_VERSION is refused before it is started, with the sentence naming the remedy', async t => {
-  const engine = fakeLinuxEngine(t, {version: 'cua-engine 0.4.4 (23f342178d94)'});
+  const engine = fakeLinuxEngine(t, {version: 'cua-engine 0.4.6 (61c97dda619f)'});
   const made = client(t, engine);
-  await assert.rejects(made.request('list_windows', {}), {message: `cua-engine 0.4.4 is older than 0.4.5, which this cua needs; ${REMEDY}`});
-  await assert.rejects(made.capabilities(), {message: /^cua-engine 0\.4\.4 is older than 0\.4\.5/});
+  await assert.rejects(made.request('list_windows', {}), {message: `cua-engine 0.4.6 is older than 0.4.7, which this cua needs; ${REMEDY}`});
+  await assert.rejects(made.capabilities(), {message: /^cua-engine 0\.4\.6 is older than 0\.4\.7/});
   assert.deepEqual(engine.spawns(), [], 'no server was started');
+});
+
+test('the started server\'s own version is held to the minimum too: one swapped in after --version passed is ended before any request reaches it', async t => {
+  // #228 (the whole-branch review, P2): `--version` and `server` are two executions of one path, so an install from an
+  // older checkout can replace the file between them. The server then reports its real version in its capabilities,
+  // and a request carrying `tree_wanted` would reach a parser that refuses it. The handshake is checked as well.
+  for (const [reported, message] of [
+    ['0.4.6', `cua-engine 0.4.6 is older than 0.4.7, which this cua needs; ${REMEDY}`],
+    [undefined, `cua-engine at <path> reported no version this cua recognizes in its capabilities (undefined); ${REMEDY}`],
+    ['v0.4.7', `cua-engine at <path> reported no version this cua recognizes in its capabilities ("v0.4.7"); ${REMEDY}`],
+  ]) {
+    const engine = fakeLinuxEngine(t, {version: 'cua-engine 0.4.7 (3944622deb44)', behaviour: `export function answer(command, input, ctx) {
+      if (command === 'capabilities') return {output: {backend: 'x11', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: 'retained', desktop: true},
+        text: {paste: 'verified', literal: true}, desktop: ctx.desktop, ${reported === undefined ? '' : `version: ${JSON.stringify(reported)}, `}build: 'swapped'}};
+    }`});
+    const made = client(t, engine);
+    const expected = message.replace('<path>', engine.path);
+    await Promise.all([
+      assert.rejects(made.request('get_window_state', {window: {id: 7}, include_screenshot: true, tree_wanted: false}), {message: expected}, String(reported)),
+      assert.rejects(made.request('list_windows', {}), {message: expected}, `${reported}: a request queued behind the start`),
+    ]);
+    await assert.rejects(made.capabilities(), {message: expected});
+    assert.deepEqual(engine.requests().map(r => r.command), ['capabilities', 'capabilities'], `${reported}: only the handshakes were sent, one per start`);
+  }
 });
 
 test('an engine whose version cannot be read, or that cannot run, is refused before anything is sent', async t => {
@@ -110,7 +134,7 @@ test('an engine replaced at its path between starts: the next start runs the fil
   assert.equal(newer.spawns().length, 1, 'the next start ran the file now at the path');
   renameSync(older.path, first.path);
   await assert.rejects(made.request('move', {}), {message: 'the X connection broke'});
-  await assert.rejects(made.request('list_windows', {}), {message: `cua-engine 0.4.2 is older than 0.4.5, which this cua needs; ${REMEDY}`});
+  await assert.rejects(made.request('list_windows', {}), {message: `cua-engine 0.4.2 is older than 0.4.7, which this cua needs; ${REMEDY}`});
   assert.deepEqual([older.spawns().length, older.requests().length], [0, 0], 'the older one is never started, and nothing is sent to it');
   assert.equal(newer.spawns().length, 1);
 });

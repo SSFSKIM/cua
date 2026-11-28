@@ -10,7 +10,10 @@
 #   - a private session bus inside it (dbus-run-session), its address DBUS_SESSION_BUS_ADDRESS: a bare runner has none,
 #     and installing D-Bus and AT-SPI starts none;
 #   - accessibility turned on before any application starts, with doctor's own command (A11Y_ENABLE_COMMAND,
-#     src/runtime/linux-desktop.mjs).
+#     src/runtime/linux-desktop.mjs);
+#   - the proof of all this for a driver that changes the session's settings (#228's whole-branch review, P1):
+#     CUA_ACCEPT_RUN, the run directory, with the display and the session bus this script started recorded in its
+#     env/display and env/session-bus (scripts/accept/linux-electron-a11y.mjs `runProof` checks them).
 #
 #   scripts/accept/linux-runtime-env.sh <run dir> -- <command> [args...]   exits with the command's status; 2 when the
 #                                                                          environment cannot be made
@@ -27,6 +30,7 @@ case "${1:-}" in
     # xvfb-run folds the command's standard error into its output; the caller's standard error waits on fd 3.
     exec 2>&3 3>&-
     case "${DISPLAY:-}" in :0|:0.*|'') echo "linux-runtime-env: refusing display '${DISPLAY:-}': the run's display is private" >&2; exit 2 ;; esac
+    if [ -n "${CUA_ACCEPT_RUN:-}" ]; then printf '%s\n' "$DISPLAY" > "$CUA_ACCEPT_RUN/env/display"; fi
     openbox > "$XDG_RUNTIME_DIR/openbox.log" 2>&1 &
     wm=$!
     trap 'kill "$wm" 2>/dev/null || true' EXIT
@@ -47,6 +51,7 @@ case "${1:-}" in
   --bus-stage)
     # Inside the bus: accessibility on, then the command.
     shift; [ "$1" = -- ] && shift
+    if [ -n "${CUA_ACCEPT_RUN:-}" ]; then printf '%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$CUA_ACCEPT_RUN/env/session-bus"; fi
     # The module's path is an argument, imported by its file URL: never part of the program's source.
     enable="$(node --input-type=module -e 'import {pathToFileURL} from "node:url"; const {A11Y_ENABLE_COMMAND} = await import(pathToFileURL(process.argv[1]).href); process.stdout.write(A11Y_ENABLE_COMMAND)' "$repo/src/runtime/linux-desktop.mjs")"
     # shellcheck disable=SC2086 # the command is doctor's, one word per argument, none quoted
@@ -60,5 +65,9 @@ run="$1"
 shift 2
 lines="$(node "$here/linux-runtime-env.mjs" "$run")" || exit 2
 eval "$lines"
+# The proof's directory, <run>/env, was made fresh by linux-runtime-env.mjs (which refuses one that exists), so no record
+# of an earlier environment can stand in for this one's, and nothing is ever cleared.
+CUA_ACCEPT_RUN="$(cd "$run" && pwd -P)"
+export CUA_ACCEPT_RUN
 exec 3>&2
 exec xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' "$0" --display-stage -- "$@"

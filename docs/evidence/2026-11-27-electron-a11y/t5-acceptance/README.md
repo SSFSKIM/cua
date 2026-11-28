@@ -6,8 +6,9 @@ engine in the trusted worker, and the applications outside the sandbox. "A test 
 the service cannot see what the test saw" (§G). Two checks run beside them: a screenshot asks nothing, and gedit's
 observation is unchanged.
 
-- **Head:** `47c565ce9` on `228-t5`: feat/228 at `3944622de`, main merged at `a84715092`, the 0.4.7 pin with
-  `MIN_ENGINE_VERSION` 0.4.7 (`62a30edee`), and this driver.
+- **Head:** `26f48fb6c` on `228-final-fix`: feat/228 at `4fa7f00eb` with the whole-branch review's fixes (the
+  server's own version held to the minimum, doctor's sentences, and this driver's proof of its session). The first
+  counted run was at `47c565ce9` on `228-t5` (2026-11-28 20:03Z, verdict PASS); this run replaces its `out/`.
 - **Release:** `linux-engine-v0.4.7`, built from `3944622de` by run
   https://github.com/SSFSKIM/cua/actions/runs/46181361665. `cua install` at the head fetched it by the pin, so the
   runtime was `cua-linux-x64-e0.4.7-n24.22.0-s0.163.0-mb71dc1f8185d` (`out/install-candidate.json`). Its x64 asset's
@@ -15,7 +16,7 @@ observation is unchanged.
   `cua-engine 0.4.7 (3944622deb44)`.
 - **Base:** main at `a84715092` (cua 0.30.5, engine 0.4.6, none of #228), installed by its own checkout into a home of
   its own (`out/install-base.json`).
-- **Run:** on the #171 VM (x86-64, Ubuntu 24.04), 2026-11-28 20:03 to 20:04Z, under the host lock
+- **Run:** on the #171 VM (x86-64, Ubuntu 24.04), 2026-11-28 21:44 to 21:45Z, under the host lock
   (`out/lock-lines.txt`). It exited 0, with verdict PASS (`out/verdict.json`).
 
 ## How it ran
@@ -52,7 +53,15 @@ The command:
 - The second marker's arrival proves the monitor saw everything routed before it, so a count of zero is a count.
 - Whether an application is on the bus is read from the registry's listing and each name's process. A listing that
   cannot be read whole counts as unknown, never as empty.
-- The switches are read and set on `org.a11y.Status`.
+- The switches are read and set on `org.a11y.Status`, only after the driver has checked that the session is the
+  run's own. `linux-runtime-env.sh` exports `CUA_ACCEPT_RUN` and records the display and the session bus it started
+  in the run's `env/`, and the driver's `runProof` requires them, the run's `HOME` and `XDG_RUNTIME_DIR`, and every
+  home inside the run. Without that proof it refuses before any bus tool runs. It also saves both switches at its start
+  and puts them back at its end; each report's `switches` has `found` and `restored`, which are equal.
+- Live 1's desktop entry writes the fixture's arguments by the Desktop Entry rules (`execField`), and its user-data
+  directory is `live1 100%`, so a space and a `%` go through `gio launch` intact.
+- The gedit comparison refuses to run while `CUA_LINUX_ENGINE_BIN` is set, and its base pass drops any such override,
+  so each pass runs its own home's engine.
 
 **Every expectation is a check.** A scenario passes only when each of its checks did. Each report has a `checks` list
 and the observations' text.
@@ -96,7 +105,7 @@ the fixture's window is seen and the switches are as set. Then each fails on its
 **The 0.4.6 override** (`out/override-control.json`: the head, `CUA_LINUX_ENGINE_BIN` naming a copy of 0.4.6 in the
 run). §G 1 fails because the open is refused. `cua serve` exits 1 before it answers `initialize`, and its stderr reads:
 
-    cua: the default engine (cua) selects cua's own engine, and CUA_LINUX_ENGINE_BIN names /Users/new/.local/share/cua-171/t183/run3/engine-046/cua-engine, which is 0.4.6, older than 0.4.7, which this cua needs: unset CUA_LINUX_ENGINE_BIN, then run `node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-t5/bin/cua.mjs install --engine` [engine_outdated]
+    cua: the default engine (cua) selects cua's own engine, and CUA_LINUX_ENGINE_BIN names /Users/new/.local/share/cua-171/t183/run4/engine-046/cua-engine, which is 0.4.6, older than 0.4.7, which this cua needs: unset CUA_LINUX_ENGINE_BIN, then run `node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-final-fix/bin/cua.mjs install --engine` [engine_outdated]
       a `cua` from another checkout installs that checkout's engine, not this one's
 
 `judge.mjs` holds the code, the sentence and the hint to `outdatedOverrideMessage` and `ENGINE_HINT_LITERAL`
@@ -126,7 +135,7 @@ So with the minimum left at 0.4.5, every screenshot on a 0.4.5 or 0.4.6 engine w
   - `engine-direct.jsonl`;
   - `verdict.json`;
   - `install-*.json`, `doctor-*.json`;
-  - `steps.log`, `lock-lines.txt`.
+  - `steps.log.txt`, `lock-lines.txt`.
 
 Two earlier runs, not counted, found bugs in the driver and not in cua:
 - the engine's window record names no process, so the driver now reads `_NET_WM_PID` from X;

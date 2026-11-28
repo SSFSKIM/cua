@@ -1,5 +1,5 @@
 {
-  "home": "/Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua",
+  "home": "/Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua",
   "ok": true,
   "checks": [
     {
@@ -10,17 +10,17 @@
     {
       "name": "runtime.installed",
       "status": "pass",
-      "detail": "cua's own runtime cua-linux-x64-e0.4.7-n24.22.0-s0.163.0-mb71dc1f8185d at /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c: its module tree, Node and sandbox helper are installed, and current.json names it, the last install that completed here"
+      "detail": "cua's own runtime cua-linux-x64-e0.4.7-n24.22.0-s0.163.0-mb71dc1f8185d at /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c: its module tree, Node and sandbox helper are installed, and current.json names it, the last install that completed here"
     },
     {
       "name": "runtime.modules",
       "status": "pass",
-      "detail": "the module tree at /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c verifies: 23 packages, each file's digest, and 12 native files by SHA-256"
+      "detail": "the module tree at /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c verifies: 23 packages, each file's digest, and 12 native files by SHA-256"
     },
     {
       "name": "runtime.node",
       "status": "pass",
-      "detail": "the pinned Node 24.22.0 at /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/node/24.22.0/bin/node, its bytes the ones its install record names"
+      "detail": "the pinned Node 24.22.0 at /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/node/24.22.0/bin/node, its bytes the ones its install record names"
     },
     {
       "name": "sandbox",
@@ -30,12 +30,12 @@
     {
       "name": "sandbox.launcher",
       "status": "pass",
-      "detail": "cua's own sandbox confines the children: the pinned helper /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox (SHA-256 da88ac0975a1138b0c90d7cecdf6d30de26e9fc36296d4d537bb9cf1cdb0f344); no Codex CLI is launched"
+      "detail": "cua's own sandbox confines the children: the pinned helper /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox (SHA-256 da88ac0975a1138b0c90d7cecdf6d30de26e9fc36296d4d537bb9cf1cdb0f344); no Codex CLI is launched"
     },
     {
       "name": "run.stale",
       "status": "pass",
-      "detail": "/Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/run: nothing stale"
+      "detail": "/Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/run: nothing stale"
     },
     {
       "name": "runtime.leftovers",
@@ -50,12 +50,12 @@
     {
       "name": "accessibility.bus",
       "status": "pass",
-      "detail": "AT-SPI (org.a11y.Bus) is on the session bus at unix:path=/tmp/dbus-yO3nDGJrPk,guid=693e16a310f6ad92c75b7f896b0b33a0"
+      "detail": "AT-SPI (org.a11y.Bus) is on the session bus at unix:path=/tmp/dbus-wsryPYiGpM,guid=75e68cca2c380b30ffd2ba656b0b4b51"
     },
     {
       "name": "accessibility.enabled",
       "status": "pass",
-      "detail": "org.a11y.Status IsEnabled is true on the session bus at unix:path=/tmp/dbus-yO3nDGJrPk,guid=693e16a310f6ad92c75b7f896b0b33a0, so Qt applications put their accessibility trees on the bus and Chromium applications (Electron apps, Chrome) join it as they start"
+      "detail": "org.a11y.Status IsEnabled is true on the session bus at unix:path=/tmp/dbus-wsryPYiGpM,guid=75e68cca2c380b30ffd2ba656b0b4b51, so Qt applications put their accessibility trees on the bus as they start, and so does a Chromium application (an Electron app, Chrome) on Chromium 112 or later with no bridge variable (ACCESSIBILITY_ENABLED, GNOME_ACCESSIBILITY, QT_ACCESSIBILITY) set to 0 at its start; launch_app puts a Chromium application it starts on the bus whatever the switch says"
     },
     {
       "name": "sandbox.userns",
@@ -65,22 +65,22 @@
     {
       "name": "secrets.store",
       "status": "pass",
-      "detail": "0 secrets in /Users/new/.local/share/cua-171/t183/run3/user/.config/claude-secrets (0700, yours, each file 0600)"
+      "detail": "0 secrets in /Users/new/.local/share/cua-171/t183/run4/user/.config/claude-secrets (0700, yours, each file 0600)"
     },
     {
       "name": "secrets.project",
       "status": "skip",
-      "detail": "no project secrets for /Users/new/Developer/GitHub/cua (/Users/new/.local/share/cua-171/t183/run3/user/.config/claude-secrets/projects/-Users-new-Developer-GitHub-cua); /secret KEY in a Claude Code session there, or cua secrets set KEY --project, stores the first"
+      "detail": "no project secrets for /Users/new/Developer/GitHub/cua (/Users/new/.local/share/cua-171/t183/run4/user/.config/claude-secrets/projects/-Users-new-Developer-GitHub-cua); /secret KEY in a Claude Code session there, or cua secrets set KEY --project, stores the first"
     },
     {
       "name": "repl.host",
       "status": "pass",
-      "detail": "cua host (linux) on Node /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the only one on Linux (the browser surface, if on, uses cua's browser service; the vendor host is retired there, #115). The profile listing (browser only): cua host (linux) on Node /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the only one on Linux (the browser surface, if on, uses cua's browser service; the vendor host is retired there, #115)."
+      "detail": "cua host (linux) on Node /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the only one on Linux (the browser surface, if on, uses cua's browser service; the vendor host is retired there, #115). The profile listing (browser only): cua host (linux) on Node /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the only one on Linux (the browser surface, if on, uses cua's browser service; the vendor host is retired there, #115)."
     },
     {
       "name": "engine",
       "status": "pass",
-      "detail": "cua's engine is selected (the default engine): sessions here run the pinned cua-engine 0.4.7 (linux-engine-v0.4.7) at /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/engine/linux/cua-engine, SHA-256 05b9cac46a266f70e280fad533f96f4b9dd5d725348b1ebf2217b9f0b16632cc, behind service cua (cua's own Linux service); device mode shared (the default: CUA_DESKTOP_MODE=dedicated, or \"desktop\": \"dedicated\" in ~/.config/cua/engine.json, gives the agent the desktop); capabilities, from cua-engine started for this check and stopped: backend x11, build 3944622deb44, capture.desktop true, capture.window retained, desktop shared, input.background true, input.desktop true, text.literal true, text.paste verified, tree at_spi, version 0.4.7"
+      "detail": "cua's engine is selected (the default engine): sessions here run the pinned cua-engine 0.4.7 (linux-engine-v0.4.7) at /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/engine/linux/cua-engine, SHA-256 05b9cac46a266f70e280fad533f96f4b9dd5d725348b1ebf2217b9f0b16632cc, behind service cua (cua's own Linux service); device mode shared (the default: CUA_DESKTOP_MODE=dedicated, or \"desktop\": \"dedicated\" in ~/.config/cua/engine.json, gives the agent the desktop); capabilities, from cua-engine started for this check and stopped: backend x11, build 3944622deb44, capture.desktop true, capture.window retained, desktop shared, input.background true, input.desktop true, text.literal true, text.paste verified, tree at_spi, version 0.4.7"
     },
     {
       "name": "chrome.route",
@@ -90,12 +90,12 @@
     {
       "name": "chrome.host.registered",
       "status": "blocked",
-      "detail": "no native-messaging manifest for io.github.ssfskim.cua in /Users/new/.local/share/cua-171/t183/run3/user/.config/google-chrome: the cua extension cannot reach a host; run cua chrome register"
+      "detail": "no native-messaging manifest for io.github.ssfskim.cua in /Users/new/.local/share/cua-171/t183/run4/user/.config/google-chrome: the cua extension cannot reach a host; run cua chrome register"
     },
     {
       "name": "chrome.hosts.live",
       "status": "blocked",
-      "detail": "no cua host is serving in /Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/chrome/b: open Chrome with the cua extension enabled in a profile"
+      "detail": "no cua host is serving in /Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/chrome/b: open Chrome with the cua extension enabled in a profile"
     },
     {
       "name": "maws.hosts",
@@ -130,9 +130,9 @@
   ],
   "runtime": {
     "release": "cua-linux-x64-e0.4.7-n24.22.0-s0.163.0-mb71dc1f8185d",
-    "root": "/Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+    "root": "/Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
     "paths": {
-      "moduleDir": "/Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c/node_modules"
+      "moduleDir": "/Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c/node_modules"
     },
     "parts": {
       "schema": 1,
@@ -161,11 +161,11 @@
     },
     "service": "cua",
     "runs": {
-      "path": "/Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/engine/linux/cua-engine",
+      "path": "/Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/engine/linux/cua-engine",
       "source": "installed"
     },
     "installed": {
-      "path": "/Users/new/.local/share/cua-171/t183/run3/user/.local/share/cua/engine/linux/cua-engine",
+      "path": "/Users/new/.local/share/cua-171/t183/run4/user/.local/share/cua/engine/linux/cua-engine",
       "exists": true,
       "executable": true,
       "sha256": "05b9cac46a266f70e280fad533f96f4b9dd5d725348b1ebf2217b9f0b16632cc",

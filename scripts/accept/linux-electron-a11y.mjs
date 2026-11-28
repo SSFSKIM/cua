@@ -96,6 +96,50 @@ export const uintOf = text => { const m = /uint32 (\d+)/.exec(String(text)); ret
 /** The boolean of a gdbus property reply, `(<true>,)`, or null. */
 export const boolOf = text => (/<true>/.test(String(text)) ? true : /<false>/.test(String(text)) ? false : null);
 
+/**
+ * The problems with the proof that this driver runs inside linux-runtime-env.sh's environment, [] when there are none.
+ * A nonzero DISPLAY alone proves nothing: under a plain xvfb-run from a person's desktop the session bus and the home
+ * are theirs, and the switches this driver sets are their accessibility and screen reader (#228's whole-branch review,
+ * P1). The environment exports CUA_ACCEPT_RUN, its run directory, and records there the display and the session bus it
+ * started (env/display, env/session-bus); HOME and XDG_RUNTIME_DIR are the run's, and CUA_HOME and every other home
+ * this driver names (`homes`) lie inside the run. `read` reads a file's text.
+ */
+export function runProof({env, read, homes = []}) {
+  const run = env.CUA_ACCEPT_RUN;
+  if (typeof run !== 'string' || !run.startsWith('/')) return ['CUA_ACCEPT_RUN is unset: this driver is not inside linux-runtime-env.sh, so neither its session bus nor its home is known to be the run\'s own'];
+  const recorded = name => { try { return read(join(run, 'env', name)).trim(); } catch { return null; } };
+  const inside = path => typeof path === 'string' && path.startsWith(`${run}/`);
+  const problems = [];
+  const display = recorded('display');
+  if (display === null) problems.push(`linux-runtime-env.sh recorded no display in ${run}/env/display`);
+  else if (env.DISPLAY !== display) problems.push(`the display ${JSON.stringify(env.DISPLAY)} is not the one linux-runtime-env.sh started (${display})`);
+  if (!/^:\d+/.test(env.DISPLAY ?? '') || /^:0(\.\d+)?$/.test(env.DISPLAY)) problems.push(`the display ${JSON.stringify(env.DISPLAY)} is not a private one`);
+  const bus = recorded('session-bus');
+  if (bus === null) problems.push(`linux-runtime-env.sh recorded no session bus in ${run}/env/session-bus`);
+  else if (env.DBUS_SESSION_BUS_ADDRESS !== bus) problems.push(`the session bus ${JSON.stringify(env.DBUS_SESSION_BUS_ADDRESS)} is not the one linux-runtime-env.sh started (${bus})`);
+  if (env.HOME !== join(run, 'user')) problems.push(`HOME ${env.HOME} is not the run's (${join(run, 'user')})`);
+  if (env.XDG_RUNTIME_DIR !== join(run, 'xdg-runtime')) problems.push(`XDG_RUNTIME_DIR ${env.XDG_RUNTIME_DIR} is not the run's (${join(run, 'xdg-runtime')})`);
+  if (!inside(env.CUA_HOME)) problems.push(`CUA_HOME ${env.CUA_HOME} is not inside the run ${run}`);
+  for (const home of homes) if (!inside(home)) problems.push(`the home ${home} is not inside the run ${run}`);
+  return problems;
+}
+
+// The Desktop Entry specification's reserved characters in an Exec argument, which a quoted argument holds as they are.
+const EXEC_RESERVED = /[ \t\n"'\\><~|&;$*?#()`]/;
+/**
+ * `argv` as a desktop entry's Exec value (the Desktop Entry specification, "The Exec key"): `%` doubled, so no field
+ * code is read; an argument with a reserved character double-quoted, with `"`, `` ` ``, `$` and `\` escaped by a
+ * backslash; then the value's own string escape, every backslash doubled. An empty argument, or one holding a tab or a
+ * line break, which a desktop file's line cannot carry as one argument, throws.
+ */
+export function execField(argv) {
+  return argv.map(arg => {
+    if (arg === '' || /[\t\n\r]/.test(arg)) throw new Error(`${JSON.stringify(arg)} cannot be written in an Exec field`);
+    const doubled = arg.replaceAll('%', '%%');
+    return EXEC_RESERVED.test(arg) ? `"${doubled.replace(/["`$\\]/g, '\\$&')}"` : doubled;
+  }).join(' ').replaceAll('\\', '\\\\');
+}
+
 // -- the run's bus
 
 const gdbus = args => {
@@ -110,6 +154,14 @@ function setSwitches(isEnabled) {
   // ScreenReaderEnabled off first: the launcher turns IsEnabled on with it, never off.
   sessionCall('org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'ScreenReaderEnabled', '<false>');
   sessionCall('org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', isEnabled ? '<true>' : '<false>');
+  return switches();
+}
+// Puts each switch back as `found` read it (ScreenReaderEnabled first, since setting it on turns IsEnabled on with it);
+// one that could not be read is left alone. -> the switches as read afterwards.
+function restoreSwitches(found) {
+  const set = (name, value) => sessionCall('org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', name, value ? '<true>' : '<false>');
+  if (typeof found.ScreenReaderEnabled === 'boolean') set('ScreenReaderEnabled', found.ScreenReaderEnabled);
+  if (typeof found.IsEnabled === 'boolean') set('IsEnabled', found.IsEnabled);
   return switches();
 }
 
@@ -177,16 +229,18 @@ async function main() {
   const fixture = join(dirname(args.cli), '..', 'scripts', 'native-matrix', 'fixtures', 'electron');
   const report = {driver: 'linux-electron-a11y', cli: args.cli, home: process.env.CUA_HOME ?? null, baseCli: args.baseCli ?? null, baseHome: args.baseHome ?? null,
     override: process.env.CUA_LINUX_ENGINE_BIN ?? null, display: process.env.DISPLAY ?? null, electron: args.electron ?? null, scenarios: []};
-  const preconditions = [];
-  if (!/^:\d+/.test(process.env.DISPLAY ?? '') || /^:0(\.\d+)?$/.test(process.env.DISPLAY)) preconditions.push(`the display ${JSON.stringify(process.env.DISPLAY)} is not a private one`);
+  // The run's own environment first, proved before anything reads or writes a setting on a bus.
+  const preconditions = runProof({env: process.env, read: path => readFileSync(path, 'utf8'), homes: args.baseHome ? [args.baseHome] : []});
   for (const name of BRIDGE_VARS) if (process.env[name] !== undefined) preconditions.push(`${name} is set in the driver's environment`);
   if (process.env.CUA_SHIM_SANDBOX !== undefined) preconditions.push('CUA_SHIM_SANDBOX is set: the service must run confined');
   if (!args.electron) preconditions.push('no Electron: --electron or CUA_T5_ELECTRON');
-  const address = a11yAddress();
-  if (!address) preconditions.push('the session has no accessibility bus');
   report.preconditions = preconditions;
   if (preconditions.length) { report.status = 'FAIL'; return finish(args, report); }
+  const address = a11yAddress();
+  if (!address) { preconditions.push('the session has no accessibility bus'); report.status = 'FAIL'; return finish(args, report); }
   report.a11yBus = address;
+  // Every switch this driver changes is put back as it found it, whatever happens (the run's own bus, but no less).
+  report.switches = {found: switches()};
   const watch = await monitor(address);
   const scratch = mkdtempSync(join(process.env.XDG_RUNTIME_DIR ?? '/tmp', 't5-'));
   const started = [];
@@ -211,9 +265,13 @@ async function main() {
 
   // One session of `cli` (and its home), its approvals the `pinned` apps alone. -> {session, open} where open is null or
   // the refusal; the first cell warms the bootstrap so later cells carry only what they emit.
-  async function sessionOf({cli = args.cli, home = process.env.CUA_HOME, pinned, label}) {
+  // `ownEngine`: the session runs the engine its home installed, never an inherited CUA_LINUX_ENGINE_BIN, which would
+  // take precedence over the home (the gedit comparison's base pass; the whole-branch review, P2).
+  async function sessionOf({cli = args.cli, home = process.env.CUA_HOME, pinned, label, ownEngine = false}) {
     const asked = [];
-    const session = openSession({args: [cli, 'serve'], env: {...process.env, CUA_HOME: home, CUA_SHIM_PERSIST: 'session'}, clientName: `cua-t5-${label}`,
+    const env = {...process.env, CUA_HOME: home, CUA_SHIM_PERSIST: 'session'};
+    if (ownEngine) delete env.CUA_LINUX_ENGINE_BIN;
+    const session = openSession({args: [cli, 'serve'], env, clientName: `cua-t5-${label}`,
       onServerRequest: pinnedApprovals(() => pinned, asked)});
     const init = await Promise.race([session.initialize().then(() => ({ok: true}), error => ({ok: false, error: error.message})),
       session.exited.then(exit => ({ok: false, exit}))]);
@@ -274,7 +332,7 @@ async function main() {
       check('the session\'s IsEnabled and ScreenReaderEnabled are off before the launch', row.switches.IsEnabled === false && row.switches.ScreenReaderEnabled === false, row.switches);
       const id = `cua-t5-fixture-${randomBytes(4).toString('hex')}.desktop`;
       mkdirSync(applications, {recursive: true});
-      writeFileSync(join(applications, id), `[Desktop Entry]\nType=Application\nName=cua T5 Electron fixture\nExec=${fixtureArgv('live1').join(' ')}\nTerminal=false\n`);
+      writeFileSync(join(applications, id), `[Desktop Entry]\nType=Application\nName=cua T5 Electron fixture\nExec=${execField(fixtureArgv('live1 100%'))}\nTerminal=false\n`);
       row.entry = id;
       const pinned = new Set([id]);
       const s = await sessionOf({pinned, label: 'live1'});
@@ -357,6 +415,8 @@ async function main() {
 
     if (args.scenarios.includes('gedit')) await scenario('gedit', async (check, row) => {
       if (!check('a base CLI and its home are named (--base-cli, --base-home)', args.baseCli && args.baseHome)) return;
+      // Each pass runs its own home's engine: an override would make the base pass run the candidate's.
+      if (!check('no CUA_LINUX_ENGINE_BIN is inherited: each pass runs the engine its home installed', process.env.CUA_LINUX_ENGINE_BIN === undefined, process.env.CUA_LINUX_ENGINE_BIN)) return;
       row.switches = setSwitches(true);
       const dir = join(scratch, 'gedit');
       mkdirSync(dir, {recursive: true});
@@ -394,7 +454,7 @@ async function main() {
       row.passes = [];
       for (const pass of passes) {
         const pinned = new Set();
-        const s = await sessionOf({cli: pass.cli, home: pass.home, pinned, label: `gedit-${pass.label}`});
+        const s = await sessionOf({cli: pass.cli, home: pass.home, pinned, label: `gedit-${pass.label}`, ownEngine: true});
         const result = {label: pass.label, cli: pass.cli};
         row.passes.push(result);
         if (!opened(check, result, s)) { delete result.session; return; }
@@ -423,8 +483,11 @@ async function main() {
     await stopOurs();
     for (const child of started) try { process.kill(-child.pid, 'SIGTERM'); } catch {}
     rmSync(scratch, {recursive: true, force: true});
+    report.switches.restored = restoreSwitches(report.switches.found);
   }
-  report.status = report.scenarios.length === args.scenarios.length && report.scenarios.every(s => s.status === 'PASS') ? 'PASS' : 'FAIL';
+  const restored = ['IsEnabled', 'ScreenReaderEnabled'].every(name => report.switches.restored[name] === report.switches.found[name]);
+  report.status = restored && report.scenarios.length === args.scenarios.length && report.scenarios.every(s => s.status === 'PASS') ? 'PASS' : 'FAIL';
+  if (!restored) report.problems = [`the switches were found ${JSON.stringify(report.switches.found)} and left ${JSON.stringify(report.switches.restored)}`];
   return finish(args, report);
 }
 

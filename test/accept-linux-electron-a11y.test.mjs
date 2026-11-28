@@ -2,8 +2,15 @@
 // tells its own markers from an application's requests, and reads gdbus's replies. A count of zero between two
 // markers is the evidence of a screenshot that asked nothing, so a misread here would pass that check silently.
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
-import {boolOf, foldMonitorLine, isMarker, offTheBusSentence, registryNames, requestsBetween, uintOf} from '../scripts/accept/linux-electron-a11y.mjs';
+import {fileURLToPath} from 'node:url';
+import {boolOf, execField, foldMonitorLine, isMarker, offTheBusSentence, registryNames, requestsBetween, runProof, uintOf} from '../scripts/accept/linux-electron-a11y.mjs';
+
+const DRIVER = fileURLToPath(new URL('../scripts/accept/linux-electron-a11y.mjs', import.meta.url));
 
 const call = (sender, destination, path, iface, member) =>
   `method call time=1764358000.123456 sender=${sender} -> destination=${destination} serial=7 path=${path}; interface=${iface}; member=${member}`;
@@ -60,4 +67,58 @@ test('gdbus replies: the registry\'s children, a process id and a switch', () =>
 test('the off-the-bus sentence names the app, as the ticket words it', () => {
   assert.equal(offTheBusSentence('cua-electron-fixture'),
     'No accessibility tree: cua-electron-fixture, an Electron app by its window\'s role, is not on the accessibility bus, which it joins only as it starts; start it again with launch_app to get its elements.');
+});
+
+// The whole-branch review's P5: the fixture's arguments go into a desktop entry's Exec field, where a space splits an
+// argument and a `%` starts a field code. Each argument is written by the Desktop Entry rules: `%` doubled, an argument
+// with a reserved character double-quoted with `"`, `` ` ``, `$` and `\` escaped inside, and the value's own backslash
+// escape applied over the whole.
+test('a desktop entry\'s Exec field: each argument as the Desktop Entry rules spell it', () => {
+  assert.equal(execField(['/usr/bin/electron', '/opt/fixture']), '/usr/bin/electron /opt/fixture');
+  assert.equal(execField(['/tmp/a b/electron', '--data=/run/x 100%']), '"/tmp/a b/electron" "--data=/run/x 100%%"');
+  assert.equal(execField(['/p/50%']), '/p/50%%', 'a % alone is doubled, never quoted for it');
+  assert.equal(execField(['say "hi" $HOME `x` \\n']), '"say \\\\"hi\\\\" \\\\$HOME \\\\`x\\\\` \\\\\\\\n"');
+  for (const bad of ['a\nb', 'a\tb', '']) assert.throws(() => execField([bad]), /cannot be written in an Exec field/, JSON.stringify(bad));
+});
+
+// The whole-branch review's P1: a nonzero DISPLAY does not make the session bus or the home the run's own. The driver
+// takes linux-runtime-env.sh's proof (CUA_ACCEPT_RUN, and the display and session bus it recorded there) before it
+// reads or writes any setting.
+test('the run\'s proof: the environment linux-runtime-env.sh made, its display, bus and homes, or the problems', () => {
+  const files = {'/r/env/display': ':99\n', '/r/env/session-bus': 'unix:path=/tmp/dbus-x,guid=1\n'};
+  const read = path => { if (!Object.hasOwn(files, path)) throw new Error('ENOENT'); return files[path]; };
+  const env = {CUA_ACCEPT_RUN: '/r', DISPLAY: ':99', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/tmp/dbus-x,guid=1', HOME: '/r/user', XDG_RUNTIME_DIR: '/r/xdg-runtime',
+    CUA_HOME: '/r/user/.local/share/cua'};
+  assert.deepEqual(runProof({env, read}), []);
+  assert.deepEqual(runProof({env, read, homes: ['/r/base-home']}), []);
+  assert.match(runProof({env: {...env, CUA_ACCEPT_RUN: undefined}, read}).join('; '), /not inside linux-runtime-env\.sh/);
+  assert.match(runProof({env: {...env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus'}, read}).join('; '), /session bus .* is not the one linux-runtime-env\.sh started/);
+  assert.match(runProof({env: {...env, DISPLAY: ':0'}, read}).join('; '), /display ":0"/);
+  assert.match(runProof({env: {...env, HOME: '/home/someone'}, read}).join('; '), /HOME \/home\/someone is not the run's/);
+  assert.match(runProof({env: {...env, XDG_RUNTIME_DIR: '/run/user/1000'}, read}).join('; '), /XDG_RUNTIME_DIR/);
+  assert.match(runProof({env: {...env, CUA_HOME: '/home/someone/.local/share/cua'}, read}).join('; '), /CUA_HOME .* is not inside the run/);
+  assert.match(runProof({env, read, homes: ['/elsewhere']}).join('; '), /\/elsewhere is not inside the run/);
+  assert.match(runProof({env, read: () => { throw new Error('ENOENT'); }}).join('; '), /recorded no display/);
+});
+
+// Without the proof the driver refuses before it reads or writes a setting: no gdbus, dbus-send or dbus-monitor runs.
+test('without the proof the driver refuses before any bus tool runs, and writes a failing report', () => {
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cua-t5-proof-')));
+  try {
+    const bin = join(scratch, 'bin');
+    mkdirSync(bin);
+    const log = join(scratch, 'calls.log');
+    for (const tool of ['gdbus', 'dbus-send', 'dbus-monitor']) writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> '${log}'\nexit 0\n`, {mode: 0o755});
+    const out = join(scratch, 'report.json');
+    const env = {PATH: `${bin}:${process.env.PATH}`, HOME: scratch, DISPLAY: ':57', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', CUA_T5_ELECTRON: '/bin/true'};
+    const run = spawnSync(process.execPath, [DRIVER, '--out', out], {encoding: 'utf8', env, timeout: 30_000});
+    assert.equal(run.status, 1, run.stderr);
+    assert.equal(existsSync(log), false, existsSync(log) ? readFileSync(log, 'utf8') : '');
+    const report = JSON.parse(readFileSync(out, 'utf8'));
+    assert.equal(report.status, 'FAIL');
+    assert.deepEqual(report.scenarios, []);
+    assert.match(report.preconditions.join('; '), /not inside linux-runtime-env\.sh/);
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
 });

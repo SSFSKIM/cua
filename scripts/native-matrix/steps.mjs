@@ -9,6 +9,8 @@ import {keyWindowCause, overlaps, recordKeyWindowReading} from '../hosted-sittin
 import {guardCause, PANEL_SERVICE, recordKeyUnread, sceneOfCell, sendsPointer} from './alert-guard.mjs';
 import {caretOutcome, caretPrepared} from './caret.mjs';
 import {CAPTURE_ALERT_PROCESS} from './live-checks.mjs';
+import {DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
+import {LaneTimeout} from './lane.mjs';
 import {COMPOSITION_QUIET_MS} from './live-device.mjs';
 import {caseCells, requeryCell} from './matrix-cells.mjs';
 import {userWindowOf} from './oracle.mjs';
@@ -40,7 +42,7 @@ export const mark = (ctx, kind, key, at, apps = []) => {
 export async function js(ctx, kind, key, code, {timeoutMs, apps} = {}) {
   if (kind === 'harness') ctx.harnessKey = key;
   let r;
-  try { r = await ctx.lane.js(code, timeoutMs); } finally { delete ctx.harnessKey; }
+  try { r = await withLabel(ctx, key, () => ctx.lane.js(code, timeoutMs)); } finally { delete ctx.harnessKey; }
   mark(ctx, kind, key, r.at, apps);
   return r;
 }
@@ -262,6 +264,25 @@ function sheetSent(ctx, exempt) {
 // windows (the scene its prelude binds, sceneOfCell; every window of the run when it binds none) and the alert holding
 // neither front nor key, and its scene's app holding the scene window as its key window (keyWindowGuard, counted under
 // the harness cell's key or else the row the cell is for); else AlertGuarded, the cell unsent.
+// The label a lane call's time is kept under (#612, ruling 1284): a case's phase (`<section> <id> <phase>`), a harness
+// step's key, else the cell's own tag. `withLabel` names the calls `fn` makes, the label before it restored after.
+export async function withLabel(ctx, label, fn) {
+  const prior = ctx.callLabel;
+  ctx.callLabel = prior ?? label;
+  try { return await fn(); } finally { ctx.callLabel = prior; }
+}
+const TAG = /(?:\/\/ cua-matrix-cell: ([\w.-]+))|(?:\/\* live:(\w+ [\w.-]+) \*\/)/;
+const callLabelOf = (ctx, code) => ctx.callLabel ?? (() => { const m = TAG.exec(code); return m ? m[1] ?? m[2] : 'cell'; })();
+// Every lane call's wall time by its label (meta.callTimes, recorded and never judged: the rows keep their own timings),
+// so a stop's call can be set beside the other samples of the same call on both lanes; and each call that took near the
+// engine's deadline or answered timeoutReached (meta.slowCalls: cua's #612 finding, ../hosted-sittings/split.mjs).
+export const NEAR_DEADLINE_MS = 0.9 * DEFAULT_DEADLINE_MS;
+function recordCall(ctx, label, r) {
+  if (!Number.isFinite(r?.wallMs)) return;
+  const ms = Math.round(r.wallMs), errorName = r.engine?.errorName ?? null;
+  ((ctx.meta.callTimes ??= {})[label] ??= []).push(ms);
+  if (ms >= NEAR_DEADLINE_MS || errorName === 'timeoutReached') (ctx.meta.slowCalls ??= []).push({label, sample: ctx.n, ms, errorName});
+}
 export function guardLane(ctx, lane) {
   return {...lane, js: async (code, timeoutMs) => {
     if (sendsPointer(code) && ctx.elementGuard) {
@@ -276,7 +297,15 @@ export function guardLane(ctx, lane) {
       if (cause) refuse(ctx, cause, reading);
       if (owned) sheetSent(ctx, keyWindowGuard(ctx, r, ctx.harnessKey ?? `row:${ctx.rows.length}`));
     }
-    return lane.js(code, timeoutMs);
+    const label = callLabelOf(ctx, code);
+    let r;
+    try { r = await lane.js(code, timeoutMs); } catch (error) {
+      // The call the lane gave up on, still listened to: the stop's capture records whether and how it answered.
+      if (error instanceof LaneTimeout) ctx.laneTimeout = {label, sample: ctx.n, call: error.call};
+      throw error;
+    }
+    recordCall(ctx, label, r);
+    return r;
   }};
 }
 
@@ -510,7 +539,8 @@ export async function caseRow(ctx, target, regime, c, {user = null, userWindow =
     if (!front?.ok || !activated(ctx, SCENES[scene].bundleId)) return done({invalid: `${scene} did not come to the front for its prepare`});
   }
   let prepared;
-  try { prepared = span(await ctx.lane.js(cells.prepare)); } catch (error) {
+  const phase = name => `${row.section} ${row.id} ${name}`;
+  try { prepared = span(await withLabel(ctx, phase('prepare'), () => ctx.lane.js(cells.prepare))); } catch (error) {
     if (!(error instanceof AlertGuarded)) throw error;
     // The alert guard refused the prepare (a pointer it would send): nothing of the case sent, its timing with it.
     const refused = done({...error.row});
@@ -569,7 +599,7 @@ export async function caseRow(ctx, target, regime, c, {user = null, userWindow =
   const finish = extra => done({frontKey: {...readings, after: keyReading(after())}, ...extra});
   if (PASTING.includes(c.method)) alertCheck(ctx, `before ${row.id}`);
   let act;
-  try { act = span(c.keys ? await sendKeys(ctx, cells.act, c.keys, {scene, front: before, userWindow, kind: 'row', key}) : await ctx.lane.js(cells.act)); } catch (error) {
+  try { act = span(await withLabel(ctx, phase('act'), () => (c.keys ? sendKeys(ctx, cells.act, c.keys, {scene, front: before, userWindow, kind: 'row', key}) : ctx.lane.js(cells.act)))); } catch (error) {
     if (!(error instanceof AlertHeld)) throw error;
     // The capture alert took the front after the activation: the key unsent, the readings the row's (NO VERDICT).
     const held = done({frontKey: {...readings, before: error.reading, after: keyReading(after())}, ...error.row});
@@ -585,7 +615,7 @@ export async function caseRow(ctx, target, regime, c, {user = null, userWindow =
   const caretAfter = c.caret ? await settledRange() : null;
   if (c.caret) row.caret = {before: caretBefore, after: caretAfter.reading};
   const oracleAfter = regime === 'background' ? read(ctx, focusOf(userWindow), {electronMode: electron, windowOrder: true}) : null;
-  const check = span(await ctx.lane.js(cells.check));
+  const check = span(await withLabel(ctx, phase('check'), () => ctx.lane.js(cells.check)));
   keep('check', check);
   if (electron) row.electronMode = (oracleAfter ?? after({electronMode: true}))?.electronMode ?? null;
   if (!check.ok) return finish({invalid: 'the check cell failed', error: check.error});

@@ -12,10 +12,49 @@ import {classifyHelpers, preflightScript, serveCommand} from '../native-baseline
 import {hostAttestationOf} from '../native-baseline.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {checkoutCli, deviceOps, isSceneApproval} from './goldens.mjs';
+import {DEADLINE_GRACE_MS, DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
 import {sha256Hex} from './matrix-text.mjs';
 import {boundedExec, journaledScript, SSH_OPTIONS} from './live.mjs';
 
 export const CELL_MS = 60_000, BIND_MS = 120_000;
+// How long the lane waits for a call (#612). cua's engine requests run under the REPL's suspended timeout
+// (src/services/engine/client.mjs: nodeRepl.withSuspendedTimeout), so a cell's own timeout_ms never spends them, and
+// each has its own bound: the engine's deadline and the client's grace beyond it. The vendor's helper requests have
+// the same 120 s default (timeoutSeconds, client.js:17, docs/doperpowers/research/2026-10-18-own-native-engine/
+// A-contract.md §2.2) and no grace, so cua's bound covers both lanes. A call is waited for its cell's own time and one
+// engine request together, plus a margin, so the harness never gives up while the engine is still within its bound.
+// Only the harness's give-up point is this: the REPL cell's own timeout_ms and every judged timing (wallMs, inCellMs)
+// are the cell's as before.
+export const ENGINE_REQUEST_BOUND_MS = DEFAULT_DEADLINE_MS + DEADLINE_GRACE_MS;
+export const LANE_MARGIN_MS = 15_000;
+export const laneLimitMs = cellMs => cellMs + ENGINE_REQUEST_BOUND_MS + LANE_MARGIN_MS;
+// How much longer the MCP client keeps a call the lane gave up on, so its late answer is still seen (a stop's capture
+// records it, ./stop-capture-run.mjs).
+const LATE_LISTEN_MS = 10 * 60_000;
+// A lane call that did not answer by its limit. `call`: {sentAt, limitMs, answered, answeredAt, durationMs, answer,
+// settled}, which a late answer completes (answer {ok} or {ok: false, errorName}: the outcome alone, never a value).
+export class LaneTimeout extends Error {
+  constructor(method, call) {
+    super(`MCP ${method} timed out after ${Math.round(call.limitMs / 1000)} s (the lane's limit)`);
+    this.call = call;
+  }
+}
+// What a call answered, by kind alone: ok, or the engine's error name (an MCP error's code when it names none).
+const outcomeOf = result => (result?.isError ? {ok: false, errorName: result?._meta?.['cua/errorName'] ?? 'error'} : {ok: true});
+// `client.request(method, params)` given `limitMs`: its answer, or LaneTimeout at the limit, the call still listened to.
+export function requestWithin(client, method, params, limitMs) {
+  const t0 = Date.now();
+  const call = {sentAt: new Date(t0).toISOString(), limitMs, answered: false, answeredAt: null, durationMs: null, answer: null};
+  const pending = client.request(method, params, limitMs + LATE_LISTEN_MS);
+  const answered = answer => { Object.assign(call, {answered: true, answeredAt: new Date().toISOString(), durationMs: Date.now() - t0, answer}); };
+  call.settled = pending.then(result => answered(outcomeOf(result)), error => {
+    // A connection that closed or a client that gave up is no answer; an MCP error is the server's.
+    if (Number.isInteger(error?.code)) answered({ok: false, errorName: `mcp ${error.code}`});
+  });
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new LaneTimeout(method, call)), limitMs); });
+  return Promise.race([pending, limit]).finally(() => clearTimeout(timer));
+}
 const LIVE_DEVICE = 'scripts/native-matrix/live-device.mjs';
 const MATRIX_DEVICE = 'scripts/native-matrix/matrix-device.mjs';
 const KEY_ROUTE_DEVICE = 'scripts/native-matrix/key-route-device.mjs';
@@ -109,7 +148,7 @@ export async function connectLane({ops, pre, prepared, host, engine, connect, bu
   await client.request('tools/list').catch(closing);
   const js = async (code, timeoutMs = CELL_MS) => {
     const t0 = now();
-    const result = await client.request('tools/call', {name: 'js', arguments: {code: timedCode(code), timeout_ms: timeoutMs}}, timeoutMs + 15_000);
+    const result = await requestWithin(client, 'tools/call', {name: 'js', arguments: {code: timedCode(code), timeout_ms: timeoutMs}}, laneLimitMs(timeoutMs));
     const wallMs = now() - t0;
     attestEngine(meta.nativeEngine, result);
     const attested = result?._meta?.['cua/nativeEngine'];

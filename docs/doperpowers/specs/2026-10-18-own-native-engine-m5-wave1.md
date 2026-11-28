@@ -167,6 +167,13 @@ session's to add on `docs/117-progress`).
     They made chrome's p95 miss.
   - concurrent.sheet@electron was invalid on all 6 samples: R3's positive control, posted at the run's end, went to the
     quit pid that electron/background/launch@finder left. The proof run had no launch row.
+- 2026-11-28, the first-lane effect as the warm-up recorded it (rulings 1278, 1281; 46183449035):
+  - In every run, the first lane's warm-up composition, in both Chrome for Testing and the Electron fixture, composed
+    `partial` (ㄱ only): 6 of 6 first-lane compositions, and 0 of 6 second-lane ones. This held whichever engine ran
+    first.
+  - The judged pressKey.rk after the warm-up read 가 on both engines in every sample.
+  - On this image, the first Korean composition in a fresh Chromium process loses its second key. That is the venue's
+    behaviour, not either engine's, and the warm-up absorbs it.
 
 ## Decision Log
 
@@ -360,6 +367,16 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-28, 1278 (d)'s result: run 46183449035 judged at attempt 2 reads OWNER, with nothing failed. Its evidence is
+  docs/evidence/2026-11-28-m5-sitting-c-1278d (8aaf651fd).
+  - Attempt 1's run job 1 stalled on cua's speed-extra lane: "MCP tools/call timed out", with the setValue.document
+    restore in flight. It is unattributed, 1 in 21, under #612 and ruling 1281. Ruling 1282's `rerun --failed` passed
+    run 1 on its own, and attempt 1 stays in the record.
+  - pressKey.rk is 6/6 on both engines, which meets 1280's condition.
+  - typeText.replace passes at n=30: chrome cua 164.9/229.8 against the vendor's 303.2/398.1, textedit 235.2/300.4
+    against 275.6/321.2. #593's acceptance applied to nothing.
+  - For the owner: paste.replace missed on re-measurement in two venues, electron (58.0/111.5 against 59.7/176.3) and
+    textedit (29.8/76.8 against 30.6/129.7). Both engines got faster in the speed-extra cell, the vendor most.
 - 2026-11-28, ruling 1280: go on 1278 (d). It was dispatched as run 46183449035 at 69d98efa8. Design accepts both (b)
   choices: TextEdit's document is kept and put back by the harness's AX writes, and a second failed put-back fails
   closed. The judging is fixed before the data:

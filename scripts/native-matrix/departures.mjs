@@ -147,6 +147,13 @@ export function acceptedMissProblems(list, judged = judgedCells()) {
   for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i))) out.push(`${name} is accepted twice`);
   return out;
 }
+// Ruling 1285: the accepted misses withdrawn when their ticket closed (the file's `withdrawnAcceptances`: {section, id,
+// ticket, accepted, ruling, why}). They apply to nothing in a judgment; rejudge-base reads them (../hosted-sittings/split.mjs).
+export function readWithdrawnAcceptances(file = DEPARTURES_FILE) {
+  const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (json.withdrawnAcceptances !== undefined && !Array.isArray(json.withdrawnAcceptances)) throw new Error(`${file.pathname ?? file}: withdrawnAcceptances is not a list`);
+  return json.withdrawnAcceptances ?? [];
+}
 // The entries the judge applies. -> [Entry].
 export function usableAcceptedMisses(list, judged = judgedCells()) {
   const names = list.map(rowName);

@@ -197,9 +197,17 @@ test('ruling 1240: an accepted-miss entry that names no speed row, or cites no t
 // the vendor 304.9, p95 406) holds a re-measurement only while cua's median and p95, each as a ratio to the vendor's, are
 // no worse than those; a base miss at n = 3 is not held to it.
 const BOUND = {ruling: '1278', evidence: 'docs/evidence/2026-11-27-m5-sitting-c-split', n: 30, cua: {median: 300.7, p95: 442.0}, vendor: {median: 304.9, p95: 406.0}};
-test('the committed declarations accept typeText.replace\'s miss under #593 and ruling 1240, bound by ruling 1278 to C\'s n = 30, and nothing else', async () => {
-  const {readAcceptedMisses} = await import('../../scripts/native-matrix/departures.mjs');
-  assert.deepEqual(readAcceptedMisses(), [{...ACCEPTED, bound: BOUND}]);
+// Ruling 1285: #593 is closed, resolved by measurement (46183449035: textedit typeText.replace at n = 30, cua 235.2/300.4
+// against the vendor's 275.6/321.2), its acceptance withdrawn. Ruling 1287: the owner accepts electron's and textedit's
+// paste.replace at 46183449035's n = 30 (#614): equal at the median, much better at p95, the vendor faster on this image;
+// each bound to those numbers by cua/vendor ratio, never evaluated at n = 3.
+test('the committed declarations: paste.replace accepted under #614 and ruling 1287, bound at 1278 (d)\'s n = 30; #593 withdrawn under 1285', async () => {
+  const {readAcceptedMisses, readWithdrawnAcceptances} = await import('../../scripts/native-matrix/departures.mjs');
+  const bound = (cua, vendor) => ({ruling: '1287', evidence: 'docs/evidence/2026-11-28-m5-sitting-c-1278d', n: 30, cua: {median: cua[0], p95: cua[1]}, vendor: {median: vendor[0], p95: vendor[1]}});
+  assert.deepEqual(readAcceptedMisses(), [
+    {section: 'speed', id: 'electron/method.paste.replace', ticket: '#614', ruling: '1287', bound: bound([58.006, 111.465], [59.743, 176.349])},
+    {section: 'speed', id: 'textedit/method.paste.replace', ticket: '#614', ruling: '1287', bound: bound([29.836, 76.795], [30.576, 129.691])}]);
+  assert.deepEqual(readWithdrawnAcceptances().map(w => [w.id, w.ticket, w.accepted, w.ruling]), [['textedit/method.typeText.replace', '#593', '1240', '1285']]);
 });
 
 test('ruling 1278: a bounded acceptance holds while the re-measurement\'s cua/vendor ratios are no worse than the bound\'s, else the miss is the owner\'s with why', () => {

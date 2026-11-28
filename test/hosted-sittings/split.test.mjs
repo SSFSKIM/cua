@@ -458,7 +458,7 @@ test('rejudge-base over the committed layers: the rebuild\'s differences from th
       ['method openPanel/background/click.cancel@finder', 'no-verdict', 'equal', true, 'fix'],
       ['method openPanel/background/getAXState.panel@finder', 'no-verdict', 'equal', true, 'fix'],
       ['speed textedit/method.panel.typeText.search', 'no-verdict', 'not judged', true, 'not judged'],
-      ['speed textedit/method.typeText.replace', 'missed-remeasured', 'accepted-miss', true, 'accepted miss'],
+      // #593's acceptance (1240) is withdrawn (ruling 1285): its row reads missed-remeasured as at c0b2ce8f1.
     ]);
     assert.deepEqual(report.refused, []);
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -467,7 +467,7 @@ test('rejudge-base over the committed layers: the rebuild\'s differences from th
     assert.deepEqual(Object.keys(moves), ['cells that do not qualify', 'owner lines', 'the composing-retries section', 'not interfering']);
     assert.deepEqual([moves['cells that do not qualify'].was, moves['cells that do not qualify'].now], ['4 of 418', '1 of 417']);
     assert.deepEqual([moves['owner lines'].left.map(l => /^speed: ([\w/.]+) /.exec(l)?.[1]), moves['owner lines'].arrived],
-      [['electron/method.paste.replace', 'textedit/method.paste.replace', 'textedit/method.typeText.replace'], []]);
+      [['electron/method.paste.replace', 'textedit/method.paste.replace'], []]);
     assert.ok(moves['the composing-retries section'].was.some(l => /vendor 0 retries in 0 group\(s\), 2 never composed/.test(l)));
     assert.ok(moves['the composing-retries section'].now.some(l => /vendor 3 retries in 2 group\(s\), 0 never composed/.test(l)));
     assert.deepEqual([moves['not interfering'].was, moves['not interfering'].now], ['cua 379/382, vendor 379/382', 'cua 381/384, vendor 381/384']);
@@ -572,8 +572,23 @@ test('the base re-judged: a miss the owner accepted reads accepted, explained by
   assert.deepEqual(baseRejudge([{...TYPE, verdict: 'missed'}], [{...TYPE, verdict: 'accepted-miss'}], {acceptedMisses: [accepted]}).refused, []);
   assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'accepted-miss'}], {acceptedMisses: [{...accepted, ruling: undefined}]}).refused.length, 1);
   assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'beat-remeasured'}], {acceptedMisses: [accepted]}).refused.length, 1);
-  // The committed declaration is read by default.
-  assert.deepEqual(baseRejudge([TYPE], [{...TYPE, verdict: 'accepted-miss'}]).refused, []);
+});
+
+// Ruling 1285: #593 closed by measurement, its acceptance withdrawn. A base row that read accepted and now reads a miss
+// is explained by the withdrawal's ruling citation, and only that move.
+test('the base re-judged: an acceptance withdrawn explains its row going from accepted back to a miss', () => {
+  const TYPE = {section: 'speed', id: 'textedit/method.typeText.replace', verdict: 'accepted-miss'};
+  const off = {section: 'speed', id: 'textedit/method.typeText.replace', ticket: '#593', accepted: '1240', ruling: '1285', why: '#593 closed'};
+  const r = baseRejudge([...baseCells({}), TYPE], [...baseCells({}), {...TYPE, verdict: 'missed'}], {acceptedMisses: [], withdrawn: [off]});
+  assert.deepEqual(r.refused, []);
+  assert.deepEqual(r.differences.map(d => [d.cell, d.was, d.now, d.by.kind, d.by.ticket, d.by.ruling]), [['speed textedit/method.typeText.replace', 'accepted-miss', 'missed', 'withdrawn acceptance', '#593', '1285']]);
+  assert.match(renderBaseRejudge({...r, at: '4a0a82b13'}).join('\n'), /^- speed textedit\/method\.typeText\.replace: accepted-miss, now missed \(expected: the acceptance withdrawn, ticket #593, ruling 1285\)$/m);
+  assert.deepEqual(baseRejudge([TYPE], [{...TYPE, verdict: 'missed-remeasured'}], {acceptedMisses: [], withdrawn: [off]}).refused, []);
+  // No ruling, or another move, explains nothing.
+  assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'missed'}], {acceptedMisses: [], withdrawn: [{...off, ruling: undefined}]}).refused.length, 1);
+  assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'beat'}], {acceptedMisses: [], withdrawn: [off]}).refused.length, 1);
+  // The committed withdrawal is read by default.
+  assert.deepEqual(baseRejudge([TYPE], [{...TYPE, verdict: 'missed'}], {acceptedMisses: []}).refused, []);
 });
 
 test('the base re-judged: what no declaration explains refuses, a row leaving the judgment with no rule and a declared row changing verdict while judged among them', () => {

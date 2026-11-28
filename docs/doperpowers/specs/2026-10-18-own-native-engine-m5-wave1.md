@@ -367,6 +367,22 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-28, ruling 1287: the owner accepts electron/method.paste.replace and textedit/method.paste.replace, as
+  measured at n=30 in 46183449035, for the flip, under #614 (P3, deferred, parent #117).
+  - The reading: equal at the median, much better at p95, and the vendor got faster on this image.
+  - Each is a plain acceptedMisses entry citing #614 and 1287. Each carries a bound at those numbers by cua/vendor ratio
+    (median 0.971 electron and 0.974 textedit, p95 0.632 and 0.592), never evaluated at n=3. The bound's figures are
+    the judge's exact statistics, cua rounded up and the vendor rounded down at 0.001, so the same records always hold.
+  - No re-measure is needed, and the next sitting does not hold them to the 10% median bar.
+  - Sitting C's only open items are 1278 (a)'s proof and #612's clean run, both in the next full sitting.
+- 2026-11-28, ruling 1285: (d) is the record (8aaf651fd). #593 is closed, resolved by measurement (textedit
+  typeText.replace at n=30: cua 235.2/300.4 against the vendor's 275.6/321.2).
+  - Its acceptedMisses entry (1240, bound by 1278) is dropped. It is recorded instead in departures.json's
+    `withdrawnAcceptances`, citing #593 and ruling 1285.
+  - rejudge-base reads a base row that was accepted and now reads a miss as explained by that withdrawal: over
+    full-0.3.3, "speed textedit/method.typeText.replace: accepted-miss, now missed (expected: the acceptance withdrawn,
+    ticket #593, ruling 1285)".
+  - The bound's history stays in 1278's entry.
 - 2026-11-28, 1278 (d)'s result: run 46183449035 judged at attempt 2 reads OWNER, with nothing failed. Its evidence is
   docs/evidence/2026-11-28-m5-sitting-c-1278d (8aaf651fd).
   - Attempt 1's run job 1 stalled on cua's speed-extra lane: "MCP tools/call timed out", with the setValue.document

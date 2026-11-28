@@ -21,16 +21,40 @@
   "acceptedMisses": [
     {
       "section": "speed",
+      "id": "electron/method.paste.replace",
+      "ticket": "#614",
+      "ruling": "1287",
+      "bound": {
+        "ruling": "1287",
+        "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
+        "n": 30,
+        "cua": {"median": 58.006, "p95": 111.465},
+        "vendor": {"median": 59.743, "p95": 176.349}
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "ticket": "#614",
+      "ruling": "1287",
+      "bound": {
+        "ruling": "1287",
+        "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
+        "n": 30,
+        "cua": {"median": 29.836, "p95": 76.795},
+        "vendor": {"median": 30.576, "p95": 129.691}
+      }
+    }
+  ],
+  "withdrawnAcceptancesAbout": "Ruling 1285: an accepted miss withdrawn because its ticket closed (scripts/native-matrix/departures.mjs readWithdrawnAcceptances). Each entry names the speed row, the ticket the acceptance cited, the ruling that accepted it (accepted) and the ruling that withdrew it (ruling). It applies to nothing in a judgment; rejudge-base reads a base row that was an accepted miss and now reads a miss as explained by it (scripts/hosted-sittings/split.mjs explanationOf).",
+  "withdrawnAcceptances": [
+    {
+      "section": "speed",
       "id": "textedit/method.typeText.replace",
       "ticket": "#593",
-      "ruling": "1240",
-      "bound": {
-        "ruling": "1278",
-        "evidence": "docs/evidence/2026-11-27-m5-sitting-c-split",
-        "n": 30,
-        "cua": {"median": 300.7, "p95": 442.0},
-        "vendor": {"median": 304.9, "p95": 406.0}
-      }
+      "accepted": "1240",
+      "ruling": "1285",
+      "why": "#593 closed, resolved by measurement: 46183449035, n = 30, cua 235.2/300.4 against the vendor's 275.6/321.2 ms"
     }
   ]
 }

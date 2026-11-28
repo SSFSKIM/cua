@@ -8,7 +8,7 @@
 
 import * as fs from 'node:fs';
 import {DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
-import {readAcceptedMisses, readDepartures} from '../native-matrix/departures.mjs';
+import {readAcceptedMisses, readDepartures, readWithdrawnAcceptances} from '../native-matrix/departures.mjs';
 import {NOT_JUDGED_RULES, notJudgedRuleOf} from '../native-matrix/not-judged.mjs';
 
 // The save-sheet cell's id in a filter: its steps run only when it is listed (a filtered run job, ./plan.mjs).
@@ -272,13 +272,15 @@ export function readJudgeFixes(file = JUDGE_FIXES_FILE) {
 // - a not-judged rule with a ticket (../native-matrix/not-judged.mjs) whose row leaves the judgment (any verdict, now not
 //   judged) and which the rule matches;
 // - an accepted miss (departures.json's acceptedMisses, ruling 1240) whose speed row was a miss and now reads accepted;
+// - an acceptance withdrawn (departures.json's withdrawnAcceptances, ruling 1285) whose speed row was accepted and now
+//   reads a miss;
 // - a fix of the judge's own (readJudgeFixes, ruling 1239) that lists the cell.
 // The declaration counts only when it cites its ruling (`ruling`), whatever the base's commit declared: one with no
 // ruling explains nothing, a ticket notwithstanding. Any other difference refuses the judging, naming each cell. ->
 // {differences: [{cell, was, now, expected, by?: {kind, declaration, ticket, ruling}}], refused: [why]}.
 const rowKey = c => `${c.section} ${c.id}`;
 const cites = d => typeof d?.ruling === 'string' && /^\d+$/.test(d.ruling);
-function explanationOf({cell, was, now}, {departures, rules, acceptedMisses, fixes}) {
+function explanationOf({cell, was, now}, {departures, rules, acceptedMisses, withdrawn = [], fixes}) {
   const section = cell.slice(0, cell.indexOf(' ')), id = cell.slice(cell.indexOf(' ') + 1);
   const departure = departures.find(e => rowKey(e) === cell);
   if (departure && was !== 'not judged' && now === 'declared' && cites(departure)) {
@@ -292,21 +294,25 @@ function explanationOf({cell, was, now}, {departures, rules, acceptedMisses, fix
   if (accepted && ['missed', 'missed-remeasured'].includes(was) && now === 'accepted-miss' && cites(accepted)) {
     return {kind: 'accepted miss', declaration: null, ticket: accepted.ticket ?? null, ruling: accepted.ruling};
   }
+  const off = withdrawn.find(e => rowKey(e) === cell);
+  if (off && was === 'accepted-miss' && ['missed', 'missed-remeasured'].includes(now) && cites(off)) {
+    return {kind: 'withdrawn acceptance', declaration: off.why ?? null, ticket: off.ticket ?? null, ruling: off.ruling};
+  }
   const fix = fixes.find(f => cites(f) && typeof f.commit === 'string' && f.commit && Array.isArray(f.ids) && f.ids.includes(cell));
   return fix ? {kind: 'fix', declaration: fix.commit, ticket: null, ruling: fix.ruling} : null;
 }
-export function baseRejudge(was, now, {departures = readDepartures(), rules = NOT_JUDGED_RULES, acceptedMisses = readAcceptedMisses(), fixes = readJudgeFixes()} = {}) {
+export function baseRejudge(was, now, {departures = readDepartures(), rules = NOT_JUDGED_RULES, acceptedMisses = readAcceptedMisses(), withdrawn = readWithdrawnAcceptances(), fixes = readJudgeFixes()} = {}) {
   const before = new Map(was.map(c => [rowKey(c), c.verdict])), after = new Map(now.map(c => [rowKey(c), c.verdict]));
   const differences = [...new Set([...before.keys(), ...after.keys()])].filter(k => before.get(k) !== after.get(k)).map(cell => {
     const d = {cell, was: before.get(cell) ?? 'not judged', now: after.get(cell) ?? 'not judged'};
-    const by = explanationOf(d, {departures, rules, acceptedMisses, fixes});
+    const by = explanationOf(d, {departures, rules, acceptedMisses, withdrawn, fixes});
     return {...d, expected: by !== null, ...(by ? {by} : {})};
   });
   const unexpected = differences.filter(d => !d.expected);
   return {differences, refused: unexpected.length ? [`the new judge reads the base differently from its own judgment at its commit: ${unexpected.map(d => `${d.cell} ${d.was}, now ${d.now}`).join('; ')}`] : []};
 }
 const byText = by => (by.kind === 'fix' ? `expected: the judge's fix ${by.declaration}, ruling ${by.ruling}`
-  : `expected: ${by.kind === 'departure' ? 'the declared departure' : by.kind === 'accepted miss' ? 'the accepted miss' : `the not-judged rule ${by.declaration}`}, ticket ${by.ticket ?? 'none'}, ruling ${by.ruling}${by.kind === 'departure' && by.declaration ? `: ${by.declaration}` : ''}`);
+  : `expected: ${by.kind === 'departure' ? 'the declared departure' : by.kind === 'accepted miss' ? 'the accepted miss' : by.kind === 'withdrawn acceptance' ? 'the acceptance withdrawn' : `the not-judged rule ${by.declaration}`}, ticket ${by.ticket ?? 'none'}, ruling ${by.ruling}${by.kind === 'departure' && by.declaration ? `: ${by.declaration}` : ''}`);
 export const renderBaseRejudge = r => (r ? ['## The base re-judged (ruling 1230)', '', `The base's records judged by this commit's judge against the judge of ${r.at ?? 'its commit'} on the same records${r.layers?.length > 1 ? `, its layers combined from their raw records by each commit's own combine (ruling 1239): ${r.layers.join(', then ')}` : ''}. A difference is expected only where a declaration of this commit that cites its ruling explains it (ruling 1234).`, '',
   ...(r.differences.length ? r.differences.map(d => `- ${d.cell}: ${d.was}, now ${d.now}${d.by ? ` (${byText(d.by)})` : d.expected ? ' (expected)' : ''}`) : ['- no cell reads differently']), '',
   ...(r.refused.length ? [`Refused to judge: ${r.refused.join('; ')}.`, ''] : []), ...renderReportMoves(r.reportMoves ?? [])] : []);

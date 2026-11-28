@@ -768,11 +768,18 @@ test('the run jobs: a stopped lane\'s capture, its scenes-down per app, its stal
   const text = renderJobs(check).join('\n');
   assert.match(text, /^### Stopped lanes \(ruling 1282 \(2\): recorded, never judged\)$/m);
   assert.match(text, /^- \/j\/1 cua run 1 \(speed-extra\): captured at the lane timeout: stop-capture\.json; 2 process\(es\) sampled, 1 report\(s\); unparsed: sample: no call graph 1, gate: refused \(here\) 2$/m);
-  assert.match(text, /^  - in flight: method textedit\/frontmost\/setValue\.document act \(sample 2\), sent 2026-11-28T21:15:04\.000Z, answered after approximately 216\.0 s \(timeoutReached\), after the capture \(its time approximate: the run's device steps held the controller\), past the lane's limit \(197 s\); \*\*cua finding \(#612\)\*\*: the engine's own deadline error; the vendor's same call in run 1 \(speed-extra\): median 820 ms \(n = 3\); cua's other samples in run 1 \(speed-extra\): median 740 ms \(n = 3\)$/m);
+  assert.match(text, /^  - in flight: method textedit\/frontmost\/setValue\.document act \(sample 2\), sent 2026-11-28T21:15:04\.000Z, answered after approximately 216\.0 s \(timeoutReached\), after the capture \(its time approximate: the run's device steps held the controller\), past the lane's limit \(197 s\); \*\*cua finding \(#612\)\*\*: the engine's own deadline error \(timeoutReached\); the vendor's same call in run 1 \(speed-extra\): median 820 ms \(n = 3\); cua's other samples in run 1 \(speed-extra\): median 740 ms \(n = 3\)$/m);
   assert.match(text, /^  - scenes-down: textedit down \(gone or no longer the run's launch\), chrome down \(1 stopped\)$/m);
   assert.match(text, /^- \*\*cua finding \(#612\)\*\*: \/j\/1 cua run 1 \(matrix\): method chrome\/frontmost\/typeText\.replace act \(sample 3\) spent 118\.4 s in its engine request, within 10% of the engine deadline \(120 s\) though within its bound; the call's wall time 125\.0 s; the vendor's same call in run 1 \(matrix\): none recorded; cua's other samples in run 1 \(matrix\): median 2000 ms \(n = 1\) \(a report line, not a judged cell\)$/m);
   // A call slow by its wall time alone is no finding.
   assert.doesNotMatch(text, /bind:chrome/);
+  // A late answer is the finding by the same predicate: its engine's own request time near the deadline, ok envelope or
+  // not; one well inside it is none.
+  const inFlight = lane('cua', 'speed-extra').meta.stopCapture.inFlight;
+  inFlight.answer = {transport: 'ok', isError: false, errorName: null, engineMs: 118_400};
+  assert.match(renderJobs(jobsCheck([j])).join('\n'), /answered after approximately 216\.0 s \(ok\), after the capture .*; \*\*cua finding \(#612\)\*\*: the engine's own request time 118\.4 s, within 10% of its deadline \(120 s\);/);
+  inFlight.answer = {transport: 'ok', isError: false, errorName: null, engineMs: 4_000};
+  assert.doesNotMatch(renderJobs(jobsCheck([j])).join('\n'), /in flight: .*#612/);
   // A lane that completed, with no slow call: nothing of either.
   assert.doesNotMatch(renderJobs(jobsCheck([job('/j/2')])).join('\n'), /Stopped lanes|#612/);
 });

@@ -47,6 +47,11 @@ const median = list => { const xs = [...list].sort((a, b) => a - b); return xs.l
 const timesOf = (records, label) => records.flatMap(r => r.result.meta?.callTimes?.[label] ?? []).filter(Number.isFinite);
 const withoutOne = (list, value) => { const i = list.indexOf(value); return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)]; };
 const otherEngine = engine => (engine === 'cua' ? 'vendor' : 'cua');
+// The engine's own word that a call reached its deadline (#612): its timeoutReached, or its own request time within 10%
+// of the deadline; never a call's wall time. A slow call's record and a late answer's outcome alike.
+const atEngineDeadline = c => c?.errorName === 'timeoutReached' || (Number.isFinite(c?.engineMs) && c.engineMs >= 0.9 * DEFAULT_DEADLINE_MS);
+const deadlineText = c => (c.errorName === 'timeoutReached' ? 'the engine\'s own deadline error (timeoutReached)'
+  : `the engine's own request time ${(c.engineMs / 1000).toFixed(1)} s, within 10% of its deadline (${DEFAULT_DEADLINE_MS / 1000} s)`);
 function callsOf(ours) {
   const stopped = [], slow = [];
   // The run's records of one engine and cell: `self` and every complete one beside it.
@@ -62,7 +67,7 @@ function callsOf(ours) {
     }
     if (engine !== 'cua') continue;
     for (const c of meta.slowCalls ?? []) {
-      if (c?.errorName !== 'timeoutReached' && !(c?.engineMs >= 0.9 * DEFAULT_DEADLINE_MS)) continue;
+      if (!atEngineDeadline(c)) continue;
       const peer = beside(c.label);
       slow.push({run, cell: result.cell, ...c, other: peer.other, own: withoutOne(peer.own, c.ms)});
     }
@@ -82,7 +87,7 @@ function flightText(s) {
   if (!t.answered) return `no answer by ${limit}`;
   const after = `${t.approximate ? 'approximately ' : ''}${(t.durationMs / 1000).toFixed(1)} s`;
   const when = t.when ? `, ${t.when} the capture${t.approximate ? ' (its time approximate: the run\'s device steps held the controller)' : ''}` : '';
-  const finding = s.engine === 'cua' && t.answer?.errorName === 'timeoutReached' ? '; **cua finding (#612)**: the engine\'s own deadline error' : '';
+  const finding = s.engine === 'cua' && atEngineDeadline(t.answer) ? `; **cua finding (#612)**: ${deadlineText(t.answer)}` : '';
   return `answered after ${after} (${outcomeText(t.answer)})${when}, past ${limit}${finding}`;
 }
 function stoppedLines(j) {

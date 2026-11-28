@@ -62,6 +62,16 @@ it.
   `textedit/concurrent.sheet@electron` in the same runs.
 - Its report must say whether (a) held: on both lanes, the witness's Electron control was seen, and no
   concurrent.sheet@electron sample was invalid for an unseen control.
+- It runs with the stop-time capture (ruling 1282 (2), #612; 8259bd49b..958497feb, reviewed before the sitting).
+  - A lane that stops is captured before the put-back, in the order capture, then scenes-down, then apps-check.
+  - The capture takes `sample` of the serve, its host and the engine, the serve's stderr, `log show` over TextEdit,
+    WindowServer and the engines, the new DiagnosticReports, and the scene apps' state.
+  - It is hosted only, bounded at 90 s in all, and redacted before upload.
+  - scenes-down is recorded per app.
+- The lane's request limit is the cell's time plus the engine's bound (DEFAULT_DEADLINE_MS plus its grace) plus 15 s,
+  on both lanes (#612), so the harness never gives up before cua's engine is due to answer.
+- Ruling 1284: an in-flight call that answers only at or near cua's engine deadline is a cua finding citing #612,
+  even within its bound. The report sets the call beside the vendor's same call in the run and cua's other samples.
 
 **The owner's sitting (PF §5, O1 to O6): a prerequisite this wave adds.** #560 lands first: the device side's read of
 the hosted venue is bound to the runner's VM (`vm.platformUuid`, `vm.bootedAt`), beside the direct

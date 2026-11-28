@@ -7,6 +7,7 @@
 // attempt the judge is handed is listed.
 
 import * as fs from 'node:fs';
+import {DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
 import {readAcceptedMisses, readDepartures} from '../native-matrix/departures.mjs';
 import {NOT_JUDGED_RULES, notJudgedRuleOf} from '../native-matrix/not-judged.mjs';
 
@@ -30,8 +31,52 @@ function jobOf({dir, results, hardware = null, report = null}, scenesOf = () => 
     planIds: one(matrix.map(r => r.result.meta?.planId)), image: runner.image ? `${runner.image.name} ${runner.image.version}` : null, vm: runner.vm?.id ?? null, hardware,
     commit: one(ours.map(r => r.result.meta?.commit)), vendor: one(ours.filter(r => engineOf(r) === 'vendor').map(r => r.result.lanes[0].version)),
     cua: one(ours.filter(r => engineOf(r) === 'cua').map(cuaOf)), scenes: one(ours.flatMap(r => (r.result.meta?.plan ? scenesOf(r.result.meta.plan) : []))),
-    saveSheet: (report?.steps ?? []).filter(s => /^save-sheet-/.test(s.id)).map(s => ({id: s.id, status: s.status, reason: s.reason ?? null}))};
+    saveSheet: (report?.steps ?? []).filter(s => /^save-sheet-/.test(s.id)).map(s => ({id: s.id, status: s.status, reason: s.reason ?? null})),
+    ...callsOf(ours)};
 }
+
+// Ruling 1282 (2) and 1284 (#612), recorded and never judged: each lane of the job that stopped (incomplete, or
+// captured), with its capture (../native-matrix/stop-capture-run.mjs), its put-back's scenes-down per app and the call
+// it gave up on; and cua's calls that answered only at the engine's deadline (../native-matrix/steps.mjs slowCalls).
+// Each call beside the vendor's same call in the same run and cua's own other samples of it (meta.callTimes).
+// -> {stopped: [{engine, run, cell, capture, scenesDown, inFlight}], slow: [{run, cell, label, sample, ms, errorName, vendor, others}]}.
+const median = list => { const xs = [...list].sort((a, b) => a - b); return xs.length ? (xs.length % 2 ? xs[(xs.length - 1) / 2] : Math.round((xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2)) : null; };
+const timesOf = (results, run, label) => results.filter(r => r.result.meta?.run === run).flatMap(r => r.result.meta?.callTimes?.[label] ?? []).filter(Number.isFinite);
+const withoutOne = (list, value) => { const i = list.indexOf(value); return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)]; };
+function callsOf(ours) {
+  const vendor = ours.filter(r => engineOf(r) === 'vendor'), stopped = [], slow = [];
+  for (const {result} of ours) {
+    const meta = result.meta ?? {}, engine = result.lanes?.[0]?.engine ?? null, run = meta.run ?? null;
+    if (result.complete === false || meta.stopCapture) {
+      const t = meta.stopCapture?.inFlight ?? null;
+      stopped.push({engine, run, cell: result.cell, capture: meta.stopCapture ?? null, scenesDown: result.putBack?.steps?.['scenes-down']?.scenes ?? null,
+        inFlight: t ? {...t, vendor: timesOf(vendor, run, t.label), others: meta.callTimes?.[t.label] ?? []} : null});
+    }
+    if (engine !== 'cua') continue;
+    for (const c of meta.slowCalls ?? []) {
+      if (c?.errorName !== 'timeoutReached' && !(c?.ms >= 0.9 * DEFAULT_DEADLINE_MS)) continue;
+      slow.push({run, cell: result.cell, ...c, vendor: timesOf(vendor, run, c.label), others: withoutOne(meta.callTimes?.[c.label] ?? [], c.ms)});
+    }
+  }
+  return {stopped, slow};
+}
+const besideText = (run, {vendor, others}) => `the vendor's same call in run ${run ?? '?'}: ${vendor.length ? `median ${median(vendor)} ms (n = ${vendor.length})` : 'none recorded'}; `
+  + `cua's other samples: ${others.length ? `median ${median(others)} ms (n = ${others.length})` : 'none recorded'}`;
+const sceneDownText = s => `${s.scene} ${s.down ? 'down' : '**not down**'}${s.skipped ? ` (${s.skipped})` : s.wasUp === false ? ' (was not up)'
+  : s.stopped || s.remaining ? ` (${[s.stopped ? `${s.stopped} stopped` : null, s.remaining ? `${s.remaining} remaining` : null].filter(Boolean).join(', ')})` : ''}`;
+function stoppedLines(j) {
+  return (j.stopped ?? []).flatMap(s => {
+    const c = s.capture;
+    const head = `- ${j.dir} ${s.engine} run ${s.run ?? '?'} (${s.cell}): ${c?.captured ? `captured, ${c.files.length} file(s): ${c.files.join(', ') || 'none'}; redacted: ${Object.entries(c.redactions ?? {}).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing'}`
+      : `not captured: ${c?.skipped ?? c?.error ?? 'no capture recorded'}`}`;
+    const t = s.inFlight;
+    const flight = t ? [`  - in flight: ${t.label} (sample ${t.sample ?? '?'}), sent ${t.sentAt}, ${t.answered ? `answered after ${(t.durationMs / 1000).toFixed(1)} s (${t.answer?.ok ? 'ok' : t.answer?.errorName ?? 'error'}), past the lane's limit (${Math.round(t.limitMs / 1000)} s)` : `no answer by the lane's limit (${Math.round(t.limitMs / 1000)} s)`}; ${besideText(s.run, t)}`] : [];
+    const down = s.scenesDown ? [`  - scenes-down: ${s.scenesDown.map(sceneDownText).join(', ')}`] : [];
+    return [head, ...flight, ...down];
+  });
+}
+const slowLines = j => (j.slow ?? []).map(c => `- **cua finding (#612)**: ${j.dir} cua run ${c.run ?? '?'}: ${c.label} (sample ${c.sample ?? '?'}) answered at ${(c.ms / 1000).toFixed(1)} s${c.errorName ? ` (${c.errorName})` : ''}, `
+  + `at its engine deadline (${DEFAULT_DEADLINE_MS / 1000} s) though within its bound; ${besideText(c.run, c)} (a report line, not a judged cell)`);
 
 // `jobs`: [{dir, results: [{result}], hardware, report}] of the run jobs; `base`: the full run beneath filtered reruns,
 // or null; `scenesOf`: a recorded plan's scenes (../native-matrix/run.mjs). Ruling 1230: the jobs agree with each other
@@ -123,6 +168,8 @@ export function renderJobs(check) {
     '', ...(check.commits ? [`Harness commits: the jobs ${check.commits.jobs.join(', ') || 'none recorded'}${check.base ? `; the base ${check.commits.base?.join(', ') || 'none recorded'}` : ''}.`, ''] : []),
     ...(check.lastJudged ? [`${lastJudgedLine(check.lastJudged)} (recorded, never refused; ruling 1248).`, ''] : []),
     ...check.jobs.flatMap(j => (j.saveSheet ?? []).filter(s => s.status !== 'PASS').map(s => `- ${j.dir} ${s.id}: ${s.status}${s.reason ? ` (${s.reason})` : ''}`)),
+    ...(check.jobs.some(j => j.stopped?.length) ? ['', '### Stopped lanes (ruling 1282 (2): recorded, never judged)', '', ...check.jobs.flatMap(stoppedLines), ''] : []),
+    ...(check.jobs.some(j => j.slow?.length) ? ['', ...check.jobs.flatMap(slowLines), ''] : []),
     ...(check.refused.length ? [`Refused to judge: ${check.refused.join('; ')}.`, ''] : [])];
 }
 

@@ -736,3 +736,31 @@ test('the workflow takes a filter with no base_run_id as a proof run (ruling 124
   assert.match(workflow, /base_run_id:\n\s+description: "[^"]*empty with a filter: a proof run \(ruling 1248\)/);
   assert.match(workflow, /\[ -n "\$\{M5_BASE:-\}" \] && flags\+=\(--base "\$M5_BASE" --base-run-id "\$M5_BASE_RUN_ID"\)\n\s+\[ -n "\$FILTER" \] && flags\+=\(--only "\$FILTER"\)/);
 });
+
+// Ruling 1282 (2) and 1284 (#612): for a lane that stopped, the run-job section says that a capture exists, its files and
+// the put-back's scenes-down per app, and sets the call the lane gave up on beside the vendor's same call in the same run
+// and cua's own other samples of it. A cua call that answered only at its engine deadline (timeoutReached, or within 10%
+// of it) is said as cua's finding citing #612, though it stayed within its bound. Recorded, never judged.
+test('the run jobs: a stopped lane\'s capture, its scenes-down per app, its stalled call beside the vendor\'s; a call at the engine deadline is cua\'s #612 finding', () => {
+  const restore = 'method textedit/frontmost/setValue.document act';
+  const j = job('/j/1', {cells: ['speed-extra']});
+  const lane = engine => j.results.find(r => r.result.lanes[0].engine === engine).result;
+  Object.assign(lane('vendor'), {complete: true});
+  lane('vendor').meta.callTimes = {[restore]: [800, 820, 900]};
+  Object.assign(lane('cua'), {complete: false, putBack: {ok: true, steps: {'scenes-down': {ok: true, down: true, scenes: [
+    {scene: 'textedit', down: true, stopped: 0, remaining: 0, skipped: 'gone or no longer the run\'s launch'}, {scene: 'chrome', down: true, stopped: 1, remaining: 0}]}}}});
+  Object.assign(lane('cua').meta, {callTimes: {[restore]: [700, 760]},
+    slowCalls: [{label: 'method chrome/frontmost/typeText.replace act', sample: 3, ms: 118_400, errorName: 'timeoutReached'}],
+    stopCapture: {captured: true, files: ['stop-capture-sample-serve-100.txt', 'stop-capture-log.txt'], redactions: {home: 2, 'title-line': 1},
+      inFlight: {label: restore, sample: 2, sentAt: '2026-11-28T21:15:04.000Z', limitMs: 197_000, answered: false, answeredAt: null, durationMs: null, answer: null}}});
+  const check = jobsCheck([j]);
+  assert.deepEqual(check.refused, []);
+  const text = renderJobs(check).join('\n');
+  assert.match(text, /^### Stopped lanes \(ruling 1282 \(2\): recorded, never judged\)$/m);
+  assert.match(text, /^- \/j\/1 cua run 1 \(speed-extra\): captured, 2 file\(s\): stop-capture-sample-serve-100\.txt, stop-capture-log\.txt; redacted: home 2, title-line 1$/m);
+  assert.match(text, /^  - in flight: method textedit\/frontmost\/setValue\.document act \(sample 2\), sent 2026-11-28T21:15:04\.000Z, no answer by the lane's limit \(197 s\); the vendor's same call in run 1: median 820 ms \(n = 3\); cua's other samples: median 730 ms \(n = 2\)$/m);
+  assert.match(text, /^  - scenes-down: textedit down \(gone or no longer the run's launch\), chrome down \(1 stopped\)$/m);
+  assert.match(text, /^- \*\*cua finding \(#612\)\*\*: \/j\/1 cua run 1: method chrome\/frontmost\/typeText\.replace act \(sample 3\) answered at 118\.4 s \(timeoutReached\), at its engine deadline \(120 s\) though within its bound; the vendor's same call in run 1: none recorded; cua's other samples: none recorded \(a report line, not a judged cell\)$/m);
+  // A lane that completed, with no slow call: nothing of either.
+  assert.doesNotMatch(renderJobs(jobsCheck([job('/j/2')])).join('\n'), /Stopped lanes|#612/);
+});

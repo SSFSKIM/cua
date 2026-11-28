@@ -1,0 +1,2129 @@
+{
+  "schema": "native-matrix-cell-1",
+  "cell": "matrix",
+  "device": "hosted-macos",
+  "started": "2026-11-28T21:47:30.961Z",
+  "finished": "2026-11-28T22:19:19.102Z",
+  "lanes": [
+    {
+      "host": "vendor",
+      "engine": "vendor",
+      "build": "26.928.40906-darwin-arm64",
+      "version": "26.924.1001281"
+    }
+  ],
+  "complete": true,
+  "verdict": "fail",
+  "judgesInterference": true,
+  "problems": [],
+  "rows": [
+    {
+      "section": "method",
+      "id": "chrome/frontmost/typeText.replace",
+      "engine": "vendor",
+      "sample": 1,
+      "ok": true,
+      "scene": "chrome",
+      "target": "chrome",
+      "regime": "frontmost",
+      "method": "typeText",
+      "case": "replace",
+      "expect": "outcome",
+      "focusReadBy": "trailer",
+      "inCellMs": 278.5263330000016,
+      "wallMs": 302.0074170000007,
+      "inputRoute": null,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      },
+      "outcome": {
+        "exact": true,
+        "inserted": 1
+      },
+      "activations": 0
+    },
+    {
+      "section": "concurrent",
+      "id": "textedit/concurrent.sheet@electron",
+      "scene": "textedit",
+      "user": "electron",
+      "regime": "background",
+      "method": "pressKey",
+      "case": "sheet",
+      "engine": "vendor",
+      "sample": 1,
+      "ok": true,
+      "inputRoute": null,
+      "inputRoutes": {
+        "opening": null,
+        "followUp": null
+      },
+      "inCellMs": 8.502916000012192,
+      "wallMs": 3373.8960840000072,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit",
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      },
+      "outcome": {
+        "sheetOpened": true,
+        "openingThrew": false,
+        "openingRefused": false,
+        "followUpRefused": false,
+        "followUpThrew": false,
+        "errorName": null,
+        "sheetClosed": true,
+        "userLanded": true,
+        "intervalSource": "cell",
+        "intervalMs": 8,
+        "postOffsetMs": -377,
+        "late": 0,
+        "receiptAfterPostMs": 2236,
+        "expected": "act",
+        "answer": "act",
+        "probeBeforeMs": 400,
+        "postedAt": 1795902597286,
+        "callAt": 1795902597663,
+        "receivedAt": null,
+        "actEnd": 1795902597671,
+        "postBeforeReceiptMs": null,
+        "witness": {
+          "gaps": [],
+          "keyAt": 1795902597296,
+          "beforeReceipt": true,
+          "window": [
+            1795902597263,
+            1795902597671
+          ]
+        }
+      },
+      "attempts": 1,
+      "interference": {
+        "ok": true,
+        "frontmost": true,
+        "topWindow": true,
+        "focus": true,
+        "activations": 0,
+        "route4": false,
+        "windowOrder": {
+          "before": false,
+          "after": false
+        }
+      }
+    },
+    {
+      "section": "unicode",
+      "id": "textedit/midSwitch/typeText.long",
+      "engine": "vendor",
+      "sample": 1,
+      "ok": false,
+      "scene": "textedit",
+      "target": "textedit",
+      "regime": "frontmost",
+      "method": "typeText",
+      "case": "long",
+      "expect": "outcome",
+      "condition": "midSwitch",
+      "inCellMs": 5484.6259579999605,
+      "wallMs": 8078.077540999977,
+      "inputRoute": null,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      },
+      "outcome": {
+        "stopped": false,
+        "errorName": null,
+        "message": null,
+        "entered": null,
+        "sentenceEntered": null,
+        "sentenceAgrees": false,
+        "length": 1079,
+        "hash": "c2df6d4a0f3c1c866dc600c36e00d9130e42bf1cf12254c7ffe8c162f111d206",
+        "exact": false,
+        "intervalSource": "cell",
+        "switchOffsetMs": 401
+      },
+      "attempts": 1
+    },
+    {
+      "section": "unicode",
+      "id": "chrome/korean/pressKey.rk",
+      "engine": "vendor",
+      "sample": 1,
+      "ok": true,
+      "scene": "chrome",
+      "target": "chrome",
+      "regime": "frontmost",
+      "method": "pressKey",
+      "case": "rk",
+      "expect": "outcome",
+      "condition": "korean",
+      "prepared": [
+        "field emptied"
+      ],
+      "inCellMs": 15.22020799992606,
+      "wallMs": 67.09920799999963,
+      "inputRoute": null,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      },
+      "outcome": {
+        "exact": true,
+        "nfcEqual": true,
+        "length": 1,
+        "expectedLength": 1,
+        "hash": "64ee5293d31bc58b72d76ae9a86a902e90442428e29f24f4ecb257ba841cdd36",
+        "reads": 1,
+        "settleMs": 0
+      },
+      "activations": 0
+    },
+    {
+      "section": "unicode",
+      "id": "electron/korean/pressKey.rk",
+      "engine": "vendor",
+      "sample": 1,
+      "ok": true,
+      "scene": "electron",
+      "target": "electron",
+      "regime": "frontmost",
+      "method": "pressKey",
+      "case": "rk",
+      "expect": "outcome",
+      "condition": "korean",
+      "prepared": [
+        "field emptied"
+      ],
+      "inCellMs": 11.992000000085682,
+      "wallMs": 58.116999999969266,
+      "inputRoute": null,
+      "actAt": [
+        1795903331744,
+        1795903331756
+      ],
+      "electronMode": {
+        "enabled": true,
+        "at": 1795903206553
+      },
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      },
+      "outcome": {
+        "exact": true,
+        "nfcEqual": true,
+        "length": 1,
+        "expectedLength": 1,
+        "hash": "64ee5293d31bc58b72d76ae9a86a902e90442428e29f24f4ecb257ba841cdd36",
+        "reads": 1,
+        "settleMs": 0
+      },
+      "activations": 0
+    }
+  ],
+  "putBack": {
+    "ok": true,
+    "stopped": true,
+    "steps": {
+      "scenes-down": {
+        "ok": true,
+        "down": true
+      },
+      "input-source": {
+        "ok": true,
+        "source": "com.apple.keylayout.US",
+        "sourceRestored": true,
+        "perContextRestored": true,
+        "perContextWritten": false,
+        "rounds": 1,
+        "read": {
+          "source": "com.apple.keylayout.US",
+          "perContext": null
+        }
+      },
+      "engine-stop": {
+        "ok": true,
+        "wasRunning": false
+      },
+      "apps-check": {
+        "ok": true,
+        "running": {
+          "textedit": 0,
+          "chromeForTesting": 0,
+          "electronFixture": 0
+        }
+      },
+      "finder-check": {
+        "ok": true,
+        "runWindowGone": true,
+        "windowsAsAtBegin": true,
+        "keysAsSaved": true
+      },
+      "front-app": {
+        "ok": true,
+        "bundleId": "com.apple.UserNotificationCenter",
+        "reactivated": true,
+        "inFront": true
+      }
+    }
+  },
+  "meta": {
+    "run": 1,
+    "host": "vendor",
+    "engine": "vendor",
+    "samples": 10,
+    "sitting": "hosted-46183449035-2-c",
+    "planId": "filtered",
+    "plan": {
+      "frontmost": [
+        "chrome"
+      ],
+      "background": [],
+      "launch": [],
+      "speed": false,
+      "finding": false,
+      "concurrent": [],
+      "sheet": true,
+      "intervention": [],
+      "unicode": {
+        "fields": [
+          "textedit",
+          "chrome",
+          "electron"
+        ],
+        "conditions": [
+          "latin",
+          "midSwitch",
+          "korean",
+          "composing",
+          "perContext"
+        ]
+      }
+    },
+    "elicitations": [
+      {
+        "t": "2026-11-28T21:48:24.130Z",
+        "app": "com.apple.TextEdit",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-28T21:48:28.614Z",
+        "app": "com.google.chrome.for.testing",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-28T21:48:33.063Z",
+        "app": "io.github.ssfskim.cua.fixture.electron",
+        "action": "accept"
+      }
+    ],
+    "keySkipped": [],
+    "hosted": true,
+    "desktopMode": "shared",
+    "laneOrder": {
+      "first": "vendor",
+      "position": 1
+    },
+    "filter": [
+      "concurrent textedit/concurrent.sheet@electron",
+      "unicode chrome/korean/pressKey.rk",
+      "unicode electron/korean/pressKey.rk",
+      "unicode textedit/midSwitch/typeText.long",
+      "method chrome/frontmost/typeText.replace"
+    ],
+    "controller": {
+      "commit": "69d98efa89eeca80cc0705edb9f0a4f4696920b6",
+      "dirty": false
+    },
+    "runDir": "/Users/runner/Library/Caches/cua-harness/native-matrix",
+    "load": {
+      "before": {
+        "loadavg": [
+          8.57,
+          24.45,
+          15.35
+        ],
+        "uptimeS": 329,
+        "cpus": 3
+      },
+      "after": {
+        "loadavg": [
+          3.46,
+          3.94,
+          5.75
+        ],
+        "uptimeS": 2235,
+        "cpus": 3
+      }
+    },
+    "frontApp": {
+      "saved": "com.apple.UserNotificationCenter",
+      "now": "com.apple.UserNotificationCenter",
+      "same": true
+    },
+    "engineStopAtStart": {
+      "wasRunning": false
+    },
+    "nativeEngine": {
+      "requested": "vendor",
+      "approved": {
+        "bundlePath": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+        "engineVersion": "0.3.3",
+        "build": "30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a",
+        "signature": {
+          "kind": "adhoc",
+          "identityMatches": null
+        }
+      },
+      "checkoutBuild": "30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a",
+      "attested": [
+        {
+          "engine": "vendor",
+          "version": "26.924.1001281",
+          "build": "26.928.40906-darwin-arm64"
+        }
+      ],
+      "unattested": 0
+    },
+    "runtime": {
+      "release": "26.928.40906-darwin-arm64"
+    },
+    "commit": "69d98efa89eeca80cc0705edb9f0a4f4696920b6",
+    "hardware": {
+      "model": "VirtualMac2,1",
+      "chip": "Apple M1 (Virtual)",
+      "memoryBytes": 7516192768
+    },
+    "os": {
+      "name": "macOS",
+      "version": "27.0.1",
+      "build": "26A434"
+    },
+    "display": null,
+    "runner": {
+      "kind": "github-hosted",
+      "image": {
+        "name": "macos27",
+        "version": "20261123.0387.2"
+      },
+      "run": {
+        "id": "46183449035",
+        "attempt": "2"
+      },
+      "vm": {
+        "id": "04af89b2-597f-4abe-bdf8-efbf6c38c081",
+        "platformUuid": "C5A3496E-6140-5911-9168-E007A05F9861",
+        "bootedAt": "2026-11-28T21:42:04.000Z"
+      },
+      "install": {
+        "home": "/Users/runner/Library/Application Support/cua",
+        "release": "26.928.40906-darwin-arm64"
+      },
+      "engine": {
+        "bundle": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+        "build": "30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a",
+        "engineVersion": "0.3.3"
+      },
+      "writtenAt": "2026-11-28T21:47:27.398Z"
+    },
+    "venue": {
+      "alerts": [
+        {
+          "number": 61,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 893,
+            "y": 244
+          }
+        },
+        {
+          "number": 33,
+          "bounds": {
+            "height": 348,
+            "width": 260,
+            "x": 830,
+            "y": 188
+          }
+        }
+      ],
+      "display": {
+        "height": 1080,
+        "width": 1920,
+        "x": 0,
+        "y": 0
+      },
+      "frames": {
+        "chrome": {
+          "x": 22,
+          "y": 60,
+          "width": 800,
+          "height": 760
+        },
+        "electron": {
+          "x": 102,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "finder": {
+          "x": 22,
+          "y": 80,
+          "width": 800,
+          "height": 520
+        },
+        "openPanel": {
+          "x": 80,
+          "y": 80,
+          "width": 720,
+          "height": 440
+        }
+      },
+      "textEdit": {
+        "domain": "com.apple.TextEdit",
+        "container": "/Users/runner/Library/Containers/com.apple.TextEdit/Data/Library/Preferences/com.apple.TextEdit",
+        "writes": [
+          {
+            "key": "WidthInChars",
+            "value": "60",
+            "written": true,
+            "readBack": "60",
+            "container": {
+              "readBack": "60"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSRequiresOpenUntitledWindowAtLaunch",
+            "value": "NO",
+            "readsAs": "0",
+            "written": true,
+            "readBack": "0",
+            "container": {
+              "readBack": "0"
+            },
+            "matched": true
+          },
+          {
+            "key": "ApplePersistenceIgnoreState",
+            "value": "YES",
+            "readsAs": "1",
+            "written": true,
+            "readBack": "1",
+            "container": {
+              "readBack": "1"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSWindow Frame NSNavPanelAutosaveName",
+            "value": "80 560 720 440 0 0 1920 1055 ",
+            "written": true,
+            "readBack": "80 560 720 440 0 0 1920 1055",
+            "container": {
+              "readBack": "80 560 720 440 0 0 1920 1055"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSNavPanelExpandedSizeForOpenMode",
+            "value": "{720, 440}",
+            "written": true,
+            "readBack": "{720, 440}",
+            "container": {
+              "readBack": "{720, 440}"
+            },
+            "matched": true
+          }
+        ],
+        "ok": true,
+        "savedState": [
+          {
+            "path": "/Users/runner/Library/Saved Application State/com.apple.TextEdit.savedState",
+            "existed": false,
+            "removed": false
+          }
+        ]
+      },
+      "textEditDocument": {
+        "document": "cua-scene.rtf",
+        "view": {
+          "width": 480,
+          "height": 792
+        },
+        "controlWords": "\\vieww9600\\viewh15840",
+        "sha256": {
+          "default": {
+            "mini": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+            "hosted": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd"
+          },
+          "wide-page": {
+            "mini": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3",
+            "hosted": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+          }
+        }
+      },
+      "differences": [
+        {
+          "scene": "chrome",
+          "mini": {
+            "x": 80,
+            "y": 60,
+            "width": 1000,
+            "height": 760
+          },
+          "hosted": {
+            "x": 22,
+            "y": 60,
+            "width": 800,
+            "height": 760
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 61 (893,244 260x364), alert 33 (830,188 260x348); the mini's 80,60 1000x760 would overlap them; Chrome is 800x760 on a hosted runner (ruling 1169); the frame 22,60 800x760",
+          "grounding": "window points grounded on the notes field's frame as read in the run's window, toolbar and infobars whatever they are (../native-matrix/plan.mjs chromeDragFromField, ruling 1226); a frame not read leaves the drag invalid",
+          "cells": [
+            "chrome/frontmost/drag.select",
+            "chrome/background/drag.select@textedit",
+            "native-mac chrome (its tree: the page in the window, both lanes alike)"
+          ]
+        },
+        {
+          "scene": "electron",
+          "mini": {
+            "x": 140,
+            "y": 100,
+            "width": 720,
+            "height": 560
+          },
+          "hosted": {
+            "x": 102,
+            "y": 100,
+            "width": 720,
+            "height": 560
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 61 (893,244 260x364), alert 33 (830,188 260x348); the mini's 140,100 720x560 would overlap them; the frame 102,100 720x560",
+          "grounding": "window points on the fixture's size, unchanged at 720x560: its drag's layout (ELECTRON_FIELD_LAYOUT) holds as it is; #259's point is grounded on the field's frame as read (../native-matrix/plan.mjs electronPointFromField, ruling 1228); only the origin moved",
+          "cells": [
+            "electron/frontmost/drag.select",
+            "electron/frontmost/click.point",
+            "electron/background/drag.select@finder",
+            "native-mac electron (its tree)"
+          ]
+        },
+        {
+          "scene": "finder",
+          "mini": {
+            "x": 80,
+            "y": 80,
+            "width": 920,
+            "height": 520
+          },
+          "hosted": {
+            "x": 22,
+            "y": 80,
+            "width": 800,
+            "height": 520
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 61 (893,244 260x364), alert 33 (830,188 260x348); the mini's 80,80 920x520 would overlap them; the frame 22,80 800x520",
+          "grounding": "element-addressed rows; the height is the mini's, so the same rows are visible",
+          "cells": [
+            "finder/frontmost/click.row",
+            "finder/frontmost/pressKey.down",
+            "finder/frontmost/typeText.typeSelect",
+            "finder/frontmost/scroll.down",
+            "finder/frontmost/performSecondaryAction.down",
+            "finder/background/click.row@textedit",
+            "finder/background/pressKey.down@textedit",
+            "finder/background/typeText.typeSelect@textedit",
+            "finder/background/scroll.down@textedit",
+            "finder/background/performSecondaryAction.down@textedit",
+            "finder/background/click.row@electron",
+            "finder/background/pressKey.down@electron",
+            "finder/background/typeText.typeSelect@electron",
+            "finder/background/scroll.down@electron",
+            "finder/background/performSecondaryAction.down@electron",
+            "native-mac finder (its tree: the rows its height shows; the diff pairs equal frames only)"
+          ]
+        },
+        {
+          "scene": "textedit",
+          "mini": {
+            "WidthInChars": 75,
+            "NSRequiresOpenUntitledWindowAtLaunch": "YES (AppKit's default)",
+            "ApplePersistenceIgnoreState": "NO (AppKit's default: windows restored)"
+          },
+          "hosted": {
+            "WidthInChars": 60,
+            "NSRequiresOpenUntitledWindowAtLaunch": "NO",
+            "ApplePersistenceIgnoreState": "YES",
+            "saved application state": "to be removed after the warm-ups, outside the container (venue.textEdit.savedState says what was)"
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 61 (893,244 260x364), alert 33 (830,188 260x348); at 1920x1080 TextEdit's default width put its new document at 242,107 603x505 (pilot A, run 45252131587), over alert 31; its origin is AppKit's cascade, read back by each run; the untitled document AppKit opens at launch stood at 241,87 586x488 on the runner's first TextEdit launch and 213,78 387x505 on the next (pilot A, run 45272465181), so none is opened (the design session); vv-1's launch window again stood at 241,87 586x488 with that key in force and its new document took 603x505, the default width, though the domain read WidthInChars 60 back (pilot A's re-run, run 45277221729): a window the warm-ups' saved state restored, and a domain write the sandboxed TextEdit does not read, so restoration is turned off, removing the saved state outside the container is attempted (venue.textEdit.savedState records the outcome) and every key is read back from TextEdit's container",
+          "grounding": "fractions of the document window (its drag) and its own rows: valid at any width the text view fills, the prepare's clicks proving each end",
+          "cells": [
+            "textedit/frontmost/drag.select",
+            "textedit/background/drag.select@finder",
+            "textedit/background/drag.select@chrome",
+            "native-mac textedit (its tree)"
+          ]
+        },
+        {
+          "scene": "textedit document",
+          "mini": {
+            "view size": "none: TextEdit takes the paper's width",
+            "sha256 default": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+            "sha256 wide-page": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3"
+          },
+          "hosted": {
+            "view size": "480x792 (\\vieww9600\\viewh15840)",
+            "sha256 default": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd",
+            "sha256 wide-page": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+          },
+          "reason": "the scene's cua-scene.rtf, opened as a file with no view size, stood at 213,78 627x877 on both sides (pilot B, run 45274556933): the paper's width, which WidthInChars does not change, its right edge 840 over alert 31; a view 480 wide ends left of the strip's 822 from the cascade origins read so far, one step more; its origin is AppKit's cascade, read back by each run",
+          "grounding": "the window's size only: the file is the mini's with the view size inserted, so its text and attribute runs are the mini's (textutil's text and HTML of both files are equal, test/repl-parity/scenes-mac.test.mjs); the cells' fractions and rows hold as for TextEdit's preferences; the wide page stays wider than the window (its 200% zoom)",
+          "cells": [
+            "textedit/frontmost/drag.select",
+            "textedit/background/drag.select@finder",
+            "textedit/background/drag.select@chrome",
+            "native-mac textedit (its tree)",
+            "hscroll/textedit-wide-page/right (the wide-page layout: its page wider than the window)"
+          ]
+        },
+        {
+          "scene": "openPanel",
+          "mini": "AppKit's: centred on the screen",
+          "hosted": {
+            "x": 80,
+            "y": 80,
+            "width": 720,
+            "height": 440
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 61 (893,244 260x364), alert 33 (830,188 260x348); the mini leaves the panel centred, where the alerts are; the frame 80,80 720x440",
+          "grounding": "element-addressed (its Cancel, its search field, the Save sheet's name field, A's New Document): the frame decides only whether the guard refuses them; on a hosted runner the matrix moves each opening into the strip by Accessibility (ruling 1195), and a read-back outside it is NO VERDICT venue",
+          "cells": [
+            "openPanel/frontmost/getAXState.panel",
+            "openPanel/frontmost/typeText.search",
+            "openPanel/frontmost/pressKey.escape",
+            "openPanel/frontmost/click.cancel",
+            "openPanel/background/getAXState.panel@finder",
+            "openPanel/background/click.cancel@finder",
+            "savePanel/frontmost/pressKey.escape",
+            "savePanel/frontmost/typeText.name",
+            "savePanel/frontmost/setValue.name",
+            "native-baseline setup.newDocument (the panel at TextEdit's launch, where one shows: the mini's)"
+          ]
+        }
+      ],
+      "inputSources": {
+        "via": "TISEnableInputSource (./input-sources.swift)",
+        "restored": "nothing: the VM is thrown away (ruling 1189)",
+        "sources": [
+          {
+            "id": "com.apple.keylayout.ABC",
+            "selects": true,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardLayout",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": true
+            },
+            "preference": true,
+            "held": true
+          },
+          {
+            "id": "com.apple.inputmethod.Korean",
+            "selects": false,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardInputMethodModeEnabled",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": false
+            },
+            "preference": true,
+            "held": true
+          },
+          {
+            "id": "com.apple.inputmethod.Korean.2SetKorean",
+            "selects": true,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardInputMode",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": true
+            },
+            "preference": true,
+            "held": true
+          }
+        ],
+        "preference": [
+          {
+            "InputSourceKind": "Keyboard Layout",
+            "KeyboardLayout ID": 0,
+            "KeyboardLayout Name": "U.S."
+          },
+          {
+            "Bundle ID": "com.apple.CharacterPaletteIM",
+            "InputSourceKind": "Non Keyboard Input Method"
+          },
+          {
+            "InputSourceKind": "Keyboard Layout",
+            "KeyboardLayout ID": 252,
+            "KeyboardLayout Name": "ABC"
+          },
+          {
+            "Bundle ID": "com.apple.inputmethod.Korean",
+            "InputSourceKind": "Keyboard Input Method"
+          },
+          {
+            "Bundle ID": "com.apple.inputmethod.Korean",
+            "Input Mode": "com.apple.inputmethod.Korean.2SetKorean",
+            "InputSourceKind": "Input Mode"
+          }
+        ],
+        "missing": [],
+        "reads": 1
+      },
+      "keyWindowTrust": {
+        "trusted": true,
+        "via": "loopback ssh"
+      }
+    },
+    "fixtures": {
+      "chrome": {
+        "appPath": "/Users/runner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+        "version": "155.0.8059.84",
+        "reused": false
+      },
+      "electron": {
+        "appPath": "/Users/runner/Library/Caches/cua-harness/electron-fixture/44.9.0-1357256d7cf8/cua Electron Fixture.app",
+        "bundleId": "io.github.ssfskim.cua.fixture.electron",
+        "electronVersion": "44.9.0",
+        "sourceHash": "1357256d7cf8",
+        "reused": false
+      }
+    },
+    "placement": {
+      "alerts": [
+        {
+          "height": 364,
+          "width": 260,
+          "x": 893,
+          "y": 244
+        },
+        {
+          "height": 348,
+          "width": 260,
+          "x": 830,
+          "y": 188
+        }
+      ],
+      "scenes": {
+        "textedit": {
+          "from": {
+            "height": 877,
+            "width": 507,
+            "x": 213,
+            "y": 78
+          },
+          "moved": false
+        },
+        "chrome": {
+          "from": {
+            "height": 760,
+            "width": 800,
+            "x": 22,
+            "y": 60
+          },
+          "moved": false
+        },
+        "electron": {
+          "from": {
+            "height": 560,
+            "width": 720,
+            "x": 102,
+            "y": 100
+          },
+          "moved": false
+        }
+      }
+    },
+    "engineStopAfterSetup": {
+      "wasRunning": false
+    },
+    "hostAttestation": {
+      "host": "vendor",
+      "serverInfo": {
+        "name": "rmcp",
+        "version": "1.5.0"
+      },
+      "_meta": {
+        "codex/nodeReplExecutionDurationMs": 329,
+        "cua/errorName": null,
+        "cua/serviceMs": 133.671,
+        "cua/nativeEngine": {
+          "engine": "vendor",
+          "version": "26.924.1001281",
+          "build": "26.928.40906-darwin-arm64"
+        },
+        "cua/taskId": "8afd67de-9e13-4d45-b091-2b8f9cca19ec",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "version": "v24.21.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua-compat",
+          "tmpdir": "session"
+        }
+      }
+    },
+    "keyWindowRead": {
+      "warmup:prepare:textedit": 1,
+      "warmup:textedit": 1,
+      "warmup:prepare:chrome": 2,
+      "warmup:chrome": 2,
+      "warmup:prepare:electron": 2,
+      "warmup:electron": 2,
+      "row:0": 3,
+      "row:1": 10,
+      "row:1:1": 3,
+      "row:2": 114,
+      "row:2:1": 1,
+      "row:3": 77,
+      "row:3:1": 2,
+      "row:4": 38,
+      "unicode:prepare:textedit": 5,
+      "unicode:prepare:electron": 4,
+      "row:5": 214,
+      "unicode:prepare:chrome": 2
+    },
+    "alertsHeld": [
+      {
+        "when": "before the warm-up's typing in textedit",
+        "count": 2,
+        "windows": [
+          {
+            "bundleId": "com.apple.UserNotificationCenter",
+            "layer": 8,
+            "titled": false,
+            "size": [
+              260,
+              364
+            ]
+          },
+          {
+            "bundleId": "com.apple.UserNotificationCenter",
+            "layer": 8,
+            "titled": false,
+            "size": [
+              260,
+              348
+            ]
+          }
+        ],
+        "checks": 450
+      }
+    ],
+    "warmUp": {
+      "steps": [
+        {
+          "venue": "textedit",
+          "kind": "typeText",
+          "at": [
+            1795902513802,
+            1795902517969
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 71,
+          "caret": {
+            "placed": true,
+            "count": 1,
+            "write": 0,
+            "caret": {
+              "location": 0,
+              "length": 0
+            },
+            "length": 514
+          },
+          "neutral": {
+            "restored": true,
+            "count": 1,
+            "removed": 7,
+            "select": 0,
+            "selected": true,
+            "write": 0,
+            "readBack": 514,
+            "reads": 1
+          }
+        },
+        {
+          "venue": "chrome",
+          "kind": "typeText",
+          "at": [
+            1795902518252,
+            1795902522140
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 59,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "electron",
+          "kind": "typeText",
+          "at": [
+            1795902522393,
+            1795902526281
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 49,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "chrome",
+          "kind": "composition",
+          "at": [
+            1795903044040,
+            1795903059731
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 15,
+          "cleared": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          },
+          "composed": "partial",
+          "composedReads": 2,
+          "ended": true,
+          "retried": false,
+          "korean": true,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "electron",
+          "kind": "composition",
+          "at": [
+            1795903200603,
+            1795903215877
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 18,
+          "cleared": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          },
+          "composed": "partial",
+          "composedReads": 2,
+          "ended": true,
+          "retried": false,
+          "korean": true,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 1
+          }
+        }
+      ]
+    },
+    "inputSource": {
+      "savedNow": true,
+      "perContextOff": true,
+      "latin": true,
+      "restored": true
+    },
+    "ownWindows": [
+      {
+        "owner": "textedit/concurrent.sheet@electron",
+        "scene": "textedit",
+        "number": 139,
+        "from": "focused",
+        "focused": 139,
+        "newcomer": 139
+      }
+    ],
+    "keyWindowSheets": {
+      "row:1": {
+        "count": 1,
+        "focused": {
+          "number": 142,
+          "frame": {
+            "height": 318,
+            "width": 390,
+            "x": 241,
+            "y": 200
+          },
+          "role": "AXSheet",
+          "subrole": null,
+          "parent": 139,
+          "sheetAx": {
+            "sheetOf": true,
+            "parentRole": "AXWindow",
+            "listed": false
+          },
+          "of": "own"
+        }
+      }
+    },
+    "unicode": {
+      "readings": [
+        {
+          "when": "latin:textedit",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "latin:chrome",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "latin:electron",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "midSwitch:textedit",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after textedit/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "midSwitch:chrome",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after chrome/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "midSwitch:electron",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after electron/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:textedit pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:chrome pre-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:chrome post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:chrome warm-up:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:chrome after the warm-up pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:chrome after the warm-up post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:electron pre-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:electron warm-up:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:electron after the warm-up pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:electron after the warm-up post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@electron:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@electron pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@electron",
+          "group": "textedit@electron",
+          "attempt": 1,
+          "engine": "vendor",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          },
+          "scheduled": 1795903353853,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795903353914,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": false,
+          "read": "empty",
+          "reads": 4,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 0,
+              "selected": {
+                "length": 0,
+                "location": 0
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "failed": "the user window's field did not read the composed jamo after the probe's key (it read empty)"
+        },
+        {
+          "when": "composing@electron:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@electron pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@electron",
+          "group": "textedit@electron",
+          "attempt": 2,
+          "engine": "vendor",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 1
+          },
+          "scheduled": 1795903379532,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795903379582,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": true,
+          "read": "jamo",
+          "reads": 1,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 1,
+              "selected": {
+                "length": 0,
+                "location": 1
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          }
+        },
+        {
+          "when": "composing@textedit:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@textedit pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@textedit",
+          "group": "chrome@textedit",
+          "attempt": 1,
+          "engine": "vendor",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 1
+          },
+          "scheduled": 1795903562236,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795903562311,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": true,
+          "read": "jamo",
+          "reads": 1,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 1,
+              "selected": {
+                "length": 0,
+                "location": 1
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          }
+        },
+        {
+          "when": "composing@textedit:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@textedit pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@textedit",
+          "group": "electron@textedit",
+          "attempt": 1,
+          "engine": "vendor",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 1
+          },
+          "scheduled": 1795903722694,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795903722738,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": true,
+          "read": "jamo",
+          "reads": 1,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 1,
+              "selected": {
+                "length": 0,
+                "location": 1
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          }
+        },
+        {
+          "when": "perContext:textedit pre-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "perContext:textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "perContext@electron",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:textedit@electron",
+          "perContext": true,
+          "drivenKorean": true,
+          "userLatin": true,
+          "heldAfter": false,
+          "reads": 4,
+          "current": "com.apple.keylayout.ABC",
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:chrome pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:chrome post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "perContext@textedit",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:chrome@textedit",
+          "perContext": true,
+          "drivenKorean": true,
+          "userLatin": true,
+          "heldAfter": false,
+          "reads": 4,
+          "current": "com.apple.keylayout.ABC",
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:electron pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "perContext@textedit",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:electron@textedit",
+          "perContext": true,
+          "drivenKorean": true,
+          "userLatin": true,
+          "heldAfter": false,
+          "reads": 4,
+          "current": "com.apple.keylayout.ABC",
+          "layout": "com.apple.keylayout.ABC"
+        }
+      ]
+    },
+    "keyWindowUnread": {
+      "row:2": 1,
+      "row:3": 1,
+      "row:5": 2
+    },
+    "keyWindowUnreadReasons": {
+      "row:2": {
+        "Accessibility lists no window at the scene window's bounds, and shows it as no sheet of the window behind it": 1
+      },
+      "row:3": {
+        "Accessibility lists no window at the scene window's bounds, and shows it as no sheet of the window behind it": 1
+      },
+      "row:5": {
+        "Accessibility lists no window at the scene window's bounds, and shows it as no sheet of the window behind it": 2
+      }
+    },
+    "witness": {
+      "targets": [
+        {
+          "scene": "electron",
+          "pid": 10238
+        }
+      ],
+      "ready": true,
+      "listenAccess": true,
+      "probes": 1,
+      "startedAt": 1795902499505,
+      "stoppedAt": 1795904347508,
+      "why": "stop",
+      "killed": false,
+      "logRead": true,
+      "taps": [
+        {
+          "label": "electron",
+          "pid": 10238,
+          "created": true
+        }
+      ],
+      "disabled": [],
+      "events": 5521,
+      "controls": [
+        {
+          "scene": "electron",
+          "pid": 10238,
+          "posted": true,
+          "by": 39989,
+          "at": 1795904346279,
+          "seen": true
+        }
+      ]
+    },
+    "frontWindowSkips": {
+      "com.openai.sky.CUAService#147@0": 1
+    },
+    "activations": {
+      "accounted": [
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795902501712
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795902505479
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795902509789
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795902513929
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795902518348
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795902522460
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795902526626
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795902584046
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795902603031
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795902692722
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795902791435
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795902878484
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795902893953
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795902910864
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795902927994
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795902930762
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795902932168
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795903037645
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903039909
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795903041212
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903055256
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795903057112
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903193609
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903196173
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903197565
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903211892
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903213824
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903341621
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903343265
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903368195
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903369730
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903544162
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903549887
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903551408
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903712455
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903713875
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903857243
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795903858937
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795903861494
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795904029646
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795904036555
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795904044527
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795904046463
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795904048950
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795904196602
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795904202042
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795904208922
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795904210430
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795904212696
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795904332527
+        }
+      ],
+      "unaccounted": []
+    },
+    "electronMode": {
+      "file": "electron-accessibility.jsonl",
+      "records": 50
+    },
+    "preparationCleanup": {
+      "removed": true,
+      "restored": [
+        "state",
+        "run"
+      ],
+      "helpersStopped": [],
+      "engineStop": {
+        "wasRunning": false
+      }
+    },
+    "service": {
+      "helpers": [
+        {
+          "path": "~/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+          "kind": "vendor",
+          "origin": "pinned runtime",
+          "ageSeconds": 10,
+          "startedDuringRun": true
+        }
+      ]
+    },
+    "finished": "2026-11-28T22:19:19.099Z"
+  }
+}

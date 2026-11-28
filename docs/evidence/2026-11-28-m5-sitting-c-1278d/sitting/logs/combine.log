@@ -1,0 +1,6 @@
+combined run 1 from job 46183449035 attempt 2: 5 cell(s)
+combined run 2 from job 46183449035 attempt 1: 5 cell(s)
+combined run 3 from job 46183449035 attempt 1: 5 cell(s)
+FLAG: unicode chrome/korean/pressKey.rk, run 2: its pair was judged fail in the full run and equal in the rerun: it passes only in the filtered rerun
+FLAG: unicode electron/korean/pressKey.rk, run 2: its pair was judged fail in the full run and equal in the rerun: it passes only in the filtered rerun
+VERDICT: PASS

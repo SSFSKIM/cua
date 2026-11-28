@@ -1,0 +1,153 @@
+{
+  "refused": [],
+  "jobs": [
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-1-2/sitting",
+      "runs": [
+        1
+      ],
+      "runId": "46183449035",
+      "attempt": "2",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "04af89b2-597f-4abe-bdf8-efbf6c38c081",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "69d98efa89eeca80cc0705edb9f0a4f4696920b6"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+      ],
+      "scenes": [
+        "textedit",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": []
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-2-1/sitting",
+      "runs": [
+        2
+      ],
+      "runId": "46183449035",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "fd1c61d4-54de-401c-9738-f055aa293910",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "69d98efa89eeca80cc0705edb9f0a4f4696920b6"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+      ],
+      "scenes": [
+        "textedit",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": []
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-3-1/sitting",
+      "runs": [
+        3
+      ],
+      "runId": "46183449035",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "74fd5724-1ee7-424d-84aa-2632a4772ef6",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "69d98efa89eeca80cc0705edb9f0a4f4696920b6"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+      ],
+      "scenes": [
+        "textedit",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": []
+    }
+  ],
+  "base": {
+    "dir": "/Users/runner/work/cua/cua/docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3/sitting",
+    "runs": [
+      1,
+      2,
+      3
+    ],
+    "runId": "46165236186",
+    "attempt": "1",
+    "planIds": [
+      "full"
+    ],
+    "image": "macos27 20261123.0387.2",
+    "vm": "63591d6e-e6df-4c77-a8d7-d672aecb4288",
+    "hardware": null,
+    "commit": [
+      "4a0a82b13fd6dc06e1095c29690348e483bed153"
+    ],
+    "vendor": [
+      "26.924.1001281"
+    ],
+    "cua": [
+      "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+    ],
+    "scenes": [
+      "textedit",
+      "finder",
+      "chrome",
+      "electron"
+    ],
+    "saveSheet": []
+  },
+  "commits": {
+    "jobs": [
+      "69d98efa89eeca80cc0705edb9f0a4f4696920b6"
+    ],
+    "base": [
+      "4a0a82b13fd6dc06e1095c29690348e483bed153"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+wrote /Users/runner/work/_temp/m5-out/sitting/comparison.md
+VERDICT: OWNER
+  owner: speed: electron/method.paste.replace missed the 10% beat on re-measurement (cua 58 ms against 59.7 ms, p95 111.5 against 176.3, n = 30 a side; the base's n = 3: cua 138.7 ms against 157.3 ms): the owner's whatever the numbers (ruling 1232)
+  owner: speed: textedit/method.paste.replace missed the 10% beat on re-measurement (cua 29.8 ms against 30.6 ms, p95 76.8 against 129.7, n = 30 a side; the base's n = 3: cua 51.7 ms against 89.6 ms): the owner's whatever the numbers (ruling 1232)
+  owner: finding elements: parity on the resolved sum (the owner decides)
+  owner: rerun: unicode chrome/korean/pressKey.rk, run 2: its pair was judged fail in the full run and equal in the rerun (full run job 46165236186, attempt 1; rerun job 46183449035, attempt 1): it passes only in the filtered rerun
+  owner: rerun: unicode electron/korean/pressKey.rk, run 2: its pair was judged fail in the full run and equal in the rerun (full run job 46165236186, attempt 1; rerun job 46183449035, attempt 1): it passes only in the filtered rerun
+  not judged: perContext (54 rows): ticket #577
+  not judged: openPanelSearch (1 row): ticket #588
+  not judged: openPanelSearchTiming (1 row): ticket #588
+  not judged: savePanelNameTiming (1 row): ticket #592
+  not judged: electron/background/launch@finder (sharedVenue): evidence cua run 1 sample 1 interference.windowOrder.after; vendor run 1 sample 1 interference.windowOrder.after; cua run 2 sample 2 interference.windowOrder.after; vendor run 2 sample 2 interference.windowOrder.after; cua run 3 sample 3 interference.windowOrder.after; vendor run 3 sample 3 interference.windowOrder.after

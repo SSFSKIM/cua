@@ -1,0 +1,4 @@
+run 1: the owner's front app (com.apple.UserNotificationCenter) is saved on the device and the engine stopped; if this run dies: node scripts/native-matrix.mjs cleanup --device hosted-macos --run '/Users/runner/Library/Caches/cua-harness/native-matrix' --preparation '/Users/runner/work/_temp/m5-out/sitting/speed-extra/cua/run-1/preparation.json'
+run 1 stopped: MCP tools/call timed out
+1 process(es) (pids 20070) using the approved home are not proven this run's; none was signalled, nothing was restored, the admission is kept, recovery in /Users/runner/.local/share/cua-native-baseline/run-5yafum
+run 1 INCOMPLETE: /Users/runner/work/_temp/m5-out/sitting/speed-extra/cua/run-1/result.json

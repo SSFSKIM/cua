@@ -1269,9 +1269,9 @@ function parse(argv) {
   return {command, positional, flags};
 }
 const USAGE = 'usage: live-device.mjs begin --run <dir> --commit <sha> | minimized|enablement|paste|route4|minimized-select|hscroll|menu|putback|recover --run <dir> | hscroll-read --run <dir> [--settle-ms <n>] [--start <0..1>] | putback-step <step> --run <dir> | watch start|stop --run <dir> | input-source [--run <dir>] | input-source-restore | stop-capture --run <dir> --since <ms> --runner-run <id>:<attempt> [--bound-ms <n>] (--engine-exec <path> | --helper-root <dir>)';
-// The capture's device io (./stop-capture.mjs): bounded commands and files, this runner's own record and VM, the scenes'
-// apps, and the process's own answer when its watchdog fires.
-const captureIo = () => ({...deviceCaptureIo(), env: process.env, platform: process.platform, home: homedir(), record: () => readRunnerRecord(), vm: () => vmIdentity(),
+// The capture's device io (./stop-capture.mjs): the process's start (its bound counts from it), bounded commands and
+// files, this runner's own record and VM, the scenes' apps, and the process's own answer when its watchdog fires.
+const captureIo = () => ({...deviceCaptureIo(), entryMs: Math.round(performance.timeOrigin), env: process.env, platform: process.platform, home: homedir(), record: () => readRunnerRecord(), vm: () => vmIdentity(),
   runDir: flags => runDir(flags), scenes: BUNDLES, answer: out => { process.stdout.write(JSON.stringify(out) + '\n'); process.exit(0); }});
 const runDir = flags => {
   if (!flags.run || !isAbsolute(flags.run)) throw new Error('--run <absolute directory> is required');

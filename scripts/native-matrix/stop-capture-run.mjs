@@ -3,6 +3,8 @@
 //   lane timeout   the lane gave up on a call (./steps.mjs guardLane), before the error leaves the call
 //   lane connect   the lane stopped while it connected (./lane.mjs connectLane), before its client is closed
 //   launch row     a launch row threw, before its cleanup quits the app it launched
+//   input sections a lane error is leaving the input sections, before the owner's input source is restored
+//   windowless     a lane error is leaving the windowless app's background section, before that app is quit
 //   run end        the fallback, before the witness is finished, the lane closed and the put-back runs
 // once only (snapshotStop: the first point's capture is the run's). Its serve, its host and its engine are sampled as
 // the stop found them (./stop-capture.mjs, on the device), while the call the lane gave up on is still listened to: a
@@ -15,13 +17,15 @@
 // controller's part and the device's fit one budget (CAPTURE_BUDGET_MS): the ssh is killed at what the budget leaves,
 // and the device's own bound is that less DEVICE_MARGIN_MS, past which it kills its command groups itself.
 //
-// What is written (CAPTURE_FILE beside the run's result, so the job's artifact carries it, and its index in
-// meta.stopCapture) is the device's parsed, allowlisted fields (./stop-capture-parse.mjs), every string passed through
-// the same gate again here: a string the gate refuses becomes `unparsed`, counted. The serve's stderr is its size alone.
-// Recorded, never judged.
+// What is published (CAPTURE_FILE beside the run's result, so the job's artifact carries it, and its index in
+// meta.stopCapture) is the device's answer projected again here through the one fixed schema (./stop-capture-parse.mjs
+// projectCapture): fixed fields of checked types, unknown keys dropped at every level, every string gated (refusals
+// counted, `refusedHere`). It is held in memory and written only after the put-back (writeStopCapture), so a write
+// that hangs cannot delay the teardown. The serve's stderr is its size alone. Recorded, never judged.
 import * as fs from 'node:fs';
 import {join} from 'node:path';
-import {gate} from './stop-capture-parse.mjs';
+import {projectCapture} from './stop-capture-parse.mjs';
+import {REFUSALS} from './stop-capture.mjs';
 
 export const CAPTURE_BUDGET_MS = 100_000;
 export const DEVICE_MARGIN_MS = 10_000;
@@ -32,21 +36,6 @@ const ENGINE_STDERR = 'none: the engine is launched by open and logs to the unif
 
 // Whether the run may be captured: hosted, and attested by the device's own record of this job's run on this VM.
 export const captureAdmitted = meta => meta?.hosted === true && meta.runner?.kind === 'github-hosted' && /^\d+$/.test(meta.runner?.run?.id ?? '') && /^\d+$/.test(meta.runner?.run?.attempt ?? '');
-
-// Every string of the device's answer through the gate again (keys too): `unparsed` where it refuses, counted.
-// Format strings (an `engineFormats` key) may name a path separator, nothing else may.
-function regate(value, counts, slash = false) {
-  if (typeof value === 'string') return gate(value, counts, {slash}) ?? 'unparsed';
-  if (Array.isArray(value)) return value.map(v => regate(v, counts));
-  if (!value || typeof value !== 'object') return typeof value === 'number' || typeof value === 'boolean' || value === null ? value : null;
-  const out = {};
-  for (const [key, v] of Object.entries(value)) {
-    const k = gate(key, counts, {slash}) ?? 'unparsed';
-    const kept = regate(v, counts, key === 'engineFormats');
-    out[k] = k === 'unparsed' && typeof kept === 'number' && typeof out[k] === 'number' ? out[k] + kept : kept;
-  }
-  return out;
-}
 
 // The call the lane gave up on, as the capture keeps it: its label and sample, when it was sent, the lane's limit, and
 // whether, when and with what it answered (outcomeOf's), and when against the capture.
@@ -78,14 +67,11 @@ async function takeSnapshot(ctx, where, client) {
       ...(lane.engineExec ? ['--engine-exec', lane.engineExec] : ['--helper-root', lane.helperRoot])], {timeoutMs});
   } catch (e) { error = errorOf(e); }
   capture.endedAt = new Date().toISOString();
-  const counts = {}, kept = answer?.hosted === true ? regate(answer, counts) : null;
+  const counts = {}, kept = answer?.hosted === true ? projectCapture(answer, counts) : null;
   const stderr = client?.stderrTail?.() ?? null;
-  if (kept && ctx.out) {
-    fs.mkdirSync(ctx.out, {recursive: true});
-    fs.writeFileSync(join(ctx.out, CAPTURE_FILE), `${JSON.stringify({where, ...kept, refusedHere: counts}, null, 2)}\n`, {mode: 0o644});
-  }
+  if (kept) ctx.stopCaptureRecord = {where, ...kept, refusedHere: counts};
   ctx.meta.stopCapture = {captured: kept !== null, where, startedAt: capture.startedAt, endedAt: capture.endedAt, budgetMs: CAPTURE_BUDGET_MS, ...(error ? {error} : {}),
-    ...(answer && !kept ? {skipped: regate(answer.skipped ?? answer.error ?? 'the device captured nothing', counts)} : {}),
+    ...(answer && !kept ? {skipped: REFUSALS.includes(answer.skipped) ? answer.skipped : 'the device captured nothing'} : {}),
     ...(kept ? {file: CAPTURE_FILE, boundMs: kept.boundMs, spentMs: kept.spentMs, steps: kept.steps, processes: kept.processes, reports: (kept.reports ?? []).length, apps: kept.apps,
       unparsed: kept.unparsed ?? {}, refusedHere: counts} : {}),
     stderr: {serve: stderr === null ? 'none: the lane\'s client kept no stderr' : {bytes: Buffer.byteLength(stderr), lines: stderr.split('\n').filter(Boolean).length}, engine: ENGINE_STDERR},
@@ -96,4 +82,14 @@ async function takeSnapshot(ctx, where, client) {
 // answer that came after the capture ended is recorded, its time approximate.
 export function finishStopCapture(ctx) {
   if (ctx.meta.stopCapture && ctx.stopCaptureWindow && ctx.laneTimeout) ctx.meta.stopCapture.inFlight = inFlightOf(ctx.laneTimeout, ctx.stopCaptureWindow);
+}
+
+// The capture's file, written once the put-back is over (./run.mjs): a write that fails is said on the index, never
+// thrown.
+export function writeStopCapture(ctx) {
+  if (!ctx.stopCaptureRecord || !ctx.out) return;
+  try {
+    fs.mkdirSync(ctx.out, {recursive: true});
+    fs.writeFileSync(join(ctx.out, CAPTURE_FILE), `${JSON.stringify(ctx.stopCaptureRecord, null, 2)}\n`, {mode: 0o644});
+  } catch (error) { if (ctx.meta.stopCapture) ctx.meta.stopCapture.writeError = typeof error?.code === 'string' && /^E[A-Z]+$/.test(error.code) ? error.code : 'unwritten'; }
 }

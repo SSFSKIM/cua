@@ -3,12 +3,15 @@
 // live-device.mjs stop-capture). A wedged process shows in a stack, not in a log, so the run's own processes are sampled:
 //   serve    the lane's serve, the journal's `vendor serve` row (live-checks.mjs JOURNAL_FILE) whose pid and start
 //            time match a running process (both lanes' serves are journaled under that label, ./live.mjs)
+//   engine   the lane's engine on positive evidence that it is the lane's: its exact executable (ps's comm, the path it
+//            was executed by, never a command line's substring), cua's approved bundle's cua-engine or the vendor's
+//            SkyComputerUseService under the pinned runtime, started after the lane's serve; and its arguments read
+//            and naming no --probe (a process whose arguments could not be read is never taken: the probe exclusion
+//            fails closed)
 //   host     the serve's own children: the JS host the lane talks to
-//   engine   the lane's engine by its exact executable (ps's comm, the path it was executed by, never a command line's
-//            substring): cua's approved bundle's cua-engine (never a --probe of it), or the vendor's
-//            SkyComputerUseService under the pinned runtime
-// and, in the slots those leave (MAX_PROCESSES), the host's own descendants. Every one started inside this run, and is
-// read again just before it is sampled: a pid whose start or executable changed is skipped, never sampled.
+// in that order, and in the slots those leave (MAX_PROCESSES) the host's own descendants, each with the evidence it was
+// taken on (EVIDENCE). Every one started inside this run, and is read again just before it is sampled: a pid whose
+// start or executable changed is skipped, never sampled.
 //
 // Only parsed, allowlisted fields leave this process (./stop-capture-parse.mjs): the sitting directory is uploaded as a
 // public artifact. The samplers write their reports into a directory of their own under the system's temporary
@@ -18,9 +21,11 @@
 //
 // Every step is bounded (STEP_BOUNDS), each command in a process group of its own that is killed whole and seen gone at
 // its bound, and the whole by the capture's bound (at most CAPTURE_BOUND_MS, less when the controller's budget leaves
-// less): a step the bound leaves no time for is recorded skipped. Past the bound by WATCHDOG_MARGIN_MS the device kills
-// every group still alive and answers on its own (stopCaptureVerb). Only on a GitHub-hosted runner whose own record
-// attests this job's run on this VM (captureRefusal), checked before the run directory or any path is taken.
+// less), counted from the process's own start, before its admission or any file is read: a step the bound leaves no
+// time for is recorded skipped. Past the bound by WATCHDOG_MARGIN_MS the device kills every group still alive and
+// answers on its own (stopCaptureVerb). Only on a GitHub-hosted runner whose own record attests this job's run on this
+// VM (captureRefusal), checked before the run directory or any path is taken. The answer is projectCapture's: fixed
+// fields of checked types, the controller projecting it again.
 import {spawn} from 'node:child_process';
 import {constants as FS, existsSync} from 'node:fs';
 import * as fsp from 'node:fs/promises';
@@ -28,7 +33,7 @@ import {tmpdir} from 'node:os';
 import {basename, join} from 'node:path';
 import {isGithubHosted, runnerProblems} from '../hosted-sittings/runner.mjs';
 import {JOURNAL_FILE, parseJournal} from './live-checks.mjs';
-import {ENGINE_SUBSYSTEM, REPORT_NAME, gate, logCounts, parseReport, parseSample, parseSpindump} from './stop-capture-parse.mjs';
+import {ENGINE_SUBSYSTEM, EVIDENCE, REPORT_NAME, SKIPPED, gate, logCounts, parseReport, parseSample, parseSpindump, projectCapture} from './stop-capture-parse.mjs';
 
 export const CAPTURE_BOUND_MS = 90_000;
 export const STEP_BOUNDS = Object.freeze({ps: 5_000, sample: 15_000, log: 30_000, apps: 5_000, fs: 5_000});
@@ -45,11 +50,14 @@ const SERVE_LABEL = 'vendor serve';
 // setup's, ../hosted-sittings/runner.mjs) attests a run, names the controller's run and attempt (`runFlag`,
 // `<id>:<attempt>`) and was written on this VM (`vm`, vmIdentity's reading). The environment alone is never enough.
 export const OFF_HOSTED = 'off a GitHub-hosted runner nothing is captured: the owner\'s Mac is never sampled';
+// Every sentence a refusal may be (the controller publishes nothing else in its place).
+export const REFUSALS = Object.freeze([OFF_HOSTED, 'the device has no attested hosted-runner record: nothing is captured',
+  'the device\'s hosted-runner record names another run than the controller\'s: nothing is captured', 'the device\'s hosted-runner record was not written on this VM: nothing is captured']);
 export function captureRefusal({env, platform, record, vm, runFlag}) {
-  if (!isGithubHosted(env, platform)) return OFF_HOSTED;
-  if (!record || record.error || runnerProblems(record).length) return 'the device has no attested hosted-runner record: nothing is captured';
-  if (runFlag !== `${record.run.id}:${record.run.attempt}`) return 'the device\'s hosted-runner record names another run than the controller\'s: nothing is captured';
-  if (!vm || vm.platformUuid !== record.vm.platformUuid || vm.bootedAt !== record.vm.bootedAt) return 'the device\'s hosted-runner record was not written on this VM: nothing is captured';
+  if (!isGithubHosted(env, platform)) return REFUSALS[0];
+  if (!record || record.error || runnerProblems(record).length) return REFUSALS[1];
+  if (runFlag !== `${record.run.id}:${record.run.attempt}`) return REFUSALS[2];
+  if (!vm || vm.platformUuid !== record.vm.platformUuid || vm.bootedAt !== record.vm.bootedAt) return REFUSALS[3];
   return null;
 }
 
@@ -145,13 +153,13 @@ export const boundedFiles = Object.freeze({
 
 const startOf = text => String(text).trim().split(/\s+/).join(' ');
 const LSTART = String.raw`(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})`;
-// `ps -axo pid=,ppid=,uid=,lstart=,stat=,comm=` (the C locale) and `ps -axo pid=,args=`, joined by pid.
-// -> [{pid, ppid, uid, start, startMs, stat, comm, args}].
+// `ps -axo pid=,ppid=,uid=,lstart=,stat=,comm=` (the C locale) and `ps -axo pid=,args=` (null when it could not be read
+// whole), joined by pid. -> [{pid, ppid, uid, start, startMs, stat, comm, args: string | null}].
 export function processesOf(table, argsTable) {
-  const args = new Map(String(argsTable).split('\n').map(line => /^\s*(\d+) (.*)$/.exec(line)).filter(Boolean).map(m => [Number(m[1]), m[2]]));
+  const args = new Map(String(argsTable ?? '').split('\n').map(line => /^\s*(\d+) (.*)$/.exec(line)).filter(Boolean).map(m => [Number(m[1]), m[2]]));
   return String(table).split('\n').map(line => new RegExp(String.raw`^\s*(\d+)\s+(\d+)\s+(\d+)\s+${LSTART}\s+(\S+)\s+(.+)$`).exec(line)).filter(Boolean)
     .map(([, pid, ppid, uid, start, stat, comm]) => ({pid: Number(pid), ppid: Number(ppid), uid: Number(uid), start: startOf(start), startMs: Date.parse(startOf(start)), stat, comm,
-      args: args.get(Number(pid)) ?? ''}));
+      args: args.get(Number(pid)) ?? null}));
 }
 // One pid read again (`ps -o lstart=,stat=,comm= -p <pid>`). -> {start, stat, comm} | null.
 export function identityOf(text) {
@@ -161,18 +169,19 @@ export function identityOf(text) {
 
 // The run's processes to sample, from its journal and the process table: `lane` {engineExec} (cua: the approved
 // bundle's executable) or {helperRoot} (the vendor: the pinned runtime's directory); `since` the run's start (ms), at
-// or after which (to ps's second) each started. The serves, their own children (the hosts) and the engines first, the
-// hosts' descendants in what slots are left. -> [{role, pid, start, comm}].
+// or after which (to ps's second) each started. The serves, the engines (started after the lane's serve, their
+// arguments read and naming no probe), the hosts, then the hosts' descendants in what slots are left.
+// -> [{role, pid, start, comm, evidence}].
 export function captureTargets(journal, table, lane, since) {
   const floor = Math.floor(since / 1000) * 1000;
   const live = table.filter(p => Number.isFinite(p.startMs) && p.startMs >= floor);
   const byPid = new Map(live.map(p => [p.pid, p]));
   const serves = journal.filter(e => e.kind === 'cli' && e.label === SERVE_LABEL && e.pid !== null && byPid.get(e.pid)?.start === e.start).map(e => byPid.get(e.pid));
+  const serveStart = serves.length ? Math.min(...serves.map(s => s.startMs)) : null;
   const hosts = live.filter(p => serves.some(s => s.pid === p.ppid));
   const root = lane?.helperRoot ? `${lane.helperRoot.replace(/\/+$/, '')}/` : null;
-  const isEngine = p => (lane?.engineExec ? p.comm === lane.engineExec && !/(^| )--probe( |$)/.test(p.args)
-    : root ? p.comm.startsWith(root) && basename(p.comm) === 'SkyComputerUseService' : false);
-  const engines = live.filter(isEngine);
+  const executable = p => (lane?.engineExec ? p.comm === lane.engineExec : root ? p.comm.startsWith(root) && basename(p.comm) === 'SkyComputerUseService' : false);
+  const engines = serveStart === null ? [] : live.filter(p => executable(p) && p.startMs >= serveStart && p.args !== null && !/(^| )--probe( |$)/.test(p.args));
   const descendants = [];
   for (let frontier = hosts.map(p => p.pid); frontier.length;) {
     const children = live.filter(p => frontier.includes(p.ppid));
@@ -180,8 +189,8 @@ export function captureTargets(journal, table, lane, since) {
     frontier = children.map(p => p.pid);
   }
   const seen = new Set(), out = [];
-  for (const [role, list] of [['serve', serves], ['host', hosts], ['engine', engines], ['descendant', descendants]]) {
-    for (const p of list) if (!seen.has(p.pid)) { seen.add(p.pid); out.push({role, pid: p.pid, start: p.start, comm: p.comm}); }
+  for (const [role, list] of [['serve', serves], ['engine', engines], ['host', hosts], ['descendant', descendants]]) {
+    for (const p of list) if (!seen.has(p.pid)) { seen.add(p.pid); out.push({role, pid: p.pid, start: p.start, comm: p.comm, evidence: EVIDENCE[role]}); }
   }
   return out.slice(0, MAX_PROCESSES);
 }
@@ -198,13 +207,13 @@ export function logPredicate(targets) {
 const codeOf = error => (typeof error?.code === 'string' && /^E[A-Z]+$/.test(error.code) ? error.code : 'unread');
 // The capture. `since`: the run's start (ms since the epoch), the reports' and the processes' floor; `scenes`:
 // {scene: bundleId}; `boundMs`: the whole capture's bound. io: {now(), exec(command, args, options) (runBounded),
-// files (boundedFiles), dir (the run's directory, its journal's), exists(path), home, tmpRoot, mkdtemp(prefix), rm(dir)}. -> the answer, parsed fields
-// only (./stop-capture-parse.mjs).
-export async function stopCapture({since, lane, scenes, boundMs = CAPTURE_BOUND_MS}, io) {
-  const t0 = io.now(), deadline = t0 + Math.min(boundMs, CAPTURE_BOUND_MS), steps = [], unparsed = {};
+// files (boundedFiles), dir (the run's directory, its journal's), exists(path), home, tmpRoot, mkdtemp(prefix), rm(dir)};
+// `startedAt`: when the bound began (the process's start), else now. -> the answer, projectCapture's fields alone.
+export async function stopCapture({since, lane, scenes, boundMs = CAPTURE_BOUND_MS, startedAt = null}, io) {
+  const t0 = startedAt ?? io.now(), deadline = t0 + Math.min(boundMs, CAPTURE_BOUND_MS), steps = [], unparsed = {};
   // A step's bound: its own, cut to what the capture's bound leaves; null when it leaves none.
   const boundOf = own => { const left = deadline - io.now(); return left > 1_000 ? Math.min(own, left) : null; };
-  const spent = name => { steps.push({name, skipped: 'the capture\'s bound was spent'}); return null; };
+  const spent = name => { steps.push({name, skipped: SKIPPED.bound}); return null; };
   const step = async (name, own, command, args, options = {}) => {
     const timeoutMs = boundOf(own);
     if (timeoutMs === null) return spent(name);
@@ -223,18 +232,20 @@ export async function stopCapture({since, lane, scenes, boundMs = CAPTURE_BOUND_
     const journal = (await file('journal', ms => io.files.read(join(io.dir, JOURNAL_FILE), MAX_BYTES.journal, ms)).then(text => (text === null ? [] : parseJournal(text))));
     const [ps, psArgs] = [await step('ps', STEP_BOUNDS.ps, '/bin/ps', ['-axo', 'pid=,ppid=,uid=,lstart=,stat=,comm='], {maxBytes: MAX_BYTES.ps}),
       await step('ps args', STEP_BOUNDS.ps, '/bin/ps', ['-axo', 'pid=,args='], {maxBytes: MAX_BYTES.ps})];
-    const targets = ps && !ps.timedOut && ps.exit === 0 ? captureTargets(journal, processesOf(ps.stdout, psArgs?.stdout ?? ''), lane, since) : [];
+    // Arguments read whole or not at all: a process whose arguments are unknown is never taken as an engine.
+    const argsWhole = psArgs && !psArgs.timedOut && psArgs.exit === 0 && !psArgs.truncated ? psArgs.stdout : null;
+    const targets = ps && !ps.timedOut && ps.exit === 0 ? captureTargets(journal, processesOf(ps.stdout, argsWhole), lane, since) : [];
     const sampler = io.exists('/usr/bin/sample') ? {tool: 'sample', command: '/usr/bin/sample', args: (pid, path) => [String(pid), String(SAMPLE_SECONDS), '-file', path], parse: parseSample}
       : {tool: 'spindump', command: '/usr/sbin/spindump', args: (pid, path) => [String(pid), String(SAMPLE_SECONDS), '-onlyTarget', '-o', path], parse: parseSpindump};
     // One target: read again, then sampled into the capture's own directory, its report parsed and the text dropped.
     const stackOf = async t => {
-      const name = basename(t.comm), base = {role: t.role, pid: t.pid, name: gate(name, unparsed) ?? 'unparsed', tool: sampler.tool};
+      const name = basename(t.comm), base = {role: t.role, pid: t.pid, name: gate(name, unparsed) ?? 'unparsed', tool: sampler.tool, evidence: t.evidence};
       const now = await step(`identity ${t.role} ${t.pid}`, STEP_BOUNDS.ps, '/bin/ps', ['-o', 'lstart=,stat=,comm=', '-p', String(t.pid)], {maxBytes: 64 * 1024});
       const id = now && !now.timedOut ? identityOf(now.stdout) : null;
-      if (!id || id.start !== t.start || id.comm !== t.comm) return {...base, state: null, skipped: 'identity changed: the pid is no longer the run\'s process'};
+      if (!id || id.start !== t.start || id.comm !== t.comm) return {...base, state: null, skipped: SKIPPED.identity};
       const path = join(tmp, `${sampler.tool}-${t.pid}.txt`);
       const r = await step(`${sampler.tool} ${t.role} ${t.pid}`, STEP_BOUNDS.sample, sampler.command, sampler.args(t.pid, path), {output: false});
-      if (!r) return {...base, state: gate(id.stat, unparsed), skipped: 'the capture\'s bound was spent'};
+      if (!r) return {...base, state: gate(id.stat, unparsed), skipped: SKIPPED.bound};
       const text = await file(`read ${sampler.tool} ${t.pid}`, ms => io.files.read(path, MAX_BYTES.sample, ms));
       return {...base, state: gate(id.stat, unparsed), timedOut: r.timedOut === true, ...(text === null ? {threads: [], unread: true} : sampler.parse(text, unparsed))};
     };
@@ -244,10 +255,10 @@ export async function stopCapture({since, lane, scenes, boundMs = CAPTURE_BOUND_
       step('log show', STEP_BOUNDS.log, '/usr/bin/log', ['show', '--last', '10m', '--info', '--style', 'ndjson', '--predicate', logPredicate(targets)], {maxBytes: MAX_BYTES.log}),
       appsNow(scenes, step)]);
     const reports = await crashReports(since, io, file, unparsed);
-    return {hosted: true, at: new Date(t0).toISOString(), boundMs: deadline - t0, spentMs: io.now() - t0, steps,
-      processes: stacks.map(({role, pid, name, state}) => ({role, pid, name, state})), stacks,
+    return projectCapture({hosted: true, at: new Date(t0).toISOString(), boundMs: deadline - t0, spentMs: io.now() - t0, steps,
+      processes: stacks.map(({role, pid, name, state, evidence}) => ({role, pid, name, state, evidence})), stacks,
       log: {timedOut: log?.timedOut === true, exit: log?.exit ?? null, truncated: log?.truncated === true, ...(log ? logCounts(log.stdout, unparsed) : {})},
-      reports, apps, unparsed};
+      reports, apps, unparsed}, unparsed);
   } finally { await io.rm(tmp).catch(() => {}); }
 }
 
@@ -279,29 +290,34 @@ async function crashReports(since, io, file, unparsed) {
   const out = [];
   for (const r of found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_REPORTS)) {
     const head = {where: r.where, name: gate(r.name, unparsed) ?? 'unparsed'};
-    if (r.size > MAX_BYTES.report) { out.push({...head, kind: REPORT_NAME.exec(r.name)[1], skipped: 'larger than the read cap'}); continue; }
+    if (r.size > MAX_BYTES.report) { out.push({...head, kind: REPORT_NAME.exec(r.name)[1], skipped: SKIPPED.cap}); continue; }
     const text = await file(`read ${r.where} report`, ms => io.files.read(r.path, MAX_BYTES.report, ms));
     out.push(text === null ? {...head, kind: REPORT_NAME.exec(r.name)[1], unread: true} : {...head, ...parseReport(r.name, text, unparsed)});
   }
   return out;
 }
 
-// The device verb (live-device.mjs stop-capture): admitted first (captureRefusal, before the run directory or any path
-// from the arguments is taken), then the capture under its bound, with a watchdog that kills every command group still
-// alive and answers on its own once the bound is past by WATCHDOG_MARGIN_MS. io: stopCapture's, plus {env, platform,
-// record(), vm(), runDir(flags), scenes, answer(out) (the process's last line and exit)}.
+// The device verb (live-device.mjs stop-capture). Its bound counts from the process's own start (`io.entryMs`), and its
+// watchdog, which kills every command group still alive and answers on its own once the bound is past by
+// WATCHDOG_MARGIN_MS, is armed before anything is read: then the admission (captureRefusal, before the run directory or
+// any path from the arguments is taken), then the capture in what the bound leaves. io: stopCapture's, plus {entryMs,
+// env, platform, record(), vm(), runDir(flags), scenes, answer(out) (the process's last line and exit)}.
 export async function stopCaptureVerb(flags, io) {
-  // Off a runner neither its record nor its VM is read.
-  const refused = isGithubHosted(io.env, io.platform) ? captureRefusal({env: io.env, platform: io.platform, record: io.record(), vm: io.vm(), runFlag: flags['runner-run']}) : OFF_HOSTED;
-  if (refused) return {hosted: false, skipped: refused};
-  const since = Number(flags.since), boundMs = flags['bound-ms'] === undefined ? CAPTURE_BOUND_MS : Number(flags['bound-ms']);
+  const now = io.now ?? Date.now, entry = io.entryMs ?? now();
+  const since = Number(flags.since), boundMs = Math.min(flags['bound-ms'] === undefined ? CAPTURE_BOUND_MS : Number(flags['bound-ms']), CAPTURE_BOUND_MS);
   const lane = flags['engine-exec'] ? {engineExec: flags['engine-exec']} : flags['helper-root'] ? {helperRoot: flags['helper-root']} : null;
-  if (!Number.isSafeInteger(since) || !lane || !Number.isSafeInteger(boundMs) || boundMs < 5_000) return null;
-  const run = io.runDir(flags);
+  const usable = Number.isSafeInteger(since) && lane && Number.isSafeInteger(boundMs) && boundMs >= 5_000;
   const watchdog = setTimeout(() => { killAllGroups(); io.answer({hosted: true, error: 'the device\'s capture bound was reached: every command group still alive was killed'}); },
-    Math.min(boundMs, CAPTURE_BOUND_MS) + WATCHDOG_MARGIN_MS);
+    Math.max(0, entry + (usable ? boundMs : CAPTURE_BOUND_MS) + WATCHDOG_MARGIN_MS - now()));
   watchdog.unref?.();
-  try { return await stopCapture({since, lane, scenes: io.scenes, boundMs}, {...io, dir: run}); } finally { clearTimeout(watchdog); }
+  try {
+    // Off a runner neither its record nor its VM is read.
+    const refused = isGithubHosted(io.env, io.platform) ? captureRefusal({env: io.env, platform: io.platform, record: io.record(), vm: io.vm(), runFlag: flags['runner-run']}) : OFF_HOSTED;
+    if (refused) return {hosted: false, skipped: refused};
+    if (!usable) return null;
+    const run = io.runDir(flags);
+    return await stopCapture({since, lane, scenes: io.scenes, boundMs, startedAt: entry}, {...io, dir: run});
+  } finally { clearTimeout(watchdog); }
 }
 export const deviceCaptureIo = () => ({now: Date.now, exec: runBounded, files: boundedFiles, exists: path => existsSync(path), tmpRoot: tmpdir(),
   mkdtemp: prefix => fsp.mkdtemp(prefix), rm: dir => fsp.rm(dir, {recursive: true, force: true})});

@@ -84,7 +84,7 @@ import {ABC, UNICODE_PLAN, unicodeRowsOf} from './unicode-plan.mjs';
 import {malformedBaseline, ownerInputNow, venueInputMarks} from './owner-input.mjs';
 import {REFOCUS_THROUGH, unicodeSection} from './unicode-run.mjs';
 import {FixtureChanged, typingWarmUp} from './warm-up-run.mjs';
-import {finishStopCapture, snapshotStop} from './stop-capture-run.mjs';
+import {finishStopCapture, snapshotStop, writeStopCapture} from './stop-capture-run.mjs';
 
 export {PASTING};
 
@@ -422,6 +422,8 @@ async function runOnce(options, io) {
     quitLaunched(ctx);
     exportElectronMode(ctx);
     putBack = settleLaunches(ctx, recover(ops, run, problems));
+    // The stopped lane's capture, held in memory until the put-back was over.
+    writeStopCapture(ctx);
     try {
       const front = ops.scenes(['frontmost']);
       meta.frontApp.now = front?.bundleId ?? null;
@@ -489,6 +491,10 @@ async function inputSections(ctx, plan) {
     Object.assign(ctx.meta.inputSource, {perContextOff: ctx.perContextOff, latin: ctx.latin, ...(ctx.venueMissing.length ? {venueMissing: ctx.venueMissing} : {})});
     await probeCells(ctx, plan);
     if (plan.unicode?.fields.length) await unicodeSection(ctx, plan.unicode);
+  } catch (error) {
+    // The lane stops here: captured before the owner's input source is restored (./stop-capture-run.mjs).
+    await snapshotStop(ctx, 'input sections');
+    throw error;
   } finally {
     try {
       const restored = device(ctx, ['source', 'restore']);
@@ -863,6 +869,10 @@ async function pairingRows(ctx, {driven, user}, from) {
     if (skipped) caseRows(ctx, driven, 'background', {frontKey: skipped}, user);
     else if (!userWindow) caseRows(ctx, driven, 'background', {invalid: `the user window (${user}) did not come to the front`, userWindowSeen: userWindowSeen(ctx, user, front, r0)}, user);
     else for (const c of casesOf(driven, 'background')) await panelCase(ctx, driven, 'background', c, {user, userWindow});
+  } catch (error) {
+    // The lane stops here: captured before the windowless app is quit (./stop-capture-run.mjs).
+    if (driven === 'windowless') await snapshotStop(ctx, 'windowless');
+    throw error;
   } finally {
     if (driven === 'windowless') quitLaunched(ctx);
   }

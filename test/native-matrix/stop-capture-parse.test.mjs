@@ -6,7 +6,9 @@
 // counted `unparsed`, never kept.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {gate, logCounts, parseReport, parseSample, parseSpindump, REPORT_NAME, STACK_FRAMES} from '../../scripts/native-matrix/stop-capture-parse.mjs';
+import * as fs from 'node:fs';
+import {join} from 'node:path';
+import {ENGINE_LOG_CATEGORIES, gate, logCounts, parseReport, parseSample, parseSpindump, projectCapture, REPORT_NAME, STACK_FRAMES} from '../../scripts/native-matrix/stop-capture-parse.mjs';
 import {PASTED} from '../../scripts/native-matrix/plan.mjs';
 
 const SAMPLE = `Analysis of sampling cua-engine (pid 200) every 1 millisecond
@@ -61,23 +63,24 @@ test('spindump\'s stacks parse the same way, its target alone', () => {
     {symbol: 'main', binary: 'cua-engine', offset: 120}, {symbol: '__psynch_cvwait', binary: 'libsystem_kernel.dylib', offset: 8}]}]);
 });
 
-test('the log is counts by process, subsystem and level, first and last times; cua\'s engine subsystem by its format strings; never a message', () => {
+test('the log is counts by process, subsystem and level, first and last times; cua\'s engine subsystem by its own categories; never a message or a format string', () => {
   const line = o => JSON.stringify(o);
   const text = [
     line({timestamp: '2026-11-28 21:15:04.000000+0000', messageType: 'Default', processImagePath: '/System/Applications/TextEdit.app/Contents/MacOS/TextEdit', subsystem: 'com.apple.AppKit', category: 'Window', formatString: '%{public}@', eventMessage: 'window title My private document'}),
     line({timestamp: '2026-11-28 21:15:09.000000+0000', messageType: 'Error', processImagePath: '/System/Applications/TextEdit.app/Contents/MacOS/TextEdit', subsystem: '', eventMessage: PASTED}),
-    line({timestamp: '2026-11-28 21:15:05.000000+0000', messageType: 'Info', processImagePath: '/Users/runner/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine', subsystem: 'io.github.ssfskim.cua.engine', category: 'request', formatString: 'request %{public}s answered after %d ms', eventMessage: 'request observe answered after 118000 ms'}),
-    'not json at all', '{"timestamp": "2026-11-28 21:15:06', ''].join('\n');
+    line({timestamp: '2026-11-28 21:15:05.000000+0000', messageType: 'Info', processImagePath: '/Users/runner/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine', subsystem: 'io.github.ssfskim.cua.engine', category: 'lifecycle', formatString: 'request %{public}s answered after %d ms', eventMessage: 'request observe answered after 118000 ms'}),
+    line({timestamp: '2026-11-28 21:15:05.500000+0000', messageType: 'Info', processImagePath: '/Users/runner/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine', subsystem: 'io.github.ssfskim.cua.engine', category: '/Volumes/x', formatString: '%s'}),
+    'not json at all', '{"timestamp": "2026-11-28 21:15:06', line({finished: 1}), ''].join('\n');
   const counts = {};
   const out = logCounts(text, counts);
   assert.deepEqual(out.processes, {
     TextEdit: {count: 2, first: '2026-11-28 21:15:04.000000+0000', last: '2026-11-28 21:15:09.000000+0000', levels: {Default: 1, Error: 1}},
-    'cua-engine': {count: 1, first: '2026-11-28 21:15:05.000000+0000', last: '2026-11-28 21:15:05.000000+0000', levels: {Info: 1}}});
-  assert.deepEqual(out.subsystems, {'com.apple.AppKit': 1, '(none)': 1, 'io.github.ssfskim.cua.engine': 1});
-  assert.deepEqual(out.engineFormats, {'request: request %{public}s answered after %d ms': 1});
-  assert.equal(out.unparsed, 2);
+    'cua-engine': {count: 2, first: '2026-11-28 21:15:05.000000+0000', last: '2026-11-28 21:15:05.500000+0000', levels: {Info: 2}}});
+  assert.deepEqual(out.subsystems, {'com.apple.AppKit': 1, '(none)': 1, 'io.github.ssfskim.cua.engine': 2});
+  assert.deepEqual(out.engine, {lifecycle: 1, other: 1});
+  assert.equal(out.unparsed, 2, 'the stream\'s finished trailer is no unparsed line');
   const published = JSON.stringify(out);
-  for (const leaked of ['My private document', PASTED, '118000', '/Users/runner']) assert.ok(!published.includes(leaked), leaked);
+  for (const leaked of ['My private document', PASTED, '118000', '/Users/runner', '%{public}', '/Volumes']) assert.ok(!published.includes(leaked), leaked);
 });
 
 test('a report: its kind, process, exception and termination codes, the crashed thread\'s frames; only a known report name', () => {
@@ -85,7 +88,7 @@ test('a report: its kind, process, exception and termination codes, the crashed 
     termination: {namespace: 'SIGNAL', code: 11, indicator: 'Segmentation fault: 11'},
     usedImages: [{name: 'TextEdit', path: '/System/x'}, {name: 'libsystem_kernel.dylib', path: '/usr/lib/x'}],
     threads: [{frames: [{imageIndex: 1, symbol: 'mach_msg2_trap', symbolLocation: 8}]}, {triggered: true, frames: [{imageIndex: 1, symbol: '__pthread_kill', symbolLocation: 8}, {imageIndex: 0, symbolLocation: 4096}]}]})}`;
-  assert.deepEqual(parseReport('TextEdit-2026-11-28-211504.ips', ips, {}), {kind: 'crash', process: 'TextEdit', exception: {type: 'EXC_BAD_ACCESS', signal: 'SIGSEGV'},
+  assert.deepEqual(parseReport('TextEdit-2026-11-28-211504.ips', ips, {}), {kind: 'crash', bugType: 309, process: 'TextEdit', exception: {type: 'EXC_BAD_ACCESS', signal: 'SIGSEGV'},
     termination: {namespace: 'SIGNAL', code: 11}, frames: [{symbol: '__pthread_kill', binary: 'libsystem_kernel.dylib', offset: 8}, {symbol: '???', binary: 'TextEdit', offset: 4096}]});
   const hang = ['Process:          TextEdit [500]', 'Termination Reason: Namespace SPRINGBOARD, Code 0x8badf00d', '', '  Thread 0x1 1001 samples (1-1001)', '  1001  start + 1942 (dyld + 26740) [0x18a2b0274]', ''].join('\n');
   const parsed = parseReport('TextEdit_2026-11-28-211504_runner.hang', hang, {});
@@ -102,4 +105,52 @@ test('the gate: only short printable text with nothing personal or the matrix\'s
   assert.equal(gate('__psynch_cvwait', counts), '__psynch_cvwait');
   for (const bad of ['/Users/owner/x', 'someone@example.com', PASTED, `ghp_${'a1B2'.repeat(9)}`, '10.1.2.3', 'x'.repeat(400), '가']) assert.equal(gate(bad, counts), null, bad);
   assert.equal(counts['gate: refused'], 7);
+});
+
+// The review's last round, item 6: only an ordinary JSON crash (309) has its body read; a stackshot (288), a watchdog
+// (409), a legacy 109 or any type not known keeps its numeric bug_type and process name, its body unsupported.
+test('an .ips that is not an ordinary crash: its bug_type number and process name, its body not read', () => {
+  for (const bugType of ['288', '409', '109', '999']) {
+    const text = `${JSON.stringify({app_name: 'cua-engine', bug_type: bugType})}\n${JSON.stringify({procName: PASTED, threads: [{triggered: true, frames: [{symbol: 'x'}]}]})}`;
+    assert.deepEqual(parseReport('cua-engine-2026-11-28-211504.ips', text, {}), {kind: 'ips', bugType: Number(bugType), process: 'cua-engine', body: 'unsupported'}, bugType);
+  }
+  assert.deepEqual(parseReport('cua-engine-2026-11-28-211504.ips', `${JSON.stringify({app_name: 'cua-engine', bug_type: '288'})}\nnot json`, {}).body, 'unsupported');
+});
+
+test('the engine\'s log categories are the ones its source declares', () => {
+  const declared = new Set();
+  const walk = dir => {
+    for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (p.endsWith('.swift')) for (const m of fs.readFileSync(p, 'utf8').matchAll(/category: "([^"]+)"/g)) declared.add(m[1]);
+    }
+  };
+  walk(new URL('../../native/engine/Sources', import.meta.url).pathname);
+  assert.deepEqual([...declared].sort(), [...ENGINE_LOG_CATEGORIES].sort());
+});
+
+// The review's last round, item 1: a hard schema at the publication boundary. Fixed fields of checked types: an
+// unexpected key at any level is dropped, a path is never a key, a time that is not ISO or epoch-ms is dropped.
+test('the schema: unknown keys dropped at every level, a path key dropped, a time of another format dropped', () => {
+  const counts = {};
+  const out = projectCapture({hosted: true, at: 'yesterday', boundMs: 80_000, spentMs: 9_000, leaked: PASTED,
+    steps: [{name: 'ps', ms: 10, timedOut: false, exit: 0, groupGone: true, stdout: PASTED}],
+    processes: [{role: 'engine', pid: 200, name: 'cua-engine', state: 'U', evidence: 'the lane\'s approved executable, no probe by its arguments, started after the lane\'s serve', command: '/Users/runner/x --flag'}],
+    stacks: [{role: 'engine', pid: 200, name: 'cua-engine', tool: 'sample', state: 'U', threads: [{samples: 1, main: true, name: 'owner-thread', frames: [{symbol: 'main', binary: 'cua-engine', offset: 4, address: '0x1'}]}]}],
+    log: {timedOut: false, exit: 0, truncated: false, processes: {TextEdit: {count: 1, first: '2026-11-28 21:15:04.000000+0000', last: 'later', levels: {Error: 1, Secret: 2}, title: 'x'}},
+      subsystems: {'com.apple.AppKit': 1, '/Volumes/Owner/x': 3}, engine: {lifecycle: 2, '/Volumes/Owner/fmt %s': 1}, engineFormats: {'/Volumes/Owner/fmt %s': 1}, unparsed: 0},
+    reports: [{where: 'user', name: 'TextEdit-2026-11-28-211504.ips', kind: 'crash', bugType: 309, process: 'TextEdit', path: '/Users/runner/x', frames: []}],
+    apps: {front: 'com.apple.TextEdit', running: {textedit: true}, windows: ['Owner Mail']}, unparsed: {'gate: refused': 1}}, counts);
+  assert.ok(!('leaked' in out));
+  assert.deepEqual(Object.keys(out).sort(), ['apps', 'at', 'boundMs', 'hosted', 'log', 'processes', 'reports', 'spentMs', 'stacks', 'steps', 'unparsed']);
+  assert.equal(out.at, null);
+  assert.ok(!('stdout' in out.steps[0]) && !('command' in out.processes[0]) && !('name' in out.stacks[0].threads[0]) && !('address' in out.stacks[0].threads[0].frames[0]));
+  assert.deepEqual(out.log.processes, {TextEdit: {count: 1, first: '2026-11-28 21:15:04.000000+0000', last: null, levels: {Error: 1}}});
+  assert.deepEqual(out.log.subsystems, {'com.apple.AppKit': 1});
+  assert.deepEqual(out.log.engine, {lifecycle: 2});
+  assert.ok(!('engineFormats' in out.log) && !('path' in out.reports[0]) && !('windows' in out.apps));
+  const text = JSON.stringify(out);
+  for (const leaked of [PASTED, '/Volumes', '/Users/runner', 'Owner Mail', 'owner-thread']) assert.ok(!text.includes(leaked), leaked);
+  assert.equal(projectCapture('not an object', {}), null);
 });

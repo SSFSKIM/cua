@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {EVIDENCE} from '../../scripts/native-matrix/stop-capture-parse.mjs';
 import {CAPTURE_BOUND_MS, MAX_PROCESSES, boundedFiles, captureRefusal, captureTargets, identityOf, logPredicate, processesOf, runBounded, stopCapture, stopCaptureVerb}
   from '../../scripts/native-matrix/stop-capture.mjs';
 import {PASTED} from '../../scripts/native-matrix/plan.mjs';
@@ -34,7 +35,9 @@ const JOURNAL = [{kind: 'cli', pid: 100, start: T, label: 'vendor serve'}, {kind
 test('the targets: the journaled serve whose start matches, its hosts, the lane\'s engine by its exact executable and started inside the run', () => {
   const table = processesOf(PS, ARGS);
   assert.deepEqual(table.find(p => p.pid === 200), {pid: 200, ppid: 1, uid: 501, start: T, startMs: Date.parse(T), stat: 'U', comm: ENGINE, args: ENGINE});
-  assert.deepEqual(captureTargets(JOURNAL, table, {engineExec: ENGINE}, SINCE).map(t => [t.role, t.pid]), [['serve', 100], ['host', 101], ['engine', 200], ['descendant', 102]]);
+  const targets = captureTargets(JOURNAL, table, {engineExec: ENGINE}, SINCE);
+  assert.deepEqual(targets.map(t => [t.role, t.pid]), [['serve', 100], ['engine', 200], ['host', 101], ['descendant', 102]]);
+  assert.deepEqual(targets.find(t => t.pid === 200).evidence, EVIDENCE.engine, 'the evidence it was taken on');
   // The vendor's lane: its helper under the pinned runtime, by its executable's own name; no cua-engine.
   assert.deepEqual(captureTargets(JOURNAL, table, {helperRoot: '/Users/runner/.cua/runtime'}, SINCE).filter(t => t.role === 'engine').map(t => t.pid), [400]);
   // A serve whose pid was reused (the start differs), the probe, another bundle's cua-engine and one from before the run
@@ -49,7 +52,18 @@ test('the serve, its host and the engine are reserved before descendants fill th
   const table = processesOf([PS, ...many].join('\n'), ARGS);
   const targets = captureTargets(JOURNAL, table, {engineExec: ENGINE}, SINCE);
   assert.equal(targets.length, MAX_PROCESSES);
-  assert.deepEqual(targets.slice(0, 3).map(t => t.role), ['serve', 'host', 'engine']);
+  assert.deepEqual(targets.slice(0, 3).map(t => t.role), ['serve', 'engine', 'host']);
+});
+
+// The review's last round, item 4: the engine only on positive evidence that it is the lane's, the probe exclusion
+// failing closed.
+test('an engine is taken only when it started after the lane\'s serve and its arguments were read; no serve, no engine', () => {
+  const EARLY = 'Fri Nov 28 21:09:00 2026';
+  const early = processesOf(PS.replace(`  200     1   501 ${T} U    ${ENGINE}`, `  200     1   501 ${EARLY} U    ${ENGINE}`), ARGS);
+  assert.ok(!captureTargets(JOURNAL, early, {engineExec: ENGINE}, SINCE).some(t => t.role === 'engine'), 'started before the lane\'s serve');
+  assert.ok(!captureTargets(JOURNAL, processesOf(PS, null), {engineExec: ENGINE}, SINCE).some(t => t.role === 'engine'), 'arguments unread: not an engine');
+  assert.ok(!captureTargets(JOURNAL, processesOf(PS, ARGS.split('\n').filter(l => !l.startsWith('  200')).join('\n')), {engineExec: ENGINE}, SINCE).some(t => t.pid === 200), 'its own arguments missing');
+  assert.ok(!captureTargets([], processesOf(PS, ARGS), {engineExec: ENGINE}, SINCE).some(t => t.role === 'engine'), 'no serve: no evidence');
 });
 
 test('the log predicate names the scene apps, the engines, cua\'s engine subsystem and the run\'s own pids, never node by name', () => {
@@ -138,13 +152,13 @@ test('the capture: each target read again and sampled 3 s into the capture\'s ow
     const out = await stopCapture({since: SINCE, lane: {engineExec: ENGINE}, scenes: SCENES}, d.io);
     assert.equal(out.hosted, true);
     const samples = d.ran.filter(r => r.command === '/usr/bin/sample');
-    assert.deepEqual(samples.map(r => r.args.slice(0, 3)), [['100', '3', '-file'], ['101', '3', '-file'], ['200', '3', '-file'], ['102', '3', '-file']]);
+    assert.deepEqual(samples.map(r => r.args.slice(0, 3)), [['100', '3', '-file'], ['200', '3', '-file'], ['101', '3', '-file'], ['102', '3', '-file']]);
     assert.ok(samples.every(r => r.args[3].startsWith(`${d.tmpRoot}/cua-stop-capture-`)), 'the samplers write outside the run\'s tree');
     assert.deepEqual(fs.readdirSync(d.tmpRoot), [], 'and their directory is removed');
-    assert.deepEqual(out.processes.find(p => p.pid === 200), {role: 'engine', pid: 200, name: 'cua-engine', state: 'U'});
+    assert.deepEqual(out.processes.find(p => p.pid === 200), {role: 'engine', pid: 200, name: 'cua-engine', state: 'U', evidence: EVIDENCE.engine});
     const engine = out.stacks.find(s => s.pid === 200);
     assert.deepEqual(engine.threads[0].frames.map(f => f.symbol), ['start', '__psynch_cvwait']);
-    assert.deepEqual(out.log.engineFormats, {'request: stalled': 1});
+    assert.deepEqual(out.log.engine, {other: 1}, 'counted by the engine\'s own categories, never a format string');
     assert.deepEqual(out.apps, {front: 'com.apple.TextEdit', running: {textedit: true, chrome: false}});
     assert.deepEqual(out.reports.map(r => [r.name, r.kind, r.process ?? null, r.skipped ?? null]),
       [['Big-2026-11-28-211600.hang', 'hang', null, 'larger than the read cap'], ['TextEdit-2026-11-28-211504.ips', 'crash', 'TextEdit', null]]);
@@ -172,6 +186,27 @@ test('the whole capture is bounded: a step the bound leaves no time for is recor
     // A shorter bound from the controller's budget is the capture's.
     const other = device();
     try { assert.equal((await stopCapture({since: SINCE, lane: {engineExec: ENGINE}, scenes: SCENES, boundMs: 20_000}, other.io)).boundMs, 20_000); } finally { other.cleanup(); }
+  } finally { d.cleanup(); }
+});
+
+test('a process table whose arguments came back cut off takes no engine', async () => {
+  const d = device({answer: (command, args) => (command === '/bin/ps' && args[1] === 'pid=,args=' ? {stdout: ARGS, exit: 0, truncated: true, ms: 20} : null)});
+  try {
+    const out = await stopCapture({since: SINCE, lane: {engineExec: ENGINE}, scenes: SCENES}, d.io);
+    assert.ok(!out.processes.some(p => p.role === 'engine'));
+  } finally { d.cleanup(); }
+});
+
+// The review's last round, item 2: the bound counts from the process's start, before its admission and any file.
+test('the device\'s bound counts from its own start: a process that started near its bound captures nothing past it', async () => {
+  const d = device();
+  try {
+    const admitted = {env: HOSTED, platform: 'darwin', record: () => RECORD, vm: () => ({platformUuid: 'P', bootedAt: 'B'}), runDir: () => d.io.dir, scenes: SCENES, answer: () => {}};
+    const now = d.io.now();
+    const out = await stopCaptureVerb({run: d.io.dir, since: String(SINCE), 'runner-run': '7:1', 'engine-exec': ENGINE}, {...d.io, ...admitted, entryMs: now - CAPTURE_BOUND_MS + 500});
+    assert.deepEqual([out.at, out.boundMs], [new Date(now - CAPTURE_BOUND_MS + 500).toISOString(), CAPTURE_BOUND_MS]);
+    assert.ok(out.steps.length > 0 && out.steps.every(s => s.skipped === 'the capture\'s bound was spent'), JSON.stringify(out.steps));
+    assert.deepEqual(d.ran, [], 'nothing ran past the bound');
   } finally { d.cleanup(); }
 });
 

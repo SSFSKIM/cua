@@ -745,6 +745,16 @@ const RECORD_SHAPES = {
     && FINDER_KEYS.every(key => Object.hasOwn(v.keys, key) && (v.keys[key] === null || typeof v.keys[key] === 'boolean')), restore: 'check Finder\'s windows and its sidebar, status bar and path bar by hand'},
 };
 
+// One scene's answer to `down` (../repl-parity/scenes-mac.mjs downScene) as the put-back keeps it (#612): whether it is
+// down and was up, how many of its processes were stopped and remained, the page server's likewise, and the fixed
+// sentence of a skip ("gone or no longer the run's launch": the app had already gone before the put-back quit it); a
+// Finder window left open or its residue by count. Never a pid, a window's text or a reason that may quote one.
+const countOf = list => (Array.isArray(list) ? list.length : null);
+const stoppedOf = s => ({stopped: countOf(s.stopped), remaining: countOf(s.remaining), ...(typeof s.skipped === 'string' ? {skipped: s.skipped} : {})});
+export const sceneDownOf = a => ({scene: a?.scene ?? null, down: a?.down === true, ...(typeof a?.wasUp === 'boolean' ? {wasUp: a.wasUp} : {}),
+  ...(a?.stopped && typeof a.stopped === 'object' ? stoppedOf(a.stopped) : {}), ...(a?.page && typeof a.page === 'object' ? {page: stoppedOf(a.page)} : {}),
+  ...(a?.windowOpen === true ? {windowOpen: true} : {}), ...(Array.isArray(a?.residue) ? {residue: a.residue.length} : {})});
+
 // The put-back (./live-checks.mjs putBackPlan): each step tried whatever the one before answered, each bounded. The
 // steps, as functions of the run directory's records (each read when its step starts). -> {plan, stepFns,
 // unusable: [the line for each record kept unusable]}.
@@ -766,7 +776,7 @@ function putBackSteps(run, io) {
       return {ok: gone, stopped: gone};
     },
     'finder-teardown': async () => { const out = await io.goldensSteps(['steps', 'finder', '--run', run, '--phase', 'teardown']); return {ok: true, steps: out?.steps?.length ?? 0}; },
-    'scenes-down': async () => { const out = await io.scenes(['down', 'all', '--run', run]); return {ok: out?.down === true, down: out?.down === true}; },
+    'scenes-down': async () => { const out = await io.scenes(['down', 'all', '--run', run]); return {ok: out?.down === true, down: out?.down === true, ...(Array.isArray(out?.scenes) ? {scenes: out.scenes.map(sceneDownOf)} : {})}; },
     'input-source': async () => { const out = await restoreInputSource({io}); return {ok: out.sourceRestored === true && out.perContextRestored === true, ...out}; },
     'engine-stop': async () => ({ok: true, ...await io.stop()}),
     'apps-check': async () => {

@@ -1700,3 +1700,24 @@ test('recover: a pending launch it cannot establish restores nothing', async () 
   assert.equal(out.putBack, null);
   assert.match(out.manual, /input-source#p/);
 });
+
+// Run 46183449035 (#612): the put-back's scenes-down quit TextEdit without saying per app what it found, so whether
+// TextEdit was already gone could not be answered. The step keeps each scene's answer: down, whether it was up, how many
+// of its processes were stopped and remained, and why it skipped one ("gone or no longer the run's launch"); counts and
+// fixed sentences only, never a pid of an app the run does not own or a window's text.
+test('putBack: scenes-down keeps each scene\'s answer, so a scene already gone before the quit is on the record', async () => {
+  const run = scratch();
+  fs.writeFileSync(join(run, 'scenes.json'), JSON.stringify({scenes: {textedit: TEXTEDIT}}));
+  const answers = {down: false, scenes: [
+    {scene: 'finder', down: true, wasUp: false},
+    {scene: 'textedit', down: true, stopped: {stopped: [], remaining: [], skipped: 'gone or no longer the run\'s launch'}},
+    {scene: 'chrome', down: false, stopped: {stopped: [4100], remaining: [4101]}, page: {stopped: [4200], remaining: []}},
+    {scene: 'savePanel', down: false, windowOpen: true, residue: [12, 13], reason: 'Finder has a window on screen that is not the run\'s (a title)'}]};
+  const io = putBackIo(run, {scenes: async args => { io.order.push(args.join(' ')); return answers; }});
+  const out = await putBack({run, io});
+  assert.deepEqual(out.steps['scenes-down'], {ok: false, down: false, scenes: [
+    {scene: 'finder', down: true, wasUp: false},
+    {scene: 'textedit', down: true, stopped: 0, remaining: 0, skipped: 'gone or no longer the run\'s launch'},
+    {scene: 'chrome', down: false, stopped: 1, remaining: 1, page: {stopped: 1, remaining: 0}},
+    {scene: 'savePanel', down: false, windowOpen: true, residue: 2}]});
+});

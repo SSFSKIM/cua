@@ -803,11 +803,43 @@ test('the run jobs: a stopped lane\'s capture, its scenes-down per app, its stal
   inFlight.answer = {transport: 'ok', isError: false, errorName: null, engineMs: 4_000};
   assert.doesNotMatch(renderJobs(jobsCheck([j])).join('\n'), /in flight: .*#612/);
   // A lane that completed, with no slow call: nothing of either, and #612's clean run said, with the attempt it rests on.
-  const clean = renderJobs(jobsCheck([job('/j/2')])).join('\n');
+  const clean = renderJobs(jobsCheck([scheduledJob('/j/2')])).join('\n');
   assert.doesNotMatch(clean, /Stopped lanes|cua finding/);
-  assert.match(clean, /^#612 \(ruling 1284\): no lane stopped and no cua call reached its engine's deadline in the attempts judged here, every job at its first attempt\.$/m);
-  const rerun = jobsCheck([job('/j/2')]);
+  assert.match(clean, /^#612 \(ruling 1284\): no recorded #612 finding \(no lane stopped, and no recorded cua call at its engine's deadline; a cell records its last engine request's time alone\) in the attempts judged here, each run's latest available artifact; every job at its first attempt\.$/m);
+  const rerun = jobsCheck([scheduledJob('/j/2')]);
   rerun.jobs[0].attempt = 2;
-  assert.match(renderJobs(rerun).join('\n'), /in the attempts judged here; rerun, their earlier attempts not read here: \/j\/2 \(attempt 2\)\.$/m);
+  assert.match(renderJobs(rerun).join('\n'), /each run's latest available artifact; rerun, their earlier attempts not read here: \/j\/2 \(attempt 2\)\.$/m);
   assert.doesNotMatch(text, /^#612 \(ruling 1284\)/m);
+});
+
+// A job whose sitting report scheduled its matrix lanes, each with a complete record (the clean line's ground).
+const scheduledJob = (dir, o = {}) => {
+  const j = job(dir, {...o, report: {steps: [{id: 'witness-tap', status: 'PASS'}, {id: 'matrix-vendor-1', status: 'PASS'}, {id: 'matrix-cua-1', status: 'PASS'}]}});
+  for (const r of j.results) r.result.complete = true;
+  return j;
+};
+
+// The review of 5129cf3e8, Important 2 and 3: the clean line only where every scheduled lane has an admitted, complete
+// record and the judge refused nothing; else why it is not stated. Never "no call reached its deadline": a cell records
+// its last engine request's time alone.
+test('#612\'s clean line is not stated beside a missing lane, a dropped record or a refused job', () => {
+  const lanes = text => text.split('\n').filter(l => l.startsWith('#612 (ruling 1284)'));
+  // matrix-cua-1 wrote no record: the step FAIL, the record absent.
+  const noRecord = scheduledJob('/j/1');
+  noRecord.report.steps[2] = {id: 'matrix-cua-1', status: 'FAIL', reason: 'runtime error: no record at /x (exit 1)'};
+  noRecord.results = noRecord.results.filter(r => r.result.lanes[0].engine !== 'cua');
+  const refused = renderJobs(jobsCheck([noRecord])).join('\n');
+  assert.match(refused, /^Refused to judge:/m);
+  assert.deepEqual(lanes(refused), ['#612 (ruling 1284): no clean run stated: the judge refused these jobs.']);
+  // A record the artifact reader dropped (the step passed, its record unread): not refused, still not clean.
+  const dropped = scheduledJob('/j/1');
+  dropped.results = dropped.results.filter(r => r.result.lanes[0].engine !== 'vendor');
+  assert.deepEqual(lanes(renderJobs(jobsCheck([dropped])).join('\n')), ['#612 (ruling 1284): no clean run stated: no admitted, complete record of /j/1 matrix-vendor-1.']);
+  // An incomplete record is no complete one.
+  const incomplete = scheduledJob('/j/1');
+  incomplete.results[0].result.complete = false;
+  assert.ok(!/no recorded #612 finding/.test(renderJobs(jobsCheck([incomplete])).join('\n')));
+  // A job that scheduled no lane proves nothing.
+  assert.deepEqual(lanes(renderJobs(jobsCheck([job('/j/1')])).join('\n')), ['#612 (ruling 1284): no clean run stated: a job scheduled no lane.']);
+  assert.doesNotMatch(renderJobs(jobsCheck([scheduledJob('/j/1')])).join('\n'), /no cua call reached/);
 });

@@ -32,7 +32,20 @@ function jobOf({dir, results, hardware = null, report = null}, scenesOf = () => 
     commit: one(ours.map(r => r.result.meta?.commit)), vendor: one(ours.filter(r => engineOf(r) === 'vendor').map(r => r.result.lanes[0].version)),
     cua: one(ours.filter(r => engineOf(r) === 'cua').map(cuaOf)), scenes: one(ours.flatMap(r => (r.result.meta?.plan ? scenesOf(r.result.meta.plan) : []))),
     saveSheet: (report?.steps ?? []).filter(s => /^save-sheet-/.test(s.id)).map(s => ({id: s.id, status: s.status, reason: s.reason ?? null})),
-    ...callsOf(ours)};
+    lanes: scheduledLanes(report, ours), ...callsOf(ours)};
+}
+// The lanes the job's sitting report scheduled (its matrix, speed-extra and save-sheet steps, ./plan.mjs) and those of
+// them with no admitted, complete record among the job's results (a step that wrote none, a record the artifact reader
+// dropped, a run that stopped). -> {scheduled: [step id], missing: [step id]}.
+const LANE_STEP = /^(matrix|speed-extra|save-sheet)-(vendor|cua)-(\d+)$/;
+const STEP_CELL = Object.freeze({matrix: 'matrix', 'speed-extra': 'speed-extra', 'save-sheet': 'intervention-save-sheet'});
+function scheduledLanes(report, ours) {
+  const scheduled = (report?.steps ?? []).map(s => s?.id).filter(id => LANE_STEP.test(id ?? ''));
+  const recorded = id => {
+    const [, kind, engine, n] = LANE_STEP.exec(id);
+    return ours.some(({result}) => result.cell === STEP_CELL[kind] && result.lanes?.[0]?.engine === engine && result.meta?.run === Number(n) && result.complete === true);
+  };
+  return {scheduled, missing: scheduled.filter(id => !recorded(id))};
 }
 
 // Ruling 1282 (2) and 1284 (#612), recorded and never judged: each lane of the job that stopped (incomplete, or
@@ -183,6 +196,18 @@ function lastJudgedLine(last) {
   return `The cua engine against the last judged sitting C (${last.dir}): ${last.cua.join(', ') || 'none recorded'} then, ${last.jobs.join(', ') || 'none recorded'} in these jobs: `
     + `${last.same ? 'the same build' : 'a new build'}${skipped ? `; newer evidence skipped: ${skipped}` : ''}`;
 }
+// #612's line for jobs with no stopped lane and no slow call: the clean run, or why it is not stated.
+function cleanLine(check) {
+  const missing = check.jobs.flatMap(j => (j.lanes?.missing ?? []).map(id => `${j.dir} ${id}`));
+  const scheduled = check.jobs.every(j => j.lanes?.scheduled?.length);
+  if (check.refused.length || missing.length || !scheduled) {
+    return `#612 (ruling 1284): no clean run stated: ${check.refused.length ? 'the judge refused these jobs' : missing.length ? `no admitted, complete record of ${missing.join(', ')}` : 'a job scheduled no lane'}.`;
+  }
+  const attempts = check.jobs.every(j => Number(j.attempt) === 1) ? 'every job at its first attempt'
+    : `rerun, their earlier attempts not read here: ${check.jobs.filter(j => Number(j.attempt) !== 1).map(j => `${j.dir} (attempt ${j.attempt})`).join(', ')}`;
+  return `#612 (ruling 1284): no recorded #612 finding (no lane stopped, and no recorded cua call at its engine's deadline; a cell records its last engine request's time alone) `
+    + `in the attempts judged here, each run's latest available artifact; ${attempts}.`;
+}
 // The jobs as the sitting report lists them: each job's runs, run id and attempt, runner and hardware, and why the judge
 // refused, when it did. -> [line].
 export function renderJobs(check) {
@@ -196,10 +221,12 @@ export function renderJobs(check) {
     ...check.jobs.flatMap(j => (j.saveSheet ?? []).filter(s => s.status !== 'PASS').map(s => `- ${j.dir} ${s.id}: ${s.status}${s.reason ? ` (${s.reason})` : ''}`)),
     ...(check.jobs.some(j => j.stopped?.length) ? ['', '### Stopped lanes (ruling 1282 (2): recorded, never judged)', '', ...check.jobs.flatMap(stoppedLines), ''] : []),
     ...(check.jobs.some(j => j.slow?.length) ? ['', ...check.jobs.flatMap(slowLines), ''] : []),
-    // #612's clean run, said rather than left to an absent section (ruling 1287): the judge reads each job's latest
-    // attempt, so a rerun job's earlier attempt is named as unread here.
-    ...(check.jobs.length && !check.jobs.some(j => j.stopped?.length || j.slow?.length) ? ['', `#612 (ruling 1284): no lane stopped and no cua call reached its engine's deadline in the attempts judged here${
-      check.jobs.every(j => Number(j.attempt) === 1) ? ', every job at its first attempt' : `; rerun, their earlier attempts not read here: ${check.jobs.filter(j => Number(j.attempt) !== 1).map(j => `${j.dir} (attempt ${j.attempt})`).join(', ')}`}.`, ''] : []),
+    // #612's clean run, said rather than left to an absent section (ruling 1287), and only where every lane the jobs
+    // scheduled has an admitted, complete record and the judge refused nothing: a lane with no record could have
+    // stopped. The judge reads each run's latest available artifact (.github/workflows/m5-sittings.yml), so a rerun
+    // job's earlier attempt is named as unread here. A cell records only its last engine request's time (../native-
+    // matrix/lane.mjs engineMetaOf), so the line says what was recorded, never that no request reached its deadline.
+    ...(check.jobs.length && !check.jobs.some(j => j.stopped?.length || j.slow?.length) ? ['', cleanLine(check), ''] : []),
     ...(check.refused.length ? [`Refused to judge: ${check.refused.join('; ')}.`, ''] : [])];
 }
 

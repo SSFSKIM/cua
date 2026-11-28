@@ -986,6 +986,9 @@ async function launchRowOf(ctx, {scene, user}) {
   if (scene === 'electron') exportElectronMode(ctx);
   const down = step(ctx, ['down', scene]);
   if (!down?.down) return push(ctx, {...row, invalid: `the scene could not be brought down first (${down?.reason ?? 'no answer'})`});
+  // The row's own evidence that the scene (the Electron fixture R3's control targets) was torn down before the launch
+  // (./witness-control.mjs, ruling 1278 (a)): every row pushed from here on carries it.
+  row.sceneDown = true;
   const before = read(ctx, null, {frontKey: true, windowOrder: true});
   const userApp = SCENES[user].bundleId, apps = [SCENES[scene].bundleId, userApp];
   if (!activated(ctx, userApp)) return push(ctx, {...row, frontKey: {...skippedReadings(ctx, apps, userApp), before: keyReading(before)}});

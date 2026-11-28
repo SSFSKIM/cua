@@ -1304,6 +1304,10 @@ test('R3\'s witness: each run\'s control result and the rows it left NO VERDICT,
   assert.match(text, /^- R3's witness \(ruling 1225\): the control seen in 4 of 6 runs; NOT seen: cua run 2 \(textedit\); no witness: cua run 3 \(off a GitHub-hosted runner: no witness tap \(ruling 1225\)\); 1 row\(s\) NO VERDICT on it\.$/m);
   assert.deepEqual(witnessOf([]), []);
   assert.doesNotMatch(renderSummary(judged()), /R3's witness/);
+  // Ruling 1278 (a): its own section, per lane and run; these runs recorded no Electron control.
+  assert.equal(j.witnessControl.runs.length, 6);
+  assert.ok(j.witnessControl.runs.every(r => r.controlSeen === null));
+  assert.match(text, /^## R3's control before the launch rows \(ruling 1278 \(a\)\)$/m);
 });
 
 // Ruling 1226: a sitting alternates which lane runs first by run, and the report splits every failed and every

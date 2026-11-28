@@ -802,6 +802,12 @@ test('the run jobs: a stopped lane\'s capture, its scenes-down per app, its stal
   assert.match(renderJobs(jobsCheck([j])).join('\n'), /answered after approximately 216\.0 s \(ok\), after the capture .*; \*\*cua finding \(#612\)\*\*: the engine's own request time 118\.4 s, within 10% of its deadline \(120 s\);/);
   inFlight.answer = {transport: 'ok', isError: false, errorName: null, engineMs: 4_000};
   assert.doesNotMatch(renderJobs(jobsCheck([j])).join('\n'), /in flight: .*#612/);
-  // A lane that completed, with no slow call: nothing of either.
-  assert.doesNotMatch(renderJobs(jobsCheck([job('/j/2')])).join('\n'), /Stopped lanes|#612/);
+  // A lane that completed, with no slow call: nothing of either, and #612's clean run said, with the attempt it rests on.
+  const clean = renderJobs(jobsCheck([job('/j/2')])).join('\n');
+  assert.doesNotMatch(clean, /Stopped lanes|cua finding/);
+  assert.match(clean, /^#612 \(ruling 1284\): no lane stopped and no cua call reached its engine's deadline in the attempts judged here, every job at its first attempt\.$/m);
+  const rerun = jobsCheck([job('/j/2')]);
+  rerun.jobs[0].attempt = 2;
+  assert.match(renderJobs(rerun).join('\n'), /in the attempts judged here; rerun, their earlier attempts not read here: \/j\/2 \(attempt 2\)\.$/m);
+  assert.doesNotMatch(text, /^#612 \(ruling 1284\)/m);
 });

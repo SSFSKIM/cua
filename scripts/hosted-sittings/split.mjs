@@ -196,6 +196,10 @@ export function renderJobs(check) {
     ...check.jobs.flatMap(j => (j.saveSheet ?? []).filter(s => s.status !== 'PASS').map(s => `- ${j.dir} ${s.id}: ${s.status}${s.reason ? ` (${s.reason})` : ''}`)),
     ...(check.jobs.some(j => j.stopped?.length) ? ['', '### Stopped lanes (ruling 1282 (2): recorded, never judged)', '', ...check.jobs.flatMap(stoppedLines), ''] : []),
     ...(check.jobs.some(j => j.slow?.length) ? ['', ...check.jobs.flatMap(slowLines), ''] : []),
+    // #612's clean run, said rather than left to an absent section (ruling 1287): the judge reads each job's latest
+    // attempt, so a rerun job's earlier attempt is named as unread here.
+    ...(check.jobs.length && !check.jobs.some(j => j.stopped?.length || j.slow?.length) ? ['', `#612 (ruling 1284): no lane stopped and no cua call reached its engine's deadline in the attempts judged here${
+      check.jobs.every(j => Number(j.attempt) === 1) ? ', every job at its first attempt' : `; rerun, their earlier attempts not read here: ${check.jobs.filter(j => Number(j.attempt) !== 1).map(j => `${j.dir} (attempt ${j.attempt})`).join(', ')}`}.`, ''] : []),
     ...(check.refused.length ? [`Refused to judge: ${check.refused.join('; ')}.`, ''] : [])];
 }
 

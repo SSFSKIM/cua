@@ -37,46 +37,67 @@ function jobOf({dir, results, hardware = null, report = null}, scenesOf = () => 
 
 // Ruling 1282 (2) and 1284 (#612), recorded and never judged: each lane of the job that stopped (incomplete, or
 // captured), with its capture (../native-matrix/stop-capture-run.mjs), its put-back's scenes-down per app and the call
-// it gave up on; and cua's calls that answered only at the engine's deadline (../native-matrix/steps.mjs slowCalls).
-// Each call beside the vendor's same call in the same run and cua's own other samples of it (meta.callTimes).
-// -> {stopped: [{engine, run, cell, capture, scenesDown, inFlight}], slow: [{run, cell, label, sample, ms, errorName, vendor, others}]}.
+// it gave up on; and cua's calls whose engine says they reached its deadline (../native-matrix/steps.mjs slowCalls: the
+// engine's own timeoutReached, or its own request time within 10% of the deadline). Each call is set beside its peers
+// in the same run and the same cell (a matrix call beside a matrix call, a speed-extra call beside a speed-extra call):
+// the other engine's same call, and the lane's own engine's other samples of it, across that run's complete records of
+// the cell and the stopped record itself (meta.callTimes).
+// -> {stopped: [{engine, run, cell, capture, scenesDown, inFlight}], slow: [{run, cell, label, sample, ms, engineMs, errorName, other, own}]}.
 const median = list => { const xs = [...list].sort((a, b) => a - b); return xs.length ? (xs.length % 2 ? xs[(xs.length - 1) / 2] : Math.round((xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2)) : null; };
-const timesOf = (results, run, label) => results.filter(r => r.result.meta?.run === run).flatMap(r => r.result.meta?.callTimes?.[label] ?? []).filter(Number.isFinite);
+const timesOf = (records, label) => records.flatMap(r => r.result.meta?.callTimes?.[label] ?? []).filter(Number.isFinite);
 const withoutOne = (list, value) => { const i = list.indexOf(value); return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)]; };
+const otherEngine = engine => (engine === 'cua' ? 'vendor' : 'cua');
 function callsOf(ours) {
-  const vendor = ours.filter(r => engineOf(r) === 'vendor'), stopped = [], slow = [];
+  const stopped = [], slow = [];
+  // The run's records of one engine and cell: `self` and every complete one beside it.
+  const peers = (engine, run, cell, self = null) => ours.filter(r => engineOf(r) === engine && (r.result.meta?.run ?? null) === run && r.result.cell === cell
+    && (r.result === self || r.result.complete !== false));
   for (const {result} of ours) {
     const meta = result.meta ?? {}, engine = result.lanes?.[0]?.engine ?? null, run = meta.run ?? null;
+    const beside = label => ({other: timesOf(peers(otherEngine(engine), run, result.cell), label), own: timesOf(peers(engine, run, result.cell, result), label)});
     if (result.complete === false || meta.stopCapture) {
       const t = meta.stopCapture?.inFlight ?? null;
       stopped.push({engine, run, cell: result.cell, capture: meta.stopCapture ?? null, scenesDown: result.putBack?.steps?.['scenes-down']?.scenes ?? null,
-        inFlight: t ? {...t, vendor: timesOf(vendor, run, t.label), others: meta.callTimes?.[t.label] ?? []} : null});
+        inFlight: t ? {...t, ...beside(t.label)} : null});
     }
     if (engine !== 'cua') continue;
     for (const c of meta.slowCalls ?? []) {
-      if (c?.errorName !== 'timeoutReached' && !(c?.ms >= 0.9 * DEFAULT_DEADLINE_MS)) continue;
-      slow.push({run, cell: result.cell, ...c, vendor: timesOf(vendor, run, c.label), others: withoutOne(meta.callTimes?.[c.label] ?? [], c.ms)});
+      if (c?.errorName !== 'timeoutReached' && !(c?.engineMs >= 0.9 * DEFAULT_DEADLINE_MS)) continue;
+      const peer = beside(c.label);
+      slow.push({run, cell: result.cell, ...c, other: peer.other, own: withoutOne(peer.own, c.ms)});
     }
   }
   return {stopped, slow};
 }
-const besideText = (run, {vendor, others}) => `the vendor's same call in run ${run ?? '?'}: ${vendor.length ? `median ${median(vendor)} ms (n = ${vendor.length})` : 'none recorded'}; `
-  + `cua's other samples: ${others.length ? `median ${median(others)} ms (n = ${others.length})` : 'none recorded'}`;
+const timesText = list => (list.length ? `median ${median(list)} ms (n = ${list.length})` : 'none recorded');
+const besideText = (engine, run, cell, {other, own}) => `the ${otherEngine(engine)}'s same call in run ${run ?? '?'} (${cell}): ${timesText(other)}; ${engine}'s other samples in run ${run ?? '?'} (${cell}): ${timesText(own)}`;
+// An answer's outcome: its transport when that failed, else its engine's error (an envelope that succeeded may carry
+// one), else ok or error.
+const outcomeText = a => (a?.transport && a.transport !== 'ok' ? a.transport : a?.errorName ?? (a?.isError || a?.ok === false ? 'error' : 'ok'));
+const countsText = counts => Object.entries(counts ?? {}).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing';
 const sceneDownText = s => `${s.scene} ${s.down ? 'down' : '**not down**'}${s.skipped ? ` (${s.skipped})` : s.wasUp === false ? ' (was not up)'
   : s.stopped || s.remaining ? ` (${[s.stopped ? `${s.stopped} stopped` : null, s.remaining ? `${s.remaining} remaining` : null].filter(Boolean).join(', ')})` : ''}`;
+function flightText(s) {
+  const t = s.inFlight, limit = `the lane's limit (${Math.round(t.limitMs / 1000)} s)`;
+  if (!t.answered) return `no answer by ${limit}`;
+  const after = `${t.approximate ? 'approximately ' : ''}${(t.durationMs / 1000).toFixed(1)} s`;
+  const when = t.when ? `, ${t.when} the capture${t.approximate ? ' (its time approximate: the run\'s device steps held the controller)' : ''}` : '';
+  const finding = s.engine === 'cua' && t.answer?.errorName === 'timeoutReached' ? '; **cua finding (#612)**: the engine\'s own deadline error' : '';
+  return `answered after ${after} (${outcomeText(t.answer)})${when}, past ${limit}${finding}`;
+}
 function stoppedLines(j) {
   return (j.stopped ?? []).flatMap(s => {
     const c = s.capture;
-    const head = `- ${j.dir} ${s.engine} run ${s.run ?? '?'} (${s.cell}): ${c?.captured ? `captured, ${c.files.length} file(s): ${c.files.join(', ') || 'none'}; redacted: ${Object.entries(c.redactions ?? {}).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing'}`
-      : `not captured: ${c?.skipped ?? c?.error ?? 'no capture recorded'}`}`;
-    const t = s.inFlight;
-    const flight = t ? [`  - in flight: ${t.label} (sample ${t.sample ?? '?'}), sent ${t.sentAt}, ${t.answered ? `answered after ${(t.durationMs / 1000).toFixed(1)} s (${t.answer?.ok ? 'ok' : t.answer?.errorName ?? 'error'}), past the lane's limit (${Math.round(t.limitMs / 1000)} s)` : `no answer by the lane's limit (${Math.round(t.limitMs / 1000)} s)`}; ${besideText(s.run, t)}`] : [];
+    const head = `- ${j.dir} ${s.engine} run ${s.run ?? '?'} (${s.cell}): ${c?.captured ? `captured at the ${c.where}: ${c.file}; ${c.processes?.length ?? 0} process(es) sampled, ${c.reports ?? 0} report(s); unparsed: ${countsText({...c.unparsed, ...Object.fromEntries(Object.entries(c.refusedHere ?? {}).map(([k, n]) => [`${k} (here)`, n]))})}`
+      : `not captured${c?.where ? ` (${c.where})` : ''}: ${c?.skipped ?? c?.error ?? 'no capture recorded'}`}`;
+    const flight = s.inFlight ? [`  - in flight: ${s.inFlight.label} (sample ${s.inFlight.sample ?? '?'}), sent ${s.inFlight.sentAt}, ${flightText(s)}; ${besideText(s.engine, s.run, s.cell, s.inFlight)}`] : [];
     const down = s.scenesDown ? [`  - scenes-down: ${s.scenesDown.map(sceneDownText).join(', ')}`] : [];
     return [head, ...flight, ...down];
   });
 }
-const slowLines = j => (j.slow ?? []).map(c => `- **cua finding (#612)**: ${j.dir} cua run ${c.run ?? '?'}: ${c.label} (sample ${c.sample ?? '?'}) answered at ${(c.ms / 1000).toFixed(1)} s${c.errorName ? ` (${c.errorName})` : ''}, `
-  + `at its engine deadline (${DEFAULT_DEADLINE_MS / 1000} s) though within its bound; ${besideText(c.run, c)} (a report line, not a judged cell)`);
+const slowLines = j => (j.slow ?? []).map(c => `- **cua finding (#612)**: ${j.dir} cua run ${c.run ?? '?'} (${c.cell}): ${c.label} (sample ${c.sample ?? '?'}) `
+  + `${c.errorName === 'timeoutReached' ? 'answered the engine\'s own deadline error (timeoutReached)' : `spent ${(c.engineMs / 1000).toFixed(1)} s in its engine request, within 10% of`} `
+  + `the engine deadline (${DEFAULT_DEADLINE_MS / 1000} s) though within its bound; the call's wall time ${(c.ms / 1000).toFixed(1)} s; ${besideText('cua', c.run, c.cell, c)} (a report line, not a judged cell)`);
 
 // `jobs`: [{dir, results: [{result}], hardware, report}] of the run jobs; `base`: the full run beneath filtered reruns,
 // or null; `scenesOf`: a recorded plan's scenes (../native-matrix/run.mjs). Ruling 1230: the jobs agree with each other

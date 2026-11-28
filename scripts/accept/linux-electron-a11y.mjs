@@ -30,7 +30,7 @@
 //        [--base-cli <bin/cua.mjs> --base-home <CUA_HOME>] [--electron <path>]
 import {spawn, spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -102,14 +102,26 @@ export const boolOf = text => (/<true>/.test(String(text)) ? true : /<false>/.te
  * are theirs, and the switches this driver sets are their accessibility and screen reader (#228's whole-branch review,
  * P1). The environment exports CUA_ACCEPT_RUN, its run directory, and records there the display and the session bus it
  * started (env/display, env/session-bus); HOME and XDG_RUNTIME_DIR are the run's, and CUA_HOME and every other home
- * this driver names (`homes`) lie inside the run. `read` reads a file's text.
+ * this driver names (`homes`) lie inside the run, by their real paths (`realpath`): a home the run spells but that
+ * resolves elsewhere, such as a link to a shared install, is not the run's (#228's re-review, P2). `read` reads a
+ * file's text.
  */
-export function runProof({env, read, homes = []}) {
+export function runProof({env, read, homes = [], realpath = realpathSync}) {
   const run = env.CUA_ACCEPT_RUN;
   if (typeof run !== 'string' || !run.startsWith('/')) return ['CUA_ACCEPT_RUN is unset: this driver is not inside linux-runtime-env.sh, so neither its session bus nor its home is known to be the run\'s own'];
   const recorded = name => { try { return read(join(run, 'env', name)).trim(); } catch { return null; } };
-  const inside = path => typeof path === 'string' && path.startsWith(`${run}/`);
+  const real = path => { try { return realpath(path); } catch { return null; } };
+  const realRun = real(run);
   const problems = [];
+  if (realRun === null) return [`the run ${run} cannot be resolved`];
+  // -> null when `path` is inside the run by its real path, else the problem, named `what`
+  const outside = (what, path) => {
+    if (typeof path !== 'string' || !path.startsWith('/')) return `${what} ${path} is not inside the run ${run}`;
+    const resolved = real(path);
+    if (resolved === null) return `${what} ${path} cannot be resolved, so it is not known to be inside the run ${run}`;
+    if (!resolved.startsWith(`${realRun}/`)) return `${what} ${path} resolves to ${resolved}, which is not inside the run ${run}`;
+    return null;
+  };
   const display = recorded('display');
   if (display === null) problems.push(`linux-runtime-env.sh recorded no display in ${run}/env/display`);
   else if (env.DISPLAY !== display) problems.push(`the display ${JSON.stringify(env.DISPLAY)} is not the one linux-runtime-env.sh started (${display})`);
@@ -119,10 +131,20 @@ export function runProof({env, read, homes = []}) {
   else if (env.DBUS_SESSION_BUS_ADDRESS !== bus) problems.push(`the session bus ${JSON.stringify(env.DBUS_SESSION_BUS_ADDRESS)} is not the one linux-runtime-env.sh started (${bus})`);
   if (env.HOME !== join(run, 'user')) problems.push(`HOME ${env.HOME} is not the run's (${join(run, 'user')})`);
   if (env.XDG_RUNTIME_DIR !== join(run, 'xdg-runtime')) problems.push(`XDG_RUNTIME_DIR ${env.XDG_RUNTIME_DIR} is not the run's (${join(run, 'xdg-runtime')})`);
-  if (!inside(env.CUA_HOME)) problems.push(`CUA_HOME ${env.CUA_HOME} is not inside the run ${run}`);
-  for (const home of homes) if (!inside(home)) problems.push(`the home ${home} is not inside the run ${run}`);
+  for (const problem of [outside('CUA_HOME', env.CUA_HOME), ...homes.map(home => outside('the home', home))]) if (problem !== null) problems.push(problem);
   return problems;
 }
+
+const SWITCHES = ['IsEnabled', 'ScreenReaderEnabled'];
+/** The problems with the switches as first read (`found`): each must be a boolean, or it could not be put back. */
+export const switchProblems = found => SWITCHES.filter(name => typeof found?.[name] !== 'boolean')
+  .map(name => `${name} could not be read (${found?.[name] === undefined ? 'undefined' : JSON.stringify(found[name])}), so this driver changes no switch: it could not put it back`);
+/** The problems with a restore: each switch read back as a boolean, and as `found` had it. A failed read is a failure. */
+export const restoreProblems = (found, restored) => SWITCHES.flatMap(name => {
+  if (typeof restored?.[name] !== 'boolean') return [`${name} could not be read back after the run (${JSON.stringify(restored?.[name] ?? null)}), so it is not known to be restored`];
+  if (restored[name] !== found?.[name]) return [`${name} was found ${found?.[name]} and left ${restored[name]}`];
+  return [];
+});
 
 // The Desktop Entry specification's reserved characters in an Exec argument, which a quoted argument holds as they are.
 const EXEC_RESERVED = /[ \t\n"'\\><~|&;$*?#()`]/;
@@ -241,6 +263,9 @@ async function main() {
   report.a11yBus = address;
   // Every switch this driver changes is put back as it found it, whatever happens (the run's own bus, but no less).
   report.switches = {found: switches()};
+  // A switch whose first value is unknown could not be put back, so no scenario may change it: refuse before any does.
+  preconditions.push(...switchProblems(report.switches.found));
+  if (preconditions.length) { report.status = 'FAIL'; return finish(args, report); }
   const watch = await monitor(address);
   const scratch = mkdtempSync(join(process.env.XDG_RUNTIME_DIR ?? '/tmp', 't5-'));
   const started = [];
@@ -485,9 +510,10 @@ async function main() {
     rmSync(scratch, {recursive: true, force: true});
     report.switches.restored = restoreSwitches(report.switches.found);
   }
-  const restored = ['IsEnabled', 'ScreenReaderEnabled'].every(name => report.switches.restored[name] === report.switches.found[name]);
+  const unrestored = restoreProblems(report.switches.found, report.switches.restored);
+  const restored = unrestored.length === 0;
   report.status = restored && report.scenarios.length === args.scenarios.length && report.scenarios.every(s => s.status === 'PASS') ? 'PASS' : 'FAIL';
-  if (!restored) report.problems = [`the switches were found ${JSON.stringify(report.switches.found)} and left ${JSON.stringify(report.switches.restored)}`];
+  if (!restored) report.problems = unrestored;
   return finish(args, report);
 }
 

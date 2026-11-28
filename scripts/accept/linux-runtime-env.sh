@@ -65,10 +65,9 @@ run="$1"
 shift 2
 lines="$(node "$here/linux-runtime-env.mjs" "$run")" || exit 2
 eval "$lines"
-# The proof's directory is made fresh here, so no record of an earlier environment can stand in for this one's.
+# The proof's directory, <run>/env, was made fresh by linux-runtime-env.mjs (which refuses one that exists), so no record
+# of an earlier environment can stand in for this one's, and nothing is ever cleared.
 CUA_ACCEPT_RUN="$(cd "$run" && pwd -P)"
 export CUA_ACCEPT_RUN
-rm -rf "$CUA_ACCEPT_RUN/env"
-mkdir -m 700 "$CUA_ACCEPT_RUN/env"
 exec 3>&2
 exec xvfb-run -a -s '-screen 0 1920x1080x24 -nolisten tcp' "$0" --display-stage -- "$@"

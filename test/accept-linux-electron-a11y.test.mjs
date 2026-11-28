@@ -3,12 +3,13 @@
 // markers is the evidence of a screenshot that asked nothing, so a misread here would pass that check silently.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {boolOf, execField, foldMonitorLine, isMarker, offTheBusSentence, registryNames, requestsBetween, runProof, uintOf} from '../scripts/accept/linux-electron-a11y.mjs';
+import {boolOf, execField, foldMonitorLine, isMarker, offTheBusSentence, registryNames, requestsBetween, restoreProblems, runProof, switchProblems, uintOf}
+  from '../scripts/accept/linux-electron-a11y.mjs';
 
 const DRIVER = fileURLToPath(new URL('../scripts/accept/linux-electron-a11y.mjs', import.meta.url));
 
@@ -89,28 +90,72 @@ test('the run\'s proof: the environment linux-runtime-env.sh made, its display, 
   const read = path => { if (!Object.hasOwn(files, path)) throw new Error('ENOENT'); return files[path]; };
   const env = {CUA_ACCEPT_RUN: '/r', DISPLAY: ':99', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/tmp/dbus-x,guid=1', HOME: '/r/user', XDG_RUNTIME_DIR: '/r/xdg-runtime',
     CUA_HOME: '/r/user/.local/share/cua'};
-  assert.deepEqual(runProof({env, read}), []);
-  assert.deepEqual(runProof({env, read, homes: ['/r/base-home']}), []);
-  assert.match(runProof({env: {...env, CUA_ACCEPT_RUN: undefined}, read}).join('; '), /not inside linux-runtime-env\.sh/);
-  assert.match(runProof({env: {...env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus'}, read}).join('; '), /session bus .* is not the one linux-runtime-env\.sh started/);
-  assert.match(runProof({env: {...env, DISPLAY: ':0'}, read}).join('; '), /display ":0"/);
-  assert.match(runProof({env: {...env, HOME: '/home/someone'}, read}).join('; '), /HOME \/home\/someone is not the run's/);
-  assert.match(runProof({env: {...env, XDG_RUNTIME_DIR: '/run/user/1000'}, read}).join('; '), /XDG_RUNTIME_DIR/);
-  assert.match(runProof({env: {...env, CUA_HOME: '/home/someone/.local/share/cua'}, read}).join('; '), /CUA_HOME .* is not inside the run/);
-  assert.match(runProof({env, read, homes: ['/elsewhere']}).join('; '), /\/elsewhere is not inside the run/);
-  assert.match(runProof({env, read: () => { throw new Error('ENOENT'); }}).join('; '), /recorded no display/);
+  const realpath = path => path;
+  const proof = options => runProof({realpath, ...options});
+  assert.deepEqual(proof({env, read}), []);
+  assert.deepEqual(proof({env, read, homes: ['/r/base-home']}), []);
+  assert.match(proof({env: {...env, CUA_ACCEPT_RUN: undefined}, read}).join('; '), /not inside linux-runtime-env\.sh/);
+  assert.match(proof({env: {...env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus'}, read}).join('; '), /session bus .* is not the one linux-runtime-env\.sh started/);
+  assert.match(proof({env: {...env, DISPLAY: ':0'}, read}).join('; '), /display ":0"/);
+  assert.match(proof({env: {...env, HOME: '/home/someone'}, read}).join('; '), /HOME \/home\/someone is not the run's/);
+  assert.match(proof({env: {...env, XDG_RUNTIME_DIR: '/run/user/1000'}, read}).join('; '), /XDG_RUNTIME_DIR/);
+  assert.match(proof({env: {...env, CUA_HOME: '/home/someone/.local/share/cua'}, read}).join('; '), /CUA_HOME .* is not inside the run/);
+  assert.match(proof({env, read, homes: ['/elsewhere']}).join('; '), /\/elsewhere resolves to \/elsewhere, which is not inside the run/);
+  assert.match(proof({env, read: () => { throw new Error('ENOENT'); }}).join('; '), /recorded no display/);
+  // #228's re-review (P2): containment by the real path, not the spelling. A home the run spells but that resolves
+  // elsewhere (a link to a shared install), or that cannot be resolved, is not the run's.
+  const linked = path => (path.startsWith('/r/base-home') ? path.replace('/r/base-home', '/shared/cua') : path);
+  assert.match(runProof({env, read, homes: ['/r/base-home'], realpath: linked}).join('; '), /the home \/r\/base-home resolves to \/shared\/cua, which is not inside the run \/r/);
+  assert.match(runProof({env, read, realpath: path => { if (path === env.CUA_HOME) throw new Error('ENOENT'); return path; }}).join('; '), /CUA_HOME .* cannot be resolved/);
+});
+
+test('the run\'s proof resolves a symlinked base home on disk: one leading out of the run is refused', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'cua-t5-homes-')));
+  try {
+    const run = join(root, 'run');
+    for (const dir of ['env', 'user/.local/share/cua', 'xdg-runtime']) mkdirSync(join(run, dir), {recursive: true});
+    mkdirSync(join(root, 'shared-install'));
+    symlinkSync(join(root, 'shared-install'), join(run, 'base-home'));
+    mkdirSync(join(run, 'own-base-home'));
+    writeFileSync(join(run, 'env', 'display'), ':99\n');
+    writeFileSync(join(run, 'env', 'session-bus'), 'unix:path=/tmp/dbus-y\n');
+    const env = {CUA_ACCEPT_RUN: run, DISPLAY: ':99', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/tmp/dbus-y', HOME: join(run, 'user'), XDG_RUNTIME_DIR: join(run, 'xdg-runtime'),
+      CUA_HOME: join(run, 'user', '.local', 'share', 'cua')};
+    const read = path => readFileSync(path, 'utf8');
+    assert.deepEqual(runProof({env, read, homes: [join(run, 'own-base-home')]}), []);
+    assert.match(runProof({env, read, homes: [join(run, 'base-home')]}).join('; '), /base-home resolves to .*shared-install, which is not inside the run/);
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
+});
+
+// #228's re-review (P2): a switch whose first value is unknown cannot be put back, so the driver changes neither; and a
+// last read that failed is a failed restore, never null equal to null.
+test('the switches: both first values must be booleans, and a restore holds only when both read back as found', () => {
+  assert.deepEqual(switchProblems({IsEnabled: true, ScreenReaderEnabled: false}), []);
+  assert.match(switchProblems({IsEnabled: null, ScreenReaderEnabled: false}).join('; '), /IsEnabled could not be read \(null\)/);
+  assert.match(switchProblems({IsEnabled: true, ScreenReaderEnabled: undefined}).join('; '), /ScreenReaderEnabled could not be read/);
+  assert.deepEqual(restoreProblems({IsEnabled: true, ScreenReaderEnabled: false}, {IsEnabled: true, ScreenReaderEnabled: false}), []);
+  assert.match(restoreProblems({IsEnabled: true, ScreenReaderEnabled: false}, {IsEnabled: false, ScreenReaderEnabled: false}).join('; '), /IsEnabled was found true and left false/);
+  assert.match(restoreProblems({IsEnabled: true, ScreenReaderEnabled: false}, {IsEnabled: null, ScreenReaderEnabled: false}).join('; '), /IsEnabled could not be read back/);
+  assert.match(restoreProblems({IsEnabled: null, ScreenReaderEnabled: false}, {IsEnabled: null, ScreenReaderEnabled: false}).join('; '), /IsEnabled could not be read back/, 'null is never restored');
 });
 
 // Without the proof the driver refuses before it reads or writes a setting: no gdbus, dbus-send or dbus-monitor runs.
 test('without the proof the driver refuses before any bus tool runs, and writes a failing report', () => {
-  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cua-t5-proof-')));
+  // An apostrophe in the scratch's name: the stubs take the log's path as data, from their environment, so any path works.
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), "cua-t5-proof-it's-")));
   try {
     const bin = join(scratch, 'bin');
     mkdirSync(bin);
     const log = join(scratch, 'calls.log');
-    for (const tool of ['gdbus', 'dbus-send', 'dbus-monitor']) writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> '${log}'\nexit 0\n`, {mode: 0o755});
+    for (const tool of ['gdbus', 'dbus-send', 'dbus-monitor']) writeFileSync(join(bin, tool), `#!/bin/sh\necho "${tool} $*" >> "$CALLS_LOG"\nexit 0\n`, {mode: 0o755});
     const out = join(scratch, 'report.json');
-    const env = {PATH: `${bin}:${process.env.PATH}`, HOME: scratch, DISPLAY: ':57', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', CUA_T5_ELECTRON: '/bin/true'};
+    const env = {PATH: `${bin}:${process.env.PATH}`, HOME: scratch, DISPLAY: ':57', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', CUA_T5_ELECTRON: '/bin/true', CALLS_LOG: log};
+    // positive control: a stub that is called logs the call, so an empty log below means no call
+    spawnSync(join(bin, 'gdbus'), ['control'], {env});
+    assert.equal(readFileSync(log, 'utf8'), 'gdbus control\n');
+    rmSync(log);
     const run = spawnSync(process.execPath, [DRIVER, '--out', out], {encoding: 'utf8', env, timeout: 30_000});
     assert.equal(run.status, 1, run.stderr);
     assert.equal(existsSync(log), false, existsSync(log) ? readFileSync(log, 'utf8') : '');

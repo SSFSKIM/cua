@@ -4,7 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -32,6 +32,26 @@ test('nothing of the caller\'s display, bus, accessibility bus or session manage
 test('negative control: a HOME that already exists is refused, never reused', () => {
   assert.throws(() => runEnvironment({run: RUN, env: {}, exists: path => path === '/w/run/user'}), /\/w\/run\/user already exists: the run's HOME must be fresh/);
   assert.throws(() => runEnvironment({run: RUN, env: {}, exists: path => path === '/w/run/xdg-runtime'}), /\/w\/run\/xdg-runtime already exists/);
+});
+
+// #228's whole-branch re-review (P1): the proof's directory, <run>/env, is made fresh by the run like HOME and the
+// runtime directory, never cleared: a run directory that already holds one is refused, and what it holds is left.
+test('negative control: a proof directory (<run>/env) that already exists is refused, never cleared', () => {
+  assert.throws(() => runEnvironment({run: RUN, env: {}, exists: path => path === '/w/run/env'}), /\/w\/run\/env already exists: the run's proof directory must be fresh/);
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'cua-runtime-env-')));
+  try {
+    const run = join(root, 'run');
+    mkdirSync(join(run, 'env'), {recursive: true});
+    writeFileSync(join(run, 'env', 'keep.txt'), 'not the wrapper\'s');
+    const wrapped = spawnSync('bash', [join(REPO, 'scripts', 'accept', 'linux-runtime-env.sh'), run, '--', 'true'], {encoding: 'utf8'});
+    assert.equal(wrapped.status, 2, wrapped.stderr);
+    assert.match(wrapped.stderr, /env already exists/);
+    assert.equal(readFileSync(join(run, 'env', 'keep.txt'), 'utf8'), 'not the wrapper\'s');
+    assert.deepEqual(readdirSync(join(run, 'env')), ['keep.txt']);
+    assert.equal(existsSync(join(run, 'user')), false, 'refused before any home was made');
+  } finally {
+    rmSync(root, {recursive: true, force: true});
+  }
 });
 
 test('negative control: a CUA_HOME the caller names must be the run\'s and fresh', () => {

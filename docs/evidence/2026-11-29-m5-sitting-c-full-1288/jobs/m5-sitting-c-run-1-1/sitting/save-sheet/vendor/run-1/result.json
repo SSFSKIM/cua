@@ -1,0 +1,131 @@
+{
+  "schema": "native-matrix-cell-1",
+  "cell": "intervention-save-sheet",
+  "device": "hosted-macos",
+  "started": "2026-11-29T01:06:43.450Z",
+  "finished": "2026-11-29T01:16:48.366Z",
+  "lanes": [
+    {
+      "host": "vendor",
+      "engine": "vendor",
+      "build": null,
+      "version": null
+    }
+  ],
+  "complete": false,
+  "verdict": "no-verdict",
+  "judgesInterference": true,
+  "problems": [
+    "begin failed: spawnSync ssh ETIMEDOUT",
+    "the put-back did not hold"
+  ],
+  "rows": [],
+  "putBack": {
+    "ok": false,
+    "stopped": true,
+    "steps": {
+      "finder-teardown": {
+        "ok": false,
+        "error": "finder-teardown did not finish within 120 s; its process group was stopped",
+        "probeWait": {
+          "unresolved": 460,
+          "waited": false,
+          "remaining": 0
+        }
+      },
+      "scenes-down": {
+        "ok": false,
+        "error": "scenes-down did not finish within 120 s; its process group was stopped",
+        "scenes": [
+          {
+            "scene": "electron",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0
+          },
+          {
+            "scene": "chrome",
+            "down": true,
+            "stopped": 0,
+            "remaining": 0,
+            "skipped": "gone or no longer the run's launch",
+            "page": {
+              "stopped": 0,
+              "remaining": 0,
+              "skipped": "gone or no longer the run's launch"
+            }
+          }
+        ],
+        "probeWait": {
+          "unresolved": 460,
+          "waited": false,
+          "remaining": 0
+        }
+      },
+      "engine-stop": {
+        "ok": true,
+        "wasRunning": false
+      },
+      "apps-check": {
+        "ok": false,
+        "running": {
+          "textedit": 1,
+          "chromeForTesting": 0,
+          "electronFixture": 0
+        }
+      },
+      "finder-check": {
+        "ok": false,
+        "error": "finder-check did not finish within 120 s; its process group was stopped",
+        "probeWait": {
+          "unresolved": 460,
+          "waited": false,
+          "remaining": 0
+        }
+      },
+      "front-app": {
+        "ok": false,
+        "error": "front-app did not finish within 120 s; its process group was stopped",
+        "probeWait": {
+          "unresolved": 460,
+          "waited": false,
+          "remaining": 0
+        }
+      }
+    }
+  },
+  "meta": {
+    "run": 1,
+    "host": "vendor",
+    "engine": "vendor",
+    "samples": 10,
+    "sitting": "hosted-46204340204-1-c",
+    "planId": "intervention-save-sheet",
+    "plan": {
+      "frontmost": [],
+      "background": [],
+      "launch": [],
+      "speed": false,
+      "finding": false,
+      "concurrent": [],
+      "sheet": false,
+      "intervention": [
+        "saveSheet"
+      ],
+      "unicode": null
+    },
+    "elicitations": [],
+    "keySkipped": [],
+    "hosted": true,
+    "desktopMode": "shared",
+    "laneOrder": {
+      "first": "vendor",
+      "position": 1
+    },
+    "controller": {
+      "commit": "ff1920e7d1de2a681cc9bd735cffedc96e328161",
+      "dirty": false
+    },
+    "runDir": "/Users/runner/Library/Caches/cua-harness/native-matrix"
+  }
+}

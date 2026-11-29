@@ -1,0 +1,4518 @@
+{
+  "where": "run end",
+  "hosted": true,
+  "at": "2026-11-29T00:55:16.360Z",
+  "boundMs": 90000,
+  "spentMs": 12975,
+  "steps": [
+    {
+      "name": "ps",
+      "ms": 67,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "ps args",
+      "ms": 31,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity descendant 12755",
+      "ms": 7,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity descendant 12754",
+      "ms": 13,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity descendant 12748",
+      "ms": 17,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity descendant 12747",
+      "ms": 25,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity host 12746",
+      "ms": 30,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity engine 12817",
+      "ms": 33,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "identity serve 12730",
+      "ms": 38,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "lsappinfo front",
+      "ms": 30,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "lsappinfo info front",
+      "ms": 19,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "lsappinfo textedit",
+      "ms": 16,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "lsappinfo chromeForTesting",
+      "ms": 26,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "lsappinfo electronFixture",
+      "ms": 92,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample descendant 12748",
+      "ms": 5198,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample descendant 12755",
+      "ms": 5989,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample host 12746",
+      "ms": 5973,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample serve 12730",
+      "ms": 5967,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample descendant 12747",
+      "ms": 6446,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample engine 12817",
+      "ms": 6549,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "sample descendant 12754",
+      "ms": 6709,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": null
+    },
+    {
+      "name": "log show",
+      "ms": 12661,
+      "timedOut": false,
+      "exit": 0,
+      "groupGone": true,
+      "signal": null,
+      "error": null,
+      "skipped": null,
+      "truncated": true
+    }
+  ],
+  "processes": [
+    {
+      "role": "serve",
+      "pid": 12730,
+      "name": "node",
+      "state": "S<s",
+      "evidence": "the journal's serve: its pid and start time"
+    },
+    {
+      "role": "engine",
+      "pid": 12817,
+      "name": "SkyComputerUseService",
+      "state": "S",
+      "evidence": "the lane's approved executable, no probe by its arguments, started after the lane's serve"
+    },
+    {
+      "role": "host",
+      "pid": 12746,
+      "name": "node",
+      "state": "S<s",
+      "evidence": "a child of the lane's serve, started inside the run"
+    },
+    {
+      "role": "descendant",
+      "pid": 12747,
+      "name": "node",
+      "state": "S<",
+      "evidence": "a descendant of the lane's host, started inside the run"
+    },
+    {
+      "role": "descendant",
+      "pid": 12748,
+      "name": "node_repl",
+      "state": "S<",
+      "evidence": "a descendant of the lane's host, started inside the run"
+    },
+    {
+      "role": "descendant",
+      "pid": 12754,
+      "name": "node",
+      "state": "S<",
+      "evidence": "a descendant of the lane's host, started inside the run"
+    },
+    {
+      "role": "descendant",
+      "pid": 12755,
+      "name": "node",
+      "state": "S<",
+      "evidence": "a descendant of the lane's host, started inside the run"
+    }
+  ],
+  "stacks": [
+    {
+      "role": "serve",
+      "pid": 12730,
+      "name": "node",
+      "tool": "sample",
+      "state": "S<s",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 4260,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "start",
+              "binary": "dyld",
+              "offset": 6688
+            },
+            {
+              "symbol": "node::Start(int, char**)",
+              "binary": "libnode.137.dylib",
+              "offset": 612
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run()",
+              "binary": "libnode.137.dylib",
+              "offset": 112
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run(node::ExitCode*, node::Environment*)",
+              "binary": "libnode.137.dylib",
+              "offset": 184
+            },
+            {
+              "symbol": "node::SpinEventLoopInternal(node::Environment*)",
+              "binary": "libnode.137.dylib",
+              "offset": 232
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 276
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 700
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4260,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Run()",
+              "binary": "libnode.137.dylib",
+              "offset": 276
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 276
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 700
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4260,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4260,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4260,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4260,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4260,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::inspector::(anonymous namespace)::StartIoThreadMain(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_sem_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "semaphore_wait_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "engine",
+      "pid": 12817,
+      "name": "SkyComputerUseService",
+      "tool": "sample",
+      "state": "S",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 1801,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "UC::DriverCore::continueProcessing()",
+              "binary": "UpdateCycle",
+              "offset": 84
+            },
+            {
+              "symbol": "stepTransactionFlush",
+              "binary": "AppKit",
+              "offset": 588
+            },
+            {
+              "symbol": "CA::Transaction::flush_as_runloop_observer(bool)",
+              "binary": "QuartzCore",
+              "offset": 140
+            },
+            {
+              "symbol": "CA::Transaction::flush()",
+              "binary": "QuartzCore",
+              "offset": 84
+            },
+            {
+              "symbol": "CA::Transaction::commit()",
+              "binary": "QuartzCore",
+              "offset": 652
+            },
+            {
+              "symbol": "CA::Context::commit_transaction(CA::Transaction*, double, double*)",
+              "binary": "QuartzCore",
+              "offset": 13916
+            },
+            {
+              "symbol": "CA::Render::Encoder::send_message(unsigned int, unsigned int, unsigned int*, unsigned long)",
+              "binary": "QuartzCore",
+              "offset": 1084
+            },
+            {
+              "symbol": "CA::Render::Message::send_message()",
+              "binary": "QuartzCore",
+              "offset": 68
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "_NSEventThread",
+              "binary": "AppKit",
+              "offset": 184
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_dispatch_workloop_worker_thread",
+              "binary": "libdispatch.dylib",
+              "offset": 720
+            },
+            {
+              "symbol": "_dispatch_root_queue_drain_deferred_wlh",
+              "binary": "libdispatch.dylib",
+              "offset": 284
+            },
+            {
+              "symbol": "_dispatch_lane_invoke",
+              "binary": "libdispatch.dylib",
+              "offset": 392
+            },
+            {
+              "symbol": "_dispatch_lane_serial_drain",
+              "binary": "libdispatch.dylib",
+              "offset": 744
+            },
+            {
+              "symbol": "_dispatch_client_callout",
+              "binary": "libdispatch.dylib",
+              "offset": 16
+            },
+            {
+              "symbol": "_dispatch_call_block_and_release",
+              "binary": "libdispatch.dylib",
+              "offset": 32
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "+[NSThread sleepForTimeInterval:]",
+              "binary": "Foundation",
+              "offset": 152
+            },
+            {
+              "symbol": "nanosleep",
+              "binary": "libsystem_c.dylib",
+              "offset": 220
+            },
+            {
+              "symbol": "__semwait_signal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "+[__CFN_CoreSchedulingSetRunnable _run:]",
+              "binary": "CFNetwork",
+              "offset": 392
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "start_wqthread",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_wqthread",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 368
+            },
+            {
+              "symbol": "__workq_kernreturn",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 1801,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "__NSThread__start__",
+              "binary": "Foundation",
+              "offset": 732
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "???",
+              "binary": "SkyComputerUseService",
+              "offset": null
+            },
+            {
+              "symbol": "CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 64
+            },
+            {
+              "symbol": "_CFRunLoopRunSpecificWithOptions",
+              "binary": "CoreFoundation",
+              "offset": 536
+            },
+            {
+              "symbol": "__CFRunLoopRun",
+              "binary": "CoreFoundation",
+              "offset": 1172
+            },
+            {
+              "symbol": "__CFRunLoopServiceMachPort",
+              "binary": "CoreFoundation",
+              "offset": 160
+            },
+            {
+              "symbol": "mach_msg",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 24
+            },
+            {
+              "symbol": "mach_msg_overwrite",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 480
+            },
+            {
+              "symbol": "mach_msg2_internal",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 76
+            },
+            {
+              "symbol": "mach_msg2_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "host",
+      "pid": 12746,
+      "name": "node",
+      "tool": "sample",
+      "state": "S<s",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 3851,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "start",
+              "binary": "dyld",
+              "offset": 6688
+            },
+            {
+              "symbol": "node::Start(int, char**)",
+              "binary": "libnode.137.dylib",
+              "offset": 612
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run()",
+              "binary": "libnode.137.dylib",
+              "offset": 112
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run(node::ExitCode*, node::Environment*)",
+              "binary": "libnode.137.dylib",
+              "offset": 184
+            },
+            {
+              "symbol": "node::SpinEventLoopInternal(node::Environment*)",
+              "binary": "libnode.137.dylib",
+              "offset": 232
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 276
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 700
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 3851,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Run()",
+              "binary": "libnode.137.dylib",
+              "offset": 276
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 276
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 700
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 3851,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 3851,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 3851,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 3851,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "libnode.137.dylib",
+              "offset": 568
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "libnode.137.dylib",
+              "offset": 68
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "libuv.1.0.0.dylib",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "descendant",
+      "pid": 12747,
+      "name": "node",
+      "tool": "sample",
+      "state": "S<",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 31162,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "start",
+              "binary": "dyld",
+              "offset": 6688
+            },
+            {
+              "symbol": "node::Start(int, char**)",
+              "binary": "node",
+              "offset": 604
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run()",
+              "binary": "node",
+              "offset": 268
+            },
+            {
+              "symbol": "node::SpinEventLoopInternal(node::Environment*)",
+              "binary": "node",
+              "offset": 248
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "node",
+              "offset": 568
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "node",
+              "offset": 764
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 31162,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Run()",
+              "binary": "node",
+              "offset": 320
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "node",
+              "offset": 568
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "node",
+              "offset": 764
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 31162,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 31162,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 31162,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 31162,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 31162,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::inspector::(anonymous namespace)::StartIoThreadMain(void*)",
+              "binary": "node",
+              "offset": 56
+            },
+            {
+              "symbol": "uv_sem_wait",
+              "binary": "node",
+              "offset": 24
+            },
+            {
+              "symbol": "semaphore_wait_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "descendant",
+      "pid": 12748,
+      "name": "node_repl",
+      "tool": "sample",
+      "state": "S<",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 2502,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "start",
+              "binary": "dyld",
+              "offset": 6688
+            },
+            {
+              "symbol": "main",
+              "binary": "node_repl",
+              "offset": 52
+            },
+            {
+              "symbol": "_RNvNtCsa9BKTri5B3M_3std2rt19lang_start_internal",
+              "binary": "node_repl",
+              "offset": 952
+            },
+            {
+              "symbol": "_RNCINvNtCsa9BKTri5B3M_3std2rt10lang_startINtNtCsgtPOCBgevO_4core6result6ResultuNtCsjlqfnld0nqk_6anyhow5ErrorEE0Csavm5kAPMrtV_9node_repl.llvm.9948006232599617606",
+              "binary": "node_repl",
+              "offset": 24
+            },
+            {
+              "symbol": "_RINvNtNtCsa9BKTri5B3M_3std3sys9backtrace28___rust_begin_short_backtraceFEINtNtCsgtPOCBgevO_4core6result6ResultuNtCsjlqfnld0nqk_6anyhow5ErrorEB19_ECsavm5kAPMrtV_9node_repl",
+              "binary": "node_repl",
+              "offset": 12
+            },
+            {
+              "symbol": "_RNvCsavm5kAPMrtV_9node_repl4main",
+              "binary": "node_repl",
+              "offset": 156
+            },
+            {
+              "symbol": "_RINvMNtNtCs8ECEiEWChwZ_5tokio7runtime7runtimeNtB3_7Runtime8block_onNCNvCsavm5kAPMrtV_9node_repl4main0EB17_",
+              "binary": "node_repl",
+              "offset": 152
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 356
+            },
+            {
+              "symbol": "_RINvMs2_NtNtCs8ECEiEWChwZ_5tokio7runtime4parkNtB6_16CachedParkThread8block_onNCNvCsavm5kAPMrtV_9node_repl4main0EB1h_",
+              "binary": "node_repl",
+              "offset": 3192
+            },
+            {
+              "symbol": "_RNvMs_NtNtCs8ECEiEWChwZ_5tokio7runtime4parkNtB4_5Inner4park.llvm.5957025601312376628",
+              "binary": "node_repl",
+              "offset": 184
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 2502,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 96
+            },
+            {
+              "symbol": "_RINvNtNtCsa9BKTri5B3M_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMs4_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB1f_7Spawner12spawn_thread0uEB1l_",
+              "binary": "node_repl",
+              "offset": 224
+            },
+            {
+              "symbol": "_RNvMs5_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB5_5Inner3run",
+              "binary": "node_repl",
+              "offset": 400
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 168
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 176
+            },
+            {
+              "symbol": "_RNvNtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread6worker3run",
+              "binary": "node_repl",
+              "offset": 172
+            },
+            {
+              "symbol": "_RINvNtNtNtCs8ECEiEWChwZ_5tokio7runtime7context7runtime13enter_runtimeNCNvNtNtNtB6_9scheduler12multi_thread6worker3run0uEB8_",
+              "binary": "node_repl",
+              "offset": 244
+            },
+            {
+              "symbol": "_RINvMNtNtNtCs8ECEiEWChwZ_5tokio7runtime7context6scopedINtB3_6ScopedNtNtB7_9scheduler7ContextE3setNCNCNvNtNtB15_12multi_thread6worker3run00uEB9_",
+              "binary": "node_repl",
+              "offset": 2744
+            },
+            {
+              "symbol": "_RNvMs_NtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread6workerNtB4_7Context13park_internal",
+              "binary": "node_repl",
+              "offset": 356
+            },
+            {
+              "symbol": "_RNvMs1_NtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread4parkNtB5_5Inner12park_condvar.llvm.16602385174464630042",
+              "binary": "node_repl",
+              "offset": 376
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 2502,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 96
+            },
+            {
+              "symbol": "_RINvNtNtCsa9BKTri5B3M_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMs4_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB1f_7Spawner12spawn_thread0uEB1l_",
+              "binary": "node_repl",
+              "offset": 224
+            },
+            {
+              "symbol": "_RNvMs5_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB5_5Inner3run",
+              "binary": "node_repl",
+              "offset": 400
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 168
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 176
+            },
+            {
+              "symbol": "_RNvNtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread6worker3run",
+              "binary": "node_repl",
+              "offset": 172
+            },
+            {
+              "symbol": "_RINvNtNtNtCs8ECEiEWChwZ_5tokio7runtime7context7runtime13enter_runtimeNCNvNtNtNtB6_9scheduler12multi_thread6worker3run0uEB8_",
+              "binary": "node_repl",
+              "offset": 244
+            },
+            {
+              "symbol": "_RINvMNtNtNtCs8ECEiEWChwZ_5tokio7runtime7context6scopedINtB3_6ScopedNtNtB7_9scheduler7ContextE3setNCNCNvNtNtB15_12multi_thread6worker3run00uEB9_",
+              "binary": "node_repl",
+              "offset": 2744
+            },
+            {
+              "symbol": "_RNvMs_NtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread6workerNtB4_7Context13park_internal",
+              "binary": "node_repl",
+              "offset": 356
+            },
+            {
+              "symbol": "_RNvMs1_NtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread4parkNtB5_5Inner12park_condvar.llvm.16602385174464630042",
+              "binary": "node_repl",
+              "offset": 376
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 2502,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "_RINvNtNtCsa9BKTri5B3M_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMs4_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB1f_7Spawner12spawn_thread0uEB1l_",
+              "binary": "node_repl",
+              "offset": 224
+            },
+            {
+              "symbol": "_RNvMs5_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB5_5Inner3run",
+              "binary": "node_repl",
+              "offset": 400
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 168
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 176
+            },
+            {
+              "symbol": "_RNvNtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread6worker3run",
+              "binary": "node_repl",
+              "offset": 172
+            },
+            {
+              "symbol": "_RINvNtNtNtCs8ECEiEWChwZ_5tokio7runtime7context7runtime13enter_runtimeNCNvNtNtNtB6_9scheduler12multi_thread6worker3run0uEB8_",
+              "binary": "node_repl",
+              "offset": 244
+            },
+            {
+              "symbol": "_RINvMNtNtNtCs8ECEiEWChwZ_5tokio7runtime7context6scopedINtB3_6ScopedNtNtB7_9scheduler7ContextE3setNCNCNvNtNtB15_12multi_thread6worker3run00uEB9_",
+              "binary": "node_repl",
+              "offset": 2744
+            },
+            {
+              "symbol": "_RNvMs_NtNtNtNtCs8ECEiEWChwZ_5tokio7runtime9scheduler12multi_thread6workerNtB4_7Context13park_internal",
+              "binary": "node_repl",
+              "offset": 292
+            },
+            {
+              "symbol": "_RNvMNtNtCs8ECEiEWChwZ_5tokio7runtime4timeNtB2_6Driver13park_internal.llvm.5957025601312376628",
+              "binary": "node_repl",
+              "offset": 556
+            },
+            {
+              "symbol": "_RNvMNtNtNtCs8ECEiEWChwZ_5tokio7runtime2io6driverNtB2_6Driver4turn.llvm.16388674447330342133",
+              "binary": "node_repl",
+              "offset": 148
+            },
+            {
+              "symbol": "_RNvMNtCs9ZJvvLRIWaI_3mio4pollNtB2_4Poll4poll",
+              "binary": "node_repl",
+              "offset": 108
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 2502,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "start_wqthread",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_wqthread",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 368
+            },
+            {
+              "symbol": "__workq_kernreturn",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 2502,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "_RNvNvMs0_NtNtNtCsa9BKTri5B3M_3std3sys6thread4unixNtB7_6Thread3new12thread_start",
+              "binary": "node_repl",
+              "offset": 408
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 96
+            },
+            {
+              "symbol": "_RINvNtNtCsa9BKTri5B3M_3std3sys9backtrace28___rust_begin_short_backtraceNCNvMs4_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB1f_7Spawner12spawn_thread0uEB1l_",
+              "binary": "node_repl",
+              "offset": 224
+            },
+            {
+              "symbol": "_RNvMs5_NtNtNtCs8ECEiEWChwZ_5tokio7runtime8blocking4poolNtB5_5Inner3run",
+              "binary": "node_repl",
+              "offset": 400
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 148
+            },
+            {
+              "symbol": "unparsed",
+              "binary": "node_repl",
+              "offset": 240
+            },
+            {
+              "symbol": "_RINvMs0_NtNtCs8ECEiEWChwZ_5tokio2io8blockingNtB6_3Buf9read_fromNtNtNtCsa9BKTri5B3M_3std2io5stdio5StdinEBa_",
+              "binary": "node_repl",
+              "offset": 100
+            },
+            {
+              "symbol": "_RNvXs3_NtNtCsa9BKTri5B3M_3std2io5stdioNtB5_5StdinNtB7_4Read4read",
+              "binary": "node_repl",
+              "offset": 88
+            },
+            {
+              "symbol": "_RNvXs3_NtNtNtCsa9BKTri5B3M_3std2io8buffered9bufreaderINtB5_9BufReaderNtNtB9_5stdio8StdinRawENtB9_4Read4readBb_",
+              "binary": "node_repl",
+              "offset": 140
+            },
+            {
+              "symbol": "read",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "descendant",
+      "pid": 12754,
+      "name": "node",
+      "tool": "sample",
+      "state": "S<",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 29315,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "start",
+              "binary": "dyld",
+              "offset": 6688
+            },
+            {
+              "symbol": "node::Start(int, char**)",
+              "binary": "node",
+              "offset": 604
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run()",
+              "binary": "node",
+              "offset": 268
+            },
+            {
+              "symbol": "node::SpinEventLoopInternal(node::Environment*)",
+              "binary": "node",
+              "offset": 248
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "node",
+              "offset": 568
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "node",
+              "offset": 764
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Run()",
+              "binary": "node",
+              "offset": 320
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "node",
+              "offset": 568
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "node",
+              "offset": 764
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::inspector::(anonymous namespace)::StartIoThreadMain(void*)",
+              "binary": "node",
+              "offset": 56
+            },
+            {
+              "symbol": "uv_sem_wait",
+              "binary": "node",
+              "offset": 24
+            },
+            {
+              "symbol": "semaphore_wait_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "worker",
+              "binary": "node",
+              "offset": 392
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "worker",
+              "binary": "node",
+              "offset": 392
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "worker",
+              "binary": "node",
+              "offset": 392
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 29315,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "worker",
+              "binary": "node",
+              "offset": 392
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "descendant",
+      "pid": 12755,
+      "name": "node",
+      "tool": "sample",
+      "state": "S<",
+      "timedOut": false,
+      "skipped": null,
+      "unread": null,
+      "threads": [
+        {
+          "samples": 4233,
+          "main": true,
+          "frames": [
+            {
+              "symbol": "start",
+              "binary": "dyld",
+              "offset": 6688
+            },
+            {
+              "symbol": "node::Start(int, char**)",
+              "binary": "node",
+              "offset": 604
+            },
+            {
+              "symbol": "node::NodeMainInstance::Run()",
+              "binary": "node",
+              "offset": 268
+            },
+            {
+              "symbol": "node::SpinEventLoopInternal(node::Environment*)",
+              "binary": "node",
+              "offset": 248
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "node",
+              "offset": 568
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "node",
+              "offset": 764
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4233,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Run()",
+              "binary": "node",
+              "offset": 320
+            },
+            {
+              "symbol": "uv_run",
+              "binary": "node",
+              "offset": 568
+            },
+            {
+              "symbol": "uv__io_poll",
+              "binary": "node",
+              "offset": 764
+            },
+            {
+              "symbol": "kevent",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4233,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4233,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4233,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4233,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::(anonymous namespace)::PlatformWorkerThread(void*)",
+              "binary": "node",
+              "offset": 440
+            },
+            {
+              "symbol": "node::TaskQueue<node::TaskQueueEntry>::Locked::BlockingPop()",
+              "binary": "node",
+              "offset": 64
+            },
+            {
+              "symbol": "uv_cond_wait",
+              "binary": "node",
+              "offset": 40
+            },
+            {
+              "symbol": "_pthread_cond_wait",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 980
+            },
+            {
+              "symbol": "__psynch_cvwait",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        },
+        {
+          "samples": 4233,
+          "main": false,
+          "frames": [
+            {
+              "symbol": "thread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 8
+            },
+            {
+              "symbol": "_pthread_start",
+              "binary": "libsystem_pthread.dylib",
+              "offset": 136
+            },
+            {
+              "symbol": "node::inspector::(anonymous namespace)::StartIoThreadMain(void*)",
+              "binary": "node",
+              "offset": 56
+            },
+            {
+              "symbol": "uv_sem_wait",
+              "binary": "node",
+              "offset": 24
+            },
+            {
+              "symbol": "semaphore_wait_trap",
+              "binary": "libsystem_kernel.dylib",
+              "offset": 8
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "log": {
+    "timedOut": false,
+    "exit": 0,
+    "truncated": true,
+    "processes": {
+      "cua-engine": {
+        "count": 3496,
+        "first": "2026-11-29 00:52:31.591575+0000",
+        "last": "2026-11-29 00:54:15.675080+0000",
+        "levels": {
+          "Default": 1861,
+          "Info": 1393,
+          "other": 242
+        }
+      },
+      "WindowServer": {
+        "count": 4381,
+        "first": "2026-11-29 00:52:31.600731+0000",
+        "last": "2026-11-29 00:54:15.833719+0000",
+        "levels": {
+          "Default": 2471,
+          "Info": 1328,
+          "other": 368,
+          "Error": 214
+        }
+      },
+      "TextEdit": {
+        "count": 1175,
+        "first": "2026-11-29 00:52:31.605887+0000",
+        "last": "2026-11-29 00:54:41.345522+0000",
+        "levels": {
+          "other": 59,
+          "Default": 455,
+          "Info": 661
+        }
+      },
+      "SkyComputerUseService": {
+        "count": 4621,
+        "first": "2026-11-29 00:52:31.727658+0000",
+        "last": "2026-11-29 00:54:24.200664+0000",
+        "levels": {
+          "Default": 3737,
+          "Info": 386,
+          "Error": 498
+        }
+      }
+    },
+    "subsystems": {
+      "com.apple.processmanager": 367,
+      "com.apple.launchservices": 732,
+      "com.apple.xpc": 1874,
+      "com.apple.CoreAnalytics": 404,
+      "com.apple.SkyLight.processes": 680,
+      "com.apple.FuseBoard": 129,
+      "com.apple.hiservices": 121,
+      "(none)": 3978,
+      "com.apple.TCC": 1168,
+      "com.apple.SkyLight": 1167,
+      "com.apple.BackBoard": 433,
+      "com.apple.CFBundle": 183,
+      "inc.software.app": 1122,
+      "com.apple.AppKit": 522,
+      "com.apple.CarbonCore": 180,
+      "com.apple.coremedia": 55,
+      "com.apple.CFPasteboard": 64,
+      "com.apple.CFNetwork": 24,
+      "com.apple.network": 30,
+      "com.apple.runningboard": 6,
+      "com.apple.inputAnalytics.client": 65,
+      "com.apple.foundation": 3,
+      "com.apple.synapse": 14,
+      "com.apple.FileURL": 4,
+      "com.apple.useractivity": 28,
+      "com.apple.appleevents": 2,
+      "com.apple.TextInputUI": 302,
+      "com.apple.corespotlight": 8,
+      "com.apple.Biome": 4,
+      "com.apple.foundation.filecoordination": 4
+    },
+    "engine": {},
+    "unparsed": 1
+  },
+  "reports": [
+    {
+      "where": "system",
+      "name": "mds_stores_2026-11-29-004945_iad20-eo1213-2019b0d4-e514-4317-8e86-7bb12b4a32ea-8E6E4025200D.diag",
+      "kind": "diag",
+      "bugType": null,
+      "process": null,
+      "exception": null,
+      "termination": null,
+      "frames": [],
+      "skipped": null,
+      "unread": null,
+      "unparsed": true,
+      "body": null
+    }
+  ],
+  "apps": {
+    "front": null,
+    "running": {
+      "textedit": false,
+      "chromeForTesting": false,
+      "electronFixture": false
+    }
+  },
+  "unparsed": {
+    "gate: refused": 12,
+    "report: unparsed": 1,
+    "log: unparsed lines": 1
+  },
+  "refusedHere": {}
+}

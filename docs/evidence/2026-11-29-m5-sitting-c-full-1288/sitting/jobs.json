@@ -1,0 +1,241 @@
+{
+  "refused": [],
+  "jobs": [
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-1-2/sitting",
+      "runs": [
+        1
+      ],
+      "runId": "46204340204",
+      "attempt": "2",
+      "planIds": [
+        "full"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "63fc641a-d47a-4713-b53f-e5d238ec651a",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "ff1920e7d1de2a681cc9bd735cffedc96e328161"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+      ],
+      "scenes": [
+        "textedit",
+        "finder",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": [
+        {
+          "id": "save-sheet-vendor-1",
+          "status": "PASS",
+          "reason": "1 sample over 1 run: vendor run-1 sample 1 PASS; the run's folder empty; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        },
+        {
+          "id": "save-sheet-cua-1",
+          "status": "PASS",
+          "reason": "1 sample over 1 run: cua run-1 sample 1 PASS; the run's folder empty; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        }
+      ],
+      "lanes": {
+        "scheduled": [
+          "matrix-vendor-1",
+          "matrix-cua-1",
+          "save-sheet-vendor-1",
+          "save-sheet-cua-1"
+        ],
+        "missing": []
+      },
+      "stopped": [],
+      "slow": [
+        {
+          "run": 1,
+          "cell": "matrix",
+          "label": "method windowless/background/getAXState.noWindow@finder act",
+          "sample": 1,
+          "ms": 5072,
+          "engineMs": null,
+          "errorName": "timeoutReached",
+          "other": [
+            5188
+          ],
+          "own": []
+        }
+      ]
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-2-1/sitting",
+      "runs": [
+        2
+      ],
+      "runId": "46204340204",
+      "attempt": "1",
+      "planIds": [
+        "full"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "dbe58de4-04db-443e-adef-f7652edbdbf8",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "ff1920e7d1de2a681cc9bd735cffedc96e328161"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+      ],
+      "scenes": [
+        "textedit",
+        "finder",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": [
+        {
+          "id": "save-sheet-cua-2",
+          "status": "PASS",
+          "reason": "1 sample over 1 run: cua run-2 sample 2 PASS; the run's folder empty; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        },
+        {
+          "id": "save-sheet-vendor-2",
+          "status": "PASS",
+          "reason": "1 sample over 1 run: vendor run-2 sample 2 PASS; the run's folder empty; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        }
+      ],
+      "lanes": {
+        "scheduled": [
+          "matrix-cua-2",
+          "matrix-vendor-2",
+          "save-sheet-cua-2",
+          "save-sheet-vendor-2"
+        ],
+        "missing": []
+      },
+      "stopped": [],
+      "slow": [
+        {
+          "run": 2,
+          "cell": "matrix",
+          "label": "method windowless/background/getAXState.noWindow@finder act",
+          "sample": 2,
+          "ms": 5120,
+          "engineMs": null,
+          "errorName": "timeoutReached",
+          "other": [
+            5124
+          ],
+          "own": []
+        }
+      ]
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-3-1/sitting",
+      "runs": [
+        3
+      ],
+      "runId": "46204340204",
+      "attempt": "1",
+      "planIds": [
+        "full"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "fbcf2501-0e78-42d0-be56-135a599c92f2",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "ff1920e7d1de2a681cc9bd735cffedc96e328161"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+      ],
+      "scenes": [
+        "textedit",
+        "finder",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": [
+        {
+          "id": "save-sheet-vendor-3",
+          "status": "PASS",
+          "reason": "1 sample over 1 run: vendor run-3 sample 3 PASS; the run's folder empty; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        },
+        {
+          "id": "save-sheet-cua-3",
+          "status": "PASS",
+          "reason": "1 sample over 1 run: cua run-3 sample 3 PASS; the run's folder empty; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        }
+      ],
+      "lanes": {
+        "scheduled": [
+          "matrix-vendor-3",
+          "matrix-cua-3",
+          "save-sheet-vendor-3",
+          "save-sheet-cua-3"
+        ],
+        "missing": []
+      },
+      "stopped": [],
+      "slow": [
+        {
+          "run": 3,
+          "cell": "matrix",
+          "label": "method windowless/background/getAXState.noWindow@finder act",
+          "sample": 3,
+          "ms": 5124,
+          "engineMs": null,
+          "errorName": "timeoutReached",
+          "other": [
+            5204
+          ],
+          "own": []
+        }
+      ]
+    }
+  ],
+  "base": null,
+  "commits": {
+    "jobs": [
+      "ff1920e7d1de2a681cc9bd735cffedc96e328161"
+    ],
+    "base": null
+  },
+  "lastJudged": {
+    "dir": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
+    "cua": [
+      "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+    ],
+    "jobs": [
+      "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+    ],
+    "same": true
+  }
+}

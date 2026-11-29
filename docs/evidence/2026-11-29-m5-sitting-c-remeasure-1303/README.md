@@ -101,3 +101,13 @@ It succeeded on all 12 lane passes: 3 runs, for both engines, the full run and t
 - closed the edited window with no sheet (`sheet: "none"`).
 
 No FixtureChanged stop occurred.
+
+## Added after the judging (rulings 1308, 1309)
+
+- Ruling 1308 makes this run the record for the five near-parity speed rows. The two #614 entries in
+  `scripts/native-matrix/expected/departures.json` carry this run's per-run numbers (`record`). The judge derives
+  each row's run-to-run spread from those numbers. Ruling 1309 holds both entries until the owner answers.
+- `owner-question-1308.json` holds the prepared entries for the other three rows: textedit getScreenshot, textedit
+  typeText.replace and chrome pressKey.tab. Their `ticket` and `ruling` stay empty until the owner answers. No judge
+  reads this file. `scripts/native-matrix/acceptance-record.mjs` generates its records from `jobs/`.
+- `digests.sha256` covers the job records as downloaded. These two additions are outside it.

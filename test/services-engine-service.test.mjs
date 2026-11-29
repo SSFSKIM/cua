@@ -448,12 +448,12 @@ test('intervention, entered and routeAdvice ride as cua/ meta on results and on 
 
 test('#616: an inputSourceChanged stop carries the field\'s count as cua/entered, or the range as cua/enteredRange in its place; the next call starts over', async t => {
   const readBack = 'The input source changed after 70 of 1079 characters were entered, as the field reads back; type the rest from there.';
-  const range = 'The input source changed part-way, so cua could not confirm how much was entered: at least 2 of 1079 characters; read the field before continuing.';
+  const range = 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
   let read = true;
   const {getApp, call, meta} = await session(t, {handlers: {
     'execute:type_text': () => {
       if (read) throw new EngineFailure(-10005, readBack, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", entered: 70}});
-      throw new EngineFailure(-10005, range, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", enteredRange: {low: 2, high: 1079}}});
+      throw new EngineFailure(-10005, range, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", enteredRange: {low: 0, high: 1079}}});
     },
     'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'"}}),
   }});
@@ -464,7 +464,7 @@ test('#616: an inputSourceChanged stop carries the field\'s count as cua/entered
   read = false;
   await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${range}`);
   assert.equal(meta['cua/entered'], null, 'no single number where only a range can be told');
-  assert.deepEqual(meta['cua/enteredRange'], {low: 2, high: 1079});
+  assert.deepEqual(meta['cua/enteredRange'], {low: 0, high: 1079});
   await call(() => app.pressKey('a'));
   assert.equal(meta['cua/enteredRange'], null, 'none left standing');
 });

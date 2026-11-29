@@ -39,10 +39,10 @@ export const PRESS_KEY = Object.freeze({id: 'rk', text: 'rk', keys: 'r k'});
 // The mid-switch row's long keyed text, so the switch lands inside it.
 export const MID_SWITCH = Object.freeze({id: 'long', text: Array.from({length: 24}, () => TYPED).join(' ')});
 // The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift inputSourceChanged): a count the
-// read-back confirmed ("after <n> of <total> characters"), or (#616, ruling 1298) "part-way, so cua could not confirm
-// how much was entered", with ": at least <low> of <total> characters" when cua confirmed some. The cell sees a plain
-// Error (the REPL's boundary), so the stop is told by this sentence in its message, never by an error name.
-export const INPUT_SOURCE_CHANGED = /The input source changed (?:after (\d+) of (\d+) characters|part-way, so cua could not confirm how much was entered(?:: at least (\d+) of (\d+) characters)?)/;
+// read-back confirmed ("after <n> of <total> characters"), or (#616, ruling 1299) no number: "part-way, so cua could
+// not confirm how much was entered". The cell sees a plain Error (the REPL's boundary), so the stop is told by this
+// sentence in its message, never by an error name.
+export const INPUT_SOURCE_CHANGED = /The input source changed (?:after (\d+) of (\d+) characters|part-way, so cua could not confirm how much was entered;)/;
 // The mid-switch fields, every one a field whose text accessibility reads (TextEdit's document, the Chrome page's
 // textarea, the Electron fixture's field): the engine should read each back exactly (#616, ruling 1294 3), so a range
 // answer on one passes its row when it holds and is flagged for design (`midSwitchAnswers`).
@@ -50,22 +50,19 @@ export const READABLE_FIELDS = Object.freeze([...UNICODE_FIELDS]);
 
 // #616: a mid-switch stop's answer judged by what its sentence says, agreeing with the meta and the field. An exact
 // answer agrees when its count is `cua/entered`, no range rides beside it, its total is the text's, and the field is
-// that long. An unconfirmed one (a range) when `cua/enteredRange` is {low, high: the text's length}, the low its
-// "at least" (0 where it names none, and never "at least 0"), no count rides beside it, the range is one
-// (0 <= low < high <= total), and the field's length lies in it. Whether the field holds the text's first `length`
+// that long. One with no number (a range) when `cua/enteredRange` is {low: 0, high: the text's length} (0 < total),
+// no count rides beside it, and the field's length lies in it. Whether the field holds the text's first `length`
 // units is the caller's (its hash).
-// -> {answer: 'exact' | 'range' | null, said: {count, total} | {low, total?}, or null, sentenceAgrees}
+// -> {answer: 'exact' | 'range' | null, said: {count, total} | {}, or null, sentenceAgrees}
 export function midSwitchAnswer(message, {entered = null, enteredRange = null, length = null, total}) {
   const m = typeof message === 'string' ? INPUT_SOURCE_CHANGED.exec(message) : null;
   if (!m) return {answer: null, said: null, sentenceAgrees: false};
   const exact = m[1] !== undefined;
-  const said = exact ? {count: Number(m[1]), total: Number(m[2])} : m[3] !== undefined ? {low: Number(m[3]), total: Number(m[4])} : {low: 0};
+  const said = exact ? {count: Number(m[1]), total: Number(m[2])} : {};
   const measured = Number.isInteger(length);
   const sentenceAgrees = exact
     ? measured && said.total === total && entered === said.count && enteredRange == null && length === said.count
-    : measured && (said.total === undefined || (said.total === total && said.low > 0)) && entered == null
-      && enteredRange?.low === said.low && enteredRange?.high === total
-      && 0 <= said.low && said.low < total && said.low <= length && length <= total;
+    : measured && entered == null && enteredRange?.low === 0 && enteredRange?.high === total && 0 < total && length <= total;
   return {answer: exact ? 'exact' : 'range', said, sentenceAgrees};
 }
 

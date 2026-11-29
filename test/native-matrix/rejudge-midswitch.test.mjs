@@ -33,15 +33,13 @@ test('a row that kept the message is judged by the engine\'s sentence; an invali
     {id: 'textedit/midSwitch/typeText.long', engine: 'cua', sample: 3, invalid: 'the probe switched 10 ms after the action\'s interval'});
 });
 
-test('#616: a kept unconfirmed sentence is judged by its least agreeing with the meta and the field the live judge recorded', () => {
-  const sentence = 'Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered: at least 67 of 1079 characters; read the field before continuing.';
-  const row = extra => rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 67, high: 1079}, inRange: true, length: 70, exact: false, ...extra}));
+test('#616: a kept no-number sentence is judged by the meta {0, total} and the field the live judge recorded', () => {
+  const sentence = 'Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
+  const row = extra => rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 0, high: 1079}, inRange: true, length: 70, exact: false, ...extra}));
   const held = row({});
   assert.deepEqual([held.ok, held.stopped, held.answer, held.sentenceAgrees, held.inRange], [true, true, 'range', true, true]);
-  assert.equal(row({length: 66, inRange: false}).ok, false, 'the field short of the least');
-  assert.equal(row({enteredRange: {low: 66, high: 1079}}).sentenceAgrees, false, 'the meta\'s least is not the sentence\'s');
-  assert.equal(row({enteredRange: {low: 67, high: 70}}).sentenceAgrees, false, 'a high end that is not the whole text');
-  const bare = 'Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
-  assert.equal(rejudgeMidSwitch(recorded({message: bare, entered: null, enteredRange: {low: 0, high: 1079}, inRange: true, length: 70, exact: false})).ok, true);
+  assert.equal(row({inRange: false}).ok, false, 'the field not the text\'s prefix');
+  assert.equal(row({enteredRange: {low: 67, high: 1079}}).sentenceAgrees, false, 'a low end that is not 0');
+  assert.equal(row({enteredRange: {low: 0, high: 70}}).sentenceAgrees, false, 'a high end that is not the whole text');
   assert.equal(rejudgeMidSwitch(recorded({message: sentence, entered: 70, length: 70})).sentenceAgrees, false, 'a count beside it');
 });

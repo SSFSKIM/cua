@@ -274,7 +274,250 @@ capture cannot be started. What cua can do is narrower:
 - **Expect the stall where neither helps**: with the machine busy and Chrome out of view, a command to cua's tab
   takes 0.12 s at the median and one in six takes 0.25 s or more, single ones up to 10 s and, loaded harder, past
   30 s (M, above). Limits and retries sized to that are a mitigation (shape E), and so is saying so to the model.
+  The limits are sized in "Limits (ruling 1305)" below.
 - Not measured, by source only: Chromium raises a tab's priority while it is audible (S: `components/
   performance_manager/priority/frame_audible_voter.cc`, present at both tags), which would mean sound and the
   speaker icon on the tab; and while Chrome's own built-in agent acts in it (S: `glic_actuation_priority_voter.cc`),
   which extensions are not offered. The second is an argument for asking Chromium for the same for a debugged tab.
+
+## Limits (ruling 1305)
+
+Ruling 1305 asked for the browser service's time limits to be sized from the measured stalls, so that a covered or
+minimized Chrome on a busy Mac reads as slow and not as failed. This is a proposal: nothing is built, and no run was
+added. Every number is computed from rows already committed, by `limits.py` in the evidence directory (its output is
+`limits.md`). Line numbers are origin/main's at 132689873; the route's files (`src/browser-service`, `src/chrome`,
+`extension`, `src/cua-api`, `src/repl-host`, `src/mcp`) are the same there as at this branch's base (S: `git diff
+bf594e1e7 origin/main` is empty for them).
+
+"Hidden" below is a tab whose renderer Chrome keeps in the background band: the tab the host creates, and the active
+tab of a window that is fully covered or minimized. The rows: 17,412 commands to hidden tabs under one CPU burner per
+core (M: `macos/run-46283159073-arr1` to `-arr3`, `run-46276440406-ab2`, `-ab3`), 399 under harder load (M:
+`run-46242949467`, `run-46276440406-ab1`), and 9,780 to the tab in front under the same one burner per core.
+
+### The position
+
+**The 10 s limit is not where a hidden tab fails today. Three smaller ones are, and one of them is not a number.**
+
+- **An action's 3 s also pay for readying Chrome.** A click at a point has 3 s for its three input events (S:
+  `src/browser-service/input.mjs:27`, `:183-204`), and the first action of a task spends the same 3 s on attaching
+  first. On a hidden tab that ends 72 of 5,472 clicks at a point (1.3%), 85 of 2,736 first clicks of a task (3.1%)
+  and 81 of 1,644 first locator clicks of a task (4.9%) (M: `limits.md`, the actions table).
+- **Typing key by key has 5 s for the whole string, whatever the caller asks** (S: `actions.mjs:438`). A character
+  is three commands; ten characters end at the limit 340 times in 540 (63%), twenty 270 times in 270 (M).
+- **A limit that runs out detaches the debugger.** Every budget is handed to the host as the command's own limit,
+  and the host detaches the tab when it expires unless the call asked to keep it (S: `src/chrome/host.mjs:560-564`,
+  `src/browser-service/cdp.mjs:277-284`). A click's events, key events, a navigation's and a screenshot's calls do
+  not ask, and neither do the object releases the service sends with a limit of 100 ms: of the 13,440 measured
+  commands that need no frame, 10,407 took 100 ms or more (77%) (M). The next action then attaches again, on the
+  same starved tab.
+
+**Proposed: time Chrome apart from the page, for every tab, and let only the host's own limit detach.**
+
+- The page keeps its numbers: 3 s for an action, 5 s for typing key by key, 10 s for a load. They are the vendor's,
+  and a selector that is not there still fails after 3 s.
+- Chrome gets its own: 20 s to be made ready (attach, a document's first use of the locator engine), 15 s for a
+  click's events, 10 s more for a locator command already sent when its 3 s end, 20 s for a screenshot, and 25 s for
+  any action in all, so that the action's own sentence comes before the cell's 30 s.
+- The host's own per-command limit goes from 10 s to 20 s, and it alone detaches.
+
+What that does to whole actions, their commands taken as that many measured commands in a row to a hidden tab (M:
+`limits.md`; what it leaves out is under "Not verified"):
+
+| action on a hidden tab, one burner per core | commands | ended by a limit today | with the proposed limits |
+|---|---|---|---|
+| click at a point | 3 | 72 of 5,472 (1.32%, one in 76) | 5 (0.09%, one in 1,094) |
+| click at a point, first in a task | 6 | 85 of 2,736 (3.11%, one in 32) | 2 (0.07%, one in 1,368) |
+| locator read (`count`, `isVisible`, `textContent`) | 1 | 56 of 16,440 (0.34%, one in 294) | 4 (0.02%, one in 4,110) |
+| locator read, first in a task and a document | 7 | 89 of 2,304 (3.86%, one in 26) | 4 (0.17%, one in 576) |
+| locator click | 4 | 61 of 4,110 (1.48%, one in 67) | 3 (0.07%, one in 1,370) |
+| locator click, first in a task and a document | 10 | 81 of 1,644 (4.93%, one in 20) | 3 (0.18%, one in 548) |
+| screenshot | 5 | 7 of 3,288 (0.21%): a command at the host's 10 s | 2 (0.06%, one in 1,644) |
+| `goto`, up to the navigation | 5 | 17 of 3,288 (0.52%, one in 193) | 7 (0.21%, one in 470) |
+| `pressSequentially`, 5 characters | 15 | 70 of 1,092 (6.4%, one in 16) | 3 (0.27%, one in 364) |
+| `pressSequentially`, 10 characters | 30 | 340 of 540 (63%) | 6 (1.1%, one in 90) |
+| `pressSequentially`, 20 characters | 60 | 270 of 270 | 7 of 270 (2.6%, one in 39) |
+
+The price is in part 4: an action that will fail takes up to 25 s to say so where it takes 3 to 10 s today. Under the
+harder load, where a fifth of the commands had no answer in 30 s, no limit helps, and these make the failure slower.
+
+### 1. Today's limits
+
+Corrections to the ruling's list first (S, each line re-read):
+
+- `backend.mjs:376` (`timeoutMs: 4000`) is not an observation's limit. It bounds the handler that runs at a task's
+  end and detaches the task's tabs.
+- `exports.mjs:30` (`observationTimeoutMs: 4000`) is the YouTube transcript's wait, inside the page, for the caption
+  request (`:216`).
+- `index.mjs:195` (`timeoutMs: 12000`) bounds the hook that adds browser notifications after a cell (`:196-201`). It
+  is not a command's limit.
+- An observation, as the facade has it, is `getAXState`, `getScreenshot` and `getAXStateAndScreenshot` (S:
+  `src/cua-api/bind-tab.mjs:15-32`): a DOM snapshot with the action budget of 3 s, and a screenshot with no budget
+  of its own.
+- `HOST_CDP_TIMEOUT_MS`, `DEFAULT_CDP_TIMEOUT_MS`, `BACKEND_INFO_TIMEOUT_MS` and `LOAD_MS` are as the ruling has
+  them. `BACKEND_INFO_TIMEOUT_MS` bounds discovery's `getInfo` only (`backend.mjs:437-441`) and no command to a tab.
+
+Every limit on the way from a facade call to Chrome's reply and back (S; paths under `src/browser-service/` unless
+they say otherwise):
+
+| limit | where | today | what it bounds, and what happens when it runs out |
+|---|---|---|---|
+| the host's per-command limit | `src/chrome/host.mjs:70`, used `:543`, `:555` | 10 s, or the `timeoutMs` the command carries | The host detaches the tab unless the call carries `preserveDebuggerOnTimeout` (`:560-564`), then answers `Timed out after <n>ms waiting for CDP command <method>.` (`:565`) |
+| the extension | `extension/background.js:332-340` | none | It hands the command to `chrome.debugger.sendCommand` and ignores `timeoutMs` (`host.mjs:57`); its own timers are the connection's |
+| the service's wait for the host, no budget | `backend.mjs:27`, `:28`, `:242-246` | 10 s + 1 s | The same sentence, the command not sent again |
+| the service's wait, with a budget | `budgets.mjs:47-51`, `cdp.mjs:53-54`, `:277-284`, `backend.mjs:103` | what is left of the budget, at least 1 ms | The service stops waiting; the host, given the same number as the command's limit, detaches unless the call keeps the debugger |
+| which calls keep the debugger | `selectors.mjs:343-345`, `injected.mjs:131-133`, `evaluate.mjs:375`, `screenshot.mjs:131`, `cdp.mjs:207`, `waits.mjs:70`, `wheel-scroll.mjs:119`, `downloads.mjs:43`, `clipboard-bridge.mjs:215` | locator commands, the script of `playwright.evaluate`, `Page.captureScreenshot`, raw CDP, the network-idle wait, the wheel's probe, the releases of paused requests, the removal of a stranded clipboard | Everything else detaches: input events (`input.mjs:194`, `:207-215`, `keyboard.mjs:342`, `:352`), navigation (`navigation.mjs:89`, `:110`), a screenshot's other calls, the attach's setup (`cdp.mjs:643`, `:657`, `:661`), the releases below |
+| the attach request | `backend.mjs:262`; the host's `host.mjs:471-494`, `:269-272` | none of its own; a caller's budget races it (`cdp.mjs:267`) | The host waits up to 1.5 s for its page guard (`host.mjs:72`, `:256-265`), then for `debugger.attach` without a limit |
+| the default action budget | `budgets.mjs:19-21` | 3 s; the caller's `timeoutMs` up to 120 s | Each phase of a locator action gets a fresh one (`actions.mjs:37`, `:40`, `:266-267`, `:341`, `:359-361`); `count` and `isVisible` always 3 s (`reads.mjs:33`); the snapshot (`snapshot.mjs:131`); `playwright.evaluate` (`evaluate.mjs:407`); the load-state and URL waits (`waits.mjs:165`, `:179`) |
+| a click's budget | `input.mjs:27`, `:183-204`, `:304-310` | 3 s, fixed for a click at a point (the facade sends none: `src/cua-api/browser-client.mjs:3878-3891`) | One budget for the cursor's acknowledgment, the three input events and the wait for a load the click starts |
+| the wait to see a load start | `cdp.mjs:29`, `:407-446` | 250 ms, then what is left of the click's budget | Ends quietly; the click does not fail on it |
+| the gap between a locator's attempts | `selectors.mjs:39`, `:413-431` | 100 ms | `Timed out after <budget>ms waiting for selector <sel>: <the last failure>` (`:425`) |
+| typing key by key | `budgets.mjs:19`, `actions.mjs:438`, `:31` | 5 s for the whole string, whatever the caller asks; 50 ms between characters | The key event's timeout sentence, part of the text typed |
+| a load | `budgets.mjs:20`; `navigation.mjs:70`, `:83`; `input.mjs:295`, `:228` | 10 s: `goto` (the facade sends no budget: `browser-client.mjs:5267-5282`), a paste or typed text, a listed node's point | `Timed out waiting for tab <id> to navigate to <url>.` (`navigation.mjs:106`) |
+| a screenshot | `screenshot.mjs:14-16`, `:60-64`, `:130-133` | 2 s for a fresh screencast frame, then 5 s for `Page.captureScreenshot`; its other calls (`:21`, `:73`, `:86`, `:89`, `:122`) have no budget, so the host's 10 s each | No frame in 2 s falls back to the capture. The 2 s for device mode is not reachable: the one caller asks for `css` (`:140`) |
+| raw CDP | `rawcdp.mjs:22`, `:143` | 3 s, or the caller's | The host's sentence; the debugger kept |
+| object releases after a command | `evaluate.mjs:34`, `:395`, `:400`; `paste.mjs:287`, `:318`, `:433`; `visible-dom.mjs:24`, `:401`, `:416` | 100 ms, 100 ms, 500 ms | The failure is swallowed, the tab is detached. The same releases at `injected.mjs:246`, `selectors.mjs:548` (100 ms), `wheel-scroll.mjs:121` (1 s) and `actions.mjs:453` (500 ms) keep the debugger |
+| the wheel | `wheel-scroll.mjs:118`, `:125`, `:150`, `:148` | 3 s for the probe, 3 s for the effect; the wheel event itself has no budget | |
+| paused document responses | `downloads.mjs:51` | 3 s, three times | |
+| after a failed locator action | `src/cua-api/browser-client.mjs:3082-3102` | 1 s | The client reads the matches for the error's diagnostics, with `evaluateAll`, which ends in the 100 ms release above (`evaluate.mjs:357`) |
+| the client's own timeout field | `browser-client.mjs:5890-5895` | sent with every command | Nothing in the service, the REPL host or the MCP server reads `client_timeout_ms` |
+| a `js` cell | `src/repl-host/tools.mjs:21`, `:72`, `:163` | 30 s, or the model's `timeout_ms` (no maximum) | `js execution timed out; kernel reset, rerun your request` (`src/repl-host/supervisor.mjs:111`): the kernel's bindings are gone |
+| a task's end | `backend.mjs:376`, `:307-320`; `session.mjs:63`, `tabs.mjs:69` | 4 s | Every tab of the task is detached, so the first command to a tab in each task attaches again |
+| waits for the person or the page | `budgets.mjs:19-20`: dialog 60 s, download and file chooser up to 120 s | | Not Chrome's replies; not sized here |
+
+The service cannot read whether a tab is hidden from the page: under its focus emulation every tab said `visible`
+and focused, covered and minimized ones too (M: 108 of 108 readings in `macos/run-46283159073`'s covered and
+minimized passes on 158). Nothing in the service, the host or the extension reads `visibilityState`.
+
+### 2. How an action maps onto them
+
+Commands to a tab that is already attached, in the order sent (S: the lines named; the counts are of the main frame,
+an element in an out-of-process frame adds commands for each frame crossed, `actions.mjs:284-320`):
+
+| action | CDP commands | its budget today |
+|---|---|---|
+| `tab.cua.click({x, y})` | 3: `Input.dispatchMouseEvent` moved, pressed, released, after one request to the host for the cursor (`input.mjs:193-198`) | 3 s for all of it |
+| `locator.count()`, `isVisible()`, `textContent()` | 1 `Runtime.evaluate`; again every 100 ms while the element is not ready (`injected.mjs:156-193`) | 3 s |
+| `locator.click()` | 4: one `Runtime.evaluate` that finds the element and waits two to ten frames in the page for it to hold still (`actions.mjs:57-95`, `:263-269`), then the click's 3 | 3 s to find and aim, then a fresh 3 s for the click; 1 s more for diagnostics when it fails |
+| `locator.pressSequentially(text)` | 1, then 3 a character: a focus check and a key down and up (`actions.mjs:440-449`) | 5 s for the whole |
+| `playwright.evaluate(script)` | 1; with a locator a few more, the last a release at 100 ms that does not keep the debugger (`evaluate.mjs:304-335`, `:399-401`) | 3 s, or the caller's |
+| `tab.screenshot()` | 5: `Runtime.evaluate` (the pixel ratio), `Page.getLayoutMetrics`, `Page.startScreencast`, then after a frame `Page.stopScreencast` and `Page.screencastFrameAck` (`screenshot.mjs:19-24`, `:58-100`, `:120-126`) | none for the whole; 10 s a command |
+| `getAXStateAndScreenshot()` | 1 (the snapshot) beside the screenshot's 5 (`bind-tab.mjs:25-28`) | 3 s for the snapshot |
+| `tab.goto(url)` | 5: `Runtime.evaluate`, `Page.enable`, `Page.getFrameTree`, `Page.navigate`, then `Fetch.continueResponse` for the paused document (`navigation.mjs:78-129`) | 10 s for the commands and the load |
+| first use of a tab in a task | the attach request, then `Emulation.setFocusEmulationEnabled`, then `Page.enable` and `Target.setAutoAttach`, with `Runtime.enable` and `Fetch.enable` beside them: 3 commands deep, 5 in all (`cdp.mjs:596-667`, `:139-142`, `:577-581`) | the budget of the action that needed the tab |
+| a locator's first use in a document | 3 more: `Page.getFrameTree`, `Page.createIsolatedWorld`, and a `Runtime.evaluate` that installs the locator engine, 301,595 bytes (`injected.mjs:197-240`) | the same |
+
+So the first locator click of a task is about 10 commands, 7 of them inside the first 3 s. A detach puts the next
+action back there: the service attaches again once (`cdp.mjs:286-289`) and forgets the tab's locator worlds
+(`injected.mjs:119`).
+
+How a command's stall adds up, as the sum of k measured commands in a row to one hidden tab (M: `limits.md`; blocks
+do not overlap; the stalls come in runs, which sums of real neighbours keep and independent draws would not):
+
+| k | blocks | median | p95 | p99 | 3 s or more | 10 s or more | 15 s or more | 20 s or more | 25 s or more |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 16,440 | 0.12 s | 0.40 s | 1.1 s | 0.34% | 0.05% | 0.02% | 0.01% | 0.01% |
+| 3 | 5,472 | 0.44 s | 0.95 s | 4.3 s | 1.32% | 0.22% | 0.09% | 0.04% | 0.02% |
+| 4 | 4,110 | 0.60 s | 1.3 s | 5.3 s | 2.00% | 0.36% | 0.17% | 0.05% | 0.02% |
+| 5 | 3,288 | 0.76 s | 1.6 s | 6.8 s | 2.46% | 0.52% | 0.18% | 0.06% | 0.03% |
+| 7 | 2,304 | 1.1 s | 2.3 s | 7.4 s | 3.86% | 0.69% | 0.39% | 0.17% | 0.13% |
+| 10 | 1,644 | 1.6 s | 3.8 s | 11.2 s | 6.20% | 1.16% | 0.61% | 0.43% | 0.12% |
+| 30 | 540 | 4.8 s | 11.8 s | 26.5 s | 100% | 7.04% | 2.78% | 1.48% | 1.11% |
+
+Single commands against a limit (M: all 17,412): 3 s or more 59 (one in 295), 5 s 35, 10 s 9 (one in 1,935), 13 s 4,
+15 s 3, 20 s 2, 30 s 1. The tab in front, same load: commands that need no frame at most 97 ms (7,680), those that
+wait for a frame at most 632 ms (2,100), eight in a row at most 278 ms (480).
+
+### 3. The proposed limits
+
+| limit | where | today | proposed | reason, from the rows |
+|---|---|---|---|---|
+| what an expired limit does to the debugger | `src/chrome/host.mjs:560-564`, `cdp.mjs:282` | detaches, unless the call keeps it | only the host's own limit (next row) detaches; a limit that comes from a caller's budget never does: the rule #168 made for locators (`selectors.mjs:340-342`), for every call | A release at 100 ms meets a command that takes 100 ms or more 77% of the time (10,407 of 13,440); one at 500 ms, 2.4% (319). A click that runs out of its 3 s leaves the tab detached. After a detach the next action is the 6 or 7 commands of a first use: 3.1 to 3.9% of those spend 3 s |
+| the host's own per-command limit | `src/chrome/host.mjs:70`; `backend.mjs:27` (the 1 s of `:28` stays) | 10 s | **20 s** | 10 s leaves 9 commands of 17,412 over it (one in 1,935), each a detach; 20 s leaves 2. Not 30 s: it would tie with the cell and the cell's sentence would win |
+| readying Chrome: the attach and its setup, a document's first use of the locator engine | `cdp.mjs:267`, `:596-667`; `injected.mjs:197-240`; `backend.mjs:262` | inside the action's budget (3 s); the attach request itself unbounded when the caller has no budget | a budget of its own, **20 s**, spent before the action's starts; the attach request bounded by it | Six commands in a row reach 3 s 3.11% of the time and 20 s 0.15%. Every task detaches its tabs at its end, so each task's first action pays this |
+| a locator command already sent when its budget ends (finding an element, a read, the snapshot) | `budgets.mjs:47-51`, `backend.mjs:103`; `selectors.mjs:413-431` | abandoned at the budget | the budget still decides when no further attempt starts; the one already sent is waited for up to **10 s** more | One command takes 3 s or more 59 times in 17,412 and 13 s or more 4 times. On a tab that shows, an attempt answers in milliseconds, so a missing element fails at 3 s as now. Not for the script of `playwright.evaluate`: how long it runs is the page's, and its budget the caller's |
+| a click's events | `input.mjs:27`, `:183-204`; `actions.mjs:359-361` | 3 s for the cursor, the three events and the load wait | **15 s** for the cursor and the events; the wait for a load the click starts keeps its 3 s | Three in a row reach 3 s 72 times in 5,472 and 15 s 5 times. Of 9 presses answered after 3.6 to 27.6 s, the 8 whose page could be read afterwards had the click 7 times: today's limit calls clicks failed that then land. The vendor names 10 s here and its own clamp cuts it to 3 (`input.mjs:26`) |
+| typing key by key | `budgets.mjs:19`, `actions.mjs:438` | 5 s for the whole | the 5 s keep bounding the field's readiness; the characters run until the action's 25 s | A character costs 0.44 s at the median (three commands). Ten characters: 340 of 540 over 5 s, 6 over 25 s. Twenty: 270 of 270, and 7 |
+| an action in all | new | none: phases add up, and a screenshot's commands | **25 s** when the caller named no budget; the caller's budget plus 22 s otherwise | So that one action ends with its own sentence before the cell's 30 s. Ten commands in a row reach 25 s 0.12% of the time |
+| a screenshot | `screenshot.mjs:21`, `:73`, `:86`, `:89`, `:122` | no budget: the host's 10 s a command, each a detach | **20 s** for the whole; the 2 s for a frame and the capture's 5 s as they are, inside it | Five in a row: one of them at 10 s or more 7 times in 3,288; their sum at 20 s or more twice |
+| `goto` | `budgets.mjs:20`, `navigation.mjs:83-90` | 10 s for three commands, the navigation and the load | the three commands on the 20 s for readying Chrome; the page's 10 s from `Page.navigate`; 25 s in all | 17 of 3,288 end before the navigation today, 7 then. The load itself is not in the rows (U) |
+| raw CDP | `rawcdp.mjs:22` | 3 s by default | **10 s** by default | One command: one in 295 over 3 s, one in 1,935 over 10 s. It keeps the debugger already |
+| the releases | `evaluate.mjs:34`, `paste.mjs:287`, `visible-dom.mjs:24` | 100 ms, 100 ms, 500 ms | unchanged, and kept from detaching by the first row | Waiting longer for a release would add to every action; the release still runs in the page after the service stops waiting |
+| everything else | `budgets.mjs:19-21`, `selectors.mjs:39`, `screenshot.mjs:14-15`, `host.mjs:72-76`, `backend.mjs:31`, `:376`, `index.mjs:195`, `exports.mjs:30`, `src/repl-host/tools.mjs:21` | | unchanged | They time the page, the person, or something that goes ahead when the wait ends |
+
+**For every tab, not for hidden ones.** `visibilityState` cannot be the switch: the service's own focus emulation
+makes every tab read `visible` (M, above). What the extension knows (the tab is not its window's active one, the
+window is minimized) is close to every tab cua opens, and misses a Chrome covered by another app's window, where the
+person's own front tab was starved as well (M: the follow-up). And hidden is not the condition: on an idle Mac a
+hidden tab's commands did not stall (M: `macos/run-46240028745`). A longer limit binds only when Chrome is slow,
+whatever made it slow, and a tab that shows never comes near these (M: at most 97 ms a command, 632 ms with a frame).
+The cost on a tab that shows is one case: a page whose main thread is busy for seconds, or a stuck debugger, is
+reported after 13 to 25 s where it is reported after 3 to 10 s today. If a switch is wanted anyway, the one that can
+be built is the tab's own recent reply time (the median command takes 2 ms in front and 113 ms hidden under load);
+it is not needed for these numbers.
+
+**What still fails, and with which sentence.** All of them are today's sentences; the numbers in them move.
+
+- At one burner per core, the tail in the table at the top: between one action in 470 and one in 4,100, and typing
+  ten characters key by key one time in 90.
+  - Chrome not ready in 20 s, or a click's events not through in 15 s: `Timed out after <n>ms waiting for CDP
+    command <method>.` (`backend.mjs:244`), `n` what was left of that budget. From a locator the client adds
+    `waiting on click for selector <sel>` and its diagnostics (`browser-client.mjs:2694`, `:3103-3111`).
+  - A locator command past its budget and 10 s more: `Timed out after 3000ms waiting for selector <sel>: Timed out
+    after <n>ms waiting for CDP command Runtime.evaluate.` (`selectors.mjs:425`).
+  - The action's 25 s between two commands: `CDP operation exceeded its deadline before command dispatch`
+    (`errors.mjs:34`).
+  - A command with no budget at 20 s: `Timed out after 20000ms waiting for CDP command <method>.`, and the tab is
+    detached; the next command attaches again.
+- Under the harder load nothing covers it: 159 of 351 commands took a second or more, 85 took 10 s or more, and 75
+  had no answer in 30 s (M). There an action ends at its 25 s where it ends at 3 s today, and a cell with two such
+  actions ends at the cell's limit with `js execution timed out; kernel reset, rerun your request`, the kernel's
+  bindings lost. That is the proposal's cost, and the reason for 25 s and no more.
+- Typing key by key past about 45 characters: at half a second a character and 50 ms between them, the string does
+  not fit in 25 s at the median. `fill` and `tab.cua.type` send the text in a few commands.
+- One sentence is worth adding, and is a separate decision because it changes a vendor sentence that parity cells
+  may hold: a timeout of a command that was sent should say so, as `playwright.evaluate` does already ("The script
+  was sent to the page once and may have run there; it was not run again.", `evaluate.mjs:36-37`). A press answered
+  late had landed 7 times in 8 (M); a model that reads "timed out" clicks again.
+- Linux needs none of this: its hidden tabs wait up to a second for a frame and no command stalled for seconds (M).
+
+### 4. What a person waits in the worst case
+
+The longest an action can take before it fails, where it would otherwise have succeeded slowly (S for today's,
+arithmetic for the proposed):
+
+| action | today | proposed |
+|---|---|---|
+| `tab.cua.click({x, y})` | 3 s, the tab detached | 15 s, and 3 s more if the click starts a load; 25 s when it is the tab's first use in the task |
+| `locator.count()`, `isVisible()`, `textContent()`; `getAXState()` | 3 s | 13 s; 25 s at a first use |
+| `locator.click()` | 6 s (3 s to find and aim, 3 s to click), 12 s through an out-of-process frame, and 1 s of diagnostics | 25 s, and the same 1 s |
+| `locator.pressSequentially(text)` | 5 s, part of the text typed | 25 s, part of the text typed |
+| `playwright.evaluate(script)` | 3 s, or the caller's | the same once the tab is ready; up to 20 s more at a first use |
+| `tab.screenshot()`, `getScreenshot()`, `getAXStateAndScreenshot()` | no limit of its own: five commands at 11 s each and a capture at 6 s, more after each detach; in practice the cell's 30 s and a reset kernel | 20 s; 25 s at a first use |
+| `tab.goto(url)` | 10 s | 25 s: up to 20 s before the navigation, the page's 10 s, 25 s in all |
+| a key press, a mouse move, a wheel (no budget today) | 11 s a command | 21 s a command, 25 s the action |
+| raw CDP (`tab.cdp.send`) | 3 s, or the caller's | 10 s, or the caller's |
+| the cell | 30 s, or the model's `timeout_ms` | the same |
+
+On a tab that shows none of these waits happens unless the page or the debugger is stuck: its commands answer in
+under 0.1 s, under 0.7 s with a frame (M).
+
+### Not verified
+
+- **The trials are measured commands in a row, not the service's own.** A round here is a small `Runtime.evaluate`,
+  three DOM calls and a click's events. The service's own heavier commands were not timed on a hidden tab: the
+  301,595-byte install, the in-page wait for frames, the attach request with its page guard, a detach. The "first
+  in a task" rows count the three setup commands and not the attach request (U; they understate today and the
+  proposal alike).
+- **Whether a click abandoned at its budget still lands once the host has detached the tab** (U). Measured is the
+  other half: with the debugger kept, a press answered late had landed 7 times in 8. A run that reads the page's
+  click counter after a press given a 3 s limit would settle it.
+- **What a command the service stopped waiting for does to the next one** (U). It stays in Chrome's queue for that
+  tab, with the debugger kept as with it detached; locator commands have left theirs there since #168. Whether a
+  re-attach gets past it sooner than the next command would was not measured.
+- **A page's load in a starved renderer** (U): the rows hold commands, not loads, so `LOAD_MS` is not sized here.
+- **One load level.** The numbers are one burner per core on a 3-core hosted runner, and one harder level. A
+  person's Mac between idle and that is not in the rows.
+- **Which parity cells hold a limit's number or sentence** was not read; the 3 s, 5 s and 10 s that the vendor's
+  sentences name do not change, the click's 3 s (the vendor's 10 s clamped) does.
+- **A release is taken to be a command that needs no frame**; `Runtime.releaseObject` itself was not among the
+  commands measured (U).

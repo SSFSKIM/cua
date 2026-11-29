@@ -522,6 +522,30 @@ Beside this, read in the source and not measured: Chromium raises a tab's priori
 (`glic_actuation_priority_voter.cc`); both files exist at 157 and 158. The first would put the speaker icon on the
 tab; the second is not offered to extensions.
 
+## Limits (ruling 1305): the stall distribution, no new run
+
+`python3 -I limits.py` (from this directory) prints `limits.md` from the hosted macOS rows above. It pools the
+commands to tabs Chrome held in the background band under one burner per core: cell `win2` of run 46283159073's
+covered, covered-by-Chrome and minimized passes, and cell `inactive` of that run and of run 46276440406's two settled
+runners; 17,412 commands. Beside them, the 399 under harder load (run 46242949467's loaded passes without
+`--disable-renderer-backgrounding`, run 46276440406's third runner) and the 9,780 to the tab in front.
+
+| what | |
+|---|---|
+| one command, needing no frame (13,440) | median 113 ms, p95 320 ms, p99 1.0 s, p99.9 7.0 s, slowest 30.0 s (the one with no answer) |
+| one command, waiting for a frame (3,972) | median 240 ms, p95 540 ms, p99 1.4 s, p99.9 9.4 s, slowest 11.2 s |
+| over a limit, of 17,412 | 100 ms: 14,366; 250 ms: 2,839; 500 ms: 586; 1 s: 199; 3 s: 59; 5 s: 35; 10 s: 9; 15 s: 3; 20 s: 2; 30 s: 1 |
+| three in a row (5,472) | median 0.44 s, p99 4.3 s; 3 s or more 1.32%, 15 s or more 0.09% |
+| ten in a row (1,644) | median 1.6 s, p99 11.2 s; 3 s or more 6.2%, 25 s or more 0.12% |
+| the tab in front, same load | needing no frame at most 97 ms (7,680); waiting for a frame at most 632 ms (2,100) |
+| harder load, needing no frame (351) | median 0.74 s; 1 s or more 159; 10 s or more 85; no answer in 30 s 75 |
+
+The same file judges whole actions by today's limits and by the proposed ones, an action's commands taken as that
+many measured commands in a row to one hidden tab, and lists every press of 3 s or more with what the page's click
+counter read afterwards (9 answered late, of which 7 had the click, 1 had not and 1 could not be read; 10 with no
+answer in 30 s). The proposal and its tables are in the pre-flight's "Limits (ruling 1305)". What the trials leave
+out: the attach request, a page's load, and the service's own heavier commands, none of which the rows hold.
+
 ## Files
 
 | file | what it is |
@@ -532,6 +556,7 @@ tab; the second is not offered to extensions.
 | `fetch-cft.sh`, `verify-archive.py`, `downloads/` | placing a build; each archive's published size and MD5 against the download, and its SHA-256 |
 | `summarize.py`, `compare.py`, `condense.py`, `stalls.py` | one run's tables; runs side by side; the short tables above; every command per cell, per pass or pooled by version |
 | `pack-log.py`, `collect.sh` | a hosted run's rows out of its log; runs into this directory |
+| `limits.py`, `limits.md` | ruling 1305: the stall distribution of commands to hidden tabs, whole actions under today's limits and the proposed ones; its output |
 | `capture-ext.mjs`, `allow-origin.py` | ruling 1304's run-owned build of the extension that may ask for a tab capture; its id added to a run's own native-messaging manifest |
 | `mac-windows.swift`, `mac-cover.swift` | the follow-up's window tools on macOS: the windows on screen front to back; another application's window over the screen |
 | `focus-linux.sh`, `focus-linux.mjs`, `focus-table.py` | the follow-up's click through Chrome's own DevTools port, with no extension; its table |

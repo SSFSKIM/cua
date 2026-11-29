@@ -63,7 +63,7 @@ test('the Linux engine\'s record is trusted only from a verified engine\'s proce
     assert.fail('expected a rejection');
   };
   const NOTHING = /failed \(failed\) after the secret was read, and nothing was entered\./;
-  const MAY = /it may have been partly entered/;
+  const MAY = /some or all of it may have been entered/;  // #616's wording, on Linux too
   assert.match(await typed(installed), NOTHING, 'the installed engine');
   // a launch that names no digest (an override's), or an empty one, is not trusted whatever the process answers
   for (const launched of [{}, {CUA_ENGINE_SHA256: ''}]) assert.match(await typed(sky(launched)), MAY, JSON.stringify(launched));

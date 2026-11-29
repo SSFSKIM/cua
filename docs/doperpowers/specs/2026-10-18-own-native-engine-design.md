@@ -163,7 +163,7 @@ Which route each family lands on was decided by measurement, not assumed. The se
 
 **Keys** (`pressKey`): the vendor's xdotool-style names, exact and case-sensitive, from its fixed ANSI key table (`R/F-helper-logic.md` §6.4: `super`/`cmd`/`command`, `ctrl`, `alt`, `shift`, `Return`, `KP_0`, …; no `Control`, `Ctrl`, `Alt`, `Shift`, `Enter` or `Esc` exists, whatever the vendor's documentation says), sequences split on space and combos on `+`, each combo one key press with the vendor's four events (a flags-changed with the mask, key down, key up, a flags-changed restoring the session's real modifier state), no gap between events; cua accepts exactly the vendor's names in this work (aliases would be an extension recorded in the first-call document) and corrects the vendor's `equal` defect, which types `+`.
 
-**Text** (`typeText`): the engine reads the active input source (`TISCopyCurrentKeyboardInputSource`) and routes by it. With a Latin source active, every character the layout can produce is keyed as the vendor keys it (`R/F-helper-logic.md` §6.2): one key press per UTF-16 unit, four events each (flags, key down, key up, flags restored), 250 µs apart, whose virtual key code and modifier flags come from a reverse map of the layout (`UCKeyTranslate` with `kUCKeyActionDisplay` over key codes 0–127 under the vendor's eight shift/option/control masks, never ⌘, built once per layout and rebuilt on `kTISNotifySelectedKeyboardInputSourceChanged`; the engine also compares the current source's id (`TISCopyCurrentKeyboardInputSource`, read directly rather than through a notification flag, since the notification would wait for the run loop the request occupies) before every event and after the last, so a source switch during a keyed request, the user switching to Hangul for their own window mid-action, stops the request with the error name `inputSourceChanged` and a bounded sentence naming how many characters (UTF-16 units) were entered, rather than letting the Hangul input method compose the remaining Latin keys; the wrapper's value-free classification admits that name, and for a concealed request renders its "may have been partly entered" sentence) and whose Unicode string (`CGEventKeyboardSetUnicodeString`) is the character, so an app that reads virtual key codes and an app that reads the event's characters both receive it; a character the layout cannot key (an emoji, CJK, a combining sequence) goes as a Unicode-string event with key code 0, in chunks of at most 20 UTF-16 units that never split a surrogate pair or a combining sequence (cua's departure: the vendor logs and drops such characters, `R/F-helper-logic.md` §6.2, which is what the Korean and Unicode matrix must beat). Events are posted to the owning process by route 2′, the plain post, with no fake activation first (the vendor's fake activation before every keyboard action, §6.1, is a declared difference: route 2′ delivered keyed text and key presses on all four scenes in the second sitting without firing the app's activation hooks, "Input"); a newline is a real Return key event. With the Korean source active, the Text Services Manager interprets key events by key code and composition state, so neither form is trusted: the engine takes the paste route for the text and sends Return as key events, each Return between two lines settled before the next line's baseline so its late effect cannot confirm that line (Decision Log, #187's Return settle, 2026-11-01) (the paste route is M2a's; the spike refused such a request with a sentence naming it, so probe (e)'s Korean-source rows are unmeasured until then). One more case makes the session-wide reading unreliable: macOS can hold an input source per app (Keyboard → Input Sources → "Automatically switch to a document's input source", the per-context input preference in `com.apple.HIToolbox`), and when it is on, a background driven app may sit in its own Hangul context while the session's source reads Latin; the engine reads that preference and, when it is on and the driven app is not frontmost, treats the source as unknown and takes the paste route. M0 probe (e) checks whether keyed Latin events are transliterated to jamo by the Hangul input method in that state. Every paste fallback is reported (`cua/inputRoute: "paste"`). There is no per-app fallback list: the matrix proves the keyed form on its scenes, and the ruling is any ordinary app. **Secrets never take the paste route.** The vendor's typeText keyed through the layout and never touched the pasteboard, which clipboard managers poll and keep; so `src/services/sky.mjs` marks the request copy it substitutes into with `concealed: true`, and for a concealed `type_text` the engine keys the text under a Latin source whose reading is reliable (the per-context preference off, or the driven app frontmost) and otherwise fails closed before anything is entered with the error name `concealedInputUnavailable`; a concealed `paste` is refused with the same name. The wrapper's value-free classification (`src/services/sky.mjs`, `secret-input.mjs`) admits that name and renders it as its own fixed sentence, which says that nothing was entered, names the active input source, and names `setValue` as the alternative (a settable field takes the value through `AXValue`, no keystrokes and no pasteboard); the wrapper's generic "may have been partly entered" sentence is reserved for every other failure after substitution. Never the value. The vendor keys through the layout and drops what it cannot key; `src/mcp/surface.mjs`'s "paste emoji" rule and its secrets rule are revised in M4 once the matrix shows what cua carries.
+**Text** (`typeText`): the engine reads the active input source (`TISCopyCurrentKeyboardInputSource`) and routes by it. With a Latin source active, every character the layout can produce is keyed as the vendor keys it (`R/F-helper-logic.md` §6.2): one key press per UTF-16 unit, four events each (flags, key down, key up, flags restored), 250 µs apart, whose virtual key code and modifier flags come from a reverse map of the layout (`UCKeyTranslate` with `kUCKeyActionDisplay` over key codes 0–127 under the vendor's eight shift/option/control masks, never ⌘, built once per layout and rebuilt on `kTISNotifySelectedKeyboardInputSourceChanged`; the engine also compares the current source's id (`TISCopyCurrentKeyboardInputSource`, read directly rather than through a notification flag, since the notification would wait for the run loop the request occupies) before every event and after the last, so a source switch during a keyed request, the user switching to Hangul for their own window mid-action, stops the request with the error name `inputSourceChanged` and a bounded sentence naming how many characters (UTF-16 units) were entered, rather than letting the Hangul input method compose the remaining Latin keys: since #616 (rulings 1291, 1299, 1300) no number once any key down has gone out (how much was entered is not confirmed; the field is to be read), 0 only before any, never a count for a concealed request; the wrapper's value-free classification admits that name, and for a concealed request renders its "some or all of it may have been entered" sentence) and whose Unicode string (`CGEventKeyboardSetUnicodeString`) is the character, so an app that reads virtual key codes and an app that reads the event's characters both receive it; a character the layout cannot key (an emoji, CJK, a combining sequence) goes as a Unicode-string event with key code 0, in chunks of at most 20 UTF-16 units that never split a surrogate pair or a combining sequence (cua's departure: the vendor logs and drops such characters, `R/F-helper-logic.md` §6.2, which is what the Korean and Unicode matrix must beat). Events are posted to the owning process by route 2′, the plain post, with no fake activation first (the vendor's fake activation before every keyboard action, §6.1, is a declared difference: route 2′ delivered keyed text and key presses on all four scenes in the second sitting without firing the app's activation hooks, "Input"); a newline is a real Return key event. With the Korean source active, the Text Services Manager interprets key events by key code and composition state, so neither form is trusted: the engine takes the paste route for the text and sends Return as key events, each Return between two lines settled before the next line's baseline so its late effect cannot confirm that line (Decision Log, #187's Return settle, 2026-11-01) (the paste route is M2a's; the spike refused such a request with a sentence naming it, so probe (e)'s Korean-source rows are unmeasured until then). One more case makes the session-wide reading unreliable: macOS can hold an input source per app (Keyboard → Input Sources → "Automatically switch to a document's input source", the per-context input preference in `com.apple.HIToolbox`), and when it is on, a background driven app may sit in its own Hangul context while the session's source reads Latin; the engine reads that preference and, when it is on and the driven app is not frontmost, treats the source as unknown and takes the paste route. M0 probe (e) checks whether keyed Latin events are transliterated to jamo by the Hangul input method in that state. Every paste fallback is reported (`cua/inputRoute: "paste"`). There is no per-app fallback list: the matrix proves the keyed form on its scenes, and the ruling is any ordinary app. **Secrets never take the paste route.** The vendor's typeText keyed through the layout and never touched the pasteboard, which clipboard managers poll and keep; so `src/services/sky.mjs` marks the request copy it substitutes into with `concealed: true`, and for a concealed `type_text` the engine keys the text under a Latin source whose reading is reliable (the per-context preference off, or the driven app frontmost) and otherwise fails closed before anything is entered with the error name `concealedInputUnavailable`; a concealed `paste` is refused with the same name. The wrapper's value-free classification (`src/services/sky.mjs`, `secret-input.mjs`) admits that name and renders it as its own fixed sentence, which says that nothing was entered, names the active input source, and names `setValue` as the alternative (a settable field takes the value through `AXValue`, no keystrokes and no pasteboard); the wrapper's generic "some or all of it may have been entered" sentence (#616: "may have been partly entered" until then) is reserved for every other failure after substitution. Never the value. The vendor keys through the layout and drops what it cannot key; `src/mcp/surface.mjs`'s "paste emoji" rule and its secrets rule are revised in M4 once the matrix shows what cua carries.
 
 **Paste** (`paste {text, format: text|md|html}`): declare the pasteboard contents through a lazy data provider (an `NSPasteboardItem` whose data is supplied when an app asks for it; the vendor's representations, `R/F-helper-logic.md` §7.2: `text` → plain only; `html` and `md` (Markdown converted to HTML first) → `public.html` as the source, `public.rtf`, and plain as the rendered text), with `NSPasteboardContentsCurrentHostOnly` so the paste stays off Universal Clipboard, and in addition, cua's own, the `org.nspasteboard.ConcealedType` and `org.nspasteboard.TransientType` marker types that clipboard managers honour by not recording the item (the vendor writes no markers); snapshot the previous contents; give the app route 3's fake activation when it does not believe it has focus, as the vendor does before ⌘V (§7.1, 7.3); post ⌘V to the owning process, the paste's first event (its first ⌘V, or a Return opening the text) through route 3's delivery guard inside the activation's hold and every event under the after-action watch until a second after the last, as a pointer action's (Decision Log, #200 on the paste route, 2026-11-01); treat the provider's callback as the evidence that the app read the pasteboard (bounded at 2 s), then wait up to 2 s, polling every 25 ms, for an effect (a `valueChanged` or `selectedTextChanged` notification, or a change of the focused element's selected range or character count against the snapshot taken before the paste), the read wait failing with `clipboardReadTimedOut` (the vendor's sentence, extended) and the effect wait with `pasteUnconfirmed`, both bounded by the request's deadline too, with no effect wait at all when nothing could show an effect (then a read after ⌘V answers success with an unconfirmed note in the result's text, a read only before ⌘V `pasteUnconfirmed`), where the vendor answers both with its one read sentence (§7.4–7.5; cua's departure, Decision Log #187, 2026-11-01); then restore the previous pasteboard contents on every path, success or error, only if the change count is still the engine's own (a human's newer clipboard is never overwritten; the vendor's "The user may have conflicted with your paste operation" sentence covers that case, §7.6). Secret substitution is unaffected: the wrapper places the value into the request before the service runs, whichever route delivers it. The vendor serializes pastes process-wide while cua's one-in-flight rule is per connection, so two connections pasting at once could clobber the pasteboard and each other's restore (`R/sky-behaviour.md` §23.5): the engine holds one engine-wide FIFO paste lock from the snapshot through the restore, across connections, and `type_text`'s paste route takes the same lock (the critique of 2026-10-19).
 
@@ -473,11 +473,15 @@ Node     {token: string, depth: number, pid: number, role: string, subrole: stri
           AXHorizontalScrollBar and AXVerticalScrollBar. `actions` are the element's own; the renderer applies the vendor's
           filterActions, FUN_100782c24, to what it prints)
 input results → {meta: {inputRoute: 1 | "2'" | 2 | 3 | 4 | "paste", startedAt: number, endedAt: number,
-                        receivedAt: number, hidIdleMs: number | null, entered?: number, routeAdvice?: string, intervention?: "off",
+                        receivedAt: number, hidIdleMs: number | null, entered?: number, enteredRange?: {low, high},
+                        routeAdvice?: string, intervention?: "off",
                         activationGuardMs?: number, pointUnconfirmed?: true}}
                 (every input method; the four times are Unix ms from the engine's clock; "2'" is route 2′, the plain post, the route of
                  every key press and typed text; 3 is every synthesized click; 2 appears only when a spike cell forces it; entered
-                 is a type_text's UTF-16 units entered, on its result and on an error that stopped it; routeAdvice names the per-app
+                 is a type_text's UTF-16 units entered, on its result and on an error that stopped it (on an inputSourceChanged
+                 stop only 0, before any key down went out, #616), and enteredRange {low: 0, high: the whole text}
+                 takes its place once a key down has gone out;
+                 neither is ever sent for a concealed request; routeAdvice names the per-app
                  route-4 override after route 3's guard has failed three actions in a row for the app; intervention: "off" when the
                  Input Monitoring grant is missing and the tap is not running, so the stop, the refusal and the lock are not in force)
 input errors  → the error below plus the same meta (startedAt/endedAt null when nothing was posted), for userIntervened in both its
@@ -9250,6 +9254,121 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     where it went rather than re-query.
   - A retry's read, after the classification reads before it, starts only while its bound still allows it (h).
   Date/Author: 2026-11-27, cursor235's builder for #587 and #590.
+- Decision (#616, ruling 1291, 2026-11-28, `fix/616-midswitch-count` from bf594e1e, engine 0.2.5): **an
+  inputSourceChanged stop reports what the field shows.** The hosted sitting's `textedit/midSwitch/typeText.long` answered
+  "after 67 of 1079" with the field holding 70. The count was a posting count, taken when the source check before an
+  event saw the switch: on main the units whose every event had gone out, so a unit whose key down (which carries its
+  text) went out before the check is in the field but not in the count; and keys posted before the check can land after
+  it, which no posting count can follow (feat/117-m5 already counted at the key down and still saw 70 against 67).
+  - The source check throws `InputSourceChange`; keyText answers it as `inputSourceChanged`, given the units sent whole
+    and those whose key down went out.
+  - Where a read-back is possible, the count is the field's (`TypeReadback.countAtStop`): the final poll's machinery
+    (R1's `readbackClassify`, `readbackPoll` with `ReadbackRetry`, the focus check after it), the reading counting only
+    once it has held for the quiet window (`typeReadbackLengthDwellMs`) within the budget, and only when it is the
+    snapshot with a prefix of the text typed over its selection (a value that is the snapshot's own needs the caret past
+    the insertion); a password field by its length batch, never its value, the caret right after the text wherever a
+    range was read. "The input source changed after 70 of 1079 characters were entered, as the field reads back; type
+    the rest from there." Meta `entered` is that count.
+  - Where none is possible (no field was expected, a read failed or never held still, the field changed classification
+    or focus, or it shows anything else), a range when a unit was part-way: "The input source changed after between 67
+    and 70 of 1079 characters were entered; read the field before continuing." (wording as amended below), meta
+    `enteredRange: {low, high}` and no `entered`; with no unit part-way, the posted count with the same remedy. Counting
+    every unit posted instead was rejected: it trades under-delivery for over-delivery.
+  - A concealed request reads nothing after the stop and tells no count or range, in its meta and its sentence ("The
+    input source changed while the text was typed, so some or all of it may have been entered." with
+    `readbackConcealedRemedy`, ruling 1247 d; nothing posted: "before the text was typed; nothing was entered."). The
+    secret wrapper, which withholds the engine's sentence, now says "some or all of it may have been entered" in place of
+    "it may have been partly entered" on every failure after substitution: a stop at the final source check posted the
+    whole secret.
+  - The service carries `cua/enteredRange`; the matrix's mid-switch row also passes on a range the field's length lies
+    in, the field holding exactly that much (`inRange`), and its sentence pattern takes the range's form.
+  Date/Author: 2026-11-28, cursor235's builder for #616.
+- Decision (#616, rulings 1294 and 1295, 2026-11-28, the review of bf594e1e..68165aa8; amends the entry above): **an
+  exact count only when the field reads everything posted.** The review found the range's low end, the units sent whole,
+  was never shown delivered (an ignored selection still reading its text answered "between 2 and 3", and at a unit
+  boundary the posted count stood as if read back), and that the quiet window settled a reading below what was posted.
+  - Exact only when the field reads equal to everything posted (or more), stably for the quiet window, or when the last
+    prefix it was confirmed to hold already reaches what was posted. A reading below what was posted is not settled: the
+    poll goes on to the 1 s budget and then answers the range from the last confirmed prefix (the poll's own last such
+    reading, else the last checkpoint's, else 0) to what was posted, with no place to resume from ("type the rest from
+    there" only on an exact count): "The input source changed after between 67 and 70 of 1079 characters were entered;
+    read the field before continuing." The password field's length poll takes the same rule. Exact 0 only for a stop
+    before any key down went out. A poll that ends with the field changed or no longer the focus keeps none of its
+    readings.
+  - Where the caret must tell (a value that is the snapshot's own; an ending Return's placeholder line, "x\n\n" with
+    the caret at 2 being one Return), it is read and only a value read after it that is still the same counts.
+  - A prefix ending inside a Unicode-string event's run maps to the request's units one for one.
+  - A count above what was posted is the field's truth, accepted and marked `readbackAbovePosted: true` on the record
+    (ruling 1294, 2).
+  - The matrix judges the sentence too: its count, or its range and total, must agree with `cua/entered` or
+    `cua/enteredRange` and the field (live and offline), and the section's `midSwitchAnswers` counts exact and range
+    answers per engine and names every range on a readable field for design (ruling 1294, 3).
+  - The wrapper's "some or all of it may have been entered" stays global (ruling 1294, 4); `src/services/sky.mjs` and
+    `browser.mjs` render it on Linux too.
+  Date/Author: 2026-11-28, cursor235's builder for #616.
+- Decision (#616, ruling 1297, 2026-11-28, the review of 68165aa8..ad6c9c44; supersedes the stop poll of the two entries
+  above): **the stop runs the ordinary read-back.** The review found the stop's own poll promoting an unsettled reading
+  to an exact count and missing rules the ordinary read-back already keeps. So `TypeReadback.countAtStop` runs
+  `confirm`, the poll a finished type_text ends with (its caret-then-value order, the placeholder line, the length
+  path's quiet window, R1), against the prefix that was posted, as if the request had been that prefix, its budget from
+  now; the stop's own poll and its rules are deleted.
+  - Confirmed: exact at the posted count, "type the rest from there". Not when a key that can leave the field (a Tab,
+    a Return in a single-line field) was posted: its effect is never confirmed, so no exact count passes it.
+  - Otherwise the range, with no place to resume from: low the last checkpoint that read back, else 0; high the larger of
+    what was posted and the furthest the field's own reading can stand for. That reading (one, classified first; a
+    password field's length batch) is taken by its length beyond what the snapshot kept, whatever it holds, and mapped
+    to the largest request offset whose prefix puts no more than that in, a Unicode-string run unit for unit, any other
+    unit at its end, at most the whole request: it overstates rather than understates. A reading past what was posted
+    marks `readbackAbovePosted: true` on the record. Exact 0 only when no key down went out.
+  - The matrix's range check also requires 0 <= low < high <= total.
+  Date/Author: 2026-11-28, cursor235's builder for #616.
+- Decision (#616, ruling 1298, 2026-11-29, the review of ad0630cc..b15c556e; amends the entry above): **no second read,
+  and no count unless confirmed.** Six of that review's seven findings came from the fallback reading taken after
+  confirm failed, so it is deleted (`stopReading`, `stopReach`, `stopInserted`).
+  - Only an exact read-back carries a count and "type the rest from there". Any other stop is unconfirmed: meta
+    `enteredRange: {low, high: total}` and no `entered`, low the last checkpoint that read back unless confirm's own
+    readings at the stop contradict it (a plain field's first difference inside the checkpoint's text; a password
+    field's length or caret mismatch, whose readings are not kept), else 0. Sentences: "The input source changed
+    part-way, so cua could not confirm how much was entered: at least 2 of 5 characters; read the field before
+    continuing.", and with nothing confirmed "…could not confirm how much was entered; read the field before
+    continuing." (never "at least 0").
+  - A posted prefix ending in a Return is exact only with the caret read after that Return (a password field: only
+    where its snapshot read a range, so its confirmation checked the caret): Safari's placeholder line makes "x\n\n"
+    with the caret at 2 read as two Returns. A stop-only guard; ordinary confirm's placeholder handling is unchanged.
+  - `readbackAbovePosted` marks confirm's own readings showing more than was posted (a value mismatch read longer than
+    expected; a length poll ending past any genuine field's).
+  - The matrix reads both sentence forms and requires the range to be {low, total} with 0 <= low < total.
+  Date/Author: 2026-11-29, cursor235's builder for #616.
+- Decision (#616, ruling 1299, 2026-11-29, the review of b15c556e..9dd0e30b; supersedes the entry above's low end and
+  caret guard): **an exact count or no number.** Every finding of that review was a positive claim on an unconfirmed
+  stop: a low end above 0, or the caret-guarded exact count after a Return.
+  - Exact only when ordinary confirm confirms the posted prefix and that prefix holds no key that can leave the field
+    and does not end in a Return; a password field the same, on the length path's confirm. Such a prefix is not read
+    back at all.
+  - Every other stop: "The input source changed part-way, so cua could not confirm how much was entered; read the
+    field before continuing.", meta `enteredRange: {low: 0, high: total}` and no `entered`.
+  - Deleted: the caret guard (`stopCaretAfterReturn`), the checkpoint low end and `stopContradicts`, the "at least"
+    sentence, the checkpoint bookkeeping that fed it, and the mismatch position recorded for it.
+  - `readbackAbovePosted` marks any reading confirm took that showed more than was posted, on every exit, the length
+    poll's held match left for more included; a diagnostic no answer depends on, from reads confirm already makes.
+  - The matrix takes the no-number form with meta {0, total}.
+  Date/Author: 2026-11-29, cursor235's builder for #616.
+- Decision (#616, rulings 1299's fallback and 1300, 2026-11-29, the review of 9dd0e30b..479030f5; supersedes the
+  exact form of the entries above): **no number once a key down has gone out.** The review reproduced an exact count
+  that was wrong: for "abbc", a field that expands "a" to "ab" and then takes "b" gave one stale read of "ab", equal to
+  the posted prefix, so confirm passed with 3 in the field; and a password field that ignored the input confirmed by
+  length and caret. Ruling 1299's pre-decided fallback applies.
+  - Every inputSourceChanged stop after a text-bearing key down reads nothing and answers "The input source changed
+    part-way, so cua could not confirm how much was entered; read the field before continuing.", meta
+    `enteredRange: {low: 0, high: total}` and no `entered`. A stop before any key down answers "after 0 of <total>",
+    `entered` 0 (with `beforeInput` when no event went out). Concealed requests as before.
+  - Withdrawn: `countAtStop` and the exact form ("as the field reads back; type the rest from there"), 1294 (2)'s
+    `readbackAbovePosted` and its setters in confirm, and 1294 (3)'s `rangeOnReadable` tally. TypeReadback.swift and
+    TypeReadbackLength.swift are byte-equal to main's. The ordinary confirm's placeholder ambiguity is #618.
+  - The service carries `cua/beforeInput`. The matrix's mid-switch cell passes on no number with {0, total} and the
+    field a prefix of the text, or on 0 with `beforeInput` and the field unchanged; any other number fails it, live and
+    offline.
+  Date/Author: 2026-11-29, cursor235's builder for #616.
 
 ## Outcomes & Retrospective
 

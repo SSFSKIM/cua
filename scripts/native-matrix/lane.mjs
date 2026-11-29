@@ -77,9 +77,11 @@ export function matrixOps(device, {exec = execFileSync} = {}) {
 // value-free diagnostics (`cua/paste`, #187: which wait ended it, the read's time against ⌘V, the key focus at ⌘V); on
 // an element click its plan, the ladder's reason and the hit-test's answer (`cua/elementClick`, #188). An observation's
 // `cua/observation` names the focused element by index and role (#188), which ./plan.mjs focusVerdict reads.
-// -> {actionInterval, receivedAt, hidIdleMs, entered, intervention, observation, activationGuardMs, activationClick, paste, elementClick}, each null when absent.
+// An inputSourceChanged stop after a key down went out carries `cua/enteredRange` {0, total} in place of the count, and
+// one before any carries `cua/beforeInput` (#616).
+// -> {actionInterval, receivedAt, hidIdleMs, entered, enteredRange, beforeInput, intervention, observation, activationGuardMs, activationClick, paste, elementClick}, each null when absent.
 export const engineMetaOf = meta => Object.fromEntries([['actionInterval', 'cua/actionInterval'], ['receivedAt', 'cua/receivedAt'], ['hidIdleMs', 'cua/hidIdleMs'],
-  ['entered', 'cua/entered'], ['intervention', 'cua/intervention'], ['observation', 'cua/observation'], ['activationGuardMs', 'cua/activationGuardMs'],
+  ['entered', 'cua/entered'], ['enteredRange', 'cua/enteredRange'], ['beforeInput', 'cua/beforeInput'], ['intervention', 'cua/intervention'], ['observation', 'cua/observation'], ['activationGuardMs', 'cua/activationGuardMs'],
   ['activationClick', 'cua/activationClick'], ['paste', 'cua/paste'], ['elementClick', 'cua/elementClick']].map(([key, name]) => [key, meta?.[name] ?? null]));
 
 // The lane: the serve of `host` and `engine` on the prepared home, an MCP client that accepts only the computer-use

@@ -5,8 +5,8 @@
 // field, under five conditions, in this order:
 //   latin       the Latin source (ABC) selected, the field's scene in front
 //   midSwitch   the Latin source, then `--probe input-source <Korean> --at` switching it during a long keyed typeText,
-//               which must stop with inputSourceChanged and an entered count equal to the field's length, the field
-//               holding exactly that much of the text
+//               which must stop with inputSourceChanged stating no number (#616), the field holding a prefix of the
+//               text, or, stopped before any key down, 0 with the field unchanged
 //   korean      the Korean source (2-Set) selected, the field's scene in front
 //   composing   the Korean source, a Hangul composition in progress in the user window (the probe's ANSI r into another
 //               scene's field, in front), the field's scene behind it; the user's field must keep its value through
@@ -37,9 +37,28 @@ export const UNICODE_METHODS = Object.freeze(['typeText', 'paste']);
 export const PRESS_KEY = Object.freeze({id: 'rk', text: 'rk', keys: 'r k'});
 // The mid-switch row's long keyed text, so the switch lands inside it.
 export const MID_SWITCH = Object.freeze({id: 'long', text: Array.from({length: 24}, () => TYPED).join(' ')});
-// The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift checkInputSource). The cell sees a
-// plain Error (the REPL's boundary), so the stop is told by this sentence in its message, never by an error name.
-export const INPUT_SOURCE_CHANGED = /The input source changed after \d+ of \d+ characters/;
+// The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift inputSourceChanged): after a key
+// down went out (#616, ruling 1299), no number, "part-way, so cua could not confirm how much was entered"; before any,
+// "after 0 of <total> characters". A count other than 0 is an engine before #616's. The cell sees a plain Error (the
+// REPL's boundary), so the stop is told by this sentence in its message, never by an error name.
+export const INPUT_SOURCE_CHANGED = /The input source changed (?:after (\d+) of (\d+) characters|part-way, so cua could not confirm how much was entered;)/;
+
+// #616 (ruling 1300): a mid-switch stop's answer judged by what its sentence says, agreeing with the meta. After a key
+// down ('none', no number): no `cua/entered`, `cua/enteredRange` {0, the text's length}, no beforeInput. Before any key
+// down ('zero'): "after 0 of <the text's length>", `cua/entered` 0, `cua/beforeInput` true, no range, and the field
+// unchanged (empty). A number anywhere else ('count') never agrees. The field holding a prefix of the text, at most
+// its length, is the caller's to check too (its hash).
+// -> {answer: 'none' | 'zero' | 'count' | null, sentenceAgrees}
+export function midSwitchAnswer(message, {entered = null, enteredRange = null, beforeInput = null, length = null, total}) {
+  const m = typeof message === 'string' ? INPUT_SOURCE_CHANGED.exec(message) : null;
+  if (!m) return {answer: null, sentenceAgrees: false};
+  const measured = Number.isInteger(length) && length <= total;
+  if (m[1] === undefined) {
+    return {answer: 'none', sentenceAgrees: measured && entered == null && beforeInput !== true && enteredRange?.low === 0 && enteredRange?.high === total && total > 0};
+  }
+  if (Number(m[1]) !== 0) return {answer: 'count', sentenceAgrees: false};
+  return {answer: 'zero', sentenceAgrees: measured && Number(m[2]) === total && entered === 0 && beforeInput === true && enteredRange == null && length === 0};
+}
 // The background conditions' user window per field: another scene's text field (TextEdit's own with Electron's).
 export const UNICODE_USERS = Object.freeze({textedit: 'electron', chrome: 'textedit', electron: 'textedit'});
 // The composition: the ANSI key r under Korean 2-Set, which the input method holds as ㄱ until committed.

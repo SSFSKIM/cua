@@ -113,7 +113,7 @@ const UNRECORDED = {inputRoute: null, startedAt: null, endedAt: null, receivedAt
 // The engine's positive record that nothing of the input was posted (ruling 1260, `beforeInput`).
 const NOTHING_POSTED = {...UNRECORDED, beforeInput: true};
 
-test('an input error whose meta records that nothing was posted answers that nothing was entered, whatever its name; any other keeps "may have been partly entered"', async () => {
+test('an input error whose meta records that nothing was posted answers that nothing was entered, whatever its name; any other keeps "some or all of it may have been entered"', async () => {
   const value = VALUES['WORK_PASSWORD'];
   const cases = [
     [setValue(REF('WORK_PASSWORD')), 'notImplemented'],
@@ -128,13 +128,13 @@ test('an input error whose meta records that nothing was posted answers that not
     assert.equal(error.code, 'secret_input_failed', name);
     assert.match(error.message, /"WORK_PASSWORD"/, name);
     assert.match(error.message, /nothing was entered/, name);
-    assert.doesNotMatch(error.message, /partly entered/, name);
+    assert.doesNotMatch(error.message, /may have been( partly)? entered/, name);
     assertValueFree(error);
   }
   for (const meta of [{...UNRECORDED, startedAt: 1000, endedAt: 1042}, null]) {
     const {service} = harness({answer: () => { throw new EngineError('eventCreationFailed', `refused ${value}`, meta); }});
     const error = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
-    assert.match(error.message, /may have been partly entered/, meta ? 'posted' : 'no meta: not known');
+    assert.match(error.message, /some or all of it may have been entered/, meta ? 'posted' : 'no meta: not known');
     assertValueFree(error);
   }
 });
@@ -175,7 +175,7 @@ test('#602: only the engine\'s record that nothing was posted answers "nothing w
       const error = await rejection(service.handleRpc(request));
       const name = `${request.method}: ${label}`;
       assert.equal(error.code, 'secret_input_failed', name);
-      assert.match(error.message, unentered ? /nothing was entered/ : /may have been partly entered/, name);
+      assert.match(error.message, unentered ? /nothing was entered/ : /some or all of it may have been entered/, name);
       assert.doesNotMatch(error.message, /screenshot|getAXState/i, name);
       assertValueFree(error);
     }
@@ -201,7 +201,7 @@ test('a concealed set_value stopped under one of cua\'s set_value names repeats 
     const {service} = harness({answer: () => { throw new EngineError(name, `refused ${value}`, {...UNRECORDED, inputRoute: '1', startedAt: 1000, endedAt: 1042}); }});
     const error = await rejection(service.handleRpc(setValue(REF('WORK_PASSWORD'))));
     assert.match(error.message, new RegExp(`failed \\(${name}\\)`), name);
-    assert.match(error.message, /may have been partly entered/, name);
+    assert.match(error.message, /some or all of it may have been entered/, name);
     assertValueFree(error);
   }
 });
@@ -213,7 +213,7 @@ test('#354: a concealed type_text that keyed and did not match repeats typeUncon
   const error = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
   assert.equal(error.code, 'secret_input_failed');
   assert.match(error.message, /failed \(typeUnconfirmed\)/);
-  assert.match(error.message, /may have been partly entered/);
+  assert.match(error.message, /some or all of it may have been entered/);
   assertValueFree(error);
 });
 
@@ -324,7 +324,7 @@ test('ruling 1247 (d): no answer after a secret\'s first key may have posted adv
     const {service} = harness({answer, ...options});
     const error = await rejection(service.handleRpc(options.platform === 'linux' ? linuxType(REF('WORK_PASSWORD')) : typeText(REF('WORK_PASSWORD'))));
     assert.equal(error.code, 'secret_input_failed', label);
-    assert.match(error.message, /may have been partly entered/, label);
+    assert.match(error.message, /some or all of it may have been entered/, label);
     assert.doesNotMatch(error.message, /nothing was entered/, label);
     assert.doesNotMatch(error.message, /screenshot/i, label);
     assert.doesNotMatch(error.message, /getAXState/i, label);
@@ -344,7 +344,7 @@ const failing = (name, meta, message = `${name} ${VALUES['WORK_PASSWORD']}`) => 
 };
 const mayHaveEntered = (error, label) => {
   assert.equal(error.code, 'secret_input_failed', label);
-  assert.match(error.message, /may have been partly entered/, label);
+  assert.match(error.message, /some or all of it may have been entered/, label);
   assert.doesNotMatch(error.message, /nothing was entered|wait 5 seconds|retry|getAXState|screenshot|re-query/i, label);
   assertValueFree(error);
 };
@@ -462,7 +462,7 @@ test('userIntervened after substitution says which of its two sentences the mode
         assert.match(error.message, /the user changed the app; re-query its state \(getAXState\) before sending more actions/, label);
         assert.doesNotMatch(error.message, /wait 5 seconds/, label);
       }
-      assert.match(error.message, entered ? /may have been partly entered/ : /nothing was entered/, label);
+      assert.match(error.message, entered ? /some or all of it may have been entered/ : /nothing was entered/, label);
       assert.doesNotMatch(error.message, /TextEdit\.app/, `${label}: a fixed sentence, nothing of the engine's text`);
       assert.ok(!error.message.includes('4 '), 'no count of what was entered');
       assertValueFree(error);
@@ -472,8 +472,40 @@ test('userIntervened after substitution says which of its two sentences the mode
   const {service} = harness({answer: () => { throw new EngineError('userIntervened', `odd ${value}`); }});
   const odd = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
   assert.match(odd.message, /\(userIntervened\)/);
-  assert.match(odd.message, /may have been partly entered/);
+  assert.match(odd.message, /some or all of it may have been entered/);
   assertValueFree(odd);
+});
+
+// #616 (ruling 1291): every sentence cua's engine's inputSourceChanged count could feed. A concealed request's engine
+// meta carries no count and no range, and its message (withheld) none either; the wrapper's own sentence never says fewer
+// were entered than may have been (a stop at the final source check posted the whole secret), never a count, and once
+// entry is possible no advice to observe the app (ruling 1247, d).
+test('#616: a concealed inputSourceChanged says some or all of the secret may have been entered, never a count, and nothing was entered only on the engine\'s record', async () => {
+  const value = VALUES['WORK_PASSWORD'];
+  const concealedRecord = extra => ({confirmed: false, concealed: true, snapshotMs: 1.5, ...extra});
+  const sentence = 'The input source changed while the text was typed, so some or all of it may have been entered. Because it is a secret and may have gone in where it can be seen, do not capture the screen or read the app\'s accessibility state to check, and do not type it again; ask the person to check where it went.';
+  const posted = {...UNRECORDED, inputRoute: "2'", startedAt: 1000, endedAt: 1042};
+  const entered = [
+    ['part-way, a text field', {...posted, typeReadback: concealedRecord()}],
+    ['after the last key (the final source check), a text field', {...posted, typeReadback: concealedRecord()}],
+    ['part-way, a password field', {...posted, typeReadback: concealedRecord({secure: true})}],
+    // An engine that carried a count anyway: the wrapper's sentence is its own, so none reaches it.
+    ['an engine whose meta carries a count', {...posted, entered: 12, enteredRange: {low: 0, high: 12}}, 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.'],
+  ];
+  for (const [label, meta, message = sentence] of entered) {
+    const {service} = harness({answer: () => { throw new EngineError('inputSourceChanged', `${message} ${value}`, meta); }});
+    const error = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+    assert.equal(error.code, 'secret_input_failed', label);
+    assert.match(error.message, /failed \(inputSourceChanged\) after the secret was read; some or all of it may have been entered\./, label);
+    assert.doesNotMatch(error.message, /partly|nothing was entered/, `${label}: never fewer than may have been`);
+    assert.doesNotMatch(error.message, /\d+ (of|and) \d+|characters/, `${label}: no count`);
+    assert.doesNotMatch(error.message, /screenshot|getAXState|re-query|wait 5 seconds|retry/i, `${label}: no observation advised`);
+    assertValueFree(error);
+  }
+  const {service} = harness({answer: () => { throw new EngineError('inputSourceChanged', `The input source changed before the text was typed; nothing was entered. ${value}`, {...NOTHING_POSTED, inputRoute: "2'", typeReadback: concealedRecord()}); }});
+  const before = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+  assert.match(before.message, /failed \(inputSourceChanged\) after the secret was read, and nothing was entered\./, 'the engine recorded that no key went out');
+  assertValueFree(before);
 });
 
 test('cua\'s engine-only error names are admitted value-free; concealedInputUnavailable gets its own sentence, saying nothing was entered', async () => {
@@ -483,7 +515,7 @@ test('cua\'s engine-only error names are admitted value-free; concealedInputUnav
     const error = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
     assert.equal(error.code, 'secret_input_failed', name);
     assert.match(error.message, new RegExp(`\\(${name}\\)`), `${name} is named`);
-    assert.match(error.message, /may have been partly entered/, `${name}: anything but the fail-closed refusal may have entered part of it`);
+    assert.match(error.message, /some or all of it may have been entered/, `${name}: anything but the fail-closed refusal may have entered part of it`);
     assertValueFree(error);
   }
   for (const request of [typeText(REF('WORK_PASSWORD')), paste(REF('WORK_PASSWORD'))]) {
@@ -502,7 +534,7 @@ test('cua\'s engine-only error names are admitted value-free; concealedInputUnav
       assert.match(error.message, /active input source cannot type it reliably/);
       assert.match(error.message, /switch to a Latin input source/);
     }
-    assert.doesNotMatch(error.message, /partly entered|withheld/, 'the engine refuses before anything is entered');
+    assert.doesNotMatch(error.message, /may have been( partly)? entered|withheld/, 'the engine refuses before anything is entered');
     assert.doesNotMatch(error.message, /Korean\.2SetKorean/, 'a fixed sentence: nothing of the engine\'s text');
     assert.equal(error.cause, undefined);
     assert.ok(error.message.length <= 400, `${error.message.length} chars`);
@@ -749,11 +781,11 @@ const linuxFailure = (meta, message = `window 9 is gone ${VALUES['WORK_PASSWORD'
   throw error;
 };
 
-test('#604 Linux: cua\'s Linux engine\'s record that nothing was posted answers "nothing was entered"; without it, "may have been partly entered"', async () => {
+test('#604 Linux: cua\'s Linux engine\'s record that nothing was posted answers "nothing was entered"; without it, "some or all of it may have been entered" (#616)', async () => {
   const recorded = await rejection(harness({platform: 'linux', answer: linuxFailure({beforeInput: true})}).service.handleRpc(linuxType(REF('WORK_PASSWORD'))));
   assert.equal(recorded.code, 'secret_input_failed');
   assert.match(recorded.message, /^cua: type_text with secret "WORK_PASSWORD" failed \(failed\) after the secret was read, and nothing was entered\./);
-  assert.doesNotMatch(recorded.message, /may have been partly entered/);
+  assert.doesNotMatch(recorded.message, /may have been( partly)? entered/);
   assertValueFree(recorded);
   for (const [label, answer, options] of [
     ['no meta (an engine before 0.4.8)', linuxFailure(undefined), {}],

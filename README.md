@@ -571,7 +571,7 @@ value, so it is an interrupted write) or cannot be read (`secret_unreadable`), s
 (`CUA_SHIM_SECRETS=off`: `secrets_disabled`), or the command is not in its pinned shape (`unsupported_secret_shape`).
 Exactly one trailing newline is dropped from a file's contents, so a file written with `echo` works. If the native command fails after substitution, the error is a fixed diagnostic
 (`secret_input_failed`, with the runtime's error name when it is one of its fixed codes); the runtime's own message is
-withheld because it can contain the value, and the input may have been partly entered. On macOS cua's engine never
+withheld because it can contain the value, and some or all of the input may have been entered. On macOS cua's engine never
 pastes a secret: a substituted `paste` is refused, and a substituted `typeText` is keyed only under a Latin keyboard
 layout it reads reliably (Install, cua's own macOS engine, Typing), else refused, both before anything is entered
 (`concealed_input_unavailable`, naming `setValue`, which needs no keystrokes or clipboard). It reads a keyed `typeText`

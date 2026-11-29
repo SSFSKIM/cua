@@ -369,6 +369,37 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1292 (3): the re-measure's plan (filtered, n = 30, with speed_extra). The dispatch waits for the
+  engine fix.
+  - SPEED_EXTRA (scripts/native-matrix/plan.mjs) gains these timed cases: textedit `pressKey.selectAll` and chrome
+    `pressKey.tab`, beside textedit `typeText.replace`. It also gains `ops`, the scene's own speed ops, for textedit
+    `getAXState` and `getScreenshot` (`textedit/<op>`). Those are not method timings, so the cell could not time them
+    before.
+  - The speed-extra cell now times those ops first, as the full run's speed cells come before its cases, with the
+    full run's observation cells (speedCells, the screenshot series bracketed by its guards). Each op takes samples 1
+    to --samples. The cases follow.
+  - SPEED_EXTRA_IDS holds them all, so the judge judges each on its re-measurement alone, under 1280's rule: exactly
+    samples 1 to 10 a lane in each of the three runs, n = 30. The workflow's speed_extra description names the
+    eight ops.
+  - The filter, as given, did not resolve. `speed textedit/method.panel.pressKey.escape` is a frontmost case's own
+    timing, and the filter took no speed row ("no judged cell of the matrix outside speed and finding"). A filter may
+    now name a frontmost case's timing, by `speed <id>` or by its id alone, which is unique (run.mjs filteredPlan,
+    `timings`). The case runs in its unit as ever, and only that timing is recorded. Combine puts it in the full run's
+    place. The scenes' speed ops and the finding reads stay measures and are never filtered.
+  - The seven cells resolve to the Open panel's frontmost unit, the openPanel@finder pairing and the three fields'
+    Unicode units. Their manifest is exactly those seven cells.
+  - The re-measure is a proof run (base_run_id empty), because the engine fix it waits for moves cua's engine
+    version. A rerun combines only over the same engines (ruling 1230), so a base of 46204340204 would be refused at
+    jobs-check. Its seven cells are judged pairwise on its own runs (ruling 1248).
+  - Ruling 1248 had a proof run list the speed-extra records without counting them. Now its speed-extra ops are
+    judged on their re-measurement alone, as over a base, with none beneath them (`noBase`, said in the report), and
+    its controls are reported. On 46052931439's jobs, re-judged as a proof, this adds one owner line:
+    textedit/method.typeText.replace's miss at n = 30.
+  - The dispatch inputs (m5-sittings.yml, workflow_dispatch on feat/117-m5 at the commit to test, once the engine fix
+    is on it):
+    - sitting `c`, form `split`, split_runs `1,2,3`, speed_extra `true`, base_run_id empty, jobs_run_id empty, image
+      `default`, flipped `false`, decision_commit empty;
+    - filter `openPanel/frontmost/pressKey.escape,openPanel/background/getAXState.panel@finder,openPanel/background/click.cancel@finder,textedit/method.panel.pressKey.escape,textedit/midSwitch/typeText.long,chrome/midSwitch/typeText.long,electron/midSwitch/typeText.long`.
 - 2026-11-29, ruling 1292 (2): probe readings, recorded and never judged (scripts/native-matrix/probe-readings.mjs).
   Each lane reads TextEdit at row 0 (after the warm-up and its put-back, before the first judged row) and, in the
   speed-extra cell, just before its first TextEdit row. The readings go on the lane's record (`meta.probeReadings`), a

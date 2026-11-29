@@ -10,19 +10,22 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {cellResult, writeCellResult} from '../../scripts/native-matrix/cell-result.mjs';
+import {cellResult, validateCellResult, writeCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {manifestOf} from '../../scripts/native-matrix/manifest.mjs';
 import {MATRIX_CELLS} from '../../scripts/native-matrix/registry.mjs';
 import {planOf, SPEED_CONTROL_IDS, SPEED_EXTRA_IDS} from '../../scripts/native-matrix/run.mjs';
 import {judge, readResults, renderSummary} from '../../scripts/native-matrix/summary.mjs';
 import {runWith} from './run-doubles.mjs';
 
-// Ruling 1278 (c): Chrome's typeText.replace, which the full split on 0.3.3 missed on p95 alone, with them.
-const IDS = ['chrome/method.typeText.replace', 'electron/method.paste.replace', 'textedit/method.paste.replace', 'textedit/method.typeText.replace'];
+// Ruling 1278 (c): Chrome's typeText.replace, which the full split on 0.3.3 missed on p95 alone, with them. Ruling 1292:
+// TextEdit's getAXState and getScreenshot (the scene's speed ops, not method timings) and its pressKey.selectAll, and
+// Chrome's pressKey.tab, the rows 46204340204 ran slower, re-measured at n = 30 beside them.
+const IDS = ['chrome/method.pressKey.tab', 'chrome/method.typeText.replace', 'electron/method.paste.replace', 'textedit/getAXState', 'textedit/getScreenshot',
+  'textedit/method.paste.replace', 'textedit/method.pressKey.selectAll', 'textedit/method.typeText.replace'];
 // Ruling 1232's controls: the base's most narrowly passing method timings on a scene the cell can bring up.
 const CONTROLS = ['chrome/method.paste.replace', 'electron/method.pressKey.tab', 'textedit/method.getAXState.tree'];
 
-test('the speed-extra cell times the four missed ops and their controls, --samples each, and is never the full plan', () => {
+test('the speed-extra cell times its ops (method timings and TextEdit\'s speed ops) and their controls, --samples each, and is never the full plan', () => {
   assert.deepEqual([...SPEED_EXTRA_IDS].sort(), IDS);
   assert.deepEqual([...SPEED_CONTROL_IDS].sort(), CONTROLS);
   assert.ok(MATRIX_CELLS['speed-extra']);
@@ -37,6 +40,12 @@ test('a speed-extra run records each op\'s samples on its own prepare, TextEdit\
   const calls = [];
   const {result} = await runWith({plan: planOf('speed-extra'), cellName: 'speed-extra', calls});
   assert.deepEqual(result.rows.map(r => `${r.section} ${r.id}#${r.sample}`).sort(), [...IDS, ...CONTROLS].flatMap(id => [1, 2].map(s => `speed ${id}#${s}`)).sort());
+  assert.deepEqual(validateCellResult(result), []);
+  // TextEdit's speed ops as the full run times them: its own observation cells, each sample measured, before its cases.
+  const ops = result.rows.filter(r => ['textedit/getAXState', 'textedit/getScreenshot'].includes(r.id));
+  assert.ok(ops.every(r => r.ok === true && Number.isFinite(r.inCellMs) && r.scene === 'textedit'), JSON.stringify(ops[0]));
+  const index = id => result.rows.findIndex(r => r.id === id);
+  assert.ok(index('textedit/getAXState') < index('textedit/getScreenshot') && index('textedit/getScreenshot') < index('textedit/method.getAXState.tree'), 'the ops series, then the cases');
   assert.equal(result.meta.planId, 'speed-extra');
   // TextEdit's two cases, then its document's whole write, once per sample.
   const writes = calls.filter(c => c.code.includes('cua matrix set')).length;
@@ -64,7 +73,7 @@ function judgedWith(extras, fullOf = full, {acceptedMisses = []} = {}) {
 // Each of the three runs' extra samples on both lanes: the vendor's at `vendorMs`, cua's at `cuaMs`.
 const everyRun = (vendorMs, cuaMs, ids = IDS) => [1, 2, 3].flatMap(run => [extra('vendor', run, vendorMs, 10, ids), extra('cua', run, cuaMs, 10, ids)]);
 
-test('ruling 1232: the four missed ops are judged on the re-measurement alone, n = 30 a side, the base shown beside it, a pass read as one on re-measurement', () => {
+test('ruling 1232: the re-measured ops are judged on the re-measurement alone, n = 30 a side, the base shown beside it, a pass read as one on re-measurement', () => {
   const before = judgedWith([]);
   const after = judgedWith(everyRun(100, 40));
   for (const id of IDS) {
@@ -80,14 +89,28 @@ test('ruling 1232: the four missed ops are judged on the re-measurement alone, n
   assert.match(text, /^\| method\.paste\.replace \| 100\.0 \| 100\.0 \| 40\.0 \| 40\.0 \| -60% \| passes on re-measurement \|$/m);
   assert.doesNotMatch(text, /pooled with/);
   // The asymmetry, said plainly, and each re-measured op's base beside it.
-  assert.match(text, /^4 ops were re-measured, at n = 30 a side \(the speed-extra cell, 10 samples a lane in each of runs 1, 2, 3\), and are judged on the re-measurement alone \(in the base, 4 of them missed the beat\); the other \d+ ops \(\d+ of them beating the vendor\) rest on the full runs' samples, n = 6 or 3 a side\. The base's samples are shown beside each re-measured op for reference, never pooled; a pass on re-measurement counts as a pass, and any other re-measured op stays the owner's unless it is an accepted miss \(rulings 1232, 1240\)\.$/m);
+  assert.match(text, /^8 ops were re-measured, at n = 30 a side \(the speed-extra cell, 10 samples a lane in each of runs 1, 2, 3\), and are judged on the re-measurement alone \(in the base, 8 of them missed the beat\); the other \d+ ops \(\d+ of them beating the vendor\) rest on the full runs' samples, n = 6 or 3 a side\. The base's samples are shown beside each re-measured op for reference, never pooled; a pass on re-measurement counts as a pass, and any other re-measured op stays the owner's unless it is an accepted miss \(rulings 1232, 1240\)\.$/m);
   assert.match(text, /^- method\.typeText\.replace: re-measured, n = 30 a side \(runs 1, 2, 3\); the base for reference \(n = 3 a side\): vendor median 40\.0, p95 40\.0; cua median 40\.0, p95 40\.0; change 0%; it missed the beat there$/m);
-  assert.match(text, /^- \*\*Speed\*\*: \d+ of \d+ measured ops beat the vendor by at least 10% with p95 not worse, 4 of them on re-measurement \(ruling 1240\); \d+ missed \(the owner's fork\), /m);
+  assert.match(text, /^- \*\*Speed\*\*: \d+ of \d+ measured ops beat the vendor by at least 10% with p95 not worse, 8 of them on re-measurement \(ruling 1240\); \d+ missed \(the owner's fork\), /m);
+});
+
+// Ruling 1292: TextEdit's getAXState and getScreenshot are the scene's speed ops (`textedit/<op>`, the full run's
+// SPEED_OPS samples), not method timings: judged on their re-measurement under ruling 1280's rule as the method timings
+// are, exactly samples 1 to 10 a lane in each of the three runs, n = 30 a side.
+test('TextEdit\'s speed ops are judged on their re-measurement at n = 30, the full runs\' samples beside them; short of the plan, not qualified', () => {
+  const after = judgedWith(everyRun(100, 40));
+  for (const id of ['textedit/getAXState', 'textedit/getScreenshot']) {
+    const s = after.speed.find(x => x.id === id);
+    assert.deepEqual([s.op, s.beat, s.vendor.n, s.cua.n, s.base.vendor.n, s.remeasured.need], [id.slice('textedit/'.length), true, 30, 30, 6, {runs: 3, samples: 10}], id);
+  }
+  const short = judgedWith([1, 2, 3].flatMap(run => [extra('vendor', run, 100), extra('cua', run, 40, run === 3 ? 9 : 10)]));
+  assert.deepEqual(short.speed.find(x => x.id === 'textedit/getScreenshot').remeasured.short, [{run: 3, vendor: 10, cua: 9, off: ['cua']}]);
+  assert.equal(short.speed.find(x => x.id === 'textedit/getScreenshot').beat, null);
 });
 
 // The split judge's compare reads its one combined dir (../hosted-sittings/plan.mjs: `compare <out>/combined`): the
 // speed-extra records under it among the rest, as summary reads them.
-test('compare over one combined dir reads the speed-extra records beneath it: the four ops judged on their re-measurement', async () => {
+test('compare over one combined dir reads the speed-extra records beneath it: the re-measured ops judged on their re-measurement', async () => {
   const {main} = await import('../../scripts/native-matrix.mjs');
   const dir = fs.mkdtempSync(join(tmpdir(), 'speed-extra-compare-'));
   try {
@@ -171,7 +194,7 @@ test('ruling 1240: an accepted miss is judged and shown with its numbers, read a
   assert.deepEqual(j.acceptedMisses, [{section: 'speed', id: ACCEPTED.id, ticket: '#593', ruling: '1240', vendor: s.vendor, cua: s.cua, deltaPct: s.deltaPct, remeasured: s.remeasured}]);
   const text = renderSummary(j);
   assert.match(text, /^\| method\.typeText\.replace \| 40\.0 \| 40\.0 \| 40\.0 \| 40\.0 \| 0% \| accepted miss \(#593, ruling 1240\) \|$/m);
-  assert.match(text, /^- \*\*Speed\*\*: \d+ of \d+ measured ops beat the vendor by at least 10% with p95 not worse, 3 of them on re-measurement \(ruling 1240\); 1 accepted miss \(not blocking\); \d+ missed \(the owner's fork\), /m);
+  assert.match(text, /^- \*\*Speed\*\*: \d+ of \d+ measured ops beat the vendor by at least 10% with p95 not worse, 7 of them on re-measurement \(ruling 1240\); 1 accepted miss \(not blocking\); \d+ missed \(the owner's fork\), /m);
   assert.match(text, /^## Accepted misses \(not blocking\)$/m);
   assert.match(text, /^- speed: textedit\/method\.typeText\.replace: accepted miss \(#593, ruling 1240\): cua 40 ms against 40 ms median, p95 40 against 40, n = 30 a side on re-measurement$/m);
   // Not re-measured: the plain miss accepted the same way.
@@ -274,9 +297,9 @@ test('the re-measurement sentence counts the re-measured ops that missed and tha
     return {...r, rows: r.rows.map(row => (row.id.endsWith('paste.replace') && engine === 'vendor' ? {...row, inCellMs: 100} : row))};
   };
   const j = judgedWith(everyRun(100, 40), fastPaste);
-  assert.deepEqual(IDS.map(id => j.speed.find(s => s.id === id).base.beat), [false, true, true, false]);
+  assert.deepEqual(IDS.map(id => j.speed.find(s => s.id === id).base.beat), [false, false, true, false, false, true, false, false]);
   const text = renderSummary(j);
-  assert.match(text, /^4 ops were re-measured, at n = 30 a side \(the speed-extra cell, 10 samples a lane in each of runs 1, 2, 3\), and are judged on the re-measurement alone \(in the base, 2 of them missed the beat and 2 of them beat it\); the other \d+ ops /m);
+  assert.match(text, /^8 ops were re-measured, at n = 30 a side \(the speed-extra cell, 10 samples a lane in each of runs 1, 2, 3\), and are judged on the re-measurement alone \(in the base, 6 of them missed the beat and 2 of them beat it\); the other \d+ ops /m);
   assert.doesNotMatch(text, /that missed in the base/);
 });
 
@@ -318,4 +341,35 @@ test('a re-measured run qualifies only with exactly samples 1..SPEED_EXTRA_SAMPL
     /\(run 2 holds 10 vendor and 11 cua usable samples, where each re-measured run needs exactly samples 1 to 10 on each lane, each usable once \(off: cua\); /);
   // Exactly the plan on every lane: qualified.
   assert.equal(judgedOf(everyRun(100, 40)).beat, true);
+});
+
+// Ruling 1292's re-measure as dispatched: a proof run (filtered, no base: the engine fix it waits for moves cua's
+// engine version, and a rerun combines only over the same engines, ruling 1230), speed_extra on. Its seven cells are
+// judged pairwise on its own filtered runs, and every speed-extra op at n = 30 on its re-measurement alone.
+const REMEASURE = ['openPanel/frontmost/pressKey.escape', 'openPanel/background/getAXState.panel@finder', 'openPanel/background/click.cancel@finder',
+  'textedit/method.panel.pressKey.escape', 'textedit/midSwitch/typeText.long', 'chrome/midSwitch/typeText.long', 'electron/midSwitch/typeText.long'];
+test('ruling 1292\'s re-measure: a proof run\'s seven cells judged pairwise on its runs, every speed-extra op judged at n = 30 with no base', async () => {
+  const {filteredPlan} = await import('../../scripts/native-matrix/run.mjs');
+  const plan = filteredPlan(REMEASURE);
+  const filtered = (engine, run) => cellResult({cell: 'matrix', device: 'mini', started: '2026-11-29T00:00:00Z', lanes: [{host: engine, engine, build: `b-${engine}`, version: 'v'}], complete: true,
+    rows: manifestOf({run, samples: 10}, plan).map(({section, id, sample, expect}) => ({section, id, engine, sample, ok: true, ...(section === 'speed' ? {inCellMs: engine === 'vendor' ? 100 : 40} : {}), ...(expect ? {expect} : {})})),
+    meta: {run, samples: 10, sitting: 's1', commit: 'c', os: OS, planId: 'filtered', filter: [...plan.only], nativeEngine: {approved: {build: 'a'.repeat(64)}}}});
+  const dir = fs.mkdtempSync(join(tmpdir(), 'speed-extra-proof-'));
+  try {
+    for (let n = 1; n <= 3; n++) for (const engine of ['vendor', 'cua']) writeCellResult(join(dir, engine, `run-${n}`), filtered(engine, n));
+    everyRun(100, 40, [...IDS, ...CONTROLS]).forEach(r => writeCellResult(join(dir, 'speed-extra', r.lanes[0].engine, `run-${r.meta.run}`), r));
+    const {results, problems} = readResults([dir]);
+    const j = judge(results, problems, {departures: [], acceptedMisses: [], proof: REMEASURE});
+    assert.deepEqual(j.cells.map(c => `${c.section} ${c.id}`).sort(), [...plan.only].sort());
+    assert.deepEqual(j.cells.map(c => [c.id, c.account.pairs, c.qualifies]).filter(([, pairs, q]) => pairs !== 3 || !q), [], 'each cell on three run pairs');
+    const timing = j.speed.find(s => s.id === 'textedit/method.panel.pressKey.escape');
+    assert.deepEqual([timing.noBase, timing.vendor.n, timing.cua.n, timing.beat], [undefined, 3, 3, true], 'the timing cell judged on the proof runs\' pairs');
+    for (const id of IDS) {
+      const s = j.speed.find(x => x.id === id);
+      assert.deepEqual([s.noBase, s.vendor.n, s.cua.n, s.beat, s.remeasured.short], [true, 30, 30, true, []], id);
+    }
+    assert.deepEqual(j.speedControls.map(c => c.id), [...CONTROLS].sort());
+    assert.ok(!j.owner.some(o => /^speed: /.test(o)), j.owner.join('\n'));
+    assert.match(renderSummary(j), /^- getScreenshot: re-measured, n = 30 a side \(runs 1, 2, 3\); no base beneath it \(a proof run, ruling 1292\)$/m);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

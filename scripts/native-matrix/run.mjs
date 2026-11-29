@@ -72,7 +72,7 @@ import {BIND_MS, LaneTimeout, connectLane, helpersOf} from './lane.mjs';
 import {caseCells, findingCell, launchCell, launchCheckCell, selectCell} from './matrix-cells.mjs';
 import {accountActivations, judgeInterference, userWindowOf} from './oracle.mjs';
 import {manifestOf} from './manifest.mjs';
-import {caseId, casesOf, FOCUS_REASONS, isPanelTarget, MATRIX_SCENE_ARGS, methodTimingId, OWNER_OPTIONS, SCENE_OF, SPEED_EXTRA, speedExtraCases, WINDOWLESS_BUNDLE_ID} from './plan.mjs';
+import {caseId, casesOf, FOCUS_REASONS, isPanelTarget, MATRIX_SCENE_ARGS, methodTimingId, OWNER_OPTIONS, SCENE_OF, SPEED_EXTRA, speedExtraCases, speedExtraOpIds, speedExtraOps, WINDOWLESS_BUNDLE_ID} from './plan.mjs';
 import {closePanel, closeUntitledDocument, openPanelOf, PanelCloseStopped, panelWindowsIn, PanelStuck, tagOpening, untitledDocument} from './panels.mjs';
 import {finishProbeWitness, PROBE_ROWS, probeCells, ResetBlocked} from './probe-run.mjs';
 import {finishWitness, postControls, rowPosts, startWitness} from './witness.mjs';
@@ -108,7 +108,7 @@ export const FULL_PLAN = Object.freeze({
 const EMPTY_PLAN = {frontmost: [], speed: false, finding: false, background: [], concurrent: [], sheet: false, intervention: [], unicode: null, launch: []};
 // The speed-extra cell's rows (ruling 1228, F; ./plan.mjs SPEED_EXTRA): the timings the judge judges those ops on alone
 // (ruling 1232), and the controls' it reports beside their base.
-export const SPEED_EXTRA_IDS = Object.freeze(Object.keys(SPEED_EXTRA).flatMap(t => speedExtraCases(t, 'timed').map(c => methodTimingId(t, c))));
+export const SPEED_EXTRA_IDS = Object.freeze(Object.keys(SPEED_EXTRA).flatMap(t => [...speedExtraCases(t, 'timed').map(c => methodTimingId(t, c)), ...speedExtraOpIds(t)]));
 export const SPEED_CONTROL_IDS = Object.freeze(Object.keys(SPEED_EXTRA).flatMap(t => speedExtraCases(t, 'control').map(c => methodTimingId(t, c))));
 const NARROWABLE = [...FULL_PLAN.frontmost, 'windowless'];
 // A plan narrowed to one target (and for the background, one user): the registry's `cell <name> --scene --user`. Its id
@@ -137,7 +137,8 @@ function narrowed(kind, {scene, user}) {
     // record nothing else.
     case 'speed-extra': {
       const targets = FULL_PLAN.frontmost.filter(t => SPEED_EXTRA[t] && front(t));
-      return {...EMPTY_PLAN, frontmost: targets, speed: true, speedExtra: true, only: new Set(targets.flatMap(t => speedExtraCases(t, 'timed', 'control').map(c => `speed ${methodTimingId(t, c)}`)))};
+      return {...EMPTY_PLAN, frontmost: targets, speed: true, speedExtra: true,
+        only: new Set(targets.flatMap(t => [...speedExtraOpIds(t), ...speedExtraCases(t, 'timed', 'control').map(c => methodTimingId(t, c))].map(id => `speed ${id}`)))};
     }
     case 'background': return {...EMPTY_PLAN, background: FULL_PLAN.background.filter(back)};
     case 'launch': return {...EMPTY_PLAN, launch: FULL_PLAN.launch.filter(l => !scene || l.scene === scene)};
@@ -161,24 +162,27 @@ function narrowed(kind, {scene, user}) {
 // depends on a case that no longer runs before it; the unit's other cases run unrecorded (./steps.mjs push). The unit is
 // not the full run's whole: its speed and finding cells (the scene's getAXState, getScreenshot and listApps samples, the
 // finding-elements reads that run before its cases there) are skipped, so a filtered case follows its scene's
-// activation without them. Its id is
+// activation without them. A frontmost case's own timing (`speed <scene>/method.<case>`) is a cell it may name too
+// (ruling 1292): its case runs in its unit as ever and only that timing is recorded (`timings`); the scenes' speed ops
+// and the finding reads stay measures, never filtered. Its id is
 // 'filtered': it never counts on its own, only combined with the full run's records of its run number (./combine.mjs).
 const FILTER_SECTIONS = Object.freeze(['method', 'launch', 'concurrent', 'intervention', 'unicode']);
 export function filteredPlan(ids) {
   if (!ids?.length) throw new Error('--only names no cell');
   const keyOf = r => `${r.section} ${r.id}`;
-  const cells = manifestOf({run: 1, samples: 1}, {...FULL_PLAN, speed: false, finding: false});
+  const cells = manifestOf({run: 1, samples: 1}, {...FULL_PLAN, speed: false, finding: false, timings: true});
   const only = new Set();
   for (const want of ids) {
     const hits = FILTER_SECTIONS.includes(want) ? cells.filter(r => r.section === want) : cells.filter(r => r.id === want || keyOf(r) === want);
-    if (!hits.length || (!FILTER_SECTIONS.includes(want) && hits.length > 1)) throw new Error(`--only names ${want}, ${hits.length ? 'in more than one section: name it as <section> <id>' : 'no judged cell of the matrix outside speed and finding'}`);
+    if (!hits.length || (!FILTER_SECTIONS.includes(want) && hits.length > 1)) throw new Error(`--only names ${want}, ${hits.length ? 'in more than one section: name it as <section> <id>' : 'no judged cell of the matrix outside the scenes\' speed ops and finding'}`);
     for (const r of hits) only.add(keyOf(r));
   }
-  const holds = unit => manifestOf({run: 1, samples: 1}, {...EMPTY_PLAN, ...unit}).some(r => only.has(keyOf(r)));
+  const holds = unit => manifestOf({run: 1, samples: 1}, {...EMPTY_PLAN, timings: true, ...unit}).some(r => only.has(keyOf(r)));
   const fields = UNICODE_PLAN.fields.filter(f => holds({unicode: {...UNICODE_PLAN, fields: [f]}}));
   return {...EMPTY_PLAN, frontmost: FULL_PLAN.frontmost.filter(t => holds({frontmost: [t]})), background: FULL_PLAN.background.filter(p => holds({background: [p]})),
     launch: FULL_PLAN.launch.filter(l => holds({launch: [l]})), concurrent: FULL_PLAN.concurrent.filter(d => holds({concurrent: [d]})), sheet: holds({sheet: true}),
-    intervention: FULL_PLAN.intervention.filter(k => holds({intervention: [k]})), unicode: fields.length ? {...UNICODE_PLAN, fields} : null, only, id: 'filtered'};
+    intervention: FULL_PLAN.intervention.filter(k => holds({intervention: [k]})), unicode: fields.length ? {...UNICODE_PLAN, fields} : null,
+    timings: [...only].some(cell => cell.startsWith('speed ')), only, id: 'filtered'};
 }
 // The scenes a plan brings up.
 export const scenesOf = plan => SCENE_ORDER.filter(id => plan.frontmost.some(t => SCENE_OF[t] === id)
@@ -674,7 +678,7 @@ function skippedTarget(ctx, target, plan, frontKey, held = {}) {
   if (plan.speedExtra) return speedExtraRows(ctx, target, {frontKey, ...held});
   const scene = SCENE_OF[target], measured = {...frontKey, apps: [SCENES[scene].bundleId]};
   if (!plan.onlyMeasures) caseRows(ctx, target, 'frontmost', {frontKey, ...held});
-  if (plan.speed && !plan.onlyMeasures) for (const c of casesOf(target, 'frontmost')) push(ctx, {section: 'speed', id: methodTimingId(target, c), engine: ctx.engine, sample: ctx.n, ok: false, frontKey, ...held});
+  if ((plan.speed || plan.timings) && !plan.onlyMeasures) for (const c of casesOf(target, 'frontmost')) push(ctx, {section: 'speed', id: methodTimingId(target, c), engine: ctx.engine, sample: ctx.n, ok: false, frontKey, ...held});
   if (isPanelTarget(target)) return;
   if (plan.speed) for (const op of SPEED_OPS) for (let i = 1; i <= ctx.samples; i++)
     push(ctx, {section: 'speed', id: `${scene}/${op}`, engine: ctx.engine, sample: (ctx.n - 1) * ctx.samples + i, ok: false, scene, frontKey: measured});
@@ -700,7 +704,7 @@ async function sceneTarget(ctx, target, plan) {
   if (plan.speedExtra) return speedExtraSamples(ctx, target, plan);
   if (plan.speed) await speedCells(ctx, scene);
   if (plan.finding) await findingRows(ctx, scene);
-  if (!plan.onlyMeasures) for (const c of casesOf(target, 'frontmost')) await caseRow(ctx, target, 'frontmost', c, {speed: plan.speed});
+  if (!plan.onlyMeasures) for (const c of casesOf(target, 'frontmost')) await caseRow(ctx, target, 'frontmost', c, {speed: plan.speed || plan.timings === true});
 }
 
 // A panel target (./panels.mjs): each case on an opening of its own, placed in the strip and closed by the harness, so a
@@ -730,7 +734,7 @@ async function panelCases(ctx, target, plan) {
       if (opened?.skipped) caseRows(ctx, target, 'frontmost', {frontKey: opened.skipped, ...opened.held}, null, [c]);
       else if (opened?.problem) caseRows(ctx, target, 'frontmost', {invalid: opened.problem}, null, [c]);
       else if (opened?.venue) caseRows(ctx, target, 'frontmost', venueInputMarks(opened.venue), null, [c]);
-      else await panelCase(ctx, target, 'frontmost', c, {speed: plan.speed});
+      else await panelCase(ctx, target, 'frontmost', c, {speed: plan.speed || plan.timings === true});
       if (ctx.panelOpen) await closePanel(ctx, target, {from});
     } finally { tagOpening(ctx, from, opening); }
   }
@@ -814,7 +818,7 @@ async function panelCaseRow(ctx, target, regime, c, options) {
   try { return await caseRow(ctx, target, regime, c, options); } finally { ctx.elementGuard = null; }
 }
 function fillTimings(ctx, target, plan, cases = casesOf(target, 'frontmost')) {
-  if (!plan.speed || plan.onlyMeasures) return;
+  if (!(plan.speed || plan.timings) || plan.onlyMeasures) return;
   const timed = new Set(ctx.rows.filter(r => r.section === 'speed' && r.sample === ctx.n).map(r => r.id));
   for (const c of cases) {
     const id = methodTimingId(target, c);
@@ -825,14 +829,21 @@ function fillTimings(ctx, target, plan, cases = casesOf(target, 'frontmost')) {
   }
 }
 
-// The speed-extra cell's samples of a target (ruling 1228, F): each sample its timed and control cases on their own
-// prepares, as the full run's sequence runs them, then its restoring cases (recorded nothing: the plan's `only`), so every sample finds its
-// field as the first did. A sample's number is its row's (ctx.n stands for it while the cases run: their rows' only use).
+// The speed-extra cell's samples of a target (ruling 1228, F): its scene's speed ops first (ruling 1292), --samples each
+// as the full run's speed cells take them before the cases, sample ids 1 to --samples; then each sample its timed and
+// control cases on their own prepares, as the full run's sequence runs them, then its restoring cases (recorded
+// nothing: the plan's `only`), so every sample finds its field as the first did. A sample's number is its row's (ctx.n
+// stands for it while the cases run: their rows' only use).
 async function speedExtraSamples(ctx, target, plan) {
   const run = ctx.n;
   // Ruling 1292: TextEdit's state just before the cell's first TextEdit row, as at row 0.
   if (target === 'textedit') takeProbeReading(ctx, PROBE_POINTS.speedExtra);
   try {
+    const ops = speedExtraOps(target);
+    if (ops.length) {
+      ctx.n = 1;
+      await speedCells(ctx, SCENE_OF[target], SPEED_CELLS.filter(([op]) => ops.includes(op)));
+    }
     for (let k = 1; k <= ctx.samples; k++) {
       ctx.n = k;
       for (const c of speedExtraCases(target, 'timed', 'control')) {
@@ -845,7 +856,9 @@ async function speedExtraSamples(ctx, target, plan) {
 }
 // Every sample of a speed-extra target that could not run, with the cause.
 function speedExtraRows(ctx, target, marks) {
-  for (let k = 1; k <= ctx.samples; k++) for (const c of speedExtraCases(target, 'timed', 'control')) push(ctx, {section: 'speed', id: methodTimingId(target, c), engine: ctx.engine, sample: k, ok: false, ...marks});
+  for (let k = 1; k <= ctx.samples; k++) for (const id of [...speedExtraOpIds(target), ...speedExtraCases(target, 'timed', 'control').map(c => methodTimingId(target, c))]) {
+    push(ctx, {section: 'speed', id, engine: ctx.engine, sample: k, ok: false, ...marks});
+  }
 }
 
 // A pairing whose driven target is a panel is one opening: its rows carry the opening's id (./panels.mjs tagOpening).
@@ -895,9 +908,10 @@ async function pairingRows(ctx, {driven, user}, from) {
 const SPEED_CELLS = Object.freeze([['getAXState', AX_FULL], ['getScreenshot', SCREENSHOT], ['listApps', LIST_APPS]]);
 export const SPEED_OPS = Object.freeze(SPEED_CELLS.map(([op]) => op));
 
-// The speed cells of one scene: the baseline's own observation cells on the scene's app, --samples each, the
-// screenshot series bracketed by the scene-in-front guard as the baseline brackets it.
-async function speedCells(ctx, scene) {
+// The speed cells of one scene: the baseline's own observation cells on the scene's app (`cells`: all of them, or the
+// speed-extra cell's), --samples each, the screenshot series bracketed by the scene-in-front guard as the baseline
+// brackets it.
+async function speedCells(ctx, scene, cells = SPEED_CELLS) {
   const selected = await js(ctx, 'measure', `select:${scene}`, selectCell(scene));
   const reason = !selected.ok ? `the selection failed: ${selected.error}` : !selected.value?.inFront ? 'the scene window was not the app\'s front window' : null;
   // Each sample's front/key readings at its own call's boundaries: the reading after one call is the next call's before,
@@ -905,7 +919,7 @@ async function speedCells(ctx, scene) {
   // The sample's measure window runs from its before-read to its after-read (measured), so an activation those reads
   // saw (an alert's, say) is the measurement's, as it would be during the call.
   let boundary = null;
-  for (const [op, code] of SPEED_CELLS) {
+  for (const [op, code] of cells) {
     const series = [];
     for (let i = 1; i <= ctx.samples; i++) {
       const row = {section: 'speed', id: `${scene}/${op}`, engine: ctx.engine, sample: (ctx.n - 1) * ctx.samples + i, ok: false, scene};

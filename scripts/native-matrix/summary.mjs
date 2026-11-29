@@ -435,6 +435,15 @@ export function judge(results, problems = [], {departures: entries = readDepartu
     const extra = SPEED_EXTRA_IDS.includes(id) ? extras.get(id) : undefined;
     speed.push({id, section: 'speed', scene, op, ...(extra ? judgeRemeasured(base, extra, {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES}) : base)});
   }
+  // Ruling 1292: a proof run (a filtered split with no base, ruling 1248) holds no full runs' speed samples, so its
+  // speed-extra ops are judged on their re-measurement alone as over a base, under the same qualification (ruling
+  // 1280: exactly samples 1 to SPEED_EXTRA_SAMPLES a lane in each of RUNS_PER_SIDE runs), with no base beneath them
+  // (`noBase`); its controls are reported as ever.
+  if (proof) for (const id of SPEED_EXTRA_IDS.filter(x => extras.has(x) && !speed.some(s => s.id === x))) {
+    const none = judgeSpeed([], [], {required: RUNS_PER_SIDE, pairable, planned: () => 0});
+    speed.push({id, section: 'speed', scene: id.slice(0, id.indexOf('/')), op: id.slice(id.indexOf('/') + 1),
+      ...judgeRemeasured(none, extras.get(id), {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES}), noBase: true});
+  }
   speed.sort((a, b) => a.id.localeCompare(b.id));
   // Ruling 1240: a miss the owner accepted (departures.json's acceptedMisses) stays judged with its numbers and reads
   // accepted; an entry whose op did not miss applies to nothing. Ruling 1278: one whose re-measurement is worse than
@@ -572,7 +581,7 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // Why a re-measurement did not qualify, by its counts: too few runs, or a run whose lane does not hold its plan exactly.
   const shortOf = r => [...(r.runs.length < r.need.runs ? [`${r.runs.length} of the ${r.need.runs} runs it needs re-measured`] : []),
     ...r.short.map(c => `run ${c.run} holds ${c.vendor} vendor and ${c.cua} cua usable samples, where each re-measured run needs exactly samples 1 to ${r.need.samples} on each lane, each usable once (off: ${c.off.join(' and ')})`)].join('; ');
-  const remeasuredLine = s => `speed: ${s.id} ${s.beat === true ? 'passes on re-measurement' : s.beat === false ? 'missed the 10% beat on re-measurement' : 'not qualified on re-measurement'} (${s.beat === null && s.remeasured.need ? `${shortOf(s.remeasured)}; ` : ''}cua ${round(s.cua?.median)} ms against ${round(s.vendor?.median)} ms, p95 ${round(s.cua?.p95)} against ${round(s.vendor?.p95)}, n = ${nOf(s.remeasured)}; the base's n = ${s.base.vendor?.n ?? 0}: cua ${round(s.base.cua?.median)} ms against ${round(s.base.vendor?.median)} ms): the owner's whatever the numbers (ruling 1232)${s.acceptanceExceeded ? exceededNote(s.acceptanceExceeded) : ''}${s.acceptanceNotEvaluated ? `; ${s.acceptanceNotEvaluated.ticket}'s acceptance not evaluated: the re-measurement does not qualify` : ''}`;
+  const remeasuredLine = s => `speed: ${s.id} ${s.beat === true ? 'passes on re-measurement' : s.beat === false ? 'missed the 10% beat on re-measurement' : 'not qualified on re-measurement'} (${s.beat === null && s.remeasured.need ? `${shortOf(s.remeasured)}; ` : ''}cua ${round(s.cua?.median)} ms against ${round(s.vendor?.median)} ms, p95 ${round(s.cua?.p95)} against ${round(s.vendor?.p95)}, n = ${nOf(s.remeasured)}; ${s.noBase ? 'no base beneath it, a proof run' : `the base's n = ${s.base.vendor?.n ?? 0}: cua ${round(s.base.cua?.median)} ms against ${round(s.base.vendor?.median)} ms`}): the owner's whatever the numbers (ruling 1232)${s.acceptanceExceeded ? exceededNote(s.acceptanceExceeded) : ''}${s.acceptanceNotEvaluated ? `; ${s.acceptanceNotEvaluated.ticket}'s acceptance not evaluated: the re-measurement does not qualify` : ''}`;
   const ratio = v => (v === null ? 'unread' : v.toFixed(3));
   // Worse than the bound on a measure, or the bound not evaluated on one (no ratio): either way not the accepted miss.
   const exceededNote = e => {
@@ -867,10 +876,11 @@ function renderRemeasurement(j) {
   const perLane = [...new Set(re.flatMap(s => ['vendor', 'cua'].map(e => Math.round((s.remeasured[e] / s.remeasured.runs.length) * 10) / 10)))];
   // What the base did with them, by count (the cell re-times a fixed list, ../native-matrix/run.mjs SPEED_EXTRA_IDS, not
   // only the ops a given base missed).
-  const did = [[re.filter(s => s.base.beat === false).length, 'missed the beat'], [re.filter(s => s.base.beat === true).length, 'beat it'],
-    [re.filter(s => s.base.beat !== true && s.base.beat !== false).length, 'did not qualify']].filter(([n]) => n > 0).map(([n, what]) => `${n} of ${re.length === 1 ? 'it' : 'them'} ${what}`);
-  const base = did.length > 1 ? `${did.slice(0, -1).join(', ')} and ${did.at(-1)}` : did[0];
-  return [`${re.length} op${re.length === 1 ? ' was' : 's were'} re-measured, at n = ${counts.join(' or ')} (the speed-extra cell, ${perLane.join(' or ')} samples a lane in each of run${runs.length === 1 ? '' : 's'} ${runs.join(', ')}), and ${re.length === 1 ? 'is' : 'are'} judged on the re-measurement alone (in the base, ${base}); the other ${others.length} ops (${others.filter(s => s.beat === true).length} of them beating the vendor) rest on the full runs' samples, n = ${ns.join(' or ')} a side. The base's samples are shown beside each re-measured op for reference, never pooled; a pass on re-measurement counts as a pass, and any other re-measured op stays the owner's unless it is an accepted miss (rulings 1232, 1240).`, ''];
+  const based = re.filter(s => !s.noBase);
+  const did = [[based.filter(s => s.base.beat === false).length, 'missed the beat'], [based.filter(s => s.base.beat === true).length, 'beat it'],
+    [based.filter(s => s.base.beat !== true && s.base.beat !== false).length, 'did not qualify']].filter(([n]) => n > 0).map(([n, what]) => `${n} of ${re.length === 1 ? 'it' : 'them'} ${what}`);
+  const base = !based.length ? 'a proof run: no base beneath them, ruling 1292' : did.length > 1 ? `${did.slice(0, -1).join(', ')} and ${did.at(-1)}` : did[0];
+  return [`${re.length} op${re.length === 1 ? ' was' : 's were'} re-measured, at n = ${counts.join(' or ')} (the speed-extra cell, ${perLane.join(' or ')} samples a lane in each of run${runs.length === 1 ? '' : 's'} ${runs.join(', ')}), and ${re.length === 1 ? 'is' : 'are'} judged on the re-measurement alone (${based.length ? `in the base, ${base}` : base}); the other ${others.length} ops (${others.filter(s => s.beat === true).length} of them beating the vendor) rest on the full runs' samples, n = ${ns.join(' or ')} a side. The base's samples are shown beside each re-measured op for reference, never pooled; a pass on re-measurement counts as a pass, and any other re-measured op stays the owner's unless it is an accepted miss (rulings 1232, 1240).`, ''];
 }
 
 // `notes`: the known capability differences no cell exercises (./capability-notes.mjs), printed, never judged.
@@ -959,7 +969,8 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
     // Ruling 1232: a re-measured op's base, beside it for reference.
     const remeasured = list.filter(s => s.remeasured);
     const stat = st => (st ? `median ${ms(st.median)}, p95 ${ms(st.p95)}` : 'unmeasured');
-    if (remeasured.length) out.push(...remeasured.map(s => `- ${s.op}: re-measured, n = ${nOf(s.remeasured)} (run${s.remeasured.runs.length === 1 ? '' : 's'} ${s.remeasured.runs.join(', ')}); the base for reference (n = ${s.base.vendor?.n ?? 0} a side): vendor ${stat(s.base.vendor)}; cua ${stat(s.base.cua)}; change ${pct(s.base.deltaPct)}; ${s.base.beat === true ? 'it beat there' : s.base.beat === false ? 'it missed the beat there' : 'not qualified there'}`), '');
+    if (remeasured.length) out.push(...remeasured.map(s => `- ${s.op}: re-measured, n = ${nOf(s.remeasured)} (run${s.remeasured.runs.length === 1 ? '' : 's'} ${s.remeasured.runs.join(', ')}); ${s.noBase ? 'no base beneath it (a proof run, ruling 1292)'
+      : `the base for reference (n = ${s.base.vendor?.n ?? 0} a side): vendor ${stat(s.base.vendor)}; cua ${stat(s.base.cua)}; change ${pct(s.base.deltaPct)}; ${s.base.beat === true ? 'it beat there' : s.base.beat === false ? 'it missed the beat there' : 'not qualified there'}`}`), '');
   }
   if (j.speedControls?.length) {
     out.push('### Controls (re-measured, not judged; ruling 1232)', '', 'The base\'s most narrowly passing method timings the speed-extra cell can host, re-measured beside the missed ops the same way: a check on the re-measurement itself, never a verdict (each op is judged on its full runs above).', '',

@@ -846,14 +846,20 @@ export const methodTimingId = (target, c) => `${SCENE_OF[target]}/method.${{open
 // timed each sample (`timed`, judged on these samples alone, ruling 1232), the controls timed beside them (`control`,
 // ruling 1232: the base's most narrowly passing method timings on a scene the cell brings up, reported, never judged),
 // and those run after them unrecorded so the next sample finds its field as the first did (TextEdit's document written
-// back whole; the web fixtures' prepares set their fields themselves).
+// back whole; the web fixtures' prepares set their fields themselves). Ruling 1292 adds the rows 46204340204 ran slower
+// after the warm-up: TextEdit's pressKey.selectAll and Chrome's pressKey.tab among the timed cases, and TextEdit's own
+// speed ops (`ops`: getAXState and getScreenshot, the scene's observation cells, `<scene>/<op>`, not method timings),
+// timed as the full run times them, judged on these samples alone as the timed cases are.
 export const SPEED_EXTRA = Object.freeze({
-  textedit: {timed: ['typeText.replace', 'paste.replace'], control: ['getAXState.tree'], restore: ['setValue.document']},
-  electron: {timed: ['paste.replace'], control: ['pressKey.tab'], restore: []},
-  chrome: {timed: ['typeText.replace'], control: ['paste.replace'], restore: []},
+  textedit: {timed: ['typeText.replace', 'pressKey.selectAll', 'paste.replace'], ops: ['getAXState', 'getScreenshot'], control: ['getAXState.tree'], restore: ['setValue.document']},
+  electron: {timed: ['paste.replace'], ops: [], control: ['pressKey.tab'], restore: []},
+  chrome: {timed: ['typeText.replace', 'pressKey.tab'], ops: [], control: ['paste.replace'], restore: []},
 });
 // A target's speed-extra cases of any of `kinds`, in the full run's order.
 export const speedExtraCases = (target, ...kinds) => casesOf(target, 'frontmost').filter(c => kinds.some(kind => SPEED_EXTRA[target]?.[kind].includes(`${c.method}.${c.case}`)));
+// A target's speed-extra speed ops (ruling 1292), and their rows' ids.
+export const speedExtraOps = target => SPEED_EXTRA[target]?.ops ?? [];
+export const speedExtraOpIds = target => speedExtraOps(target).map(op => `${SCENE_OF[target]}/${op}`);
 // The method rows judged by the device's reading of the field's caret beside the vendor's (#258, #259; ./caret.mjs).
 export const CARET_ROWS = Object.freeze(Object.entries(CASES).flatMap(([target, cases]) => cases.filter(c => c.caret).map(c => caseId(target, 'frontmost', c))));
 export const isCaretRow = id => CARET_ROWS.includes(id);

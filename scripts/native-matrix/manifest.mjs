@@ -2,7 +2,7 @@
 // declared-departures file's checks (./departures.mjs), which may name only a judged row of it.
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {exclusionOf} from './not-judged.mjs';
-import {caseId, casesOf, isPanelTarget, methodTimingId, SCENE_OF, speedExtraCases} from './plan.mjs';
+import {caseId, casesOf, isPanelTarget, methodTimingId, SCENE_OF, speedExtraCases, speedExtraOpIds} from './plan.mjs';
 import {probeRowsOf} from './probe-run.mjs';
 import {FULL_PLAN, SPEED_OPS} from './run.mjs';
 import {unicodeRowsOf} from './unicode-plan.mjs';
@@ -16,15 +16,20 @@ export {SPEED_OPS};
 // rows; a method row also names what its case expects (plan.mjs: 'outcome' or 'refusal'). -> [{section, id, sample,
 // expect?}].
 export function manifestOf({run, samples}, plan = FULL_PLAN) {
-  // The speed-extra cell (ruling 1228, F): its ops' and their controls' timings (ruling 1232), `samples` each.
-  if (plan.speedExtra) return plan.frontmost.flatMap(t => speedExtraCases(t, 'timed', 'control').flatMap(c => Array.from({length: samples}, (_, i) => ({section: 'speed', id: methodTimingId(t, c), sample: i + 1}))));
+  // The speed-extra cell (ruling 1228, F): its ops' and their controls' timings (ruling 1232), and its scene's speed ops
+  // (ruling 1292), `samples` each.
+  if (plan.speedExtra) {
+    const series = id => Array.from({length: samples}, (_, i) => ({section: 'speed', id, sample: i + 1}));
+    return plan.frontmost.flatMap(t => [...speedExtraOpIds(t), ...speedExtraCases(t, 'timed', 'control').map(c => methodTimingId(t, c))].flatMap(series));
+  }
   const out = [];
   for (const target of plan.frontmost) for (const c of casesOf(target, 'frontmost')) out.push({section: 'method', id: caseId(target, 'frontmost', c), sample: run, expect: c.expect});
   for (const {driven, user} of plan.background) for (const c of casesOf(driven, 'background')) out.push({section: 'method', id: caseId(driven, 'background', c, user), sample: run, expect: c.expect});
   const scenes = [...new Set(plan.frontmost.filter(t => !isPanelTarget(t)).map(t => SCENE_OF[t]))];
   if (plan.speed) for (const scene of scenes) for (const op of SPEED_OPS) for (let i = 1; i <= samples; i++) out.push({section: 'speed', id: `${scene}/${op}`, sample: (run - 1) * samples + i});
-  // Each frontmost case's own timing, one per run (./steps.mjs caseRow's `speed`): part 5's "each method cell".
-  if (plan.speed) for (const target of plan.frontmost) for (const c of casesOf(target, 'frontmost')) out.push({section: 'speed', id: methodTimingId(target, c), sample: run});
+  // Each frontmost case's own timing, one per run (./steps.mjs caseRow's `speed`): part 5's "each method cell". A filtered
+  // rerun may name one (`timings`, ./run.mjs filteredPlan).
+  if (plan.speed || plan.timings) for (const target of plan.frontmost) for (const c of casesOf(target, 'frontmost')) out.push({section: 'speed', id: methodTimingId(target, c), sample: run});
   if (plan.finding) for (const scene of scenes) {
     for (const t of SCENES[scene].targets) out.push({section: 'finding', id: `${scene}/target.${t.id}`, sample: run});
     out.push({section: 'finding', id: `${scene}/lines`, sample: run}, {section: 'finding', id: `${scene}/ids`, sample: run});

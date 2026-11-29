@@ -54,7 +54,7 @@ on:
         type: string
         default: ''
       speed_extra:
-        description: "split: each run job also re-times the four speed ops sitting C missed (rulings 1228, 1278), ten samples each on both lanes (about 12 min), and three narrow base passes as controls; the judge judges the four on these samples alone, the base shown beside them, and reports the controls unjudged"
+        description: "split: each run job also re-times the speed ops scripts/native-matrix/plan.mjs SPEED_EXTRA lists (rulings 1228, 1278, 1292: eight, TextEdit getAXState and getScreenshot among them), ten samples each on both lanes (about 15 min), and three narrow base passes as controls; the judge judges the eight on these samples alone, the base shown beside them, and reports the controls unjudged"
         type: boolean
         default: false
       image:

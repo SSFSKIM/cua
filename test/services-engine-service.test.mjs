@@ -448,7 +448,7 @@ test('intervention, entered and routeAdvice ride as cua/ meta on results and on 
 
 test('#616: an inputSourceChanged stop carries the field\'s count as cua/entered, or the range as cua/enteredRange in its place; the next call starts over', async t => {
   const readBack = 'The input source changed after 70 of 1079 characters were entered, as the field reads back; type the rest from there.';
-  const range = 'The input source changed after between 67 and 70 of 1079 characters were entered; the field could not be read back, so read it before continuing.';
+  const range = 'The input source changed after between 67 and 70 of 1079 characters were entered; read the field before continuing.';
   let read = true;
   const {getApp, call, meta} = await session(t, {handlers: {
     'execute:type_text': () => {

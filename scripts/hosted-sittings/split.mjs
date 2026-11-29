@@ -197,9 +197,11 @@ export function lastJudgedOf({list, resultsOf}) {
       if (problems.length) throw new Error(`${problems.length} record(s) could not be parsed`);
       if (!results.length) throw new Error('it holds no cell record');
       // A cua record that names no build never reached its engine (a lane that stopped before it attested one, such as
-      // a stopped attempt's save-sheet record, kept in the evidence beside its rerun): it says nothing of which build ran.
-      const job = jobOf({dir, results: results.filter(r => engineOf(r) !== 'cua' || r.result?.lanes?.[0]?.build)}), id = Number(job.runId);
-      return {name, dir, cua: job.cua, runId: Number.isSafeInteger(id) ? id : -1};
+      // a stopped attempt's save-sheet record, kept in the evidence beside its rerun): it says nothing of which build ran,
+      // though its run id still orders the directory.
+      const id = Number(jobOf({dir, results}).runId);
+      const {cua} = jobOf({dir, results: results.filter(r => engineOf(r) !== 'cua' || r.result?.lanes?.[0]?.build)});
+      return {name, dir, cua, runId: Number.isSafeInteger(id) ? id : -1};
     } catch (error) { return {name, dir, error: `its records could not be read: ${error.message}`, runId: Infinity}; }
   });
   const candidates = read.sort((a, b) => b.name.slice(0, 10).localeCompare(a.name.slice(0, 10)) || b.runId - a.runId || b.name.localeCompare(a.name)), skipped = [];

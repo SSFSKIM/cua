@@ -709,6 +709,13 @@ test('the last judged sitting C among directories of one date is the one whose r
   delete unattested.result.lanes[0].build;
   assert.deepEqual(lastJudgedOf({list: () => ['2026-11-29-m5-sitting-c-full-1288'], resultsOf: () => ({results: [...stopped, unattested], problems: []})}),
     {dir: 'docs/evidence/2026-11-29-m5-sitting-c-full-1288', cua: ['0.3.0 build b3'], skipped: []});
+  // A newer same-day directory whose only cua record is unattested still orders by its run id: it is said as skipped.
+  const older = job('/x', {build: 'b3', id: '46204340204'}).results;
+  const lone = structuredClone(job('/x', {build: 'b4', id: '46300000000'}).results.filter(r => r.result.lanes[0].engine === 'cua'));
+  for (const r of lone) delete r.result.lanes[0].build;
+  const pair = {'2026-11-29-m5-sitting-c-a': lone, '2026-11-29-m5-sitting-c-b': older};
+  assert.deepEqual(lastJudgedOf({list: () => Object.keys(pair), resultsOf: name => ({results: pair[name], problems: []})}),
+    {dir: 'docs/evidence/2026-11-29-m5-sitting-c-b', cua: ['0.3.0 build b3'], skipped: [{dir: 'docs/evidence/2026-11-29-m5-sitting-c-a', why: 'its records name no cua build'}]});
 });
 
 // Review of the warm-up round (6a): a directory whose read yields no record, or some record that could not be parsed,

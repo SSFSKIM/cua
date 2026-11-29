@@ -194,8 +194,13 @@ export function inspectLinuxEngine({home, arch, pin, at}) {
 // unreadable, or another file's: placeLinuxEngine renames the file before it writes the record, so an interrupted
 // downgrade leaves an older engine beside a newer record). Reads the file whole, about 2 MB.
 export function verifiedLinuxEngineVersion({home, arch = process.arch, pin = pinOrNone(), at}) {
+  return verifiedLinuxEngine({home, arch, pin, at})?.version ?? null;
+}
+// The same verdict with the digest it rests on -> {version, sha256}, or null: the SHA-256 of the bytes read, which the
+// pin or the install record named. A launch passes it to the worker (#604), so the worker reads no record of its own.
+export function verifiedLinuxEngine({home, arch = process.arch, pin = pinOrNone(), at}) {
   const facts = inspectLinuxEngine({home, arch, pin, at});
-  return facts.exists && facts.build !== 'unknown' ? facts.version : null;
+  return facts.exists && facts.build !== 'unknown' ? {version: facts.version, sha256: facts.sha256} : null;
 }
 // This cua's pin, or none where it cannot be read: the record alone then names the version.
 function pinOrNone() {

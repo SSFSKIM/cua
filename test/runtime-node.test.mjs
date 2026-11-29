@@ -5,6 +5,7 @@
 // tarball doubles whose bin/node is a shell script answering --version; nothing reaches the network.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {dirname, join} from 'node:path';
@@ -419,7 +420,8 @@ test('acceptance 9\'s fifth case: no CUA_NODE, Node 22 on PATH and running cua, 
       && JSON.stringify(error.tried) === JSON.stringify(['CUA_NODE (unset)', 'the cua-installed Node (not installed)', `the node running cua ${node22} (v22.23.2)`, `node on PATH ${node22} (v22.23.2)`])));
   await install(ctx, {verifySignature: acceptSignature});
   assert.deepEqual(select('linux'), {host: 'cua', reason: 'linux', node: join(nodeDir(ctx.home), VERSION, 'bin/node'),
-    engine: {engine: 'cua', reason: 'default', status: 'pass', bin: {path: realpathSync(enginePath), lookup: realpathSync(enginePath), source: 'installed'}}});
+    engine: {engine: 'cua', reason: 'default', status: 'pass', bin: {path: realpathSync(enginePath), lookup: realpathSync(enginePath), source: 'installed',
+      sha256: createHash('sha256').update(readFileSync(enginePath)).digest('hex')}}});
   // The production default resolver reads the home it is given.
   assert.equal(replHostFor({platform: thisHost.platform, arch: thisHost.arch, surfaces: ['browser'], ambient: {PATH: dirname(node22)}, home: ctx.home, browserSelection: null}).node,
     join(nodeDir(ctx.home), VERSION, 'bin/node'));

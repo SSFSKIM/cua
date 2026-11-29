@@ -46,7 +46,8 @@ pub enum Shape {
     Page,
     /// Content, and no `document web`: a window with no page.
     NoPage,
-    /// Views and nothing that tells yet: panels alone, or a read that lost a subtree ([`lost`]).
+    /// Views and nothing that tells yet: panels alone, or a read that lost a subtree ([`lost`]), a frame whose own
+    /// child listing failed among them ([`shown`]).
     Views,
 }
 
@@ -104,6 +105,17 @@ pub fn shape(tree: &AxNode, lost: u32) -> Shape {
 pub fn lost(stats: &ReadStats) -> u32 {
     let cut = &stats.truncated;
     cut.failed + cut.nodes + cut.depth + stats.listings_failed
+}
+
+/// What a read with its stats shows: [`shape`], except that a frame with no children whose own `GetChildren` failed
+/// is not known to be bare, as `ask::after_read` judges the read before the request (#228's whole-branch review): it
+/// tells nothing yet ([`Shape::Views`]), so the wait goes on, and at the bound it is not answered as a frame still
+/// alone. With no children the frame is the read's one admitted node, so a failed listing is its own.
+fn shown(tree: &AxNode, stats: &ReadStats) -> Shape {
+    if tree.children.is_empty() && stats.listings_failed > 0 {
+        return Shape::Views;
+    }
+    shape(tree, lost(stats))
 }
 
 /// Why the wait ended.
@@ -201,8 +213,8 @@ pub fn wait(frame: &mut impl Frame, tree: AxNode, stats: ReadStats) -> Waited {
             Ok(Some(_)) if frame.now() > deadline => break End::Bound,
             Ok(Some((Some(read), read_stats))) => {
                 (tree, stats) = (read, read_stats);
-                let found = shape(&tree, lost(&stats));
-                if found != Shape::Bare && content_after.is_none() {
+                let found = shown(&tree, &stats);
+                if !tree.children.is_empty() && content_after.is_none() {
                     content_after = Some(frame.now() - started);
                 }
                 match found {
@@ -217,7 +229,7 @@ pub fn wait(frame: &mut impl Frame, tree: AxNode, stats: ReadStats) -> Waited {
     };
     let summary = Summary {
         end,
-        shape: shape(&tree, lost(&stats)),
+        shape: shown(&tree, &stats),
         reads,
         took: frame.now() - started,
         content_after,

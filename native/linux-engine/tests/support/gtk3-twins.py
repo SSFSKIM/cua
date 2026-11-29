@@ -14,7 +14,8 @@ when its first entry takes the focus, `{"focus": "other", "window": n}` when its
 | "closed", "window": n}` as a context menu opens and once it has closed and gone, and `{"copied": n}` when a menu's Copy is activated, so the test reads what each window did.
 
 It reads commands on stdin, one a line: `popup <n>` opens window n's context menu as its action would, `popdown`
-closes every open context menu, `focus <entry|other> <n>` moves window n's focus to that entry; and, for the menu's
+closes every open context menu, `focus <entry|other> <n>` moves window n's focus to that entry, `select <entry|other>
+<n>` selects all of that entry's text without focusing it (printing `{"selected": <entry|other>, "window": n}`); and, for the menu's
 detection (candidate 3): `ignore` makes `showContextMenu` answer true and open nothing, as an application that ignores
 it does, `unshow <n>` takes `showing` from `menu-n`'s states, so a right click on it finds no visible point and falls
 back to the action, and `late <ms>` delays a menu Copy's clipboard change by `ms`, as Chrome served one late once
@@ -140,6 +141,9 @@ def command(source, _condition):
             menu.deactivate()  # pops it down and says so, as an Escape or a click elsewhere would
     elif words[:1] == ['focus']:
         widgets[int(words[2])][words[1]].grab_focus()
+    elif words[:1] == ['select']:
+        widgets[int(words[2])][words[1]].select_region(0, -1)
+        say({'selected': words[1], 'window': int(words[2])})
     elif words[:1] == ['ignore']:
         behaviour['ignore'] = True
     elif words[:1] == ['unshow']:

@@ -1,6 +1,7 @@
 // Pure, testable pieces of the acceptance runner (scripts/accept-native.mjs): how sub-check statuses roll up, how the
 // suites' summaries are read, the narrow TextEdit approval rule of the live fixture, the installed-tree snapshot that
 // proves a reinstall mutated nothing, and the packaging/tracking policies of acceptance 10.
+import {execFileSync} from 'node:child_process';
 import {existsSync, lstatSync, readdirSync, readlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {SANDBOX_DISABLED_STEP, SANDBOX_SCOPED_STEP} from '../probe/trusted-roots.mjs';
@@ -390,3 +391,20 @@ export function approvalObservation(connections, {engine} = {}) {
   const unasked = judged.problems.every(p => /first bind asked nothing/.test(p));
   return {status: unasked && engine !== 'cua' ? 'BLOCKED' : 'FAIL', detail: `${judged.problems.join('; ')} (${judged.detail})`};
 }
+
+// accept-native's subprocess read: the command's whole stdout, whatever its exit (pgrep finding nothing and git grep -l
+// with no match exit 1), or '' when it could not start. An output past `maxBuffer` throws: execFileSync's default 1 MiB
+// once cut `git ls-files` at 11,227 of ~20k paths (sitting D's first run), and a cut read is never evidence.
+export const COMMAND_MAX_BUFFER = 256 * 1024 * 1024;
+export function commandOutput(command, args, opts = {}) {
+  const maxBuffer = opts.maxBuffer ?? COMMAND_MAX_BUFFER;
+  try { return execFileSync(command, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts, maxBuffer}); } catch (error) {
+    if (error.code === 'ENOBUFS') throw new Error(`${command} ${args.join(' ')}: its output exceeded ${maxBuffer} bytes; refusing a truncated read`);
+    return error.stdout ?? '';
+  }
+}
+
+// The bound on one whole npm test (item 1, and item 10's clean clone): a hard bound, never removed. CI's two shards take
+// about 7 to 9 min each on hosted runners, so the whole suite on a hosted runner's 3 CPUs needs well over the 5 min that
+// timed out both of sitting D's first runs; 30 min fits it with room and still ends a stall.
+export const SUITE_TIMEOUT_MS = 1_800_000;

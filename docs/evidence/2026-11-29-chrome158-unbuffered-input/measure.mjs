@@ -26,7 +26,7 @@
 //   target has auto-attached, coordinate clicks on the iframe's button, the first of them the first action on the
 //   tab after its load: no DOM, locator or frame lookup before it. Each click's times, and whether the iframe's page
 //   counted it and saw its pointer events in order (it tells the host page, which is read). Also the commands the
-//   service sent to the frame's session before the first click.
+//   service sent to the frame's session before the first click, and during each click.
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
@@ -238,10 +238,12 @@ async function frame() {
     const gap = i === 0 ? 0 : GAPS[i % GAPS.length];
     await sleep(gap);
     const before = await value(tabId, 'window.__frameEvents.length');
+    const mark = sent.length;
     const result = await timed(() => INPUT_HANDLERS.cua_click({tab_id: String(tabId), x: 160, y: 100}, session));
+    const toFrame = sent.slice(mark).filter(m => m.includes('@frame'));
     await sleep(50);   // the iframe's postMessage to the host page
     const page = await value(tabId, '({clicks: window.__frameClicks, events: window.__frameEvents})');
-    record({kind: 'click', phase: 'frame', i, gap, ...result, reached: page.clicks === counted + 1, page: page.events.slice(before)});
+    record({kind: 'click', phase: 'frame', i, gap, ...result, toFrame, reached: page.clicks === counted + 1, page: page.events.slice(before)});
     counted = page.clicks;
   }
   person.after = personWindow();

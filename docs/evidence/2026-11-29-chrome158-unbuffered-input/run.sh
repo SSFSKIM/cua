@@ -8,7 +8,9 @@
 # Isolation, as #610's run.sh: a scratch HOME under /tmp with its own cua home and Chrome user-data directory, a private
 # Xvfb display with openbox (the first free from :620, never :0), no session bus, --password-store=basic. It signals
 # only what it started.
+# MODES (default "show hidden frame") names the passes to run, for a rerun of some of them.
 set -u
+MODES=${MODES:-show hidden frame}
 [ $# -ge 4 ] || { echo "usage: bash run.sh <cft-tree> <out-dir> <before-tree> <after-tree> [clicks]" >&2; exit 2; }
 CFT_TREE=$(cd "$1" && pwd -P) BEFORE=$(cd "$3" && pwd -P) AFTER=$(cd "$4" && pwd -P) OUT=$2 CLICKS=${5:-12}
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -81,6 +83,7 @@ sleep 3
 
 code=0
 measure() {
+  case " $MODES " in *" $2 "*) ;; *) return ;; esac
   timeout -s TERM 5m node "$HERE/measure.mjs" --tree "$1" --mode "$2" --label "$3" --socket "$sock" --url "$URL" \
     --out "$OUT/samples.jsonl" --shots "$OUT/shots" --clicks "$CLICKS" 2>> "$OUT/measure.err" || { log "$3 exited $?"; code=1; }
 }

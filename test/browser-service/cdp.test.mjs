@@ -17,6 +17,7 @@ import {nativePipe, startRealHost, waitFor} from './support/real-host.mjs';
 import {onControlledClock} from './support/controlled-clock.mjs';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+const drain = async () => { for (let i = 0; i < 5; i++) await settle(); };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rejection = async promise => { try { await promise; } catch (error) { return error; } assert.fail('expected a rejection'); };
 const TAB = 7;
@@ -165,6 +166,33 @@ test('unbufferedInput: an out-of-process frame\'s session is readied the same wa
   await cdp.targetForFrameOrAttach(TAB, OOPIF_FRAME);
   assert.deepEqual(ops(api), ['Target.getTargets@tab', 'attachTarget', `Page.enable@${OOPIF_FRAME}`, `Runtime.enable@${OOPIF_FRAME}`,
     `DOM.enable@${OOPIF_FRAME}`, `Overlay.enable@${OOPIF_FRAME}`, `Page.getFrameTree@${OOPIF_FRAME}`]);
+  const enables = api.calls.filter(c => ['DOM.enable', 'Overlay.enable'].includes(c.params?.method));
+  assert.deepEqual(enables.map(c => c.params.preserveDebuggerOnTimeout), [true, true],
+    'a frame\'s enable that stalls must not cost the tab its debugger (#620\'s re-review)');
+});
+
+test('unbufferedInput: a frame target is readied as it auto-attaches, before any caller resolves it, keeping the debugger on timeout (#620)', async () => {
+  const {api} = await attached();
+  const linux = scriptedApi();
+  const cdp = new CdpController(linux, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  linux.calls.length = 0;
+  linux.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  assert.deepEqual(ops(linux), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`]);
+  assert.deepEqual(linux.calls.map(c => c.params.preserveDebuggerOnTimeout), [true, true]);
+  assert.deepEqual(linux.calls.map(c => c.params.target), [{tabId: TAB, sessionId: OOPIF_SESSION}, {tabId: TAB, sessionId: OOPIF_SESSION}]);
+  const refusing = scriptedApi();
+  const quiet = new CdpController(refusing, {unbufferedInput: true});
+  await quiet.attach(TAB);
+  refusing.calls.length = 0;
+  refusing.fail('DOM.enable', 'DOM agent is not available');
+  refusing.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  assert.deepEqual(ops(refusing), [`DOM.enable@${OOPIF_SESSION}`], 'a refusal is swallowed, and Overlay is not asked for');
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  assert.deepEqual(api.calls, [], 'without the option (macOS) nothing is sent');
 });
 
 test('without unbufferedInput (macOS) readying sends neither enable (#620)', async () => {
@@ -793,4 +821,30 @@ test('real host: on Linux a tab is readied with DOM.enable and Overlay.enable, a
   host.ext.calls.length = 0;
   await cdp.call(tabId, 'Runtime.evaluate', {expression: '2'});
   assert.deepEqual(sent(), readied, 'the host refused the command ("Debugger unattached"); the controller readied the tab again and sent it');
+});
+
+// #620's re-review: the host detaches the tab's debugger when a command to any of its targets passes its limit, so a
+// frame's enable that stalls must be sent with the debugger kept, or a read that resolves the frame costs the tab.
+test('real host: a frame\'s enable that stalls past its limit times out alone; the tab keeps its debugger (#620)', async t => {
+  const host = await startRealHost(t);
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => ({session_id: 'cdp-frame-stall', turn_id: 't1'})});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  await cdp.attach(tabId);
+  const attaches = () => host.ext.calls.filter(c => c.method === 'debugger.attach').length;
+  const before = attaches();
+  host.ext.holdCdp('Overlay.enable');
+  t.after(() => host.ext.releaseCdp('Overlay.enable'));
+  host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
+  const frameOverlay = () => host.ext.calls.filter(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION).length;
+  await waitFor(() => frameOverlay() === 1, 'the frame to be readied as it attached');
+  // A caller resolving the frame with a short budget: its setup's Overlay.enable stalls too, and the host times it out.
+  await cdp.targetForFrameOrAttach(tabId, OOPIF_FRAME, {timeoutMs: 100});
+  await waitFor(() => frameOverlay() === 2, 'the frame\'s own setup to ask again');
+  await sleep(300);
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'the tab\'s debugger is kept');
+  assert.equal(cdp.isTabAttached(tabId), true);
+  assert.deepEqual(await cdp.call(tabId, 'Runtime.evaluate', {expression: '1'}), {result: {type: 'string', value: 'fake-evaluated:1'}});
+  assert.equal(attaches(), before, 'no re-attach');
 });

@@ -658,13 +658,16 @@ export class CdpController extends Emitter {
   // the renderer dispatches input without that wait (Blink's InspectorOverlayAgent::enable sets
   // SetNeedsUnbufferedInputForDebugger); Overlay needs DOM enabled first. Nothing is drawn and the frame rate stays as
   // it was (#610's remedies). Sent to every target input goes to, at each attachment; best effort, as focus emulation:
-  // a target that refuses keeps the wait, and only a spent budget fails the attachment.
+  // a target that refuses keeps the wait, and only a spent budget fails the attachment. A frame's are sent with the
+  // debugger kept on timeout: the host detaches the whole tab when a command to any of its targets passes its limit,
+  // and a frame that stalls must cost only its own setup (#620's re-review).
   async enableUnbufferedInput(target, options = {}) {
     if (!this.unbufferedInput) return;
     for (const method of ['DOM.enable', 'Overlay.enable']) {
       try {
         const timeoutMs = callTimeout(options);
-        await this.api.executeCdp({target, method, commandParams: {}, ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
+        await this.api.executeCdp({target, method, commandParams: {}, ...(isNested(target) ? {preserveDebuggerOnTimeout: true} : {}),
+          ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
       } catch (error) {
         if (isDeadlineError(error)) throw error;
         return;
@@ -895,6 +898,11 @@ export class CdpController extends Emitter {
     const session = {frameId: null, sessionId, target: {tabId, sessionId}, targetId};
     this.frameSessionsBySessionId.set(sessionId, session);
     this.setFrameSessionTargetId(tabId, targetId, session);
+    // Readied at once on Linux, unawaited (#620's re-review): a coordinate click can be the first thing sent into an
+    // out-of-process frame, and Chrome routes the tab's mouse event into the frame's own widget, which the tab's
+    // Overlay does not reach. The frame's initialisation sends them again when a caller resolves it; a repeat is
+    // harmless.
+    this.enableUnbufferedInput(session.target).catch(() => {});
   }
 
   handleDetachedFromTarget(event) {

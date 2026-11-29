@@ -20,7 +20,9 @@ export function rejudgeMidSwitch(row) {
   const fields = {entered: o.entered ?? null, length: o.length ?? null, exact: o.exact === true, recordedOk: row.ok === true};
   if (typeof o.message === 'string') {
     const stopped = INPUT_SOURCE_CHANGED.test(o.message);
-    return {...head, ok: stopped && o.exact === true, stopped, ...fields, basis: 'the engine\'s message'};
+    // #616: a range the field's length lay in, the field holding exactly that much, where the engine could not read it back.
+    return {...head, ok: stopped && (o.exact === true || o.inRange === true), stopped, ...fields, ...(o.enteredRange ? {enteredRange: o.enteredRange, inRange: o.inRange === true} : {}),
+      basis: 'the engine\'s message'};
   }
   const threwShort = o.errorName != null && Number.isInteger(o.entered) && o.entered < MID_SWITCH.text.length;
   return {...head, unjudged: 'no message kept: the stop\'s cause is not established', consistent: threwShort && o.exact === true, ...fields,

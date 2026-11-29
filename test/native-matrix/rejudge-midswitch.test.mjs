@@ -32,3 +32,10 @@ test('a row that kept the message is judged by the engine\'s sentence; an invali
   assert.deepEqual(rejudgeMidSwitch(recorded({}, {invalid: 'the probe switched 10 ms after the action\'s interval'})),
     {id: 'textedit/midSwitch/typeText.long', engine: 'cua', sample: 3, invalid: 'the probe switched 10 ms after the action\'s interval'});
 });
+
+test('#616: a kept range sentence is judged by the range the field lay in', () => {
+  const sentence = 'Computer Use server error -10005: The input source changed after between 67 and 70 of 1079 characters were entered; the field could not be read back, so read it before continuing.';
+  const held = rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 67, high: 70}, inRange: true, length: 70, exact: false}));
+  assert.deepEqual([held.ok, held.stopped, held.inRange], [true, true, true]);
+  assert.equal(rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 67, high: 70}, inRange: false, length: 71, exact: false})).ok, false);
+});

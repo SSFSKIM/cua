@@ -67,6 +67,19 @@ test('the mid-switch row: a switch outside the typing is retried; a typing the s
   assert.equal(outside.result.rows[0].invalid, undefined);
 });
 
+test('#616: a mid-switch answered with a range passes when the field holds a prefix whose length lies in it, and fails otherwise', async () => {
+  const plan = {...planOf('korean', {scene: 'textedit'}), unicode: {fields: ['textedit'], conditions: ['midSwitch']}};
+  const ranged = (low, high, length) => async () => (await runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch'
+    ? {...midSwitch(c), message: `Computer Use server error -10005: The input source changed after between ${low} and ${high} of ${MID_SWITCH.text.length} characters were entered; the field could not be read back, so read it before continuing.`,
+      _meta: {'cua/actionInterval': midSwitch(c)._meta['cua/actionInterval'], 'cua/enteredRange': {low, high}}}
+    : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, length)), length} : midSwitch(c))})).result.rows[0];
+  const held = await ranged(28, 31, 30)();
+  assert.deepEqual([held.ok, held.outcome.stopped, held.outcome.entered, held.outcome.inRange, held.outcome.exact], [true, true, null, true, false]);
+  assert.deepEqual(held.outcome.enteredRange, {low: 28, high: 31});
+  const outside = await ranged(28, 29, 30)();
+  assert.deepEqual([outside.ok, outside.outcome.inRange], [false, false]);
+});
+
 test('a composition the user window did not show, or a per-context context that did not hold, leaves those rows invalid; a row that disturbed the composition fails and the rest are invalid', async () => {
   const plan = {...planOf('korean', {scene: 'chrome'}), unicode: {fields: ['chrome'], conditions: ['composing', 'perContext']}};
   // The composed jamo not read: no composition in progress.

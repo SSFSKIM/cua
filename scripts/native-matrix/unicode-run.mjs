@@ -204,7 +204,9 @@ async function perContextRows(ctx, field, rows) {
 
 // The mid-switch row: the Latin source, the field's scene in front, a long keyed typeText, and the probe's switch to
 // Korean scheduled inside it. It must stop with inputSourceChanged (its sentence in the message), entering exactly what the field then holds (its
-// hash against the text's first `cua/entered` units). The Latin source is selected again after it.
+// hash against the text's first `cua/entered` units), or, where the engine could not read the field back, stating a
+// range the field's length lies in, the field holding exactly that much of the text (`cua/enteredRange`, #616:
+// `inRange`). The Latin source is selected again after it.
 async function midSwitchRow(ctx, r) {
   const field = r.field;
   await quiet(ctx, field);
@@ -245,8 +247,12 @@ async function midSwitchAttempt(ctx, r, {preMs, key}) {
   const interval = intervalOf(ctx.engine, act);
   const stopped = act.value.threw === true && INPUT_SOURCE_CHANGED.test(act.value.message ?? '');
   const exact = Number.isInteger(entered) && check.value?.length === entered && check.value?.hash === sha256Hex(r.string.text.slice(0, entered));
-  const row = {ok: stopped && exact, inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
-    outcome: {stopped, errorName: act.value.errorName, message: act.value.message ?? null, entered, length: check.value?.length ?? null, exact, intervalSource: interval?.source ?? null,
+  const enteredRange = act.engine?.enteredRange ?? null, length = check.value?.length;
+  const inRange = !Number.isInteger(entered) && Number.isInteger(enteredRange?.low) && Number.isInteger(enteredRange?.high) && Number.isInteger(length)
+    && enteredRange.low <= length && length <= enteredRange.high && check.value?.hash === sha256Hex(r.string.text.slice(0, length));
+  const row = {ok: stopped && (exact || inRange), inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
+    outcome: {stopped, errorName: act.value.errorName, message: act.value.message ?? null, entered, ...(enteredRange ? {enteredRange, inRange} : {}),
+      length: check.value?.length ?? null, exact, intervalSource: interval?.source ?? null,
       switchOffsetMs: interval && Number.isFinite(switchedAt) ? switchedAt - interval.from : null}};
   const why = probeProblem(finished?.answer) ?? postValidity(switchedAt, interval)?.replace('the probe posted', 'the probe switched');
   if (why) return end({...row, ok: false, invalid: why}, {retry: true, preMs: nextPreMs({callAt: act.value.callAt, interval, postedAt: switchedAt, scheduled: started.scheduled, preMs})});

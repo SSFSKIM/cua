@@ -572,6 +572,8 @@ test('the base re-judged: a miss the owner accepted reads accepted, explained by
   assert.deepEqual(baseRejudge([{...TYPE, verdict: 'missed'}], [{...TYPE, verdict: 'accepted-miss'}], {acceptedMisses: [accepted]}).refused, []);
   assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'accepted-miss'}], {acceptedMisses: [{...accepted, ruling: undefined}]}).refused.length, 1);
   assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'beat-remeasured'}], {acceptedMisses: [accepted]}).refused.length, 1);
+  // Ruling 1309: a held entry applies to nothing, so it explains no move to accepted.
+  assert.equal(baseRejudge([TYPE], [{...TYPE, verdict: 'accepted-miss'}], {acceptedMisses: [{...accepted, held: {ruling: '1309', why: 'held until the owner answers'}}]}).refused.length, 1);
 });
 
 // Ruling 1285: #593 closed by measurement, its acceptance withdrawn. A base row that read accepted and now reads a miss

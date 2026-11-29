@@ -104,10 +104,11 @@ export function usableDepartures(list, judged = judgedCells()) {
 }
 
 // Ruling 1240: an accepted speed miss, the owner's decision on a timing that missed the 10% beat (the file's
-// `acceptedMisses`, beside the departures: {section: 'speed', id, ticket, ruling}). The op stays judged and shown with
-// its numbers; a miss it covers reads `accepted-miss`, blocks nothing and is no owner's fork (./summary.mjs). An entry
-// that names no speed row of the full manifest, cites no ticket (#n) or no ruling, or is given twice applies to nothing
-// and is itself blocking (acceptedMissProblems). -> [Entry].
+// `acceptedMisses`, beside the departures: {section: 'speed', id, ticket, ruling, record?, history?, held?}). The op
+// stays judged and shown with its numbers; a miss it covers reads `accepted-miss`, blocks nothing and is no owner's fork
+// (./summary.mjs). An entry that names no speed row of the full manifest, cites no ticket (#n) or no ruling, carries a
+// malformed record, history or hold (or 1278's bound, which 1308 replaced), or is given twice applies to nothing and is
+// itself blocking (acceptedMissProblems). -> [Entry].
 export function readAcceptedMisses(file = DEPARTURES_FILE) {
   const json = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (json.acceptedMisses !== undefined && !Array.isArray(json.acceptedMisses)) throw new Error(`${file.pathname ?? file}: acceptedMisses is not a list`);
@@ -118,28 +119,53 @@ function acceptedMissOwn(entry, judged) {
   if (entry?.section !== 'speed' || !judged.has(name)) out.push(`${name} names no speed row of the matrix`);
   if (typeof entry?.ticket !== 'string' || !/^#\d+$/.test(entry.ticket)) out.push(`${name} cites no ticket (#n)`);
   if (typeof entry?.ruling !== 'string' || !/^\d+$/.test(entry.ruling)) out.push(`${name} cites no ruling`);
-  if (entry?.bound !== undefined && !boundWellFormed(entry.bound)) out.push(`${name}'s bound names no ruling, evidence, n, or cua and vendor median and p95 above 0`);
+  if (entry?.bound !== undefined) out.push(`${name} carries a bound, which ruling 1308 replaced with its record: state the record instead`);
+  if (entry?.record !== undefined && !recordWellFormed(entry.record)) out.push(`${name}'s record names no ruling, evidence, at least 2 runs, or each run's cua and vendor median and p95 above 0`);
+  if (entry?.held !== undefined && !(digits(entry.held?.ruling) && nonEmpty(entry.held?.why))) out.push(`${name}'s held names no ruling or why`);
+  if (entry?.history !== undefined) {
+    if (!Array.isArray(entry.history) || !entry.history.length) out.push(`${name}'s history is not a list of sittings`);
+    else entry.history.forEach((h, i) => { if (!historyWellFormed(h)) out.push(`${name}'s history item ${i + 1} names no run, evidence, n, form (full or re-measure), cua and vendor median and p95 above 0, or verdict`); });
+  }
   return out;
 }
 const positive = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
-const boundWellFormed = b => Boolean(b) && typeof b.ruling === 'string' && /^\d+$/.test(b.ruling) && typeof b.evidence === 'string' && b.evidence.length > 0
-  && Number.isSafeInteger(b.n) && b.n > 0 && ['cua', 'vendor'].every(k => positive(b[k]?.median) && positive(b[k]?.p95));
-// Ruling 1278: an accepted miss whose entry carries a `bound` (the re-measurement it was accepted at: {ruling, evidence,
-// n, cua: {median, p95}, vendor: {median, p95}}) holds on a re-measurement only while that re-measurement is no worse
-// than the bound: cua's median and p95 each, as a ratio to the vendor's of the same samples, at most the bound's ratio.
-// The ratio, not cua's own milliseconds, since a sitting's vendor is slower or faster with its runner. A miss not
-// re-measured is not held to the bound (its n = 3 says nothing against an n = 30). A ratio that cannot be formed (a
-// median or p95 of 0) is no evidence of worse: that measure is `unread`, the bound not evaluated on it, and the
-// acceptance still withheld. -> null when the acceptance holds, else {worse, unread, ratios: {median, p95}, bound:
-// {median, p95}, evidence, ruling}: `worse` the measures above the bound, `unread` those it could not be evaluated on.
-export function acceptanceExceeded(entry, s) {
-  const b = entry?.bound;
-  if (!b || !s?.remeasured || !s.cua || !s.vendor) return null;
-  const ratio = (cua, vendor) => (positive(cua) && positive(vendor) ? cua / vendor : null);
-  const ratios = {median: ratio(s.cua.median, s.vendor.median), p95: ratio(s.cua.p95, s.vendor.p95)};
-  const bound = {median: b.cua.median / b.vendor.median, p95: b.cua.p95 / b.vendor.p95};
-  const worse = ['median', 'p95'].filter(k => ratios[k] !== null && ratios[k] > bound[k]), unread = ['median', 'p95'].filter(k => ratios[k] === null);
-  return worse.length || unread.length ? {worse, unread, ratios, bound, evidence: b.evidence, ruling: b.ruling} : null;
+const digits = v => typeof v === 'string' && /^\d+$/.test(v);
+const nonEmpty = v => typeof v === 'string' && v.trim().length > 0;
+const measured = x => ['cua', 'vendor'].every(k => positive(x?.[k]?.median) && positive(x?.[k]?.p95));
+// Ruling 1308: an entry's `record`, the re-measurement its acceptance is held to: {ruling, run, evidence, runs: [{run, n,
+// cua: {median, p95}, vendor: {median, p95}}]}, each run that run's speed-extra samples a lane (./acceptance-record.mjs
+// builds it from the evidence).
+const recordWellFormed = r => Boolean(r) && digits(r.ruling) && nonEmpty(r.evidence) && Array.isArray(r.runs) && r.runs.length >= 2 && r.runs.every(measured);
+// Ruling 1308: an entry's `history`, every sitting that measured the row: {run: the GitHub run id, evidence, n a side,
+// form: 'full' (the full runs') | 're-measure' (the speed-extra n = 30), cua and vendor {median, p95}, verdict: as
+// the judge printed it then, precision?: 'exact' | 'as printed'}. Shown and validated, never judged.
+const HISTORY_FORMS = ['full', 're-measure'], PRECISIONS = ['exact', 'as printed'];
+const historyWellFormed = h => Boolean(h) && digits(h.run) && nonEmpty(h.evidence) && Number.isSafeInteger(h.n) && h.n > 0 && HISTORY_FORMS.includes(h.form)
+  && measured(h) && nonEmpty(h.verdict) && (h.precision === undefined || PRECISIONS.includes(h.precision));
+const MEASURES = ['median', 'p95'];
+// Ruling 1308: the record's run-to-run spread on each measure, the largest of its runs' cua/vendor ratios less the
+// smallest. -> {median, p95}.
+export function recordSpread(record) {
+  const ratios = k => record.runs.map(r => r.cua[k] / r.vendor[k]);
+  return Object.fromEntries(MEASURES.map(k => [k, Math.max(...ratios(k)) - Math.min(...ratios(k))]));
+}
+// Ruling 1308 (replacing 1278's bound): an accepted miss whose entry carries a `record` holds on a re-measurement only
+// while cua is worse than the vendor by no more than the record's own run-to-run spread, on median and p95 each:
+// cua_k/vendor_k - 1 <= spread_k, over the re-measurement's samples. The ratio, not cua's own milliseconds, since a
+// sitting's vendor is slower or faster with its runner. Worse on either, the acceptance is re-asked: the miss is the
+// owner's again, with why. A miss not re-measured is not held to the record (its n = 3 says nothing against an n = 30),
+// nor is an entry with no record. A ratio that cannot be formed (a median or p95 of 0) is no evidence of worse: that
+// measure is `unread`, and the acceptance still withheld. -> null when the acceptance holds, else {worse, unread,
+// ratios: {median, p95}, margins: {median, p95} (1 + spread), evidence, ruling}: `worse` the measures past their margin,
+// `unread` those it could not be evaluated on.
+export function acceptanceReasked(entry, s) {
+  const record = entry?.record;
+  if (!record || !s?.remeasured || !s.cua || !s.vendor) return null;
+  const ratio = k => (positive(s.cua[k]) && positive(s.vendor[k]) ? s.cua[k] / s.vendor[k] : null);
+  const ratios = Object.fromEntries(MEASURES.map(k => [k, ratio(k)])), spread = recordSpread(record);
+  const worse = MEASURES.filter(k => ratios[k] !== null && ratios[k] - 1 > spread[k]), unread = MEASURES.filter(k => ratios[k] === null);
+  const margins = Object.fromEntries(MEASURES.map(k => [k, 1 + spread[k]]));
+  return worse.length || unread.length ? {worse, unread, ratios, margins, evidence: record.evidence, ruling: record.ruling} : null;
 }
 // -> [sentence].
 export function acceptedMissProblems(list, judged = judgedCells()) {
@@ -155,9 +181,19 @@ export function readWithdrawnAcceptances(file = DEPARTURES_FILE) {
   return json.withdrawnAcceptances ?? [];
 }
 // The entries the judge applies. -> [Entry].
-export function usableAcceptedMisses(list, judged = judgedCells()) {
+// Well-formed entries, given once. -> [Entry].
+function wellFormedAcceptedMisses(list, judged) {
   const names = list.map(rowName);
   return list.filter((entry, i) => acceptedMissOwn(entry, judged).length === 0 && names.indexOf(names[i]) === names.lastIndexOf(names[i]));
+}
+// The entries the judge applies: well formed and not held. -> [Entry].
+export function usableAcceptedMisses(list, judged = judgedCells()) {
+  return wellFormedAcceptedMisses(list, judged).filter(entry => entry.held === undefined);
+}
+// Ruling 1309: an entry may be `held` ({ruling, why}): kept in the file and validated, applied to nothing. Its row is
+// judged as if no entry named it, and the judge names the hold on the row's owner line. -> [Entry]: the well-formed held.
+export function heldAcceptedMisses(list, judged = judgedCells()) {
+  return wellFormedAcceptedMisses(list, judged).filter(entry => entry.held !== undefined);
 }
 
 // Whether the vendor's row answered ok: its own check passed and its act threw nothing (a row that passed by refusing,

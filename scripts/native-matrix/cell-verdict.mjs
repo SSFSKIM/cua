@@ -223,7 +223,7 @@ export function remeasuredStats(extra) {
 // Ruling 1232: one op the full runs missed, judged on its re-measurement alone (`extra`), never pooled with its full
 // runs' (`base`, judgeSpeed's, kept for reference). It qualifies on `required` runs re-measured on both lanes, each
 // lane of each run holding exactly samples 1..`samples`, each once and usable (no cause), nothing beside them (ruling
-// 1278 (c): the bound it is held to is an n of that size); the account is the base's but for that. -> judgeSpeed's
+// 1278 (c): the record an acceptance is held to is of that n, ruling 1308); the account is the base's but for that. -> judgeSpeed's
 // shape over the re-measurement, with `remeasured: {runs, vendor, cua, need: {runs, samples}, short: [{run, vendor, cua,
 // off}]}` (its usable sample counts, and each run with the lanes `off` that plan, by their usable counts) and `base:
 // {vendor, cua, deltaPct, beat}`. `exact` (ruling 1293's n30 rule, the records' meta.speedExtraJudge): exactly `required`

@@ -327,7 +327,8 @@ export function readJudgeFixes(file = JUDGE_FIXES_FILE) {
 //   declared;
 // - a not-judged rule with a ticket (../native-matrix/not-judged.mjs) whose row leaves the judgment (any verdict, now not
 //   judged) and which the rule matches;
-// - an accepted miss (departures.json's acceptedMisses, ruling 1240) whose speed row was a miss and now reads accepted;
+// - an accepted miss (departures.json's acceptedMisses, ruling 1240) whose speed row was a miss and now reads accepted,
+//   never a held one (ruling 1309: it applies to nothing);
 // - an acceptance withdrawn (departures.json's withdrawnAcceptances, ruling 1285) whose speed row was accepted and now
 //   reads a miss;
 // - a fix of the judge's own (readJudgeFixes, ruling 1239) that lists the cell.
@@ -346,7 +347,7 @@ function explanationOf({cell, was, now}, {departures, rules, acceptedMisses, wit
   if (rule && was !== 'not judged' && now === 'not judged' && typeof rule.ticket === 'string' && rule.ticket && cites(rule)) {
     return {kind: 'not judged', declaration: rule.condition, ticket: rule.ticket, ruling: rule.ruling};
   }
-  const accepted = acceptedMisses.find(e => rowKey(e) === cell);
+  const accepted = acceptedMisses.find(e => rowKey(e) === cell && e.held === undefined);
   if (accepted && ['missed', 'missed-remeasured'].includes(was) && now === 'accepted-miss' && cites(accepted)) {
     return {kind: 'accepted miss', declaration: null, ticket: accepted.ticket ?? null, ruling: accepted.ruling};
   }

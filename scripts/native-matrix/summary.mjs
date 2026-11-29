@@ -84,7 +84,7 @@ import {composingRetriesOf, renderComposingRetries} from './composing-retries.mj
 import {renderWarmUp, warmUpOf} from './warm-up.mjs';
 import {probeReadingsOf, renderProbeReadings} from './probe-readings.mjs';
 import {renderWitnessControl, witnessControlOf} from './witness-control.mjs';
-import {acceptanceExceeded, acceptedMissProblems, departureProblems, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
+import {acceptanceReasked, acceptedMissProblems, departureProblems, heldAcceptedMisses, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {NO_VERDICT_CAUSES, sampleCause} from './front-key.mjs';
 import {cellsOf, manifestOf, SPEED_OPS} from './manifest.mjs';
@@ -458,16 +458,19 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   }
   speed.sort((a, b) => a.id.localeCompare(b.id));
   // Ruling 1240: a miss the owner accepted (departures.json's acceptedMisses) stays judged with its numbers and reads
-  // accepted; an entry whose op did not miss applies to nothing. Ruling 1278: one whose re-measurement is worse than
-  // the entry's bound is not accepted, and is the owner's with why (./departures.mjs acceptanceExceeded); one whose
-  // re-measurement does not qualify (cell-verdict.mjs judgeRemeasured) is neither a miss nor held to the bound: the
-  // acceptance is not evaluated, said, and the op is the owner's.
+  // accepted; an entry whose op did not miss applies to nothing. Ruling 1308: one whose re-measurement is worse than the
+  // vendor by more than the entry's record's run-to-run spread is re-asked, the owner's with why (./departures.mjs
+  // acceptanceReasked); one whose re-measurement does not qualify (cell-verdict.mjs judgeRemeasured) is neither a miss
+  // nor held to the record: the acceptance is not evaluated, said, and the op is the owner's. Ruling 1309: a held entry
+  // applies to nothing; its row is judged as if unnamed, and its owner line names the hold.
   const accepting = new Map(usableAcceptedMisses(acceptances).map(e => [e.id, e]));
+  const holding = new Map(heldAcceptedMisses(acceptances).map(e => [e.id, e]));
   for (const s of speed) {
+    if (holding.has(s.id)) { const e = holding.get(s.id); s.acceptanceHeld = {ticket: e.ticket, ruling: e.ruling, by: e.held.ruling, why: e.held.why}; }
     if (s.remeasured && s.beat === null && accepting.has(s.id)) s.acceptanceNotEvaluated = {ticket: accepting.get(s.id).ticket};
     if (s.beat !== false || !accepting.has(s.id)) continue;
-    const entry = accepting.get(s.id), exceeded = acceptanceExceeded(entry, s);
-    if (exceeded) s.acceptanceExceeded = {ticket: entry.ticket, ...exceeded};
+    const entry = accepting.get(s.id), reasked = acceptanceReasked(entry, s);
+    if (reasked) s.acceptanceReasked = {ticket: entry.ticket, ...reasked};
     else s.accepted = {ticket: entry.ticket, ruling: entry.ruling};
   }
   const acceptedMisses = speed.filter(s => s.accepted).map(s => ({section: 'speed', id: s.id, ...s.accepted, vendor: s.vendor, cua: s.cua, deltaPct: s.deltaPct, ...(s.remeasured ? {remeasured: s.remeasured} : {})}));
@@ -594,18 +597,21 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   const shortOf = r => [...(r.need.exact && r.runs.length !== r.need.runs ? [`${r.runs.length} runs re-measured, where the ${SPEED_EXTRA_JUDGE} rule takes exactly ${r.need.runs}`]
     : r.runs.length < r.need.runs ? [`${r.runs.length} of the ${r.need.runs} runs it needs re-measured`] : []),
     ...r.short.map(c => `run ${c.run} holds ${c.vendor} vendor and ${c.cua} cua usable samples, where each re-measured run needs exactly samples 1 to ${r.need.samples} on each lane, each usable once (off: ${c.off.join(' and ')})`)].join('; ');
-  const remeasuredLine = s => `speed: ${s.id} ${s.beat === true ? 'passes on re-measurement' : s.beat === false ? 'missed the 10% beat on re-measurement' : 'not qualified on re-measurement'} (${s.beat === null && s.remeasured.need ? `${shortOf(s.remeasured)}; ` : ''}cua ${round(s.cua?.median)} ms against ${round(s.vendor?.median)} ms, p95 ${round(s.cua?.p95)} against ${round(s.vendor?.p95)}, n = ${nOf(s.remeasured)}; ${s.noBase ? 'no base beneath it, a proof run' : `the base's n = ${s.base.vendor?.n ?? 0}: cua ${round(s.base.cua?.median)} ms against ${round(s.base.vendor?.median)} ms`}): the owner's whatever the numbers (ruling 1232)${s.acceptanceExceeded ? exceededNote(s.acceptanceExceeded) : ''}${s.acceptanceNotEvaluated ? `; ${s.acceptanceNotEvaluated.ticket}'s acceptance not evaluated: the re-measurement does not qualify` : ''}`;
+  const remeasuredLine = s => `speed: ${s.id} ${s.beat === true ? 'passes on re-measurement' : s.beat === false ? 'missed the 10% beat on re-measurement' : 'not qualified on re-measurement'} (${s.beat === null && s.remeasured.need ? `${shortOf(s.remeasured)}; ` : ''}cua ${round(s.cua?.median)} ms against ${round(s.vendor?.median)} ms, p95 ${round(s.cua?.p95)} against ${round(s.vendor?.p95)}, n = ${nOf(s.remeasured)}; ${s.noBase ? 'no base beneath it, a proof run' : `the base's n = ${s.base.vendor?.n ?? 0}: cua ${round(s.base.cua?.median)} ms against ${round(s.base.vendor?.median)} ms`}): the owner's whatever the numbers (ruling 1232)${s.acceptanceReasked ? reaskedNote(s.acceptanceReasked) : ''}${s.acceptanceNotEvaluated ? `; ${s.acceptanceNotEvaluated.ticket}'s acceptance not evaluated: the re-measurement does not qualify` : ''}${heldNote(s)}`;
+  // Ruling 1309: the hold on a row whose acceptance is held, said on its owner line.
+  const heldNote = s => (s.acceptanceHeld ? `; ${s.acceptanceHeld.ticket}'s acceptance (ruling ${s.acceptanceHeld.ruling}) is held by ruling ${s.acceptanceHeld.by}: ${s.acceptanceHeld.why}` : '');
   const ratio = v => (v === null ? 'unread' : v.toFixed(3));
-  // Worse than the bound on a measure, or the bound not evaluated on one (no ratio): either way not the accepted miss.
-  const exceededNote = e => {
-    const bound = `${e.ticket}'s accepted bound (ruling ${e.ruling}, ${e.evidence})`, unread = e.unread ?? [];
-    if (!e.worse.length) return `; ${bound} could not be evaluated (cua/vendor ${unread.map(k => `${k} unread`).join(', ')}): the acceptance is withheld`;
-    return `; worse than ${bound} on ${e.worse.join(' and ')}: cua/vendor median ${ratio(e.ratios.median)} against ${ratio(e.bound.median)}, p95 ${ratio(e.ratios.p95)} against ${ratio(e.bound.p95)}, `
-      + (unread.length ? `and not evaluated on ${unread.join(' and ')}: the acceptance is withheld` : 'so no longer the accepted miss');
+  // Ruling 1308: worse than the vendor by more than the record's spread on a measure, or the margin not evaluated on one
+  // (no ratio): either way not the accepted miss.
+  const reaskedNote = e => {
+    const spread = `${e.ticket}'s record's run-to-run spread (ruling ${e.ruling}, ${e.evidence})`, unread = e.unread ?? [];
+    if (!e.worse.length) return `; ${spread} could not be evaluated (cua/vendor ${unread.map(k => `${k} unread`).join(', ')}): the acceptance is withheld`;
+    return `; worse than the vendor by more than ${spread} on ${e.worse.join(' and ')}: cua/vendor median ${ratio(e.ratios.median)} against at most ${ratio(e.margins.median)}, p95 ${ratio(e.ratios.p95)} against at most ${ratio(e.margins.p95)}, `
+      + (unread.length ? `and not evaluated on ${unread.join(' and ')}: the acceptance is withheld` : 'so the acceptance is re-asked');
   };
   const evidence = evidenceOf(full);
   const owner = [
-    ...speedMisses.map(s => `speed: ${s.id} missed the 10% beat (cua ${round(s.cua.median)} ms against ${round(s.vendor.median)} ms, p95 ${round(s.cua.p95)} against ${round(s.vendor.p95)})`),
+    ...speedMisses.map(s => `speed: ${s.id} missed the 10% beat (cua ${round(s.cua.median)} ms against ${round(s.vendor.median)} ms, p95 ${round(s.cua.p95)} against ${round(s.vendor.p95)})${heldNote(s)}`),
     ...speed.filter(s => s.remeasured && s.beat !== true && !s.accepted).map(remeasuredLine),
     ...(findingVerdict === 'parity' ? ['finding elements: parity on the resolved sum (the owner decides)'] : []),
     ...interference.cua.declared.map(d => `not interfering: ${d.id}: ${d.cause}`),

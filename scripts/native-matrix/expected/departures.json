@@ -17,33 +17,125 @@
       "ruling": "1228"
     }
   ],
-  "acceptedMissesAbout": "Ruling 1240: a speed op whose miss of the 10% beat the owner accepted (scripts/native-matrix/departures.mjs readAcceptedMisses). Each entry names the speed row ({section: 'speed', id}), its ticket and its ruling. The op stays judged and shown with its numbers; a miss it covers reads accepted, blocks nothing and is no owner's fork. An entry that names no speed row, or cites no ticket or ruling, is itself a failure. Ruling 1278: an entry's optional bound (the re-measurement it was accepted at: ruling, evidence, n, cua and vendor median and p95) holds the acceptance only while a re-measurement's cua/vendor median and p95 ratios are each at most the bound's; worse, the miss is the owner's again, with why (scripts/native-matrix/departures.mjs acceptanceExceeded).",
+  "acceptedMissesAbout": "Ruling 1240: a speed op whose miss of the 10% beat the owner accepted (scripts/native-matrix/departures.mjs readAcceptedMisses). Each entry names the speed row ({section: 'speed', id}), its ticket and its ruling. The op stays judged and shown with its numbers; a miss it covers reads accepted, blocks nothing and is no owner's fork. An entry that names no speed row, or cites no ticket or ruling, is itself a failure. Ruling 1308 (1278's bound, lowered by 1308): an entry states what the owner accepted with the numbers of every sitting that measured the row, its history (run, evidence, n a side, form 'full' or 're-measure', cua and vendor median and p95, the verdict as the judge printed it then, and their precision: shown and validated, never judged), and may name its record, the re-measurement it is held to (ruling, run, evidence, and per run its n and cua and vendor median and p95; built by scripts/native-matrix/acceptance-record.mjs). A later re-measurement keeps the acceptance while cua/vendor - 1, on median and on p95 each, is at most the record's run-to-run spread (its largest per-run ratio less its smallest); worse on either, or a ratio that cannot be formed, and the acceptance is re-asked: the miss is the owner's again, with why (departures.mjs acceptanceReasked). A full run's n = 3 miss is not held to the record. A malformed record or history is itself a failure. Ruling 1309: an entry may be held ({ruling, why}): kept and validated, it applies to nothing, so its row is judged as if no entry named it and its owner line names the hold.",
   "acceptedMisses": [
     {
       "section": "speed",
       "id": "electron/method.paste.replace",
       "ticket": "#614",
       "ruling": "1287",
-      "bound": {
-        "ruling": "1287",
-        "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
-        "n": 30,
-        "cua": {"median": 58.006, "p95": 111.465},
-        "vendor": {"median": 59.743, "p95": 176.349}
-      }
+      "held": {"ruling": "1309", "why": "held until the owner answers ruling 1308's question on the five near-parity rows"},
+      "record": {
+        "ruling": "1308",
+        "run": "46290854952",
+        "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+        "runs": [
+          {"run": 1, "n": 10, "cua": {"median": 62.204, "p95": 88.893}, "vendor": {"median": 59.341, "p95": 178.915}},
+          {"run": 2, "n": 10, "cua": {"median": 64.427, "p95": 139.032}, "vendor": {"median": 75.423, "p95": 134.511}},
+          {"run": 3, "n": 10, "cua": {"median": 59.228, "p95": 98.997}, "vendor": {"median": 58.197, "p95": 90.952}}
+        ]
+      },
+      "history": [
+        {
+          "run": "46165236186",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 138.7, "p95": 150.2},
+          "vendor": {"median": 157.3, "p95": 163.3},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
+          "run": "46183449035",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 58.006, "p95": 111.465},
+          "vendor": {"median": 59.743, "p95": 176.349},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        },
+        {
+          "run": "46204340204",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-full-1288",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 128.6, "p95": 142.5},
+          "vendor": {"median": 125.7, "p95": 177.2},
+          "verdict": "accepted miss (#614, ruling 1287)",
+          "precision": "as printed"
+        },
+        {
+          "run": "46290854952",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 59.785, "p95": 98.997},
+          "vendor": {"median": 62.973, "p95": 137.398},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        }
+      ]
     },
     {
       "section": "speed",
       "id": "textedit/method.paste.replace",
       "ticket": "#614",
       "ruling": "1287",
-      "bound": {
-        "ruling": "1287",
-        "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
-        "n": 30,
-        "cua": {"median": 29.836, "p95": 76.795},
-        "vendor": {"median": 30.576, "p95": 129.691}
-      }
+      "held": {"ruling": "1309", "why": "held until the owner answers ruling 1308's question on the five near-parity rows"},
+      "record": {
+        "ruling": "1308",
+        "run": "46290854952",
+        "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+        "runs": [
+          {"run": 1, "n": 10, "cua": {"median": 33.924, "p95": 96.246}, "vendor": {"median": 48.468, "p95": 109.945}},
+          {"run": 2, "n": 10, "cua": {"median": 35.352, "p95": 63.986}, "vendor": {"median": 31.188, "p95": 51.609}},
+          {"run": 3, "n": 10, "cua": {"median": 36.575, "p95": 47.148}, "vendor": {"median": 20.823, "p95": 30.694}}
+        ]
+      },
+      "history": [
+        {
+          "run": "46165236186",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 51.7, "p95": 66.1},
+          "vendor": {"median": 89.6, "p95": 99.5},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
+          "run": "46183449035",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 29.836, "p95": 76.795},
+          "vendor": {"median": 30.576, "p95": 129.691},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        },
+        {
+          "run": "46204340204",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-full-1288",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 66.4, "p95": 150.2},
+          "vendor": {"median": 79.2, "p95": 142.1},
+          "verdict": "accepted miss (#614, ruling 1287)",
+          "precision": "as printed"
+        },
+        {
+          "run": "46290854952",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 34.753, "p95": 66.501},
+          "vendor": {"median": 31.569, "p95": 58.408},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        }
+      ]
     }
   ],
   "withdrawnAcceptancesAbout": "Ruling 1285: an accepted miss withdrawn because its ticket closed (scripts/native-matrix/departures.mjs readWithdrawnAcceptances). Each entry names the speed row, the ticket the acceptance cited, the ruling that accepted it (accepted) and the ruling that withdrew it (ruling). It applies to nothing in a judgment; rejudge-base reads a base row that was an accepted miss and now reads a miss as explained by it (scripts/hosted-sittings/split.mjs explanationOf).",

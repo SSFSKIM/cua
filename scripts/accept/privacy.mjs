@@ -7,7 +7,10 @@ import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-export const HOME_PATH = /\/(?:Users|home)\/[A-Za-z0-9._-]+/g;
+// A home path's name is ASCII letters, digits, `.`, `_`, `-` and any non-ASCII character, so `/Users/josé/x` and
+// `/home/<cjk name>/x` hit like `/Users/alice/x`. (The CLI reads files as latin1, so a UTF-8 name arrives as characters
+// from U+0080 up and matches the same way, and the rewrite round-trips every byte.)
+export const HOME_PATH = /\/(?:Users|home)\/[A-Za-z0-9._\u0080-\u{10FFFF}-]+/gu;
 export const RUNNER_HOMES = new Set(['/Users/runner', '/home/runner']);
 
 // A runner home is exempt only when the whole path component is `runner`: the match ends the text or is followed by `/`,

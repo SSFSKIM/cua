@@ -35,6 +35,19 @@ test('the runner exemption holds only for the whole path component', () => {
   assert.equal(scrubHomePaths('"/Users/runner" /Users/runner'), '"/Users/runner" /Users/runner');
 });
 
+test('a home name with a non-ASCII character hits and scrubs, in whole, on both systems', () => {
+  const mac = '/Users/\u{C8FC}\u{C5F0}/doc', linux = '/home/jos\u{E9}/doc', both = '/Users/ren\u{E9}e-x/a';
+  for (const t of [mac, linux, both]) assert.equal(homePathHits(t), 1, t);
+  assert.equal(scrubHomePaths(mac), '~/doc');
+  assert.equal(scrubHomePaths(linux), '~/doc');
+  assert.equal(scrubHomePaths(both), '~/a');
+  assert.equal(homePathHits('/Users/runner\u{E9}/a'), 1);
+  // as the CLI reads it: UTF-8 bytes seen as latin1
+  const seen = Buffer.from(mac, 'utf8').toString('latin1');
+  assert.equal(homePathHits(seen), 1);
+  assert.equal(Buffer.from(scrubHomePaths(seen), 'latin1').toString('utf8'), '~/doc');
+});
+
 test('the scrub replaces each non-runner prefix with ~, keeps the suffix, and leaves runner homes alone', () => {
   assert.equal(scrubHomePaths('/Users/alice/x/y'), '~/x/y');
   assert.equal(scrubHomePaths('a=/home/bob/z b=/Users/alice'), 'a=~/z b=~');

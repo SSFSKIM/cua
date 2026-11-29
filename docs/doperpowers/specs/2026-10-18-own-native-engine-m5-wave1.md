@@ -146,8 +146,13 @@ session's to add on `docs/117-progress`).
 - [x] Ruling 1303's re-measure, 46290854952 at 8fc17980b: OWNER, with nothing failed. The 7 filtered cells qualify,
   #612 runs clean, and the pristine put-back held 12/12 on its first live run. Ruling 1308 makes it the record
   (8437af441). Evidence: docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303.
-- [ ] Ruling 1308's accepted-miss rule (run-to-run spread, per-run history), with both #614 entries held by 1309. In
-  progress.
+- [x] Ruling 1308's accepted-miss rule (run-to-run spread, per-run history), with both #614 entries held by 1309.
+  Reviewed 2026-11-29 (ac6c55132, fixes 3616c7b60, 3d749a797; two rounds).
+  - A record must be at least 3 runs of 10 samples a lane, with finite ratios. Every entry needs a record and a history.
+  - History is shown under the row and never judged.
+  - Rejudged locally, the record reads OWNER, with all five rows the owner's.
+  - Reusing 1288 as a base while the holds stand would need its own ruling: rejudge-base refuses the paste rows'
+    accepted-miss → missed change there.
 - [ ] The owner's answer on the five near-parity speed rows. Until it comes, sitting C reads OWNER, not passed. Entries
   for the three rows not yet accepted are prepared in the record's `owner-question-1308.json`.
 - [ ] Sitting D: never run on a runner. Ruling 1309 says go, on xcode-27, once the 1308 change is reviewed and pushed.

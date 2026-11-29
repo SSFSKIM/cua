@@ -18,7 +18,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {emptyFieldCell, fieldCheckCell, intervalOf, nextPreMs, postValidity, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, probeProblem, EMPTY_HASH, scheduledActCell} from './probe-plan.mjs';
 import {activate, alertCheck, caseRow, device, focusOf, js, mark, push, quiet, read, sendKeys} from './steps.mjs';
-import {ABC, applyDeclarations, COMPOSITION, CONDITIONS, INPUT_SOURCE_CHANGED, KOREAN_2SET, midSwitchAnswer, midSwitchAnswers, readDeclarations, UNICODE_USERS, unicodeCase, unicodeRowsOf} from './unicode-plan.mjs';
+import {ABC, applyDeclarations, COMPOSITION, CONDITIONS, INPUT_SOURCE_CHANGED, KOREAN_2SET, midSwitchAnswer, readDeclarations, UNICODE_USERS, unicodeCase, unicodeRowsOf} from './unicode-plan.mjs';
 
 const j = JSON.stringify;
 // A reading that follows an action asynchronously (a web view's value after a key, an app's input source after its
@@ -49,7 +49,6 @@ export async function unicodeSection(ctx, plan) {
   }
   const {unused} = applyDeclarations(ctx.rows.slice(first), readDeclarations());
   ctx.meta.unicode.unusedDeclarations = unused.map(({id, engine}) => ({id, engine}));
-  ctx.meta.unicode.midSwitchAnswers = midSwitchAnswers(ctx.rows.slice(first));
 }
 
 // A source selected through the probe and read back, with the keyboard layout read beside it. -> whether it holds.
@@ -204,11 +203,11 @@ async function perContextRows(ctx, field, rows) {
 }
 
 // The mid-switch row: the Latin source, the field's scene in front, a long keyed typeText, and the probe's switch to
-// Korean scheduled inside it. It must stop with inputSourceChanged, its sentence's answer agreeing with the meta and
-// the field (`midSwitchAnswer`, #616): an exact count that is `cua/entered` and the field's length, or no number with
-// `cua/enteredRange` {0, the total}; and the field holding exactly the text's
-// first that many units (its hash). A range answer passes so, and the section's `midSwitchAnswers` names it for design,
-// since every mid-switch field is readable and should be read back exactly. The Latin source is selected again after it.
+// Korean scheduled inside it. It must stop with inputSourceChanged, its sentence agreeing with the meta
+// (`midSwitchAnswer`, #616, ruling 1300): after a key down, no number with `cua/enteredRange` {0, the total}; before
+// any, `cua/entered` 0 with `cua/beforeInput` and the field unchanged; a number anywhere else fails. And the field must
+// hold exactly the text's first `length` units (its hash), at most the whole text. The Latin source is selected again
+// after it.
 async function midSwitchRow(ctx, r) {
   const field = r.field;
   await quiet(ctx, field);
@@ -248,13 +247,12 @@ async function midSwitchAttempt(ctx, r, {preMs, key}) {
   const entered = act.engine?.entered ?? null, switchedAt = finished?.answer?.selectedAt;
   const interval = intervalOf(ctx.engine, act);
   const stopped = act.value.threw === true && INPUT_SOURCE_CHANGED.test(act.value.message ?? '');
-  const enteredRange = act.engine?.enteredRange ?? null, length = check.value?.length ?? null;
-  const {answer, said, sentenceAgrees} = midSwitchAnswer(act.value.message, {entered, enteredRange, length, total: r.string.text.length});
+  const enteredRange = act.engine?.enteredRange ?? null, beforeInput = act.engine?.beforeInput ?? null, length = check.value?.length ?? null;
+  const {answer, sentenceAgrees} = midSwitchAnswer(act.value.message, {entered, enteredRange, beforeInput, length, total: r.string.text.length});
   const prefix = Number.isInteger(length) && check.value?.hash === sha256Hex(r.string.text.slice(0, length));
-  const exact = answer === 'exact' && sentenceAgrees && prefix, inRange = answer === 'range' && sentenceAgrees && prefix;
-  const row = {ok: stopped && (exact || inRange), inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
-    outcome: {stopped, errorName: act.value.errorName, message: act.value.message ?? null, answer, said, sentenceAgrees, entered,
-      ...(enteredRange ? {enteredRange, inRange} : {}), length, exact, intervalSource: interval?.source ?? null,
+  const row = {ok: stopped && sentenceAgrees && prefix, inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
+    outcome: {stopped, errorName: act.value.errorName, message: act.value.message ?? null, answer, sentenceAgrees, entered, enteredRange, beforeInput,
+      length, prefix, intervalSource: interval?.source ?? null,
       switchOffsetMs: interval && Number.isFinite(switchedAt) ? switchedAt - interval.from : null}};
   const why = probeProblem(finished?.answer) ?? postValidity(switchedAt, interval)?.replace('the probe posted', 'the probe switched');
   if (why) return end({...row, ok: false, invalid: why}, {retry: true, preMs: nextPreMs({callAt: act.value.callAt, interval, postedAt: switchedAt, scheduled: started.scheduled, preMs})});

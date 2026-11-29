@@ -20,13 +20,12 @@ export function rejudgeMidSwitch(row) {
   const fields = {entered: o.entered ?? null, length: o.length ?? null, exact: o.exact === true, recordedOk: row.ok === true};
   if (typeof o.message === 'string') {
     const stopped = INPUT_SOURCE_CHANGED.test(o.message);
-    // #616: the sentence's count, or its range and total, agreeing with the recorded meta and field length; the field's
-    // hash as the live judge recorded it (exact for a count, inRange for a range).
-    const {answer, sentenceAgrees} = midSwitchAnswer(o.message, {entered: o.entered ?? null, enteredRange: o.enteredRange ?? null, length: o.length ?? null,
-      total: MID_SWITCH.text.length});
-    const held = answer === 'exact' ? o.exact === true : answer === 'range' && o.inRange === true;
-    return {...head, ok: stopped && sentenceAgrees && held, stopped, answer, sentenceAgrees, ...fields,
-      ...(o.enteredRange ? {enteredRange: o.enteredRange, inRange: o.inRange === true} : {}), basis: 'the engine\'s message'};
+    // #616 (ruling 1300): the sentence agreeing with the recorded meta, and the field a prefix of the text as the live
+    // judge recorded it (`prefix`; rows before it, `exact`). A number other than a stop before any key down fails.
+    const {answer, sentenceAgrees} = midSwitchAnswer(o.message, {entered: o.entered ?? null, enteredRange: o.enteredRange ?? null,
+      beforeInput: o.beforeInput ?? null, length: o.length ?? null, total: MID_SWITCH.text.length});
+    const prefix = o.prefix === true || (o.prefix === undefined && o.exact === true);
+    return {...head, ok: stopped && sentenceAgrees && prefix, stopped, answer, sentenceAgrees, ...fields, basis: 'the engine\'s message'};
   }
   const threwShort = o.errorName != null && Number.isInteger(o.entered) && o.entered < MID_SWITCH.text.length;
   return {...head, unjudged: 'no message kept: the stop\'s cause is not established', consistent: threwShort && o.exact === true, ...fields,

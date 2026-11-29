@@ -25,21 +25,27 @@ test('a kept message that names another stop fails though the field holds exactl
   assert.deepEqual([out.ok, out.stopped], [false, false]);
 });
 
-test('a row that kept the message is judged by the engine\'s sentence; an invalid row stays invalid', () => {
+test('a row that kept the message is judged by the engine\'s sentence; a count of an engine before #616 fails (ruling 1300); an invalid row stays invalid', () => {
   const sentence = 'Computer Use server error -10005: The input source changed after 194 of 1079 characters were entered; get the app\'s state to see what was typed.';
-  assert.equal(rejudgeMidSwitch(recorded({message: sentence})).ok, true);
+  const counted = rejudgeMidSwitch(recorded({message: sentence}));
+  assert.deepEqual([counted.ok, counted.stopped, counted.answer], [false, true, 'count'], 'a number after a key down fails though the field agrees');
   assert.equal(rejudgeMidSwitch(recorded({message: 'Computer Use server error -10005: Timed out'})).stopped, false);
   assert.deepEqual(rejudgeMidSwitch(recorded({}, {invalid: 'the probe switched 10 ms after the action\'s interval'})),
     {id: 'textedit/midSwitch/typeText.long', engine: 'cua', sample: 3, invalid: 'the probe switched 10 ms after the action\'s interval'});
 });
 
-test('#616: a kept no-number sentence is judged by the meta {0, total} and the field the live judge recorded', () => {
-  const sentence = 'Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
-  const row = extra => rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 0, high: 1079}, inRange: true, length: 70, exact: false, ...extra}));
+test('#616 (ruling 1300): a kept no-number sentence passes with meta {0, total} and a prefix; a kept 0 with beforeInput and the field unchanged', () => {
+  const none = 'Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
+  const row = extra => rejudgeMidSwitch(recorded({message: none, entered: null, enteredRange: {low: 0, high: 1079}, length: 70, prefix: true, exact: false, ...extra}));
   const held = row({});
-  assert.deepEqual([held.ok, held.stopped, held.answer, held.sentenceAgrees, held.inRange], [true, true, 'range', true, true]);
-  assert.equal(row({inRange: false}).ok, false, 'the field not the text\'s prefix');
+  assert.deepEqual([held.ok, held.stopped, held.answer, held.sentenceAgrees], [true, true, 'none', true]);
+  assert.equal(row({prefix: false}).ok, false, 'the field not the text\'s prefix');
   assert.equal(row({enteredRange: {low: 67, high: 1079}}).sentenceAgrees, false, 'a low end that is not 0');
   assert.equal(row({enteredRange: {low: 0, high: 70}}).sentenceAgrees, false, 'a high end that is not the whole text');
-  assert.equal(rejudgeMidSwitch(recorded({message: sentence, entered: 70, length: 70})).sentenceAgrees, false, 'a count beside it');
+  assert.equal(row({entered: 70}).sentenceAgrees, false, 'a count beside it');
+  const zero = 'Computer Use server error -10005: The input source changed after 0 of 1079 characters were entered.';
+  const before = extra => rejudgeMidSwitch(recorded({message: zero, entered: 0, beforeInput: true, length: 0, prefix: true, exact: false, ...extra}));
+  assert.deepEqual([before({}).ok, before({}).answer], [true, 'zero']);
+  assert.equal(before({beforeInput: null}).ok, false, '0 without beforeInput');
+  assert.equal(before({length: 3, prefix: true}).ok, false, '0 with the field changed');
 });

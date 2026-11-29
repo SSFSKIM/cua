@@ -446,27 +446,29 @@ test('intervention, entered and routeAdvice ride as cua/ meta on results and on 
   for (const key of ['cua/intervention', 'cua/entered', 'cua/routeAdvice', 'cua/delivery']) assert.equal(meta[key], null, key);
 });
 
-test('#616: an inputSourceChanged stop carries the field\'s count as cua/entered, or the range as cua/enteredRange in its place; the next call starts over', async t => {
-  const readBack = 'The input source changed after 70 of 1079 characters were entered, as the field reads back; type the rest from there.';
-  const range = 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
-  let read = true;
+test('#616: an inputSourceChanged stop carries cua/enteredRange {0, total} and no count after a key down, or cua/entered 0 with cua/beforeInput before any; the next call starts over', async t => {
+  const none = 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
+  const before = 'The input source changed after 0 of 1079 characters were entered.';
+  let keyed = true;
   const {getApp, call, meta} = await session(t, {handlers: {
     'execute:type_text': () => {
-      if (read) throw new EngineFailure(-10005, readBack, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", entered: 70}});
-      throw new EngineFailure(-10005, range, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", enteredRange: {low: 0, high: 1079}}});
+      if (keyed) throw new EngineFailure(-10005, none, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", enteredRange: {low: 0, high: 1079}}});
+      throw new EngineFailure(-10005, before, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", startedAt: null, endedAt: null, entered: 0, beforeInput: true}});
     },
     'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'"}}),
   }});
   const {app} = await getApp('TextEdit');
-  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${readBack}` && error.errorName === 'inputSourceChanged');
-  assert.equal(meta['cua/entered'], 70);
-  assert.equal(meta['cua/enteredRange'], null);
-  read = false;
-  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${range}`);
-  assert.equal(meta['cua/entered'], null, 'no single number where only a range can be told');
+  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${none}` && error.errorName === 'inputSourceChanged');
+  assert.equal(meta['cua/entered'], null, 'no number after a key down');
   assert.deepEqual(meta['cua/enteredRange'], {low: 0, high: 1079});
+  assert.equal(meta['cua/beforeInput'], null);
+  keyed = false;
+  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${before}`);
+  assert.equal(meta['cua/entered'], 0);
+  assert.equal(meta['cua/beforeInput'], true);
+  assert.equal(meta['cua/enteredRange'], null);
   await call(() => app.pressKey('a'));
-  assert.equal(meta['cua/enteredRange'], null, 'none left standing');
+  for (const key of ['cua/enteredRange', 'cua/beforeInput', 'cua/entered']) assert.equal(meta[key], null, `${key}: none left standing`);
 });
 
 test('cua/settle rides on the observation whose settle hit its cap, and on no other', async t => {

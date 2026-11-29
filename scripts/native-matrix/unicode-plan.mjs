@@ -5,9 +5,8 @@
 // field, under five conditions, in this order:
 //   latin       the Latin source (ABC) selected, the field's scene in front
 //   midSwitch   the Latin source, then `--probe input-source <Korean> --at` switching it during a long keyed typeText,
-//               which must stop with inputSourceChanged and an entered count equal to the field's length, the field
-//               holding exactly that much of the text, or (#616) a range the field's length lies in, the field holding
-//               exactly that much
+//               which must stop with inputSourceChanged stating no number (#616), the field holding a prefix of the
+//               text, or, stopped before any key down, 0 with the field unchanged
 //   korean      the Korean source (2-Set) selected, the field's scene in front
 //   composing   the Korean source, a Hangul composition in progress in the user window (the probe's ANSI r into another
 //               scene's field, in front), the field's scene behind it; the user's field must keep its value through
@@ -38,49 +37,27 @@ export const UNICODE_METHODS = Object.freeze(['typeText', 'paste']);
 export const PRESS_KEY = Object.freeze({id: 'rk', text: 'rk', keys: 'r k'});
 // The mid-switch row's long keyed text, so the switch lands inside it.
 export const MID_SWITCH = Object.freeze({id: 'long', text: Array.from({length: 24}, () => TYPED).join(' ')});
-// The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift inputSourceChanged): a count the
-// read-back confirmed ("after <n> of <total> characters"), or (#616, ruling 1299) no number: "part-way, so cua could
-// not confirm how much was entered". The cell sees a plain Error (the REPL's boundary), so the stop is told by this
-// sentence in its message, never by an error name.
+// The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift inputSourceChanged): after a key
+// down went out (#616, ruling 1299), no number, "part-way, so cua could not confirm how much was entered"; before any,
+// "after 0 of <total> characters". A count other than 0 is an engine before #616's. The cell sees a plain Error (the
+// REPL's boundary), so the stop is told by this sentence in its message, never by an error name.
 export const INPUT_SOURCE_CHANGED = /The input source changed (?:after (\d+) of (\d+) characters|part-way, so cua could not confirm how much was entered;)/;
-// The mid-switch fields, every one a field whose text accessibility reads (TextEdit's document, the Chrome page's
-// textarea, the Electron fixture's field): the engine should read each back exactly (#616, ruling 1294 3), so a range
-// answer on one passes its row when it holds and is flagged for design (`midSwitchAnswers`).
-export const READABLE_FIELDS = Object.freeze([...UNICODE_FIELDS]);
 
-// #616: a mid-switch stop's answer judged by what its sentence says, agreeing with the meta and the field. An exact
-// answer agrees when its count is `cua/entered`, no range rides beside it, its total is the text's, and the field is
-// that long. One with no number (a range) when `cua/enteredRange` is {low: 0, high: the text's length} (0 < total),
-// no count rides beside it, and the field's length lies in it. Whether the field holds the text's first `length`
-// units is the caller's (its hash).
-// -> {answer: 'exact' | 'range' | null, said: {count, total} | {}, or null, sentenceAgrees}
-export function midSwitchAnswer(message, {entered = null, enteredRange = null, length = null, total}) {
+// #616 (ruling 1300): a mid-switch stop's answer judged by what its sentence says, agreeing with the meta. After a key
+// down ('none', no number): no `cua/entered`, `cua/enteredRange` {0, the text's length}, no beforeInput. Before any key
+// down ('zero'): "after 0 of <the text's length>", `cua/entered` 0, `cua/beforeInput` true, no range, and the field
+// unchanged (empty). A number anywhere else ('count') never agrees. The field holding a prefix of the text, at most
+// its length, is the caller's to check too (its hash).
+// -> {answer: 'none' | 'zero' | 'count' | null, sentenceAgrees}
+export function midSwitchAnswer(message, {entered = null, enteredRange = null, beforeInput = null, length = null, total}) {
   const m = typeof message === 'string' ? INPUT_SOURCE_CHANGED.exec(message) : null;
-  if (!m) return {answer: null, said: null, sentenceAgrees: false};
-  const exact = m[1] !== undefined;
-  const said = exact ? {count: Number(m[1]), total: Number(m[2])} : {};
-  const measured = Number.isInteger(length);
-  const sentenceAgrees = exact
-    ? measured && said.total === total && entered === said.count && enteredRange == null && length === said.count
-    : measured && entered == null && enteredRange?.low === 0 && enteredRange?.high === total && 0 < total && length <= total;
-  return {answer: exact ? 'exact' : 'range', said, sentenceAgrees};
-}
-
-// #616 (ruling 1294 3): the section's mid-switch answers counted per engine, exact and range, with every range answer
-// on a readable field (READABLE_FIELDS) named for design; rows the run left invalid are not counted.
-export function midSwitchAnswers(rows) {
-  const out = {};
-  for (const row of rows) {
-    if (row.condition !== 'midSwitch' || row.invalid) continue;
-    const tally = (out[row.engine] ??= {exact: 0, range: 0, none: 0, rangeOnReadable: []});
-    const answer = row.outcome?.answer;
-    if (answer === 'exact') tally.exact++;
-    else if (answer === 'range') {
-      tally.range++;
-      if (READABLE_FIELDS.includes(row.target ?? row.scene)) tally.rangeOnReadable.push({id: row.id, sample: row.sample});
-    } else tally.none++;
+  if (!m) return {answer: null, sentenceAgrees: false};
+  const measured = Number.isInteger(length) && length <= total;
+  if (m[1] === undefined) {
+    return {answer: 'none', sentenceAgrees: measured && entered == null && beforeInput !== true && enteredRange?.low === 0 && enteredRange?.high === total && total > 0};
   }
-  return out;
+  if (Number(m[1]) !== 0) return {answer: 'count', sentenceAgrees: false};
+  return {answer: 'zero', sentenceAgrees: measured && Number(m[2]) === total && entered === 0 && beforeInput === true && enteredRange == null && length === 0};
 }
 // The background conditions' user window per field: another scene's text field (TextEdit's own with Electron's).
 export const UNICODE_USERS = Object.freeze({textedit: 'electron', chrome: 'textedit', electron: 'textedit'});

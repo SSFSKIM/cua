@@ -1,0 +1,126 @@
+# #610: one run's samples.jsonl as tables. Run with -I.
+#   python3 -I summarize.py <samples.jsonl> [--states] [--slow <ms>]
+# Per cell and command: n, failures, the latency's median, 90th and 99th percentile and maximum (ms), and how many
+# samples took 250 ms and 1 s or more. --states prints each page's own account of its state at every probe;
+# --slow lists every sample at or over the given latency.
+import json, sys
+
+path = sys.argv[1]
+flags = sys.argv[2:]
+rows = [json.loads(line) for line in open(path)]
+CELLS = ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive']
+CMDS = ['evaluate', 'dom-query', 'locator-query', 'locator-attr', 'click-move', 'click-press', 'click-release', 'click-verify', 'frames-2', 'screenshot']
+
+
+def pct(sorted_values, q):
+    if not sorted_values:
+        return float('nan')
+    i = min(len(sorted_values) - 1, max(0, round(q * (len(sorted_values) - 1))))
+    return sorted_values[i]
+
+
+def table(kind, title):
+    picked = [r for r in rows if r['kind'] == kind]
+    if not picked:
+        return
+    print(f'\n## {title}\n')
+    print('| cell | command | n | failed | p50 | p90 | p99 | max | >=250 ms | >=1 s |')
+    print('|---|---|---|---|---|---|---|---|---|---|')
+    for cell in CELLS:
+        for cmd in CMDS:
+            mine = [r for r in picked if r['cell'] == cell and r['cmd'] == cmd]
+            if not mine:
+                continue
+            ms = sorted(r['ms'] for r in mine)
+            failed = sum(1 for r in mine if not r['ok'])
+            print(f"| {cell} | {cmd} | {len(ms)} | {failed} | {pct(ms, .5):.1f} | {pct(ms, .9):.1f} | {pct(ms, .99):.1f} | {ms[-1]:.1f} | "
+                  f"{sum(1 for v in ms if v >= 250)} | {sum(1 for v in ms if v >= 1000)} |")
+
+
+meta = next((r for r in rows if r['kind'] == 'meta'), {})
+end = next((r for r in rows if r['kind'] == 'end'), {})
+print(f"# {meta.get('label')} ({meta.get('chrome')}, setup {meta.get('setup')}): {len(rows)} rows, ended ok={end.get('ok')}")
+for r in rows:
+    if r['kind'] == 'fatal':
+        print('FATAL', r['message'][:600])
+    if r['kind'] == 'detach':
+        print('DETACH', json.dumps(r))
+table('sample', 'Rounds')
+table('dwell', 'Dwell')
+
+clicks = [r for r in rows if r['kind'] == 'sample' and r['cmd'] == 'click-verify']
+if clicks:
+    print('\nclicks the page saw, per cell: ' + ', '.join(
+        f"{cell} {sum(1 for r in clicks if r['cell'] == cell and r.get('landed'))}/{sum(1 for r in clicks if r['cell'] == cell)}" for cell in CELLS
+        if any(r['cell'] == cell for r in clicks)))
+changes = [r for r in rows if r['kind'] == 'window-change']
+if changes:
+    by = {}
+    for r in changes:
+        key = (r['cell'], r['cmd'], r['activeIs'], r['cMap'])
+        by[key] = by.get(key, 0) + 1
+    print('\nwindow changes (cell, after command, active window, third window): ' + '; '.join(f'{k} x{v}' for k, v in by.items()))
+else:
+    print('\nwindow changes: none')
+
+fix_rows = [r for r in rows if r['kind'] == 'fix']
+if fix_rows:
+    print('\n## Fixes (a created, inactive tab after a click; 15 samples each)\n')
+    print('| remedy | applied | frames in 2 s | command | n | failed | p50 | max | >=250 ms |')
+    print('|---|---|---|---|---|---|---|---|---|')
+    notes = {r['fix']: r for r in rows if r['kind'] == 'fix-summary'}
+    order = []
+    for r in fix_rows:
+        if r['fix'] not in order:
+            order.append(r['fix'])
+    for fix in order:
+        for cmd in ['click-move', 'frames-2', 'screenshot', 'click-pipelined']:
+            mine = [r for r in fix_rows if r['fix'] == fix and r['cmd'] == cmd]
+            if not mine:
+                continue
+            ms = sorted(r['ms'] for r in mine)
+            note = notes.get(fix, {})
+            print(f"| {fix} | {note.get('applied')} | {note.get('frames')} | {cmd} | {len(ms)} | {sum(1 for r in mine if not r['ok'])} | {pct(ms, .5):.1f} | "
+                  f"{ms[-1]:.1f} | {sum(1 for v in ms if v >= 250)} |")
+    for fix in order:
+        note = notes.get(fix, {})
+        print(f"fix {fix}: clicks seen {note.get('clicks')}, first window still active {note.get('activeIsFirst')}, its title {note.get('firstWindowTitle')!r}")
+    for r in rows:
+        if r['kind'] == 'fix-note':
+            print(f"fix {r['fix']}: screencast frames received {r.get('framesSeen')}")
+
+procs = [r for r in rows if r['kind'] == 'processes']
+for r in procs:
+    kinds = {}
+    for p in r['list']:
+        key = (p['type'], p['ni'], tuple(p['threadNice']))
+        kinds[key] = kinds.get(key, 0) + 1
+    print(f"processes {r['when']}: " + '; '.join(f'{k[0]} nice {k[1]} threads {list(k[2])} x{v}' for k, v in sorted(kinds.items())))
+
+if '--states' in flags:
+    print('\n## States (each page over 2 s: visibility, focus, animation frames, 50 ms timer ticks of 40)\n')
+    print('| when | cell | visibility | focus | frames | first frames at (ms) | ticks | elapsed |')
+    print('|---|---|---|---|---|---|---|---|')
+    for r in rows:
+        if r['kind'] == 'state':
+            if r.get('ok'):
+                print(f"| {r['when']} | {r['cell']} | {r['vis']} | {r['focus']} | {r['raf']} | {r.get('rafAt')} | {r['ticks']} | {r['elapsed']} |")
+            else:
+                print(f"| {r['when']} | {r['cell']} | FAILED {r.get('error')} | | | | | {r.get('ms')} |")
+    for r in rows:
+        if r['kind'] == 'hunt':
+            print(f"hunt: {r['cmd']} ({r['method']}) answered ok={r['ok']} in {r['ms']:.1f} ms")
+    for r in rows:
+        if r['kind'] == 'state' and r['when'].startswith('after') and r.get('ok'):
+            print(f"visibility log {r['cell']}: {r['visLog']} lifecycle {r['life']}")
+    for r in rows:
+        if r['kind'] == 'windows':
+            print(f"windows {r['when']}: active {r['active']}; " + '; '.join(f"{k} {r[k]['id']} {r[k]['map']} {r[k]['width']}x{r[k]['height']}+{r[k]['x']}+{r[k]['y']} {r[k]['wm']}" for k in 'ABC'))
+
+if '--slow' in flags:
+    limit = float(flags[flags.index('--slow') + 1])
+    print(f'\n## Samples at or over {limit:.0f} ms\n')
+    for r in rows:
+        if r['kind'] in ('sample', 'dwell') and r['ms'] >= limit:
+            where = f"round {r['round']} gap {r['gap']}" if r['kind'] == 'sample' else f"dwell i {r['i']} wait {r['wait']} second {r.get('second')}"
+            print(f"{r['at']} {r['cell']} {r['cmd']} {r['ms']:.0f} ms ok={r['ok']} {where} {r.get('error', '')}")

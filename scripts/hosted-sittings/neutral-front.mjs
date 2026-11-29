@@ -12,7 +12,9 @@
 // frame went unread, is a change not ruled out, so it fails closed too; read so before the activation, nothing is
 // activated. Finder not taking the front is recorded and the step goes on (it passes), with one activation and no
 // retry: the fixture then reads as it reads. Hosted only, checked before anything is read or activated. D's plan makes
-// accept-native and textedit up need this step's PASS, so a fail-closed step stops the work after it.
+// accept-native and textedit up need this step's PASS, so a fail-closed step stops the work after it. The window list
+// is read raw (system-windows.swift --raw, decodeRawWindows), so an alert whose bounds cannot be decoded is kept with
+// its frame unread rather than dropped, and refuses.
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {FRONTMOST_PROCESS_SCRIPT, parseFrontmostProcess} from '../accept/key-guard.mjs';
@@ -47,9 +49,28 @@ export function alertChanges(before, after) {
   return [...changes, ...after.filter(w => !known.has(w.number)).map(w => `alert ${w.number} appeared (${rectText(w.bounds)})`)];
 }
 
+// system-windows.swift --raw's reading -> the window list as the default reading gives it, decoded here so nothing is
+// lost: an entry with no pid or number cannot be identified, so the whole list is unread (null); one with alpha 0, or
+// bounds decoded at 1 point or less, is dropped as the default reading drops it; one whose bounds cannot be decoded is
+// kept with `bounds` null, unread. -> [window] | null.
+const finite = v => typeof v === 'number' && Number.isFinite(v);
+export function decodeRawWindows(reading) {
+  if (reading?.raw !== true || !Array.isArray(reading.windows)) return null;
+  const out = [];
+  for (const w of reading.windows) {
+    if (!Number.isInteger(w?.ownerPid) || !Number.isInteger(w?.number)) return null;
+    if (finite(w.alpha) && w.alpha <= 0) continue;
+    const b = w.rawBounds;
+    const decoded = b && finite(b.X) && finite(b.Y) && finite(b.Width) && finite(b.Height) ? {x: b.X, y: b.Y, width: b.Width, height: b.Height} : null;
+    if (decoded && (decoded.width <= 1 || decoded.height <= 1)) continue;
+    out.push({ownerPid: w.ownerPid, ownerName: w.ownerName ?? null, ownerBundleId: w.ownerBundleId ?? null, layer: w.layer ?? 0, number: w.number, name: w.name ?? null, bounds: decoded});
+  }
+  return out;
+}
+
 const defaults = () => ({
   frontmost: () => parseFrontmostProcess(spawnSync('/bin/sh', ['-c', FRONTMOST_PROCESS_SCRIPT], {encoding: 'utf8', timeout: 10_000}).stdout ?? ''),
-  windows: () => JSON.parse(spawnSync('swift', [SYSTEM_WINDOWS_SCRIPT], {encoding: 'utf8', timeout: 120_000}).stdout).windows,
+  windows: () => decodeRawWindows(JSON.parse(spawnSync('swift', [SYSTEM_WINDOWS_SCRIPT, '--raw'], {encoding: 'utf8', timeout: 120_000}).stdout)),
   finderPid: () => Number(String(spawnSync('/usr/bin/pgrep', ['-x', 'Finder'], {encoding: 'utf8'}).stdout ?? '').split('\n').find(Boolean)) || null,
   activate: pid => JSON.parse(spawnSync('swift', [ACTIVATE_SCRIPT, String(pid), FINDER_BUNDLE], {encoding: 'utf8', timeout: 120_000}).stdout),
 });

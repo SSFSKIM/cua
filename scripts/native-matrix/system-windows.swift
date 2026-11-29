@@ -14,13 +14,34 @@
 // `ownerName` (kCGWindowOwnerName) needs no permission; `name` (kCGWindowName) is present only where the reading
 // process may read titles (Screen Recording) and null otherwise, so nothing here raises a permission dialog. The caller
 // keeps only the windows it judges alerts; the baseline's names never leave the device.
+//
+// `--raw` (sitting D's Finder step, ../hosted-sittings/neutral-front.mjs decodeRawWindows): every entry, nothing dropped
+// here, each with its pid and number as read (null when absent), its alpha and its bounds dictionary's four numbers as
+// read (`rawBounds`, null where unread), and "raw": true. The caller decodes and filters, so an entry whose bounds
+// cannot be decoded reaches it as unread instead of vanishing. Without the flag the output is as it always was.
 import AppKit
 import CoreGraphics
 import Foundation
 
 let now = Int((Date().timeIntervalSince1970 * 1000).rounded())
+let raw = CommandLine.arguments.dropFirst().contains("--raw")
 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-let windows: [[String: Any]]? = list?.compactMap { entry in
+func number(_ value: Any?) -> Any { (value as? NSNumber).map { $0.doubleValue as Any } ?? NSNull() }
+let rawWindows: [[String: Any]]? = list?.map { entry in
+  let boundsDictionary = entry[kCGWindowBounds as String] as? NSDictionary
+  let pid = entry[kCGWindowOwnerPID as String] as? Int
+  return [
+    "ownerPid": pid.map { $0 as Any } ?? NSNull(),
+    "ownerName": entry[kCGWindowOwnerName as String] as? String ?? NSNull(),
+    "ownerBundleId": pid.flatMap { NSRunningApplication(processIdentifier: pid_t($0))?.bundleIdentifier } ?? NSNull(),
+    "layer": entry[kCGWindowLayer as String] as? Int ?? 0,
+    "number": (entry[kCGWindowNumber as String] as? Int).map { $0 as Any } ?? NSNull(),
+    "name": entry[kCGWindowName as String] as? String ?? NSNull(),
+    "alpha": number(entry[kCGWindowAlpha as String]),
+    "rawBounds": boundsDictionary.map { d in ["X": number(d["X"]), "Y": number(d["Y"]), "Width": number(d["Width"]), "Height": number(d["Height"])] as Any } ?? NSNull(),
+  ]
+}
+let windows: [[String: Any]]? = raw ? rawWindows : list?.compactMap { entry in
   guard let pid = entry[kCGWindowOwnerPID as String] as? Int,
         let number = entry[kCGWindowNumber as String] as? Int,
         let boundsDictionary = entry[kCGWindowBounds as String] as? NSDictionary,
@@ -45,7 +66,8 @@ let displays: [[String: Double]]? = CGGetActiveDisplayList(16, &displayIds, &dis
       return ["x": Double(b.origin.x), "y": Double(b.origin.y), "width": Double(b.width), "height": Double(b.height)]
     }
   : nil
-let data = try! JSONSerialization.data(withJSONObject: ["at": now, "windows": windows.map { $0 as Any } ?? NSNull(), "displays": displays.map { $0 as Any } ?? NSNull()],
-                                       options: [.sortedKeys])
+var answer: [String: Any] = ["at": now, "windows": windows.map { $0 as Any } ?? NSNull(), "displays": displays.map { $0 as Any } ?? NSNull()]
+if raw { answer["raw"] = true }
+let data = try! JSONSerialization.data(withJSONObject: answer, options: [.sortedKeys])
 FileHandle.standardOutput.write(data)
 FileHandle.standardOutput.write("\n".data(using: .utf8)!)

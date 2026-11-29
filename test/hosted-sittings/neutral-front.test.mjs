@@ -4,7 +4,7 @@
 // alert windows are read before and after, and any change fails the step closed. All with doubles.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {FINDER_BUNDLE, frontToFinder} from '../../scripts/hosted-sittings/neutral-front.mjs';
+import {decodeRawWindows, FINDER_BUNDLE, frontToFinder} from '../../scripts/hosted-sittings/neutral-front.mjs';
 
 const HOSTED = {RUNNER_ENVIRONMENT: 'github-hosted'};
 const UNC = {pid: 2377, bundleId: 'com.apple.UserNotificationCenter'};
@@ -76,4 +76,33 @@ test('refused off a GitHub-hosted runner before any reading or activation', asyn
     await assert.rejects(frontToFinder({...d, env, platform}), /refused/);
     assert.deepEqual(calls, []);
   }
+});
+
+// The layer that used to discard (system-windows.swift dropped an entry whose bounds it could not decode): the Finder
+// step reads the list raw and decodes it here, so such an alert reaches it with its frame unread, and it refuses.
+const rawEntry = (number, bounds, extra = {}) => ({ownerPid: 2377, ownerName: 'UserNotificationCenter', ownerBundleId: UNC.bundleId, layer: 8, number, name: null, alpha: 1,
+  rawBounds: bounds && {X: bounds.x, Y: bounds.y, Width: bounds.width, Height: bounds.height}, ...extra});
+const RAW = (...windows) => ({at: 1, raw: true, displays: [], windows});
+
+test('a raw reading with one undecodable alert bound reaches the Finder step as unread, and it refuses with nothing activated', async () => {
+  const reading = RAW(rawEntry(60, {x: 893, y: 244, width: 260, height: 364}), rawEntry(105, null), rawEntry(33, {x: 830, y: 188, width: 260, height: 348}));
+  const decoded = decodeRawWindows(reading);
+  assert.deepEqual(decoded.map(w => [w.number, w.bounds === null]), [[60, false], [105, true], [33, false]]);
+  const {calls, deps: d} = deps();
+  const out = await frontToFinder({...d, windows: () => { calls.push('windows'); return decodeRawWindows(reading); }});
+  assert.deepEqual(calls, ['windows']);
+  assert.deepEqual([out.ok, out.activation.asked], [false, false]);
+  assert.match(out.detail, /unread before the activation \(a frame\)/);
+  // A half-read bounds dictionary is unread too.
+  assert.equal(decodeRawWindows(RAW(rawEntry(105, null, {rawBounds: {X: 440, Y: 488, Width: null, Height: 364}})))[0].bounds, null);
+});
+
+test('the raw decoding keeps the default reading\'s filters and says unread for an entry it cannot identify', () => {
+  const full = rawEntry(60, {x: 893, y: 244, width: 260, height: 364});
+  assert.deepEqual(decodeRawWindows(RAW(full)), [{ownerPid: 2377, ownerName: 'UserNotificationCenter', ownerBundleId: UNC.bundleId, layer: 8, number: 60, name: null, bounds: {x: 893, y: 244, width: 260, height: 364}}]);
+  assert.deepEqual(decodeRawWindows(RAW(full, rawEntry(61, {x: 0, y: 0, width: 1, height: 30}), rawEntry(62, {x: 0, y: 0, width: 50, height: 50}, {alpha: 0}))).map(w => w.number), [60], 'a 1-point or transparent window dropped, as before');
+  assert.equal(decodeRawWindows(RAW(full, rawEntry(null, null))), null, 'an entry with no number: the whole list unread');
+  assert.equal(decodeRawWindows(RAW(full, {...full, ownerPid: null})), null);
+  assert.equal(decodeRawWindows({windows: [full]}), null, 'a reading not taken raw is not decoded as one');
+  assert.equal(decodeRawWindows({raw: true, windows: null}), null);
 });

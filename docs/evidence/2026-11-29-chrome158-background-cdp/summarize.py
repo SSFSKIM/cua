@@ -111,6 +111,16 @@ if two:
         f"{cell} {sum(1 for r in two if r['cell'] == cell and r.get('capped'))}/{sum(1 for r in two if r['cell'] == cell)}" for cell in CELLS
         if any(r['cell'] == cell for r in two)))
 
+arranged = [r for r in rows if r['kind'] == 'arrange']
+if arranged:
+    print(f"\narrangement {arranged[0]['arrangement']}: held at every check: {all(r['held'] for r in arranged if r['when'] != 'after-press')}")
+    for r in arranged:
+        seen = '; '.join(f"{w['owner']} {w['w']:.0f}x{w['h']:.0f}+{w['x']:.0f}+{w['y']:.0f}" for w in r['onScreen'])
+        print(f"  {r['when']}: held={r['held']} ({r['why']}); cover {r['cover']}; Chrome says win2's window is {r['win2'].get('windowState')}; on screen front to back: {seen}")
+for r in rows:
+    if r['kind'] == 'press-test':
+        print(f"press test ({r['arrangement']}): the page saw the click: {r['clickSeen']}; the arrangement after it: held={r['held']} ({r['why']})")
+
 procs = [r for r in rows if r['kind'] == 'processes']
 for r in procs:
     kinds = {}

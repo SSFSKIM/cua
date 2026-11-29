@@ -20,8 +20,9 @@ which waits for the tab's next frame.
   commands take seconds, up to more than 30 s when the machine is loaded harder. That is so on 157 and on 158.
 - **What 158 changed:** on 157 a tab created just now is fast for its first seconds (0 of 1440 commands at 250 ms
   or more); on 158 it is starved from its first command (292 of 1272), the two builds in turn on the same runners.
-- **What helps on macOS:** the tab being the active tab of a window, its own included (0 of 2028 at 250 ms or more),
-  or `--disable-renderer-backgrounding`. No per-tab CDP setting tried helps.
+- **What helps on macOS:** the tab being the active tab of a window that shows, its own included (0 of 2028 at 250 ms
+  or more), or `--disable-renderer-backgrounding`. No per-tab CDP setting tried helps. Once that window is fully
+  covered or minimized it is starved like an inactive tab (the follow-up at the end).
 - **Linux:** no command stalls for seconds at any load tried. A tab the host created draws one frame a second once
   the page has changed, so what waits for a frame (a click's `mouseMoved`, a wheel) takes up to 1 s, on both builds.
 
@@ -374,6 +375,106 @@ Read from the `parity-browser` jobs' logs (`gh api`, 2026-11-29): on image 20261
 pinned build). The image is the same; the build is what differs. That agrees with the table above: a parity case
 opens a tab and drives it for a few seconds.
 
+## Follow-up (ruling 1302)
+
+### A window of cua's own, fully covered and minimized, on macOS (run 46283159073)
+
+Fix shape A's open point: the active tab of a window that is not the one in use was fast under load when measured
+before, but that window had only been left behind a second one as macOS cascades it. Here the same cell (`win2`) is
+measured in four arrangements, under the same load (one burner per core), 157.0.8103.78 and 158.0.8127.36 in turn on
+each of three hosted runners (`hosted-macos.sh arr157` and `arr158`, commit 0fed4e1cd on the probe branch;
+`macos/run-46283159073-arr1/`, `-arr2/`, `-arr3/`).
+
+**How the windows were arranged, and how that was checked.** No Apple event and no Accessibility permission was
+asked of the runner. The run's Chrome is started with `--remote-debugging-port=0`, and `measure.mjs --arrange` moves,
+sizes and minimizes its windows through that port (`Browser.setWindowBounds`). The other application is a window of
+the job's own (`mac-cover.swift`: opaque, borderless, over the whole 1024×768 screen, at an ordinary window's level).
+The arrangement is read back from the window server (`mac-windows.swift`: the windows on screen, front to back, with
+their owners and bounds) and from Chrome (`Browser.getWindowBounds`), after it is made, after the first round, after
+the rounds and after the frame rounds. The rounds leave the press out (`--no-press 1`), since on Linux a press undid
+such arrangements; one click is sent at the very end.
+
+| arrangement | what the window server showed |
+|---|---|
+| as left | two Chrome windows, 980×630 at +44+75 (in use, in front) and at +22+53 (`win2`'s): 22 points of it show at the left and the top |
+| covered by another application | `mac-cover` 1024×768+0+0 first front to back, both Chrome windows behind it and inside it |
+| covered by the Chrome window in use | in use 1040×677+80+31 in front, `win2`'s 800×560+160+140 behind it and inside it |
+| minimized | Chrome reports `minimized`; one Chrome window on screen |
+
+**Every arrangement held at every check in 24 of 24 loaded passes** (6 per arrangement) and in the 12 idle ones.
+Before any load, each arrangement ran once per runner on 158 with nothing sent after attach, where the page's own
+`document.visibilityState` says what Chrome makes of it: `win2` read `visible` as left (3 of 3 runners) and `hidden`
+when covered by another application, covered by Chrome's own window, and minimized (9 of 9). So the cover was there
+and Chrome saw it.
+
+Under one burner per core, pooled over the three runners (954 commands per row: 60 rounds of `Runtime.evaluate`,
+`DOM.getDocument`, `DOM.querySelector`, `DOM.getAttributes` and `mouseMoved`, and 6 rounds of two animation frames, a
+wheel and a screenshot, per pass):
+
+| `win2`'s window | Chrome | commands | median | max | 250 ms or more | 1 s or more |
+|---|---|---|---|---|---|---|
+| as left, 22 points showing | 157.0.8103.78 | 954 | 1.4 ms | 0.12 s | 0 | 0 |
+| as left, 22 points showing | 158.0.8127.36 | 954 | 1.3 ms | 0.15 s | 0 | 0 |
+| **(a) fully covered by another application's window** | 157.0.8103.78 | 954 | 131 ms | 4.4 s | 156 (16.4%) | 6 |
+| **(a) fully covered by another application's window** | 158.0.8127.36 | 954 | 128 ms | 2.7 s | 146 (15.3%) | 4 |
+| fully covered by the Chrome window in use | 157.0.8103.78 | 954 | 136 ms | 8.9 s | 201 (21.1%) | 6 |
+| fully covered by the Chrome window in use | 158.0.8127.36 | 954 | 123 ms | 4.1 s | 148 (15.5%) | 6 |
+| **(b) minimized** | 157.0.8103.78 | 954 | 123 ms | 10.0 s | 131 (13.7%) | 6 |
+| **(b) minimized** | 158.0.8127.36 | 954 | 123 ms | 9.8 s | 140 (14.7%) | 11 |
+
+For comparison in the same passes: the tab the host created (inactive) had a median of 119 to 134 ms with 12.6 to
+19.5% at 250 ms or more; the tab in front of the window in use had 1.3 to 2.1 ms, except under the other
+application's cover, where it was starved as well (157: 138 ms, 20.0% at 250 ms or more; 158: 127 ms, 17.2%).
+
+**A window of cua's own is starved like an inactive tab as soon as it is fully covered or minimized, on 157 as on
+158.** It was fast only while a strip of it showed. And the same holds for the person's own front tab: with another
+application over Chrome, every tab is in the background band. `stalls.py --by version` over the `arr-*` rows gives the
+table; each pass's `.summary.md` has its arrangement lines.
+
+**A click does not raise or restore the window on macOS.** The one click at the end of each pass left the arrangement
+as it was in 36 of 36 passes: the minimized window stayed minimized, the covered one stayed behind (on Linux the same
+press restored and raised it, 60 of 60). In the 12 idle passes the page saw that click (12 of 12). In the 24 loaded
+passes it did not, for a reason of the harness: the frame rounds' wheel had scrolled the button away from the point
+clicked.
+
+Where this differs from the product: the window is one a second launch of the run's Chrome opened and the session
+claimed, not one the host created; the windows are moved through a DevTools port the product does not open; the
+builds ran with `--use-mock-keychain` (two builds on one runner); the screen is the runner's 1024×768.
+
+### The click that takes the focus on Linux, with none of cua's code in the route
+
+The parity harness's vendor lane does not run on Linux. `cua serve` refuses the vendor host there
+(`src/runtime/launch.mjs:440-441`: `repl_host_refused`, "the vendor host there is retired (#115), because its
+node_repl ran JavaScript cells unconfined when its sandbox launcher failed (#135), and cua's own sandbox does not
+serve it"; the function called on this VM with `CUA_REPL_HOST=vendor` answers exactly that), and repl-parity calls
+cua's own host "the only one Linux serves" (`scripts/repl-parity.mjs:58`). So the vendor's service could not be
+driven here.
+
+What can be measured is whether the behaviour needs cua at all. `focus-linux.sh` drives Chrome for Testing
+158.0.8127.36 through Chrome's own DevTools port: no extension, no host, no browser service. Three windows, A active
+and in front, B unfocused and fully covered by A, C minimized; per trial the arrangement is made and read, one action
+is sent to B's or C's own tab, and the active window and C's map state are read 400 ms later
+(`linux/focus-158.table.md`, 360 trials, every one starting from the arrangement as made):
+
+| action | focus emulation | covered window took the focus | minimized window restored and took the focus | the page saw a click |
+|---|---|---|---|---|
+| `Runtime.evaluate` | off / on | 0 of 30 / 0 of 30 | 0 of 30 / 0 of 30 | |
+| `mouseMoved` alone | off / on | 0 of 30 / 0 of 30 | 0 of 30 / 0 of 30 | |
+| **a click: moved, pressed, released** | off / on | **30 of 30 / 30 of 30** | **30 of 30 / 30 of 30** | 60 of 60 / 60 of 60 |
+
+**It is Chrome's own answer to a CDP press**, with or without focus emulation, and with no extension in the browser.
+Any route that delivers `Input.dispatchMouseEvent` `mousePressed` to the active tab of such a window gets it. The
+earlier 60 of 60 was itself measured below both services, in a client of the host's socket. The vendor's service
+sends a click as the same three events: cua's `clickPoint` is a port of it, and the only input difference the port
+declares is the scroll (`src/browser-service/input.mjs:1-12`). So the vendor's route does the same on Linux. That is
+inferred from where the behaviour sits; the vendor's host itself was not run.
+
+What a measurement of the vendor's own lane would need: on Linux, the retired vendor host served again for a harness,
+which means lifting the refusal above and confining its `node_repl` some other way, against #135; on macOS, where
+parity's vendor lane runs, the hosted runner with `mac-windows.swift` reading the windows' order before and after a
+click. On macOS the press did not raise the window on cua's route (above), so there is nothing there for the vendor's
+to match.
+
 ## Files
 
 | file | what it is |
@@ -384,13 +485,16 @@ opens a tab and drives it for a few seconds.
 | `fetch-cft.sh`, `verify-archive.py`, `downloads/` | placing a build; each archive's published size and MD5 against the download, and its SHA-256 |
 | `summarize.py`, `compare.py`, `condense.py`, `stalls.py` | one run's tables; runs side by side; the short tables above; every command per cell, per pass or pooled by version |
 | `pack-log.py`, `collect.sh` | a hosted run's rows out of its log; runs into this directory |
-| `linux/<run>.jsonl.gz`, `.summary.md`, `.run.log` | each Linux run's rows, tables and log |
+| `mac-windows.swift`, `mac-cover.swift` | the follow-up's window tools on macOS: the windows on screen front to back; another application's window over the screen |
+| `focus-linux.sh`, `focus-linux.mjs`, `focus-table.py` | the follow-up's click through Chrome's own DevTools port, with no extension; its table |
+| `linux/<run>.jsonl.gz`, `.summary.md`, `.run.txt` | each Linux run's rows, tables and log |
 | `macos/run-<id>/<pass>.jsonl.gz`, `.summary.md`, `<gate>.lines.txt` | each hosted pass's rows and tables; each gate's own lines |
 
 `measure.mjs` grew between runs: the Linux batch ran it at 972b6b136; runs 46235405800 and 46240028745 with a mouse
 wheel in the frame rounds (58b89b76f, 281732b42); the follow-up and run 46242949467 with the churn and a plain
-`Runtime.evaluate` among the remedies' samples (af08a4be4); run 46276440406 with the second window (f03b5746b). The
-earlier phases did not change. Those four commits were on the probe branch, which was not pushed; the scripts here
+`Runtime.evaluate` among the remedies' samples (af08a4be4); run 46276440406 with the second window (f03b5746b); run
+46283159073 with the arrangements (0fed4e1cd). The
+earlier phases did not change. Those commits were on the probe branch, which was not pushed; the scripts here
 are its last, and adding `ci-kit-gates.yml`'s gates to `.github/ci-kit.yml` on a branch runs them again.
 
 To read a run again: `python3 -I summarize.py linux/158-product.jsonl.gz --states --slow 250`.

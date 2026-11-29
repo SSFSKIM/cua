@@ -1,0 +1,5 @@
+run[158-product-flags]: RLIMIT_NICE soft 0 hard 0, nice 5; 8 cores; load 17.02 13.59 7.07; node v24.22.1; Linux 6.8.0-138-generic
+run[158-product-flags]: display :610, openbox pid 104820; Google Chrome for Testing 158.0.8127.36 
+run[158-product-flags]: chrome pid 104838 (its own process group); flags: --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-background-timer-throttling
+run[158-product-flags]: host socket up after ~2s
+run[158-product-flags]: measure exited 0; 3301 rows; load 0.80 6.20 5.51

@@ -1,0 +1,51 @@
+# see-none (Google Chrome for Testing 158.0.8127.36, setup bare): 50 rows, ended ok=True
+
+## Rounds
+
+| cell | command | n | failed | p50 | p90 | p99 | max | >=250 ms | >=1 s |
+|---|---|---|---|---|---|---|---|---|---|
+| active | evaluate | 2 | 0 | 3.0 | 3.3 | 3.3 | 3.3 | 0 | 0 |
+| active | dom-query | 2 | 0 | 5.4 | 11.0 | 11.0 | 11.0 | 0 | 0 |
+| active | locator-query | 2 | 0 | 4.1 | 7.1 | 7.1 | 7.1 | 0 | 0 |
+| active | locator-attr | 2 | 0 | 1.6 | 2.0 | 2.0 | 2.0 | 0 | 0 |
+| active | click-move | 2 | 0 | 2.7 | 132.2 | 132.2 | 132.2 | 0 | 0 |
+| inactive | evaluate | 2 | 0 | 1.9 | 32.4 | 32.4 | 32.4 | 0 | 0 |
+| inactive | dom-query | 2 | 0 | 1.3 | 8.5 | 8.5 | 8.5 | 0 | 0 |
+| inactive | locator-query | 2 | 0 | 2.0 | 12.7 | 12.7 | 12.7 | 0 | 0 |
+| inactive | locator-attr | 2 | 0 | 1.4 | 4.9 | 4.9 | 4.9 | 0 | 0 |
+| inactive | click-move | 2 | 0 | 5006.7 | 5023.4 | 5023.4 | 5023.4 | 2 | 2 |
+| win2 | evaluate | 2 | 0 | 3.8 | 4.9 | 4.9 | 4.9 | 0 | 0 |
+| win2 | dom-query | 2 | 0 | 2.2 | 3.6 | 3.6 | 3.6 | 0 | 0 |
+| win2 | locator-query | 2 | 0 | 2.9 | 6.8 | 6.8 | 6.8 | 0 | 0 |
+| win2 | locator-attr | 2 | 0 | 1.8 | 2.1 | 2.1 | 2.1 | 0 | 0 |
+| win2 | click-move | 2 | 0 | 2.8 | 4.8 | 4.8 | 4.8 | 0 | 0 |
+
+window changes: none
+
+arrangement none: held at every check: True
+  after-arrange: held=True (on screen front to back: the window in use 1, win2's 2 of 2 Chrome windows); cover None; Chrome says win2's window is normal; on screen front to back: Google Chrome for Testing 980x630+44+75; Google Chrome for Testing 980x630+22+53
+  after-round-1: held=True (on screen front to back: the window in use 1, win2's 2 of 2 Chrome windows); cover None; Chrome says win2's window is normal; on screen front to back: Google Chrome for Testing 980x630+44+75; Google Chrome for Testing 980x630+22+53
+  after-rounds: held=True (on screen front to back: the window in use 1, win2's 2 of 2 Chrome windows); cover None; Chrome says win2's window is normal; on screen front to back: Google Chrome for Testing 980x630+44+75; Google Chrome for Testing 980x630+22+53
+  after-press: held=True (on screen front to back: the window in use 1, win2's 2 of 2 Chrome windows); cover None; Chrome says win2's window is normal; on screen front to back: Google Chrome for Testing 980x630+44+75; Google Chrome for Testing 980x630+22+53
+press test (none): the page saw the click: True; the arrangement after it: held=True (on screen front to back: the window in use 1, win2's 2 of 2 Chrome windows)
+processes before: browser nice -10 pri 20 threads [] x4; gpu-process nice -10 pri 20 threads [] x1; renderer nice -10 pri 20 threads [] x8; renderer nice -10 pri 4 threads [] x2; utility nice -10 pri 20 threads [] x2
+processes after-rounds: browser nice -10 pri 20 threads [] x4; gpu-process nice -10 pri 20 threads [] x1; renderer nice -10 pri 20 threads [] x8; renderer nice -10 pri 4 threads [] x2; utility nice -10 pri 20 threads [] x2
+
+## States (each page over 2 s: visibility, focus, animation frames, 50 ms timer ticks of 40)
+
+| when | cell | visibility | focus | frames | first frames at (ms) | ticks | elapsed |
+|---|---|---|---|---|---|---|---|
+| quiet-0 | win2 | visible | False | 114 | [2, 11, 29, 45, 61, 84] | 40 | 2002 |
+| quiet-0 | active | visible | True | 115 | [2, 11, 29, 45, 61, 84] | 40 | 2012 |
+| quiet-0 | inactive | hidden | False | 0 | [] | 3 | 2328 |
+| after-rounds | win2 | visible | True | 122 | [2, 13, 30, 46, 62, 79] | 40 | 2013 |
+| after-rounds | active | visible | True | 122 | [1, 13, 30, 46, 62, 79] | 40 | 2013 |
+| after-rounds | inactive | hidden | True | 0 | [] | 3 | 2478 |
+visibility log win2: [[19, 'visible']] lifecycle []
+visibility log active: [[481, 'visible']] lifecycle []
+visibility log inactive: [[19, 'hidden']] lifecycle []
+
+## Samples at or over 250 ms
+
+2026-11-29T16:19:22.651Z inactive click-move 5023 ms ok=True round 1 gap 0 
+2026-11-29T16:19:27.825Z inactive click-move 5007 ms ok=True round 2 gap 50 

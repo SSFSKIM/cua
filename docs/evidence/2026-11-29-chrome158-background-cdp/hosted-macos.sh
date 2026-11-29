@@ -2,7 +2,7 @@
 # #610 on GitHub's hosted macOS runner, the lane #606's stalls were seen on: measure.mjs's two cells that need no
 # window arrangement (the first window's own tab, and a tab the host created there, which is the product's default
 # tab), on Chrome for Testing builds pinned in pins/, each pass on a fresh profile.
-#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158
+#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158
 # One Chrome build per runner (v157: 157.0.8103.78, v158: 158.0.8127.36, v158n: 158.0.8127.88). The first form of this
 # script ran both builds on one runner, and whichever build ran second never finished its first navigation to the
 # fixture (run 46235405800: 5 of 5 and 6 of 6 passes by that rule, in either order). A plan runs, on its build:
@@ -24,7 +24,7 @@
 # ran, never whether a stall was found.
 set -u
 PLAN=${1:-}
-case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158" >&2; exit 2 ;; esac
+case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158" >&2; exit 2 ;; esac
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-610: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -57,6 +57,7 @@ stop_chrome() {
 }
 cleanup() {
   stop_burners
+  pkill -KILL -f "$S/mac-cover" 2> /dev/null
   stop_chrome
   case "$S" in */cua610.*) rm -rf "$S" ;; esac
 }
@@ -126,6 +127,8 @@ pass() {
   withheld "$ERR/summarize-$p_label" summarize
   python3 -I "$HERE/pack-log.py" pack "$S/$p_label.jsonl" "$p_label" 2> "$ERR/pack-$p_label"
   withheld "$ERR/pack-$p_label" pack
+  # a pass cut at its cap cannot stop the cover it started
+  pkill -KILL -f "$S/mac-cover" 2> /dev/null
   stop_chrome
   ran=$((ran + 1))
   [ "$p_code" = 0 ] || failed=$((failed + 1))
@@ -197,7 +200,40 @@ ab() {
   CAP=480 pass "abfix-$2" "$1" --use-mock-keychain 1 --setup product --rounds 3 --quiet 0 --fixes 1
   CAP=480 pass "abfix-$4" "$3" --use-mock-keychain 1 --setup product --rounds 3 --quiet 0 --fixes 1
 }
+# arr <first version> <its label> <second version> <its label>: ruling 1302's follow-up. A window of cua's own, the tab
+# being driven its active tab (cell win2), in four arrangements: as the second window's opening leaves it (none),
+# fully covered by another application's window (covered), fully covered by the Chrome window in use
+# (covered-chrome), and minimized. The builds in turn on one runner under one burner per core. Windows are arranged
+# through Chrome's DevTools port and a small window of this job's own, and read back from the window server
+# (mac-windows.swift, mac-cover.swift, measure.mjs --arrange): no Apple event and no Accessibility permission is
+# asked of the runner. First, idle and with nothing sent after attach, each arrangement once on 158: there the page's
+# own visibilityState says what Chrome makes of it, and an arrangement that does not hold stops the plan.
+DBG='--use-mock-keychain --remote-debugging-port=0 --remote-allow-origins=*'
+ARR='--setup product --rounds 60 --quiet 0 --frame-rounds 6 --no-press 1 --press-test 1'
+tools() {
+  for t_name in mac-windows mac-cover; do
+    swiftc -O -o "$S/$t_name" "$HERE/$t_name.swift" 2> "$ERR/swiftc-$t_name" || {
+      say "FAIL swiftc $t_name.swift: $(head -5 "$ERR/swiftc-$t_name" | tr '\n' ' ' | cut -c1-600)"; return 1; }
+  done
+  "$S/mac-windows" > "$S/windows.json" 2> "$ERR/mac-windows" || { say "FAIL mac-windows: exit $?: $(head -3 "$ERR/mac-windows" | tr '\n' ' ' | cut -c1-400)"; return 1; }
+  say "window tools built; the window server lists $(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$S/windows.json") window(s) on screen; $(swiftc --version 2>&1 | head -1)"
+}
+arr() {
+  tools || { say "the window tools are not available; stopping"; failed=$((failed + 1)); return 1; }
+  set -- "$@" --winlist-bin "$S/mac-windows" --cover-bin "$S/mac-cover"
+  for arr_a in none covered covered-chrome minimized; do
+    CAP=180 WIN=second pass "see-$arr_a" "$V158" "$DBG" 0 --setup bare --rounds 2 --quiet 0 --no-press 1 --press-test 1 --arrange "$arr_a" "$5" "$6" "$7" "$8"
+  done
+  [ "$failed" = 0 ] || { say "an arrangement did not hold, or a pass did not run, with the runner idle; stopping before the measurement"; return 1; }
+  settle
+  for arr_a in none covered covered-chrome minimized; do
+    CAP=330 WIN=second pass "arr-$arr_a-$2" "$1" "$DBG" 1 $ARR --arrange "$arr_a" "$5" "$6" "$7" "$8"
+    CAP=330 WIN=second pass "arr-$arr_a-$4" "$3" "$DBG" 1 $ARR --arrange "$arr_a" "$5" "$6" "$7" "$8"
+  done
+}
 case "$PLAN" in
+  arr157) arr "$V157" v157 "$V158" v158 ;;
+  arr158) arr "$V158" v158 "$V157" v157 ;;
   ab157) ab "$V157" v157 "$V158" v158 ;;
   ab158) ab "$V158" v158 "$V157" v157 ;;
   m157) more m157 "$V157" ;;

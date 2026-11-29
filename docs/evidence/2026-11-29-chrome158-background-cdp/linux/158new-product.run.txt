@@ -1,0 +1,5 @@
+run[158new-product]: RLIMIT_NICE soft 0 hard 0, nice 5; 8 cores; load 0.80 6.20 5.51; node v24.22.1; Linux 6.8.0-138-generic
+run[158new-product]: display :610, openbox pid 110150; Google Chrome for Testing 158.0.8127.88 
+run[158new-product]: chrome pid 110177 (its own process group); flags: none
+run[158new-product]: host socket up after ~2s
+run[158new-product]: measure exited 0; 4034 rows; load 0.25 1.64 3.52

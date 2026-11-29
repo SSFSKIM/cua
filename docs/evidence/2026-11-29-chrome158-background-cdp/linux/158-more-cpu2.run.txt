@@ -1,0 +1,6 @@
+run[158-more-cpu2]: RLIMIT_NICE soft 0 hard 0, nice 5; 8 cores; load 16.17 10.29 6.58; node v24.22.1; Linux 6.8.0-138-generic
+run[158-more-cpu2]: display :610, openbox pid 160245; Google Chrome for Testing 158.0.8127.36 
+run[158-more-cpu2]: chrome pid 160344 (its own process group); flags: none
+run[158-more-cpu2]: host socket up after ~2s
+run[158-more-cpu2]: load: 16 burners on 8 cores
+run[158-more-cpu2]: measure exited 0; 2543 rows; load 16.65 14.16 9.15

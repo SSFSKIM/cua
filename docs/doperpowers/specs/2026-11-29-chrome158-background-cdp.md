@@ -118,14 +118,16 @@ indicator on the tab (U: not measured).
 
 ## Not verified, and what would settle each
 
-- **A window of cua's own, fully covered or minimized, on macOS.** Chromium has an occlusion check on macOS, and a
+- **A window of cua's own, fully covered or minimized, on macOS** (settled in the follow-up below: it is starved).
+  Chromium has an occlusion check on macOS, and a
   fully covered window's tab may count as hidden again (U; `--disable-backgrounding-occluded-windows` exists for
   that). The hosted run could not arrange windows. To settle it there: `hosted-macos.sh` plan `ab158` with one step
   added after the second window opens, `osascript -e 'tell application "Google Chrome for Testing" to set bounds of
   window 1 to {0, 0, 1600, 1000}'` for covered and `... to set minimized of window 2 to true` for minimized, and
   the same cells read again. Whether a hosted runner lets `osascript` send Chrome that event is itself U; if not,
   this one step needs a Mac with a desktop.
-- **Whether a click in the active tab of a background window raises it on macOS** (M on Linux only).
+- **Whether a click in the active tab of a background window raises it on macOS** (settled in the follow-up below:
+  it does not).
 - **How long 157 spares a new tab**, and so why a whole parity case passed on it: `measure.mjs --churn` with a pause
   between a tab's load and its commands, 1 to 60 s, on a loaded runner.
 - **The Chromium change between 157.0.8103.78 and 158.0.8127.36.** Not found; not needed for the fix.
@@ -160,3 +162,68 @@ indicator on the tab (U: not measured).
   without it clicks in the created tab are lost silently (M, above). It did not fail in any run here.
 - The first commands to a tab left alone for 40 s took 0.1 to 0.8 s on an otherwise fast, busy runner, on all three
   builds (M: `macos/run-46240028745`, the hunt).
+
+## Follow-up (ruling 1302)
+
+Ruling 1302 took the answer above as the record, sent shape A to the owner and approved D. It asked two things more.
+Both are measured; the tables and how the windows were arranged are in the evidence README's "Follow-up".
+
+### 1. Shape A's open point: the window fully covered, and minimized (hosted macOS only)
+
+**A window of cua's own is starved like an inactive tab as soon as it is fully covered or minimized, on 157 as on
+158.** Run 46283159073: three hosted runners, the two builds in turn, one burner per core; cell `win2` is the active
+tab of the window that is not in use (M: `macos/run-46283159073-arr1`, `-arr2`, `-arr3`; 954 commands per row).
+
+| cua's window | Chrome | commands | median | max | 250 ms or more | 1 s or more |
+|---|---|---|---|---|---|---|
+| as left behind the window in use, 22 points of it showing | 157 | 954 | 1.4 ms | 0.12 s | 0 | 0 |
+| as left behind the window in use, 22 points of it showing | 158 | 954 | 1.3 ms | 0.15 s | 0 | 0 |
+| (a) fully covered by another application's window | 157 | 954 | 131 ms | 4.4 s | 156 (16.4%) | 6 |
+| (a) fully covered by another application's window | 158 | 954 | 128 ms | 2.7 s | 146 (15.3%) | 4 |
+| fully covered by the Chrome window in use | 157 | 954 | 136 ms | 8.9 s | 201 (21.1%) | 6 |
+| fully covered by the Chrome window in use | 158 | 954 | 123 ms | 4.1 s | 148 (15.5%) | 6 |
+| (b) minimized | 157 | 954 | 123 ms | 10.0 s | 131 (13.7%) | 6 |
+| (b) minimized | 158 | 954 | 123 ms | 9.8 s | 140 (14.7%) | 11 |
+
+- **The arrangements held.** Each was read back from the window server (the windows on screen, front to back, with
+  owners and bounds) and from Chrome, after it was made, after the first round, after the rounds and after the frame
+  rounds: held at every check in 24 of 24 loaded passes. And Chrome saw them: with nothing sent after attach, the
+  page's own `visibilityState` read `visible` as left (3 of 3 runners) and `hidden` in the three other arrangements
+  (9 of 9) (M).
+- **The hosted runner could arrange windows**, without `osascript`: windows were moved and minimized through the
+  run's own Chrome's DevTools port, and the other application was a window of the job's own. No Apple event, no
+  Accessibility permission. The rounds left the press out so that the measurement could not undo an arrangement.
+- **The person's own front tab is starved too once another application covers Chrome** (157: 138 ms median, 20.0%
+  at 250 ms or more; 158: 127 ms, 17.2%) (M). Chrome keeps a tab fast only while its window shows.
+- **On macOS a click does not raise or restore the window**: the arrangement was unchanged after a click in 36 of
+  36 passes (M). The cost A has on Linux is not there on macOS.
+
+**What this does to the fix shapes.** A helps only while part of cua's window shows, and the person covering Chrome
+with the application they work in ends that, for cua's window and for their own tabs alike. No arrangement of
+windows that cua can make survives it. A is therefore a partial remedy: worth having when the person keeps the
+browser in view, no help when they do not. What is left unmeasured is the tab-capture route (shape A's alternative
+above), which acts on the priority and not on the window: it needs a run-owned build of the extension with the
+`tabCapture` permission, measured with this same harness on the hosted runner under the covered arrangement.
+
+### 2. Does the vendor's route take the focus on Linux as well?
+
+**The vendor's lane cannot run on Linux; the focus is taken by Chrome itself, so the vendor's route does it too.**
+
+- The parity harness's vendor lane is refused on Linux: `cua serve` does not serve the vendor host there
+  (S: `src/runtime/launch.mjs:440-441`, `repl_host_refused`, retired by #115 after #135; M: the function called on
+  this VM with `CUA_REPL_HOST=vendor` answers that refusal), and repl-parity names cua's own host "the only one Linux
+  serves" (S: `scripts/repl-parity.mjs:58`).
+- Measured instead, with none of cua's code in the route: Chrome for Testing 158.0.8127.36 without any extension,
+  driven through its own DevTools port. A click (moved, pressed, released) in the own tab of a covered, unfocused
+  window took the focus in 30 of 30 trials with focus emulation off and 30 of 30 with it on, and restored a minimized
+  window 30 of 30 and 30 of 30. `Runtime.evaluate` and `mouseMoved` alone: 0 of 30 in every cell (M:
+  `linux/focus-158`, 360 trials).
+- So it is Chrome's answer to a CDP press, whoever sends it. The earlier 60 of 60 was measured below both services.
+  The vendor's service sends a click as the same events: cua's click is a port of it (S:
+  `src/browser-service/input.mjs:1-12`). That the vendor's route does the same on Linux is inferred from this; the
+  vendor's host itself was not run (U).
+- To measure the vendor's own lane: on Linux the retired host would have to be served again for a harness, against
+  #135; on macOS, where it runs, the press does not raise the window on cua's route at all (above).
+
+Parity on this point therefore holds: it is not a difference between cua's service and the vendor's, and a fix would
+be cua's own improvement over both.

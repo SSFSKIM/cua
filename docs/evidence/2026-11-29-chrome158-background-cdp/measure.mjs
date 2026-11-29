@@ -5,6 +5,8 @@
 //        --chrome-pid <pid> --out <samples.jsonl> --label <label>
 //        [--setup product|bare] [--windows x11|none|second] [--rounds 60] [--quiet <seconds>] [--dwell <seconds>]
 //        [--frame-rounds <n>] [--churn <n>] [--hunt 1] [--fixes 1] [--settle <seconds>]
+//        [--arrange none|covered|covered-chrome|minimized --winlist-bin <mac-windows> --cover-bin <mac-cover>]
+//        [--no-press 1] [--press-test 1]
 //
 // It is the client of the host's backend socket, where the product has its browser service (src/browser-service):
 // createTab, claimUserTab, attach and executeCdp are the service's own requests (src/chrome/host.mjs), and every CDP
@@ -66,6 +68,9 @@ const SETUP = args.setup ?? 'product';
 const WINDOWS = args.windows ?? 'x11';
 const ROUNDS = Number(args.rounds ?? 60), DWELL_S = Number(args.dwell ?? 0), SETTLE_S = Number(args.settle ?? 3), QUIET_S = Number(args.quiet ?? 30);
 const FRAME_ROUNDS = Number(args['frame-rounds'] ?? 0), CHURN = Number(args.churn ?? 0);
+const ARRANGE = args.arrange ?? null, NO_PRESS = args['no-press'] === '1', PRESS_TEST = args['press-test'] === '1';
+if (ARRANGE && !['none', 'covered', 'covered-chrome', 'minimized'].includes(ARRANGE)) throw new Error('--arrange must be none, covered, covered-chrome or minimized');
+const cleanups = [];                               // run at the end, whatever happened
 const GAPS = [0, 50, 250, 1000, 3000];
 const DWELL_WAITS = [1000, 2000, 5000, 10000, 20000];
 const LIMIT_MS = 30_000;
@@ -327,6 +332,112 @@ try {
   for (const tab of tabs) await waitLoaded(tab);
   const arrange = () => { if (X11) { x('windowminimize', '--sync', winC); activate(winA); } };
   arrange();
+  // --- macOS (--arrange, with --windows second): what becomes of cell win2's window, the one that is not in use.
+  //   none            left as the second window's opening left it
+  //   covered         another application's opaque window over the whole screen (mac-cover.swift)
+  //   covered-chrome  the Chrome window in use moved and sized to cover it
+  //   minimized       minimized
+  // Windows are moved and minimized through Chrome's own DevTools port (the run's Chrome is started with
+  // --remote-debugging-port=0), which needs no permission of the system; the arrangement is then read back from the
+  // window server (mac-windows.swift: the windows on screen, front to back) and from Chrome, and checked again after the
+  // first round, after the rounds and after the frame rounds. An arrangement that does not hold fails the pass.
+  let checkArrangement = async () => null, pressTest = async () => {};
+  if (ARRANGE) {
+    const [port, path] = readFileSync(join(UDD, 'DevToolsActivePort'), 'utf8').trim().split('\n');
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, {once: true});
+      ws.addEventListener('error', () => reject(new Error('arrange: the DevTools socket did not open')), {once: true});
+    });
+    let nextId = 0;
+    const waiting = new Map();
+    ws.addEventListener('message', event => {
+      const m = JSON.parse(event.data), w = waiting.get(m.id);
+      if (!w) return;
+      waiting.delete(m.id);
+      if (m.error) w.reject(new Error(`arrange: ${m.error.message}`)); else w.resolve(m.result);
+    });
+    const browser = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++nextId;
+      waiting.set(id, {resolve, reject});
+      ws.send(JSON.stringify({id, method, params}));
+    });
+    cleanups.push(() => ws.close());
+    const targets = (await browser('Target.getTargets')).targetInfos;
+    const targetOf = cell => targets.find(t => t.type === 'page' && t.url === urlOf(cell))?.targetId ?? (() => { throw new Error(`arrange: no target for ${cell}`); })();
+    const back = await browser('Browser.getWindowForTarget', {targetId: targetOf('win2')});
+    const front = await browser('Browser.getWindowForTarget', {targetId: targetOf('active')});
+    if (back.windowId === front.windowId) throw new Error('arrange: the two cells are in one window');
+    const boundsOf = async id => (await browser('Browser.getWindowBounds', {windowId: id})).bounds;
+    const windowList = () => {
+      const out = spawnSync(need('winlist-bin'), [], {encoding: 'utf8'});
+      if (out.status !== 0) throw new Error(`arrange: mac-windows exited ${out.status}: ${String(out.stderr).slice(0, 300)}`);
+      return JSON.parse(out.stdout).filter(w => w.layer >= 0 && w.layer <= 3 && w.w >= 100 && w.h >= 100);   // ordinary and floating windows
+    };
+    const same = (a, b) => Math.abs(a.x - b.left) <= 2 && Math.abs(a.y - b.top) <= 2 && Math.abs(a.w - b.width) <= 2 && Math.abs(a.h - b.height) <= 2;
+    const contains = (outer, inner) => outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.w >= inner.x + inner.w && outer.y + outer.h >= inner.y + inner.h;
+    let cover = null;
+    const startCover = level => new Promise((resolve, reject) => {
+      const child = spawn(need('cover-bin'), [level], {stdio: ['ignore', 'pipe', 'pipe']});
+      let text = '', errors = '';
+      child.stdout.on('data', chunk => { text += chunk; if (/^ready /m.test(text)) resolve({child, level}); });
+      child.stderr.on('data', chunk => { errors += chunk; });
+      child.once('exit', code => reject(new Error(`arrange: mac-cover exited ${code} before it was ready: ${errors.slice(0, 300)}`)));
+      setTimeout(() => reject(new Error(`arrange: mac-cover was not ready in 15 s: ${errors.slice(0, 300)}`)), 15_000);
+    });
+    cleanups.push(() => cover?.child.kill('SIGKILL'));
+    // -> {held, why, ...}: what the window server and Chrome say now
+    checkArrangement = async when => {
+      const backBounds = await boundsOf(back.windowId), frontBounds = await boundsOf(front.windowId);
+      const list = windowList();
+      const chrome = list.filter(w => /Chrome/.test(w.owner));
+      const backOn = chrome.findIndex(w => same(w, backBounds)), frontOn = chrome.findIndex(w => same(w, frontBounds));
+      let held = true, why = '';
+      if (ARRANGE === 'minimized') {
+        held = backBounds.windowState === 'minimized' && chrome.length === 1;
+        why = `Chrome says ${backBounds.windowState}; ${chrome.length} Chrome window(s) on screen`;
+      } else if (ARRANGE === 'covered') {
+        const at = list.findIndex(w => w.pid === cover.child.pid);
+        const firstChrome = list.findIndex(w => /Chrome/.test(w.owner));
+        held = at >= 0 && chrome.length === 2 && at < firstChrome && chrome.every(w => contains(list[at], w));
+        why = `the cover is window ${at + 1} of ${list.length} front to back, the first Chrome window ${firstChrome + 1}; it contains ${chrome.filter(w => at >= 0 && contains(list[at], w)).length} of ${chrome.length} Chrome windows`;
+      } else if (ARRANGE === 'covered-chrome') {
+        held = chrome.length === 2 && frontOn === 0 && backOn === 1 && contains(chrome[0], chrome[1]);
+        why = `on screen front to back: the window in use ${frontOn + 1}, win2's ${backOn + 1}; the front one contains the back one: ${chrome.length === 2 && contains(chrome[0], chrome[1])}`;
+      } else why = `on screen front to back: the window in use ${frontOn + 1}, win2's ${backOn + 1} of ${chrome.length} Chrome windows`;
+      const row = {kind: 'arrange', when, arrangement: ARRANGE, held, why, cover: cover?.level ?? null, win2: backBounds, inUse: frontBounds,
+        onScreen: list.map(w => ({owner: w.owner, x: w.x, y: w.y, w: w.w, h: w.h}))};
+      record(row);
+      return row;
+    };
+    if (ARRANGE === 'minimized') await browser('Browser.setWindowBounds', {windowId: back.windowId, bounds: {windowState: 'minimized'}});
+    if (ARRANGE === 'covered-chrome') {
+      await browser('Browser.setWindowBounds', {windowId: back.windowId, bounds: {left: 160, top: 140, width: 800, height: 560}});
+      await browser('Browser.setWindowBounds', {windowId: front.windowId, bounds: {left: 80, top: 60, width: 1040, height: 760}});
+      await browser('Target.activateTarget', {targetId: targetOf('active')});
+    }
+    if (ARRANGE === 'covered') cover = await startCover('normal');
+    await sleep(2000);
+    let first = await checkArrangement('after-arrange');
+    if (!first.held && ARRANGE === 'covered') {
+      // a window of an application that is not the active one may not come to the front at the normal level
+      cover.child.removeAllListeners('exit');
+      cover.child.kill('SIGKILL');
+      cover = await startCover('floating');
+      await sleep(2000);
+      first = await checkArrangement('after-arrange-floating');
+    }
+    if (!first.held) throw new Error(`arrange: ${ARRANGE} did not hold: ${first.why}`);
+    // One click in win2's tab, after everything else is measured: whether it changes the arrangement.
+    pressTest = async () => {
+      const tab = tabs.find(t => t.cell === 'win2');
+      const before = (await evaluate(tab.id, 'window.__clicks')).value;
+      await mouse(tab, MOVED); await mouse(tab, PRESSED); await mouse(tab, RELEASED);
+      await sleep(1500);
+      const after = await checkArrangement('after-press');
+      record({kind: 'press-test', arrangement: ARRANGE, clickSeen: (await evaluate(tab.id, 'window.__clicks')).value === before + 1, held: after.held, why: after.why});
+    };
+  }
   await sleep(SETTLE_S * 1000);
   const win = (id) => ({id, name: x('getwindowname', id), ...geometry(id), wm: wmState(id)});
   const xState = () => (X11 ? {active: x('getactivewindow'), A: win(winA), B: win(winB), C: win(winC)} : {windows: 'none'});
@@ -389,17 +500,23 @@ try {
       await step('locator-attr', 'DOM.getAttributes', cdp(tab.id, 'DOM.getAttributes', {nodeId: found.result?.nodeId}),
         r => ({right: r.result?.attributes?.[r.result.attributes.indexOf('data-probe') + 1] === `p610-${tab.cell}`}));
       await step('click-move', 'Input.dispatchMouseEvent', mouse(tab, MOVED));
-      await step('click-press', 'Input.dispatchMouseEvent', mouse(tab, PRESSED));
-      await step('click-release', 'Input.dispatchMouseEvent', mouse(tab, RELEASED));
-      await step('click-verify', 'Runtime.evaluate', evaluate(tab.id, 'window.__clicks'), r => {
-        const landed = r.ok && r.value === clicks.get(tab.id) + 1;
-        if (r.ok) clicks.set(tab.id, r.value);
-        return {landed};
-      });
+      // --no-press 1 leaves the press out: on Linux a press raised a covered window and restored a minimized one,
+      // and an arrangement under measurement must not be undone by the measurement
+      if (!NO_PRESS) {
+        await step('click-press', 'Input.dispatchMouseEvent', mouse(tab, PRESSED));
+        await step('click-release', 'Input.dispatchMouseEvent', mouse(tab, RELEASED));
+        await step('click-verify', 'Runtime.evaluate', evaluate(tab.id, 'window.__clicks'), r => {
+          const landed = r.ok && r.value === clicks.get(tab.id) + 1;
+          if (r.ok) clicks.set(tab.id, r.value);
+          return {landed};
+        });
+      }
       if (!each) watch(tab, round, 'round');
     }
+    if (round === 1) await checkArrangement('after-round-1');
     if (round % 10 === 0) record({kind: 'progress', round, load: loadavg()});
   }
+  await checkArrangement('after-rounds');
   record({kind: 'processes', when: 'after-rounds', list: processes()});
   await statesOf(measured, 'after-rounds');
 
@@ -443,6 +560,9 @@ try {
     }
     if (round === 1 || round === FRAME_ROUNDS) await statesOf(measured, `frame-round-${round}`);
   }
+
+  if (FRAME_ROUNDS > 0) await checkArrangement('after-frames');
+  if (PRESS_TEST) await pressTest();
 
   // --- the churn: a tab created, attached, navigated, driven at once and closed with its turn, as a parity case
   // does it and as a short agent task does: the tab's first seconds, where the rounds measure a tab long settled
@@ -546,6 +666,7 @@ try {
   record({kind: 'fatal', message: String(error?.stack ?? error).slice(0, 2000)});
 } finally {
   await Promise.race([peer.request('turnEnded', SESSION).catch(() => {}), sleep(5000)]);
+  for (const cleanup of cleanups) try { cleanup(); } catch {}
   socket.destroy();
   server4.close();
   server6?.close();

@@ -11,7 +11,7 @@ case "$kind" in
     for label in "$@"; do
       gzip -9 -n -c "$from/$label/samples.jsonl" > "$HERE/linux/$label.jsonl.gz"
       python3 -I "$HERE/summarize.py" "$from/$label/samples.jsonl" --states --slow 250 > "$HERE/linux/$label.summary.md"
-      cp "$from/$label/run.log" "$HERE/linux/$label.run.log"
+      cp "$from/$label/run.log" "$HERE/linux/$label.run.txt"
     done ;;
   macos)
     out=$HERE/macos/run-$1

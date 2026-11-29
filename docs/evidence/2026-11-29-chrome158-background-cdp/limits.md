@@ -79,6 +79,10 @@
 | locator click, first in a task and a document | 10 | 1644 | 81 (4.93%, one in 20) | 3 (0.18%, one in 548) | 17 (1.03%, one in 97) |
 | screenshot | 5 | 3288 | 7 (0.21%, one in 470) | 2 (0.06%, one in 1644) | 2 (0.06%, one in 1644) |
 | goto, up to the navigation | 5 | 3288 | 17 (0.52%, one in 193) | 7 (0.21%, one in 470) | 16 (0.49%, one in 206) |
+| pressSequentially, 3 characters | 9 | 1806 | 62 (3.43%, one in 29) | 3 (0.17%, one in 602) | 7 (0.39%, one in 258) |
+| pressSequentially, 5 characters | 15 | 1092 | 70 (6.41%, one in 16) | 3 (0.27%, one in 364) | 12 (1.10%, one in 91) |
+| pressSequentially, 10 characters | 30 | 540 | 340 (62.96%, one in 2) | 6 (1.11%, one in 90) | 15 (2.78%, one in 36) |
+| pressSequentially, 20 characters | 60 | 270 | 270 (100.00%, one in 1) | 7 (2.59%, one in 39) | 36 (13.33%, one in 8) |
 
 ## presses of 3 s or more, every hosted pass with the service's setup: did the click reach the page
 

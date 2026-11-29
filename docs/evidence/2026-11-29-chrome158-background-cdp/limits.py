@@ -117,7 +117,8 @@ for limit in (100, 250, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12
 # starts. So "first in a task" is the three setup commands on the attach's critical path and no more.
 # Proposed, per action: `setup` for the commands that ready Chrome (the attach's, and a document's first use of the
 # locator engine), `floor` more for a locator command in flight when the action's 3 s end, `events` for a click's
-# three input events, `cap` for the action as a whole; a screenshot 20 s in all; the page's 10 s from the navigation.
+# three input events, `cap` for the action as a whole; a screenshot 20 s in all; the page's 10 s from the navigation;
+# typing key by key until the cap (without a cap: its 5 s and the events' budget).
 def trials(n):
     for s in streams.values():
         for i in range(0, len(s) - n + 1, n):
@@ -126,6 +127,9 @@ def trials(n):
 
 def spent(values, budget):
     return sum(values) >= budget
+
+
+TYPED = (3, 5, 10, 20)
 
 
 def proposed(setup, floor, events, cap):
@@ -139,6 +143,7 @@ def proposed(setup, floor, events, cap):
         'locator click, first in a task and a document': lambda l: spent(l[:6], setup) or l[6] >= 3000 + floor or spent(l[7:], events) or late(l),
         'screenshot': lambda l: spent(l, 20000),
         'goto, up to the navigation': lambda l: spent(l[:3], setup) or spent(l[3:], 10000) or late(l),
+        **{f'pressSequentially, {n} characters': (lambda l: late(l) if cap is not None else spent(l, 5000 + events)) for n in TYPED},
     }
 
 
@@ -151,6 +156,8 @@ TODAY = {
     'locator click, first in a task and a document': (10, lambda l: spent(l[:7], 3000) or spent(l[7:], 3000)),
     'screenshot': (5, lambda l: any(x >= 10000 for x in l)),
     'goto, up to the navigation': (5, lambda l: spent(l, 10000)),
+    # a character is a focus check and a key down and up, 50 ms apart; the whole in 5 s whatever the caller asks
+    **{f'pressSequentially, {n} characters': (3 * n, (lambda n: lambda l: sum(l) + 50 * (n - 1) >= 5000)(n)) for n in TYPED},
 }
 WIDE, NARROW = proposed(20000, 10000, 15000, 25000), proposed(8000, 5000, 10000, None)
 print('\n## an action on a hidden tab, one burner per core: how often a limit ends it\n')

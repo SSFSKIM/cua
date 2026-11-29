@@ -17,8 +17,8 @@ test('a pid\'s identity: the bundle id from lsappinfo (either spelling) and the 
 test('a signal goes only to TextEdit by bundle id, still the process first read', () => {
   const te = at => () => ({bundleId: 'com.apple.TextEdit', launchedAt: at});
   assert.equal(signalRefusal(600, {launchedAt: 1000}, {identity: te(1000)}), null);
-  assert.equal(signalRefusal(600, null, {identity: te(1000)}), null, 'with no first reading, the bundle id alone');
+  assert.equal(signalRefusal(600, null, {identity: te(1000)}), 'its first reading was unreadable', 'only the same process first observed: none observed, no signal');
   assert.equal(signalRefusal(600, {launchedAt: 1000}, {identity: te(2000)}), 'not the process first read (its launch time changed)');
-  assert.equal(signalRefusal(600, null, {identity: () => ({bundleId: 'com.apple.UserNotificationCenter', launchedAt: 1})}), 'not TextEdit (com.apple.UserNotificationCenter)');
-  assert.equal(signalRefusal(600, null, {identity: () => null}), 'gone or unreadable');
+  assert.equal(signalRefusal(600, {launchedAt: 1}, {identity: () => ({bundleId: 'com.apple.UserNotificationCenter', launchedAt: 1})}), 'not TextEdit (com.apple.UserNotificationCenter)');
+  assert.equal(signalRefusal(600, {launchedAt: 1}, {identity: () => null}), 'gone or unreadable');
 });

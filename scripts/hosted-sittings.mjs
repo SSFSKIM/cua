@@ -46,7 +46,8 @@
 //   node scripts/hosted-sittings.mjs counts <dir>...                                   per-cell counts of result dirs
 //   node scripts/hosted-sittings.mjs focus-timing --approved-engine <bundle> --out <file>   the focus probe's cost
 //   node scripts/hosted-sittings.mjs textedit up --file <path> [--record <file>] | down   sitting D's scratch document, placed clear of the alerts
-//       (up first ends any TextEdit an earlier step left running, recorded as `ended`)
+//       (up first ends any TextEdit an earlier step left running, recorded as `ended`, and opens nothing when one stayed;
+//       down ends TextEdit the same way, by pid, bundle id and launch time; exit 1 when one stayed)
 //   node scripts/hosted-sittings.mjs warm-up --home <CUA_HOME> --copy <vendor|cua> [--copy …] --out <file>
 //       Sitting D's scratch warm-up (scripts/hosted-sittings/warm-up.mjs warmUpHome): each named copy in that home makes
 //       its first capture before any fixture opens, so the alert a new copy raises is up before anything is placed;
@@ -92,7 +93,7 @@ import {runWitnessTap, witnessTapIo} from './hosted-sittings/witness-tap.mjs';
 import {stepSections} from './hosted-sittings/key-route-report.mjs';
 import {pinDecision} from './hosted-sittings/pin.mjs';
 import {readScreenAtEnd} from './hosted-sittings/display-mode.mjs';
-import {clearForUp, textEditGuard} from './hosted-sittings/textedit-guard.mjs';
+import {clearForUp, endTextEdits, textEditGuard} from './hosted-sittings/textedit-guard.mjs';
 import {warmUpHome} from './hosted-sittings/warm-up.mjs';
 import {frontToFinder} from './hosted-sittings/neutral-front.mjs';
 import {readBackRows, renderReadBack, renderVenue} from './hosted-sittings/venue.mjs';
@@ -318,7 +319,13 @@ async function runCommand(sitting, values) {
 // accept-native's own fixture document is placed and guarded by accept-native (scripts/accept/textedit.mjs).
 async function textedit(action, values) {
   assertGithubHosted(process.env, process.platform, 'the scratch TextEdit document');
-  if (action === 'down') { spawnSync('pkill', ['-x', 'TextEdit']); return 0; }
+  if (action === 'down') {
+    // The same identity-checked end as up's (scripts/hosted-sittings/textedit-guard.mjs endTextEdits): only pids that
+    // are TextEdit by bundle id, rechecked before each signal; never by name alone.
+    const ended = await endTextEdits();
+    process.stdout.write(json({ended}));
+    return ended.gone ? 0 : 1;
+  }
   if (action !== 'up' || !values.file) usage('textedit up --file <path> [--record <file>] | textedit down');
   mkdirSync(dirname(values.file), {recursive: true});
   if (!existsSync(values.file)) writeFileSync(values.file, 'cua hosted sitting: scratch document\n');

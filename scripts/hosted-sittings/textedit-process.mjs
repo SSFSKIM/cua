@@ -19,12 +19,14 @@ export function processIdentity(pid, {exec = (cmd, args) => spawnSync(cmd, args,
   return {bundleId: parseFrontmost(exec('/usr/bin/lsappinfo', ['info', '-only', 'bundleid', String(pid)])), launchedAt};
 }
 
-// Whether `pid` may be signalled now: its identity read again is TextEdit's and, when `seen` (the identity first read)
-// is given, the same process. -> null when it may, else why not.
+// Whether `pid` may be signalled now: only the same process first observed, so `seen` (the identity first read) must
+// have been read, and the identity read again must be TextEdit's with the same launch time. -> null when it may, else
+// why not.
 export function signalRefusal(pid, seen, {identity = processIdentity} = {}) {
+  if (!seen) return 'its first reading was unreadable';
   const now = identity(pid);
   if (!now) return 'gone or unreadable';
   if (now.bundleId !== TEXTEDIT_BUNDLE) return `not TextEdit (${now.bundleId ?? 'no bundle id'})`;
-  if (seen && now.launchedAt !== seen.launchedAt) return 'not the process first read (its launch time changed)';
+  if (now.launchedAt !== seen.launchedAt) return 'not the process first read (its launch time changed)';
   return null;
 }

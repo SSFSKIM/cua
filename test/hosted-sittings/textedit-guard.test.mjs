@@ -175,6 +175,29 @@ test('sitting D: a pid named TextEdit that is not TextEdit by bundle id, or no l
   assert.equal(reused.gone, false);
 });
 
+test('sitting D: a pid whose first identity reading was unreadable is never signalled (only the same process first observed)', async () => {
+  const reads = [null, TE(1000)];
+  const out = await endTextEdits({...HOSTED_ENV, pids: () => [44], identity: () => (reads.length ? reads.shift() : TE(1000)),
+    signal: () => assert.fail('a pid never observed is never signalled'), sleep: async () => {}});
+  assert.deepEqual([out.gone, out.refused], [false, [{pid: 44, reason: 'its first reading was unreadable'}]]);
+});
+
+// The failure path (textedit down, a cleanup, runs even after up refused): a process found by the name TextEdit that is
+// not TextEdit by bundle id makes up refuse; down then ends TextEdit the same identity-checked way and signals nothing.
+test('sitting D: up refuses over a non-TextEdit process found by name; down then signals nothing that is not TextEdit', async () => {
+  const signals = [];
+  const impostor = {...HOSTED_ENV, pids: () => [42], identity: () => ({bundleId: 'com.example.NotTextEdit', launchedAt: 1}),
+    signal: (pid, sig) => signals.push([pid, sig]), sleep: async () => {}, waitMs: 500, pollMs: 250};
+  const up = await clearForUp(impostor);
+  assert.equal(up.ok, false);
+  assert.match(up.why, /left alone: 42 not TextEdit \(com\.example\.NotTextEdit\)/);
+  const down = await endTextEdits(impostor);
+  assert.deepEqual([down.gone, down.killed, down.refused], [false, [], [{pid: 42, reason: 'not TextEdit (com.example.NotTextEdit)'}]]);
+  assert.deepEqual(signals, [], 'nothing signalled by up or down');
+  const source = (await import('node:fs')).readFileSync(new URL('../../scripts/hosted-sittings.mjs', import.meta.url), 'utf8');
+  assert.equal(/pkill/.test(source), false, 'no name-only pkill is left');
+});
+
 test('sitting D: ending TextEdit is refused off a GitHub-hosted runner, before anything is read or signalled', async () => {
   for (const [env, platform] of [[{}, 'darwin'], [{RUNNER_ENVIRONMENT: 'github-hosted'}, 'linux']]) {
     await assert.rejects(endTextEdits({env, platform, pids: () => assert.fail('nothing read'), signal: () => assert.fail('nothing signalled')}), /refused/);

@@ -164,9 +164,11 @@ impl Engine {
                 .map_err(|c| anyhow!("Character {c:?} is not on the keyboard layout"))
         };
         self.enter_checked(way, Some(window), |x| resolved(x).map(drop))?;
-        let Engine { x, inputs, .. } = self;
+        let Engine { x, inputs, posted, .. } = self;
         let sent = inputs.with_route(x, way.target(window), |x, route, _| {
             let keys = resolved(x)?;
+            // the first key is about to go out: from here on a failure may have typed some of the text (#604)
+            *posted = super::Posted::Begun;
             let mut sent = 0u64;
             for keycodes in &keys {
                 route

@@ -150,12 +150,13 @@ export function matrixOps(device, {exec = execFileSync, execAsync = execFileAsyn
 // rejects with a plain Error): the rows record it as `outcome.errorName` where it is present (./steps.mjs errorNameOf).
 // A type_text's read-back record (`cua/typeReadback`, #354: confirmed or why not, the reads and their time, both
 // lengths on a mismatch) and a cut-off key target walk's pid (`cua/keyTargetCutOff`, #582) ride on its error too, which
-// a typeUnconfirmed row keeps (#590, ./steps.mjs readbackOf).
-// -> {actionInterval, receivedAt, hidIdleMs, entered, intervention, observation, activationGuardMs, activationClick, paste, elementClick,
-// coordinateClick, interruption, errorName, typeReadback, keyTargetCutOff, engineMs}, each null when absent (`engineMs`: the
+// a typeUnconfirmed row keeps (#590, ./steps.mjs readbackOf). An inputSourceChanged stop after a key down went out
+// carries `cua/enteredRange` {0, total} in place of the count, and one before any carries `cua/beforeInput` (#616).
+// -> {actionInterval, receivedAt, hidIdleMs, entered, enteredRange, beforeInput, intervention, observation, activationGuardMs, activationClick, paste,
+// elementClick, coordinateClick, interruption, errorName, typeReadback, keyTargetCutOff, engineMs}, each null when absent (`engineMs`: the
 // engine client's round trip for the cell's last engine request, cua/engineMs).
 export const engineMetaOf = meta => Object.fromEntries([['actionInterval', 'cua/actionInterval'], ['receivedAt', 'cua/receivedAt'], ['hidIdleMs', 'cua/hidIdleMs'],
-  ['entered', 'cua/entered'], ['intervention', 'cua/intervention'], ['observation', 'cua/observation'], ['activationGuardMs', 'cua/activationGuardMs'],
+  ['entered', 'cua/entered'], ['enteredRange', 'cua/enteredRange'], ['beforeInput', 'cua/beforeInput'], ['intervention', 'cua/intervention'], ['observation', 'cua/observation'], ['activationGuardMs', 'cua/activationGuardMs'],
   ['activationClick', 'cua/activationClick'], ['paste', 'cua/paste'], ['elementClick', 'cua/elementClick'], ['coordinateClick', 'cua/coordinateClick'], ['interruption', 'cua/interruption'],
   ['errorName', 'cua/errorName'], ['typeReadback', 'cua/typeReadback'], ['keyTargetCutOff', 'cua/keyTargetCutOff'], ['engineMs', 'cua/engineMs']].map(([key, name]) => [key, meta?.[name] ?? null]));
 

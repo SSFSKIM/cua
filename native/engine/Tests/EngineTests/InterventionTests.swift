@@ -404,38 +404,51 @@ final class KeyedSequenceStopTests: XCTestCase {
     XCTAssertNil(stopped.entered)
   }
 
-  func testASourceChangeStopsWithTheCountToo() {
+  /// The source check's stop (#616: `InputSourceChange`, which keyText answers as inputSourceChanged) between units, a
+  /// key down out: no number, {0, the whole text} (ruling 1299; InputSourceStopTests has the rest).
+  func testASourceChangeStopsWithTheRangeToo() {
     var meta = meta()
     XCTAssertThrowsError(try keyText(units(4), concealed: false,
-                                     checkSource: { entered, _ in if entered == 2 { throw EngineError(name: "inputSourceChanged", "changed") } },
+                                     checkSource: { entered, _ in if entered == 2 { throw InputSourceChange() } },
                                      checkIntervention: {}, post: { _ in true }, pause: {}, meta: &meta)) { error in
       XCTAssertEqual((error as? EngineError)?.errorName, "inputSourceChanged")
     }
-    XCTAssertEqual(meta.entered, 2)
+    XCTAssertNil(meta.entered)
+    XCTAssertEqual(meta.enteredRange?.low, 0)
+    XCTAssertEqual(meta.enteredRange?.high, 4)
   }
 
-  /// #186: a switch seen before any event, the check after the last included, stops with a count equal to the field's
-  /// committed prefix: a unit is in the field once its key down is posted, so a switch seen before its key up or its
-  /// flags restore counts it, and one seen before its key down does not. Both the meta and the sentence's count.
-  func testASourceChangeAtEveryEventBoundaryCountsTheFieldsCommittedPrefix() {
+  /// #186's every-boundary sweep under #616's rule (rulings 1291, 1299): a switch seen before any event, the check after
+  /// the last included, says 0 only while no key down has gone out, and otherwise states no number: no `entered`, the
+  /// range the whole text. The meta and the sentence agree.
+  func testASourceChangeAtEveryEventBoundaryStatesZeroOnlyBeforeAnyKeyDown() {
     let typed = units(2) + [TypedUnit(press: nil, text: [0xD83D, 0xDE00], consumed: 2)] + units(1)
+    let total = typed.reduce(0) { $0 + $1.consumed }
     let checks = typed.count * 4 + 1  // before every event, and after the last
     for switchedBefore in 0..<checks {
       var meta = meta()
       var checked = 0
-      var reported: Int?
       var downs = 0
+      var message: String?
       XCTAssertThrowsError(try keyText(typed, concealed: false,
-                                       checkSource: { entered, _ in
+                                       checkSource: { _, _ in
                                          defer { checked += 1 }
-                                         if checked >= switchedBefore { reported = entered; throw EngineError(name: "inputSourceChanged", "changed") }
+                                         if checked >= switchedBefore { throw InputSourceChange() }
                                        },
                                        checkIntervention: {}, post: { if $0.kind == .down { downs += 1 }; return true }, pause: {}, meta: &meta)) { error in
         XCTAssertEqual((error as? EngineError)?.errorName, "inputSourceChanged")
+        message = (error as? EngineError)?.message
       }
-      let committed = typed.prefix(downs).reduce(0) { $0 + $1.consumed }
-      XCTAssertEqual(meta.entered, committed, "switch seen at check \(switchedBefore)")
-      XCTAssertEqual(reported, committed, "the sentence's count, switch seen at check \(switchedBefore)")
+      if downs == 0 {
+        XCTAssertEqual(meta.entered, 0, "switch seen at check \(switchedBefore)")
+        XCTAssertNil(meta.enteredRange, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(message, inputSourceChanged(.nothing, total: total, concealed: false).message, "switch seen at check \(switchedBefore)")
+      } else {
+        XCTAssertNil(meta.entered, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(meta.enteredRange?.low, 0, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(meta.enteredRange?.high, total, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(message, inputSourceChanged(.unconfirmed, total: total, concealed: false).message, "switch seen at check \(switchedBefore)")
+      }
     }
   }
 
@@ -491,7 +504,7 @@ final class KeyedSequenceStopTests: XCTestCase {
     let stops: [(String, (inout InputMeta) throws -> Void)] = [
       ("the guard", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in }, checkIntervention: { throw userChanged("x") },
                                   post: { _ in true }, pause: {}, meta: &$0) }),
-      ("the source", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in throw EngineError(name: "inputSourceChanged", "changed") },
+      ("the source", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in throw InputSourceChange() },
                                    checkIntervention: {}, post: { _ in true }, pause: {}, meta: &$0) }),
       ("a checkpoint", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in },
                                      beforeUnit: { _ in throw EngineError(name: "typeUnconfirmed", "checkpoint") },
@@ -523,7 +536,7 @@ final class KeyedSequenceStopTests: XCTestCase {
     XCTAssertFalse(midUnit.beforeInput, "the first unit's key down went before its next event failed")
 
     var after = meta()
-    XCTAssertThrowsError(try keyText(units(2), concealed: true, checkSource: { entered, total in if entered == total { throw EngineError(name: "inputSourceChanged", "changed") } },
+    XCTAssertThrowsError(try keyText(units(2), concealed: true, checkSource: { entered, total in if entered == total { throw InputSourceChange() } },
                                      checkIntervention: {}, post: { _ in true }, pause: {}, meta: &after))
     XCTAssertFalse(after.beforeInput, "the source check after the last key")
 

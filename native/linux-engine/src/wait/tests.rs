@@ -436,6 +436,28 @@ fn a_frame_that_stays_bare_is_answered_bare_at_the_bound() {
     assert_eq!(waited.summary.reads, 95);
 }
 
+/// #228's whole-branch review: a read after the request that shows the frame alone because the frame's own
+/// `GetChildren` failed is not known to be bare (`ask::after_read`'s check before the request): it tells nothing yet,
+/// so the wait goes on, and at the bound it is not answered as a frame still alone (`unavailable.rs`'s `asked`).
+#[test]
+fn a_frame_whose_own_listing_failed_after_the_request_is_not_bare() {
+    let mut stays = Scripted::new((0..200).map(|_| (1, Ok(Some(BARE)))).collect());
+    for read in &mut stays.reads {
+        read.listings_failed = 1;
+    }
+    let waited = wait(&mut stays, bare(), ReadStats::default());
+    assert_eq!((waited.summary.end, waited.summary.shape), (End::Bound, Shape::Views));
+    assert_eq!(waited.summary.content_after, None, "the frame alone is no content");
+    // the read after it lists the page: the wait ends there
+    let mut frame = Scripted::new(vec![(1, Ok(Some(BARE))), (1, Ok(Some(FIXTURE_PAGE)))]).listing_failed(0);
+    let waited = wait(&mut frame, bare(), ReadStats::default());
+    assert_eq!((waited.summary.end, waited.summary.reads), (End::Page, 2));
+    // and a frame that lists no children again is bare again: the last whole read decides
+    let mut again = Scripted::new((0..200).map(|_| (1, Ok(Some(BARE)))).collect()).listing_failed(0);
+    let waited = wait(&mut again, bare(), ReadStats::default());
+    assert_eq!((waited.summary.end, waited.summary.shape), (End::Bound, Shape::Bare));
+}
+
 #[test]
 fn a_read_that_fails_ends_the_wait_with_the_read_before_it() {
     let mut frame = Scripted::new(vec![(1, Ok(Some(VSCODE_PENDING))), (1, Err("the connection broke"))]);

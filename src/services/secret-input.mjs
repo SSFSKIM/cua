@@ -97,9 +97,10 @@ const MAY_SHOW = {
   unplaced: 'It may show where it went: do not capture the screen or read the app\'s accessibility state; ask the person to check, and do not enter it again. ',
 };
 
-// Rulings 1260 and 1268 (#602): nothing was entered only on cua's macOS engine's positive record that the request
-// stopped before any of its input went out (its input meta's `beforeInput: true`: no key, no ⌘V or Return, no value
-// write), and, when the meta carries #212's interruption account, only if its phase is one the engine sends and every
+// Rulings 1260 and 1268 (#602): nothing was entered only on cua's engine's positive record that the request stopped
+// before any of its input went out (its input meta's `beforeInput: true`: no key, no ⌘V or Return, no value write; on
+// Linux, from 0.4.8, no key, no paste chord and no clipboard taken, #604), and, when the meta carries #212's interruption
+// account (macOS only), only if its phase is one the engine sends and every
 // effect it names is a preparation step that never carries the value. The sky service reads it only from cua's engine
 // as the selected backend (sky.mjs). Anything else (no record, `startedAt` null alone, a meta or an account that is not
 // a plain object, an unknown phase or effect, effects not an array) answers "may have been entered"; an input or value
@@ -120,7 +121,10 @@ export const secretUnentered = meta => {
 
 // After the value was read and handed to the vendor: a fixed classification of what went wrong, never its text, and
 // the warning `mayShow` names, if any (the sky service names one for every failure that may have entered part of it).
-export const inputFailed = (what, label, kind, mayShow = null) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read; it may have been partly entered. ${MAY_SHOW[mayShow] ?? ''}The runtime's error is withheld because it can contain the secret`);
+// Never fewer than may have been entered (#616, ruling 1291): a stop after the last key (cua's engine's inputSourceChanged
+// at its final source check, a read-back that failed) may have entered all of it, so the sentence says some or all,
+// and never a count, which would tell the secret's length.
+export const inputFailed = (what, label, kind, mayShow = null) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read; some or all of it may have been entered. ${MAY_SHOW[mayShow] ?? ''}The runtime's error is withheld because it can contain the secret`);
 // The same failure when the runtime records that nothing was posted (secretUnentered).
 export const inputFailedUnentered = (what, label, kind) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read, and ${NOTHING_ENTERED}. The runtime's error is withheld because it can contain the secret`);
 
@@ -171,7 +175,7 @@ function interruptionAccount({phase, effects}) {
 // before the action without one), so a refusal before the first step never reads as proof that nothing went in.
 function entryAccount(entered, interruption) {
   if (!entered) return interruption ? `${NOTHING_ENTERED}; it ${interruptionAccount(interruption)}` : NOTHING_ENTERED;
-  return interruption ? `entry could not be ruled out, so it may have been partly entered; cua's engine reports that the request ${interruptionAccount(interruption)}` : 'it may have been partly entered';
+  return interruption ? `entry could not be ruled out, so some or all of it may have been entered; cua's engine reports that the request ${interruptionAccount(interruption)}` : 'some or all of it may have been entered';
 }
 // Whether the secret was entered is the runtime's record alone (`unentered`, secretUnentered); the instruction and the
 // password field's warning follow `mayShow`, the placement (secretMayShow), only once it may have been entered, so no
@@ -187,7 +191,7 @@ export function userIntervened(what, label, kind, unentered, mayShow = 'unplaced
 // record that nothing was posted; without it the sky service gives the failure's diagnostic instead): a secret is
 // never pasted, so a concealed paste is refused whatever the input source, and a concealed type_text is keyed only under
 // an input source whose reading the engine trusts and only when the app takes every character of it (ruling 1128: a
-// Chromium or Electron app drops a character above U+FFFF, so such a secret is refused rather than typed partly). A
+// Chromium or Electron app drops a character above U+FFFF, so such a secret is refused rather than typed in part). A
 // fixed sentence per method and cause, not the engine's, as every diagnostic after the value was read is. The cause is
 // the engine's meta `concealedRefusal`; an engine without it (before ruling 1128) refused a type_text only for the input
 // source, and a cause this wrapper does not know names none, so a refusal never blames the source when it is not the cause.
@@ -195,7 +199,7 @@ const CONCEALED_SET_VALUE = 'Use setValue on a settable field, which needs no ke
 const CONCEALED_REASON = {
   paste: 'a secret is never pasted. Use typeText, which keys it, or setValue on a settable field, which needs no keystrokes or clipboard',
   inputSource: `a secret is never pasted, and the active input source cannot type it reliably (a non-Latin source, or the app's own source while it is in the background). ${CONCEALED_SET_VALUE}, or switch to a Latin input source`,
-  droppedCharacter: `it holds a character this app drops when typed, such as an emoji, and cua never types a secret partly or pastes it. ${CONCEALED_SET_VALUE}`,
+  droppedCharacter: `it holds a character this app drops when typed, such as an emoji, and cua never types part of a secret or pastes it. ${CONCEALED_SET_VALUE}`,
   unknown: `cua's engine cannot type it whole here, and a secret is never pasted. ${CONCEALED_SET_VALUE}`,
 };
 const concealedReason = (what, cause) => {

@@ -66,6 +66,13 @@
 //   CUA_ENGINE_BIN                           computer surface, linux: cua-engine, installed under
 //                                            <home>/engine/linux or named by CUA_LINUX_ENGINE_BIN (its canonical path,
 //                                            the selection's), which cua's Linux service spawns as a child over stdio
+//   CUA_ENGINE_SHA256                        computer surface, linux, the installed engine selected: the SHA-256 the open
+//                                            verified its bytes by (the pin's, or install.json's, read through the
+//                                            guarded lookup); none for an override (CUA_LINUX_ENGINE_BIN: run, never
+//                                            verified). cua's Linux service hashes each engine start's executable
+//                                            against it, reading no record, and the secret wrapper trusts the engine's
+//                                            record that nothing was entered only from a start that matched
+//                                            (src/services/sky.mjs engineRecordTrusted; #604)
 //   CUA_DESKTOP_MODE                         computer surface, cua's engine selected: the device mode (desktopModeFor:
 //                                            shared or dedicated), which cua's Linux service passes to the engine as
 //                                            --desktop, and cua's macOS service names in its connection's ping (#282:
@@ -186,7 +193,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {CuaError, fail} from './errors.mjs';
 import {defaultHome, homeLayout, realHome} from './layout.mjs';
 import {spawnSync} from 'node:child_process';
-import {ENGINE_RECORD, executableFile, linuxEnginePath, verifiedLinuxEngineVersion} from './linux-engine.mjs';
+import {ENGINE_RECORD, executableFile, linuxEnginePath, verifiedLinuxEngine} from './linux-engine.mjs';
 import {MIN_ENGINE_VERSION, engineVersionOf, isOlder} from '../services/engine/linux/client.mjs';
 import {STORE_ENV, storeDir} from '../secrets/store.mjs';
 import {desktopSessionEnv} from './linux-desktop.mjs';
@@ -342,7 +349,9 @@ export function buildLaunch({runtime, home, sessionId, surfaces = ['computer'], 
   // On Linux cua's engine runs behind cua's own service (#171 M3), in the device mode the session resolves.
   if (enabled.includes('computer')) {
     if (linux) {
-      Object.assign(env, {CUA_SKY_SERVICE: LINUX_ENGINE_SERVICE, CUA_ENGINE_BIN: linuxEngine.path, CUA_DESKTOP_MODE: desktopModeFor({env: ambient}).mode});
+      Object.assign(env, {CUA_SKY_SERVICE: LINUX_ENGINE_SERVICE, CUA_ENGINE_BIN: linuxEngine.path,
+        ...(linuxEngine.source === 'installed' && linuxEngine.sha256 ? {CUA_ENGINE_SHA256: linuxEngine.sha256} : {}),
+        CUA_DESKTOP_MODE: desktopModeFor({env: ambient}).mode});
     } else {
       Object.assign(env, cuaEngine ? {CUA_SKY_SERVICE: ENGINE_SERVICE, CUA_ENGINE_APP: cuaEngine.bundlePath, CUA_DESKTOP_MODE: desktopModeFor({env: ambient}).mode,
         ...cursorEnv(cursor ?? cursorContext({env: ambient}))}
@@ -612,17 +621,20 @@ function linuxEngineFor({env, home, defaultEngine, config, installed, installedV
   });
   const found = installed ? installed() : engineAt.real && executableFile(engineAt.real) ? {path: engineAt.real, lookup, links: engineAt.links} : null;
   if (!found) refuse('engine_not_installed', `none is installed in this cua home (${lookup})`);
-  const version = installedVersion ? installedVersion() : verifiedLinuxEngineVersion({home: cuaHome(), at: {engine: engineAt.real, record: recordAt.real ?? null}});
+  // the version and the digest the bytes bear out, read through the guarded lookup; the digest is what the worker checks
+  // each engine start against (#604), so it never reads a record itself. The `installedVersion` seam has none.
+  const verified = installedVersion ? {version: installedVersion(), sha256: null} : verifiedLinuxEngine({home: cuaHome(), at: {engine: engineAt.real, record: recordAt.real ?? null}});
+  const version = verified?.version ?? null;
   if (version === null) refuse('engine_unrecorded', `no record says what the engine installed in this cua home (${lookup}) is: its install.json is absent, unreadable or another file's`);
   if (isOlder(version, MIN_ENGINE_VERSION)) refuse('engine_outdated', `the engine installed in this cua home (${lookup}) is ${version}, older than ${MIN_ENGINE_VERSION}, which this cua needs`);
-  return {engine: 'cua', reason: setting.reason, status: 'pass', bin: engineBin(found.path, found.lookup ?? found.path, 'installed', found.links)};
+  return {engine: 'cua', reason: setting.reason, status: 'pass', bin: engineBin(found.path, found.lookup ?? found.path, 'installed', found.links, verified.sha256)};
 }
 
 // The engine as a launch names it -> {path, lookup, source, links?}: `path` the executable the selection approved (its
 // resolution, the one that was checked), `lookup` the path it was found by, and `links` where the symbolic links on that
 // lookup lie, when there are any, which the scoped preflight refuses inside a write root without walking the lookup
 // again (src/runtime/sandbox.mjs).
-const engineBin = (path, lookup, source, links) => ({path, lookup, source, ...(links?.length ? {links} : {})});
+const engineBin = (path, lookup, source, links, sha256) => ({path, lookup, source, ...(links?.length ? {links} : {}), ...(sha256 ? {sha256} : {})});
 
 // The refusal of a vendor selection on Linux (#171 M6b; its pre-flight's §2.1 and §2.2) -> {code: 'engine_retired',
 // message, hint}, for `setting`, the engine setting that named `vendor` (engineSetting's), read from `env`; `cuaHome()` gives

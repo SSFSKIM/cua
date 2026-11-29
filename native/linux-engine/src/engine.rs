@@ -18,6 +18,8 @@ mod paste;
 mod paste_faults;
 mod pointer;
 #[cfg(test)]
+mod record_faults;
+#[cfg(test)]
 mod refusal_faults;
 #[cfg(test)]
 mod targets_faults;
@@ -173,7 +175,29 @@ pub struct Engine {
     hold_notice: Option<&'static str>,
     /// The applications asked to turn their accessibility on, and their toolkits, on this bus connection (`ask.rs`).
     asked: crate::ask::Asked,
+    /// How far the current request's input went, for its failure's record (#604).
+    posted: Posted,
 }
+
+/// How far a request's input went (#604): a failure answers with the record that none of it was posted
+/// (`wire::Response::before_input`, `"meta":{"beforeInput":true}`) only while a text-input request is still at
+/// `Nothing`, on which cua's secret wrapper says "nothing was entered" (ruling 1260). Each input stretch marks `Begun`
+/// just before it starts: the paste's take of CLIPBOARD (`engine/paste.rs`; the one chord comes after it) and the first
+/// key of `type_characters` (`engine/keyboard.rs`). What comes before is no input of the text: parsing, resolving the
+/// target, reading AT-SPI, the settle, the window's activation or its input session's synthetic focus, a focusing click
+/// and the caret's restore, the clipboard lock (cua's own selections, never CLIPBOARD or PRIMARY) and its snapshot (a
+/// read). The restore of a selection the click moved is `Begun` too, since the toolkit may take PRIMARY with it. Every
+/// other request is `Untracked`, so its failures never carry the record.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Posted {
+    #[default]
+    Untracked,
+    Nothing,
+    Begun,
+}
+
+/// The requests whose input is text, which the record tracks (`Posted`): the paste route's two and the typed one.
+const TEXT_INPUT: [&str; 3] = ["type_text", "clipboard_write", "type_characters"];
 
 /// Whether a request sends input or changes state, and so is refused while a late drag and drop, an unconfirmed drop
 /// or a failed watch is unreported (the design session's rulings, 2026-10-31 and 2026-11-02). Reads run, their replies
@@ -495,10 +519,18 @@ impl Engine {
             drop_settles: Default::default(),
             hold_notice: None,
             asked: Default::default(),
+            posted: Posted::Untracked,
         })
     }
 
     pub fn handle(&mut self, request: Request) -> Response {
+        // a text-input request has posted nothing until its input stretch begins: every refusal before then, the ones
+        // below that come before the method runs included, carries the record (#604)
+        self.posted = if TEXT_INPUT.contains(&request.command.as_str()) {
+            Posted::Nothing
+        } else {
+            Posted::Untracked
+        };
         self.x.drain_events();
         self.launched.reap();
         let started = Instant::now();
@@ -640,11 +672,20 @@ impl Engine {
                 result.is_ok(),
             ));
         }
-        match result {
+        let before_input = result.is_err() && self.posted == Posted::Nothing;
+        if before_input {
+            self.extra.insert("before_input".into(), json!(true));
+        }
+        let response = match result {
             Ok(output) => Response::success(request.id, output),
             Err(error) => Response::failure(request.id, format!("{error:#}")),
         }
-        .with_notice(notice)
+        .with_notice(notice);
+        if before_input {
+            response.before_input()
+        } else {
+            response
+        }
     }
 
     /// Collects the after-release watch when `acting` (stopping it) or once it has ended by itself: what it saw waits in

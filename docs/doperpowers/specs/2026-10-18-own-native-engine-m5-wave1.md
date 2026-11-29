@@ -1456,7 +1456,7 @@ session's to add on `docs/117-progress`).
   input-source sentence (engines before 1128 refused only for the source) and an unknown one a neutral sentence. When
   both causes apply the dropped character is named, since no input source would type it. "0 keys posted" is proven in
   unit tests by the meta's start and end times staying null; live key and pasteboard counts are the qualification
-  kit's. #186's runner oracle (`judgeMidSwitch`) holds the sentence's "after N of M characters" to the field's
+  kit's. #186's runner oracle (`judgeMidSwitch`; since the #616 merge, `midSwitchAnswer`: no count, zero, or a count, which fails) held the sentence's "after N of M characters" to the field's
   committed prefix and M to the request's length. #190's Chrome row matches the refusal whole, bare or in the server
   error's envelope; the TextEdit and Finder notText/notSettable rows still match as substrings (pre-existing, left).
   #420's own check is the `probe/420-qual` kit, specified in 420.md file by file from `origin/probe/414-qual`

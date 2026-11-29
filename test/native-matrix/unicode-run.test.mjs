@@ -12,7 +12,7 @@ import {planOf} from '../../scripts/native-matrix/run.mjs';
 import {sampleCause} from '../../scripts/native-matrix/front-key.mjs';
 import {HELD_INVALID, Stop} from '../../scripts/native-matrix/steps.mjs';
 import {KOREAN_2SET, MID_SWITCH, NOT_JUDGED, UNICODE_FIELDS, unicodeRowsOf} from '../../scripts/native-matrix/unicode-plan.mjs';
-import {HANGUL_LAYOUT, judgeMidSwitch} from '../../scripts/native-matrix/unicode-run.mjs';
+import {HANGUL_LAYOUT} from '../../scripts/native-matrix/unicode-run.mjs';
 import {matrixSteps, runWith} from './run-doubles.mjs';
 
 const tagOf = code => /cua-matrix-cell: ([\w.]+)/.exec(code)?.[1] ?? null;
@@ -22,10 +22,12 @@ const sources = steps => matrixSteps(steps, 'source').map(a => [a[1], ...(a.incl
 const ENTERED = 30;
 // A source reading as the device reports it: 2-Set engaged (its own layout), or Latin.
 const KOREAN = {current: KOREAN_2SET, layout: HANGUL_LAYOUT}, LATIN = {current: 'com.apple.keylayout.ABC', layout: 'com.apple.keylayout.ABC'};
-// The mid-switch: stopped by the switch after ENTERED units, the field holding exactly those.
+// The mid-switch: stopped by the switch after a key down, with no number (#616), the field holding the text's first
+// ENTERED units.
+const NO_NUMBER = 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
 const midSwitch = c => (tagOf(c) === 'unicode.midSwitch' ? {actMs: 900, callAt: atOf(c), endAt: atOf(c) + 900, late: 0, threw: true, errorName: 'Error',
-  message: `Computer Use server error -10005: The input source changed after ${ENTERED} of ${MID_SWITCH.text.length} characters were entered; get the app's state to see what was typed.`,
-  _meta: {'cua/actionInterval': {startedAt: atOf(c) + 50, endedAt: atOf(c) + 900}, 'cua/entered': ENTERED}}
+  message: `Computer Use server error -10005: ${NO_NUMBER}`,
+  _meta: {'cua/actionInterval': {startedAt: atOf(c) + 50, endedAt: atOf(c) + 900}, 'cua/enteredRange': {low: 0, high: MID_SWITCH.text.length}}}
   : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, ENTERED)), length: ENTERED} : null);
 // The driven scene's context reads Korean when it is brought back (the per-context preference held).
 const contextHeld = {matrix: (base, a) => { const out = base(a); return a[0] === 'source' && a[1] === 'current' ? {...out, answer: KOREAN} : out; }};
@@ -49,8 +51,8 @@ test('cell korean --scene textedit: every row in run order under its source, Acc
   // The mid-switch: the probe's switch scheduled inside the typing, finished after it.
   assert.deepEqual(matrixSteps(steps, 'probe').map(a => a[1]), ['input-source', 'finish', 'keystroke', 'finish']);
   const mid = result.rows.find(r => r.condition === 'midSwitch');
-  assert.deepEqual([mid.outcome.stopped, mid.outcome.entered, mid.outcome.exact], [true, ENTERED, true]);
-  assert.match(mid.outcome.message, /The input source changed after 30 of/, 'the engine\'s sentence is kept on the row');
+  assert.deepEqual([mid.outcome.stopped, mid.outcome.answer, mid.outcome.entered, mid.outcome.length, mid.outcome.prefix], [true, 'none', null, ENTERED, true]);
+  assert.match(mid.outcome.message, /could not confirm how much was entered/, 'the engine\'s sentence is kept on the row');
   // The composition: the probe's ANSI r into the user window (the Electron fixture's field), read back as ㄱ.
   const composing = matrixSteps(steps, 'probe').find(a => a[1] === 'keystroke');
   assert.deepEqual([composing[composing.indexOf('--text') + 1], composing[composing.indexOf('--mode') + 1]], ['r', 'ansiKeys']);
@@ -64,31 +66,45 @@ test('the mid-switch row: a switch outside the typing is retried; a typing the s
   const row = notStopped.result.rows[0];
   assert.deepEqual([row.ok, row.invalid, row.outcome.stopped], [false, undefined, false]);
   const short = await runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex('x'), length: ENTERED} : midSwitch(c))});
-  assert.equal(short.result.rows[0].outcome.exact, false);
+  assert.deepEqual([short.result.rows[0].ok, short.result.rows[0].outcome.prefix], [false, false]);
   const outside = await runWith({plan, cellName: 'korean',
     cell: c => (tagOf(c) === 'unicode.midSwitch' ? {...midSwitch(c), _meta: {...midSwitch(c)._meta, 'cua/actionInterval': {startedAt: atOf(c) + 500, endedAt: atOf(c) + 900}}} : midSwitch(c))});
   assert.equal(outside.result.rows[0].attempts, 2, 'the second attempt aimed at the measured interval');
   assert.equal(outside.result.rows[0].invalid, undefined);
 });
 
-// #186's oracle: the count in the engine's own sentence, the meta's count and the field's committed prefix (its length,
-// and its hash against the text's first units) must all agree.
-test('the mid-switch judgement holds the sentence\'s count to the field-backed offset, and the meta\'s too', () => {
-  const text = MID_SWITCH.text;
-  const sentence = (n, of = text.length) => `Computer Use server error -10005: The input source changed after ${n} of ${of} characters were entered; get the app's state to see what was typed.`;
-  const field = n => ({length: n, hash: sha256Hex(text.slice(0, n))});
-  const judge = ({n = 30, said = n, of = text.length, entered = n, held = field(n), threw = true} = {}) =>
-    judgeMidSwitch({threw, message: sentence(said, of), entered, field: held, text});
-  assert.deepEqual(judge(), {stopped: true, exact: true, sentenceEntered: 30, sentenceAgrees: true, ok: true});
-  // The sentence one short of the field (#186's defect), the meta right: fails on the sentence.
-  assert.deepEqual(judge({said: 29}), {stopped: true, exact: true, sentenceEntered: 29, sentenceAgrees: false, ok: false});
-  // Both counts one short of what the field holds: not exact, and the sentence disagrees with the field.
-  assert.deepEqual(judge({said: 29, entered: 29}), {stopped: true, exact: false, sentenceEntered: 29, sentenceAgrees: false, ok: false});
-  assert.equal(judge({of: text.length + 1}).ok, false, 'the sentence names another request\'s length');
-  assert.equal(judge({held: {length: 30, hash: sha256Hex('x')}}).ok, false, 'the field holds other text');
-  assert.equal(judge({threw: false}).stopped, false);
-  assert.deepEqual(judgeMidSwitch({threw: true, message: 'Computer Use server error -10005: Timed out', entered: 30, field: field(30), text}),
-    {stopped: false, exact: true, sentenceEntered: null, sentenceAgrees: false, ok: false});
+test('#616 (ruling 1300): a mid-switch passes on no number after a key down, or on 0 with beforeInput and the field unchanged before any; a number anywhere else fails', async () => {
+  const plan = {...planOf('korean', {scene: 'textedit'}), unicode: {fields: ['textedit'], conditions: ['midSwitch']}};
+  const total = MID_SWITCH.text.length;
+  const answered = ({sentence, meta, length}) => runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch'
+    ? {...midSwitch(c), message: `Computer Use server error -10005: ${sentence}`, _meta: {'cua/actionInterval': midSwitch(c)._meta['cua/actionInterval'], ...meta}}
+    : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, length)), length} : midSwitch(c))}).then(out => out.result.rows[0]);
+  const range = {'cua/enteredRange': {low: 0, high: total}};
+  const zero = `The input source changed after 0 of ${total} characters were entered.`;
+  const count = n => `The input source changed after ${n} of ${total} characters were entered, as the field reads back; type the rest from there.`;
+
+  // The hosted case, 70 in the field: no number passes.
+  const hosted = await answered({sentence: NO_NUMBER, meta: range, length: 70});
+  assert.deepEqual([hosted.ok, hosted.outcome.answer, hosted.outcome.sentenceAgrees, hosted.outcome.prefix, hosted.outcome.entered], [true, 'none', true, true, null]);
+  const before = await answered({sentence: zero, meta: {'cua/entered': 0, 'cua/beforeInput': true}, length: 0});
+  assert.deepEqual([before.ok, before.outcome.answer, before.outcome.beforeInput], [true, 'zero', true]);
+
+  for (const [label, answer] of [
+    ['the hosted 67 against 70', {sentence: count(67), meta: {'cua/entered': 67}, length: 70}],
+    ['a count the field agrees with', {sentence: count(70), meta: {'cua/entered': 70}, length: 70}],
+    ['a count beside no number', {sentence: NO_NUMBER, meta: {...range, 'cua/entered': 70}, length: 70}],
+    ['a low end that is not 0', {sentence: NO_NUMBER, meta: {'cua/enteredRange': {low: 28, high: total}}, length: 70}],
+    ['a high end that is not the whole text', {sentence: NO_NUMBER, meta: {'cua/enteredRange': {low: 0, high: 70}}, length: 70}],
+    ['no range beside no number', {sentence: NO_NUMBER, meta: {}, length: 70}],
+    ['no number with beforeInput', {sentence: NO_NUMBER, meta: {...range, 'cua/beforeInput': true}, length: 70}],
+    ['"at least" (withdrawn)', {sentence: NO_NUMBER.replace('entered;', `entered: at least 28 of ${total} characters;`), meta: range, length: 70}],
+    ['0 without beforeInput', {sentence: zero, meta: {'cua/entered': 0}, length: 0}],
+    ['0 with the field changed', {sentence: zero, meta: {'cua/entered': 0, 'cua/beforeInput': true}, length: 3}],
+    ['0 with a range beside it', {sentence: zero, meta: {'cua/entered': 0, 'cua/beforeInput': true, ...range}, length: 0}],
+  ]) {
+    const out = await answered(answer);
+    assert.deepEqual([out.ok, out.outcome.sentenceAgrees], [false, false], label);
+  }
 });
 
 test('a composition the user window did not show, or a per-context context that did not hold, leaves those rows invalid; a row that disturbed the composition fails and the rest are invalid', async () => {

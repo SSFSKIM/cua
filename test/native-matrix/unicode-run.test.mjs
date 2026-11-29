@@ -96,6 +96,8 @@ test('#616: a mid-switch answer is judged by its sentence agreeing with the meta
     ['a count the field is not as long as', {sentence: count(31), meta: {'cua/entered': 31}, length: 30}],
     ['a count with a range beside it', {sentence: count(30), meta: {'cua/entered': 30, 'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
     ['another total', {sentence: range(28, 31).replace(`of ${total}`, `of ${total + 1}`), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
+    ['a range that is none (low = high)', {sentence: range(30, 30), meta: {'cua/enteredRange': {low: 30, high: 30}}, length: 30}],
+    ['a high end past the total', {sentence: range(28, total + 1), meta: {'cua/enteredRange': {low: 28, high: total + 1}}, length: 30}],
   ]) {
     const out = (await answered(answer)).rows[0];
     assert.deepEqual([out.ok, out.outcome.sentenceAgrees], [false, false], label);

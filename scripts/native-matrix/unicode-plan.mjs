@@ -50,8 +50,8 @@ export const READABLE_FIELDS = Object.freeze([...UNICODE_FIELDS]);
 // #616: a mid-switch stop's answer judged by what its sentence says, agreeing with the meta and the field. The sentence
 // (INPUT_SOURCE_CHANGED) names a count or a range, and the request's total. An exact answer agrees when its count is
 // `cua/entered`, no range rides beside it, and the field is that long; a range when its endpoints are
-// `cua/enteredRange`'s, no count rides beside it, and the field's length lies between them; the total is the text's
-// either way. Whether the field holds the text's first `length` units is the caller's (its hash).
+// `cua/enteredRange`'s, no count rides beside it, the range is one (0 <= low < high <= total), and the field's length
+// lies between them; the total is the text's either way. Whether the field holds the text's first `length` units is the caller's (its hash).
 // -> {answer: 'exact' | 'range' | null, said: {count} | {low, high} with total, or null, sentenceAgrees}
 export function midSwitchAnswer(message, {entered = null, enteredRange = null, length = null, total}) {
   const m = typeof message === 'string' ? INPUT_SOURCE_CHANGED.exec(message) : null;
@@ -61,7 +61,8 @@ export function midSwitchAnswer(message, {entered = null, enteredRange = null, l
   const totalAgrees = said.total === total && Number.isInteger(length);
   const sentenceAgrees = exact
     ? totalAgrees && entered === said.count && enteredRange == null && length === said.count
-    : totalAgrees && entered == null && enteredRange?.low === said.low && enteredRange?.high === said.high && said.low <= length && length <= said.high;
+    : totalAgrees && entered == null && enteredRange?.low === said.low && enteredRange?.high === said.high
+      && 0 <= said.low && said.low < said.high && said.high <= said.total && said.low <= length && length <= said.high;
   return {answer: exact ? 'exact' : 'range', said, sentenceAgrees};
 }
 

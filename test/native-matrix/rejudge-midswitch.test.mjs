@@ -40,6 +40,9 @@ test('#616: a kept range sentence is judged by its endpoints agreeing with the m
   assert.deepEqual([held.ok, held.stopped, held.answer, held.sentenceAgrees, held.inRange], [true, true, 'range', true, true]);
   assert.equal(row({length: 71, inRange: false}).ok, false, 'the field outside it');
   assert.equal(row({enteredRange: {low: 66, high: 70}}).sentenceAgrees, false, 'the meta\'s range is not the sentence\'s');
+  const inverted = sentence.replace('between 67 and 70', 'between 70 and 67');
+  assert.equal(rejudgeMidSwitch(recorded({message: inverted, entered: null, enteredRange: {low: 70, high: 67}, inRange: true, length: 70})).ok, false,
+    'a low end above the high end');
   assert.equal(rejudgeMidSwitch(recorded({message: sentence.replace('between 67 and 70', '69'), entered: 70, length: 70})).sentenceAgrees, false,
     'a count the meta does not carry');
 });

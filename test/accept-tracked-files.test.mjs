@@ -4,7 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {homedir} from 'node:os';
-import {isExemptLog, privacyRules, trackedFileChecks} from '../scripts/accept/tracked-files.mjs';
+import {isExemptLog, namesOtherHome, privacyRules, trackedFileChecks} from '../scripts/accept/tracked-files.mjs';
 
 // Assembled at run time, so this file holds no token-shaped string the tracked-file scan would flag.
 const token = () => ['gh', 'p_', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('');
@@ -88,4 +88,22 @@ test('on a hosted runner, code naming the runner\'s own home is no leak; a token
   // The same file on a person's Mac whose home it names fails, as before.
   assert.equal(run({'test/x.test.mjs': `const home = '${HOME}/x';\n`}).byName[FORBIDDEN].status, 'FAIL');
   assert.equal(run({'test/x.test.mjs': `const t = '${token()}';\n`}, '/Users/runner').byName[FORBIDDEN].status, 'FAIL');
+});
+
+// The runner's home is exempt only as a whole path component (main's scripts/accept/privacy.mjs semantics).
+test('the runner\'s home is exempt only as a whole component: runner+x is a hit; runner/, runner at the end and runner" are not', () => {
+  for (const text of ['/Users/runner+x/work', '/home/runner+x', '/Users/runnerx/a', '/Users/runner.old/a', '/Users/runner-2/a']) assert.equal(namesOtherHome(text), true, text);
+  for (const text of ['/Users/runner/work', 'cd /Users/runner', '"/Users/runner"', 'HOME=/home/runner', '(/Users/runner) and /home/runner:/bin']) assert.equal(namesOtherHome(text), false, text);
+  assert.equal(namesOtherHome('/Users/runner/x and /Users/someone/y'), true, 'one other home among runner paths');
+  assert.deepEqual(privacyRules('cwd /Users/runner+x/work', '/Users/runner'), ['home path']);
+});
+
+test('an exempt tracked log that cannot be read fails the check, by its name', () => {
+  const files = {'docs/evidence/run/logs/ok.log': 'clean\n'};
+  const result = trackedFileChecks({tracked: ['docs/evidence/run/logs/ok.log', 'docs/evidence/run/logs/gone.log'],
+    read: p => { if (!(p in files)) throw Object.assign(new Error('ENOENT'), {code: 'ENOENT'}); return files[p]; }, exists: p => p in files, home: HOME});
+  const logs = result.checks.find(c => c.name === LOGS);
+  assert.equal(logs.status, 'FAIL');
+  assert.match(logs.detail, /2 exempt logs scanned/);
+  assert.match(logs.detail, /docs\/evidence\/run\/logs\/gone\.log \(unreadable\)/);
 });

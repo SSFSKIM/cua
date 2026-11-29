@@ -906,6 +906,9 @@ struct TypeReadbackRecord: Equatable {
   var readFailure: ReadbackReadFailure?
   /// #590: reads that failed and then answered, a plain request's on a plain field.
   var readsRetried = 0
+  /// #616 (ruling 1294, 2): an input-source stop whose field read back more than was posted, accepted as the field's
+  /// count; a literal request's only (`readbackAbovePosted: true`).
+  var stopAbovePosted = false
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["confirmed": confirmed, "snapshotMs": (snapshotMs * 10).rounded() / 10]
@@ -918,6 +921,7 @@ struct TypeReadbackRecord: Equatable {
       if !concealed, checkpoints > 0 { wire["checkpoints"] = checkpoints }
       if stoppedBeforeKey { wire["stoppedBeforeKey"] = true }
       if let readFailure { wire["readFailure"] = readFailure.wire(timed: false) }
+      if stopAbovePosted, !concealed { wire["readbackAbovePosted"] = true }
       return wire
     }
     if concealed {
@@ -945,6 +949,7 @@ struct TypeReadbackRecord: Equatable {
     }
     if let readFailure { wire["readFailure"] = readFailure.wire(timed: true) }
     if readsRetried > 0 { wire["readsRetried"] = readsRetried }
+    if stopAbovePosted { wire["readbackAbovePosted"] = true }
     return wire
   }
 }
@@ -958,6 +963,9 @@ final class TypeReadback<Element> {
   private let concealed: Bool
   /// Units after the last checkpoint (or the start) that put text in, which a checkpoint or the final poll must confirm.
   private var unchecked = false
+  /// #616: the request's UTF-16 units through the last checkpoint that read back (0 before any), the prefix the field is
+  /// known to hold should an input-source change stop the keys (`countAtStop`).
+  private var confirmed = 0
   /// The request's time left, in ms (#361: the paste route's; the keyed route's is unbounded): every poll's budget is
   /// the lesser of `typeReadbackBudgetMs` and this, read when the poll starts.
   private let remainingMs: () -> Double
@@ -1165,6 +1173,7 @@ final class TypeReadback<Element> {
         record.checkpoints += 1
         try confirm(through: index, beforeKey: true)
         unchecked = false
+        confirmed = units[0..<index].reduce(0) { $0 + $1.consumed }  // #616: the last prefix read back
       }
     } else {
       unchecked = true
@@ -1220,108 +1229,162 @@ final class TypeReadback<Element> {
     return nil
   }
 
-  /// #616 (ruling 1291): after an input-source change stopped the keys, `whole` units sent with every event and
-  /// `posted` with their key down, how many units the field shows: read back as the final poll reads it, by its value or
-  /// (a password field, #414) its length, never a concealed request's. Nil where no read-back is possible: no field was
-  /// expected, a read failed or never held still, the field changed classification (R1, `readbackClassify`) or is no
-  /// longer the focus, or what it shows is not the snapshot with a prefix of the text typed over its selection.
+  /// #616 (rulings 1291, 1294, 1295): after an input-source change stopped the keys, with `posted` of the request's
+  /// UTF-16 units sent (every unit whose key down went out), what the field shows, read back as the final poll reads it:
+  /// by its value, or (a password field, #414) its length batch; never a concealed request's.
   ///
-  /// Keys posted before the check that saw the switch can land after it, so a reading counts only once the same one has
-  /// held for the quiet window (`typeReadbackLengthDwellMs`) within the budget. A value that is the snapshot's own
-  /// (the selection held the text) also needs the caret past the insertion, as `confirm` does. Where keys that leave the
-  /// field (`leaves`) make several unit counts show the same, the count is the largest posted, else the smallest.
-  func countAtStop(whole: Int, posted: Int) -> Int? {
+  /// Exact only when the field reads equal to everything posted, or more, and holds it for the quiet window
+  /// (`typeReadbackLengthDwellMs`), or when the last prefix it was confirmed to hold already reaches what was posted. A
+  /// reading below what was posted is not settled, however long it holds: keys posted before the check that saw the
+  /// switch can still land, so the poll goes on to the budget's end and then answers `unsettled` with the last prefix the
+  /// field was confirmed to hold. That is the poll's own last such reading, else the last checkpoint's (`confirmed`),
+  /// else 0; a poll that ends with the field changed (R1, `readbackClassify`) or no longer the focus keeps none of its
+  /// readings. A reading above what was posted is the field's truth and is accepted, marked on the record
+  /// (`stopAbovePosted`).
+  ///
+  /// A reading is a prefix when it is the snapshot with a prefix of the typed text over its selection, ending anywhere
+  /// inside a Unicode-string event's run too (`stopOffset`). Where the caret must tell two readings apart (a value
+  /// that is the snapshot's own, or an ending Return's placeholder line, `readbackPlaceholderLine`), it is read, and only a
+  /// value read after it that is still the same counts, as `confirm` does.
+  func countAtStop(posted: Int) -> StopReading {
     reads.trace?.inReadback += 1
     defer { reads.trace?.inReadback -= 1 }
-    guard !concealed else { return nil }
+    guard !concealed else { return .unsettled(confirmed: 0) }
     let started = reads.now()
     defer { record.pollMs += reads.now() - started }
-    let shown: Int?
+    let found: (last: Int?, settled: Bool)?
     switch plan {
-    case .expect(let field, let identity, let before, let range, _, let found):
-      shown = stopCountByValue(field, identity: identity, before: before, range: range, found: found)
-    case .expectLength(let field, let identity, let basis, _, let found):
-      shown = stopCountByLength(field, identity: identity, basis: basis, found: found)
+    case .expect(let field, let identity, let before, let range, let returnIsText, let lookup):
+      found = stopByValue(field, identity: identity, before: before, range: range, returnIsText: returnIsText, found: lookup, posted: posted)
+    case .expectLength(let field, let identity, let basis, _, let lookup):
+      found = stopByLength(field, identity: identity, basis: basis, found: lookup, posted: posted)
     case .refused, .unread, .latched:
-      return nil
+      found = nil
     }
-    guard let shown else { return nil }
-    // What units 0..<n put in the field, in UTF-16 units, for every n: a password field's length (`readbackLengthUnits`)
-    // or a plain field's text (`readbackInsertion`), a key that can leave adding nothing.
-    var inserted = [0]
+    let last = found?.last ?? confirmed
+    guard found?.settled == true || last >= posted else { return .unsettled(confirmed: last) }
+    if last > posted { record.stopAbovePosted = true }
+    return .exact(last)
+  }
+
+  /// The request's UTF-16 offset a field holding `inserted` units of the typed text stands for: at a unit's end, or
+  /// inside a Unicode-string event's run, whose units are the request's own one for one; nil inside any other unit. A
+  /// password field counts a unit as `readbackLengthUnits`, a plain one as `readbackInsertion` (a Return one "\n"), and a
+  /// key that can leave adds nothing; where such keys make several offsets show the same, the largest posted, else the
+  /// smallest.
+  private func stopOffset(inserted: Int, posted: Int) -> Int? {
+    var candidates = inserted == 0 ? [0] : []
+    var shown = 0, request = 0
     for unit in units {
       let length: Int
       if leaves(unit) { length = 0 } else if case .expectLength = plan { length = readbackLengthUnits(unit) } else { length = (readbackInsertion(unit) as NSString).length }
-      inserted.append(inserted[inserted.count - 1] + length)
+      if inserted > shown, inserted < shown + length {
+        guard unit.press == nil else { return nil }
+        candidates.append(request + inserted - shown)
+      }
+      shown += length
+      request += unit.consumed
+      if shown == inserted { candidates.append(request) }
     }
-    let candidates = inserted.indices.filter { inserted[$0] == shown }
     return candidates.last(where: { $0 <= posted }) ?? candidates.first
   }
 
-  /// The field's value read until one reading holds for the quiet window, then matched against the snapshot with a
-  /// prefix of the typed text over its selection: the prefix's UTF-16 length, or nil.
-  private func stopCountByValue(_ field: Element, identity: ReadbackIdentity, before: String, range: NSRange, found: ReadbackLookup) -> Int? {
-    let value = reads.value, now = reads.now
-    var held: (read: String, since: Double)?
+  /// The value poll of `countAtStop`: the last prefix it confirmed, as a request offset, and whether it settled.
+  private func stopByValue(_ field: Element, identity: ReadbackIdentity, before: String, range: NSRange, returnIsText: Bool,
+                           found: ReadbackLookup, posted: Int) -> (last: Int?, settled: Bool) {
+    let snapshot = Array(before.utf16)
+    guard range.location >= 0, range.length >= 0, range.location + range.length <= snapshot.count else { return (nil, false) }
+    let head = Array(snapshot[0..<range.location]), tail = Array(snapshot[(range.location + range.length)...])
+    let typed = Array(units.filter { !leaves($0) }.map(readbackInsertion).joined().utf16)
+    let newline: UInt16 = 0x0A
+    /// The inserted length a reading shows, or, where the caret must tell, the inserted length each caret location means.
+    func match(_ shown: [UInt16]) -> (inserted: Int, byCaret: [Int: Int]?)? {
+      guard shown.count >= head.count + tail.count, shown.starts(with: head), shown.suffix(tail.count).elementsEqual(tail) else { return nil }
+      let middle = Array(shown[head.count..<(shown.count - tail.count)])
+      guard middle.count <= typed.count, typed.starts(with: middle) else { return nil }
+      let caret = { (inserted: Int) in range.location + inserted }
+      // An ending Return's placeholder line: "x\n\n" is two Returns with the caret after both, or one with the empty
+      // last line's placeholder and the caret before it.
+      if returnIsText, tail.isEmpty, middle.count >= 2, middle[middle.count - 1] == newline, middle[middle.count - 2] == newline {
+        return (middle.count, [caret(middle.count): middle.count, caret(middle.count - 1): middle.count - 1])
+      }
+      if shown == snapshot { return (middle.count, [caret(middle.count): middle.count]) }  // the selection held the text
+      return (middle.count, nil)
+    }
+    let value = reads.value, readRange = reads.range, now = reads.now
+    var last: Int?
+    var caretSeen: (read: [UInt16], inserted: Int)?
+    var held: (read: [UInt16], since: Double)?
     let poll = readbackPoll(field, identity: identity, reads: reads, budgetMs: budgetMs(), retry: retry) { element in
       let at = now()
-      guard let read = value(element) else { held = nil; return .unreadable }
-      if let last = held, last.read.utf16.elementsEqual(read.utf16) {
-        return at - last.since >= typeReadbackLengthDwellMs ? .equal : .differs(cut: false, actual: nil)
+      guard let read = value(element) else { caretSeen = nil; return .unreadable }
+      let shown = Array(read.utf16)
+      if held?.read != shown { held = (shown, at) }
+      let seen = caretSeen
+      caretSeen = nil
+      guard !readbackMayBeTruncated(units: shown), let found = match(shown) else { return .differs(cut: false, actual: nil) }
+      var inserted = found.inserted
+      if let byCaret = found.byCaret {
+        if let seen, seen.read == shown {
+          inserted = seen.inserted
+        } else {
+          if let caret = readRange(element), caret.length == 0, let means = byCaret[caret.location] { caretSeen = (shown, means) }
+          return .differs(cut: false, actual: nil)  // a value read after the caret's decides
+        }
+        caretSeen = seen
       }
-      held = (read, now())
-      return .differs(cut: false, actual: nil)
+      guard let offset = stopOffset(inserted: inserted, posted: posted) else { return .differs(cut: false, actual: nil) }
+      last = offset
+      guard offset >= posted, let since = held?.since, at - since >= typeReadbackLengthDwellMs else { return .differs(cut: false, actual: nil) }
+      return .equal
     }
     record.reads += poll.reads
-    guard poll.closed == nil, poll.matched, let stable = held?.read, !readbackMayBeTruncated(stable) else { return nil }
+    guard poll.closed == nil else { return (nil, false) }
     let refocus = reads.stillFocused(field, found)
-    guard refocus.focus == .focused else { return nil }
-    if let role = refocus.role, case .changed = readbackClassify(identity, role: role, subrole: nil) { return nil }
-    // The snapshot's text before and after its selection, and between them what the field took.
-    let shown = Array(stable.utf16), snapshot = Array(before.utf16)
-    guard range.location >= 0, range.length >= 0, range.location + range.length <= snapshot.count else { return nil }
-    let head = snapshot[0..<range.location], tail = snapshot[(range.location + range.length)...]
-    guard shown.count >= head.count + tail.count, shown.starts(with: head), shown.suffix(tail.count).elementsEqual(tail) else { return nil }
-    let middle = shown[head.count..<(shown.count - tail.count)]
-    let typed = Array(units.filter { !leaves($0) }.map(readbackInsertion).joined().utf16)
-    guard middle.count <= typed.count, typed.starts(with: middle) else { return nil }
-    if shown == snapshot, reads.range(field) != NSRange(location: range.location + middle.count, length: 0) { return nil }
-    return middle.count
+    guard refocus.focus == .focused else { return (nil, false) }
+    if let role = refocus.role, case .changed = readbackClassify(identity, role: role, subrole: nil) { return (nil, false) }
+    return (last, poll.matched)
   }
 
-  /// A password field's length batch read until one reply holds for the quiet window, then judged against its basis:
-  /// the units typed over its selection, with the caret right after them wherever a range was read, or nil.
-  private func stopCountByLength(_ field: Element, identity: ReadbackIdentity, basis: ReadbackLengthBasis, found: ReadbackLookup) -> Int? {
+  /// The length poll of `countAtStop` (a password field, #414): each batch judged against the basis, the units typed
+  /// over its selection with the caret right after them wherever a range was read; the last prefix it confirmed and
+  /// whether it settled, by the same rule as the value poll.
+  private func stopByLength(_ field: Element, identity: ReadbackIdentity, basis: ReadbackLengthBasis, found: ReadbackLookup,
+                            posted: Int) -> (last: Int?, settled: Bool) {
+    func inserted(_ count: ReadbackWalkRead<Int>, _ range: NSRange?) -> Int? {
+      switch basis {
+      case .count(let before, let selection):
+        guard case .value(let now) = count else { return nil }
+        let typed = now - (before - (selection?.length ?? 0))
+        guard typed >= 0 else { return nil }
+        if let selection, range != NSRange(location: selection.location + typed, length: 0) { return nil }
+        return typed
+      case .caret(let start):
+        guard case .absent = count, let range, range.length == 0, range.location >= start.location else { return nil }
+        return range.location - start.location
+      }
+    }
     let cutoff = reads.now() + budgetMs()
     var held: (count: ReadbackWalkRead<Int>, range: NSRange?, since: Double)?
-    var stable: (count: ReadbackWalkRead<Int>, range: NSRange?)?
-    while stable == nil {
+    var last: Int?
+    var settled = false
+    while !settled {
       let at = reads.now()
       guard cutoff - at >= typeReadbackMessagingTimeoutMs else { break }
-      guard case .read(let count, let range) = readbackLength(field, identity: identity, reads: reads) else { return nil }
+      guard case .read(let count, let range) = readbackLength(field, identity: identity, reads: reads) else { return (nil, false) }
       record.reads += 1
-      if let last = held, last.count == count, last.range == range {
-        if at - last.since >= typeReadbackLengthDwellMs, reads.now() <= cutoff { stable = (count, range) }
-      } else {
-        held = (count, range, reads.now())
+      if held == nil || held?.count != count || held?.range != range { held = (count, range, at) }
+      if let typed = inserted(count, range), let offset = stopOffset(inserted: typed, posted: posted) {
+        last = offset
+        if offset >= posted, let since = held?.since, at - since >= typeReadbackLengthDwellMs, reads.now() <= cutoff { settled = true }
       }
-      if stable == nil {
+      if !settled {
         if cutoff - (reads.now() + typeReadbackPollIntervalMs) < typeReadbackMessagingTimeoutMs { break }
         reads.sleep(typeReadbackPollIntervalMs)
       }
     }
-    guard let stable, reads.fieldFocused(field, found) == .focused else { return nil }
-    switch basis {
-    case .count(let before, let selection):
-      guard case .value(let now) = stable.count else { return nil }
-      let typed = now - (before - (selection?.length ?? 0))
-      guard typed >= 0 else { return nil }
-      if let selection, stable.range != NSRange(location: selection.location + typed, length: 0) { return nil }
-      return typed
-    case .caret(let start):
-      guard case .absent = stable.count, let range = stable.range, range.length == 0, range.location >= start.location else { return nil }
-      return range.location - start.location
-    }
+    guard reads.fieldFocused(field, found) == .focused else { return (nil, false) }
+    return (last, settled)
   }
 
   /// Whether a unit's key can leave the field or submit it: any keyed control character but a Return in a field that
@@ -1605,7 +1668,7 @@ func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Boo
   // key-ups, pauses and work after it never move it.
   var lastPost: Double?
   try keyText(units, concealed: concealed, checkSource: checkSource, beforeUnit: readback.beforeUnit,
-              countStop: { readback.countAtStop(whole: $0, posted: $1) },
+              countStop: { readback.countAtStop(posted: $0) },
               checkIntervention: checkIntervention, post: { event in
                 guard post(event) else { return false }
                 let now = reads.now()

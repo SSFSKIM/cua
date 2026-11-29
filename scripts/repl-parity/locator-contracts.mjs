@@ -166,6 +166,9 @@ const boundaryMessage=emptyResponse+'\nwaiting on click for selector .row\nLocat
 // Author a stable observation before emitting raw MCP: generated projector spelling varies
 // across clients. The real-Chrome sampling cell proves its behavior; this trace retains
 // every non-script field and attests that the diagnostic command supplied nonempty code.
+// Declared (#623, fix wave 1, P1-2): cua's client marks its diagnostic read `diagnostic: true`, so that cua's service
+// bounds it hard at its 1 s (no readying, no late answer); the vendor's client sends no such field. The observation
+// leaves out exactly that marker; any other value of the field is kept, and fails the contract.
 const boundaryAction=boundaryContract('action-diagnostics',`
 await __boot('boundary-double');
 ${reply('playwright_locator_click',null)}
@@ -175,8 +178,8 @@ try{await tab.playwright.locator('.row').click({timeoutMs:88});error={rejected:f
 return {error,commands:(await __trace()).slice(before).map(command=>{
  const value=__command(command);
  if(value.type!=='playwright_evaluate')return value;
- const {script,...fields}=value;
- return {...fields,scriptPresent:typeof script==='string'&&script.trim().length>0};
+ const {script,diagnostic,...fields}=value;
+ return {...fields,...(diagnostic===undefined||diagnostic===true?{}:{diagnostic}),scriptPresent:typeof script==='string'&&script.trim().length>0};
 })};
 `,valueIs({error:{rejected:true,message:boundaryMessage},commands:[
  wire('playwright_locator_click',{selector:'.row',timeout_ms:88,client_timeout_ms:88}),

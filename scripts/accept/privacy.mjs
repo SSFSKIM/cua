@@ -10,15 +10,21 @@ import {fileURLToPath} from 'node:url';
 export const HOME_PATH = /\/(?:Users|home)\/[A-Za-z0-9._-]+/g;
 export const RUNNER_HOMES = new Set(['/Users/runner', '/home/runner']);
 
+// A runner home is exempt only when the whole path component is `runner`: the match ends the text or is followed by `/`,
+// whitespace, a quote (" ' `), a closer () ] } >), a backslash, or one of , ; : |. Anything else after `runner` (`+x`,
+// `@x`, `=x`; and `-x`, `.x`, `_x`, which the pattern already takes into the match) names another component: a hit.
+const COMPONENT_END = /^(?:$|[\/\s"'`)\]}>\\,;:|])/;
+const exempt = (m, text, end) => RUNNER_HOMES.has(m) && COMPONENT_END.test(text.slice(end, end + 1));
+
 export function homePathHits(text) {
   let n = 0;
-  for (const [m] of text.matchAll(HOME_PATH)) if (!RUNNER_HOMES.has(m)) n++;
+  for (const m of text.matchAll(HOME_PATH)) if (!exempt(m[0], text, m.index + m[0].length)) n++;
   return n;
 }
 
 // Each non-runner home prefix becomes `~`; everything after it stays.
 export function scrubHomePaths(text) {
-  return text.replace(HOME_PATH, (m) => (RUNNER_HOMES.has(m) ? m : '~'));
+  return text.replace(HOME_PATH, (m, offset) => (exempt(m, text, offset + m.length) ? m : '~'));
 }
 
 function* filesUnder(path) {

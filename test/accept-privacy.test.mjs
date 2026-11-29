@@ -24,6 +24,17 @@ test('the CI runners homes are not hits, and /Users/Shared is', () => {
   assert.equal(homePathHits('/Users/runner/x /Users/alice/y'), 1);
 });
 
+test('the runner exemption holds only for the whole path component', () => {
+  assert.equal(homePathHits('/Users/runner/a'), 0);
+  assert.equal(homePathHits('/Users/runner'), 0);
+  assert.equal(homePathHits('say "/Users/runner" or (/home/runner), /home/runner: x'), 0);
+  assert.equal(homePathHits('/Users/runner+x/a'), 1);
+  assert.equal(homePathHits('/Users/runner@x/a'), 1);
+  assert.equal(homePathHits('/Users/runner-x/a /home/runner.x/a /home/runner_x'), 3);
+  assert.equal(scrubHomePaths('/Users/runner+x/a'), '~+x/a');
+  assert.equal(scrubHomePaths('"/Users/runner" /Users/runner'), '"/Users/runner" /Users/runner');
+});
+
 test('the scrub replaces each non-runner prefix with ~, keeps the suffix, and leaves runner homes alone', () => {
   assert.equal(scrubHomePaths('/Users/alice/x/y'), '~/x/y');
   assert.equal(scrubHomePaths('a=/home/bob/z b=/Users/alice'), 'a=~/z b=~');

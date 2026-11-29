@@ -8,6 +8,7 @@ import * as matrixGuard from '../../scripts/native-matrix/alert-guard.mjs';
 
 const UNC = 'com.apple.UserNotificationCenter';
 const rect = (x, y, width, height) => ({x, y, width, height});
+const overlapsRect = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const alertAt = (bounds, number = 90) => ({ownerPid: 77, ownerName: 'UserNotificationCenter', ownerBundleId: UNC, layer: 8, number, name: null, bounds});
 const own = (pid, number, bounds, bundle = 'com.apple.TextEdit') => ({ownerPid: pid, ownerName: 'App', ownerBundleId: bundle, layer: 0, number, name: 'a title', bounds});
 const DISPLAY = rect(0, 0, 1920, 1080);
@@ -115,6 +116,22 @@ test('placement: a window the frame probe cannot move (TextEdit\'s, the Open pan
   assert.equal('to' in textedit || 'readBack' in textedit || 'matched' in textedit, false, 'nothing was asked, so nothing was read back');
   assert.match(textedit.reason, /the frame probe moves Finder windows only: the textedit window stays where it was read/);
   assert.match(placed.windows[1].reason, /the openPanel window stays where it was read/);
+});
+
+// Sitting D (its first run, 46308221812): a mover for TextEdit's windows (the harness's own AX helper) is offered those
+// windows when the caller names the scene movable; the Open panel, not named, still stays where it was read.
+test('placement: a caller\'s mover moves the scenes it names movable (TextEdit\'s by AX), and only those', async () => {
+  const panel = {ownerPid: 12, ownerName: 'Open', ownerBundleId: PANEL_SERVICE, layer: 0, number: 55, name: 'Open', bounds: rect(300, 150, 800, 500)};
+  const read = guardReading([alertAt(CUA_ALERT, 90), alertAt(VENDOR_ALERT, 91), own(600, 66, TEXTEDIT_FRAME), panel], [{scene: 'textedit', pid: 600}], [DISPLAY]);
+  const asked = [];
+  const placed = await placeWindows(read, {movable: ['textedit'], move: ({scene, number, frame}) => { asked.push([scene, number]); return {readBack: frame, matched: true}; }});
+  assert.deepEqual(asked, [['textedit', 66]]);
+  const [textedit, openPanel] = placed.windows;
+  assert.deepEqual([textedit.moved, textedit.matched, textedit.readBack], [true, true, textedit.to]);
+  assert.ok(![CUA_ALERT, VENDOR_ALERT].some(a => overlapsRect(a, textedit.to)), 'clear of every alert read');
+  assert.deepEqual(textedit.to.width, TEXTEDIT_FRAME.width, 'the size kept: the AX helper moves the position alone');
+  assert.equal(openPanel.moved, false);
+  assert.match(openPanel.reason, /no mover for the openPanel window here \(textedit only\): it stays where it was read/);
 });
 
 test('the refusal\'s mark and the counts: per cell, by cause', () => {

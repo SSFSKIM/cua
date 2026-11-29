@@ -15,6 +15,12 @@
 // run activates its scene first, and a run that finds the alert in front where it needs its app records that cause,
 // which the hosted check reads as NO VERDICT (scripts/native-baseline/macos.mjs, ./checks.mjs `record`). Nothing here
 // throws for a failed capture or reading; it is recorded.
+//
+// A named home (warmUpHome; sitting D, whose scratch-install puts a new copy of the pinned runtime in its scratch
+// CUA_HOME): the copy's helper there is one replayd has not seen, so its first capture raises a new alert, which in D's
+// first run (46308221812) stood over the TextEdit fixture's document (window 105). Its warm-up makes that capture before
+// any fixture opens, the same way and under the same watch-only wait. Each warm-up records the alert windows its capture
+// raised (`raised`: those on the list after it that were not there before), so the record says which copy raised which.
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -64,16 +70,17 @@ export function alertWindows(list) {
     .map(w => ({pid: w.ownerPid, number: w.number, layer: w.layer, titled: typeof w.name === 'string' ? w.name.length > 0 : null, bounds: w.bounds ?? null}));
 }
 
-// One capture by `copy` ('cua' or 'vendor'): see the header. -> {ok, engine (the one the result attested), bytes | error,
-// textEdit: {pids, ended}}, or {ok: false, error} without a session while TextEdit already runs.
-export async function captureOnce(copy, {env, checkout, open = openSession, sleep = sleepFor,
+// One capture by `copy` ('cua' or 'vendor'): see the header. `home`: the CUA_HOME whose copy captures, the default home
+// (the setup's install) when null. -> {ok, engine (the one the result attested), bytes | error, textEdit: {pids, ended}},
+// or {ok: false, error} without a session while TextEdit already runs.
+export async function captureOnce(copy, {env, checkout, home = null, open = openSession, sleep = sleepFor,
   textEditPids = () => String(spawnSync('/usr/bin/pgrep', ['-x', 'TextEdit'], {encoding: 'utf8'}).stdout ?? '').split('\n').filter(Boolean).map(Number),
   signal = pid => process.kill(pid, 'SIGTERM')}) {
   const before = textEditPids();
   if (before.length) return {ok: false, error: `TextEdit is already running (pid ${before.join(', ')}): the warm-up ends only the TextEdit it launches`};
-  // The default home, as the setup's install: the approved runtime whose helper copy the runs reuse.
+  // The default home, as the setup's install: the approved runtime whose helper copy the runs reuse; or the named one.
   const {CUA_HOME: _ignored, ...base} = env;
-  const session = open({args: [join(checkout, 'bin', 'cua.mjs'), 'serve'], env: {...base, CUA_NATIVE_ENGINE: copy}, clientName: 'cua-hosted-warm-up',
+  const session = open({args: [join(checkout, 'bin', 'cua.mjs'), 'serve'], env: {...base, ...(home ? {CUA_HOME: home} : {}), CUA_NATIVE_ENGINE: copy}, clientName: 'cua-hosted-warm-up',
     onServerRequest: msg => (isTextEditApproval(msg) ? {action: 'accept', content: {}} : {action: 'decline'})});
   let out;
   try {
@@ -95,14 +102,25 @@ export async function captureOnce(copy, {env, checkout, open = openSession, slee
   return {...out, textEdit: {pids, ended: left.length === 0}};
 }
 
+// The alert windows a capture raised: those on a list read after it (`after`, then `atEnd`) whose number was not on the
+// list read before it. -> [alertWindows' entry], or null when the list before, or both after, went unread.
+export function raisedAlerts(before, after, atEnd) {
+  if (!Array.isArray(before) || (!Array.isArray(after) && !Array.isArray(atEnd))) return null;
+  const known = new Set(before.map(w => w.number)), raised = [];
+  for (const w of [...(after ?? []), ...(atEnd ?? [])]) if (!known.has(w.number)) { known.add(w.number); raised.push(w); }
+  return raised;
+}
+
 // One copy's warm-up and what it raised: see the header. Refuses off a GitHub-hosted runner before anything.
-// -> {copy, capture, captureAlerts: {watched, count}, frontAfter, windowsAfter, wait, windowsAtEnd}.
-export async function warmUp(copy, {env = process.env, platform = process.platform, checkout = process.cwd(),
-  capture = c => captureOnce(c, {env, checkout}), watchAlerts = watchCaptureAlerts,
+// -> {copy, home, capture, captureAlerts: {watched, count}, windowsBefore, frontAfter, windowsAfter, wait, windowsAtEnd,
+// raised}.
+export async function warmUp(copy, {env = process.env, platform = process.platform, checkout = process.cwd(), home = null,
+  capture = c => captureOnce(c, {env, checkout, home}), watchAlerts = watchCaptureAlerts,
   frontmost = () => parseFrontmostProcess(spawnSync('/bin/sh', ['-c', FRONTMOST_PROCESS_SCRIPT], {encoding: 'utf8'}).stdout ?? ''),
   windows = () => JSON.parse(spawnSync('swift', [SYSTEM_WINDOWS_SCRIPT], {encoding: 'utf8'}).stdout).windows,
   sleep = sleepFor, now, limitMs = ALERT_WAIT_MS, pollMs = ALERT_POLL_MS} = {}) {
   assertGithubHosted(env, platform, 'the warm-up capture');
+  const windowsBefore = alertWindows(tryRead(windows));
   const watch = watchAlerts();
   const watched = await watch.ready;
   let made;
@@ -112,5 +130,15 @@ export async function warmUp(copy, {env = process.env, platform = process.platfo
   const frontAfter = tryRead(frontmost);
   const windowsAfter = alertWindows(tryRead(windows));
   const wait = await waitForAlertToLeave({frontmost, sleep, ...(now ? {now} : {}), limitMs, pollMs});
-  return {copy, capture: made, captureAlerts: {watched: watched && intact, count: alerts}, frontAfter, windowsAfter, wait, windowsAtEnd: alertWindows(tryRead(windows))};
+  const windowsAtEnd = alertWindows(tryRead(windows));
+  return {copy, home, capture: made, captureAlerts: {watched: watched && intact, count: alerts}, windowsBefore, frontAfter, windowsAfter, wait, windowsAtEnd,
+    raised: raisedAlerts(windowsBefore, windowsAfter, windowsAtEnd)};
+}
+
+// A named home's warm-up (see the header): each of `copies` warmed in `home`, one after the other. -> {home, copies,
+// warmUps, ok (every capture made)}.
+export async function warmUpHome(home, {copies, warm = (copy, h) => warmUp(copy, {home: h})}) {
+  const warmUps = [];
+  for (const copy of copies) warmUps.push(await warm(copy, home));
+  return {home, copies, warmUps, ok: warmUps.every(w => w.capture?.ok === true)};
 }

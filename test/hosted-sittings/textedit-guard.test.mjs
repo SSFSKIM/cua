@@ -8,7 +8,7 @@ import {APPROVALS_CHECK, FIXTURE_VERDICT_CHECK, fixtureGuardRecord, fixtureKeyCe
 import {recordKeyUnread} from '../../scripts/hosted-sittings/alert-guard.mjs';
 import {CHECKS} from '../../scripts/hosted-sittings/checks.mjs';
 import {sittingPlan} from '../../scripts/hosted-sittings/plan.mjs';
-import {textEditGuard} from '../../scripts/hosted-sittings/textedit-guard.mjs';
+import {endTextEdits, textEditGuard} from '../../scripts/hosted-sittings/textedit-guard.mjs';
 
 const UNC = 'com.apple.UserNotificationCenter';
 const rect = (x, y, width, height) => ({x, y, width, height});
@@ -120,17 +120,44 @@ test('sitting D: the front handed back: the capture alert in front after it, or 
   assert.deepEqual(frontStep(front(null, 'com.apple.TextEdit', 'com.apple.TextEdit'), null)[0], 'BLOCKED');
 });
 
-// The engine's frame probe moves Finder windows only (WindowFrameProbe.swift), so the document under an alert is not
-// offered to it: it is recorded where it was read, not moved, with why, and the guard refuses what the alert overlaps.
-test('sitting D: the document under an alert recorded where it was read, not moved (the frame probe moves Finder windows only), with why', async () => {
-  const moves = [];
-  const placed = await textEditGuard({pids: () => [600], io: io(rect(79, 31, 627, 677), {moves})}).place();
+// The engine's frame probe moves Finder windows only (WindowFrameProbe.swift), so D's TextEdit windows go to the
+// harness's own AX helper (panel-ax move, ruling 1195's route): D's first run (46308221812) left the fixture's document
+// and textedit up's under alert 105, both refused NO VERDICT. A window under an alert is moved clear of every alert read
+// fresh, by its pid, and read back; one clear stays.
+test('sitting D: a TextEdit window under an alert moved clear of every alert by the AX helper, by its pid, and read back', async () => {
+  const asked = [];
+  let at = rect(79, 31, 627, 677);
+  const axIo = {...io(at), screen: () => ({windows: windowsWith(at), displays: [rect(0, 0, 1920, 1080)]}), env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin',
+    frameProbe: () => assert.fail('the frame probe moves Finder windows only'),
+    panelAx: args => { asked.push(args); at = rect(...args[3].split(',').map(Number)); return {trusted: true, found: true, position: 0}; }};
+  const placed = await textEditGuard({pids: () => [600], io: axIo}).place();
   assert.deepEqual(placed.alerts, [ALERT]);
   const [w] = placed.windows;
-  assert.deepEqual([w.scene, w.number, w.from, w.moved], ['textedit', 7, rect(79, 31, 627, 677), false]);
-  assert.match(w.reason, /the frame probe moves Finder windows only/);
-  assert.deepEqual(moves, [], 'no move was asked');
+  assert.deepEqual([w.scene, w.number, w.from, w.moved, w.matched], ['textedit', 7, rect(79, 31, 627, 677), true, true]);
+  assert.deepEqual(asked, [['move', '600', '79,31,627,677', [w.to.x, w.to.y, w.to.width, w.to.height].join(',')]]);
+  assert.deepEqual(w.readBack, w.to);
+  assert.ok(!(w.to.x < ALERT.x + ALERT.width && ALERT.x < w.to.x + w.to.width && w.to.y < ALERT.y + ALERT.height && ALERT.y < w.to.y + w.to.height), 'clear of the alert');
   assert.ok(!JSON.stringify(placed).includes('verify-bind'), 'no title is kept');
+  // Off a hosted runner nothing is moved: the window stays where it was read, the refusal its reason.
+  at = rect(79, 31, 627, 677);
+  const off = await textEditGuard({pids: () => [600], io: {...axIo, env: {}, panelAx: () => assert.fail('nothing moved off a hosted runner')}}).place();
+  assert.deepEqual([off.windows[0].moved, /refused/.test(off.windows[0].reason)], [false, true]);
+});
+
+// A TextEdit an earlier step left running (the fixture refuses to quit one whose windows it cannot confirm: D's first
+// run left pid 60354's window 111 up) is ended before textedit up opens its document, so the scratch document is the
+// only TextEdit window the steps after it read: by pid, SIGTERM, a bounded wait, then SIGKILL, read back.
+test('sitting D: a TextEdit left running is ended by pid before textedit up, read back gone; none running, nothing signalled', async () => {
+  const signals = [];
+  let running = [60354];
+  const ended = await endTextEdits({pids: () => running, signal: (pid, sig) => { signals.push([pid, sig]); if (sig === 'SIGKILL') running = []; }, sleep: async () => {}, waitMs: 1000, pollMs: 250});
+  assert.deepEqual(signals, [[60354, 'SIGTERM'], [60354, 'SIGKILL']]);
+  assert.deepEqual(ended, {pids: [60354], killed: [60354], gone: true});
+  const quiet = await endTextEdits({pids: () => [], signal: () => assert.fail('nothing to signal'), sleep: async () => {}});
+  assert.deepEqual(quiet, {pids: [], killed: [], gone: true});
+  let polite = [7];
+  const termed = await endTextEdits({pids: () => polite, signal: () => { polite = []; }, sleep: async () => {}});
+  assert.deepEqual(termed, {pids: [7], killed: [], gone: true});
 });
 
 test('sitting D\'s hosted check: accept-native\'s refusal in the fixture is NO VERDICT; another item\'s failure stays FAIL; exit 0 passes', () => {

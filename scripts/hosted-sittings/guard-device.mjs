@@ -20,6 +20,11 @@
 //       application's -> {requested, readBack, matched, exitStatus, pid}. A move is a hosted-only write: off a
 //       GitHub-hosted runner (this process's RUNNER_ENVIRONMENT) nothing is read or moved
 //       -> {requested, readBack: null, matched: false, exitStatus: null, refused} (./runner.mjs moveRefusal)
+//   place-ax --pid <n> --window <number> --frame <x,y,w,h>
+//       the same for a window the frame probe will not move (Finder's only; sitting D's TextEdit windows): the window of
+//       pid given the frame's origin by the harness's own AX helper (../native-matrix/panel-ax.swift move: AXPosition
+//       alone, its size kept; ruling 1195's route), read back from the window list
+//       -> {requested, readBack, matched, exitStatus: null, pid, ax: {trusted, found, position}}. Hosted only, as place.
 //
 // What leaves the device: the targets' and the alerts' numbers and bounds, bundle ids, booleans. Never a title.
 import {spawnSync} from 'node:child_process';
@@ -37,6 +42,7 @@ import {moveRefusal} from './runner.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const SYSTEM_WINDOWS_SCRIPT = fileURLToPath(new URL('../native-matrix/system-windows.swift', import.meta.url));
+const PANEL_AX_SCRIPT = fileURLToPath(new URL('../native-matrix/panel-ax.swift', import.meta.url));
 // The compiled window reader's home: an interpreted read costs seconds, so it is compiled once and reused.
 export const GUARD_CACHE = join(homedir(), 'Library', 'Caches', 'cua-harness', 'guard-device');
 
@@ -93,6 +99,24 @@ export function placeWindow({pid = null, panel = false, window, frame}, io) {
     exitStatus: out?.exitStatus ?? null, pid: shown.ownerPid};
 }
 
+// A window moved by the harness's AX helper and read back (see the header's place-ax). io: {screen(), panelAx(args), env?,
+// platform?}. Hosted only: off a GitHub-hosted runner nothing is read or asked of the helper (`refused`).
+export function placeWindowByAx({pid, window, frame}, io) {
+  const parts = String(frame ?? '').split(',').map(Number);
+  if (parts.length !== 4 || !parts.every(Number.isFinite)) throw new Error('--frame needs x,y,w,h');
+  const requested = Object.fromEntries(['x', 'y', 'width', 'height'].map((k, i) => [k, parts[i]]));
+  const refused = moveRefusal(io, requested);
+  if (refused) return refused;
+  const number = Number(window);
+  const shown = (io.screen()?.windows ?? []).find(w => w.number === number);
+  if (!shown || shown.ownerPid !== Number(pid)) throw new Error(`--window ${window} is not a window of pid ${pid} on screen`);
+  const b = shown.bounds;
+  const ax = tryRead(() => io.panelAx(['move', String(shown.ownerPid), [b.x, b.y, b.width, b.height].join(','), parts.join(',')]));
+  const readBack = (tryRead(io.screen)?.windows ?? []).find(w => w.number === number && w.ownerPid === shown.ownerPid)?.bounds ?? null;
+  return {requested, readBack, matched: ['x', 'y', 'width', 'height'].every(k => readBack?.[k] === requested[k]), exitStatus: null, pid: shown.ownerPid,
+    ax: {trusted: ax?.trusted === true, found: ax?.found === true, position: ax?.position ?? null}};
+}
+
 // `compile(script)` -> the compiled reader's path, `runTool(path, args)` -> its stdout: the doubles' seams.
 export function defaultGuardIo({cache = GUARD_CACHE, compile = script => compiled(script, cache), runTool = (path, args) => spawnSync(path, args, {encoding: 'utf8', timeout: 30_000}).stdout} = {}) {
   const live = liveIo(null);
@@ -103,6 +127,7 @@ export function defaultGuardIo({cache = GUARD_CACHE, compile = script => compile
     frontmost: () => parseFrontmostProcess(spawnSync('/bin/sh', ['-c', FRONTMOST_PROCESS_SCRIPT], {encoding: 'utf8', timeout: 10_000}).stdout ?? ''),
     focus: () => live.probe(['focus']),
     frameProbe: args => live.probe(args),
+    panelAx: args => JSON.parse(runTool(tool(PANEL_AX_SCRIPT), args)),
     axState: axStateReader(args => runTool(tool(AX_STATE_SCRIPT), args)),
   };
 }
@@ -125,7 +150,11 @@ export async function main(argv, {io = null} = {}) {
     if (!values.window || (!values.panel && !/^\d+$/.test(values.pid ?? ''))) throw new Error('place needs --pid <n> or --panel, --window <number> and --frame <x,y,w,h>');
     return placeWindow({pid: values.pid ?? null, panel: values.panel, window: values.window, frame: values.frame}, use);
   }
-  throw new Error('usage: guard-device.mjs read --target <scene>:<pid>[:<window>[:only]] ... [--key] [--key-window] | trust | place --pid <n>|--panel --window <number> --frame <x,y,w,h>');
+  if (command === 'place-ax') {
+    if (!values.window || !/^\d+$/.test(values.pid ?? '')) throw new Error('place-ax needs --pid <n>, --window <number> and --frame <x,y,w,h>');
+    return placeWindowByAx({pid: values.pid, window: values.window, frame: values.frame}, use);
+  }
+  throw new Error('usage: guard-device.mjs read --target <scene>:<pid>[:<window>[:only]] ... [--key] [--key-window] | trust | place --pid <n>|--panel --window <number> --frame <x,y,w,h> | place-ax --pid <n> --window <number> --frame <x,y,w,h>');
 }
 
 if (process.argv[1] && SCRIPT === fs.realpathSync(process.argv[1])) {

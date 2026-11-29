@@ -46,6 +46,15 @@
 //   node scripts/hosted-sittings.mjs counts <dir>...                                   per-cell counts of result dirs
 //   node scripts/hosted-sittings.mjs focus-timing --approved-engine <bundle> --out <file>   the focus probe's cost
 //   node scripts/hosted-sittings.mjs textedit up --file <path> [--record <file>] | down   sitting D's scratch document, placed clear of the alerts
+//       (up first ends any TextEdit an earlier step left running, recorded as `ended`)
+//   node scripts/hosted-sittings.mjs warm-up --home <CUA_HOME> --copy <vendor|cua> [--copy …] --out <file>
+//       Sitting D's scratch warm-up (scripts/hosted-sittings/warm-up.mjs warmUpHome): each named copy in that home makes
+//       its first capture before any fixture opens, so the alert a new copy raises is up before anything is placed;
+//       recorded to <file> with the alert windows each capture raised. Exit 0 every capture made, 1 one failed, 2 refused.
+//   node scripts/hosted-sittings.mjs front-finder --out <file>
+//       Sitting D's neutral front (scripts/hosted-sittings/neutral-front.mjs; ruling 1141): Finder activated, no alert
+//       touched, the front and the alert windows read before and after, recorded to <file>. Exit 0 the alert windows
+//       unchanged (Finder in front or not), 1 they changed or went unread (fails closed), 2 refused.
 //   node scripts/hosted-sittings.mjs onboarding --out <file>
 //       T3b's staged onboarding, sitting D's last step (scripts/hosted-sittings/onboarding.mjs): cua's engine's TCC rows
 //       set stage by stage, a relaunch at each, the product's answers recorded to <file>, which the sitting's check judges
@@ -83,7 +92,9 @@ import {runWitnessTap, witnessTapIo} from './hosted-sittings/witness-tap.mjs';
 import {stepSections} from './hosted-sittings/key-route-report.mjs';
 import {pinDecision} from './hosted-sittings/pin.mjs';
 import {readScreenAtEnd} from './hosted-sittings/display-mode.mjs';
-import {textEditGuard} from './hosted-sittings/textedit-guard.mjs';
+import {endTextEdits, textEditGuard} from './hosted-sittings/textedit-guard.mjs';
+import {warmUpHome} from './hosted-sittings/warm-up.mjs';
+import {frontToFinder} from './hosted-sittings/neutral-front.mjs';
 import {readBackRows, renderReadBack, renderVenue} from './hosted-sittings/venue.mjs';
 
 const REPO = resolve(dirname(new URL(import.meta.url).pathname), '..');
@@ -311,6 +322,9 @@ async function textedit(action, values) {
   if (action !== 'up' || !values.file) usage('textedit up --file <path> [--record <file>] | textedit down');
   mkdirSync(dirname(values.file), {recursive: true});
   if (!existsSync(values.file)) writeFileSync(values.file, 'cua hosted sitting: scratch document\n');
+  // A TextEdit an earlier step left running (the fixture's refused quit) ended first: the document is then the only
+  // TextEdit window verify, the cycles and the onboarding read (scripts/hosted-sittings/textedit-guard.mjs endTextEdits).
+  const ended = await endTextEdits();
   if (spawnSync('open', ['-a', 'TextEdit', values.file]).status !== 0) return 1;
   for (let i = 0; i < 30; i++) {
     if (spawnSync('pgrep', ['-x', 'TextEdit']).status === 0) {
@@ -319,8 +333,8 @@ async function textedit(action, values) {
       try { placement = await textEditGuard().place(); } catch (error) { placement = {error: error.message}; }
       // The venue its frames were read against (ruling 1169): TextEdit sized by its own preferences, setup's.
       const venue = readRunnerRecord(homedir())?.venue ?? null;
-      process.stdout.write(json({placement}));
-      if (values.record) writeJson(values.record, {placement, venue});
+      process.stdout.write(json({ended, placement}));
+      if (values.record) writeJson(values.record, {ended, placement, venue});
       return 0;
     }
     spawnSync('sleep', ['1']);
@@ -334,7 +348,7 @@ async function main(argv) {
     out: {type: 'string'}, pilot: {type: 'boolean', default: false}, flipped: {type: 'boolean', default: false}, 'engine-archive': {type: 'string'},
     report: {type: 'string'}, 'split-run': {type: 'string'}, 'split-judge': {type: 'boolean', default: false}, 'speed-extra': {type: 'boolean', default: false}, 'base-run-id': {type: 'string'}, 'jobs-file': {type: 'string'}, runs: {type: 'string'}, only: {type: 'string'}, jobs: {type: 'string'}, base: {type: 'string'},
     'approved-engine': {type: 'string'}, 'approved-runtime': {type: 'string'}, sitting: {type: 'string'}, file: {type: 'string'}, samples: {type: 'string'}, commit: {type: 'string'}, 'env-file': {type: 'string'}, record: {type: 'string'},
-    source: {type: 'string'}, 'run-id': {type: 'string'}, attempt: {type: 'string'}, repo: {type: 'string'}}});
+    source: {type: 'string'}, 'run-id': {type: 'string'}, attempt: {type: 'string'}, repo: {type: 'string'}, home: {type: 'string'}, copy: {type: 'string', multiple: true}}});
   switch (command) {
     case 'setup': {
       const report = await hostedSetup({checkout: REPO, commit: commitOf(), engineArchive: values['engine-archive'] ? resolve(values['engine-archive']) : null, home: homedir(),
@@ -439,6 +453,22 @@ async function main(argv) {
       if (!values.out) usage('witness-tap --out <file>');
       return runWitnessTap({out: resolve(values.out)}, witnessTapIo({write: (path, text) => { mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, text); }}));
     }
+    case 'warm-up': {
+      if (!values.home || !values.copy?.length || !values.out || values.copy.some(c => !['vendor', 'cua'].includes(c))) usage('warm-up --home <CUA_HOME> --copy <vendor|cua> [--copy …] --out <file>');
+      // Each warm-up refuses off a GitHub-hosted runner before any capture (warm-up.mjs warmUp).
+      const record = await warmUpHome(resolve(values.home), {copies: values.copy});
+      writeJson(resolve(values.out), record);
+      process.stdout.write(json({ok: record.ok, warmUps: record.warmUps.map(w => ({copy: w.copy, capture: w.capture?.ok ?? false, raised: w.raised?.map(a => a.number) ?? null, frontAfter: w.frontAfter?.bundleId ?? null}))}));
+      return record.ok ? 0 : 1;
+    }
+    case 'front-finder': {
+      if (!values.out) usage('front-finder --out <file>');
+      // Refused off a GitHub-hosted runner before anything is read or activated (neutral-front.mjs).
+      const record = await frontToFinder();
+      writeJson(resolve(values.out), record);
+      process.stdout.write(json({ok: record.ok, tookFront: record.tookFront, detail: record.detail}));
+      return record.ok ? 0 : 1;
+    }
     case 'onboarding': {
       if (!values.out) usage('onboarding --out <file>');
       // Saved after every stage and before cleanup (the driver's `save`), so a cleanup that never ends loses nothing.
@@ -448,7 +478,7 @@ async function main(argv) {
       await new Promise(done => process.stdout.write(json({complete: record.complete, problem: record.problem, cleanup: record.cleanup, stages: record.stages.map(stage => stage.id)}), done));
       return record.complete ? 0 : 1;
     }
-    default: usage('setup | pin-decision | approve | run <sitting> | plan <sitting> | counts <dir>... | focus-timing | textedit up|down | onboarding | key-route | witness-tap (see this file\'s header)');
+    default: usage('setup | pin-decision | approve | run <sitting> | plan <sitting> | counts <dir>... | focus-timing | textedit up|down | warm-up | front-finder | onboarding | key-route | witness-tap (see this file\'s header)');
   }
   return 2;
 }

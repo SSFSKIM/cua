@@ -219,6 +219,17 @@ function sittingD(ctx) {
   const home = `${ctx.scratch}/cua-accept`, verify = engine => ['node', 'verify.mjs', '--engine', engine, '--bind', 'com.apple.TextEdit'];
   return [
     {id: 'scratch-install', label: 'the pinned runtime in accept-native\'s scratch home', kind: 'run', argv: ['node', 'bin/cua.mjs', 'install', '--json'], env: {CUA_HOME: home, CUA_NATIVE_ENGINE: 'vendor'}},
+    // The scratch home's runtime is a new copy whose vendor helper replayd has not seen: its first capture raises a new
+    // alert, which in D's first run (46308221812, window 105) came up during accept-native, before the TextEdit fixture,
+    // and stood over its document. Made here, as setup's warm-ups are (ruling 1153), it is up before any fixture places
+    // its windows clear of the alerts; the record names the alert windows it raised. cua's engine has one fixed location
+    // no CUA_HOME moves, already warmed in setup, so the scratch home holds no new cua copy.
+    {id: 'warm-up-scratch', label: 'the scratch home\'s vendor helper makes its first capture, raising its alert before any fixture', kind: 'run', needs: ['scratch-install'],
+      argv: ['node', 'scripts/hosted-sittings.mjs', 'warm-up', '--home', home, '--copy', 'vendor', '--out', `${ctx.out}/warm-up-scratch.json`]},
+    // Ruling 1141: Finder activated, a neutral app, so the fixture does not start with an alert in front (its hand-back
+    // step is BLOCKED then by design); no alert window is touched, and a change in them fails this step closed.
+    {id: 'front-finder', label: 'Finder in front before accept-native, every alert left as it is (ruling 1141)', kind: 'run',
+      argv: ['node', 'scripts/hosted-sittings.mjs', 'front-finder', '--out', `${ctx.out}/front-finder.json`]},
     // Its report read by the `acceptance` check: an alert guard's refusal in the TextEdit fixture is NO VERDICT (ruling 1154).
     {id: 'accept-native', label: `accept-native --engine cua, items ${ACCEPT_NATIVE_ITEMS.join(', ')}`, kind: 'run', needs: ['scratch-install'], env: {CUA_HOME: home, XDG_CONFIG_HOME: acceptConfig(ctx)},
       check: 'acceptance', record: `${ctx.out}/acceptance.json`, report: `${ctx.out}/acceptance.json`,

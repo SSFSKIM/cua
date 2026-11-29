@@ -169,9 +169,16 @@ test('C: the matrix, three runs a side with vendor and cua alternating per run n
 
 test('D: accept-native\'s exact selection with both live flags on a scratch home and its own sentinel store; verify --bind on each engine; #216\'s twenty cycles; T3b\'s staged onboarding last, on the scratch document', () => {
   const p = plan('d');
-  assert.deepEqual(ids(p), ['scratch-install', 'accept-native', 'textedit-up', 'verify-cua', 'verify-vendor', 'approval-cycles', 'onboarding', 'textedit-down']);
+  assert.deepEqual(ids(p), ['scratch-install', 'warm-up-scratch', 'front-finder', 'accept-native', 'textedit-up', 'verify-cua', 'verify-vendor', 'approval-cycles', 'onboarding', 'textedit-down']);
   assert.deepEqual(ACCEPT_NATIVE_ITEMS, [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13], 'never item 9, the release gates');
-  const accept = p.steps[1];
+  const step = id => p.steps.find(s => s.id === id);
+  // The scratch home's new vendor copy captures first, before any fixture (D's first run: its alert, window 105, came up
+  // during accept-native over the fixture's document); then Finder in front, no alert touched (ruling 1141).
+  const warm = step('warm-up-scratch');
+  assert.deepEqual([warm.kind, warm.needs, warm.argv], ['run', ['scratch-install'], ['node', 'scripts/hosted-sittings.mjs', 'warm-up', '--home', '/t/scratch/cua-accept', '--copy', 'vendor', '--out', '/w/out/warm-up-scratch.json']]);
+  const front = step('front-finder');
+  assert.deepEqual([front.kind, front.needs, front.argv], ['run', undefined, ['node', 'scripts/hosted-sittings.mjs', 'front-finder', '--out', '/w/out/front-finder.json']]);
+  const accept = step('accept-native');
   assert.deepEqual(accept.argv, ['node', 'scripts/accept-native.mjs', '--engine', 'cua', '--live-textedit', '--live-secrets', '--items', '1,2,3,4,5,6,7,8,10,11,12,13', '--report', '/w/out/acceptance.json']);
   assert.ok(!accept.argv.includes('--secret-key') && !accept.argv.includes('--secret-home'), 'the live secrets are generated sentinels in a temporary home accept-native makes and removes');
   assert.deepEqual([p.steps[0].env, accept.env], [{CUA_HOME: '/t/scratch/cua-accept', CUA_NATIVE_ENGINE: 'vendor'}, {CUA_HOME: '/t/scratch/cua-accept', XDG_CONFIG_HOME: '/t/scratch/accept-config'}],
@@ -179,15 +186,15 @@ test('D: accept-native\'s exact selection with both live flags on a scratch home
   assert.deepEqual(p.scratchDirs, ['/t/scratch/accept-config'], 'made before the steps run');
   assert.deepEqual(plan('a').scratchDirs, []);
   assert.deepEqual(accept.needs, ['scratch-install']);
-  assert.deepEqual(p.steps.slice(3, 5).map(s => s.argv), [['node', 'verify.mjs', '--engine', 'cua', '--bind', 'com.apple.TextEdit'], ['node', 'verify.mjs', '--engine', 'vendor', '--bind', 'com.apple.TextEdit']]);
-  assert.equal(p.steps[7].kind, 'cleanup');
-  const cycles = p.steps[5];
+  assert.deepEqual(['verify-cua', 'verify-vendor'].map(id => step(id).argv), [['node', 'verify.mjs', '--engine', 'cua', '--bind', 'com.apple.TextEdit'], ['node', 'verify.mjs', '--engine', 'vendor', '--bind', 'com.apple.TextEdit']]);
+  assert.equal(step('textedit-down').kind, 'cleanup');
+  const cycles = step('approval-cycles');
   assert.deepEqual(cycles.argv, ['node', 'scripts/approval-cycles.mjs', '--engine', 'cua', '--approve', 'com.apple.TextEdit', '--decline', 'com.apple.calculator', '--cycles', '20']);
   assert.deepEqual(cycles.needs, ['textedit-up'], 'the approved app\'s window is the kit\'s scratch document (approval-cycles.mjs waits for it)');
   assert.deepEqual(cycles.env, {CUA_SHIM_SURFACES: 'computer,browser'});
   // T3b: the last step that measures (it removes and restores cua's engine's rows), on the same scratch document, read
   // by its record; the document's cleanup follows it.
-  const onboarding = p.steps[6];
+  const onboarding = step('onboarding');
   assert.deepEqual([onboarding.kind, onboarding.check, onboarding.engine, onboarding.record, onboarding.report, onboarding.needs],
     ['run', 'onboarding', 'cua', '/w/out/onboarding.json', '/w/out/onboarding.json', ['textedit-up']], 'its record removed before it runs, so the one read is its own; the side it measures is cua\'s (ruling 1149)');
   assert.deepEqual(onboarding.argv, ['node', 'scripts/hosted-sittings.mjs', 'onboarding', '--out', '/w/out/onboarding.json']);

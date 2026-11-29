@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {guardCause, placeWindows} from '../../scripts/hosted-sittings/alert-guard.mjs';
-import {main, parseTarget} from '../../scripts/hosted-sittings/guard-device.mjs';
+import {main, parseTarget, placeWindowByAx} from '../../scripts/hosted-sittings/guard-device.mjs';
 import {MOVE_REFUSED_OFF_HOSTED} from '../../scripts/hosted-sittings/runner.mjs';
 
 const UNC = 'com.apple.UserNotificationCenter';
@@ -107,6 +107,28 @@ test('place off a GitHub-hosted runner is refused before the probe is asked: not
     const [w] = (await placeWindows({alerts: [{number: 90, bounds: alert.bounds}], windows: [finder], displays: [rect(0, 0, 1920, 1080)]}, {move: () => out})).windows;
     assert.deepEqual([w.moved, w.matched, w.readBack], [false, false, null]);
     assert.match(w.reason, /the move was refused: a window is moved only on a GitHub-hosted runner/);
+  }
+});
+
+// Sitting D's TextEdit windows, which the engine's frame probe will not move (Finder's only): moved by the harness's own
+// AX helper (../native-matrix/panel-ax.swift move, AXPosition alone, ruling 1195's route), the window found by its
+// number among pid's own, and read back from the window list. Hosted only, refused before anything is read.
+test('place by AX: pid\'s window at its bounds given the frame\'s origin by the AX helper, read back from the window list', () => {
+  const asked = [];
+  let moved = false;
+  const answer = placeWindowByAx({pid: 600, window: 7, frame: '1161,31,627,677'}, io({
+    screen: () => (moved ? {windows: [alert, textedit(7, rect(1161, 31, 627, 677))], displays: screen.displays} : screen),
+    panelAx: args => { asked.push(args); moved = true; return {trusted: true, found: true, position: 0, size: null, readBack: rect(1161, 31, 627, 677)}; }}));
+  assert.deepEqual(asked, [['move', '600', '79,31,627,677', '1161,31,627,677']]);
+  assert.deepEqual(answer, {requested: rect(1161, 31, 627, 677), readBack: rect(1161, 31, 627, 677), matched: true, exitStatus: null, pid: 600,
+    ax: {trusted: true, found: true, position: 0}});
+  // Not trusted: nothing moved, the read-back where it was, unmatched, and the answer says why.
+  const untrusted = placeWindowByAx({pid: 600, window: 7, frame: '1161,31,627,677'}, io({panelAx: () => ({trusted: false})}));
+  assert.deepEqual([untrusted.matched, untrusted.readBack, untrusted.ax.trusted], [false, rect(79, 31, 627, 677), false]);
+  assert.throws(() => placeWindowByAx({pid: 601, window: 7, frame: '1,2,3,4'}, io({panelAx: () => assert.fail('another pid\'s window is never moved')})), /not a window of pid 601/);
+  for (const [env, platform] of [[{}, 'darwin'], [{RUNNER_ENVIRONMENT: 'github-hosted'}, 'linux']]) {
+    const out = placeWindowByAx({pid: 600, window: 7, frame: '1161,31,627,677'}, io({env, platform, screen: () => assert.fail('nothing read'), panelAx: () => assert.fail('the helper is not asked')}));
+    assert.equal(out.refused, MOVE_REFUSED_OFF_HOSTED);
   }
 });
 

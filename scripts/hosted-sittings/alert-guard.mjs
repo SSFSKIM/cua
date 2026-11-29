@@ -215,20 +215,23 @@ const unplaced = answer => {
 };
 // The windows of one fresh reading (guardReading's) placed clear of its alerts: each window `select` keeps (every bounded
 // window by default) that overlaps an alert is moved by `move({scene, number, frame})` -> {readBack, matched, exitStatus}
-// | {error} (the runner's frame probe), when the probe can move it (FRAME_PROBE_SCENES), and recorded alike on both
-// sides. A window is `moved` only when it read back somewhere other than where it was read (`from`); one the probe was
-// not asked to move, or did not place, says why (`reason`), and stands where it was last read, for the guard to refuse
-// what an alert overlaps. -> {alerts, displays, windows: [{scene, number, from, moved, to?, readBack?, matched?,
-// reason?}]}, or {unread: true} when the screen was not read (nothing placed: the guard then refuses what would overlap).
-export async function placeWindows(bounds, {move, select = () => true}) {
+// | {error} (the runner's frame probe), when the probe can move it (FRAME_PROBE_SCENES; a caller whose `move` is another
+// mover names the scenes it moves in `movable`: sitting D's TextEdit windows by the harness's AX helper), and recorded
+// alike on both sides. A window is `moved` only when it read back somewhere other than where it was read (`from`); one
+// the probe was not asked to move, or did not place, says why (`reason`), and stands where it was last read, for the
+// guard to refuse what an alert overlaps. -> {alerts, displays, windows: [{scene, number, from, moved, to?, readBack?,
+// matched?, reason?}]}, or {unread: true} when the screen was not read (nothing placed: the guard then refuses what
+// would overlap).
+export async function placeWindows(bounds, {move, select = () => true, movable = FRAME_PROBE_SCENES}) {
   if (!Array.isArray(bounds?.alerts) || !Array.isArray(bounds?.windows)) return {unread: true};
   const alerts = bounds.alerts.map(a => a.bounds), placed = [];
   for (const w of bounds.windows.filter(w => isRect(w.bounds) && select(w))) {
     const {frame, moved, reason} = clearFrame(w.bounds, alerts, bounds.displays);
     const entry = {scene: w.scene, number: w.number, from: w.bounds};
     if (!moved) { placed.push({...entry, moved: false, ...(reason ? {reason} : {})}); continue; }
-    if (!FRAME_PROBE_SCENES.includes(w.scene)) {
-      placed.push({...entry, moved: false, reason: `the frame probe moves Finder windows only: the ${w.scene} window stays where it was read, under an alert`});
+    if (!movable.includes(w.scene)) {
+      placed.push({...entry, moved: false, reason: movable === FRAME_PROBE_SCENES ? `the frame probe moves Finder windows only: the ${w.scene} window stays where it was read, under an alert`
+        : `no mover for the ${w.scene} window here (${movable.join(', ')} only): it stays where it was read, under an alert`});
       continue;
     }
     const answer = await move({scene: w.scene, number: w.number, frame});

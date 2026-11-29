@@ -4,7 +4,7 @@
 // watches: nothing here clicks, keys, answers or writes. Every session, process and reading is a double.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {alertWindows, captureOnce, waitForAlertToLeave, warmUp} from '../../scripts/hosted-sittings/warm-up.mjs';
+import {alertWindows, captureOnce, raisedAlerts, waitForAlertToLeave, warmUp, warmUpHome} from '../../scripts/hosted-sittings/warm-up.mjs';
 import {MARKER} from '../../scripts/native-baseline/cells.mjs';
 
 const HOSTED = {RUNNER_ENVIRONMENT: 'github-hosted'};
@@ -66,7 +66,7 @@ function warmUpDeps({capture = async () => ({ok: true, engine: 'vendor'}), alert
 test('a warm-up: the alert watch around one capture, then the front, the alert\'s windows and the bounded wait, all recorded', async () => {
   const {calls, deps} = warmUpDeps();
   const out = await warmUp('vendor', deps);
-  assert.deepEqual(calls, ['watch', 'capture vendor', 'watch stop', 'windows', 'windows']);
+  assert.deepEqual(calls, ['windows', 'watch', 'capture vendor', 'watch stop', 'windows', 'windows']);
   assert.deepEqual(out.capture, {ok: true, engine: 'vendor'});
   assert.deepEqual(out.captureAlerts, {watched: true, count: 2});
   assert.deepEqual(out.frontAfter, UNC);
@@ -132,4 +132,36 @@ test('the capture refuses to start while TextEdit already runs (it ends only the
   const out = await captureOnce('cua', {env: {}, checkout: '/w/cua', open: failing.open, sleep: async () => {}, textEditPids: () => [], signal: () => {}});
   assert.deepEqual(out, {ok: false, engine: null, error: 'timeoutReached', textEdit: {pids: [], ended: true}});
   assert.equal(failing.state.closed, true);
+});
+
+// D's scratch home (#117 M5, sitting D's first run 46308221812): scratch-install puts a new copy of the pinned runtime in
+// the scratch CUA_HOME, whose vendor helper replayd has not seen, so its first capture raises a new alert (window 105
+// there, before the TextEdit fixture opened). The warm-up of that home makes the copy's first capture before any
+// fixture, and records which alert windows the capture raised.
+const alertAt = (number, x) => ({ownerPid: 2596, ownerBundleId: UNC.bundleId, layer: 8, number, name: null, bounds: {x, y: 488, width: 260, height: 364}});
+
+test('a warm-up records the alert windows its capture raised: those after it that were not there before', async () => {
+  const lists = [[alertAt(60, 893), alertAt(33, 830)], [alertAt(60, 893), alertAt(33, 830), alertAt(105, 440)], [alertAt(60, 893), alertAt(33, 830), alertAt(105, 440)]];
+  const {deps} = warmUpDeps({windows: () => lists.shift()});
+  const out = await warmUp('vendor', deps);
+  assert.deepEqual(out.windowsBefore.map(w => w.number), [60, 33]);
+  assert.deepEqual(out.raised, [{pid: 2596, number: 105, layer: 8, titled: null, bounds: {x: 440, y: 488, width: 260, height: 364}}]);
+  assert.deepEqual(raisedAlerts(null, [{number: 1}], []), null, 'an unread list before leaves what was raised unknown, never all of it');
+  assert.deepEqual(raisedAlerts([], null, null), null);
+  assert.deepEqual(raisedAlerts([{number: 1}], [{number: 1}], null), [], 'one list after read is enough to say nothing was raised in it');
+});
+
+test('the capture in a named home: CUA_HOME is that home (the scratch copy), not the default one', async () => {
+  const {state, open} = session({reply: cellReply({bytes: 9})});
+  await captureOnce('vendor', {env: {HOME: '/Users/runner', CUA_HOME: '/elsewhere'}, home: '/t/scratch/cua-accept', checkout: '/w/cua', open, sleep: async () => {}, textEditPids: () => [], signal: () => {}});
+  assert.deepEqual(state.opened.env, {HOME: '/Users/runner', CUA_HOME: '/t/scratch/cua-accept', CUA_NATIVE_ENGINE: 'vendor'});
+});
+
+test('a home\'s warm-up: each named copy warmed in that home, recorded; ok only when every capture was made', async () => {
+  const asked = [];
+  const made = await warmUpHome('/t/h', {copies: ['vendor'], warm: async (copy, home) => { asked.push([copy, home]); return {copy, capture: {ok: true}, raised: []}; }});
+  assert.deepEqual(asked, [['vendor', '/t/h']]);
+  assert.deepEqual(made, {home: '/t/h', copies: ['vendor'], warmUps: [{copy: 'vendor', capture: {ok: true}, raised: []}], ok: true});
+  const failed = await warmUpHome('/t/h', {copies: ['vendor'], warm: async copy => ({copy, capture: {ok: false, error: 'x'}})});
+  assert.equal(failed.ok, false);
 });

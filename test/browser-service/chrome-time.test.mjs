@@ -15,7 +15,7 @@ import {
 import {CdpController} from '../../src/browser-service/cdp.mjs';
 import {Clipboard} from '../../src/browser-service/clipboard.mjs';
 import {Cursor} from '../../src/browser-service/cursor.mjs';
-import {BrowserServiceError, DEADLINE_EXCEEDED, sentOnce} from '../../src/browser-service/errors.mjs';
+import {BrowserServiceError, DEADLINE_EXCEEDED, sentOnce, sentOnceSentence} from '../../src/browser-service/errors.mjs';
 import {InjectedScripts} from '../../src/browser-service/injected.mjs';
 import {CuaInput, INPUT_HANDLERS} from '../../src/browser-service/input.mjs';
 import {NAVIGATION_HANDLERS} from '../../src/browser-service/navigation.mjs';
@@ -317,7 +317,7 @@ function inputOn(delay = () => 0) {
       if (ms === 0) return {};
       return await options.deadline.race(wait(ms)).catch(error => {
         const sent = new BrowserServiceError('timeout', HOST_SENTENCE(timeoutMs, method));
-        sent.sentCommand = method;
+        sent.sentEffect = options.effect;
         throw error.message === DEADLINE_EXCEEDED ? sent : error;
       });
     },
@@ -433,29 +433,33 @@ test('the field is still made ready within the vendor\'s 5 s', async t => {
 
 // --- a key press, a paste, a navigation, and a read --------------------------------------------------------------------
 
-test('the sentence names what may have landed, and leaves every other failure as it was', () => {
+test('the sentence names what may have landed, only for the effect whose own dispatch it was, and leaves every other failure as it was', () => {
+  const effect = {};
   const sent = new BrowserServiceError('timeout', HOST_SENTENCE(3000, 'Input.dispatchKeyEvent'));
-  sent.sentCommand = 'Input.dispatchKeyEvent';
-  const press = sentOnce(sent, 'The key press');
+  sent.sentEffect = effect;
+  const press = sentOnce(sent, effect, sentOnceSentence('The key press'));
   assert.equal(press.message, 'Timed out after 3000ms waiting for CDP command Input.dispatchKeyEvent. The key press was sent to the page once and may have taken effect there; it was not sent again.');
   assert.equal(press.code, 'timeout');
   assert.equal(press.cause, sent);
+  assert.equal(sentOnce(sent, {}, sentOnceSentence('The key press')), sent, 'another effect\'s mark earns nothing');
   const unsent = new BrowserServiceError('timeout', DEADLINE_EXCEEDED);
-  assert.equal(sentOnce(unsent, 'The key press'), unsent, 'a command never sent keeps today\'s wording');
+  assert.equal(sentOnce(unsent, effect, sentOnceSentence('The key press')), unsent, 'a command never sent keeps today\'s wording');
   const other = new Error('Debugger unattached');
-  assert.equal(sentOnce(other, 'The key press'), other);
+  assert.equal(sentOnce(other, effect, sentOnceSentence('The key press')), other);
 });
 
-test('the controller marks a command that was sent and timed out, and not one refused before dispatch', async t => {
+test('the controller marks the effect\'s own dispatch that was sent and timed out, not one refused before dispatch, not a call without an effect', async t => {
   await onControlledClock(t, async () => {
     const backend = hostBackend({delay: params => (params.method === 'Input.dispatchKeyEvent' ? 9000 : 0)});
     const cdp = new CdpController(apiOn(backend));
     await cdp.attach(TAB);
-    const sent = await rejection(cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'}, {deadline: new Deadline(1000)}));
-    assert.equal(sent.sentCommand, 'Input.dispatchKeyEvent');
-    const spent = new Deadline(0);
-    const unsent = await rejection(cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'}, {deadline: spent}));
-    assert.equal(unsent.sentCommand, undefined);
+    const effect = {};
+    const sent = await rejection(cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'}, {deadline: new Deadline(1000), effect}));
+    assert.equal(sent.sentEffect, effect);
+    const plain = await rejection(cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'}, {deadline: new Deadline(1000)}));
+    assert.equal(plain.sentEffect, undefined);
+    const unsent = await rejection(cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'}, {deadline: new Deadline(0), effect: {}}));
+    assert.equal(unsent.sentEffect, undefined);
   });
 });
 
@@ -468,7 +472,7 @@ test('a key press and a navigation that were sent and timed out say they may hav
     const session = sessionOn(backend);
     await session.cdp.attach(TAB);
     const press = await rejection(INPUT_HANDLERS.cua_keypress({tab_id: String(TAB), keys: ['Enter']}, session));
-    assert.match(press.message, /^Timed out after 20000ms waiting for CDP command Input\.dispatchKeyEvent\. The key press was sent to the page once/);
+    assert.match(press.message, /^Timed out after 20000ms waiting for CDP command Input\.dispatchKeyEvent\. The key press Enter was sent to the page once/);
     const goto = await rejection(NAVIGATION_HANDLERS.navigate_tab_url({tab_id: String(TAB), url: 'https://b.test/'}, session));
     assert.match(goto.message, /^Timed out after \d+ms waiting for CDP command Page\.navigate\. The navigation was sent to the page once and may have taken effect there; it was not sent again\.$/);
     delays['Runtime.evaluate'] = 30000;

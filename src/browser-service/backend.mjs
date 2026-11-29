@@ -16,7 +16,7 @@
 import {endianness} from 'node:os';
 import {isAbsolute} from 'node:path';
 import {BrowserServiceError, DEADLINE_EXCEEDED, serviceError} from './errors.mjs';
-import {Deadline} from './budgets.mjs';
+import {Deadline, currentAction} from './budgets.mjs';
 
 const HEADER_BYTES = 4;
 const LE = endianness() === 'LE';
@@ -271,7 +271,7 @@ export class BackendApi {
     return this.sendSessionRequest('attach', {tabId}, deadline == null ? {} : {deadline,
       expired: () => new BrowserServiceError('timeout', `Timed out after ${deadline.ms}ms waiting for the debugger to attach to tab ${tabId}.`)});
   }
-  attachTarget(tabId, targetId) { return this.sendSessionRequest('attachTarget', {tabId, targetId}); }
+  attachTarget(tabId, targetId, {deadline} = {}) { return this.sendSessionRequest('attachTarget', {tabId, targetId}, {deadline}); }
   detach(tabId) { return this.sendSessionRequest('detach', {tabId}); }
   detachTarget(tabId, targetId) { return this.sendSessionRequest('detachTarget', {tabId, targetId}); }
   getTabs() { return this.sendSessionRequest('getTabs', {}); }
@@ -335,8 +335,10 @@ export class BackendApi {
 
   async close() { await this.backend.close(); }
 
-  // A request carrying the current turn's session (`deadline` bounds the wait).
-  sendSessionRequest(method, params, {deadline, expired} = {}) {
+  // A request carrying the current turn's session (`deadline` bounds the wait). Inside an action a request without a
+  // deadline of its own is bounded by the action's cap (budgets.mjs), and none is sent once the cap is spent (#623: the
+  // cursor's acknowledgment, a frame target's attach, a tab's reclaim).
+  sendSessionRequest(method, params, {deadline = currentAction(), expired} = {}) {
     let session;
     try { session = this.getSessionParams(); } catch (error) { return Promise.reject(error); }
     if (method !== 'getInfo' && method !== 'getUserTabs') this.lastSessionParams = {session_id: session.session_id, turn_id: session.turn_id};

@@ -29,7 +29,7 @@
 // the frame id; a frame window's own injected script gets the root's credential check (the vendor's lacks it, and its
 // reads then fail in same-process frames). Dropped: the in-app browser's frame content sizes, documentOnly (MCP-app
 // documents), the bound selector and credential flows built on it, telemetry and command timing.
-import {DEFAULT_ACTION_MS, Deadline, LATE_ANSWER_MS} from './budgets.mjs';
+import {DEFAULT_ACTION_MS, Deadline, LATE_ANSWER_MS, lateAnswersAllowed} from './budgets.mjs';
 import {BrowserServiceError} from './errors.mjs';
 import {INJECTED_GLOBAL, INJECTED_OPTIONS, SELECTOR_DEADLINE_EXCEEDED, checkSelectorDeadline, pageError, remoteObjects, resultValue, targetKey} from './injected.mjs';
 
@@ -342,7 +342,7 @@ export class SelectorEngine {
   // and downloads do). A command already sent when the budget runs out is waited for its deadline's lateAnswerMs more
   // (LATE_ANSWER_MS by default, #623): the budget still decides that no further attempt starts.
   call(target, method, params, options = {}) {
-    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? LATE_ANSWER_MS});
+    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? (lateAnswersAllowed() ? LATE_ANSWER_MS : 0)});
   }
 
   // --- the interface ------------------------------------------------------------------------------------------------
@@ -364,13 +364,16 @@ export class SelectorEngine {
     }, {deadline, retry});
   }
 
-  async evaluateOnSelector(selector, frame, fn, {arg, deadline = new Deadline(DEFAULT_ACTION_MS), strict = false, retry = true, scrollFrameIntoView} = {}) {
+  // `effect` (errors.mjs sentOnce) marks the evaluation of `fn` as one that may change the page: sent and lost, it ends
+  // the polling with no new attempt and carries the mark on the selector's sentence.
+  async evaluateOnSelector(selector, frame, fn, {arg, deadline = new Deadline(DEFAULT_ACTION_MS), strict = false, retry = true, scrollFrameIntoView, effect} = {}) {
     const start = startOf(frame);
     return await this.poll(selector, async bound => {
       const scope = await this.route(start, selector, {deadline: bound, strict, scrollFrameIntoView});
       checkSelectorDeadline(bound);
       const result = await this.injected.evaluate(scope.target, scope.frameId,
-        {expression: evaluateOneExpression(scope.selector, fn.toString(), arg, strict), awaitPromise: true, returnByValue: true}, {deadline: bound});
+        {expression: evaluateOneExpression(scope.selector, fn.toString(), arg, strict), awaitPromise: true, returnByValue: true},
+        {deadline: bound, ...(effect == null ? {} : {effect})});
       return {result: await this.injected.valueOf(scope.target, result), target: scope.target, frameId: result.frameId, executionContextId: result.executionContextId, oopifFrameChain: scope.oopifFrameChain};
     }, {deadline, retry});
   }
@@ -421,9 +424,12 @@ export class SelectorEngine {
       } catch (error) {
         const final = finalError(error);
         if (final != null) throw final;
-        if (!retry) throw error;
-        if (Date.now() - startedAt >= deadline.ms) {
-          throw new BrowserServiceError('timeout', `Timed out after ${deadline.ms}ms waiting for selector ${selector}: ${messageOf(error)}`, {cause: error});
+        const sent = error instanceof BrowserServiceError ? error.sentEffect : undefined;
+        if (!retry && sent == null) throw error;
+        if (sent != null || Date.now() - startedAt >= deadline.ms) {
+          const timedOut = new BrowserServiceError('timeout', `Timed out after ${deadline.ms}ms waiting for selector ${selector}: ${messageOf(error)}`, {cause: error});
+          if (sent != null) timedOut.sentEffect = sent;
+          throw timedOut;
         }
         checkSelectorDeadline(bound);
         await sleep(Math.max(1, Math.min(POLL_MS, bound.remaining())));

@@ -5,7 +5,7 @@ import {API_MANIFEST, browserCapabilities, disabledMemberIds, unsupportedMembers
 import {Documentation} from '../../src/browser-service/docs.mjs';
 import {DOCUMENTS} from '../../src/browser-service/docs-content.mjs';
 import {ACTION_CAP_MS, CALLER_CAP_MARGIN_MS} from '../../src/browser-service/budgets.mjs';
-import {BrowserServiceError, sentOnce, serviceError} from '../../src/browser-service/errors.mjs';
+import {BrowserServiceError, sentOnce, sentOnceSentence, serviceError} from '../../src/browser-service/errors.mjs';
 import {DEADLINE_SENTENCE} from '../../src/browser-service/evaluate.mjs';
 import {SELECTOR_DEADLINE_EXCEEDED} from '../../src/browser-service/selectors.mjs';
 import {RESULT_LIMITS} from '../../src/browser-service/evaluate.mjs';
@@ -87,10 +87,14 @@ test('the API reference states cua\'s evaluate and budgets: the main world, no r
 
 // The final guidance (M5): what the model is told about cua's service, checked against what the service does.
 
-// The tail every sent-and-timed-out effect adds (#623, ruling 1306), as sentOnce writes it.
+// What every sent-and-lost effect's sentence says (#623, ruling 1306), as sentOnce writes it, up to its last clause
+// (a gesture sent in part ends by naming the part not sent).
 const sentOnceTail = (() => {
-  const sent = Object.assign(new BrowserServiceError('timeout', 'Timed out.'), {sentCommand: 'Input.dispatchMouseEvent'});
-  return sentOnce(sent, 'X').message.slice('Timed out. X'.length).trim();
+  const effect = {};
+  const sent = Object.assign(new BrowserServiceError('timeout', 'Timed out.'), {sentEffect: effect});
+  const tail = sentOnce(sent, effect, sentOnceSentence('X')).message.slice('Timed out. X'.length).trim();
+  assert.ok(tail.startsWith('was sent to the page once'), tail);
+  return tail.slice(0, tail.indexOf('; ') + 2);
 })();
 test('the browser documentation teaches cua\'s service: the Chrome rules, the lifted budgets, evaluate in the page with no replay, no prompts, the errors as the model sees them', async () => {
   const docs = new Documentation({apiManifest: API_MANIFEST, disabledMemberIds: new Set(), serviceVersion: '9.8.7'});

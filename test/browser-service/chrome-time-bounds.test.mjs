@@ -1,0 +1,488 @@
+// #623's first review wave: the cap bounds everything inside an action, an effect is never sent twice nor said to be
+// sent by a setup call, a gesture names the part of it that was sent, and the tidy-ups after a failure run outside the
+// spent cap, keep the debugger and never attach again. On the controlled clock (support/controlled-clock.mjs) and the
+// host double of chrome-time.test.mjs, or recording doubles where a command's shape is the point.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {ACTION_HANDLERS} from '../../src/browser-service/actions.mjs';
+import {BackendApi} from '../../src/browser-service/backend.mjs';
+import {ACTION_CAP_MS, CLEANUP_MS, Deadline, READY_MS, currentAction, readyingDeadline, withinAction} from '../../src/browser-service/budgets.mjs';
+import {CdpController} from '../../src/browser-service/cdp.mjs';
+import {Clipboard} from '../../src/browser-service/clipboard.mjs';
+import {Cursor} from '../../src/browser-service/cursor.mjs';
+import {BrowserServiceError, DEADLINE_EXCEEDED} from '../../src/browser-service/errors.mjs';
+import {COMMAND_HANDLERS} from '../../src/browser-service/index.mjs';
+import {InjectedScripts} from '../../src/browser-service/injected.mjs';
+import {CuaInput, INPUT_HANDLERS} from '../../src/browser-service/input.mjs';
+import {NAVIGATION_HANDLERS} from '../../src/browser-service/navigation.mjs';
+import {performClipboardShortcut} from '../../src/browser-service/paste.mjs';
+import {takeScreenshot} from '../../src/browser-service/screenshot.mjs';
+import {SelectorEngine} from '../../src/browser-service/selectors.mjs';
+import {DEFAULT_CDP_TIMEOUT_MS} from '../../src/chrome/host.mjs';
+import {FAKE_INJECTED_SOURCE, el, pageWorld} from './support/page-world.mjs';
+import {onControlledClock} from './support/controlled-clock.mjs';
+import {execute, readyBrowser, serviceOnHost} from './support/service-on-host.mjs';
+
+const TAB = 6;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const never = () => new Promise(() => {});
+const rejection = async promise => { try { await promise; } catch (error) { return error; } assert.fail('expected a rejection'); };
+const HOST_SENTENCE = (ms, method) => `Timed out after ${ms}ms waiting for CDP command ${method}.`;
+
+// The host behind BackendApi, as chrome-time.test.mjs's: answers after `delay(params)` ms (`fail(params)` may answer
+// an error instead), its own 20 s or the named timeoutMs enforced, a detach recorded unless the call keeps the debugger.
+function hostBackend({delay = () => 0, answer = () => ({}), fail = () => null} = {}) {
+  const handlers = new Map();
+  const requests = [];
+  const detached = [];
+  return {
+    requests, detached,
+    on(name, handler) { handlers.set(name, [...(handlers.get(name) ?? []), handler]); return () => {}; },
+    onClose() { return () => {}; },
+    emit(name, params) { for (const handler of handlers.get(name) ?? []) handler(params); },
+    request(method, params, {deadline, expired} = {}) {
+      try { deadline?.check(); } catch (error) { return Promise.reject(error); }
+      requests.push({method, params, at: Date.now()});
+      return new Promise((resolve, reject) => {
+        let disarm = () => {};
+        const settle = (fn, value) => { disarm(); clearTimeout(limit); fn(value); };
+        const command = method === 'executeCdp';
+        const ms = delay(command ? params : {method});
+        const failure = fail(command ? params : {method});
+        const limitMs = command ? (params.timeoutMs ?? DEFAULT_CDP_TIMEOUT_MS) : Infinity;
+        const limit = Number.isFinite(limitMs) && ms > limitMs ? setTimeout(() => {
+          if (params.preserveDebuggerOnTimeout !== true) detached.push(params.target.tabId);
+          settle(reject, new Error(HOST_SENTENCE(limitMs, params.method)));
+        }, limitMs) : undefined;
+        if (deadline) disarm = deadline.whenSpent(() => reject(expired ? expired() : new BrowserServiceError('timeout', DEADLINE_EXCEEDED)));
+        if (limit === undefined) setTimeout(() => (failure ? settle(reject, new Error(failure)) : settle(resolve, command ? answer(params) : {})), ms);
+      });
+    },
+  };
+}
+const apiOn = backend => new BackendApi(backend, {getTurnMetadata: () => ({session_id: 'session-a', turn_id: 'turn-1'})});
+const sent = (backend, predicate = () => true) => backend.requests.filter(r => r.method === 'executeCdp' && predicate(r.params)).map(r => ({...r.params, at: r.at}));
+const presses = backend => sent(backend, p => p.commandParams?.type === 'mousePressed');
+
+// --- P1-1: an effect is sent again only after a refusal that proves it never reached the page --------------------------
+
+test('an effect is sent again only after a refusal proven to come before dispatch; a read is retried as before', async t => {
+  await onControlledClock(t, async () => {
+    for (const [refusal, retried] of [
+      ['Debugger unattached', true],
+      [`Debugger is not attached to the tab with id: ${TAB}.`, true],
+      ['Detached while handling command.', false],
+      ['Error: Debugger is not attached (lost mid-command)', false],
+    ]) {
+      let first = true;
+      const backend = hostBackend({fail: params => (params.commandParams?.type === 'mousePressed' && first ? (first = false, refusal) : null)});
+      const cdp = new CdpController(apiOn(backend));
+      await cdp.attach(TAB);
+      const effect = {};
+      const press = cdp.call(TAB, 'Input.dispatchMouseEvent', {type: 'mousePressed'}, {deadline: new Deadline(5000), effect});
+      if (retried) {
+        assert.deepEqual(await press, {}, refusal);
+        assert.equal(presses(backend).length, 2, `${refusal}: sent again`);
+      } else {
+        const error = await rejection(press);
+        assert.equal(presses(backend).length, 1, `${refusal}: never sent again`);
+        assert.equal(error.sentEffect, effect, `${refusal}: may have landed`);
+      }
+      let readFirst = true;
+      const reads = hostBackend({fail: params => (params.method === 'Runtime.evaluate' && readFirst ? (readFirst = false, refusal) : null)});
+      const readCdp = new CdpController(apiOn(reads));
+      await readCdp.attach(TAB);
+      if (refusal !== 'Detached while handling command.') {
+        await readCdp.call(TAB, 'Runtime.evaluate', {expression: '1'}, {deadline: new Deadline(5000)});
+        assert.equal(sent(reads, p => p.method === 'Runtime.evaluate').length, 2, `${refusal}: a read is retried`);
+      }
+    }
+  });
+});
+
+test('an input command with no effect identity is not sent again after an unproven refusal either', async t => {
+  await onControlledClock(t, async () => {
+    let first = true;
+    const backend = hostBackend({fail: params => (params.method === 'Input.dispatchKeyEvent' && first ? (first = false, 'Detached while handling command.') : null)});
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    await rejection(cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'}, {deadline: new Deadline(5000)}));
+    assert.equal(sent(backend, p => p.method === 'Input.dispatchKeyEvent').length, 1);
+  });
+});
+
+// --- P1-5: a setup call's failure never says the effect was sent ---------------------------------------------------------
+
+test('a click whose press is refused and whose re-attach then times out does not say the click was sent', async t => {
+  await onControlledClock(t, async () => {
+    let refused = false;
+    let attaches = 0;
+    // The press is refused before dispatch; the re-attach's Page.enable then times out at the host (its own sentence).
+    const backend = hostBackend({
+      fail: params => {
+        if (params.method === 'attach') { attaches += 1; return null; }
+        if (params.commandParams?.type === 'mousePressed' && !refused) { refused = true; return 'Debugger unattached'; }
+        return params.method === 'Page.enable' && attaches > 1 ? HOST_SENTENCE(1000, 'Page.enable') : null;
+      },
+    });
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+    const error = await rejection(input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 1, y: 2}, tabId: TAB, timeoutMs: 3000}));
+    assert.ok(attaches >= 2, 'the press was refused and the tab attached again');
+    assert.doesNotMatch(error.message, /sent to the page once/, error.message);
+  });
+});
+
+// --- P1-3 and P1-4: the cap bounds the action itself, setup included ------------------------------------------------------
+
+test('an action is answered at its cap whatever it waits on, and a late completion sends nothing', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend();
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    let release;
+    const outside = new Promise(resolve => { release = resolve; });
+    const started = Date.now();
+    let late;
+    const error = await rejection(withinAction(3000, async () => {
+      await outside;
+      late = cdp.call(TAB, 'Input.dispatchMouseEvent', {type: 'mousePressed'}).catch(e => e);
+      await late;
+    }));
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    const took = Date.now() - started;
+    assert.ok(took >= 3000 && took < 3400, `answered at the cap (${took} ms)`);
+    release();
+    await wait(10);
+    assert.equal((await late).message, DEADLINE_EXCEEDED, 'the late completion is refused');
+    assert.equal(presses(backend).length, 0, 'nothing sent past the cap');
+  });
+});
+
+test('inside an action a backend wait with no deadline of its own (the cursor, a frame target\'s attach) ends at the cap', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({delay: params => (params.method === 'moveMouse' || params.method === 'attachTarget' ? 600000 : 0)});
+    const api = apiOn(backend);
+    const started = Date.now();
+    await withinAction(4000, () => new Cursor(api).moveMouse(TAB, 1, 2));    // aiming never fails the action
+    assert.ok(Date.now() - started >= 4000 && Date.now() - started < 4400, `the acknowledgment's wait ended at the cap (${Date.now() - started} ms)`);
+    await withinAction(2000, async () => {
+      await rejection(api.attachTarget(TAB, 'T1'));
+      assert.ok(currentAction().expired(), 'ended with the cap');
+    }).catch(() => {});
+  });
+});
+
+test('the host\'s own limit or the cap is chosen at the dispatch, after a slow attach; the attach itself is bounded by the cap', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({delay: params => (params.method === 'attach' ? 10000 : 0)});
+    const cdp = new CdpController(apiOn(backend));
+    await withinAction(ACTION_CAP_MS, async () => {
+      await cdp.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'});
+    });
+    const [key] = sent(backend, p => p.method === 'Input.dispatchKeyEvent');
+    assert.ok(key.timeoutMs > 14000 && key.timeoutMs <= 15000, `the cap's 15 s left at the dispatch, not the host's 20 s (${key.timeoutMs})`);
+    assert.equal(key.preserveDebuggerOnTimeout, true);
+    const hanging = hostBackend({delay: params => (params.method === 'attach' ? 600000 : 0)});
+    const stuck = new CdpController(apiOn(hanging));
+    const started = Date.now();
+    await rejection(withinAction(5000, () => stuck.call(TAB, 'Input.dispatchKeyEvent', {type: 'keyDown'})));
+    assert.ok(Date.now() - started < 5400, `an attach that never answers ends with the cap (${Date.now() - started} ms)`);
+  });
+});
+
+// --- P1-2: the locator diagnostic is bounded hard at its 1 s ----------------------------------------------------------------
+
+test('through the service: the locator diagnostic answers within its 1 s on a tab whose attach is held, with no readying', async t => {
+  const env = await serviceOnHost(t);
+  const browserId = await readyBrowser(env.service);
+  const {id} = await execute(env.service, {type: 'create_tab', browser_id: browserId});
+  env.ext.holdCdp('Emulation.setFocusEmulationEnabled');
+  const started = Date.now();
+  await rejection(execute(env.service, {type: 'playwright_evaluate', browser_id: browserId, tab_id: id, selector: 'button', selector_mode: 'all',
+    script: 'return elements.length;', timeout_ms: 1000, diagnostic: true}));
+  const took = Date.now() - started;
+  env.ext.releaseCdp('Emulation.setFocusEmulationEnabled');
+  assert.ok(took < 1600, `bounded at its 1 s (${took} ms)`);
+});
+
+test('the client sends its locator diagnostic marked, so the service can bound it', async () => {
+  const source = await import('node:fs').then(fs => fs.readFileSync(new URL('../../src/cua-api/browser-client.mjs', import.meta.url), 'utf8'));
+  const actionError = source.slice(source.indexOf('async actionError('), source.indexOf('async actionError(') + 1500);
+  assert.match(actionError, /timeoutMs: 1000,\s*diagnostic: true,/);
+  assert.match(source, /\.\.\.\(r\?\.diagnostic === true \? \{diagnostic: true\} : \{\}\)/);
+});
+
+// --- P2-1, P2-3: the reclaim inside the cap; readying decided by the engine's use ----------------------------------------
+
+// A runtime and session for index.mjs's command wrapper: the reclaim and the readying recorded.
+function wrapperRuntime({claim = async id => ({id})} = {}) {
+  const readied = [];
+  const session = {
+    clientInfo: {type: 'extension'},
+    tabs: {needsReclaim: () => true, claim, recordAcquired() {}},
+    async ready(tabId, options) { readied.push({tabId, ...options}); },
+    selectors: {evaluateInFrame: async () => ({})},
+  };
+  const runtime = {context: {get: async () => ({})}, disposed: false, sessionFor: () => session, commandSessions: new Set()};
+  return {runtime, session, readied};
+}
+
+test('the cap starts before the tab is claimed again, and bounds the claim', async t => {
+  await onControlledClock(t, async () => {
+    let inAction = false;
+    const {runtime} = wrapperRuntime({claim: () => { inAction = currentAction() != null; return never(); }});
+    const started = Date.now();
+    const error = await rejection(COMMAND_HANDLERS.get('cua_click')({browser_id: 'b', tab_id: String(TAB), x: 1, y: 2}, runtime));
+    assert.equal(inAction, true, 'the claim runs inside the action');
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    const took = Date.now() - started;
+    assert.ok(took >= ACTION_CAP_MS && took < ACTION_CAP_MS + 500, `${took} ms`);
+  });
+});
+
+test('the DOM snapshot is readied with the locator engine: readying follows the handler\'s use of it', async () => {
+  const {runtime, readied} = wrapperRuntime();
+  await COMMAND_HANDLERS.get('playwright_dom_snapshot')({browser_id: 'b', tab_id: String(TAB)}, runtime).catch(() => {});
+  await COMMAND_HANDLERS.get('playwright_evaluate')({browser_id: 'b', tab_id: String(TAB), script: 'return 1;'}, runtime).catch(() => {});
+  await COMMAND_HANDLERS.get('playwright_evaluate')({browser_id: 'b', tab_id: String(TAB), selector: 'p', script: 'return 1;'}, runtime).catch(() => {});
+  assert.deepEqual(readied.map(r => r.locator), [true, false, true]);
+});
+
+// --- P2-2: a joining caller waits on its own deadline -------------------------------------------------------------------
+
+test('a caller that joins an attachment under way waits for it on its own deadline; the attachment goes on for its starter', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({delay: params => (params.method === 'attach' ? 20000 : 0)});
+    const cdp = new CdpController(apiOn(backend));
+    const starter = cdp.ensureAttachedTab(TAB);                    // a raw-CDP style attachment, no deadline
+    await wait(10);
+    const started = Date.now();
+    const joiner = await rejection(cdp.ensureAttachedTab(TAB, {deadline: new Deadline(2000)}));
+    assert.equal(joiner.code, 'timeout');
+    assert.ok(Date.now() - started < 2300, `${Date.now() - started} ms`);
+    await starter;
+    assert.ok(cdp.isTabAttached(TAB), 'the starter\'s attachment was not dropped by the joiner\'s deadline');
+  });
+});
+
+// --- P2-4: goto's readying is one budget, spent before Page.navigate -----------------------------------------------------
+
+function gotoSession({frameTreeMs = 0} = {}) {
+  let backend;
+  backend = hostBackend({
+    delay: params => (params.method === 'Page.getFrameTree' ? frameTreeMs : 0),
+    answer: params => {
+      if (params.method === 'Runtime.evaluate') return {result: {type: 'object', value: {href: 'https://a.test/', readyState: 'complete'}}};
+      if (params.method === 'Page.getFrameTree') return {frameTree: {frame: {id: 'F'}}};
+      if (params.method === 'Page.navigate') {
+        setTimeout(() => backend.emit('onCDPEvent', {source: {tabId: TAB}, method: 'Page.loadEventFired', params: {timestamp: 1}}), 10);
+        return {frameId: 'F', loaderId: 'L2'};
+      }
+      return {};
+    },
+  });
+  const cdp = new CdpController(apiOn(backend));
+  return {backend, cdp, session: {cdp, getCurrentSessionId: () => 'session-a'}};
+}
+
+test('goto fails before Page.navigate when its readying is spent, a swallowed frame-tree timeout included', async t => {
+  await onControlledClock(t, async () => {
+    const swallowed = gotoSession({frameTreeMs: 60000});
+    await swallowed.cdp.attach(TAB);
+    const error = await rejection(NAVIGATION_HANDLERS.navigate_tab_url({tab_id: String(TAB), url: 'https://b.test/'}, swallowed.session));
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    assert.equal(sent(swallowed.backend, p => p.method === 'Page.navigate').length, 0, 'nothing with an effect was sent');
+    const shared = gotoSession();
+    await shared.cdp.attach(TAB);
+    const outcome = await withinAction(ACTION_CAP_MS, async () => {
+      readyingDeadline();                                          // what the attach spent from
+      await wait(READY_MS + 500);
+      return await rejection(NAVIGATION_HANDLERS.navigate_tab_url({tab_id: String(TAB), url: 'https://b.test/'}, shared.session));
+    });
+    assert.equal(outcome.message, DEADLINE_EXCEEDED, 'one readying budget for the attach and the probes');
+    assert.equal(sent(shared.backend, p => p.method === 'Page.navigate').length, 0);
+  });
+});
+
+// --- P2-5, P2-6, P2-7: what an effect names ---------------------------------------------------------------------------------
+
+// A recording controller whose `slow(method, params)` calls never answer before their deadline; such a call is lost
+// with the host's sentence, marked with its effect, as the controller marks it.
+function recordingCdp(slow = () => false) {
+  const calls = [];
+  return {
+    calls,
+    async callTarget(target, method, params, options = {}) {
+      const timeoutMs = options.deadline?.timeoutMs();
+      calls.push({method, params, options});
+      if (method === 'Page.createIsolatedWorld') return {executionContextId: 77};
+      if (method === 'Runtime.evaluate' && params.expression?.includes('focusedFrameElementInRoot')) return {result: {type: 'object', subtype: 'null', value: null}};
+      if (!slow(method, params)) {
+        if (method === 'Runtime.evaluate' && params.expression?.includes('await pageFunction(')) {
+          const args = JSON.parse(params.expression.match(/await pageFunction\((.*)\);\n/)[1]);
+          return {result: {type: 'object', value: args.action === 'cut' ? {ok: true, data: {items: [{entries: [{mime_type: 'text/plain', text: 'x'}]}], cutToken: args.cutToken}} : {ok: true, data: {}}}};
+        }
+        return {};
+      }
+      await (options.deadline ?? new Deadline(20000)).race(never()).catch(() => {});
+      const lost = new BrowserServiceError('timeout', HOST_SENTENCE(timeoutMs, method));
+      if (options.effect != null) lost.sentEffect = options.effect;
+      throw lost;
+    },
+    async call(tabId, method, params, options) { return await this.callTarget({tabId}, method, params, options); },
+    async waitForPageLoadEvent(target, options) { await options.after; },
+  };
+}
+
+test('a key press names the part of it that was sent: a modifier alone is never read as the shortcut', async t => {
+  await onControlledClock(t, async () => {
+    const press = slowKey => {
+      const cdp = recordingCdp((method, params) => method === 'Input.dispatchKeyEvent' && params.key === slowKey.key && params.type === slowKey.type);
+      const session = {cdp, platform: 'linux', clipboard: new Clipboard(), input: new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'})};
+      return rejection(INPUT_HANDLERS.cua_keypress({tab_id: String(TAB), keys: ['Shift', 'Tab']}, session));
+    };
+    assert.match((await press({key: 'Shift', type: 'rawKeyDown'})).message,
+      /\. Shift was sent to the page once and may have taken effect there; Tab was not sent, so Shift\+Tab was not pressed\.$/);
+    assert.match((await press({key: 'Tab', type: 'rawKeyDown'})).message,
+      /\. The key press Shift\+Tab was sent to the page once and may have taken effect there; it was not sent again\.$/);
+  });
+});
+
+test('a double click names which of its clicks was sent', async t => {
+  await onControlledClock(t, async () => {
+    const click = (count, type) => {
+      const cdp = recordingCdp((method, params) => method === 'Input.dispatchMouseEvent' && params.type === type && params.clickCount === count);
+      const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+      return rejection(input.clickPoint({clickCount: 2, modifiers: 0, point: {x: 1, y: 2}, tabId: TAB}));
+    };
+    assert.match((await click(1, 'mousePressed')).message,
+      /\. The first click of the double click was sent to the page once and may have taken effect there; the second was not sent\.$/);
+    assert.match((await click(2, 'mouseReleased')).message, /\. The double click was sent to the page once and may have taken effect there; it was not sent again\.$/);
+  });
+});
+
+test('a cut\'s commit, the evaluation that deletes, says it may have landed', async t => {
+  await onControlledClock(t, async () => {
+    const cdp = recordingCdp((method, params) => method === 'Runtime.evaluate' && /await pageFunction\(\{"cutToken"/.test(params.expression ?? ''));
+    const clipboard = new Clipboard();
+    clipboard.ensurePageClipboard = async () => {};
+    const session = {cdp, clipboard, platform: 'linux', tabs: {get: async id => ({id, url: 'https://fixture.test/'})}};
+    const error = await rejection(performClipboardShortcut({deadline: new Deadline(3000), commandType: 'cua_keypress', session, keys: ['ctrl', 'x'], tabId: String(TAB)}));
+    assert.match(error.message, /\. The cut was sent to the page once and may have taken effect there; it was not sent again\.$/);
+    const cutEvaluations = cdp.calls.filter(c => c.method === 'Runtime.evaluate' && c.options.effect != null);
+    assert.equal(cutEvaluations.length, 2, 'the cut and its commit each carry an identity of their own');
+    assert.notEqual(cutEvaluations[0].options.effect, cutEvaluations[1].options.effect);
+  });
+});
+
+test('a fill that sets a date\'s value in the page says it may have landed; a missing field keeps today\'s wording', async t => {
+  await onControlledClock(t, async () => {
+    const {api, browser} = pageWorld();
+    browser.tab(TAB, {elements: [el('input', {id: 'date', type: 'date', value: ''})]});
+    const execute = api.executeCdp;
+    api.executeCdp = async (request, options) => {
+      const answering = (async () => {
+        const expression = request.method === 'Runtime.evaluate' ? request.commandParams.expression : '';
+        // the fill's own evaluation, not the engine's install (whose fake source fills too)
+        if (expression.includes('injected.fill(element') && expression.includes('#date') && !expression.includes('PlaywrightInjected.InjectedScript')) await wait(60000);
+        return await execute(request, options);
+      })();
+      return await (options?.deadline ? options.deadline.race(answering).catch(error => {
+        throw error.message === DEADLINE_EXCEEDED ? new BrowserServiceError('timeout', HOST_SENTENCE(request.timeoutMs, request.method)) : error;
+      }) : answering);
+    };
+    const cdp = new CdpController(api);
+    const injected = new InjectedScripts(cdp, {source: FAKE_INJECTED_SOURCE});
+    const clipboard = new Clipboard();
+    clipboard.ensurePageClipboard = async () => {};
+    const session = {cdp, injected, selectors: new SelectorEngine(cdp, injected), clipboard, platform: 'linux', tabs: {get: async id => ({id, url: 'https://fixture.test/'})}};
+    const fill = selector => rejection(ACTION_HANDLERS.playwright_locator_fill({tab_id: String(TAB), selector, value: '2026-11-29'}, session));
+    const set = await fill('#date');
+    assert.match(set.message, /^Timed out after 3000ms waiting for selector #date: .*\. The fill was sent to the page once and may have taken effect there; it was not sent again\.$/);
+    const missing = await fill('#absent');                       // answered at once, every attempt: nothing found
+    assert.equal(missing.code, 'timeout');
+    assert.doesNotMatch(missing.message, /sent to the page once/);
+  });
+});
+
+// --- P2-8: a drag's release after the cap -------------------------------------------------------------------------------
+
+test('a drag that reaches the cap releases the button outside it, on its own short budget, keeping the debugger and never attaching', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({delay: params => (params.commandParams?.type === 'mouseMoved' && params.commandParams.buttons === 1 ? 600000 : 0)});
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+    await rejection(withinAction(4000, () => input.dragPath({modifiers: 0, path: [{x: 1, y: 1}, {x: 9, y: 9}], tabId: TAB})));
+    await wait(1500);
+    const [release] = sent(backend, p => p.commandParams?.type === 'mouseReleased');
+    assert.ok(release, 'the button was released');
+    assert.ok(release.timeoutMs > 0 && release.timeoutMs <= CLEANUP_MS, `on its own ${CLEANUP_MS} ms (${release.timeoutMs})`);
+    assert.equal(release.preserveDebuggerOnTimeout, true);
+    assert.equal(backend.requests.filter(r => r.method === 'attach').length, 1, 'never attached again');
+  });
+});
+
+test('the drag\'s release never attaches a tab that was lost', async t => {
+  await onControlledClock(t, async () => {
+    let backend;
+    // Chrome loses the tab as the held move fails (the person cancels the debugging bar, say).
+    backend = hostBackend({fail: params => {
+      if (params.commandParams?.type !== 'mouseMoved' || params.commandParams.buttons !== 1) return null;
+      backend.emit('onCDPDetach', {tabId: TAB});
+      return 'boom';
+    }});
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+    await rejection(input.dragPath({modifiers: 0, path: [{x: 1, y: 1}, {x: 9, y: 9}], tabId: TAB}));
+    assert.equal(sent(backend, p => p.commandParams?.type === 'mouseReleased').length, 0);
+    assert.equal(backend.requests.filter(r => r.method === 'attach').length, 1);
+  });
+});
+
+// --- P2-9, P2-10: the screenshot's lock and its tidy-up -----------------------------------------------------------------
+
+test('a screenshot waits for the screencast lock within its 20 s, and starts no screencast once they are spent', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({answer: params => (params.method === 'Runtime.evaluate' ? {result: {value: 1}}
+      : params.method === 'Page.getLayoutMetrics' ? {cssVisualViewport: {pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600}} : {})});
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    let releaseLock;
+    cdp.withScreencastLock(TAB, () => new Promise(resolve => { releaseLock = resolve; }));
+    const started = Date.now();
+    const error = await rejection(takeScreenshot(cdp, TAB, {}, 'css'));
+    assert.equal(error.code, 'timeout');
+    assert.ok(Date.now() - started < 20500, `${Date.now() - started} ms`);
+    releaseLock();
+    await wait(50);
+    assert.equal(sent(backend, p => p.method === 'Page.startScreencast').length, 0);
+  });
+});
+
+test('a screenshot whose 20 s end with its screencast running answers at once; the stop holds the lock until it settles, keeps the debugger, never attaches', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({
+      delay: params => (params.method === 'Page.startScreencast' ? 600000 : params.method === 'Page.stopScreencast' ? 700 : 0),
+      answer: params => (params.method === 'Runtime.evaluate' ? {result: {value: 1}}
+        : params.method === 'Page.getLayoutMetrics' ? {cssVisualViewport: {pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600}} : {}),
+    });
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const started = Date.now();
+    await rejection(takeScreenshot(cdp, TAB, {}, 'css'));
+    const answeredAt = Date.now();
+    assert.ok(answeredAt - started < 20300, `answered at the end of its 20 s (${answeredAt - started} ms)`);
+    let nextAt;
+    await cdp.withScreencastLock(TAB, async () => { nextAt = Date.now(); });
+    const [stop] = sent(backend, p => p.method === 'Page.stopScreencast');
+    assert.ok(stop, 'the screencast was stopped');
+    assert.ok(stop.timeoutMs > 0 && stop.timeoutMs <= CLEANUP_MS);
+    assert.equal(stop.preserveDebuggerOnTimeout, true);
+    assert.ok(nextAt - stop.at >= 690, `the lock passed on once the stop settled (${nextAt - stop.at} ms after it)`);
+    assert.equal(backend.requests.filter(r => r.method === 'attach').length, 1);
+  });
+});

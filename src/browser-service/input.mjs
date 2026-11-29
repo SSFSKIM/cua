@@ -16,8 +16,8 @@
 // A click's cursor and events are Chrome's time, apart from the page's (#623): CLICK_EVENTS_MS, or the caller's budget
 // when larger; a load the click starts is then waited for within the click's own budget. A press or release that was
 // sent and timed out says the click may have landed and was not sent again (errors.mjs sentOnce).
-import {CLICK_EVENTS_MS, Deadline, LOAD_MS, clamp} from './budgets.mjs';
-import {sentOnce} from './errors.mjs';
+import {CLEANUP_MS, CLICK_EVENTS_MS, Deadline, LOAD_MS, clamp, outsideAction} from './budgets.mjs';
+import {sentOnce, sentOnceSentence} from './errors.mjs';
 import {modifierMask, pressKeys} from './keyboard.mjs';
 import {performClipboardShortcut, typeText} from './paste.mjs';
 import {attemptBudget} from './selectors.mjs';
@@ -28,6 +28,11 @@ const isNested = target => target.sessionId != null || target.targetId != null; 
 const targetIdentity = target => `${target.tabId}:${target.sessionId ?? ''}:${target.targetId ?? ''}`;               // Uy
 const sameTarget = (a, b) => targetIdentity(a) === targetIdentity(b);                                                 // tR
 const buttonMask = button => (button === 'right' ? 2 : button === 'middle' ? 4 : 1);                                 // Yv
+// What a click whose `count`th press or release was sent and lost may have done (ruling 1306), naming the part sent.
+const clickSentence = (count, of) => (of === 2 && count === 1
+  ? 'The first click of the double click was sent to the page once and may have taken effect there; the second was not sent.'
+  : sentOnceSentence(of === 2 ? 'The double click' : 'The click'));
+
 // The click's own budget: the vendor names 10 s for cua clicks, which its clamp (3 s at most) cuts to 3 s. Since #623 it
 // bounds the wait for a load the click starts; the events have CLICK_EVENTS_MS.
 const CUA_CLICK_MS = clamp(10000, 3000);
@@ -153,7 +158,8 @@ export class CuaInput {
   }
 
   // Presses the left button at the path's first point, moves through the rest with it held and releases it at the
-  // last point reached, also when a move fails.
+  // last point reached, also when a move fails: that release is a tidy-up of its own (#623), outside the action's cap
+  // that may have ended the drag, on CLEANUP_MS, never attaching the tab again and keeping its debugger.
   async dragPath({modifiers, path, tabId}) {
     const tab = tabIdOf(tabId);
     const [start, ...rest] = path;
@@ -171,7 +177,11 @@ export class CuaInput {
       released = true;
       await this.dispatchMouseRelease({button, clickCount: 1, modifiers, point: last, target: {tabId: tab}});
     } finally {
-      if (!released) await this.dispatchMouseRelease({button, clickCount: 1, modifiers, point: last, target: {tabId: tab}}).catch(() => {});
+      if (!released) {
+        await outsideAction(() => this.cdp.callTarget({tabId: tab}, 'Input.dispatchMouseEvent', {
+          type: 'mouseReleased', x: last.x, y: last.y, button, buttons: 0, clickCount: 1, modifiers,
+        }, {attach: false, preserveOnTimeout: true, deadline: new Deadline(CLEANUP_MS)})).catch(() => {});
+      }
     }
   }
 
@@ -196,16 +206,16 @@ export class CuaInput {
     const events = Promise.withResolvers();
     const waitFor = loadOf => this.cdp.waitForPageLoadEvent(loadOf, {timeoutMs: budget, after: events.promise});
     const loaded = loadTarget == null || !isNested(loadTarget) ? waitFor(tab) : Promise.all([waitFor(loadTarget), waitFor(tab)]);
-    const what = clickCount === 2 ? 'The double click' : 'The click';
     try {
       await this.cursor.moveMouse(tab, point.x, point.y, {deadline});
       await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: at.x, y: at.y, button: 'none', buttons: 0, modifiers}, {deadline});
       for (let count = 1; count <= clickCount; count += 1) {
+        const effect = {};
         try {
-          await this.dispatchMouseDown({button, clickCount: count, deadline, modifiers, point: at, target});
-          await this.dispatchMouseRelease({button, clickCount: count, deadline, modifiers, point: at, target});
+          await this.dispatchMouseDown({button, clickCount: count, deadline, effect, modifiers, point: at, target});
+          await this.dispatchMouseRelease({button, clickCount: count, deadline, effect, modifiers, point: at, target});
         } catch (error) {
-          throw sentOnce(error, what);
+          throw sentOnce(error, effect, clickSentence(count, clickCount));
         }
       }
     } catch (error) {
@@ -218,16 +228,16 @@ export class CuaInput {
     await loaded;
   }
 
-  async dispatchMouseDown({button, clickCount, deadline, modifiers, point, target}) {
+  async dispatchMouseDown({button, clickCount, deadline, effect, modifiers, point, target}) {
     await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {
       type: 'mousePressed', x: point.x, y: point.y, button, buttons: buttonMask(button), clickCount, modifiers,
-    }, deadline === undefined ? {} : {deadline});
+    }, {...(deadline === undefined ? {} : {deadline}), ...(effect === undefined ? {} : {effect})});
   }
 
-  async dispatchMouseRelease({button, clickCount, deadline, modifiers, point, target}) {
+  async dispatchMouseRelease({button, clickCount, deadline, effect, modifiers, point, target}) {
     await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {
       type: 'mouseReleased', x: point.x, y: point.y, button, buttons: 0, clickCount, modifiers,
-    }, deadline === undefined ? {} : {deadline});
+    }, {...(deadline === undefined ? {} : {deadline}), ...(effect === undefined ? {} : {effect})});
   }
 
   async dispatchPressedMouseMove(tabId, point, button, modifiers) {

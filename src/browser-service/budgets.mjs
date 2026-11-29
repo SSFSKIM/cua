@@ -21,7 +21,8 @@
 // cursor and events have CLICK_EVENTS_MS; a screenshot SCREENSHOT_MS in all. An action runs inside a cap
 // (withinAction): ACTION_CAP_MS when the caller named no budget, the caller's budget and CALLER_CAP_MARGIN_MS
 // otherwise, so that it ends with its own sentence before the cell's 30 s. Every Deadline made inside an action ends
-// by the cap at the latest; its `ms` stays the budget its sentences name.
+// by the cap at the latest (its `ms` stays the budget its sentences name), every backend request in it is bounded by
+// the cap and none is sent past it, and the action itself is answered by the cap whatever it is still waiting on.
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {BrowserServiceError, DEADLINE_EXCEEDED} from './errors.mjs';
 
@@ -31,9 +32,12 @@ export const DEFAULT_ACTION_MS = 3000, MAX_ACTION_MS = 120000, PRESS_SEQUENTIALL
   CHOOSER_DEFAULT_MS = 3000, CHOOSER_MAX_MS = 120000, DIALOG_MS = 60000, LOAD_MS = 10000;
 export const READY_MS = 20000, LATE_ANSWER_MS = 10000, CLICK_EVENTS_MS = 15000, SCREENSHOT_MS = 20000, ACTION_CAP_MS = 25000,
   CALLER_CAP_MARGIN_MS = 22000;
+// How long past its cap an action is still let settle with its own sentence (a command abandoned at the cap rejects
+// on its own timer); a tidy-up after a failure (a drag's release, a screencast's stop) gets CLEANUP_MS of its own.
+export const ACTION_SETTLE_MS = 250, CLEANUP_MS = 1000;
 export const clamp = (requested, max = MAX_ACTION_MS) => Math.min(Math.max(0, requested ?? DEFAULT_ACTION_MS), max);
 
-const actions = new AsyncLocalStorage();      // the running action's cap, a Deadline
+const actions = new AsyncLocalStorage();      // the running action: {cap: Deadline, lateAnswers, ready?: Deadline}
 
 const exceeded = () => new BrowserServiceError('timeout', DEADLINE_EXCEEDED);
 
@@ -47,7 +51,7 @@ export class Deadline {
   constructor(ms, {lateAnswerMs} = {}) {
     if (typeof ms !== 'number' || Number.isNaN(ms)) throw new TypeError('Deadline needs a number of milliseconds');
     this.ms = Math.max(0, ms);
-    this.at = Math.min(Date.now() + this.ms, actions.getStore()?.at ?? Infinity);
+    this.at = Math.min(Date.now() + this.ms, actions.getStore()?.cap.at ?? Infinity);
     if (lateAnswerMs !== undefined) this.lateAnswerMs = lateAnswerMs;
   }
 
@@ -100,13 +104,37 @@ export class Deadline {
 export const actionCapMs = params => (typeof params?.timeout_ms === 'number' && params.timeout_ms >= 0
   ? params.timeout_ms + CALLER_CAP_MARGIN_MS : ACTION_CAP_MS);
 
-// Runs `work()` as one action capped at `ms` from now (its Deadlines end by then, its CDP calls are not dispatched past it).
-export async function withinAction(ms, work) {
-  return await actions.run(new Deadline(ms), work);
+// Runs `work()` as one action capped at `ms` from now: its Deadlines end by then, nothing is sent past it, and the
+// action is answered `settleMs` after it at the latest, with the deadline sentence, whatever `work()` still waits on
+// (work going on after that sends nothing more). `lateAnswers: false` gives a locator command already sent no
+// extra wait (a diagnostic whose bound is hard).
+export async function withinAction(ms, work, {lateAnswers = true, settleMs = ACTION_SETTLE_MS} = {}) {
+  const cap = new Deadline(ms);
+  let timer;
+  const bound = new Promise((resolve, reject) => { timer = setTimeout(() => reject(exceeded()), cap.remaining() + settleMs); });
+  const running = actions.run({cap, lateAnswers}, work);
+  running.catch(() => {});
+  try {
+    return await Promise.race([running, bound]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // The running action's cap, or undefined outside an action.
-export const currentAction = () => actions.getStore();
+export const currentAction = () => actions.getStore()?.cap;
+
+// Whether a locator command already sent may be waited for past its budget (false in a hard-bounded diagnostic).
+export const lateAnswersAllowed = () => actions.getStore()?.lateAnswers ?? true;
+
+// The readying budget of the running action, one for all of its readying (made at its first use); outside an action a
+// fresh READY_MS. It gives a locator command no late answer.
+export function readyingDeadline() {
+  const store = actions.getStore();
+  if (store == null) return new Deadline(READY_MS, {lateAnswerMs: 0});
+  store.ready ??= new Deadline(READY_MS, {lateAnswerMs: 0});
+  return store.ready;
+}
 
 // Runs `work()` outside any action: a tidy-up the action's cap must not stop (a screencast left running).
 export const outsideAction = work => actions.exit(work);

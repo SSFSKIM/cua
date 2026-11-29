@@ -10,7 +10,7 @@
 //
 // The whole screenshot, its five or so commands, the frame wait and the capture, has SCREENSHOT_MS (#623), where each
 // command had the host's own limit and a detach.
-import {Deadline, SCREENSHOT_MS, outsideAction} from './budgets.mjs';
+import {CLEANUP_MS, Deadline, SCREENSHOT_MS, outsideAction} from './budgets.mjs';
 import {tabIdOf} from './tabs.mjs';
 
 const FORMAT = 'jpeg';                                                                                                // Br
@@ -54,16 +54,19 @@ const isFresh = (event, since) => {                                             
 };
 
 // The data of the first screencast frame newer than the request, sized to `viewport` {width, height} when given, or
-// undefined (no frame within 2 s, the page hidden, a failure, or a raw screencast holding the tab) (HG). A screencast
-// still running when `whole` is spent is stopped without waiting for the answer.
+// undefined (no frame within 2 s, the page hidden, a failure, or a raw screencast holding the tab) (HG). The lock is
+// waited for within `whole`. The screencast's stop and acknowledgments never attach the tab again; a screencast still
+// running when `whole` is spent is stopped as a tidy-up (outside the action's cap, on CLEANUP_MS, keeping the debugger)
+// that holds the lock until it settles while the screenshot answers at once.
 async function screencastFrame(cdp, tabId, viewport, whole) {
   const height = viewport == null ? undefined : Math.round(viewport.height);
   const width = viewport == null ? undefined : Math.round(viewport.width);
   if (!(height == null || (!(height <= 0) && width != null && !(width <= 0)))) return undefined;
-  return await cdp.withInternalScreencast(tabId, async isOwnEvent => {
+  return await cdp.withInternalScreencast(tabId, async (isOwnEvent, holdUntil) => {
     const abort = new AbortController();
     const until = Date.now() + Math.min(SCREENCAST_MS, whole.remaining());
     const options = {deadline: whole};
+    const tidy = {deadline: whole, attach: false};
     const nextFrame = () => {
       const waiting = cdp.waitForEvent(tabId, event => isOwnEvent(event) && isFrameOrHidden(event), {
         signal: abort.signal, timeoutMessage: 'Timed out waiting for a viewport screencast frame.', timeoutMs: Math.max(1, until - Date.now()),
@@ -84,15 +87,15 @@ async function screencastFrame(cdp, tabId, viewport, whole) {
         if (typeof sessionId !== 'number') return undefined;
         if (!isFresh(event, since)) {
           pending = nextFrame();
-          await cdp.call(tabId, 'Page.screencastFrameAck', {sessionId}, options);
+          await cdp.call(tabId, 'Page.screencastFrameAck', {sessionId}, tidy);
           continue;
         }
         const data = Reflect.get(event.params, 'data');
         try {
-          await cdp.call(tabId, 'Page.stopScreencast', undefined, options);
+          await cdp.call(tabId, 'Page.stopScreencast', undefined, tidy);
           running = false;
         } finally {
-          await cdp.call(tabId, 'Page.screencastFrameAck', {sessionId}, options);
+          await cdp.call(tabId, 'Page.screencastFrameAck', {sessionId}, tidy);
         }
         return typeof data === 'string' && data.length > 0 ? data : undefined;
       }
@@ -101,10 +104,14 @@ async function screencastFrame(cdp, tabId, viewport, whole) {
     } finally {
       abort.abort();
       await pending.catch(() => {});
-      if (running && whole.expired()) outsideAction(() => cdp.call(tabId, 'Page.stopScreencast').catch(() => {}));
-      else if (running) await cdp.call(tabId, 'Page.stopScreencast', undefined, options).catch(() => {});
+      if (running && whole.expired()) {
+        holdUntil(outsideAction(() => cdp.call(tabId, 'Page.stopScreencast', undefined,
+          {attach: false, preserveOnTimeout: true, deadline: new Deadline(CLEANUP_MS)})).catch(() => {}));
+      } else if (running) {
+        await cdp.call(tabId, 'Page.stopScreencast', undefined, tidy).catch(() => {});
+      }
     }
-  });
+  }, {deadline: whole});
 }
 
 // -> {data} of the tab's screenshot in `mode` ('css' or 'device') (WG).

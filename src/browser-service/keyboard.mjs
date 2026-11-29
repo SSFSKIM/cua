@@ -10,7 +10,7 @@
 // 'blocked'. Dropped from Gu, Ui and BC: the in-app browser's input target tokens and its closed-shadow-root focus
 // guard (Yg and the input-guard world), which only the in-app browser backend turns on.
 import {platform as osPlatform} from 'node:os';
-import {sentOnce} from './errors.mjs';
+import {sentOnce, sentOnceSentence} from './errors.mjs';
 
 export const NATIVE_CLIPBOARD_DISABLED = 'Native clipboard shortcuts are disabled; use Browser Use virtual clipboard commands instead.';   // eb
 export const PLATFORM = osPlatform();
@@ -353,32 +353,46 @@ class Keyboard {
     await this.cdp.callTarget(this.target, 'Input.dispatchKeyEvent', params, this.options());
   }
 
-  options() { return this.deadline === undefined ? {} : {deadline: this.deadline}; }
+  // `effect`, when set, is the identity the next key event carries (errors.mjs sentOnce).
+  options() { return {...(this.deadline === undefined ? {} : {deadline: this.deadline}), ...(this.effect === undefined ? {} : {effect: this.effect})}; }
 }
 
 // Presses `keys` (Ui): the modifiers down in order, the last key down and up, the modifiers up in reverse. A clipboard
 // shortcut is refused here; callers that serve one (paste.mjs) check clipboardShortcut first. A key event that was
-// sent and timed out says the key press may have landed and was not sent again (errors.mjs sentOnce, #623).
+// sent and lost says what of the press may have landed and that it was not sent again (errors.mjs sentOnce, #623): a
+// modifier's alone names the modifiers sent and that the key itself was not, so it never reads as the shortcut.
 export async function pressKeys(cdp, target, keys, {deadline, platform = PLATFORM} = {}) {
   const keyboard = new Keyboard(cdp, target, {deadline, platform});
   const names = canonicalKeys(keyNames(keys));
   const last = names[names.length - 1];
   if (!last) throw new Error('keypress requires at least one key');
   if (classify(names, platform) != null) throw new Error(NATIVE_CLIPBOARD_DISABLED);
-  try {
-    for (const name of names.slice(0, -1)) await keyboard.down(name);
-    await keyboard.down(last);
-    await keyboard.up(last);
-    for (const name of names.slice(0, -1).reverse()) await keyboard.up(name);
-  } catch (error) {
-    throw sentOnce(error, 'The key press');
+  const modifiers = names.slice(0, -1);
+  const combo = names.join('+');
+  const send = async (event, name, sentence) => {
+    const effect = {};
+    keyboard.effect = effect;
+    try {
+      await event(name);
+    } catch (error) {
+      throw sentOnce(error, effect, sentence);
+    }
+  };
+  const pressed = sentOnceSentence(`The key press ${combo}`);
+  for (const [i, name] of modifiers.entries()) {
+    const sent = modifiers.slice(0, i + 1);
+    await send(down => keyboard.down(down), name, `${sent.join(' and ')} ${sent.length > 1 ? 'were' : 'was'} sent to the page once and may have taken effect there; ${last} was not sent, so ${combo} was not pressed.`);
   }
+  await send(down => keyboard.down(down), last, pressed);
+  await send(up => keyboard.up(up), last, pressed);
+  for (const name of [...modifiers].reverse()) await send(up => keyboard.up(up), name, pressed);
 }
 
 // Types one character (BC): a key of the layout is pressed, anything else inserted as text.
-export async function typeCharacter(cdp, target, character, {deadline, platform = PLATFORM} = {}) {
+export async function typeCharacter(cdp, target, character, {deadline, platform = PLATFORM, effect} = {}) {
   if (Array.from(character).length !== 1) throw new Error('dispatchTextCharacter requires one Unicode character');
   const keyboard = new Keyboard(cdp, target, {deadline, platform});
+  keyboard.effect = effect;
   if (!KEYS.has(character)) {
     await keyboard.insertText(character);
     return;

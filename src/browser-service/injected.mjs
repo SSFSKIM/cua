@@ -17,7 +17,7 @@
 // the frame tree each time. Dropped: the readonly evaluate contexts (the spec drops the read-only membrane), MCP-app
 // documents (forDocument), cached CDP expressions and telemetry attributes.
 import {readFileSync} from 'node:fs';
-import {Deadline, LATE_ANSWER_MS} from './budgets.mjs';
+import {Deadline, LATE_ANSWER_MS, lateAnswersAllowed} from './budgets.mjs';
 import {BrowserServiceError} from './errors.mjs';
 
 export const WORLD_NAME = 'cua-browser-injected';
@@ -130,7 +130,7 @@ export class InjectedScripts {
   // A locator's CDP command (SelectorEngine.call): its budget running out keeps the tab's debugger (#168), and a command
   // already sent then is waited for the deadline's lateAnswerMs more (#623).
   call(target, method, params, options = {}) {
-    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? LATE_ANSWER_MS});
+    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? (lateAnswersAllowed() ? LATE_ANSWER_MS : 0)});
   }
 
   // --- evaluation --------------------------------------------------------------------------------------------------
@@ -166,7 +166,7 @@ export class InjectedScripts {
     for (let attempt = 1; ; attempt++) {
       let result;
       try {
-        await this.install(target, frame, options);
+        await this.install(target, frame, callOptions(options));
         delete evaluation.timeout;
         checkSelectorDeadline(options.deadline);
         if (options.deadline != null) evaluation.timeout = options.deadline.timeoutMs();
@@ -186,11 +186,13 @@ export class InjectedScripts {
     }
   }
 
-  // Runtime.evaluate of `params` in the frame's world, nothing installed (callRuntimeEvaluateInExecutionTarget).
+  // Runtime.evaluate of `params` in the frame's world, nothing installed (callRuntimeEvaluateInExecutionTarget). An
+  // `effect` in `options` (an evaluation that may change the page, errors.mjs sentOnce) rides on that evaluation alone.
   async evaluateInWorld(target, frameId, params, options = {}) {
-    const executionContextId = await this.world(target, frameId, options);
+    const executionContextId = await this.world(target, frameId, callOptions(options));
     checkSelectorDeadline(options.deadline);
-    return {...(await this.call(target, 'Runtime.evaluate', {...params, contextId: executionContextId}, callOptions(options))), executionContextId};
+    return {...(await this.call(target, 'Runtime.evaluate', {...params, contextId: executionContextId},
+      {...callOptions(options), ...(options.effect == null ? {} : {effect: options.effect})})), executionContextId};
   }
 
   // Installs the script in the frame's world unless it is there (ensurePlaywrightInjectedInTarget). A world found gone

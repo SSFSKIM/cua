@@ -16,7 +16,7 @@
 // credential observation gate, the security and preferences objects (no site policy, no Codex config), the orbit
 // session follow, site instructions and the AX tree.
 import {PageAssets} from './assets.mjs';
-import {Deadline, READY_MS} from './budgets.mjs';
+import {readyingDeadline} from './budgets.mjs';
 import {CdpController} from './cdp.mjs';
 import {Clipboard} from './clipboard.mjs';
 import {Cursor} from './cursor.mjs';
@@ -98,10 +98,11 @@ export class BrowserSession {
 
   // Readies Chrome for an action in tab `tabId` within READY_MS of its own, spent before the action's budget starts
   // (#623): the tab attached (the attach request, focus emulation, the attach handlers' setup) and, for a `locator`
-  // action, the locator engine in its top document. A slow Chrome fails the action here with its timeout; any other
+  // action, the locator engine in its top document. The readying budget is the action's one (budgets.mjs
+  // readyingDeadline), which goto's own probes share. A slow Chrome fails the action here with its timeout; any other
   // failure is left for the action to meet in its own words.
   async ready(tabId, {locator = false} = {}) {
-    const deadline = new Deadline(READY_MS, {lateAnswerMs: 0});
+    const deadline = readyingDeadline();
     try {
       await this.cdp.ensureAttachedTab(tabId, {deadline});
       if (!locator) return;

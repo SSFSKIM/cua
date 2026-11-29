@@ -18,7 +18,7 @@
 // Dropped from Pf: the synthetic document-scoped click (MCP-app documents), the in-app browser's input target tokens
 // and box-model frame geometry, telemetry and command timing, the bound selector, the download source policy check.
 import {DOWNLOAD_MS, Deadline, PRESS_SEQUENTIALLY_MS, actionDeadline, clamp} from './budgets.mjs';
-import {BrowserServiceError, isDeadlineError, sentOnce} from './errors.mjs';
+import {BrowserServiceError, isDeadlineError, sentOnce, sentOnceSentence} from './errors.mjs';
 import {checkSelectorDeadline} from './injected.mjs';
 import {pointThroughQuad} from './input.mjs';
 import {attemptBudget} from './selectors.mjs';
@@ -30,6 +30,7 @@ const CENTER = {block: 'center', inline: 'nearest'};                            
 const SCROLL_ALIGNMENTS = [CENTER, {block: 'end', inline: 'end'}, {block: 'start', inline: 'start'}];               // eZ
 const WAIT_FOR_STATES = new Set(['attached', 'detached', 'visible', 'hidden']);
 const SEQUENTIAL_KEY_GAP_MS = 50;                                                                                    // AJ
+const FILL_SENT = sentOnceSentence('The fill');
 const CLEANUP_MS = 500;
 
 const isNested = target => target.sessionId != null || target.targetId != null;                                     // dt
@@ -400,8 +401,11 @@ export const ACTION_HANDLERS = {
     const inputTargetToken = crypto.randomUUID();
     const prepare = async () => {
       if (!replace) return await focusLocator(session, params, {requireEditable: true, inputTargetToken});
+      // The fill's evaluation sets a date's, a colour's or a range's value in the page itself: an effect (#623).
+      const effect = {};
       const {result, target, executionContextId} = await session.selectors.evaluateOnSelector(params.selector, tabId, prepareFill,
-        {arg: {states: ['visible', 'enabled', 'editable'], value: params.value, inputTargetToken}, deadline: budgetOf(params)});
+        {arg: {states: ['visible', 'enabled', 'editable'], value: params.value, inputTargetToken}, deadline: budgetOf(params), effect})
+        .catch(error => { throw sentOnce(error, effect, FILL_SENT); });
       return {result, target, executionContextId, inputTargetToken};
     };
     await typeText(session, {includeRichText: false, replaceInputValue: replace, tab_id: params.tab_id, text: params.value}, 'playwright_locator_fill',
@@ -449,8 +453,9 @@ export const ACTION_HANDLERS = {
         const check = await session.selectors.evaluateOnSelector(params.selector, tabId, holdsSequentialFocus,
           {arg: {targetToken}, deadline: within(typing, params.timeout_ms), retry: false});
         if (!check.result || !sameTarget(prepared.target, check.target)) throw new Error('pressSequentially target changed or lost focus while typing');
-        await typeCharacter(session.cdp, prepared.target, character, {deadline: typing, platform: session.platform}).catch(error => {
-          throw sentOnce(error, `Character ${index + 1} of ${characters.length}`);
+        const effect = {};
+        await typeCharacter(session.cdp, prepared.target, character, {deadline: typing, platform: session.platform, effect}).catch(error => {
+          throw sentOnce(error, effect, sentOnceSentence(`Character ${index + 1} of ${characters.length}`));
         });
         if (index < characters.length - 1) await sleep(SEQUENTIAL_KEY_GAP_MS);
       }

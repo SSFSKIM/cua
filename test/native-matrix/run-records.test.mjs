@@ -265,9 +265,10 @@ test('the speed and finding rows carry the readings around their series, and the
 });
 
 test('each speed sample reads front and key at its own call\'s boundaries, sharing one only with the call next to it', async () => {
-  // Every front/key reading is a new one (its key numbered), so the rows show which reading each boundary used.
+  // Every front/key reading is a new one (its key numbered), so the rows show which reading each boundary used; a read of a
+  // scene's key window (the warm-up's confirmation of TextEdit's reopened document) is left as it reads.
   let n = 0;
-  const {result} = await runWith({env: HOSTED, plan: planOf('speed', {scene: 'textedit'}), ops: steer((a, answer) => (a[0] === 'read' && a.includes('--with') ? {...answer, frontKey: {front: TEXTEDIT, key: `reading-${++n}`}} : answer))});
+  const {result} = await runWith({env: HOSTED, plan: planOf('speed', {scene: 'textedit'}), ops: steer((a, answer) => (a[0] === 'read' && a.includes('--with') && !a.includes('--key-window') ? {...answer, frontKey: {front: TEXTEDIT, key: `reading-${++n}`}} : answer))});
   const series = op => result.rows.filter(r => r.section === 'speed' && r.id === `textedit/${op}`);
   const [ax, shot, apps] = ['getAXState', 'getScreenshot', 'listApps'].map(series);
   for (const list of [ax, shot, apps]) {

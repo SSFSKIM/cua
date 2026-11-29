@@ -186,7 +186,8 @@ pub struct Engine {
 /// key of `type_characters` (`engine/keyboard.rs`). What comes before is no input of the text: parsing, resolving the
 /// target, reading AT-SPI, the settle, the window's activation or its input session's synthetic focus, a focusing click
 /// and the caret's restore, the clipboard lock (cua's own selections, never CLIPBOARD or PRIMARY) and its snapshot (a
-/// read). Every other request is `Untracked`, so its failures never carry the record.
+/// read). The restore of a selection the click moved is `Begun` too, since the toolkit may take PRIMARY with it. Every
+/// other request is `Untracked`, so its failures never carry the record.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Posted {
     #[default]

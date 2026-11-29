@@ -90,6 +90,8 @@ fn paste_into(engine: &mut Engine, window: u32, value: &str) -> (Result<Value, S
 /// click being no input of the text; one from the take on carries none, CLIPBOARD having held the text.
 const BEFORE_THE_TAKE: bool = true;
 const FROM_THE_TAKE: bool = false;
+/// A selection restored after the click may have changed PRIMARY (fix wave 1): no record from that restore on.
+const FROM_THE_RESTORE: bool = false;
 
 /// The fixture's records with `key`.
 pub(super) fn records(fixture: &Fixture, key: &str) -> Vec<Value> {
@@ -227,36 +229,63 @@ fn a_clipboard_lock_held_after_the_click_says_the_click_reached_the_window() {
     // another engine's lock, taken once the field is focused and held until the request has ended
     let holder: Rc<RefCell<Option<RustConnection>>> = Rc::default();
     fault::arm(Faults::default());
-    fault::arm_identity(
-        Identity::Restore,
-        1,
-        kept(&holder, || {
-            let (conn, screen) = x11rb::connect(None).unwrap();
-            let lock = conn.generate_id().unwrap();
-            conn.create_window(
-                0,
-                lock,
-                conn.setup().roots[screen].root,
-                0,
-                0,
-                1,
-                1,
-                0,
-                WindowClass::INPUT_ONLY,
-                0,
-                &CreateWindowAux::new(),
-            )
-            .unwrap();
-            conn.set_selection_owner(lock, intern(&conn, "CUA_CLIPBOARD_LOCK"), x11rb::CURRENT_TIME)
-                .unwrap();
-            conn.sync().unwrap();
-            conn
-        }),
-    );
+    fault::arm_identity(Identity::Restore, 1, kept(&holder, held_lock));
     let answer = paste_into(&mut engine, window, "other-1");
     drop(holder);
+    // the click moved the caret, and its restore put back a caret: no selection changed, so the record stands
     refused_after_the_click(&fixture, answer, "clipboard busy", BEFORE_THE_TAKE);
     assert_eq!(clipboard_text(), "before");
+}
+
+/// #604 (fix wave 1): a field whose text was selected has its selection restored after the focusing click, and on X11
+/// a toolkit may take PRIMARY with a selection (GTK's entry does), which a middle-click paste could use: a refusal
+/// after that restore carries no record that nothing was posted.
+#[test]
+#[cfg_attr(
+    not(feature = "live"),
+    ignore = "needs an X display, AT-SPI and python3-gi with GTK 3 (--features live)"
+)]
+fn a_refusal_after_a_selection_was_restored_carries_no_record() {
+    let _serial = serial();
+    let Some((mut engine, fixture, window)) = single("busy-selection", &[]) else {
+        return;
+    };
+    let before = fixture.log.lock().unwrap().len();
+    (fixture.commands())("select other 1");
+    wait_for(&fixture.log, "the second entry's text selected", |l| {
+        l[before..].contains(&json!({"selected": "other", "window": 1}))
+    });
+    let holder: Rc<RefCell<Option<RustConnection>>> = Rc::default();
+    fault::arm(Faults::default());
+    fault::arm_identity(Identity::Restore, 1, kept(&holder, held_lock));
+    let answer = paste_into(&mut engine, window, "other-1");
+    drop(holder);
+    refused_after_the_click(&fixture, answer, "clipboard busy", FROM_THE_RESTORE);
+    assert_eq!(clipboard_text(), "before");
+}
+
+/// Another engine's clipboard lock, held while the connection is.
+fn held_lock() -> RustConnection {
+    let (conn, screen) = x11rb::connect(None).unwrap();
+    let lock = conn.generate_id().unwrap();
+    conn.create_window(
+        0,
+        lock,
+        conn.setup().roots[screen].root,
+        0,
+        0,
+        1,
+        1,
+        0,
+        WindowClass::INPUT_ONLY,
+        0,
+        &CreateWindowAux::new(),
+    )
+    .unwrap();
+    conn.set_selection_owner(lock, intern(&conn, "CUA_CLIPBOARD_LOCK"), x11rb::CURRENT_TIME)
+        .unwrap();
+    conn.sync().unwrap();
+    conn
 }
 
 #[test]

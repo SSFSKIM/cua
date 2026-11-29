@@ -66,10 +66,10 @@ createInterface({input: process.stdin}).on('line', async line => {
 });
 `;
 
-// -> {path, dir, shot, spawns(), requests(), behave(source), setVersion(line), installRecord()}. `version` is the line
+// -> {path, dir, shot, spawns(), requests(), behave(source), setVersion(line), sha256()}. `version` is the line
 // `--version` prints (setVersion changes it, as installing another engine would); `behaviour` the answer module's source
-// (see above); behave() replaces it for processes started afterwards. installRecord() writes an install record of the
-// file now at `path` (install.json, as `cua install` writes one: its SHA-256 the file's) beside it, and answers its path.
+// (see above); behave() replaces it for processes started afterwards. sha256() is the SHA-256 of the file now at `path`,
+// the digest a launch verified for an installed engine (CUA_ENGINE_SHA256).
 export function fakeLinuxEngine(t, {version = 'cua-engine 0.4.7 (fake0000)', behaviour = 'export function answer() {}'} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'cua-fake-linux-engine-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
@@ -82,10 +82,6 @@ export function fakeLinuxEngine(t, {version = 'cua-engine 0.4.7 (fake0000)', beh
   const behave = source => writeFileSync(join(dir, 'behaviour.mjs'), source);
   behave(behaviour);
   const lines = name => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : []);
-  const installRecord = () => {
-    const record = join(dir, 'install.json');
-    writeFileSync(record, JSON.stringify({schema: 1, build: 'local', version: '0.4.8', sha256: createHash('sha256').update(readFileSync(path)).digest('hex'), source: 'test', installedAt: '2026-11-28T00:00:00.000Z'}));
-    return record;
-  };
-  return {path, dir, shot: join(dir, 'shot.jpg'), spawns: () => lines('spawns.jsonl'), requests: () => lines('requests.jsonl'), behave, setVersion, installRecord};
+  const sha256 = () => createHash('sha256').update(readFileSync(path)).digest('hex');
+  return {path, dir, shot: join(dir, 'shot.jpg'), spawns: () => lines('spawns.jsonl'), requests: () => lines('requests.jsonl'), behave, setVersion, sha256};
 }

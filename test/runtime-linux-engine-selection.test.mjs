@@ -82,12 +82,15 @@ function recordedAt(dir, version, {recordOf, build = 'pinned'} = {}) {
 }
 const recordedIn = (home, version, options) => recordedAt(join(home, 'engine', 'linux'), version, options);
 
+// The SHA-256 of the file at `path`: the digest the open verified an installed engine by (#604).
+const digestOf = path => createHash('sha256').update(readFileSync(path)).digest('hex');
+
 const select = (home, env, options = {}) => nativeEngineFor({env, platform: 'linux', arch: 'x64', home, ...options});
 
 test('the default is cua\'s engine; CUA_NATIVE_ENGINE and engine.json select as on macOS; an unknown value is refused, naming cua alone', t => {
   const {home, user} = cuaHome(t);
   const path = recordedIn(home, MIN_ENGINE_VERSION);
-  const cua = reason => ({engine: 'cua', reason, status: 'pass', bin: {path, lookup: path, source: 'installed'}});
+  const cua = reason => ({engine: 'cua', reason, status: 'pass', bin: {path, lookup: path, source: 'installed', sha256: digestOf(path)}});
   assert.deepEqual(select(home, {HOME: user}), cua('default'));
   assert.deepEqual(select(home, {HOME: user, CUA_NATIVE_ENGINE: 'cua'}), cua('explicit'));
   assert.deepEqual(select(home, {HOME: user, CUA_NATIVE_ENGINE: ''}), cua('default'), 'empty reads as unset');
@@ -213,7 +216,7 @@ test('cua\'s engine needs one installed in the cua home: refused without it, und
       {code: 'engine_not_installed', message: `${source} selects cua's own engine, and none is installed in this cua home (${path}): ${RUN}`, hint: HINT}, source);
   }
   recordedIn(home, MIN_ENGINE_VERSION);
-  assert.deepEqual(select(home, {HOME: user, CUA_NATIVE_ENGINE: 'cua'}), {engine: 'cua', reason: 'explicit', status: 'pass', bin: {path, lookup: path, source: 'installed'}});
+  assert.deepEqual(select(home, {HOME: user, CUA_NATIVE_ENGINE: 'cua'}), {engine: 'cua', reason: 'explicit', status: 'pass', bin: {path, lookup: path, source: 'installed', sha256: digestOf(path)}});
   assert.deepEqual(select(home, {HOME: user}, {config: () => ({engine: 'cua'})}).reason, 'settings');
   chmodSync(path, 0o644);
   if (process.getuid?.() !== 0) assert.throws(() => select(home, {HOME: user, CUA_NATIVE_ENGINE: 'cua'}), {code: 'engine_not_installed'}, 'a file sessions could not run is no engine');
@@ -227,7 +230,7 @@ test('either selection takes an installed engine at or above MIN_ENGINE_VERSION 
   const settings = [['default', {}, () => ({})], ['explicit', {CUA_NATIVE_ENGINE: 'cua'}, () => ({})], ['settings', {}, () => ({engine: 'cua'})]];
   const each = check => { for (const [reason, env, config] of settings) check(reason, () => select(home, {HOME: user, ...env}, {config})); };
   const path = recordedIn(home, MIN_ENGINE_VERSION);
-  const cua = reason => ({engine: 'cua', reason, status: 'pass', bin: {path, lookup: path, source: 'installed'}});
+  const cua = reason => ({engine: 'cua', reason, status: 'pass', bin: {path, lookup: path, source: 'installed', sha256: digestOf(path)}});
   each((reason, run) => assert.deepEqual(run(), cua(reason), `${reason}, at MIN_ENGINE_VERSION`));
   recordedIn(home, '9.0.0');
   each((reason, run) => assert.deepEqual(run(), cua(reason), `${reason}, ahead`));
@@ -432,10 +435,10 @@ test('replHostFor carries a Linux computer session\'s engine, resolved before No
   assert.deepEqual(replHostFor({platform: 'linux', surfaces: ['browser'], ambient: {HOME: user, CUA_NATIVE_ENGINE: 'vendor'}, home, resolveOwnNode: node}), browser,
     'a browser-only session opens with the vendor selection, which it never resolves');
   const path = recordedIn(home, MIN_ENGINE_VERSION);
-  const engine = {engine: 'cua', reason: 'explicit', status: 'pass', bin: {path, lookup: path, source: 'installed'}};
+  const engine = {engine: 'cua', reason: 'explicit', status: 'pass', bin: {path, lookup: path, source: 'installed', sha256: digestOf(path)}};
   assert.deepEqual(replHostFor({platform: 'linux', surfaces: ['computer', 'browser'], ambient, home, resolveOwnNode: node}), {host: 'cua', reason: 'linux', node: NODE, engine});
   assert.deepEqual(replHostFor({platform: 'linux', surfaces: ['computer'], ambient: {...ambient, CUA_REPL_HOST: 'cua'}, home, resolveOwnNode: node}), {host: 'cua', reason: 'explicit', node: NODE, engine});
-  assert.deepEqual(replHostFor({platform: 'linux', surfaces: ['computer'], ambient: {HOME: user}, home, resolveOwnNode: node}).engine, {engine: 'cua', reason: 'default', status: 'pass', bin: {path, lookup: path, source: 'installed'}}, 'the default, by its file\'s version');
+  assert.deepEqual(replHostFor({platform: 'linux', surfaces: ['computer'], ambient: {HOME: user}, home, resolveOwnNode: node}).engine, {engine: 'cua', reason: 'default', status: 'pass', bin: {path, lookup: path, source: 'installed', sha256: digestOf(path)}}, 'the default, by its file\'s version');
   assert.throws(() => replHostFor({platform: 'linux', surfaces: ['computer'], ambient: {...ambient, CUA_REPL_HOST: 'vendor'}, home, resolveOwnNode: node}), {code: 'repl_host_refused'}, 'the vendor host stays refused first');
   // The engine inputs reach the selection, as doctor and the tests pass them.
   assert.equal(replHostFor({platform: 'linux', surfaces: ['computer'], ambient: {HOME: user}, home, resolveOwnNode: node, engine: {config: () => ({engine: 'cua'})}}).engine.reason, 'settings');
@@ -471,11 +474,14 @@ test('a Linux computer launch with cua\'s engine runs cua\'s own service (M3): C
   for (const name of ['CUA_NATIVE_ENGINE', 'CUA_LINUX_ENGINE_BIN']) assert.equal(name in cua.env, false, `${name} is the proxy's alone`);
   const built = engineAt(join(dir, 'checkout', 'cua-engine'));
   assert.equal(launch({CUA_NATIVE_ENGINE: 'cua', CUA_LINUX_ENGINE_BIN: built}).env.CUA_ENGINE_BIN, built);
-  // #604 fix waves 1 and 2: the worker is told the install record of the installed engine, which its service checks
-  // each start's bytes against; an override has none, and the caller's variable never reaches the worker
-  assert.equal(cua.env.CUA_ENGINE_RECORD, join(dirname(path), 'install.json'));
-  assert.equal('CUA_ENGINE_RECORD' in launch({CUA_NATIVE_ENGINE: 'cua', CUA_LINUX_ENGINE_BIN: built}).env, false, 'an override has no record');
-  assert.equal('CUA_ENGINE_RECORD' in launch({CUA_ENGINE_RECORD: join(dirname(path), 'install.json'), CUA_LINUX_ENGINE_BIN: built}).env, false, 'never the caller\'s word');
+  // #604 fix waves 1 to 3: the worker is told the digest the open verified for the installed engine, never a path to
+  // read: its service checks each start's bytes against it. An override has none, and the caller's variable never
+  // reaches the worker.
+  const verified = digestOf(path);
+  assert.equal(cua.env.CUA_ENGINE_SHA256, verified);
+  assert.equal('CUA_ENGINE_RECORD' in cua.env, false, 'no record path');
+  assert.equal('CUA_ENGINE_SHA256' in launch({CUA_NATIVE_ENGINE: 'cua', CUA_LINUX_ENGINE_BIN: built}).env, false, 'an override has no digest');
+  assert.equal('CUA_ENGINE_SHA256' in launch({CUA_ENGINE_SHA256: verified, CUA_LINUX_ENGINE_BIN: built}).env, false, 'never the caller\'s word');
   // The device mode: the caller's CUA_DESKTOP_MODE, else engine.json's desktop; anything else is refused before launch.
   assert.equal(launch({CUA_NATIVE_ENGINE: 'cua', CUA_DESKTOP_MODE: 'dedicated'}).env.CUA_DESKTOP_MODE, 'dedicated');
   mkdirSync(join(user, '.config', 'cua'), {recursive: true});

@@ -406,13 +406,14 @@ test('P2-4: the record is read only from cua\'s engine as the selected backend, 
   assert.equal(isCuaEngineService(engine), true);
   assert.equal(isCuaEngineService(join(dir, 'service.mjs')), true, 'a link to it');
   // #604: cua's Linux service is cua's engine as the selected backend too, and its record is trusted only from the
-  // engine the launch verified, whose install record it names (fix waves 1 and 2; the real service, an override and a
+  // engine the launch verified, whose digest it passes (fix waves 1 to 3; the real service, an override and a
   // replacement between starts: services-sky-linux-record.test.mjs)
   const linux = fileURLToPath(new URL('../src/services/engine/linux/service.mjs', import.meta.url));
   assert.equal(isCuaEngineService(linux), true, 'the Linux service');
   assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: engine}), true, 'macOS: the approved bundle');
-  assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: linux, CUA_ENGINE_RECORD: '/h/engine/linux/install.json'}), true, 'Linux: the installed engine');
-  for (const env of [{CUA_SKY_SERVICE: linux, CUA_ENGINE_RECORD: ''}, {CUA_SKY_SERVICE: linux}, {CUA_SKY_SERVICE: join(dir, 'vendor.mjs'), CUA_ENGINE_RECORD: '/h/engine/linux/install.json'}, {}]) {
+  assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: linux, CUA_ENGINE_SHA256: 'a'.repeat(64)}), true, 'Linux: the installed engine');
+  for (const env of [{CUA_SKY_SERVICE: linux, CUA_ENGINE_SHA256: ''}, {CUA_SKY_SERVICE: linux, CUA_ENGINE_SHA256: '/h/engine/linux/install.json'}, {CUA_SKY_SERVICE: linux},
+    {CUA_SKY_SERVICE: join(dir, 'vendor.mjs'), CUA_ENGINE_SHA256: 'a'.repeat(64)}, {}]) {
     assert.equal(engineRecordTrusted(env), false, JSON.stringify(env));
   }
   for (const other of [join(dir, 'vendor.mjs'), join(dir, 'missing.mjs'), 'src/services/engine/service.mjs', undefined, '']) {

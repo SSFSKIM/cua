@@ -28,9 +28,9 @@
 //
 // Configuration, from the trusted worker's environment, which the launch sets: CUA_ENGINE_BIN, the engine (the
 // selection's canonical path), CUA_DESKTOP_MODE, the device mode it is started in (`shared`, the default, or
-// `dedicated`), and CUA_ENGINE_RECORD, the installed engine's install record, which each start's bytes are checked
-// against before a failure's input record is carried (./client.mjs; none for an override, #604). One service, one engine
-// and one element numbering per trusted worker, which is the connection's.
+// `dedicated`), and CUA_ENGINE_SHA256, the digest the launch verified the installed engine by, which each start's bytes
+// are checked against before a failure's input record is carried (./client.mjs; none for an override, #604). One
+// service, one engine and one element numbering per trusted worker, which is the connection's.
 import {createEngineClient} from './client.mjs';
 import {ElementIds} from './ids.mjs';
 import {ABANDONED, createLinuxMethods} from './methods.mjs';
@@ -85,7 +85,7 @@ export function createService({env = process.env, settler = new ActionSettler()}
     if (!path) throw new Error('cua: cua-engine is not configured for this runtime (CUA_ENGINE_BIN) [engine_not_configured]');
     const desktop = env.CUA_DESKTOP_MODE || 'shared';
     if (!DESKTOP_MODES.includes(desktop)) throw new Error(`CUA_DESKTOP_MODE must be ${DESKTOP_MODES.join(' or ')}`);
-    engine = createEngineClient({path, desktop, record: env.CUA_ENGINE_RECORD || undefined});
+    engine = createEngineClient({path, desktop, sha256: env.CUA_ENGINE_SHA256 || undefined});
     methods = Object.assign(Object.create(null), createLinuxMethods({engine, settler, ids: new ElementIds()}));
     return methods;
   }

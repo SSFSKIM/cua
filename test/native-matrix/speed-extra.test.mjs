@@ -318,7 +318,9 @@ test('ruling 1308: a missing or malformed record or history, or a bound, is bloc
   const [run, other] = RECORD.runs, item = HISTORY[0], noRecord = {...ACCEPTED}, noHistory = {...ACCEPTED};
   delete noRecord.record;
   delete noHistory.history;
-  const RECORD_WHY = /'s record names no ruling, run, evidence, at least 2 runs with distinct run numbers, or each run's n and its cua and vendor median and p95 above 0$/;
+  const RECORD_WHY = /'s record names no ruling, run, evidence, at least 3 runs with distinct run numbers, or each run's n of at least 10 and its cua and vendor median and p95 above 0 with finite ratios \(ruling 1308\)$/;
+  // Overflow: finite medians whose ratio is not (1e308 / 1e-308).
+  const huge = {...other, cua: {median: 1e308, p95: 100}, vendor: {median: 1e-308, p95: 100}};
   for (const [entry, why] of [
     [noRecord, /names no record \(ruling 1308\)$/],
     [{...noRecord, held: HELD}, /names no record \(ruling 1308\)$/],
@@ -328,6 +330,9 @@ test('ruling 1308: a missing or malformed record or history, or a bound, is bloc
     [{...ACCEPTED, record: {...RECORD, run: 46290854952}}, RECORD_WHY],
     [{...ACCEPTED, record: {...RECORD, evidence: ''}}, RECORD_WHY],
     [{...ACCEPTED, record: {...RECORD, runs: [run]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, other]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, other, {...RECORD.runs[2], n: 9}]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, huge, RECORD.runs[2]]}}, RECORD_WHY],
     [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, run: 1}]}}, RECORD_WHY],
     [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, run: 'two'}]}}, RECORD_WHY],
     [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, n: 0}]}}, RECORD_WHY],
@@ -385,6 +390,21 @@ test('ruling 1309: a malformed hold is blocking', () => {
 
 // Review of ruling 1308: a ratio exactly at the margin is within it, whatever the floating point of the spread: per-run
 // ratios 1.10, 1.20 and 1.15 (spread 0.1), then a re-measurement at 1.10.
+// Re-review of ruling 1308: a record is 1308's three runs of ten samples a lane, its ratios finite. Two runs of one
+// sample each spread wide enough to accept anything: they are no record.
+test('ruling 1308: a record short of three runs of ten blocks and accepts not even a 9x miss; a ratio that is not finite reads unread', async () => {
+  const {acceptanceReasked, RECORD_RUNS, RECORD_SAMPLES} = await import('../../scripts/native-matrix/departures.mjs');
+  assert.deepEqual([RECORD_RUNS, RECORD_SAMPLES], [3, 10]);
+  const thin = {...ACCEPTED, record: {...RECORD, runs: [
+    {run: 1, n: 1, cua: {median: 10, p95: 10}, vendor: {median: 100, p95: 100}}, {run: 2, n: 1, cua: {median: 1000, p95: 1000}, vendor: {median: 100, p95: 100}}]}};
+  const nine = judgedWith(everyRun(100, id => (id === ACCEPTED.id ? 900 : 40)), full, {acceptedMisses: [thin]});
+  assert.ok(nine.blocking.some(b => /^accepted misses: .*'s record names no ruling/.test(b)), nine.blocking.join('\n'));
+  assert.deepEqual([nine.speed.find(x => x.id === ACCEPTED.id).accepted, nine.acceptedMisses], [undefined, []]);
+  // A current ratio that overflows is unread: the acceptance withheld.
+  const at = {remeasured: {runs: [1, 2, 3]}, vendor: {median: 1e-308, p95: 100}, cua: {median: 1e308, p95: 100}};
+  assert.deepEqual(acceptanceReasked(ACCEPTED, at), {worse: [], unread: ['median'], ratios: {median: null, p95: 1}, margins: {median: 1.5, p95: 1.5}, evidence: RECORD.evidence, ruling: '1308'});
+});
+
 test('ruling 1308: a ratio exactly at its margin does not re-ask; beyond it, it does', async () => {
   const {acceptanceReasked} = await import('../../scripts/native-matrix/departures.mjs');
   const runs = [110, 120, 115].map((cua, i) => ({run: i + 1, n: 10, cua: {median: cua, p95: cua}, vendor: {median: 100, p95: 100}}));

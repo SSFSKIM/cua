@@ -121,7 +121,7 @@ function acceptedMissOwn(entry, judged) {
   if (typeof entry?.ruling !== 'string' || !/^\d+$/.test(entry.ruling)) out.push(`${name} cites no ruling`);
   if (entry?.bound !== undefined) out.push(`${name} carries a bound, which ruling 1308 replaced with its record: state the record instead`);
   if (entry?.record === undefined) out.push(`${name} names no record (ruling 1308)`);
-  else if (!recordWellFormed(entry.record)) out.push(`${name}'s record names no ruling, run, evidence, at least 2 runs with distinct run numbers, or each run's n and its cua and vendor median and p95 above 0`);
+  else if (!recordWellFormed(entry.record)) out.push(`${name}'s record names no ruling, run, evidence, at least ${RECORD_RUNS} runs with distinct run numbers, or each run's n of at least ${RECORD_SAMPLES} and its cua and vendor median and p95 above 0 with finite ratios (ruling 1308)`);
   if (entry?.held !== undefined && !(digits(entry.held?.ruling) && nonEmpty(entry.held?.why))) out.push(`${name}'s held names no ruling or why`);
   if (entry?.history === undefined) out.push(`${name} names no history (ruling 1308)`);
   else {
@@ -138,9 +138,12 @@ const count = v => Number.isSafeInteger(v) && v > 0;
 // Ruling 1308: an entry's `record`, the re-measurement its acceptance is held to: {ruling, run: the GitHub run id,
 // evidence, runs: [{run, n: the samples a side, cua: {median, p95}, vendor: {median, p95}}]}, each run that run's
 // speed-extra samples a lane (./acceptance-record.mjs builds it from the evidence, and a test holds each committed record
-// to what it computes, n included).
-const recordWellFormed = r => Boolean(r) && digits(r.ruling) && digits(r.run) && nonEmpty(r.evidence) && Array.isArray(r.runs) && r.runs.length >= 2
-  && r.runs.every(x => count(x?.run) && count(x?.n) && measured(x)) && new Set(r.runs.map(x => x.run)).size === r.runs.length;
+// to what it computes, n included). Ruling 1308 defines it as at least RECORD_RUNS runs of at least RECORD_SAMPLES
+// samples a lane, and its per-run ratios and spread must be finite numbers.
+export const RECORD_RUNS = 3, RECORD_SAMPLES = 10;
+const recordWellFormed = r => Boolean(r) && digits(r.ruling) && digits(r.run) && nonEmpty(r.evidence) && Array.isArray(r.runs) && r.runs.length >= RECORD_RUNS
+  && r.runs.every(x => count(x?.run) && count(x?.n) && x.n >= RECORD_SAMPLES && measured(x) && MEASURES.every(k => Number.isFinite(x.cua[k] / x.vendor[k])))
+  && new Set(r.runs.map(x => x.run)).size === r.runs.length && Object.values(recordSpread(r)).every(Number.isFinite);
 // Ruling 1308: an entry's `history`, every sitting that measured the row: {run: the GitHub run id, evidence, n a side,
 // form: 'full' (the full runs') | 're-measure' (the speed-extra n = 30), cua and vendor {median, p95}, verdict: as
 // the judge printed it then, precision?: 'exact' | 'as printed'}. Shown and validated, never judged.
@@ -161,14 +164,14 @@ export function recordSpread(record) {
 // the margin is within it, whatever the floating point of the spread). The ratio, not cua's own milliseconds, since a
 // sitting's vendor is slower or faster with its runner. Worse on either, the acceptance is re-asked: the miss is the
 // owner's again, with why. A miss not re-measured is not held to the record (its n = 3 says nothing against an n = 30).
-// A ratio that cannot be formed (a median or p95 of 0) is no evidence of worse: that measure is `unread`, and the
-// acceptance still withheld. -> null when the acceptance holds, else {worse, unread,
-// ratios: {median, p95}, margins: {median, p95} (1 + spread), evidence, ruling}: `worse` the measures past their margin,
-// `unread` those it could not be evaluated on.
+// A ratio that cannot be formed (a median or p95 of 0, or a ratio that is not finite) is no evidence of worse: that
+// measure is `unread`, and the acceptance still withheld. -> null when the acceptance holds, else {worse, unread, ratios:
+// {median, p95}, margins: {median, p95} (1 + spread), evidence, ruling}: `worse` the measures past their margin, `unread`
+// those it could not be evaluated on.
 export function acceptanceReasked(entry, s) {
   const record = entry?.record;
   if (!record || !s?.remeasured || !s.cua || !s.vendor) return null;
-  const ratio = k => (positive(s.cua[k]) && positive(s.vendor[k]) ? s.cua[k] / s.vendor[k] : null);
+  const ratio = k => (positive(s.cua[k]) && positive(s.vendor[k]) && Number.isFinite(s.cua[k] / s.vendor[k]) ? s.cua[k] / s.vendor[k] : null);
   const ratios = Object.fromEntries(MEASURES.map(k => [k, ratio(k)])), spread = recordSpread(record);
   const worse = MEASURES.filter(k => ratios[k] !== null && ratios[k] - 1 > spread[k] + MARGIN_TOLERANCE), unread = MEASURES.filter(k => ratios[k] === null);
   const margins = Object.fromEntries(MEASURES.map(k => [k, 1 + spread[k]]));

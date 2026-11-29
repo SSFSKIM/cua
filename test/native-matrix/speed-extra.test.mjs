@@ -180,8 +180,24 @@ test('without extra samples the speed verdict and the report are as they were', 
 // Ruling 1240: the owner accepted textedit/method.typeText.replace's miss, #593. A declaration (departures.json's
 // acceptedMisses: section speed, the id, its ticket and its ruling) keeps the op judged and shown with its numbers, reads
 // "accepted miss", blocks nothing and leaves the owner's list; an entry that names no speed row or cites no ticket or
-// ruling applies to nothing and is itself blocking.
-const ACCEPTED = {section: 'speed', id: 'textedit/method.typeText.replace', ticket: '#593', ruling: '1240'};
+// ruling applies to nothing and is itself blocking. Ruling 1308: every entry states what the owner accepted with the
+// numbers of each sitting that measured the row (`history`, shown and validated, never judged) and the re-measurement
+// that is its record (`record`, per run). A later re-measurement keeps the acceptance while cua is worse than the vendor
+// by no more than the record's own run-to-run spread on both median and p95: cua_k/vendor_k - 1 <= max_r - min_r of the
+// record's per-run ratios. A full run's n = 3 miss is not held to it. This record's runs: median ratios 0.75, 1.25, 1
+// and p95 ratios 1, 1.5, 1, so each spread is 0.5 and each margin 1.5.
+const RECORD = {ruling: '1308', run: '46290854952', evidence: 'docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303', runs: [
+  {run: 1, n: 10, cua: {median: 75, p95: 100}, vendor: {median: 100, p95: 100}},
+  {run: 2, n: 10, cua: {median: 125, p95: 150}, vendor: {median: 100, p95: 100}},
+  {run: 3, n: 10, cua: {median: 100, p95: 100}, vendor: {median: 100, p95: 100}}]};
+const HISTORY = [
+  {run: '46165236186', evidence: 'docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3', n: 3, form: 'full', cua: {median: 187.5, p95: 376.8}, vendor: {median: 328.2, p95: 335.6}, verdict: 'accepted miss (#593, ruling 1240)', precision: 'as printed'},
+  {run: '46183449035', evidence: 'docs/evidence/2026-11-28-m5-sitting-c-1278d', n: 30, form: 're-measure', cua: {median: 235.187, p95: 300.355}, vendor: {median: 275.644, p95: 321.18}, verdict: 'passes on re-measurement', precision: 'exact'}];
+const ACCEPTED = {section: 'speed', id: 'textedit/method.typeText.replace', ticket: '#593', ruling: '1240', record: RECORD, history: HISTORY};
+// Ruling 1309's hold (an entry kept, validated and applied to nothing).
+const HELD = {ruling: '1309', why: 'held until the owner answers ruling 1308\'s question on the five near-parity rows'};
+// The history as the report shows it, under an accepted miss or a held row's owner line.
+const HISTORY_SHOWN = /\n {2}- history \(ruling 1308; shown, never judged\), median\/p95 ms:\n {4}- 46165236186, full, n = 3: cua 187\.5\/376\.8, vendor 328\.2\/335\.6: accepted miss \(#593, ruling 1240\)\n {4}- 46183449035, re-measure, n = 30: cua 235\.2\/300\.4, vendor 275\.6\/321\.2: passes on re-measurement\n/;
 test('ruling 1240: an accepted miss is judged and shown with its numbers, read as accepted, off the owner\'s list and not blocking', () => {
   // On re-measurement: the other two pass, typeText.replace misses.
   const ms = id => (id === ACCEPTED.id ? 40 : 100);
@@ -194,12 +210,13 @@ test('ruling 1240: an accepted miss is judged and shown with its numbers, read a
   assert.ok(plain.owner.some(o => o.startsWith(`speed: ${ACCEPTED.id} missed the 10% beat on re-measurement (`)), plain.owner.join('\n'));
   assert.deepEqual(j.owner.filter(o => o.includes(ACCEPTED.id)), []);
   assert.deepEqual(j.blocking, plain.blocking);
-  assert.deepEqual(j.acceptedMisses, [{section: 'speed', id: ACCEPTED.id, ticket: '#593', ruling: '1240', vendor: s.vendor, cua: s.cua, deltaPct: s.deltaPct, remeasured: s.remeasured}]);
+  assert.deepEqual(j.acceptedMisses, [{section: 'speed', id: ACCEPTED.id, ticket: '#593', ruling: '1240', vendor: s.vendor, cua: s.cua, deltaPct: s.deltaPct, history: HISTORY, remeasured: s.remeasured}]);
   const text = renderSummary(j);
   assert.match(text, /^\| method\.typeText\.replace \| 40\.0 \| 40\.0 \| 40\.0 \| 40\.0 \| 0% \| accepted miss \(#593, ruling 1240\) \|$/m);
   assert.match(text, /^- \*\*Speed\*\*: \d+ of \d+ measured ops beat the vendor by at least 10% with p95 not worse, 7 of them on re-measurement \(ruling 1240\); 1 accepted miss \(not blocking\); \d+ missed \(the owner's fork\), /m);
   assert.match(text, /^## Accepted misses \(not blocking\)$/m);
   assert.match(text, /^- speed: textedit\/method\.typeText\.replace: accepted miss \(#593, ruling 1240\): cua 40 ms against 40 ms median, p95 40 against 40, n = 30 a side on re-measurement$/m);
+  assert.match(text, new RegExp(`n = 30 a side on re-measurement${HISTORY_SHOWN.source}`));
   // Not re-measured: the plain miss accepted the same way.
   const base = judgedWith([], full, {acceptedMisses: [ACCEPTED]});
   assert.equal(base.cells.find(c => c.section === 'speed' && c.id === ACCEPTED.id).verdict, 'accepted-miss');
@@ -219,18 +236,6 @@ test('ruling 1240: an accepted-miss entry that names no speed row, or cites no t
   }
 });
 
-// Ruling 1308: an accepted miss states what the owner accepted with the numbers of each run that measured the row
-// (`history`, shown and validated, never judged) and the re-measurement that is its record (`record`: the record's runs,
-// each its 10 speed-extra samples a lane). A later re-measurement keeps the acceptance while cua is worse than the vendor
-// by no more than the record's own run-to-run spread on both median and p95: cua_k/vendor_k - 1 <= max_r - min_r of the
-// record's per-run ratios. A full run's n = 3 miss is not held to it. This record's runs: median ratios 0.75, 1.25, 1
-// and p95 ratios 1, 1.5, 1, so each spread is 0.5 and each margin 1.5.
-const RECORD = {ruling: '1308', run: '46290854952', evidence: 'docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303', runs: [
-  {run: 1, n: 10, cua: {median: 75, p95: 100}, vendor: {median: 100, p95: 100}},
-  {run: 2, n: 10, cua: {median: 125, p95: 150}, vendor: {median: 100, p95: 100}},
-  {run: 3, n: 10, cua: {median: 100, p95: 100}, vendor: {median: 100, p95: 100}}]};
-const HISTORY = [{run: '46183449035', evidence: 'docs/evidence/2026-11-28-m5-sitting-c-1278d', n: 30, form: 're-measure', cua: {median: 29.836, p95: 76.795}, vendor: {median: 30.576, p95: 129.691}, verdict: 'no on re-measurement', precision: 'exact'}];
-const RECORDED = {...ACCEPTED, record: RECORD, history: HISTORY};
 const PASTE = ['electron/method.paste.replace', 'textedit/method.paste.replace'];
 // Ruling 1285: #593 is closed, resolved by measurement (46183449035: textedit typeText.replace at n = 30, cua 235.2/300.4
 // against the vendor's 275.6/321.2), its acceptance withdrawn. Ruling 1287: the owner accepts electron's and textedit's
@@ -243,10 +248,11 @@ test('the committed declarations: paste.replace accepted under #614 and ruling 1
   for (const e of entries) {
     assert.equal('bound' in e, false, `${e.id} carries no bound (ruling 1308)`);
     assert.deepEqual(e.held, {ruling: '1309', why: 'held until the owner answers ruling 1308\'s question on the five near-parity rows'}, e.id);
-    assert.deepEqual(e.history.map(h => [h.run, h.form, h.n]), [['46165236186', 'full', 3], ['46183449035', 're-measure', 30], ['46204340204', 'full', 3], ['46290854952', 're-measure', 30]], e.id);
+    assert.deepEqual(e.history.map(h => [h.run, h.form, h.n]), [['45468052791', 'full', 3], ['46052931439', 're-measure', 30], ['46165236186', 'full', 3],
+      ['46183449035', 're-measure', 30], ['46204340204', 'full', 3], ['46290854952', 're-measure', 30]], e.id);
   }
   // 1278 (d)'s re-measure, the acceptance's own numbers, kept exactly as the bound held them.
-  assert.deepEqual(entries.map(e => [e.history[1].cua, e.history[1].vendor]), [
+  assert.deepEqual(entries.map(e => [e.history[3].cua, e.history[3].vendor]), [
     [{median: 58.006, p95: 111.465}, {median: 59.743, p95: 176.349}], [{median: 29.836, p95: 76.795}, {median: 30.576, p95: 129.691}]]);
   assert.deepEqual(acceptedMissProblems(entries), []);
   assert.deepEqual(readWithdrawnAcceptances().map(w => [w.id, w.ticket, w.accepted, w.ruling]), [['textedit/method.typeText.replace', '#593', '1240', '1285']]);
@@ -266,25 +272,23 @@ test('ruling 1308: the spread is derived from the record\'s runs, max - min of t
 
 test('ruling 1308: an acceptance holds while cua/vendor - 1 is within the record\'s spread on median and p95', () => {
   // The vendor 300 throughout, cua 420: a miss (ratio 1.4) within the margin 1.5 on both measures.
-  const within = judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 420 : 100)), full, {acceptedMisses: [RECORDED]});
+  const within = judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 420 : 100)), full, {acceptedMisses: [ACCEPTED]});
   const w = within.speed.find(x => x.id === ACCEPTED.id);
   assert.deepEqual([w.beat, w.accepted, w.acceptanceReasked], [false, {ticket: '#593', ruling: '1240'}, undefined]);
   assert.equal(within.cells.find(c => c.section === 'speed' && c.id === ACCEPTED.id).verdict, 'accepted-miss');
   assert.ok(!within.owner.some(o => o.includes(ACCEPTED.id)), within.owner.join('\n'));
   // At the margin exactly (1.5): still within.
-  assert.ok(judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 450 : 100)), full, {acceptedMisses: [RECORDED]}).speed.find(x => x.id === ACCEPTED.id).accepted);
-  // An entry with no record is accepted unchecked, as before 1278.
-  assert.ok(judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 900 : 100)), full, {acceptedMisses: [ACCEPTED]}).speed.find(x => x.id === ACCEPTED.id).accepted);
+  assert.ok(judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 450 : 100)), full, {acceptedMisses: [ACCEPTED]}).speed.find(x => x.id === ACCEPTED.id).accepted);
 });
 
 test('ruling 1308: re-asked when the median, or the p95, is worse than the vendor by more than the record\'s spread: the owner\'s again, with why', async () => {
   const {acceptanceReasked} = await import('../../scripts/native-matrix/departures.mjs');
   const at = (vendor, cua) => ({remeasured: {runs: [1, 2, 3]}, vendor: {median: vendor[0], p95: vendor[1]}, cua: {median: cua[0], p95: cua[1]}});
-  assert.equal(acceptanceReasked(RECORDED, at([100, 100], [150, 150])), null);
-  assert.deepEqual(acceptanceReasked(RECORDED, at([100, 100], [160, 140])), {worse: ['median'], unread: [], ratios: {median: 1.6, p95: 1.4}, margins: {median: 1.5, p95: 1.5}, evidence: RECORD.evidence, ruling: '1308'});
-  assert.deepEqual(acceptanceReasked(RECORDED, at([100, 100], [140, 160])).worse, ['p95']);
+  assert.equal(acceptanceReasked(ACCEPTED, at([100, 100], [150, 150])), null);
+  assert.deepEqual(acceptanceReasked(ACCEPTED, at([100, 100], [160, 140])), {worse: ['median'], unread: [], ratios: {median: 1.6, p95: 1.4}, margins: {median: 1.5, p95: 1.5}, evidence: RECORD.evidence, ruling: '1308'});
+  assert.deepEqual(acceptanceReasked(ACCEPTED, at([100, 100], [140, 160])).worse, ['p95']);
   // Both measures worse, through the judge: cua 480 against the vendor's 300 (1.6 on each).
-  const worse = judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 480 : 100)), full, {acceptedMisses: [RECORDED]});
+  const worse = judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 480 : 100)), full, {acceptedMisses: [ACCEPTED]});
   const x = worse.speed.find(s => s.id === ACCEPTED.id);
   assert.equal(x.accepted, undefined);
   assert.deepEqual(x.acceptanceReasked.worse, ['median', 'p95']);
@@ -294,7 +298,7 @@ test('ruling 1308: re-asked when the median, or the p95, is worse than the vendo
   assert.match(line ?? '', /; worse than the vendor by more than #593's record's run-to-run spread \(ruling 1308, docs\/evidence\/2026-11-29-m5-sitting-c-remeasure-1303\) on median and p95: cua\/vendor median 1\.600 against at most 1\.500, p95 1\.600 against at most 1\.500, so the acceptance is re-asked$/, worse.owner.join('\n'));
   // The median alone, through the judge: the vendor's samples 100 but for one in ten at 400 (median 100, p95 400), cua's
   // 160 throughout: median 1.6 against 1.5, p95 0.4.
-  const tail = judgedWith(everyRun((id, sample) => (id === ACCEPTED.id && sample === 10 ? 400 : id === ACCEPTED.id ? 100 : 300), id => (id === ACCEPTED.id ? 160 : 100)), full, {acceptedMisses: [RECORDED]});
+  const tail = judgedWith(everyRun((id, sample) => (id === ACCEPTED.id && sample === 10 ? 400 : id === ACCEPTED.id ? 100 : 300), id => (id === ACCEPTED.id ? 160 : 100)), full, {acceptedMisses: [ACCEPTED]});
   const medianLine = tail.owner.find(o => o.startsWith(`speed: ${ACCEPTED.id} missed the 10% beat on re-measurement (`)) ?? '';
   assert.match(medianLine, /; worse than the vendor by more than #593's record's run-to-run spread \(ruling 1308, docs\/evidence\/2026-11-29-m5-sitting-c-remeasure-1303\) on median: cua\/vendor median 1\.600 against at most 1\.500, p95 0\.400 against at most 1\.500, so the acceptance is re-asked$/, tail.owner.join('\n'));
 });
@@ -304,37 +308,52 @@ test('ruling 1308: a full run\'s miss is accepted unchecked: its n = 3 is not he
     const r = full(engine, run, ms);
     return {...r, rows: r.rows.map(row => (row.id === ACCEPTED.id && engine === 'cua' ? {...row, inCellMs: 400} : row))};
   };
-  const base = judgedWith([], slow, {acceptedMisses: [RECORDED]});
+  const base = judgedWith([], slow, {acceptedMisses: [ACCEPTED]});
   const s = base.speed.find(x => x.id === ACCEPTED.id);
   assert.deepEqual([s.beat, s.accepted, s.acceptanceReasked], [false, {ticket: '#593', ruling: '1240'}, undefined]);
   assert.equal(base.cells.find(c => c.section === 'speed' && c.id === ACCEPTED.id).verdict, 'accepted-miss');
 });
 
-test('ruling 1308: a malformed record or history, or a bound, applies to nothing and is blocking', () => {
-  const run = RECORD.runs[0], item = HISTORY[0];
+test('ruling 1308: a missing or malformed record or history, or a bound, is blocking, held or not, and accepts nothing', () => {
+  const [run, other] = RECORD.runs, item = HISTORY[0], noRecord = {...ACCEPTED}, noHistory = {...ACCEPTED};
+  delete noRecord.record;
+  delete noHistory.history;
+  const RECORD_WHY = /'s record names no ruling, run, evidence, at least 2 runs with distinct run numbers, or each run's n and its cua and vendor median and p95 above 0$/;
   for (const [entry, why] of [
-    [{...RECORDED, record: {...RECORD, ruling: 'soon'}}, /'s record names no ruling, evidence, at least 2 runs, or each run's cua and vendor median and p95 above 0$/],
-    [{...RECORDED, record: {...RECORD, evidence: ''}}, /'s record names no ruling/],
-    [{...RECORDED, record: {...RECORD, runs: [run]}}, /'s record names no ruling/],
-    [{...RECORDED, record: {...RECORD, runs: [run, {...run, vendor: {median: 0, p95: 100}}]}}, /'s record names no ruling/],
-    [{...RECORDED, history: []}, /'s history is not a list of sittings/],
-    [{...RECORDED, history: [{...item, verdict: ''}]}, /'s history item 1 names no run, evidence, n, form \(full or re-measure\), cua and vendor median and p95 above 0, or verdict$/],
-    [{...RECORDED, history: [item, {...item, form: 'extra'}]}, /'s history item 2 names no run/],
-    [{...RECORDED, history: [{...item, run: 46183449035}]}, /'s history item 1 names no run/],
-    [{...RECORDED, history: [{...item, precision: 'rough'}]}, /'s history item 1 names no run/],
-    [{...RECORDED, bound: {ruling: '1287'}}, /carries a bound, which ruling 1308 replaced with its record: state the record instead$/]]) {
+    [noRecord, /names no record \(ruling 1308\)$/],
+    [{...noRecord, held: HELD}, /names no record \(ruling 1308\)$/],
+    [noHistory, /names no history \(ruling 1308\)$/],
+    [{...ACCEPTED, record: {...RECORD, ruling: 'soon'}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, run: undefined}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, run: 46290854952}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, evidence: ''}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, run: 1}]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, run: 'two'}]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, n: 0}]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, n: 9.5}]}}, RECORD_WHY],
+    [{...ACCEPTED, record: {...RECORD, runs: [run, {...other, vendor: {median: 0, p95: 100}}]}}, RECORD_WHY],
+    [{...ACCEPTED, held: HELD, record: {...RECORD, runs: [run]}}, RECORD_WHY],
+    [{...ACCEPTED, history: []}, /'s history is not a list of sittings/],
+    [{...ACCEPTED, history: [{...item, verdict: ''}]}, /'s history item 1 names no run, evidence, n, form \(full or re-measure\), cua and vendor median and p95 above 0, or verdict$/],
+    [{...ACCEPTED, history: [item, {...item, form: 'extra'}]}, /'s history item 2 names no run/],
+    [{...ACCEPTED, history: [{...item, run: 46183449035}]}, /'s history item 1 names no run/],
+    [{...ACCEPTED, history: [{...item, precision: 'rough'}]}, /'s history item 1 names no run/],
+    [{...ACCEPTED, bound: {ruling: '1287'}}, /carries a bound, which ruling 1308 replaced with its record: state the record instead$/]]) {
     const j = judgedWith([], full, {acceptedMisses: [entry]});
     assert.ok(j.blocking.some(b => /^accepted misses: /.test(b) && why.test(b)), `${JSON.stringify(entry)}\n${j.blocking.join('\n')}`);
     assert.equal(j.cells.find(c => c.section === 'speed' && c.id === ACCEPTED.id).verdict, 'missed');
+    // Re-measured within the margin, it is still not accepted.
+    const within = judgedWith(everyRun(300, id => (id === ACCEPTED.id ? 420 : 100)), full, {acceptedMisses: [entry]});
+    assert.deepEqual([within.speed.find(x => x.id === ACCEPTED.id).accepted, within.acceptedMisses], [undefined, []], JSON.stringify(entry));
   }
 });
 
 // Ruling 1309: an entry may be held ({ruling, why}): kept and validated, applied to nothing. Its row is judged as if no
 // entry named it, the hold named on its owner line; without `held` the same row reads by 1308's rule.
-const HELD = {ruling: '1309', why: 'held until the owner answers ruling 1308\'s question on the five near-parity rows'};
 test('ruling 1309: a held acceptance applies to nothing: the miss stays the owner\'s, the hold named; unheld, the same row reads accepted', () => {
   const ms = id => (id === ACCEPTED.id ? 420 : 100);
-  const held = judgedWith(everyRun(300, ms), full, {acceptedMisses: [{...RECORDED, held: HELD}]});
+  const held = judgedWith(everyRun(300, ms), full, {acceptedMisses: [{...ACCEPTED, held: HELD}]});
   const s = held.speed.find(x => x.id === ACCEPTED.id);
   assert.deepEqual([s.beat, s.accepted, s.acceptanceReasked], [false, undefined, undefined]);
   assert.equal(held.cells.find(c => c.section === 'speed' && c.id === ACCEPTED.id).verdict, 'missed-remeasured');
@@ -342,20 +361,37 @@ test('ruling 1309: a held acceptance applies to nothing: the miss stays the owne
   const line = held.owner.find(o => o.startsWith(`speed: ${ACCEPTED.id} missed the 10% beat on re-measurement (`));
   assert.match(line ?? '', /: the owner's whatever the numbers \(ruling 1232\); #593's acceptance \(ruling 1240\) is held by ruling 1309: held until the owner answers ruling 1308's question on the five near-parity rows$/, held.owner.join('\n'));
   // A full run's miss, held: the plain miss line, the hold named.
-  const base = judgedWith([], full, {acceptedMisses: [{...RECORDED, held: HELD}]});
+  const base = judgedWith([], full, {acceptedMisses: [{...ACCEPTED, held: HELD}]});
   assert.equal(base.cells.find(c => c.section === 'speed' && c.id === ACCEPTED.id).verdict, 'missed');
   assert.match(base.owner.find(o => o.startsWith(`speed: ${ACCEPTED.id} missed the 10% beat (`)) ?? '', /\); #593's acceptance \(ruling 1240\) is held by ruling 1309: held until/, base.owner.join('\n'));
+  // The report shows the held row's history under its owner line; the judge's own owner line stays one line.
+  assert.match(renderSummary(held), new RegExp(`^- speed: textedit/method\\.typeText\\.replace missed the 10% beat on re-measurement .*near-parity rows${HISTORY_SHOWN.source}`, 'm'));
+  assert.ok(!line.includes('\n'));
+  // History never feeds the verdict: another history, the same judgment.
+  const other = judgedWith(everyRun(300, ms), full, {acceptedMisses: [{...ACCEPTED, held: HELD, history: [{...HISTORY[0], cua: {median: 9999, p95: 9999}, verdict: 'no'}]}]});
+  assert.deepEqual([other.owner, other.blocking, other.speed.find(x => x.id === ACCEPTED.id).beat], [held.owner, held.blocking, false]);
   // Unheld: the record's rule (ratio 1.4 within 1.5) reads it accepted.
-  const unheld = judgedWith(everyRun(300, ms), full, {acceptedMisses: [RECORDED]});
+  const unheld = judgedWith(everyRun(300, ms), full, {acceptedMisses: [ACCEPTED]});
   assert.deepEqual(unheld.speed.find(x => x.id === ACCEPTED.id).accepted, {ticket: '#593', ruling: '1240'});
   assert.ok(!unheld.owner.some(o => o.includes(ACCEPTED.id)), unheld.owner.join('\n'));
 });
 
 test('ruling 1309: a malformed hold is blocking', () => {
   for (const held of [{ruling: 'soon', why: HELD.why}, {ruling: '1309', why: ' '}, {ruling: '1309'}, 'held']) {
-    const j = judgedWith([], full, {acceptedMisses: [{...RECORDED, held}]});
+    const j = judgedWith([], full, {acceptedMisses: [{...ACCEPTED, held}]});
     assert.ok(j.blocking.some(b => /^accepted misses: .*'s held names no ruling or why$/.test(b)), `${JSON.stringify(held)}\n${j.blocking.join('\n')}`);
   }
+});
+
+// Review of ruling 1308: a ratio exactly at the margin is within it, whatever the floating point of the spread: per-run
+// ratios 1.10, 1.20 and 1.15 (spread 0.1), then a re-measurement at 1.10.
+test('ruling 1308: a ratio exactly at its margin does not re-ask; beyond it, it does', async () => {
+  const {acceptanceReasked} = await import('../../scripts/native-matrix/departures.mjs');
+  const runs = [110, 120, 115].map((cua, i) => ({run: i + 1, n: 10, cua: {median: cua, p95: cua}, vendor: {median: 100, p95: 100}}));
+  const entry = {...ACCEPTED, record: {...RECORD, runs}};
+  const at = cua => ({remeasured: {runs: [1, 2, 3]}, vendor: {median: 100, p95: 100}, cua: {median: cua, p95: cua}});
+  assert.equal(acceptanceReasked(entry, at(110)), null);
+  assert.deepEqual(acceptanceReasked(entry, at(110.01)).worse, ['median', 'p95']);
 });
 
 // Ruling 1308: the committed records reproduce from the committed evidence, through the script that made them.
@@ -363,6 +399,26 @@ test('ruling 1308: each committed record reproduces from its evidence directory 
   const {readAcceptedMisses} = await import('../../scripts/native-matrix/departures.mjs');
   const {acceptanceRecord} = await import('../../scripts/native-matrix/acceptance-record.mjs');
   for (const e of readAcceptedMisses()) assert.deepEqual(acceptanceRecord({evidence: e.record.evidence, id: e.id, ruling: e.record.ruling}).record, e.record, e.id);
+});
+
+// 1278 (d) reran run 1 (jobs/m5-sitting-c-run-1-2): the script reads the attempt the judge read (sitting/combined), never
+// attempt 1, and so reproduces the acceptance's own numbers (the old bound's, which truncated to the microsecond).
+test('acceptance-record.mjs reads 1278 (d)\'s run 1 from its attempt 2, the one the judge read', async () => {
+  const {acceptanceRecord} = await import('../../scripts/native-matrix/acceptance-record.mjs');
+  const {stats} = await import('../../scripts/native-baseline/summary.mjs');
+  const evidence = 'docs/evidence/2026-11-28-m5-sitting-c-1278d', id = 'textedit/method.paste.replace';
+  const runOf = job => Object.fromEntries(['cua', 'vendor'].map(engine => {
+    const result = JSON.parse(fs.readFileSync(new URL(`../../${evidence}/jobs/${job}/sitting/speed-extra/${engine}/run-1/result.json`, import.meta.url), 'utf8'));
+    const s = stats(result.rows.filter(r => r.section === 'speed' && r.id === id && r.ok === true).map(r => r.inCellMs));
+    return [engine, {median: Math.round(s.median * 1000) / 1000, p95: Math.round(s.p95 * 1000) / 1000}];
+  }));
+  const {record, pooled} = acceptanceRecord({evidence, id, ruling: '1287'});
+  const first = record.runs[0];
+  assert.deepEqual({cua: first.cua, vendor: first.vendor}, runOf('m5-sitting-c-run-1-2'));
+  assert.notDeepEqual({cua: first.cua, vendor: first.vendor}, runOf('m5-sitting-c-run-1-1'));
+  assert.equal(record.run, '46183449035');
+  const committed = (await import('../../scripts/native-matrix/departures.mjs')).readAcceptedMisses().find(e => e.id === id).history.find(h => h.run === '46183449035');
+  for (const side of ['cua', 'vendor']) for (const k of ['median', 'p95']) assert.ok(Math.abs(pooled[side][k] - committed[side][k]) <= 0.001 + 1e-9, `${side} ${k}`);
 });
 
 // Ruling 1308: the entries prepared for the owner's open question are evidence, never a declaration: the judge reads
@@ -376,6 +432,13 @@ test('ruling 1308: owner-question-1308.json is never read by the judge, and its 
   assert.deepEqual(ids, ['chrome/method.pressKey.tab', 'textedit/getScreenshot', 'textedit/method.typeText.replace']);
   assert.ok(prepared.acceptedMisses.every(e => e.ticket === null && e.ruling === null), 'the owner fills ticket and ruling');
   assert.deepEqual(readAcceptedMisses().map(e => e.id).filter(id => ids.includes(id)), []);
+  // Each sitting that measured the row: 11-27 and 1278 (d) re-measured typeText.replace alone of the three.
+  const full = ['45468052791', '46165236186', '46204340204', '46290854952'];
+  assert.deepEqual(prepared.acceptedMisses.map(e => e.history.map(h => h.run)), [full, full,
+    ['45468052791', '46052931439', '46165236186', '46183449035', '46204340204', '46290854952']]);
+  // Well formed once the owner fills ticket and ruling.
+  const {acceptedMissProblems} = await import('../../scripts/native-matrix/departures.mjs');
+  assert.deepEqual(acceptedMissProblems(prepared.acceptedMisses.map(e => ({...e, ticket: '#1', ruling: '1'}))), []);
   for (const e of prepared.acceptedMisses) assert.deepEqual(acceptanceRecord({evidence: e.record.evidence, id: e.id, ruling: e.record.ruling}).record, e.record, e.id);
 });
 
@@ -388,7 +451,7 @@ test('a re-measurement qualifies only with SPEED_EXTRA_SAMPLES usable samples in
   assert.equal(SPEED_EXTRA_SAMPLES, 10);
   // Run 2's cua lane recorded 7 samples: worse than the record's margin on its numbers, but not qualified, so not held to it.
   const fewer = [1, 2, 3].flatMap(run => [extra('vendor', run, 300), extra('cua', run, id => (id === ACCEPTED.id ? 480 : 100), run === 2 ? 7 : 10)]);
-  const j = judgedWith(fewer, full, {acceptedMisses: [RECORDED]});
+  const j = judgedWith(fewer, full, {acceptedMisses: [ACCEPTED]});
   const s = j.speed.find(x => x.id === ACCEPTED.id);
   assert.deepEqual([s.beat, s.accepted, s.acceptanceReasked], [null, undefined, undefined]);
   assert.deepEqual(s.remeasured, {runs: [1, 2, 3], vendor: 30, cua: 27, need: {runs: 3, samples: 10}, short: [{run: 2, vendor: 10, cua: 7, off: ['cua']}]});
@@ -430,10 +493,10 @@ test('the re-measurement sentence counts the re-measured ops that missed and tha
 test('a ratio that cannot be formed is said not evaluated, not worse, and the acceptance stays withheld', async () => {
   const {acceptanceReasked} = await import('../../scripts/native-matrix/departures.mjs');
   const at = (vendor, cua) => ({remeasured: {runs: [1, 2, 3]}, vendor: {median: vendor, p95: vendor}, cua: {median: cua, p95: cua}});
-  assert.deepEqual(acceptanceReasked(RECORDED, at(0, 40)).worse, []);
-  assert.deepEqual(acceptanceReasked(RECORDED, at(0, 40)).unread, ['median', 'p95']);
-  assert.deepEqual(acceptanceReasked(RECORDED, at(300, 480)).unread, []);
-  const j = judgedWith(everyRun(id => (id === ACCEPTED.id ? 0 : 300), id => (id === ACCEPTED.id ? 40 : 100)), full, {acceptedMisses: [RECORDED]});
+  assert.deepEqual(acceptanceReasked(ACCEPTED, at(0, 40)).worse, []);
+  assert.deepEqual(acceptanceReasked(ACCEPTED, at(0, 40)).unread, ['median', 'p95']);
+  assert.deepEqual(acceptanceReasked(ACCEPTED, at(300, 480)).unread, []);
+  const j = judgedWith(everyRun(id => (id === ACCEPTED.id ? 0 : 300), id => (id === ACCEPTED.id ? 40 : 100)), full, {acceptedMisses: [ACCEPTED]});
   const s = j.speed.find(x => x.id === ACCEPTED.id);
   assert.deepEqual([s.beat, s.accepted], [false, undefined]);
   const line = j.owner.find(o => o.startsWith(`speed: ${ACCEPTED.id} missed the 10% beat on re-measurement (`)) ?? '';

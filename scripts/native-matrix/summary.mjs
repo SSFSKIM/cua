@@ -104,6 +104,10 @@ export const RUNS_PER_SIDE = 3;
 export const SHARED_MODE = 'shared';
 const SCENE_IDS = ['textedit', 'finder', 'chrome', 'electron'];
 const round = n => (n === null || n === undefined ? null : Math.round(n * 10) / 10);
+// Ruling 1308: an accepted miss's history, every sitting that measured its row, as indented lines under the row's line:
+// shown for the owner, never judged. -> [line].
+const historyLines = history => (history?.length ? ['  - history (ruling 1308; shown, never judged), median/p95 ms:',
+  ...history.map(h => `    - ${h.run}, ${h.form}, n = ${h.n}: cua ${h.cua.median.toFixed(1)}/${h.cua.p95.toFixed(1)}, vendor ${h.vendor.median.toFixed(1)}/${h.vendor.p95.toFixed(1)}: ${h.verdict}`)] : []);
 const SECTION_NAMES = {method: 'method', launch: 'launch', concurrent: 'concurrent use', intervention: 'intervention', unicode: 'unicode'};
 
 // Every CellResult under `dirs`, with what keeps any of them from being read. -> {results: [{path, result}], problems}.
@@ -462,10 +466,13 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // vendor by more than the entry's record's run-to-run spread is re-asked, the owner's with why (./departures.mjs
   // acceptanceReasked); one whose re-measurement does not qualify (cell-verdict.mjs judgeRemeasured) is neither a miss
   // nor held to the record: the acceptance is not evaluated, said, and the op is the owner's. Ruling 1309: a held entry
-  // applies to nothing; its row is judged as if unnamed, and its owner line names the hold.
+  // applies to nothing; its row is judged as if unnamed, and its owner line names the hold. Ruling 1308: an applicable
+  // entry's history (accepted, re-asked or held) rides along to be shown, never judged (`acceptanceHistory`).
   const accepting = new Map(usableAcceptedMisses(acceptances).map(e => [e.id, e]));
   const holding = new Map(heldAcceptedMisses(acceptances).map(e => [e.id, e]));
   for (const s of speed) {
+    const applicable = accepting.get(s.id) ?? holding.get(s.id);
+    if (applicable && s.beat !== true) s.acceptanceHistory = applicable.history;
     if (holding.has(s.id)) { const e = holding.get(s.id); s.acceptanceHeld = {ticket: e.ticket, ruling: e.ruling, by: e.held.ruling, why: e.held.why}; }
     if (s.remeasured && s.beat === null && accepting.has(s.id)) s.acceptanceNotEvaluated = {ticket: accepting.get(s.id).ticket};
     if (s.beat !== false || !accepting.has(s.id)) continue;
@@ -473,7 +480,7 @@ export function judge(results, problems = [], {departures: entries = readDepartu
     if (reasked) s.acceptanceReasked = {ticket: entry.ticket, ...reasked};
     else s.accepted = {ticket: entry.ticket, ruling: entry.ruling};
   }
-  const acceptedMisses = speed.filter(s => s.accepted).map(s => ({section: 'speed', id: s.id, ...s.accepted, vendor: s.vendor, cua: s.cua, deltaPct: s.deltaPct, ...(s.remeasured ? {remeasured: s.remeasured} : {})}));
+  const acceptedMisses = speed.filter(s => s.accepted).map(s => ({section: 'speed', id: s.id, ...s.accepted, vendor: s.vendor, cua: s.cua, deltaPct: s.deltaPct, history: s.acceptanceHistory, ...(s.remeasured ? {remeasured: s.remeasured} : {})}));
   // Ruling 1232: the controls' re-measurement beside their base, never judged (their full runs' judgment stands).
   const speedControls = [...SPEED_CONTROL_IDS].sort().filter(id => extras.has(id)).map(id => {
     const judged = speed.find(s => s.id === id);
@@ -913,9 +920,12 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
   if (j.blocking.length) out.push('## Blocking', '', ...j.blocking.map(b => `- ${b}`), '');
   if (j.missing.length) out.push('## Missing proof (no verdict)', '', ...j.missing.map(b => `- ${b}`), '');
   if (j.options.length) out.push('## Owner options (not run; not part of the verdict)', '', ...j.options.map(o => `- ${o.option} (${o.section} ${o.id}): ${o.reason}`), '');
-  if (j.owner.length) out.push('## For the owner', '', ...j.owner.map(o => `- ${o}`), '');
-  // Ruling 1240: the misses the owner accepted, each with its ticket and its numbers.
-  if (j.acceptedMisses?.length) out.push('## Accepted misses (not blocking)', '', ...j.acceptedMisses.map(a => `- speed: ${a.id}: accepted miss (${a.ticket}, ruling ${a.ruling}): cua ${round(a.cua?.median)} ms against ${round(a.vendor?.median)} ms median, p95 ${round(a.cua?.p95)} against ${round(a.vendor?.p95)}, n = ${a.remeasured ? `${nOf(a.remeasured)} on re-measurement` : `${a.vendor?.n ?? 0} a side`}`), '');
+  // Ruling 1308: an owner line of a row whose acceptance applies (re-asked or held) carries the entry's history under it.
+  const historyOf = new Map(j.speed.filter(s => s.acceptanceHistory && !s.accepted).map(s => [`speed: ${s.id} `, s.acceptanceHistory]));
+  const withHistory = o => [`- ${o}`, ...historyLines([...historyOf].find(([prefix]) => o.startsWith(prefix))?.[1])];
+  if (j.owner.length) out.push('## For the owner', '', ...j.owner.flatMap(withHistory), '');
+  // Ruling 1240: the misses the owner accepted, each with its ticket and its numbers (and, ruling 1308, its history).
+  if (j.acceptedMisses?.length) out.push('## Accepted misses (not blocking)', '', ...j.acceptedMisses.flatMap(a => [`- speed: ${a.id}: accepted miss (${a.ticket}, ruling ${a.ruling}): cua ${round(a.cua?.median)} ms against ${round(a.vendor?.median)} ms median, p95 ${round(a.cua?.p95)} against ${round(a.vendor?.p95)}, n = ${a.remeasured ? `${nOf(a.remeasured)} on re-measurement` : `${a.vendor?.n ?? 0} a side`}`, ...historyLines(a.history)]), '');
 
   out.push('## The three points', '');
   const beats = j.speed.filter(s => s.beat === true).length, repassed = j.speed.filter(s => s.beat === true && s.remeasured).length, accepted = j.speed.filter(s => s.accepted).length;

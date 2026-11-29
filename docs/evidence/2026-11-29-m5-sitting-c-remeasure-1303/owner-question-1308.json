@@ -1,5 +1,5 @@
 {
-  "about": "Ruling 1308: ready-to-paste accepted-miss entries for the three near-parity speed rows the owner is asked about beside #614's two (textedit/getScreenshot, textedit/method.typeText.replace, chrome/method.pressKey.tab). Each carries its record, 46290854952's re-measure (this directory), built by scripts/native-matrix/acceptance-record.mjs, and its history: every sitting whose summary measured the row (in 46183449035, 1278 (d), only the rows it re-measured). This file is evidence, never a declaration: the judge does not read it and nothing reads it in a judgment. Adding an entry to scripts/native-matrix/expected/departures.json acceptedMisses is the owner's call (ruling 1308); ticket and ruling stay null until the owner answers.",
+  "about": "Ruling 1308: ready-to-paste accepted-miss entries for the three near-parity speed rows the owner is asked about beside #614's two (textedit/getScreenshot, textedit/method.typeText.replace, chrome/method.pressKey.tab). Each carries its record, 46290854952's re-measure (this directory), built by scripts/native-matrix/acceptance-record.mjs, and its history: every sitting whose summary measured the row (in the re-measures 46052931439 and 46183449035, only the rows they re-measured; 46095539139, the proof run for 587,, timed none of them). This file is evidence, never a declaration: the judge does not read it and nothing reads it in a judgment. Adding an entry to scripts/native-matrix/expected/departures.json acceptedMisses is the owner's call (ruling 1308); ticket and ruling stay null until the owner answers.",
   "acceptedMisses": [
     {
       "section": "speed",
@@ -17,6 +17,16 @@
         ]
       },
       "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 6.2, "p95": 7.3},
+          "vendor": {"median": 27.2, "p95": 40.1},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
         {
           "run": "46165236186",
           "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
@@ -66,6 +76,16 @@
       },
       "history": [
         {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 30,
+          "form": "full",
+          "cua": {"median": 65.8, "p95": 89.1},
+          "vendor": {"median": 100.6, "p95": 309.4},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
           "run": "46165236186",
           "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
           "n": 30,
@@ -114,6 +134,26 @@
         ]
       },
       "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 289.3, "p95": 304.6},
+          "vendor": {"median": 300.8, "p95": 319.5},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46052931439",
+          "evidence": "docs/evidence/2026-11-27-m5-sitting-c-split",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 300.682, "p95": 441.99},
+          "vendor": {"median": 304.937, "p95": 406.007},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        },
         {
           "run": "46165236186",
           "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",

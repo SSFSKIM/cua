@@ -17,7 +17,7 @@
       "ruling": "1228"
     }
   ],
-  "acceptedMissesAbout": "Ruling 1240: a speed op whose miss of the 10% beat the owner accepted (scripts/native-matrix/departures.mjs readAcceptedMisses). Each entry names the speed row ({section: 'speed', id}), its ticket and its ruling. The op stays judged and shown with its numbers; a miss it covers reads accepted, blocks nothing and is no owner's fork. An entry that names no speed row, or cites no ticket or ruling, is itself a failure. Ruling 1308 (1278's bound, lowered by 1308): an entry states what the owner accepted with the numbers of every sitting that measured the row, its history (run, evidence, n a side, form 'full' or 're-measure', cua and vendor median and p95, the verdict as the judge printed it then, and their precision: shown and validated, never judged), and may name its record, the re-measurement it is held to (ruling, run, evidence, and per run its n and cua and vendor median and p95; built by scripts/native-matrix/acceptance-record.mjs). A later re-measurement keeps the acceptance while cua/vendor - 1, on median and on p95 each, is at most the record's run-to-run spread (its largest per-run ratio less its smallest); worse on either, or a ratio that cannot be formed, and the acceptance is re-asked: the miss is the owner's again, with why (departures.mjs acceptanceReasked). A full run's n = 3 miss is not held to the record. A malformed record or history is itself a failure. Ruling 1309: an entry may be held ({ruling, why}): kept and validated, it applies to nothing, so its row is judged as if no entry named it and its owner line names the hold.",
+  "acceptedMissesAbout": "Ruling 1240: a speed op whose miss of the 10% beat the owner accepted (scripts/native-matrix/departures.mjs readAcceptedMisses). Each entry names the speed row ({section: 'speed', id}), its ticket and its ruling. The op stays judged and shown with its numbers; a miss it covers reads accepted, blocks nothing and is no owner's fork. An entry that names no speed row, or cites no ticket or ruling, is itself a failure. Ruling 1308 (1278's bound, lowered by 1308): an entry states what the owner accepted with the numbers of every sitting that measured the row, its history (run, evidence, n a side, form 'full' or 're-measure', cua and vendor median and p95, the verdict as the judge printed it then, and their precision: shown under the row in the report and validated, never judged) and its record, the re-measurement it is held to (ruling, run, evidence, and per run its n and cua and vendor median and p95; built by scripts/native-matrix/acceptance-record.mjs). A later re-measurement keeps the acceptance while cua/vendor - 1, on median and on p95 each, is at most the record's run-to-run spread (its largest per-run ratio less its smallest); worse on either, or a ratio that cannot be formed, and the acceptance is re-asked: the miss is the owner's again, with why (departures.mjs acceptanceReasked). A full run's n = 3 miss is not held to the record. An entry missing its record or history, or with either malformed, is itself a failure and accepts nothing. Ruling 1309: an entry may be held ({ruling, why}): kept and validated, it applies to nothing, so its row is judged as if no entry named it and its owner line names the hold.",
   "acceptedMisses": [
     {
       "section": "speed",
@@ -36,6 +36,26 @@
         ]
       },
       "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 112.7, "p95": 118.8},
+          "vendor": {"median": 121.9, "p95": 123.2},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46052931439",
+          "evidence": "docs/evidence/2026-11-27-m5-sitting-c-split",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 77.537, "p95": 132.974},
+          "vendor": {"median": 96.29, "p95": 237.957},
+          "verdict": "passes on re-measurement",
+          "precision": "exact"
+        },
         {
           "run": "46165236186",
           "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
@@ -95,6 +115,26 @@
         ]
       },
       "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 48.6, "p95": 71.9},
+          "vendor": {"median": 39, "p95": 121.8},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46052931439",
+          "evidence": "docs/evidence/2026-11-27-m5-sitting-c-split",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 46.288, "p95": 135.892},
+          "vendor": {"median": 62.997, "p95": 166.438},
+          "verdict": "passes on re-measurement",
+          "precision": "exact"
+        },
         {
           "run": "46165236186",
           "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",

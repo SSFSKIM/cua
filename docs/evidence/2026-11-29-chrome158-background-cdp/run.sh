@@ -69,10 +69,19 @@ kill -0 "$WM" 2> /dev/null || { log "openbox is not running"; exit 1; }
 log "display $DISPLAY, openbox pid $WM; $("$CFT" --version)"
 
 node "$TREE/bin/cua.mjs" chrome register --json > "$OUT/register.json" 2> "$OUT/register.err" || { log "register failed"; exit 1; }
+# CAPTURE_BUILD=1: the run-owned build of the extension that may ask for a tab capture (capture-ext.mjs), its id added
+# to this run's own native-messaging manifest. Only to try the harness here; the measurement's venue is hosted macOS.
+EXT=$TREE/extension
+if [ "${CAPTURE_BUILD:-}" = 1 ]; then
+  node "$HERE/capture-ext.mjs" "$TREE" "$H/ext-capture" > "$OUT/capture-ext.json" 2> "$OUT/capture-ext.err" || { log "capture-ext failed"; exit 1; }
+  EXT=$H/ext-capture
+  python3 -I "$HERE/allow-origin.py" "$(node -p 'require(process.argv[1]).id' "$OUT/capture-ext.json")" "$UDD/NativeMessagingHosts/io.github.ssfskim.cua.json" || { log "allow-origin failed"; exit 1; }
+  log "capture build loaded in place of the repository's extension"
+fi
 # $CHROME_FLAGS is unquoted on purpose: split into its flags.
 setsid "$CFT" --user-data-dir="$UDD" --profile-directory=Default --no-first-run --no-default-browser-check \
   --disable-search-engine-choice-screen --password-store=basic --window-position=0,0 --window-size=1280,800 \
-  ${CHROME_FLAGS:-} --load-extension="$TREE/extension" about:blank > "$OUT/chrome.log" 2>&1 &
+  ${CHROME_FLAGS:-} --load-extension="$EXT" about:blank > "$OUT/chrome.log" 2>&1 &
 CHROME=$!
 log "chrome pid $CHROME (its own process group); flags: ${CHROME_FLAGS:-none}"
 sock=''

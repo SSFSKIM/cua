@@ -7,6 +7,7 @@
 //        [--frame-rounds <n>] [--churn <n>] [--hunt 1] [--fixes 1] [--settle <seconds>]
 //        [--arrange none|covered|covered-chrome|minimized --winlist-bin <mac-windows> --cover-bin <mac-cover>]
 //        [--no-press 1] [--press-test 1]
+//        [--capture <cells> [--capture-popup 1] [--capture-required 1] [--shot <path prefix>]]
 //
 // It is the client of the host's backend socket, where the product has its browser service (src/browser-service):
 // createTab, claimUserTab, attach and executeCdp are the service's own requests (src/chrome/host.mjs), and every CDP
@@ -71,6 +72,7 @@ const FRAME_ROUNDS = Number(args['frame-rounds'] ?? 0), CHURN = Number(args.chur
 const ARRANGE = args.arrange ?? null, NO_PRESS = args['no-press'] === '1', PRESS_TEST = args['press-test'] === '1';
 if (ARRANGE && !['none', 'covered', 'covered-chrome', 'minimized'].includes(ARRANGE)) throw new Error('--arrange must be none, covered, covered-chrome or minimized');
 const cleanups = [];                               // run at the end, whatever happened
+const CAPTURE = args.capture ? args.capture.split(',') : [];
 const GAPS = [0, 50, 250, 1000, 3000];
 const DWELL_WAITS = [1000, 2000, 5000, 10000, 20000];
 const LIMIT_MS = 30_000;
@@ -342,12 +344,15 @@ try {
   // window server (mac-windows.swift: the windows on screen, front to back) and from Chrome, and checked again after the
   // first round, after the rounds and after the frame rounds. An arrangement that does not hold fails the pass.
   let checkArrangement = async () => null, pressTest = async () => {};
-  if (ARRANGE) {
+  // Chrome's own DevTools port, when the run's Chrome was started with one: -> send(method, params, sessionId)
+  let devtoolsSend = null;
+  const devtools = async () => {
+    if (devtoolsSend) return devtoolsSend;
     const [port, path] = readFileSync(join(UDD, 'DevToolsActivePort'), 'utf8').trim().split('\n');
     const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
     await new Promise((resolve, reject) => {
       ws.addEventListener('open', resolve, {once: true});
-      ws.addEventListener('error', () => reject(new Error('arrange: the DevTools socket did not open')), {once: true});
+      ws.addEventListener('error', () => reject(new Error('the DevTools socket did not open')), {once: true});
     });
     let nextId = 0;
     const waiting = new Map();
@@ -355,14 +360,18 @@ try {
       const m = JSON.parse(event.data), w = waiting.get(m.id);
       if (!w) return;
       waiting.delete(m.id);
-      if (m.error) w.reject(new Error(`arrange: ${m.error.message}`)); else w.resolve(m.result);
-    });
-    const browser = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++nextId;
-      waiting.set(id, {resolve, reject});
-      ws.send(JSON.stringify({id, method, params}));
+      if (m.error) w.reject(new Error(`devtools: ${m.error.message}`)); else w.resolve(m.result);
     });
     cleanups.push(() => ws.close());
+    devtoolsSend = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      const id = ++nextId;
+      waiting.set(id, {resolve, reject});
+      ws.send(JSON.stringify({id, method, params, ...(sessionId ? {sessionId} : {})}));
+    });
+    return devtoolsSend;
+  };
+  if (ARRANGE) {
+    const browser = await devtools();
     const targets = (await browser('Target.getTargets')).targetInfos;
     const targetOf = cell => targets.find(t => t.type === 'page' && t.url === urlOf(cell))?.targetId ?? (() => { throw new Error(`arrange: no target for ${cell}`); })();
     const back = await browser('Browser.getWindowForTarget', {targetId: targetOf('win2')});
@@ -437,6 +446,51 @@ try {
       const after = await checkArrangement('after-press');
       record({kind: 'press-test', arrangement: ARRANGE, clickSeen: (await evaluate(tab.id, 'window.__clicks')).value === before + 1, held: after.held, why: after.why});
     };
+  }
+  // --- tab capture (--capture <cells>), asked of a run-owned build of the extension (capture-ext.mjs: cua's extension
+  // with the tabCapture and offscreen permissions and a function to start a capture). The request is made as the
+  // product would make it, from the extension's service worker with no click of the person's:
+  // chrome.tabCapture.getMediaStreamId({targetTabId}), then getUserMedia in an offscreen document with the smallest
+  // video asked for. Chrome's answer is recorded word for word. --capture-popup 1 then opens the extension's popup from
+  // code (chrome.action.openPopup) and asks again; --capture-required 1 fails the pass when a capture does not start.
+  if (CAPTURE.length) {
+    const browser = await devtools();
+    // the service worker of the capture build, among the browser's own extensions' workers: the one that has the probe
+    const workers = (await browser('Target.getTargets')).targetInfos.filter(t => t.type === 'service_worker' && t.url.startsWith('chrome-extension://'));
+    let worker = null, sessionId = null;
+    for (const candidate of workers) {
+      const attached = await browser('Target.attachToTarget', {targetId: candidate.targetId, flatten: true});
+      const has = await browser('Runtime.evaluate', {expression: 'typeof globalThis.__cua610?.start', returnByValue: true}, attached.sessionId).catch(() => null);
+      if (has?.result?.value === 'function') { worker = candidate; sessionId = attached.sessionId; break; }
+    }
+    if (!worker) throw new Error(`capture: no service worker has the capture build's probe (${workers.length} extension workers)`);
+    const inWorker = async expression => {
+      const r = await browser('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true}, sessionId);
+      return r.exceptionDetails ? {ok: false, step: 'evaluate', error: String(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).slice(0, 300)} : r.result.value;
+    };
+    record({kind: 'capture-build', extension: worker.url.split('/')[2],
+      has: await inWorker('({getMediaStreamId: typeof chrome.tabCapture?.getMediaStreamId, offscreen: typeof chrome.offscreen?.createDocument, probe: typeof globalThis.__cua610?.start})')});
+    const VIDEO = {maxWidth: 16, maxHeight: 16, maxFrameRate: 1};
+    const shot = name => { if (args.shot) spawnSync('screencapture', ['-x', `${args.shot}-${name}.png`]); };
+    const attempt = async (cell, when) => {
+      const tab = tabs.find(t => t.cell === cell);
+      const result = await inWorker(`__cua610.start(${tab.id}, ${JSON.stringify(VIDEO)})`);
+      record({kind: 'capture', when, cell, tabId: tab.id, ...result});
+      return result;
+    };
+    for (const cell of CAPTURE) {
+      const r = await attempt(cell, 'asked');
+      if (!r?.ok && args['capture-required'] === '1') throw new Error(`capture: ${cell}: ${r?.step}: ${r?.error}`);
+    }
+    await sleep(1000);
+    shot('asked');
+    if (args['capture-popup'] === '1') {
+      record({kind: 'capture-popup', ...(await inWorker('__cua610.popup()'))});
+      await sleep(1500);
+      shot('popup');
+      for (const cell of CAPTURE) await attempt(cell, 'asked-after-openPopup');
+    }
+    record({kind: 'capture-list', list: await inWorker('__cua610.captured()')});
   }
   await sleep(SETTLE_S * 1000);
   const win = (id) => ({id, name: x('getwindowname', id), ...geometry(id), wm: wmState(id)});

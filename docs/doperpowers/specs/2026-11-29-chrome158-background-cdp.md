@@ -227,3 +227,54 @@ above), which acts on the priority and not on the window: it needs a run-owned b
 
 Parity on this point therefore holds: it is not a difference between cua's service and the vendor's, and a fix would
 be cua's own improvement over both.
+
+## Tab capture (ruling 1304)
+
+Ruling 1304 took the two follow-up answers, registered the focus steal as #622, restated A as "helps only while part
+of Chrome shows", and asked for tab capture to be measured: hosted macOS, a run-owned build of the extension, the
+same rows as A's table.
+
+**Chrome does not let the product start a tab capture, so there is nothing to measure under one.** The measurement
+stopped at the first step, as the ruling says to.
+
+- **What was asked, and how.** A run-owned build of cua's extension (the repository's `extension/` with the
+  `tabCapture` and `offscreen` permissions, under a key made in the job; the owner's key was not read and nothing was
+  packed) called `chrome.tabCapture.getMediaStreamId({targetTabId})` from its service worker, with no click of
+  anybody's: the only way the product could ask (M: `macos/run-46288611309-cap`).
+- **What failed.** Every request, 12 of 12: for the tab the host created, for the active tab of a window of cua's
+  own, and for the tab in front, on 157.0.8103.78 and on 158.0.8127.36, and again after `chrome.action.openPopup()`
+  from code, which opened the popup and changed nothing. Chrome's words: "Extension has not been invoked for the
+  current page (see activeTab permission). Chrome pages cannot be captured." (M)
+- **What Chrome requires.** The person's click on cua's toolbar button for that page, or the extension named on
+  Chrome's command line: "Make sure either we have been granted permission to capture through an extension icon
+  click or our extension is allowlisted" (S: `chrome/browser/extensions/api/tab_capture/tab_capture_api.cc:257-264`,
+  the switch at `:117-121`, at 158.0.8127.36). A hosted run cannot give that click, and a click the job synthesized
+  would be a route the product does not have.
+- **What the person would see.** From the request: nothing. No prompt, no sharing indicator, no change to the page
+  (M: the screenshots in that directory). From `chrome.action.openPopup()`: cua's popup open over their window.
+
+### A and tab capture, side by side
+
+| | A. A window of cua's own, the driven tab its active tab | Tab capture |
+|---|---|---|
+| Can the product start it? | Yes, with no click and no prompt: the extension already opens windows (`windows.create`, S: `extension/background.js`) | **No.** Chrome refuses until the person has clicked cua's toolbar button on that page (M: 12 of 12) |
+| (i) a strip of its window showing | 158: 954 commands, 1.3 ms median, 0.15 s max, 0 at 250 ms or more, 0 at 1 s. 157: 1.4 ms, 0.12 s, 0, 0 (M) | not measured: no capture |
+| (ii) the whole Chrome covered by another app's window | 158: 954, 128 ms, 2.7 s, 146 (15.3%), 4. 157: 131 ms, 4.4 s, 156 (16.4%), 6: starved (M) | not measured: no capture |
+| (iii) minimized | 158: 954, 123 ms, 9.8 s, 140 (14.7%), 11. 157: 123 ms, 10.0 s, 131 (13.7%), 6: starved (M) | not measured: no capture |
+| the person's own front tab in (ii) | 158: 954, 127 ms, 4.6 s, 164 (17.2%), 8. 157: 138 ms, 1.0 s, 191 (20.0%), 3 (M) | the same tab: nothing of cua's acts on it |
+| What the person sees | One more Chrome window while a session has tabs. On macOS a click in it does not raise it (M: 36 of 36); on Linux it does (#622) | As it stands, nothing, because nothing starts. To use it at all: their click on cua's button in each tab the agent drives; Chrome's capture indicator on that tab (U: none could be produced); a permission added to the extension (U: whether Chrome asks again on the update) |
+| Its own cost | None measured beyond the window | Not measurable. CPU while held and any change to the page: U |
+
+**Where that leaves #610.** Nothing measured keeps cua's tab out of the background band once Chrome is covered or
+minimized, except the launch flag the product cannot use: A stops at the cover, no per-tab CDP setting helps, and tab
+capture cannot be started. What cua can do is narrower:
+
+- **A**, for the time part of the browser shows (the owner's call, with the window as its cost).
+- **D** on Linux (approved).
+- **Expect the stall where neither helps**: with the machine busy and Chrome out of view, a command to cua's tab
+  takes 0.12 s at the median and one in six takes 0.25 s or more, single ones up to 10 s and, loaded harder, past
+  30 s (M, above). Limits and retries sized to that are a mitigation (shape E), and so is saying so to the model.
+- Not measured, by source only: Chromium raises a tab's priority while it is audible (S: `components/
+  performance_manager/priority/frame_audible_voter.cc`, present at both tags), which would mean sound and the
+  speaker icon on the tab; and while Chrome's own built-in agent acts in it (S: `glic_actuation_priority_voter.cc`),
+  which extensions are not offered. The second is an argument for asking Chromium for the same for a debugged tab.

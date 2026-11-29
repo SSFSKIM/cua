@@ -111,6 +111,18 @@ if two:
         f"{cell} {sum(1 for r in two if r['cell'] == cell and r.get('capped'))}/{sum(1 for r in two if r['cell'] == cell)}" for cell in CELLS
         if any(r['cell'] == cell for r in two)))
 
+for r in rows:
+    if r['kind'] == 'capture-build':
+        print(f"\ncapture build {r['extension']}: {r['has']}")
+    if r['kind'] == 'capture':
+        if r.get('ok'):
+            print(f"capture {r['when']} {r['cell']}: started; track settings {r.get('settings')}")
+        else:
+            print(f"capture {r['when']} {r['cell']}: NOT started; step {r.get('step')}; Chrome said: {r.get('error')}")
+    if r['kind'] == 'capture-popup':
+        print(f"chrome.action.openPopup(): ok={r.get('ok')} {r.get('error', '')}")
+    if r['kind'] == 'capture-list':
+        print(f"chrome.tabCapture.getCapturedTabs(): {r.get('list')}")
 arranged = [r for r in rows if r['kind'] == 'arrange']
 if arranged:
     print(f"\narrangement {arranged[0]['arrangement']}: held at every check: {all(r['held'] for r in arranged if r['when'] != 'after-press')}")

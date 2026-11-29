@@ -22,7 +22,9 @@ which waits for the tab's next frame.
   or more); on 158 it is starved from its first command (292 of 1272), the two builds in turn on the same runners.
 - **What helps on macOS:** the tab being the active tab of a window that shows, its own included (0 of 2028 at 250 ms
   or more), or `--disable-renderer-backgrounding`. No per-tab CDP setting tried helps. Once that window is fully
-  covered or minimized it is starved like an inactive tab (the follow-up at the end).
+  covered or minimized it is starved like an inactive tab (the follow-up at the end). Tab capture, the one
+  candidate that might have survived that, cannot be started by the product: Chrome wants the person's click on
+  cua's toolbar button for each page ("Tab capture", at the end).
 - **Linux:** no command stalls for seconds at any load tried. A tab the host created draws one frame a second once
   the page has changed, so what waits for a frame (a click's `mouseMoved`, a wheel) takes up to 1 s, on both builds.
 
@@ -475,6 +477,51 @@ parity's vendor lane runs, the hosted runner with `mac-windows.swift` reading th
 click. On macOS the press did not raise the window on cua's route (above), so there is nothing there for the vendor's
 to match.
 
+## Tab capture (ruling 1304): Chrome does not let the product start one (run 46288611309)
+
+The candidate: a tab under tab capture counts as shown for Chrome's priority code
+(`components/performance_manager/decorators/frame_visibility_decorator.cc:166`), so a capture held while a tab is
+driven might keep its renderer out of the background band with Chrome covered or minimized.
+
+**It could not be started.** The product would have to ask from the extension's service worker, with no click of
+the person's. A run-owned build of cua's extension did exactly that on the hosted macOS runner (`capture-ext.mjs`:
+the repository's `extension/` copied, the `tabCapture` and `offscreen` permissions added, a key made in the job whose
+private half is never written; loaded unpacked; `hosted-macos.sh cap`, commit 84f45aa6e on the probe branch;
+`macos/run-46288611309-cap/`). `chrome.tabCapture.getMediaStreamId({targetTabId})`:
+
+| asked for | 157.0.8103.78 | 158.0.8127.36 |
+|---|---|---|
+| the tab the host created (inactive: the product's tab) | refused | refused |
+| the active tab of a window of cua's own (`win2`) | refused | refused |
+| the tab in front of the window in use | refused | refused |
+| the same three, after `chrome.action.openPopup()` from code (it opened: `ok`) | refused, 3 of 3 | refused, 3 of 3 |
+
+Every refusal, 12 of 12, in Chrome's words: **"Extension has not been invoked for the current page (see activeTab
+permission). Chrome pages cannot be captured."** `chrome.tabCapture.getCapturedTabs()` stayed empty. The build had
+the API (`typeof chrome.tabCapture.getMediaStreamId` and `chrome.offscreen.createDocument` both `function`), so the
+refusal is the rule and not a missing permission.
+
+What Chrome requires, in its source at 158.0.8127.36 (`chrome/browser/extensions/api/tab_capture/tab_capture_api.cc:
+257-264`): "Make sure either we have been granted permission to capture through an extension icon click or our
+extension is allowlisted." The first is the person clicking cua's toolbar button on that page; the second is the
+launch switch `--allowlisted-extension-id` (`:117-121`), which the person's Chrome is not started with. Opening the
+popup from code is not that click.
+
+**What the person would see** (`cap-try-v158-asked.jpg`, `cap-try-v158-popup.jpg`, and the same for 157): nothing
+from the request. No prompt, no sharing indicator on any tab, no change to the page. After
+`chrome.action.openPopup()` the extension's popup stands open over the window in use, and still nothing is
+captured. The bar "started debugging this browser" in both pictures is `chrome.debugger`'s, there today.
+
+So there are no rows for a tab under capture, no cost of a capture to record and no indicator to show: per the
+ruling the measurement stops here. Not tried, because the product could not use them: the launch switch, and a
+click synthesized by the job. The harness was tried on the Linux VM first and Chrome answered the same there, 6 of 6
+(`linux/capture-try-158.summary.md`).
+
+Beside this, read in the source and not measured: Chromium raises a tab's priority while it is audible
+(`components/performance_manager/priority/frame_audible_voter.cc`) and while Chrome's own built-in agent acts in it
+(`glic_actuation_priority_voter.cc`); both files exist at 157 and 158. The first would put the speaker icon on the
+tab; the second is not offered to extensions.
+
 ## Files
 
 | file | what it is |
@@ -485,6 +532,7 @@ to match.
 | `fetch-cft.sh`, `verify-archive.py`, `downloads/` | placing a build; each archive's published size and MD5 against the download, and its SHA-256 |
 | `summarize.py`, `compare.py`, `condense.py`, `stalls.py` | one run's tables; runs side by side; the short tables above; every command per cell, per pass or pooled by version |
 | `pack-log.py`, `collect.sh` | a hosted run's rows out of its log; runs into this directory |
+| `capture-ext.mjs`, `allow-origin.py` | ruling 1304's run-owned build of the extension that may ask for a tab capture; its id added to a run's own native-messaging manifest |
 | `mac-windows.swift`, `mac-cover.swift` | the follow-up's window tools on macOS: the windows on screen front to back; another application's window over the screen |
 | `focus-linux.sh`, `focus-linux.mjs`, `focus-table.py` | the follow-up's click through Chrome's own DevTools port, with no extension; its table |
 | `linux/<run>.jsonl.gz`, `.summary.md`, `.run.txt` | each Linux run's rows, tables and log |
@@ -493,7 +541,7 @@ to match.
 `measure.mjs` grew between runs: the Linux batch ran it at 972b6b136; runs 46235405800 and 46240028745 with a mouse
 wheel in the frame rounds (58b89b76f, 281732b42); the follow-up and run 46242949467 with the churn and a plain
 `Runtime.evaluate` among the remedies' samples (af08a4be4); run 46276440406 with the second window (f03b5746b); run
-46283159073 with the arrangements (0fed4e1cd). The
+46283159073 with the arrangements (0fed4e1cd); run 46288611309 with the capture attempt (84f45aa6e). The
 earlier phases did not change. Those commits were on the probe branch, which was not pushed; the scripts here
 are its last, and adding `ci-kit-gates.yml`'s gates to `.github/ci-kit.yml` on a branch runs them again.
 

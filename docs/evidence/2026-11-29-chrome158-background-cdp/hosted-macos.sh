@@ -2,7 +2,7 @@
 # #610 on GitHub's hosted macOS runner, the lane #606's stalls were seen on: measure.mjs's two cells that need no
 # window arrangement (the first window's own tab, and a tab the host created there, which is the product's default
 # tab), on Chrome for Testing builds pinned in pins/, each pass on a fresh profile.
-#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158
+#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap
 # One Chrome build per runner (v157: 157.0.8103.78, v158: 158.0.8127.36, v158n: 158.0.8127.88). The first form of this
 # script ran both builds on one runner, and whichever build ran second never finished its first navigation to the
 # fixture (run 46235405800: 5 of 5 and 6 of 6 passes by that rule, in either order). A plan runs, on its build:
@@ -24,7 +24,7 @@
 # ran, never whether a stall was found.
 set -u
 PLAN=${1:-}
-case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158" >&2; exit 2 ;; esac
+case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap" >&2; exit 2 ;; esac
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-610: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -99,7 +99,7 @@ pass() {
   rm -f "$CUA_HOME"/chrome/b/*.sock "$CUA_HOME"/chrome/b/*.json 2> /dev/null
   # $p_flags is unquoted on purpose: split into its flags.
   "$bin" --user-data-dir="$UDD" --profile-directory=Default --no-first-run --no-default-browser-check \
-    --disable-search-engine-choice-screen $p_flags --load-extension="$R/extension" about:blank > /dev/null 2> "$ERR/chrome-$p_label" &
+    --disable-search-engine-choice-screen $p_flags --load-extension="${EXT:-$R/extension}" about:blank > /dev/null 2> "$ERR/chrome-$p_label" &
   CHROME_PID=$!
   p_sock='' p_n=0
   while [ $p_n -lt 90 ]; do
@@ -127,6 +127,13 @@ pass() {
   withheld "$ERR/summarize-$p_label" summarize
   python3 -I "$HERE/pack-log.py" pack "$S/$p_label.jsonl" "$p_label" 2> "$ERR/pack-$p_label"
   withheld "$ERR/pack-$p_label" pack
+  # the screenshots a pass took (measure.mjs --shot), as JPEG through the log
+  for p_shot in "$S/$p_label"-*.png; do
+    [ -e "$p_shot" ] || continue
+    sips -s format jpeg -s formatOptions 55 "$p_shot" --out "${p_shot%.png}.jpg" > /dev/null 2> "$ERR/sips-$p_label" \
+      && python3 -I "$HERE/pack-log.py" pack-file "${p_shot%.png}.jpg" "$(basename "${p_shot%.png}.jpg")" \
+      || say "screenshot $(basename "$p_shot"): not converted ($(head -2 "$ERR/sips-$p_label" | tr '\n' ' ' | cut -c1-200))"
+  done
   # a pass cut at its cap cannot stop the cover it started
   pkill -KILL -f "$S/mac-cover" 2> /dev/null
   stop_chrome
@@ -231,7 +238,24 @@ arr() {
     CAP=330 WIN=second pass "arr-$arr_a-$4" "$3" "$DBG" 1 $ARR --arrange "$arr_a" "$5" "$6" "$7" "$8"
   done
 }
+# cap: ruling 1304. Whether Chrome lets cua's extension start a tab capture at all the way the product would have
+# to ask: from the extension's service worker, with no click of the person's, on a tab the host created, on the
+# active tab of a window of cua's own, and on the tab in front; then again after chrome.action.openPopup(). The
+# extension is a run-owned build (capture-ext.mjs) under a key made in this job. Both builds on one runner, idle.
+cap() {
+  node "$HERE/capture-ext.mjs" "$R" "$S/ext-capture" > "$S/ext-capture.json" 2> "$ERR/capture-ext" || {
+    say "FAIL capture-ext: $(head -3 "$ERR/capture-ext" | tr '\n' ' ' | cut -c1-400)"; failed=$((failed + 1)); return 1; }
+  cap_id=$(node -p 'require(process.argv[1]).id' "$S/ext-capture.json")
+  python3 -I "$HERE/allow-origin.py" "$cap_id" "$UDD/NativeMessagingHosts/io.github.ssfskim.cua.json" \
+    "$HOME/Library/Application Support/Google/Chrome for Testing/NativeMessagingHosts/io.github.ssfskim.cua.json" 2> "$ERR/allow-origin" || {
+    say "FAIL allow-origin: $(head -3 "$ERR/allow-origin" | tr '\n' ' ' | cut -c1-400)"; failed=$((failed + 1)); return 1; }
+  say "run-owned capture build $cap_id: cua's extension plus the tabCapture and offscreen permissions, under a key made in this job"
+  cap_try='--setup product --rounds 3 --quiet 0 --no-press 1 --capture inactive,win2,active --capture-popup 1'
+  CAP=240 WIN=second EXT="$S/ext-capture" pass cap-try-v158 "$V158" "$DBG" 0 $cap_try --shot "$S/cap-try-v158"
+  CAP=240 WIN=second EXT="$S/ext-capture" pass cap-try-v157 "$V157" "$DBG" 0 $cap_try --shot "$S/cap-try-v157"
+}
 case "$PLAN" in
+  cap) cap ;;
   arr157) arr "$V157" v157 "$V158" v158 ;;
   arr158) arr "$V158" v158 "$V157" v157 ;;
   ab157) ab "$V157" v157 "$V158" v158 ;;

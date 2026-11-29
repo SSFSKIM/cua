@@ -64,3 +64,8 @@
     lane: hosted-macos
     timeout: 80
     run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh arr157
+  - name: cdp-610-cap
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 30
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh cap

@@ -1,0 +1,6 @@
+run[smoke12-cap]: RLIMIT_NICE soft 0 hard 0, nice 5; 8 cores; load 0.56 0.67 0.57; node v24.22.1; Linux 6.8.0-138-generic
+run[smoke12-cap]: display :610, openbox pid 622695; Google Chrome for Testing 158.0.8127.36 
+run[smoke12-cap]: capture build loaded in place of the repository's extension
+run[smoke12-cap]: chrome pid 622732 (its own process group); flags: --remote-debugging-port=0 --remote-allow-origins=*
+run[smoke12-cap]: host socket up after ~2s
+run[smoke12-cap]: measure exited 0; 54 rows; load 0.54 0.67 0.57

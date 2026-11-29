@@ -146,10 +146,11 @@ session's to add on `docs/117-progress`).
 - [x] Ruling 1303's re-measure, 46290854952 at 8fc17980b: OWNER, with nothing failed. The 7 filtered cells qualify,
   #612 runs clean, and the pristine put-back held 12/12 on its first live run. Ruling 1308 makes it the record
   (8437af441). Evidence: docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303.
-- [ ] Ruling 1308's accepted-miss rule: run-to-run spread, per-run history (the judge and departures.json). In progress.
+- [ ] Ruling 1308's accepted-miss rule (run-to-run spread, per-run history), with both #614 entries held by 1309. In
+  progress.
 - [ ] The owner's answer on the five near-parity speed rows. Until it comes, sitting C reads OWNER, not passed. Entries
   for the three rows not yet accepted are prepared in the record's `owner-question-1308.json`.
-- [ ] Sitting D: never run on a runner. Its dispatch plan is with the coordinator; not dispatched.
+- [ ] Sitting D: never run on a runner. Ruling 1309 says go, on xcode-27, once the 1308 change is reviewed and pushed.
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 
@@ -396,6 +397,25 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1309: go on sitting D on xcode-27, with these closing criteria, fixed before the data:
+  - The verdict is PASS. Every selected accept-native item (1–8, 10–13) passes. verify-cua passes, and verify-vendor
+    passes attested. The approval cycles go 20/20, which closes #216. Every onboarding stage reads as T3b specifies.
+    Cleanup is confirmed. There is no INCOMPLETE and no PENDING.
+  - An alert-guard refusal in the TextEdit fixture is NO VERDICT (1154). It is rerun, never counted as a pass.
+  - D's first live run is in effect its pilot. A harness or fixture fault that is not cua's is fixed and rerun with
+    `--failed` under 1227, and the report lists each one. A stall is a cua finding by default. A WindowServer hang goes
+    to #615.
+  - Item 13's risk was checked before the dispatch, and no order change was made. The compat route refuses while any
+    SkyComputerUseService it did not start is running, and setup's vendor warm-up (1153) starts one. On the record
+    46290854952 that helper did not outlive the setup:
+    - in run 2, where cua's lane went first, the lane's service read listed only cua-engine, and its preparation
+      cleanup stopped no helper;
+    - every vendor lane's helper was the lane's own (9 to 17 s old, started during the run).
+
+    Item 13 also runs well after setup: accept-native runs it after items 1, 3 and 2, and item 1 is a whole npm test.
+    If item 13 is refused for a running helper anyway, that is a harness fault, handled under 1227.
+  - After D: #560 lands before any harness run on the owner's Mac or the mini. A and B rerun on the frozen head. E runs
+    on the flip commit and on the commit before it. Their plans go to the coordinator when the head freezes.
 - 2026-11-29, ruling 1308: the re-measure 46290854952 is the record (8437af441). Its five missed speed rows go to the
   owner as near-parity: textedit getScreenshot, textedit typeText.replace, chrome pressKey.tab and the two #614 paste
   rows. Until the owner answers, sitting C reads OWNER, not passed.
@@ -411,8 +431,12 @@ session's to add on `docs/117-progress`).
   - Why this spread. It is the only one that every one of the five rows has: getScreenshot and pressKey.tab have one
     n = 30 measurement each. It is the record's own noise: in run 3, the TextEdit rows' cua/vendor ratios rose
     (paste 1.756, selectAll 1.697, getScreenshot 1.357; typeText.replace alone fell, to 0.850). The vendor's lane went
-    first there, as it did in run 1, where the same rows read low. A spread taken across sittings would mix the full runs' n = 3 timings, which are a different context (the full run's paste is about 80 ms, the
-    speed-extra cell's about 30 ms). The cost is a loose margin where the record was noisy.
+    first there, as it did in run 1, where the same rows read low. A spread taken across sittings would mix the full
+    runs' n = 3 timings, which are a different context (the full run's paste is about 80 ms, the speed-extra cell's
+    about 30 ms).
+  - Ruling 1309 keeps this spread, loose as it is: on this record it re-asks textedit paste only above about 2× the
+    vendor. A tighter gate needs more runs per record, not a new formula. The owner's acceptance and the per-run history
+    are the real record.
   - The figures, as median spread / p95 spread, with the margin each allows in parentheses:
     - textedit paste.replace: 1.057 / 0.661 (2.057 / 1.661). The record's pooled ratios are 1.101 / 1.139.
     - electron paste.replace: 0.194 / 0.592 (1.194 / 1.592); pooled 0.949 / 0.721.
@@ -420,8 +444,10 @@ session's to add on `docs/117-progress`).
       - textedit getScreenshot: 0.697 / 0.537;
       - textedit typeText.replace: 0.148 / 0.385;
       - chrome pressKey.tab: 1.065 / 1.500.
-  - The two #614 entries carry the rule now. Under it, the record's own paste rows read accepted. The entries for the
-    other three rows are prepared in the record's directory (`owner-question-1308.json`, which the judge never reads),
+  - The two #614 entries carry the rule, and ruling 1309 holds both out of the accepted set until the owner answers
+    1308's question (`held: {ruling: "1309", why}`): a held entry applies to nothing, so on this record all five rows
+    stay OWNER. Without the hold, the record's own paste rows would read accepted. The entries for the other three rows
+    are prepared in the record's directory (`owner-question-1308.json`, which the judge never reads),
     with `ticket` and `ruling` left for the owner's answer.
 - 2026-11-29, ruling 1303: go on 1292's re-measure once ci-gate on 8fc17980b is green. The judging rules, fixed before
   the data:

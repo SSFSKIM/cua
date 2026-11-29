@@ -306,13 +306,13 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
         case 'focused-text': return {answer: {ok: true, role: 'AXTextArea', characters: 0, selected: {location: 0, length: 0}, failed: [], errors: {}}, at};
         case 'field-empty': return {answer: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}, at};
         // TextEdit's document kept around the warm-up's typing (ruling 1278 (b)): the caret at its start (its digest kept
-        // on the device), then the document put back pristine (ruling 1292): reopened in a new window, which the scene's
-        // record names from then on, and read back as it was.
+        // on the device), then the document put back pristine (ruling 1292): a copy opened in a new window and read back
+        // as it was, the edited one closed with no sheet, and the copy the scene's record from then on.
         case 'field-caret': return {answer: {placed: true, count: 1, write: 0, caret: {location: 0, length: 0}, length: 512}, at};
         case 'field-reopen': {
           const record = records.textedit, previous = record.window.number;
           record.window = {number: ++pid, bounds};
-          return {answer: {restored: true, reopened: true, pressed: 0, moved: null, count: 1, length: 512, window: {number: record.window.number}, previous}, at};
+          return {answer: {restored: true, reopened: true, pressed: 0, sheet: 'none', moved: null, count: 1, length: 512, window: {number: record.window.number}, previous}, at};
         }
         // Ruling 1292's probe readings of TextEdit's window, recorded and never judged.
         case 'readings': return {answer: {read: true, count: 1, elements: 1210, capped: false, valueMs: 3.25, valueLength: 2048, undo: {item: 'cantUndo', action: null, enabled: false}}, at};

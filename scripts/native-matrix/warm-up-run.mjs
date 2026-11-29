@@ -17,9 +17,9 @@
 // Each field is put back on the neutral path, the harness's own Accessibility write (./matrix-device.mjs, ./panel-ax.swift;
 // as ruling 1229(b)), never the engine under test: the web fields emptied (`field-empty`: they start empty), TextEdit's
 // document put back pristine (ruling 1292: its text is the frontmost cases' fixture, so the caret is put at its start
-// and its digest kept on the device before the typing, `field-caret`; after it the document is replaced, its window
-// closed and the run's file opened again in the same TextEdit, and the new document read back by that digest,
-// `field-reopen`; the lane's engine is then bound to TextEdit again, as the run's binds bound it). Those writes run
+// and its digest kept on the device before the typing, `field-caret`; after it the document is replaced, a pristine
+// copy of the run's file opened beside it in the same TextEdit and read back by that digest, then the edited window
+// closed, `field-reopen`; the lane's engine is then bound to TextEdit again, as the run's binds bound it). Those writes run
 // only on a GitHub-hosted runner, so off one nothing is typed, as no field could be put back: each step is recorded
 // skipped.
 //
@@ -81,8 +81,9 @@ const KEPT = Object.freeze(['emptied', 'restored', 'reopened', 'placed', 'count'
 const WHY = Object.freeze([...FIELD_WHY, 'command-failed', 'no-answer']);
 export const publicAnswer = a => ({...Object.fromEntries(Object.entries(a ?? {}).filter(([k, v]) => KEPT.includes(k) && (v === null || ['number', 'boolean'].includes(typeof v)
   || (k === 'caret' && Number.isSafeInteger(v?.location) && Number.isSafeInteger(v?.length))))),
-  // The reopened document's window (ruling 1292): its number and the one it replaced.
+  // The reopened document's window (ruling 1292): its number, the one it replaced, and what the close met (a sheet).
   ...(Number.isSafeInteger(a?.window?.number) ? {window: {number: a.window.number}} : {}), ...(Number.isSafeInteger(a?.previous) ? {previous: a.previous} : {}),
+  ...(['none', 'answered', 'unanswered'].includes(a?.sheet) ? {sheet: a.sheet} : {}),
   ...(a?.why ? {why: WHY.includes(a.why) ? a.why : 'other'} : {})});
 // The harness's write, a command that threw recorded by its exit code alone (never its words) and never the run's stop.
 // -> its answer, allowlisted (publicAnswer) | {[key]: false, why: 'command-failed' | 'no-answer', exitCode?}.
@@ -137,8 +138,8 @@ export async function typingWarmUp(ctx, scenes) {
 // so a field that then does not read back is recorded alone. TextEdit's document is the RTF file the scene opened at
 // its `up` (../repl-parity/scenes-mac.mjs textEditDocument), whose bold line no Accessibility write of the whole text
 // (AXValue, a plain string) restores and whose undo history and layout a strip of the typing would leave changed
-// (ruling 1292: 46204340204's TextEdit rows ran slower after it): it is opened again, a new document in the same
-// TextEdit process, so the pid every bind, tap and guard names stays the run's, and its window is a new one, which the
+// (ruling 1292: 46204340204's TextEdit rows ran slower after it): it is replaced by a pristine copy, a new document in
+// the same TextEdit process, so the pid every bind, tap and guard names stays the run's, and its window is a new one, which the
 // lane's engine is bound to again (`ctx.rebind`, ./run.mjs bindScene: TextEdit in front, then the run's bind cell),
 // recorded on the step (`rebound`). A bind that fails stops the run, as the run's own binds do.
 async function typeInto(ctx, venue, seen) {
@@ -159,8 +160,8 @@ async function typeInto(ctx, venue, seen) {
   const done = answer => answer[textedit ? 'restored' : 'emptied'] === true;
   seen.neutral = putBack();
   if (!done(seen.neutral) && seen.sent) {
-    // Once more: a reopen opens the run's file again whatever the first left (a window it already closed is not
-    // pressed again) and confirms it by its digest.
+    // Once more: a first try that failed before its close left the edited window the scene's, and one that failed after
+    // it left the copy the scene's; either way the second swaps in a copy of its own and confirms it by its digest.
     seen.secondTry = putBack();
     if (!done(seen.secondTry)) throw new FixtureChanged(venue, seen.secondTry.why ?? 'other');
   }

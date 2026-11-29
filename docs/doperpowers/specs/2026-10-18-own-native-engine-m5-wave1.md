@@ -420,37 +420,68 @@ session's to add on `docs/117-progress`).
 - 2026-11-29, ruling 1292 (1): TextEdit's document is put back pristine, not stripped. In 46204340204 cua's TextEdit
   speed rows ran 1.6–2.5× slower than in 46165236186 on the same build and image, and the vendor's getAXState.tree
   slowed too; the one input before row 0 that differs is the warm-up's typing into TextEdit and its put-back.
-  - Mechanism: close and reopen in the same TextEdit process (`field-reopen`, scripts/native-matrix/matrix-device.mjs
-    reopenUserDocument; scripts/repl-parity/scenes-mac.mjs reopenTextEdit). The harness's AX helper presses the
-    window's close button (panel-ax `close`, exactly one top-level window at the bounds); TextEdit saves the edited
-    saved document as it closes, with no sheet. The run's file is then written again from the fixture's own bytes
-    (textEditDocument, with the record's layout and view) and opened with `open -g -a`, without `-n`, so the running
-    instance takes it. A new document is a new NSDocument and text view: no undo history and no layout or attribute
-    runs left by the typing or by a strip of it.
+  - Mechanism: a swap in the same TextEdit process, so TextEdit never has no window (`field-reopen`,
+    scripts/native-matrix/matrix-device.mjs reopenUserDocument; scripts/repl-parity/scenes-mac.mjs reopenTextEdit).
+    A first draft (ba7c82da0) closed the window and then reopened the file. A process with no window could be
+    terminated or show its Open panel, so the controller had it redone, and the copy now opens first.
+    1. A pristine copy is written from the fixture's own bytes (textEditDocument, with the record's layout and view)
+       under a fresh path with the same file name (`reopened-<n>/` beside the run's file). The same name gives the
+       same window title. A fresh path is needed because opening the edited document's own path only brings that
+       document forward.
+    2. The copy is opened with `open -g -a`, without `-n`, so the running instance takes it. It must be TextEdit's one
+       new on-screen window, held 2.5 s (awaitNewWindow).
+    3. It is verified at its own frame: the same pid, and its field reads back with the length and digest that
+       field-caret kept before the typing.
+    4. Only then is the edited window closed. The harness's AX helper (panel-ax `close`) presses its close button,
+       which needs exactly one top-level window at the bounds.
+    5. The copy is moved to the closed window's frame, and the copy, its window and its path, become the scene's
+       record (`document`, `window`).
+    A new document is a new NSDocument and text view: no undo history, and no layout or attribute runs left by the
+    typing or by a strip of it.
+  - How the close avoids or answers the save sheet:
+    - TextEdit autosaves the run's RTF in place, so closing it saves it without asking, unless "Ask to keep changes
+      when closing documents" is on. The scene's launch arguments now pin that setting off for the TextEdit process
+      alone (`-NSCloseAlwaysConfirmsChanges NO`, in the argument domain, as the existing
+      `-NSRequiresOpenUntitledWindowAtLaunch NO`).
+    - A sheet the close raises all the same (say, a failed autosave's) is answered within the same helper call, by
+      the sheet's own button titled Don't Save, never Save or any other. The helper polls the closed window for an
+      AXSheet child for up to 2 s, or until the window is gone.
+    - A sheet without that button is left unanswered, and the swap fails closed `sheet-unanswered`.
+    - Whatever the copy's state, the edited document's own file is left as the close leaves it. The scene reads the
+      copy's path from then on.
   - Why not the others. Revert to Saved: autosave-in-place makes the typed text the saved version, and the menu and
     its sheet cannot be proven here. Rewriting the file under the open document: TextEdit's external-change handling
     can raise a dialog, and its timing is TextEdit's. Quit and relaunch: a new pid, which the R3 witness taps (started
     before the warm-up), the key guard and both lanes' binds name, and a cold process.
-  - What reopening changes, and how each is handled. The pid stays (checked before the close, after it and after the
-    open; otherwise `relaunched`). The window number is new: recorded in the scene's state once it is TextEdit's only
-    on-screen window (awaitOnlyWindow, as `up` waits), so every device read (key window, alert bounds, guards) names
-    it, and the controller's record follows. The frame: moved back to the closed window's by AXPosition when it opened
-    elsewhere; a size that differs, or a move that does not take, is `frame-changed`. The key state and the engines'
-    binding: the lane's engine is bound again (run.mjs bindScene: TextEdit activated and checked front and key, then
-    the run's own bind cell under the same `bind:textedit` label); a bind that fails stops the run, as the run's binds
-    do.
-  - The digest check stays: the reopened field must read back with the length and digest field-caret kept before the
-    typing (`not-own-text`, `value-unread` otherwise). Fail-closed stays: a put-back that does not hold is tried once
-    more (a window the first try already closed is not pressed again), and a second failure raises FixtureChanged.
-    New FIELD_WHY codes: close-failed, still-open, relaunched, reopen-failed, frame-changed. Both lanes run the same
-    steps.
-  - The other restores the judged rows depend on: the web fields' field-empty (they start empty: an AXValue of "" is
-    their pristine state) and the composing groups' field-empty of their user windows, TextEdit's document included,
-    which are those rows' own prepares, not put-backs. The speed-extra cell's setValue.document is an engine case of
-    the full run's sequence, run on both lanes, and stays. The strip (`field-strip`, panel-ax `strip`) is removed.
-  - Not provable here: that TextEdit closes the edited document without a sheet and opens the file again in the same
-    process with its window at the same frame. The hosted run proves it, and each way it could fail stops the run
-    with its code.
+  - What the swap changes, and how each is handled.
+    - The pid stays. It is checked before the open, after it and after the close; otherwise `relaunched`.
+    - The window number is new. It is recorded in the scene's state once the edited window has closed, so every
+      device read (key window, alert bounds, guards) names it, and the controller's record follows.
+    - The frame: the copy is moved to the closed window's frame by AXPosition. A size that differs, or a move that
+      does not take, is `frame-changed`.
+    - The key state and the engines' binding: the lane's engine is bound again (run.mjs bindScene: TextEdit activated
+      and checked front and key, then the run's own bind cell under the same `bind:textedit` label). A bind that fails
+      stops the run, as the run's binds do.
+  - Fail-closed.
+    - A failure before the edited window's close closes the unedited copy again, which raises no prompt, so the edited
+      window stays the scene's. Those failures: the copy not its own text (`not-own-text`, `value-unread`,
+      `windows-ambiguous`), the close not pressed (`close-failed`), the sheet unanswered (`sheet-unanswered`), or the
+      edited window still open after 10 s (`still-open`).
+    - A frame not put back leaves the copy the scene's, so the second try swaps it in turn.
+    - A put-back that does not hold is tried once more, and a second failure raises FixtureChanged.
+    - FIELD_WHY codes: close-failed, sheet-unanswered, still-open, relaunched, reopen-failed, frame-changed.
+    - Both lanes run the same steps.
+  - The other restores the judged rows depend on are prepares, not put-backs. The web fields' field-empty restores
+    their pristine state, since they start empty and an AXValue of "" is that state. The composing groups' field-empty
+    of their user windows, TextEdit's document included, is those rows' own prepare. The speed-extra cell's
+    setValue.document is an engine case of the full run's sequence, run on both lanes, and stays. The strip
+    (`field-strip`, panel-ax `strip`) is removed.
+  - Not provable here. Only the hosted run can prove these, and each way they could fail stops the run with its code:
+    - that TextEdit opens the copy as a second window of the same process;
+    - that the window title is unchanged with two documents of one name open for a moment;
+    - that the close raises no sheet.
+    If the copy opens exactly on the edited window's frame, the two cannot be told apart by bounds, and the swap
+    fails `windows-ambiguous`.
 - 2026-11-29, ruling 1290: #612's finding keys on how long the call lasted against the request deadline, not on
   timeoutReached alone. In 46204340204's runs 2 and 3, the cua lane recorded `method
   windowless/background/getAXState.noWindow@finder act` as a slow call: 5.12 s, timeoutReached. That is the

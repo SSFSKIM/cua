@@ -63,7 +63,7 @@ test('the typing warm-up: one typeText into each text venue before the first jud
   assert.ok(Number.isSafeInteger(reopened.window?.number) && Number.isSafeInteger(reopened.previous) && reopened.window.number !== reopened.previous, JSON.stringify(reopened));
   assert.deepEqual(strip(result.meta.warmUp.steps), [
     {venue: 'textedit', kind: 'typeText', sent: true, ok: true, errorName: null, caret: {placed: true, count: 1, write: 0, caret: {location: 0, length: 0}, length: 512},
-      neutral: {restored: true, reopened: true, pressed: 0, moved: null, count: 1, length: 512, window: reopened.window, previous: reopened.previous}, rebound: {front: true, bound: true}},
+      neutral: {restored: true, reopened: true, pressed: 0, sheet: 'none', moved: null, count: 1, length: 512, window: reopened.window, previous: reopened.previous}, rebound: {front: true, bound: true}},
     {venue: 'chrome', kind: 'typeText', sent: true, ok: true, errorName: null, neutral: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}},
     {venue: 'electron', kind: 'typeText', sent: true, ok: true, errorName: null, neutral: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}},
   ]);
@@ -110,6 +110,7 @@ test('a warm-up whose cell failed is recorded and stops nothing; a field that re
 // TextEdit's case too.
 test('a fixture the typing changed and the harness could not put back stops the run before any judged row, every sample NO VERDICT by that cause', async () => {
   for (const [venue, command, answer] of [['textedit', 'field-reopen', {restored: false, pressed: 0, moved: null, why: 'still-open'}],
+    ['textedit', 'field-reopen', {restored: false, pressed: 0, sheet: 'unanswered', moved: null, why: 'sheet-unanswered'}],
     ['chrome', 'field-empty', {emptied: false, count: 1, settable: true, write: 0, readBack: 7, reads: 4, why: 'not-empty'}]]) {
     const asked = [];
     const ops = {matrix: (base, a) => { if (a[0] === command && a.includes(venue)) { asked.push(a[0]); return {answer, at: [1, 2]}; } return base(a); }};

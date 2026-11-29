@@ -560,7 +560,7 @@ test('up of each scene: TextEdit on the run\'s document in English, Chrome on th
   const textedit = await upScene('textedit', {run, io});
   assert.equal(fs.readFileSync(textedit.document, 'utf8'), textEditDocument().rtf);
   assert.deepEqual(io.calls[0][1].files, [textedit.document]);
-  assert.deepEqual(io.calls[0][1].args, ['-AppleLanguages', '(en)', '-ApplePersistenceIgnoreState', 'YES', '-NSRequiresOpenUntitledWindowAtLaunch', 'NO']);
+  assert.deepEqual(io.calls[0][1].args, ['-AppleLanguages', '(en)', '-ApplePersistenceIgnoreState', 'YES', '-NSRequiresOpenUntitledWindowAtLaunch', 'NO', '-NSCloseAlwaysConfirmsChanges', 'NO']);
   const chrome = await upScene('chrome', {run, io});
   assert.equal(chrome.page.url, 'http://127.0.0.1:4000/');
   assert.deepEqual(io.calls[1][1].args, chromeArgs({userDataDir: chrome.userDataDir, url: chrome.page.url}));

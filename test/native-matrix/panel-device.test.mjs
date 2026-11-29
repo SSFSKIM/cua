@@ -328,112 +328,138 @@ test('field-caret: the caret put at the field\'s start by the AX helper; the fie
   });
 });
 
-// Ruling 1292: TextEdit's document put back pristine. The scene's window closed by the AX helper, the run's file written
-// again and opened in the same TextEdit process, the new window recorded as the scene's and moved back to the old one's
-// frame, then the field read back with the kept length and digest.
+// Ruling 1292: TextEdit's document put back pristine, swapped so TextEdit never has no window: a pristine copy of the
+// run's file, under a fresh path, opened beside the edited window in the same TextEdit and read back with the kept
+// length and digest; only then the edited window closed (no save sheet, or one answered Don't Save), and the copy moved
+// to its frame and recorded as the scene's, its path the scene's file.
 const RTF = textEditDocument().rtf;
-// The scenes' device reads: TextEdit (pid 300) with its window 10 until the helper's close takes; the open shows
-// window 11 at `opensAt` (the document's frame by default), unless `opens` is false or TextEdit is gone.
-function reopener({opensAt = DOCUMENT.bounds, closes = true, opens = true, alive = true, closeAnswer = {}, moveTo = DOCUMENT.bounds, caret = {}} = {}) {
+const COPY_AT = rect(237, 102, 507, 877);
+// The scenes' device reads: TextEdit (pid 300) with its edited window 10; the open adds window 11 at `opensAt` (TextEdit
+// cascades a new document), unless `opens` is false. The helper's close removes the window at its bounds when `closes`,
+// answering `sheet`; its caret reads `caret`.
+function swapper({opensAt = COPY_AT, closes = true, sheet = 'none', opens = true, alive = true, closeAnswer = {}, moveTo = DOCUMENT.bounds, caret = {}} = {}) {
   const asked = [], opened = [];
   let shown = [{number: 10, bounds: DOCUMENT.bounds, onScreen: true}], clock = 0;
+  const at = text => shown.find(w => rectArg(w.bounds) === text);
   const sceneIo = {runningApps: () => (alive ? [{pid: 300, bundleId: 'com.apple.TextEdit'}] : []), appWindows: () => shown, now: () => clock, sleep: async ms => { clock += ms; },
-    openApp: request => { opened.push(request); if (opens) shown = [{number: 11, bounds: opensAt, onScreen: true}]; }};
+    openApp: request => { opened.push(request); if (opens) shown = [...shown, {number: 11, bounds: opensAt, onScreen: true}]; }};
   const io = {...HOSTED, sceneIo: () => sceneIo, windows: () => shown.map(w => ({...DOCUMENT, number: w.number, bounds: w.bounds})),
     panelAx: args => {
       asked.push(args);
-      if (args[0] === 'close') { if (closes) shown = []; return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, pressed: 0, ...closeAnswer}; }
-      if (args[0] === 'move') { shown = shown.map(w => ({...w, bounds: moveTo})); return {trusted: true, found: true, windows: 1, kind: 'window', size: null, position: 0, readBack: moveTo}; }
-      return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, count: 1, walked: 12, write: 0, caret: {location: 0, length: 0}, length: 512, digest: DIGEST, ...caret};
+      const w = at(args[2]);
+      if (args[0] === 'close') {
+        // The copy, unedited, always closes; the edited window as `closes` says.
+        if (w && (w.number === 11 || closes)) shown = shown.filter(x => x !== w);
+        return {trusted: true, found: Boolean(w), windows: shown.length, kind: w ? 'window' : null, windowMatches: w ? 1 : 0, pressed: w ? 0 : null, sheet: w?.number === 10 ? sheet : 'none', answered: null, ...(w?.number === 10 ? closeAnswer : {})};
+      }
+      if (args[0] === 'move') { shown = shown.map(x => (x === w ? {...x, bounds: moveTo} : x)); return {trusted: true, found: true, windows: 1, kind: 'window', size: null, position: 0, readBack: moveTo}; }
+      return {trusted: true, found: true, windows: 2, kind: 'window', windowMatches: 1, count: 1, walked: 12, write: 0, caret: {location: 0, length: 0}, length: 512, digest: DIGEST, ...caret};
     }};
-  return {io, asked, opened};
+  return {io, asked, opened, shown: () => shown};
 }
+const rectArg = b => [b.x, b.y, b.width, b.height].join(',');
 const withDocument = async body => {
   const dir = fs.mkdtempSync(join(tmpdir(), 'field-reopen-'));
-  const document = join(dir, 'cua-scene.rtf');
+  const document = join(dir, 'textedit', 'cua-scene.rtf');
   try {
+    fs.mkdirSync(join(dir, 'textedit'));
     fs.writeFileSync(document, 'what the typing saved');
     writeState(dir, {scenes: {textedit: {...TEXTEDIT, app: '/System/Applications/TextEdit.app', document, window: {number: 10, bounds: DOCUMENT.bounds}}}});
     fs.writeFileSync(join(dir, 'field-textedit.kept'), `${JSON.stringify({length: 512, digest: DIGEST})}\n`, {mode: 0o600});
     return await body(dir, document);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 };
+const reopenOf = async (dir, io) => (await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io})).answer;
 
-test('field-reopen: the window closed by the AX helper, the run\'s file written again from the fixture and opened in the same TextEdit, the new window recorded, its field read back with the kept digest', async () => {
+test('field-reopen: a pristine copy under a fresh path opened beside the edited window and verified by the kept digest, then the edited window closed, the copy moved to its frame and recorded', async () => {
   await withDocument(async (dir, document) => {
-    const {io, asked, opened} = reopener();
-    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
-    assert.deepEqual(out.answer, {restored: true, reopened: true, pressed: 0, moved: null, count: 1, length: 512, window: {number: 11}, previous: 10});
-    assert.deepEqual(asked, [['close', '300', '213,78,507,877'], ['caret', '300', '213,78,507,877', 'AXTextArea', 'First Text View']]);
-    assert.deepEqual(opened, [{app: '/System/Applications/TextEdit.app', files: [document]}], 'no new instance: the running TextEdit takes the open');
-    assert.equal(fs.readFileSync(document, 'utf8'), RTF, 'the fixture\'s own bytes');
-    assert.equal(fs.statSync(document).mode & 0o777, 0o600);
+    const {io, asked, opened, shown} = swapper();
+    const answer = await reopenOf(dir, io);
+    assert.deepEqual(answer, {restored: true, reopened: true, pressed: 0, sheet: 'none', moved: 0, count: 1, length: 512, window: {number: 11}, previous: 10});
+    const copy = join(dir, 'textedit', 'reopened-1', 'cua-scene.rtf');
+    assert.deepEqual(opened, [{app: '/System/Applications/TextEdit.app', files: [copy]}], 'the same file name, so the same title; no new instance');
+    assert.deepEqual(asked, [['caret', '300', rectArg(COPY_AT), 'AXTextArea', 'First Text View'], ['close', '300', rectArg(DOCUMENT.bounds)], ['move', '300', rectArg(COPY_AT), rectArg(DOCUMENT.bounds)]],
+      'verified at its own frame before the edited window is closed; moved only once that window is gone');
+    assert.equal(fs.readFileSync(copy, 'utf8'), RTF);
+    assert.equal(fs.statSync(copy).mode & 0o777, 0o600);
+    assert.equal(fs.readFileSync(document, 'utf8'), 'what the typing saved', 'the edited document\'s own file is left alone');
     const recorded = readState(dir).scenes.textedit;
-    assert.deepEqual([recorded.pid, recorded.window, recorded.reopened], [300, {number: 11, bounds: DOCUMENT.bounds}, 1]);
-    assert.ok(!JSON.stringify(out).includes(DIGEST), 'the digest stays on the device');
+    assert.deepEqual([recorded.pid, recorded.document, recorded.window, recorded.reopened], [300, copy, {number: 11, bounds: DOCUMENT.bounds}, 1]);
+    assert.deepEqual(shown().map(w => w.number), [11]);
+    assert.ok(!JSON.stringify(answer).includes(DIGEST), 'the digest stays on the device');
   });
 });
 
-test('field-reopen: a window that opened elsewhere is moved back to the closed one\'s frame; one that will not go there is frame-changed, recorded as the scene\'s', async () => {
+test('field-reopen: a sheet the close raised is answered Don\'t Save by the helper; one it could not answer fails closed, the copy closed again and the edited window still the scene\'s', async () => {
   await withDocument(async dir => {
-    const {io, asked} = reopener({opensAt: rect(240, 100, 507, 877)});
-    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
-    assert.deepEqual([out.answer.restored, out.answer.moved], [true, 0]);
-    assert.deepEqual(asked[1], ['move', '300', '240,100,507,877', '213,78,507,877']);
-    assert.deepEqual(readState(dir).scenes.textedit.window, {number: 11, bounds: DOCUMENT.bounds});
+    const answer = await reopenOf(dir, swapper({sheet: 'answered'}).io);
+    assert.deepEqual([answer.restored, answer.sheet], [true, 'answered']);
   });
-  await withDocument(async dir => {
-    const {io} = reopener({opensAt: rect(240, 100, 600, 877), moveTo: rect(213, 78, 600, 877)});
-    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
-    assert.deepEqual([out.answer.restored, out.answer.reopened, out.answer.why], [false, true, 'frame-changed']);
-    assert.equal(readState(dir).scenes.textedit.window.number, 11, 'the window that opened is the scene\'s, so a second try closes it');
+  await withDocument(async (dir, document) => {
+    const {io, asked, shown} = swapper({sheet: 'unanswered', closes: false});
+    const answer = await reopenOf(dir, io);
+    assert.deepEqual([answer.restored, answer.why, answer.sheet, answer.pressed], [false, 'sheet-unanswered', 'unanswered', 0]);
+    assert.deepEqual(asked.at(-1), ['close', '300', rectArg(COPY_AT)], 'the copy taken back');
+    assert.deepEqual(shown().map(w => w.number), [10]);
+    assert.deepEqual([readState(dir).scenes.textedit.window.number, readState(dir).scenes.textedit.document], [10, document]);
   });
 });
 
-test('field-reopen fails closed with why: a close not pressed or that did not take, TextEdit gone, no document window, or not its own text', async () => {
-  const answerOf = async options => withDocument(async dir => (await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io: reopener(options).io})).answer);
-  assert.deepEqual(await answerOf({closeAnswer: {pressed: null}, closes: false}),
-    {restored: false, pressed: null, moved: null, why: 'close-failed', reason: 'window 10\'s close button was not pressed (no button found)'});
-  assert.equal((await answerOf({closeAnswer: {windowMatches: 2}, closes: false})).why, 'windows-ambiguous');
-  assert.equal((await answerOf({closes: false})).why, 'still-open');
-  assert.equal((await answerOf({alive: false})).why, 'relaunched');
-  assert.equal((await answerOf({opens: false})).why, 'reopen-failed');
-  const other = await answerOf({caret: {digest: 'b'.repeat(64)}});
-  assert.deepEqual([other.restored, other.reopened, other.why], [false, true, 'not-own-text']);
-  assert.equal((await answerOf({caret: {length: 500}})).why, 'not-own-text');
-  assert.equal((await answerOf({caret: {length: null, digest: null}})).why, 'value-unread');
+test('field-reopen fails closed with why: a copy not its own text, a close not pressed or that did not take, TextEdit gone, no copy, a frame not put back', async () => {
+  const run = async (options, check) => withDocument(async (dir, document) => { const d = swapper(options); await check(await reopenOf(dir, d.io), d, dir, document); });
+  await run({caret: {digest: 'b'.repeat(64)}}, (a, {asked, shown}) => {
+    assert.deepEqual([a.restored, a.why], [false, 'not-own-text']);
+    assert.ok(!asked.some(x => x[0] === 'close' && x[2] === rectArg(DOCUMENT.bounds)), 'the edited window is never closed before the copy verifies');
+    assert.deepEqual(shown().map(w => w.number), [10], 'the copy closed again');
+  });
+  await run({caret: {length: 500}}, a => assert.equal(a.why, 'not-own-text'));
+  await run({caret: {length: null, digest: null}}, a => assert.equal(a.why, 'value-unread'));
+  await run({caret: {windowMatches: 2}}, a => assert.equal(a.why, 'windows-ambiguous'));
+  await run({closeAnswer: {pressed: null}, closes: false}, (a, {shown}) => {
+    assert.deepEqual([a.why, a.reason], ['close-failed', 'window 10\'s close button was not pressed (no button found)']);
+    assert.deepEqual(shown().map(w => w.number), [10]);
+  });
+  await run({closes: false}, (a, d, dir, document) => {
+    assert.equal(a.why, 'still-open');
+    assert.equal(readState(dir).scenes.textedit.document, document);
+  });
+  await run({alive: false}, a => assert.equal(a.why, 'relaunched'));
+  await run({opens: false}, (a, {asked}) => { assert.equal(a.why, 'reopen-failed'); assert.deepEqual(asked, []); });
+  await run({moveTo: rect(213, 78, 600, 877)}, (a, d, dir) => {
+    assert.deepEqual([a.restored, a.reopened, a.why], [false, true, 'frame-changed']);
+    assert.equal(readState(dir).scenes.textedit.window.number, 11, 'the copy is the scene\'s once the edited window is gone, so a second try swaps it');
+  });
 });
 
-test('field-reopen: a window a first try already closed is not pressed again; nothing kept, another scene, or off a hosted runner: nothing closed', async () => {
+test('field-reopen: nothing kept, another scene, the scene\'s window gone, or off a hosted runner: nothing opened', async () => {
   await withDocument(async dir => {
-    const {io, asked} = reopener();
-    const live = io.sceneIo(), base = live.openApp;
-    let shown = [];
-    live.appWindows = () => shown;
-    live.openApp = request => { base(request); shown = [{number: 11, bounds: DOCUMENT.bounds, onScreen: true}]; };
-    io.windows = () => shown.map(w => ({...DOCUMENT, number: w.number, bounds: w.bounds}));
-    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
-    assert.deepEqual([out.answer.restored, out.answer.pressed], [true, null]);
-    assert.ok(!asked.some(a => a[0] === 'close'), 'no close pressed');
+    const {io, opened} = swapper();
+    io.sceneIo().appWindows = () => [];
+    assert.equal((await reopenOf(dir, io)).why, 'window-off-screen');
+    assert.deepEqual(opened, []);
   });
   await withDocument(async dir => {
     fs.rmSync(join(dir, 'field-textedit.kept'));
-    const {io, asked} = reopener();
-    assert.deepEqual((await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io})).answer, {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was closed'});
+    const {io, asked} = swapper();
+    assert.deepEqual(await reopenOf(dir, io), {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was opened'});
     assert.deepEqual(asked, []);
     await assert.rejects(main(['field-reopen', '--run', dir, '--scene', 'chrome'], {io}), /field-reopen names the textedit scene/);
     const off = {env: {}, platform: 'darwin', panelAx: () => assert.fail('the helper is not asked'), windows: () => assert.fail('nothing read'), sceneIo: () => assert.fail('nothing opened')};
-    assert.deepEqual((await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io: off})).answer, {restored: false, why: 'off-hosted', refused: MOVE_REFUSED_OFF_HOSTED});
+    assert.deepEqual(await reopenOf(dir, off), {restored: false, why: 'off-hosted', refused: MOVE_REFUSED_OFF_HOSTED});
   });
 });
 
-// The helper's close presses only a top-level window's own close button, found as the field verbs find their window.
-test('the AX helper\'s close presses the AXCloseButton of exactly one top-level window at the bounds, never a sheet\'s', () => {
+// The helper's close presses only a top-level window's own close button, found as the field verbs find their window,
+// and answers a sheet the close raised by its Don't Save button alone.
+test('the AX helper\'s close presses the AXCloseButton of exactly one top-level window at the bounds; a sheet it raised is answered Don\'t Save, never Save', () => {
   const source = fs.readFileSync(new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url), 'utf8');
-  const close = source.slice(source.indexOf('if args[1] == "close" {'), source.indexOf('if args[1] == "move" {'));
+  const close = source.slice(source.indexOf('if args[1] == "close" {'), source.indexOf('if fieldVerbs[args[1]] != nil {'));
   assert.match(close, /if windowMatches == 1, let topLevel, let raw = read\(topLevel, kAXCloseButtonAttribute\)/);
   assert.match(close, /AXUIElementPerformAction\(raw as! AXUIElement, kAXPressAction as CFString\)/);
-  assert.doesNotMatch(close, /sheet/);
+  assert.match(close, /children\(topLevel\)\.first\(where: \{ role\(\$0\) == kAXSheetRole \}\)/);
+  assert.match(close, /t == "Don't Save" \|\| t == "Don\\u\{2019\}t Save"/);
+  assert.doesNotMatch(close, /"Save"|"Cancel"|"Delete"/, 'no other button of the sheet is ever pressed');
+  assert.match(close, /answer\["sheet"\] = "unanswered"/);
 });
 
 // ---- ruling 1292's probe readings, recorded and never judged ---------------------------------------------------------

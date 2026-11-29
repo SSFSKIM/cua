@@ -306,7 +306,7 @@ export const USER_FIELDS = Object.freeze({textedit: {role: 'AXTextArea', name: '
 // Why a field write did not hold, as a fixed code beside the reason's sentence (`why`): what a public record keeps
 // (./warm-up-run.mjs), never the sentence.
 export const FIELD_WHY = Object.freeze(['off-hosted', 'scene-not-up', 'windows-unread', 'window-off-screen', 'untrusted', 'no-window', 'windows-ambiguous', 'no-field',
-  'fields-ambiguous', 'not-empty', 'value-unread', 'caret-elsewhere', 'not-kept', 'not-own-text', 'close-failed', 'still-open', 'relaunched', 'reopen-failed', 'frame-changed']);
+  'fields-ambiguous', 'not-empty', 'value-unread', 'caret-elsewhere', 'not-kept', 'not-own-text', 'close-failed', 'sheet-unanswered', 'still-open', 'relaunched', 'reopen-failed', 'frame-changed']);
 // The one field the AX helper would write in `scene`'s recorded window, or why there is none to write (`fail`: the
 // command's answer, `failed` with the reason or the refusal). Hosted only, as every helper write. -> {field, pid,
 // bounds} | {fail}.
@@ -389,28 +389,40 @@ function keptOf(io, scene) {
 const near = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 2);
 // TextEdit's document put back pristine (ruling 1292): what the warm-up typed is not stripped from the document it typed
 // into, whose undo history, layout and attribute runs the typing and a strip would leave changed, but the document
-// replaced. The scenes' own step (../repl-parity/scenes-mac.mjs reopenTextEdit) closes the scene's window by the
-// harness's AX helper (./panel-ax.swift close), writes the run's file again from the fixture's bytes, opens it in the
-// same TextEdit process and records the new window as the scene's; the new window is moved back to the closed one's
-// frame by the helper when it opened elsewhere (AXPosition alone, as placement moves a panel; a size that differs, or a
-// move that does not take, is `frame-changed`). Then its field is read as `caret` reads it and must give the kept length
-// and digest: the run's binds (./run.mjs bindScene) and every device read (the state's window) then name the new window.
-// io as caretUserField's, with sceneIo() (the scenes' device reads: appWindows, runningApps, openApp, now, sleep). ->
-// {restored, reopened, pressed, moved, count, length, window: {number}, previous} | {restored: false, reopened?, why,
-// reason} | {restored: false, why, refused}.
+// replaced, without TextEdit ever having no window. The scenes' own step (../repl-parity/scenes-mac.mjs reopenTextEdit)
+// opens a pristine copy of the run's file beside it in the same TextEdit process; here the copy's field is read as
+// `caret` reads it, at the copy's own frame, and must give the kept length and digest (`verify`); only then is the edited
+// window closed by the harness's AX helper (./panel-ax.swift close: its close button, a sheet the close raised all the
+// same answered Don't Save, never Save; the scene's launch argument NSCloseAlwaysConfirmsChanges NO keeps the close
+// from prompting), and the copy moved to the closed window's frame (AXPosition alone, as placement moves a panel; a size
+// that differs, or a move that does not take, is `frame-changed`). The run's binds (./run.mjs bindScene) and every
+// device read (the state's window and file) then name the copy. io as caretUserField's, with sceneIo() (the scenes'
+// device reads: appWindows, runningApps, openApp, now, sleep). -> {restored, reopened, pressed, sheet, moved, count,
+// length, window: {number}, previous} | {restored: false, reopened?, why, reason, ...} | {restored: false, why, refused}.
+const SHEETS = ['none', 'answered', 'unanswered'];
 export async function reopenUserDocument({scene}, io) {
   if (scene !== 'textedit') throw new Error('field-reopen names the textedit scene: its document is the one the harness opens again');
   const refused = moveRefusal(io, null);
   if (refused) return {restored: false, why: 'off-hosted', refused: refused.refused};
   const kept = keptOf(io, scene);
-  if (!kept) return {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was closed'};
-  let pressed = null, moved = null;
+  if (!kept) return {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was opened'};
+  const {role, name} = USER_FIELDS.textedit;
+  let moved = null, read = {count: 0, length: null};
+  const verify = ({bounds}) => {
+    const a = io.panelAx(['caret', String(io.state().scenes.textedit.pid), rectArg(bounds), role, name]);
+    const unfound = windowFound(a, {});
+    if (unfound) return {fail: unfound};
+    read = {count: num(a.count) ?? 0, length: num(a.length)};
+    if (read.count !== 1) return {fail: countFailure(read.count)};
+    if (read.length === null || typeof a.digest !== 'string') return {fail: {why: 'value-unread', reason: 'the copy\'s value was unread'}};
+    if (read.length !== kept.length || a.digest !== kept.digest) return {fail: {why: 'not-own-text', reason: 'the copy did not read as the text kept before the typing'}};
+    return {ok: true};
+  };
+  // The edited window's close, and the copy's when a failure before that close takes it back (unedited: no prompt).
   const close = ({pid, bounds}) => {
     const a = io.panelAx(['close', String(pid), rectArg(bounds)]);
     const unfound = windowFound(a, {});
-    if (unfound) return {fail: unfound};
-    pressed = num(a.pressed);
-    return {pressed};
+    return unfound ? {fail: unfound} : {pressed: num(a.pressed), sheet: SHEETS.includes(a.sheet) ? a.sheet : null};
   };
   const place = ({number, bounds}, from) => {
     if (near(bounds, from)) return {bounds};
@@ -420,19 +432,10 @@ export async function reopenUserDocument({scene}, io) {
     if (back && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(back[k])) && near(back, from)) return {bounds: {x: back.x, y: back.y, width: back.width, height: back.height}};
     return {why: 'frame-changed', reason: `window ${number} opened at ${rectArg(bounds)} and read back ${back ? rectArg(back) : 'unread'} after its move (AXError ${moved ?? 'none'}), not at the closed window's ${rectArg(from)}`};
   };
-  const opened = await reopenTextEdit({run: io.dir, io: io.sceneIo(), close, place});
-  const done = {pressed, moved};
+  const opened = await reopenTextEdit({run: io.dir, io: io.sceneIo(), verify, close, place});
+  const done = {pressed: opened.closed?.pressed ?? null, sheet: opened.closed?.sheet ?? null, moved, ...read};
   if (!opened.reopened) return {restored: false, ...(opened.window ? {reopened: true} : {}), ...done, why: opened.why, reason: opened.reason};
-  const found = userFieldOf(scene, io, 'field-reopen', {restored: false, reopened: true, ...done});
-  if (found.fail) return found.fail;
-  const a = io.panelAx(['caret', String(found.pid), found.bounds, found.field.role, found.field.name]);
-  const unfound = windowFound(a, {restored: false, reopened: true, ...done});
-  if (unfound) return unfound;
-  const read = {reopened: true, ...done, count: num(a.count) ?? 0, length: num(a.length), window: {number: opened.window.number}, previous: opened.previous};
-  if (read.count !== 1) return {restored: false, ...read, ...countFailure(read.count)};
-  if (read.length === null || typeof a.digest !== 'string') return {restored: false, ...read, why: 'value-unread', reason: 'the reopened document\'s value was unread'};
-  if (read.length !== kept.length || a.digest !== kept.digest) return {restored: false, ...read, why: 'not-own-text', reason: 'the reopened document did not read as the text kept before the typing'};
-  return {restored: true, ...read};
+  return {restored: true, reopened: true, ...done, window: {number: opened.window.number}, previous: opened.previous};
 }
 
 // Ruling 1292's probe readings of the scene's window, by the harness's AX helper (./panel-ax.swift readings), a read

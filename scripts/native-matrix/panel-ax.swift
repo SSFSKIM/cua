@@ -47,9 +47,13 @@
 //       document's with them, never printing either).
 //   panel-ax close <pid> <x,y,w,h>
 //       That top-level window (never a sheet; exactly one of the app's windows at the bounds, as `empty` finds it)
-//       closed: its AXCloseButton pressed (ruling 1292: TextEdit's document put back pristine by closing its window and
-//       opening the run's file again, ../repl-parity/scenes-mac.mjs reopenTextEdit). -> {"trusted", "found", "windows",
-//       "kind", "windowMatches", "pressed"}: the AXError of the press (0 is success, null when nothing was pressed).
+//       closed: its AXCloseButton pressed (ruling 1292: TextEdit's edited document closed once a pristine copy stands
+//       beside it, ../repl-parity/scenes-mac.mjs reopenTextEdit). Then, for up to 2 s, until the window is gone: a sheet
+//       the close raised on it (the save prompt, which the scene's launch argument NSCloseAlwaysConfirmsChanges NO keeps
+//       from asking) is answered by its own button titled Don't Save, never Save or any other; a sheet without that
+//       button is left unanswered. -> {"trusted", "found", "windows", "kind", "windowMatches", "pressed", "sheet":
+//       "none" | "answered" | "unanswered" | null, "answered"}: `pressed` the AXError of the press (0 is success, null
+//       when nothing was pressed), `sheet` null when nothing was pressed, `answered` the AXError of the Don't Save press.
 //   panel-ax readings <pid> <x,y,w,h> <role> <name>
 //       A read, no write (ruling 1292's probe readings, recorded and never judged): the window's Accessibility tree
 //       size, the field's AXValue read once and timed, and the app's Edit > Undo item. The window and the field found as
@@ -148,16 +152,6 @@ if args[1] == "raise" {
   exit(0)
 }
 
-if args[1] == "close" {
-  let windowMatches = emptyMatches?.count ?? 0
-  answer["windowMatches"] = windowMatches; answer["pressed"] = NSNull()
-  if windowMatches == 1, let topLevel, let raw = read(topLevel, kAXCloseButtonAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
-    answer["pressed"] = Int(AXUIElementPerformAction(raw as! AXUIElement, kAXPressAction as CFString).rawValue)
-  }
-  emit(answer)
-  exit(0)
-}
-
 if args[1] == "move" {
   guard let target = rect(args[4]) else { emit(["trusted": true, "found": false, "failed": "frame"]); exit(64) }
   answer["size"] = NSNull(); answer["position"] = NSNull(); answer["readBack"] = NSNull()
@@ -225,6 +219,32 @@ func undoItem() -> [String: Any] {
   if !cant && text.count > 5 { let action = String(text.dropFirst(5)); out["action"] = UNDO_ACTIONS.contains(action) ? action : "other" }
   out["enabled"] = (read(item, kAXEnabledAttribute) as? Bool).map { $0 as Any } ?? NSNull()
   return out
+}
+
+if args[1] == "close" {
+  let windowMatches = emptyMatches?.count ?? 0
+  answer["windowMatches"] = windowMatches; answer["pressed"] = NSNull(); answer["sheet"] = NSNull(); answer["answered"] = NSNull()
+  if windowMatches == 1, let topLevel, let raw = read(topLevel, kAXCloseButtonAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+    let pressed = Int(AXUIElementPerformAction(raw as! AXUIElement, kAXPressAction as CFString).rawValue)
+    answer["pressed"] = pressed
+    if pressed == 0 {
+      answer["sheet"] = "none"
+      // The closed window reads no role any more; a sheet on it is its AXSheet child.
+      for i in 0..<8 {
+        if i > 0 { usleep(250_000) }
+        if role(topLevel) == nil { break }
+        guard let sheet = children(topLevel).first(where: { role($0) == kAXSheetRole }) else { continue }
+        let dontSave = { (t: String) -> Bool in t == "Don't Save" || t == "Don\u{2019}t Save" }
+        if let button = walk(sheet, { role($0) == kAXButtonRole && (title($0).map(dontSave) ?? false) }) {
+          answer["sheet"] = "answered"
+          answer["answered"] = Int(AXUIElementPerformAction(button, kAXPressAction as CFString).rawValue)
+        } else { answer["sheet"] = "unanswered" }
+        break
+      }
+    }
+  }
+  emit(answer)
+  exit(0)
 }
 
 if fieldVerbs[args[1]] != nil {

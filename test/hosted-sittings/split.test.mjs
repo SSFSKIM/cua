@@ -805,6 +805,8 @@ test('the run jobs: a stopped lane\'s capture, its scenes-down per app, its stal
   assert.match(renderJobs(jobsCheck([j])).join('\n'), /\*\*cua finding \(#612\)\*\*: the call's own duration 216\.0 s, its last engine request 4\.0 s: at least 90% of its 122 s request bound;/);
   inFlight.label = 'bind:textedit';
   assert.doesNotMatch(renderJobs(jobsCheck([j])).join('\n'), /in flight: .*#612/);
+  inFlight.label = 'lane first cell';
+  assert.doesNotMatch(renderJobs(jobsCheck([j])).join('\n'), /in flight: .*#612/);
   inFlight.label = restore;
   // A lane that completed, with no slow call: nothing of either, and #612's clean run said, with the attempt it rests on.
   const clean = renderJobs(jobsCheck([scheduledJob('/j/2')])).join('\n');
@@ -874,8 +876,13 @@ test('#612\'s finding keys on the call\'s duration against the 122 s request bou
   // A timed call the record did not list: its duration alone, under its label, in call order; a listed one not twice.
   const timed = withSlow(scheduledJob('/j/1'), [{...noWindow, label: 'g', ms: 111_000}], {g: [111_000], h: [900, 112_000], 'bind:finder': [118_000]}).jobs[0].slow;
   assert.deepEqual(timed.map(c => [c.label, c.sample, c.call ?? null]), [['g', 2, null], ['h', null, 2]]);
+  // A listed call claims one timing of its label and duration: a second call of the same time is its own finding.
+  const twice = withSlow(scheduledJob('/j/1'), [{...noWindow, label: 'g', ms: 111_000}], {g: [111_000, 111_000]}).jobs[0].slow;
+  assert.deepEqual(twice.map(c => [c.label, c.sample, c.call ?? null]), [['g', 2, null], ['g', null, 2]]);
+  // The lane's first cell (BIND_MS, the serve's start) is a harness step like a bind: its duration alone is none.
+  assert.deepEqual(slowOf([{label: 'lane first cell', sample: 1, ms: 119_000, engineMs: null, errorName: null}]), []);
   assert.match(renderJobs(withSlow(scheduledJob('/j/1'), [], {h: [900, 112_000]})).join('\n'),
-    /^- \*\*cua finding \(#612\)\*\*: \/j\/1 cua run 1 \(matrix\): h \(call 2 under its label\) lasted near its request bound: the call's own duration 112\.0 s, no engine time: at least 90% of its 122 s request bound, though within the lane's limit;/m);
+    /^- \*\*cua finding \(#612\)\*\*: \/j\/1 cua run 1 \(matrix\): h \(call 2 under its label\) lasted near its request bound: the call's own duration 112\.0 s, no engine time recorded: at least 90% of its 122 s request bound, though within the lane's limit;/m);
   // The windowless refusal leaves the clean line stated.
   const text = renderJobs(withSlow(scheduledJob('/j/1'), [noWindow])).join('\n');
   assert.match(text, /^#612 \(ruling 1284\): no recorded #612 finding/m);

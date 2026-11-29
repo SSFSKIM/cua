@@ -381,7 +381,8 @@ session's to add on `docs/117-progress`).
       timeoutReached or an engine time. Past 109.8 s the client has all but given up on the engine, which is the
       stall #612 is about. This amends the review round's first cut: there, a call's own duration counted only with
       timeoutReached, and the coordinator corrected it.
-    - The one exception is a scene bind (`bind:*`, BIND_MS 120 s). Its own cell may spend that long on the
+    - The one exception is a harness setup step with BIND_MS of its own (120 s): a scene bind (`bind:*`) or the
+      lane's first cell (`lane first cell`, which only starts the serve). Its own cell may spend that long on the
       harness's launch and window polling without the engine, so a bind is the finding only on the engine's word:
       its request time, or timeoutReached at that duration.
     - The judge also reads meta.callTimes, because the run side lists in meta.slowCalls only the calls the engine

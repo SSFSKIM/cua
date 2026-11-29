@@ -65,17 +65,18 @@ const otherEngine = engine => (engine === 'cua' ? 'vendor' : 'cua');
 // duration, with or without timeoutReached or an engine time: past that, the client has all but given up on the
 // engine, the stall #612 is about. An expected refusal is not exempt; a timeoutReached well inside the deadline (the
 // windowless getAXState's designed 5 s wait for a window) is no finding. One exception: a harness step whose own cell
-// may spend the deadline without the engine (the scene binds, BIND_MS, the harness's own launch and window polling) is
+// may spend the deadline without the engine (the scene binds and the lane's first cell, BIND_MS: the harness's own
+// launch and window polling, the serve's start) is
 // the finding only on the engine's word, its request time or its timeoutReached at that duration. `ms`: the call's
 // duration (a slow call's own, a timed call's, a late answer's durationMs); `label`: the call's.
 export const REQUEST_DEADLINE_MS = DEFAULT_DEADLINE_MS + DEADLINE_GRACE_MS;
 export const NEAR_REQUEST_DEADLINE_MS = 0.9 * REQUEST_DEADLINE_MS;
-const OWN_LONG_CELL = /^bind:/;
+const OWN_LONG_CELL = /^(?:bind:|lane first cell$)/;
 const near = ms => Number.isFinite(ms) && ms >= NEAR_REQUEST_DEADLINE_MS;
 export const atEngineDeadline = (c, ms = c?.ms, label = c?.label) => near(c?.engineMs)
   || (near(ms) && (!OWN_LONG_CELL.test(String(label ?? '')) || c?.errorName === 'timeoutReached'));
 const deadlineText = (c, ms = c?.ms) => `${near(c?.engineMs) ? `the engine's own request time ${(c.engineMs / 1000).toFixed(1)} s${c.errorName === 'timeoutReached' ? ' (timeoutReached)' : ''}`
-  : `the call's own duration ${(ms / 1000).toFixed(1)} s${c?.errorName === 'timeoutReached' ? ' with the engine\'s timeoutReached' : Number.isFinite(c?.engineMs) ? `, its last engine request ${(c.engineMs / 1000).toFixed(1)} s` : ', no engine time'}`}: at least 90% of its ${REQUEST_DEADLINE_MS / 1000} s request bound`;
+  : `the call's own duration ${(ms / 1000).toFixed(1)} s${c?.errorName === 'timeoutReached' ? ' with the engine\'s timeoutReached' : Number.isFinite(c?.engineMs) ? `, its last engine request ${(c.engineMs / 1000).toFixed(1)} s` : ', no engine time recorded'}`}: at least 90% of its ${REQUEST_DEADLINE_MS / 1000} s request bound`;
 function callsOf(ours) {
   const stopped = [], slow = [];
   // The run's records of one engine and cell: `self` and every complete one beside it.
@@ -95,9 +96,12 @@ function callsOf(ours) {
     for (const c of listed) if (atEngineDeadline(c)) add(c);
     // A call the run's record did not list as slow (it lists the engine's word alone, ../native-matrix/steps.mjs) that
     // lasted near the deadline all the same, by its timed duration (meta.callTimes, in call order under its label).
+    // Each listed call stands for one timing of its label and duration, so a second call of the same time is its own.
+    const unclaimed = [...listed];
     for (const [label, times] of Object.entries(meta.callTimes ?? {})) {
       (Array.isArray(times) ? times : []).forEach((ms, i) => {
-        if (listed.some(c => c.label === label && c.ms === ms)) return;
+        const claimed = unclaimed.findIndex(c => c.label === label && c.ms === ms);
+        if (claimed >= 0) { unclaimed.splice(claimed, 1); return; }
         const c = {label, sample: null, call: i + 1, ms, engineMs: null, errorName: null};
         if (atEngineDeadline(c)) add(c);
       });

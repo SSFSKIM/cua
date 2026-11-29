@@ -3,13 +3,13 @@
 # Per cell and command: n, failures, the latency's median, 90th and 99th percentile and maximum (ms), and how many
 # samples took 250 ms and 1 s or more. --states prints each page's own account of its state at every probe;
 # --slow lists every sample at or over the given latency.
-import json, sys
+import gzip, json, sys
 
 path = sys.argv[1]
 flags = sys.argv[2:]
-rows = [json.loads(line) for line in open(path)]
+rows = [json.loads(line) for line in (gzip.open(path, 'rt') if path.endswith('.gz') else open(path))]
 CELLS = ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive']
-CMDS = ['evaluate', 'dom-query', 'locator-query', 'locator-attr', 'click-move', 'click-press', 'click-release', 'click-verify', 'frames-2', 'screenshot']
+CMDS = ['evaluate', 'dom-query', 'locator-query', 'locator-attr', 'click-move', 'click-press', 'click-release', 'click-verify', 'frames-2', 'wheel', 'screenshot']
 
 
 def pct(sorted_values, q):
@@ -26,7 +26,7 @@ def table(kind, title):
     print(f'\n## {title}\n')
     print('| cell | command | n | failed | p50 | p90 | p99 | max | >=250 ms | >=1 s |')
     print('|---|---|---|---|---|---|---|---|---|---|')
-    for cell in CELLS:
+    for cell in CELLS + ['churn']:
         for cmd in CMDS:
             mine = [r for r in picked if r['cell'] == cell and r['cmd'] == cmd]
             if not mine:
@@ -47,6 +47,16 @@ for r in rows:
         print('DETACH', json.dumps(r))
 table('sample', 'Rounds')
 table('dwell', 'Dwell')
+table('churn', 'Churn (a new tab each time: created, attached, navigated, driven at once, closed)')
+opens = [r for r in rows if r['kind'] == 'churn-open']
+if opens:
+    done = [r for r in opens if r.get('ok')]
+    print(f'\nchurn: {len(done)} of {len(opens)} tabs opened and driven; ' + '; '.join(
+        f"{key[:-2]} median {pct(sorted(r[key] for r in done if key in r), .5):.0f} ms, max {max([r[key] for r in done if key in r] or [0]):.0f} ms"
+        for key in ('createMs', 'attachMs', 'navigateMs', 'loadMs', 'closeMs')))
+    for r in opens:
+        if not r.get('ok'):
+            print(f"churn {r['i']} failed: {r.get('error')}")
 
 clicks = [r for r in rows if r['kind'] == 'sample' and r['cmd'] == 'click-verify']
 if clicks:
@@ -74,7 +84,7 @@ if fix_rows:
         if r['fix'] not in order:
             order.append(r['fix'])
     for fix in order:
-        for cmd in ['click-move', 'frames-2', 'screenshot', 'click-pipelined']:
+        for cmd in ['evaluate', 'click-move', 'frames-2', 'screenshot', 'click-pipelined']:
             mine = [r for r in fix_rows if r['fix'] == fix and r['cmd'] == cmd]
             if not mine:
                 continue

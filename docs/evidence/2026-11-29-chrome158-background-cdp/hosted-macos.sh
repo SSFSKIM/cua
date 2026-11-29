@@ -2,14 +2,18 @@
 # #610 on GitHub's hosted macOS runner, the lane #606's stalls were seen on: measure.mjs's two cells that need no
 # window arrangement (the first window's own tab, and a tab the host created there, which is the product's default
 # tab), on Chrome for Testing builds pinned in pins/, each pass on a fresh profile.
-#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh versions|controls|load
-#     versions   157.0.8103.78, 158.0.8127.36 and 158.0.8127.88 with the service's setup, all phases; then 157 and
-#                158.0.8127.36 again, shorter, so that a drift of the runner is not read as a difference of versions
-#     controls   both versions with nothing sent after attach (what Chrome itself makes of the tabs); 158 without and
-#                157 with the one frame-timing feature whose default changed between them
-#                (UseDisplayRefreshRateForTimer, components/viz/common/features.cc); 158 with #606's anti-throttling
-#                launch flags, and with --disable-renderer-backgrounding alone
-#     load       both versions under one and two CPU burners per core
+#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158
+# One Chrome build per runner (v157: 157.0.8103.78, v158: 158.0.8127.36, v158n: 158.0.8127.88). The first form of this
+# script ran both builds on one runner, and whichever build ran second never finished its first navigation to the
+# fixture (run 46235405800: 5 of 5 and 6 of 6 passes by that rule, in either order). A plan runs, on its build:
+#     the service's setup with all phases; nothing sent after attach (what Chrome itself makes of the tabs); the
+#     service's setup again, shorter (a drift of the runner); one and two CPU burners per core; the frame-timing
+#     feature whose default changed between 157 and 158 set the other way (UseDisplayRefreshRateForTimer,
+#     components/viz/common/features.cc); #606's anti-throttling launch flags, and --disable-renderer-backgrounding
+#     alone, idle and under two burners per core.
+# v158 also runs the other build twice, as it is and with --use-mock-keychain: whether the second build's stall is
+# the first build's Keychain item. The loaded passes come last and every pass is cut at a cap, its rows so far kept:
+# run 46235405800's loaded job was still in its first passes after 50 minutes, and a pass prints only when it ends.
 # The setup is scripts/repl-parity/hosted/hosted.sh's, less what the measurement does not need: `cua chrome register`
 # under the real HOME (so it refuses to run anywhere but a throwaway GitHub-hosted macOS runner), the harness Chrome on
 # the user-data directory register finds, cua's extension loaded unpacked. No `cua install`, no sshd, no repl-parity.
@@ -20,7 +24,7 @@
 # ran, never whether a stall was found.
 set -u
 PLAN=${1:-}
-case "$PLAN" in versions|controls|load) ;; *) echo "usage: sh hosted-macos.sh versions|controls|load" >&2; exit 2 ;; esac
+case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158" >&2; exit 2 ;; esac
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-610: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -59,7 +63,7 @@ cleanup() {
 trap cleanup EXIT
 
 say "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)) $(uname -m), image ${ImageOS:-?} ${ImageVersion:-?}; $(sysctl -n hw.ncpu) cores; node $(node -v); python $(python3 -V 2>&1 | awk '{print $2}'); plan $PLAN"
-system_profiler SPDisplaysDataType 2> /dev/null | grep -E 'Resolution|UI Looks|Display Type|Main Display|Online|Mirror|Chipset Model|Framebuffer' | sed 's/^ */hosted-610: display: /'
+system_profiler SPDisplaysDataType 2> /dev/null | grep -v '^ *$' | head -30 | sed 's/^/hosted-610: display: /'
 pmset -g 2> /dev/null | grep -E 'displaysleep|^ sleep|powernap|lowpowermode' | sed 's/^ */hosted-610: pmset: /'
 
 mkdir -p "$UDD"
@@ -110,11 +114,13 @@ pass() {
     p_i=0 p_total=$(( $(sysctl -n hw.ncpu) * p_burn ))
     while [ $p_i -lt $p_total ]; do yes > /dev/null & BURNERS="$BURNERS $!"; p_i=$((p_i + 1)); done
   fi
+  # The measurement is cut after $CAP seconds (perl's alarm: macOS has no timeout), so a pass whose commands stall
+  # still leaves the rows it wrote, and the gate's time is not spent on one pass. A cut pass exits 142.
   p_code=0
-  node "$HERE/measure.mjs" --tree "$R" --socket "$p_sock" --chrome "$bin" --udd "$UDD" --chrome-pid "$(ps -o pgid= -p $$ | tr -d ' ')" \
-    --out "$S/$p_label.jsonl" --label "$p_label" --windows none "$@" 2> "$ERR/measure-$p_label" || p_code=$?
+  perl -e 'alarm shift; exec @ARGV' "$CAP" node "$HERE/measure.mjs" --tree "$R" --socket "$p_sock" --chrome "$bin" --udd "$UDD" \
+    --chrome-pid "$(ps -o pgid= -p $$ | tr -d ' ')" --out "$S/$p_label.jsonl" --label "$p_label" --windows "${WIN:-none}" "$@" 2> "$ERR/measure-$p_label" || p_code=$?
   stop_burners
-  say "pass $p_label: $("$bin" --version 2> /dev/null), flags '${p_flags:-none}', burners per core $p_burn, host socket after ~${p_n}s, measure exited $p_code, $(wc -l < "$S/$p_label.jsonl" 2> /dev/null | tr -d ' ') rows, load $(sysctl -n vm.loadavg)"
+  say "pass $p_label: $("$bin" --version 2> /dev/null), flags '${p_flags:-none}', burners per core $p_burn, host socket after ~${p_n}s, measure exited $p_code (cap ${CAP}s), $(wc -l < "$S/$p_label.jsonl" 2> /dev/null | tr -d ' ') rows, load $(sysctl -n vm.loadavg)"
   withheld "$ERR/measure-$p_label" measure
   python3 -I "$HERE/summarize.py" "$S/$p_label.jsonl" --states --slow 250 2> "$ERR/summarize-$p_label"
   withheld "$ERR/summarize-$p_label" summarize
@@ -128,28 +134,86 @@ pass() {
 V157=157.0.8103.78 V158=158.0.8127.36 V158N=158.0.8127.88
 FULL='--setup product --rounds 60 --quiet 20 --hunt 1 --dwell 120 --frame-rounds 30 --fixes 1'
 SHORT='--setup product --rounds 40 --quiet 10 --frame-rounds 20'
-BARE='--setup bare --rounds 30 --quiet 10 --frame-rounds 5'
+BARE='--setup bare --rounds 30 --quiet 10 --frame-rounds 3'
 ANTI='--disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-background-timer-throttling'
-# $FULL, $SHORT and $BARE are unquoted on purpose: each is a fixed list of options.
+NORB=--disable-renderer-backgrounding
+LOADED='--setup product --rounds 25 --quiet 0 --frame-rounds 8'
+# $FULL, $SHORT, $BARE and $LOADED are unquoted on purpose: each is a fixed list of options.
+# idle <label prefix> <version> <the frame-timing feature set the other way>: the passes on an idle runner
+idle() {
+  b_p=$1 b_v=$2 b_timer=$3
+  CAP=1200 pass "$b_p-a" "$b_v" - 0 $FULL
+  CAP=420 pass "$b_p-bare" "$b_v" - 0 $BARE
+  CAP=300 pass "$b_p-b" "$b_v" - 0 $SHORT
+  CAP=300 pass "$b_p-timer" "$b_v" "$b_timer" 0 $SHORT --hunt 1
+  CAP=300 pass "$b_p-norb" "$b_v" "$NORB" 0 $SHORT
+  CAP=300 pass "$b_p-anti" "$b_v" "$ANTI" 0 $SHORT
+  CAP=300 pass "$b_p-c" "$b_v" - 0 $SHORT
+}
+# loaded <label prefix> <version> <the feature the other way>: under CPU burners, last: a loaded pass can stall throughout
+loaded() {
+  b_p=$1 b_v=$2 b_timer=$3
+  CAP=420 pass "$b_p-cpu1" "$b_v" - 1 $LOADED
+  CAP=420 pass "$b_p-cpu2" "$b_v" - 2 $LOADED
+  CAP=420 pass "$b_p-norb-cpu2" "$b_v" "$NORB" 2 $LOADED
+  CAP=420 pass "$b_p-timer-cpu2" "$b_v" "$b_timer" 2 $LOADED
+}
+# more <label prefix> <version>: what run 46240028745 left open. A tab's first seconds (the churn), idle and under
+# burners, with and without renderer backgrounding; and the remedies tried while the burners run, where that run
+# tried them only on an idle runner.
+CHURN='--setup product --rounds 5 --quiet 0'
+more() {
+  b_p=$1 b_v=$2
+  CAP=420 pass "$b_p-churn" "$b_v" - 0 $CHURN --churn 40
+  CAP=600 pass "$b_p-fixes-cpu2" "$b_v" - 2 $CHURN --fixes 1
+  CAP=420 pass "$b_p-churn-cpu1" "$b_v" - 1 $CHURN --churn 30
+  CAP=420 pass "$b_p-churn-cpu2" "$b_v" - 2 $CHURN --churn 30
+  CAP=420 pass "$b_p-norb-churn-cpu2" "$b_v" "$NORB" 2 $CHURN --churn 30
+  CAP=600 pass "$b_p-fixes-cpu1" "$b_v" - 1 $CHURN --fixes 1
+}
+# settle: waits until the runner's own start is over (its one-minute load under 4), at most 6 minutes. Run
+# 46242949467 put burners on in a job's third minute and its passes stood still; run 46240028745's loaded passes came
+# a quarter of an hour in and ran.
+settle() {
+  s_n=0
+  while [ $s_n -lt 72 ]; do
+    s_load=$(sysctl -n vm.loadavg | awk '{print $2}')
+    [ "$(printf '%s' "$s_load" | awk '{print ($1 < 4) ? 1 : 0}')" = 1 ] && break
+    sleep 5; s_n=$((s_n + 1))
+  done
+  say "settled after $((s_n * 5))s: load $(sysctl -n vm.loadavg)"
+}
+# ab <first version> <its label> <second version> <its label>: the two builds in turn on one runner, so that a
+# runner's own speed and load are not read as a difference of versions. Every pass with --use-mock-keychain (see the
+# header: without it the second build waits on the first's Keychain item), one burner per core, and a second window
+# (cell win2). Then each build's remedies under the same load.
+AB='--setup product --rounds 40 --quiet 0 --frame-rounds 6 --churn 10'
+ab() {
+  settle
+  for ab_i in 1 2 3; do
+    CAP=300 WIN=second pass "ab$ab_i-$2" "$1" --use-mock-keychain 1 $AB
+    CAP=300 WIN=second pass "ab$ab_i-$4" "$3" --use-mock-keychain 1 $AB
+  done
+  CAP=480 pass "abfix-$2" "$1" --use-mock-keychain 1 --setup product --rounds 3 --quiet 0 --fixes 1
+  CAP=480 pass "abfix-$4" "$3" --use-mock-keychain 1 --setup product --rounds 3 --quiet 0 --fixes 1
+}
 case "$PLAN" in
-  versions)
-    pass v157-a "$V157" - 0 $FULL
-    pass v158-a "$V158" - 0 $FULL
-    pass v158n-a "$V158N" - 0 $SHORT --hunt 1
-    pass v157-b "$V157" - 0 $SHORT
-    pass v158-b "$V158" - 0 $SHORT ;;
-  controls)
-    pass v158-bare "$V158" - 0 $BARE
-    pass v157-bare "$V157" - 0 $BARE
-    pass v158-timer-off "$V158" --disable-features=UseDisplayRefreshRateForTimer 0 $SHORT --hunt 1
-    pass v157-timer-on "$V157" --enable-features=UseDisplayRefreshRateForTimer 0 $SHORT --hunt 1
-    pass v158-anti "$V158" "$ANTI" 0 $SHORT --hunt 1
-    pass v158-norb "$V158" --disable-renderer-backgrounding 0 $SHORT --hunt 1 ;;
-  load)
-    pass v157-cpu1 "$V157" - 1 $SHORT
-    pass v158-cpu1 "$V158" - 1 $SHORT
-    pass v157-cpu2 "$V157" - 2 $SHORT
-    pass v158-cpu2 "$V158" - 2 $SHORT ;;
+  ab157) ab "$V157" v157 "$V158" v158 ;;
+  ab158) ab "$V158" v158 "$V157" v157 ;;
+  m157) more m157 "$V157" ;;
+  m158) more m158 "$V158" ;;
+  m158n) more m158n "$V158N" ;;
+  v157)
+    idle v157 "$V157" --enable-features=UseDisplayRefreshRateForTimer
+    loaded v157 "$V157" --enable-features=UseDisplayRefreshRateForTimer ;;
+  v158)
+    idle v158 "$V158" --disable-features=UseDisplayRefreshRateForTimer
+    CAP=120 pass other-build "$V157" - 0 $SHORT
+    CAP=300 pass other-build-mock-keychain "$V157" --use-mock-keychain 0 $SHORT
+    loaded v158 "$V158" --disable-features=UseDisplayRefreshRateForTimer ;;
+  v158n)
+    idle v158n "$V158N" --disable-features=UseDisplayRefreshRateForTimer
+    loaded v158n "$V158N" --disable-features=UseDisplayRefreshRateForTimer ;;
 esac
 say "plan $PLAN: $ran pass(es) ran, $failed failed, $(( $(date +%s) - START ))s"
 [ "$failed" = 0 ]

@@ -3,8 +3,8 @@
 // run.sh starts it on Linux; hosted-macos.sh on a hosted macOS runner (with --windows none).
 //   node measure.mjs --tree <cua checkout> --socket <host socket> --chrome <binary> --udd <user-data-dir>
 //        --chrome-pid <pid> --out <samples.jsonl> --label <label>
-//        [--setup product|bare] [--windows x11|none] [--rounds 60] [--quiet <seconds>] [--dwell <seconds>]
-//        [--frame-rounds <n>] [--hunt 1] [--fixes 1] [--settle <seconds>]
+//        [--setup product|bare] [--windows x11|none|second] [--rounds 60] [--quiet <seconds>] [--dwell <seconds>]
+//        [--frame-rounds <n>] [--churn <n>] [--hunt 1] [--fixes 1] [--settle <seconds>]
 //
 // It is the client of the host's backend socket, where the product has its browser service (src/browser-service):
 // createTab, claimUserTab, attach and executeCdp are the service's own requests (src/chrome/host.mjs), and every CDP
@@ -18,7 +18,10 @@
 //   win2-inactive      a tab the host created in that second window
 //   minimized          a third window's own tab, claimed; the window minimized
 //   minimized-inactive a tab the host created in that third window
-// --windows none (no window manager to arrange windows with): the first two only.
+// --windows none (no window manager to arrange windows with): the first two only. --windows second (also without a
+// window manager): a second window opened in front of the first; `active` is its own tab, `inactive` a tab the host
+// created, and `win2` the first window's own tab, now the active tab of a window behind the one in use (how far it is
+// covered is the window system's cascade, not arranged).
 // Setup after attach: `product` sends what the service sends (src/browser-service/cdp.mjs ensureAttachedTab:
 // Emulation.setFocusEmulationEnabled, Page.enable, Target.setAutoAttach); `bare` sends nothing.
 //
@@ -36,11 +39,15 @@
 //   dwell   every tab left alone for 1, 2, 5, 10 and 20 s in turn, then one Runtime.evaluate and one mouseMoved to
 //           each, for --dwell seconds: effects that begin a minute or five into a tab's time in the background.
 //   frames  (--frame-rounds n) what needs the tab to draw, apart from the rounds because a screencast changes how often
-//           a tab draws: a Runtime.evaluate that awaits two animation frames (capped at 5 s in the page), then a
-//           viewport screenshot as the service takes it (a screencast's first fresh frame, else Page.captureScreenshot).
+//           a tab draws: a Runtime.evaluate that awaits two animation frames (capped at 5 s in the page), a mouse
+//           wheel (the service's scroll), then a viewport screenshot as the service takes it (a screencast's first
+//           fresh frame, else Page.captureScreenshot).
+//   churn   (--churn n) n times: a tab created, attached, navigated, sent the rounds' commands three times at once,
+//           and closed with its turn, as a parity case and a short agent task do: a tab's first seconds.
 //   fixes   (--fixes 1) on a created tab of its own: candidate remedies one at a time, each applied, followed by four
-//           clicks, the page's state, and 10 timed samples of what was slow: the mouseMoved after a click, two
-//           animation frames, and the click's three events sent with nothing awaited between them.
+//           clicks, the page's state, this run's processes, and 10 timed samples of what was slow: a Runtime.evaluate,
+//           the mouseMoved after a click, two animation frames, and the click's three events sent with nothing
+//           awaited between them.
 // Every command has a 30 s limit and keeps the debugger on timeout, so a stall is measured, not cut at the host's 10 s.
 import {appendFileSync, readFileSync, readdirSync} from 'node:fs';
 import {spawn, spawnSync} from 'node:child_process';
@@ -58,14 +65,14 @@ const CHROME_PID = Number(need('chrome-pid'));
 const SETUP = args.setup ?? 'product';
 const WINDOWS = args.windows ?? 'x11';
 const ROUNDS = Number(args.rounds ?? 60), DWELL_S = Number(args.dwell ?? 0), SETTLE_S = Number(args.settle ?? 3), QUIET_S = Number(args.quiet ?? 30);
-const FRAME_ROUNDS = Number(args['frame-rounds'] ?? 0);
+const FRAME_ROUNDS = Number(args['frame-rounds'] ?? 0), CHURN = Number(args.churn ?? 0);
 const GAPS = [0, 50, 250, 1000, 3000];
 const DWELL_WAITS = [1000, 2000, 5000, 10000, 20000];
 const LIMIT_MS = 30_000;
 if (!['product', 'bare'].includes(SETUP)) throw new Error('--setup must be product or bare');
-if (!['x11', 'none'].includes(WINDOWS)) throw new Error('--windows must be x11 or none');
-const X11 = WINDOWS === 'x11';
-const CELLS = X11 ? ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive'] : ['active', 'inactive'];
+if (!['x11', 'none', 'second'].includes(WINDOWS)) throw new Error('--windows must be x11, none or second');
+const X11 = WINDOWS === 'x11', SECOND = WINDOWS === 'second';
+const CELLS = X11 ? ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive'] : SECOND ? ['active', 'inactive', 'win2'] : ['active', 'inactive'];
 
 const {createPeer, frameDecoder} = await import(pathToFileURL(join(TREE, 'src/chrome/protocol.mjs')).href);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -271,7 +278,7 @@ async function claimed(cell, find) {
 let failed = null;
 try {
   record({kind: 'meta', chrome: spawnSync(CHROME, ['--version'], {encoding: 'utf8'}).stdout.trim(), info: await peer.request('getInfo', {}),
-    rounds: ROUNDS, quietSeconds: QUIET_S, dwellSeconds: DWELL_S, frameRounds: FRAME_ROUNDS, windows: WINDOWS, cells: CELLS, limitMs: LIMIT_MS,
+    rounds: ROUNDS, quietSeconds: QUIET_S, dwellSeconds: DWELL_S, frameRounds: FRAME_ROUNDS, churn: CHURN, windows: WINDOWS, cells: CELLS, limitMs: LIMIT_MS,
     node: process.version, platform: platform(), load: loadavg(), port: PORT, ipv6: server6 !== null});
 
   // --- the windows and their tabs
@@ -293,10 +300,20 @@ try {
     activate(winA);
     await sleep(500);
   }
+  if (SECOND) {
+    // A second window, as a person opens one: this run's own Chrome asked for it. It comes in front of the first,
+    // whose own tab is then the active tab of a window that is not the one in use (cell win2).
+    spawn(CHROME, [`--user-data-dir=${UDD}`, '--profile-directory=Default', '--new-window', urlOf('active')], {stdio: 'ignore', detached: true}).unref();
+    for (let i = 0; i < 150 && !(await call('getUserTabs', {})).some(t => t.url === urlOf('active')); i++) await sleep(200);
+    await sleep(1000);
+  }
   navigate.push(await created('inactive'));                 // ... the first: the product's default tab
   const hunt = args.hunt === '1' ? await created('hunt') : null;
   const fixes = args.fixes === '1' ? await created('fixes') : null;
-  navigate.push(await claimed('active', t => t.url === 'about:blank'));
+  if (SECOND) {
+    await claimed('active', t => t.url === urlOf('active'));
+    navigate.push(await claimed('win2', t => t.url === 'about:blank'));
+  } else navigate.push(await claimed('active', t => t.url === 'about:blank'));
   if (X11) {
     await claimed('win2', t => t.url === urlOf('win2'));
     await claimed('minimized', t => t.url === urlOf('minimized'));
@@ -412,16 +429,64 @@ try {
   }
 
   // --- the frame rounds: what needs the tab to draw, kept apart from the rounds because a screencast changes how
-  // often a tab draws: two animation frames, then the service's screenshot
+  // often a tab draws: two animation frames, a mouse wheel (the service's scroll, src/browser-service/wheel-scroll.mjs),
+  // then the service's screenshot
   for (let round = 1; round <= FRAME_ROUNDS; round++) {
     for (const tab of measured) {
       const two = await evaluate(tab.id, TWO_FRAMES, {awaitPromise: true});
       sample(tab, round, 0, 'frames-2', 'Runtime.evaluate', two, {phase: 'frames', frames: two.value?.frames, capped: two.value?.capped === true});
+      const wheel = await mouse(tab, {type: 'mouseWheel', x: 140, y: 300, deltaX: 0, deltaY: 40, modifiers: 0});
+      sample(tab, round, 0, 'wheel', 'Input.dispatchMouseEvent', wheel, {phase: 'frames'});
       const shot = await screenshot(tab);
       sample(tab, round, 0, 'screenshot', 'Page.startScreencast', shot, {phase: 'frames', via: shot.via, frameMs: shot.frameMs == null ? null : round3(shot.frameMs)});
       watch(tab, round, 'frame-round');
     }
     if (round === 1 || round === FRAME_ROUNDS) await statesOf(measured, `frame-round-${round}`);
+  }
+
+  // --- the churn: a tab created, attached, navigated, driven at once and closed with its turn, as a parity case
+  // does it and as a short agent task does: the tab's first seconds, where the rounds measure a tab long settled
+  for (let i = 1; i <= CHURN; i++) {
+    const turn = `churn-${i}`;
+    const open = {kind: 'churn-open', i};
+    try {
+      let t = performance.now();
+      const lap = () => { const now = performance.now(), ms = round3(now - t); t = now; return ms; };
+      const tab = {cell: 'churn', id: (await peer.request('createTab', {session_id: SESSION.session_id, turn_id: turn})).id};
+      open.createMs = lap();
+      await attach(tab);
+      open.attachMs = lap();
+      const went = await cdp(tab.id, 'Page.navigate', {url: urlOf('churn')});
+      open.navigateMs = lap();
+      if (!went.ok) throw new Error(`navigate: ${went.error}`);
+      await waitLoaded(tab);
+      open.loadMs = lap();
+      for (let set = 1; set <= 3; set++) {
+        const step = async (cmd, method, promise) => {
+          const r = await promise;
+          record({kind: 'churn', cell: 'churn', i, set, cmd, method, ok: r.ok, ms: round3(r.ms), ...(r.ok ? {} : {error: r.error})});
+          return r;
+        };
+        await step('evaluate', 'Runtime.evaluate', evaluate(tab.id, 'document.title.length + 1'));
+        const doc = await step('dom-query', 'DOM.getDocument', cdp(tab.id, 'DOM.getDocument', {depth: 0}));
+        const found = await step('locator-query', 'DOM.querySelector', cdp(tab.id, 'DOM.querySelector', {nodeId: doc.result?.root?.nodeId, selector: '#go'}));
+        await step('locator-attr', 'DOM.getAttributes', cdp(tab.id, 'DOM.getAttributes', {nodeId: found.result?.nodeId}));
+        await step('click-move', 'Input.dispatchMouseEvent', mouse(tab, MOVED));
+        await step('click-press', 'Input.dispatchMouseEvent', mouse(tab, PRESSED));
+        await step('click-release', 'Input.dispatchMouseEvent', mouse(tab, RELEASED));
+        await step('click-verify', 'Runtime.evaluate', evaluate(tab.id, 'window.__clicks'));
+      }
+      t = performance.now();
+      open.ok = true;
+    } catch (error) {
+      open.ok = false;
+      open.error = String(error?.message ?? error).slice(0, 200);
+    }
+    const closing = performance.now();
+    await Promise.race([peer.request('turnEnded', {session_id: SESSION.session_id, turn_id: turn}).catch(() => {}), sleep(10_000)]);
+    open.closeMs = round3(performance.now() - closing);
+    record(open);
+    if (i % 10 === 0) record({kind: 'processes', when: `churn-${i}`, list: processes()});
   }
 
   // --- the fixes: candidate remedies on a created tab that one click has put in the state the rounds measure
@@ -432,7 +497,11 @@ try {
       // four clicks first: a remedy that only resets the count of undrawn frames is shown as that
       for (let i = 0; i < 4; i++) { await mouse(fixes, PRESSED); await mouse(fixes, RELEASED); await sleep(100); }
       const state = await stateOf(fixes, `fix-${fix}`);
+      record({kind: 'processes', when: `fix-${fix}`, list: processes()});
       for (let i = 1; i <= N; i++) {
+        // a command that needs no frame: what a renderer short of CPU delays
+        const plain = await evaluate(fixes.id, 'document.title.length + 1');
+        record({kind: 'fix', fix, i, cmd: 'evaluate', method: 'Runtime.evaluate', ok: plain.ok, ms: round3(plain.ms), ...(plain.ok ? {} : {error: plain.error})});
         // a click, then at once the move of the next click: the move that waits for a frame in the rounds
         await mouse(fixes, PRESSED);
         await mouse(fixes, RELEASED);

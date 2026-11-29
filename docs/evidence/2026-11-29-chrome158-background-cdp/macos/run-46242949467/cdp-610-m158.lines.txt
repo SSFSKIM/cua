@@ -1,0 +1,12 @@
+hosted-610: macOS 26.7.2 (25G332) arm64, image macos26 20261123.0526.1; 3 cores; node v24.22.3; python 3.15.2; plan m158
+hosted-610: pmset: powernap             1
+hosted-610: pmset: sleep                0 (sleep prevented by powerd, addonsd)
+hosted-610: pmset: displaysleep         0 (display sleep prevented by addonsd)
+hosted-610: cua chrome register: done
+hosted-610: pass m158-churn: Google Chrome for Testing 158.0.8127.36 , flags 'none', burners per core 0, host socket after ~5s, measure exited 0 (cap 420s), 1136 rows, load { 10.87 26.29 15.16 }
+hosted-610: pass m158-fixes-cpu2: Google Chrome for Testing 158.0.8127.36 , flags 'none', burners per core 2, host socket after ~2s, measure exited 142 (cap 600s), 4 rows, load { 89.50 89.87 59.24 }
+hosted-610: pass m158-churn-cpu1: Google Chrome for Testing 158.0.8127.36 , flags 'none', burners per core 1, host socket after ~3s, measure exited 142 (cap 420s), 34 rows, load { 52.75 60.16 55.41 }
+hosted-610: pass m158-churn-cpu2: Google Chrome for Testing 158.0.8127.36 , flags 'none', burners per core 2, host socket after ~3s, measure exited 142 (cap 420s), 55 rows, load { 31.85 57.37 57.73 }
+hosted-610: pass m158-norb-churn-cpu2: Google Chrome for Testing 158.0.8127.36 , flags '--disable-renderer-backgrounding', burners per core 2, host socket after ~3s, measure exited 0 (cap 420s), 875 rows, load { 40.08 56.73 57.47 }
+hosted-610: pass m158-fixes-cpu1: Google Chrome for Testing 158.0.8127.36 , flags 'none', burners per core 1, host socket after ~3s, measure exited 142 (cap 600s), 19 rows, load { 28.00 49.64 56.15 }
+hosted-610: plan m158: 6 pass(es) ran, 4 failed, 2122s

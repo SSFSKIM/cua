@@ -1,0 +1,13 @@
+{
+ "version": "157.0.8103.78",
+ "url": "https://storage.googleapis.com/chrome-for-testing-public/157.0.8103.78/mac-arm64/chrome-mac-arm64.zip",
+ "size": 196634479,
+ "publishedSize": 196634479,
+ "md5": "bfb25fb3f672c4f2fb236acab8f5521b",
+ "publishedMd5": "bfb25fb3f672c4f2fb236acab8f5521b",
+ "publishedCrc32c": "34GNRQ==",
+ "generation": "1794361337725511",
+ "updated": "2026-11-11T01:42:17.790Z",
+ "sha256": "bf3b49d0fe62a62397e98641aa736ef813c46014f03ec13d4913442e6966c7fc",
+ "matches": true
+}

@@ -1,0 +1,17 @@
+hosted-610: macOS 26.7.2 (25G332) arm64, image macos26 20261123.0526.1; 3 cores; node v24.22.3; python 3.15.2; plan v157
+hosted-610: pmset: powernap             1
+hosted-610: pmset: sleep                0 (sleep prevented by powerd, addonsd)
+hosted-610: pmset: displaysleep         0 (display sleep prevented by addonsd)
+hosted-610: cua chrome register: done
+hosted-610: pass v157-a: Google Chrome for Testing 157.0.8103.78 , flags 'none', burners per core 0, host socket after ~5s, measure exited 0 (cap 1200s), 1503 rows, load { 6.77 17.04 12.98 }
+hosted-610: pass v157-bare: Google Chrome for Testing 157.0.8103.78 , flags 'none', burners per core 0, host socket after ~3s, measure exited 0 (cap 420s), 519 rows, load { 1.10 6.85 9.45 }
+hosted-610: pass v157-b: Google Chrome for Testing 157.0.8103.78 , flags 'none', burners per core 0, host socket after ~2s, measure exited 0 (cap 300s), 782 rows, load { 2.10 6.16 9.01 }
+hosted-610: pass v157-timer: Google Chrome for Testing 157.0.8103.78 , flags '--enable-features=UseDisplayRefreshRateForTimer', burners per core 0, host socket after ~2s, measure exited 0 (cap 300s), 795 rows, load { 2.34 5.48 8.48 }
+hosted-610: pass v157-norb: Google Chrome for Testing 157.0.8103.78 , flags '--disable-renderer-backgrounding', burners per core 0, host socket after ~2s, measure exited 0 (cap 300s), 782 rows, load { 1.98 4.74 7.98 }
+hosted-610: pass v157-anti: Google Chrome for Testing 157.0.8103.78 , flags '--disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-background-timer-throttling', burners per core 0, host socket after ~2s, measure exited 0 (cap 300s), 782 rows, load { 1.75 4.14 7.53 }
+hosted-610: pass v157-c: Google Chrome for Testing 157.0.8103.78 , flags 'none', burners per core 0, host socket after ~2s, measure exited 0 (cap 300s), 782 rows, load { 2.25 3.93 7.21 }
+hosted-610: pass v157-cpu1: Google Chrome for Testing 157.0.8103.78 , flags 'none', burners per core 1, host socket after ~2s, measure exited 0 (cap 420s), 466 rows, load { 10.74 6.71 7.95 }
+hosted-610: pass v157-cpu2: Google Chrome for Testing 157.0.8103.78 , flags 'none', burners per core 2, host socket after ~2s, measure exited 0 (cap 420s), 466 rows, load { 14.43 8.99 8.71 }
+hosted-610: pass v157-norb-cpu2: Google Chrome for Testing 157.0.8103.78 , flags '--disable-renderer-backgrounding', burners per core 2, host socket after ~2s, measure exited 0 (cap 420s), 466 rows, load { 12.94 9.35 8.86 }
+hosted-610: pass v157-timer-cpu2: Google Chrome for Testing 157.0.8103.78 , flags '--enable-features=UseDisplayRefreshRateForTimer', burners per core 2, host socket after ~2s, measure exited 0 (cap 420s), 466 rows, load { 13.25 10.18 9.21 }
+hosted-610: plan v157: 11 pass(es) ran, 0 failed, 1260s

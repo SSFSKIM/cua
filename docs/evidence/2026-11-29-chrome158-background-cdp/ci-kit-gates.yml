@@ -1,20 +1,51 @@
-# #610: the three gates the hosted macOS measurement ran as, on branch 610-macos-probe only (never merged): add them
-# under `gates:` in .github/ci-kit.yml on a branch, then from that branch's worktree
-#   ci-gate --gates cdp-610-versions,cdp-610-controls,cdp-610-load
+# #610: the gates the hosted macOS measurement ran as, on branch 610-macos-probe only (never merged): add them under
+# `gates:` in .github/ci-kit.yml on a branch, then from that branch's worktree
+#   ci-gate --gates cdp-610-v157,cdp-610-v158,cdp-610-v158n      one build per runner: idle, controls, load
+#   ci-gate --gates cdp-610-m157,cdp-610-m158,cdp-610-m158n      a tab's first seconds, and the remedies under load
 # Dispatch only, so no ci/** ref's run selects them on its own. Their verdict says whether every pass ran, never
 # whether a stall was found; the measurements are in the log (hosted-macos.sh, pack-log.py unpack).
-  - name: cdp-610-versions
+  - name: cdp-610-v157
     on: [dispatch]
     lane: hosted-macos
     timeout: 90
-    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh versions
-  - name: cdp-610-controls
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157
+  - name: cdp-610-v158
     on: [dispatch]
     lane: hosted-macos
     timeout: 90
-    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh controls
-  - name: cdp-610-load
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v158
+  - name: cdp-610-v158n
     on: [dispatch]
     lane: hosted-macos
     timeout: 90
-    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh load
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v158n
+  - name: cdp-610-m157
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh m157
+  - name: cdp-610-m158
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh m158
+  - name: cdp-610-m158n
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh m158n
+  - name: cdp-610-ab1
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 75
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh ab157
+  - name: cdp-610-ab2
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 75
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh ab158
+  - name: cdp-610-ab3
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 75
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh ab157

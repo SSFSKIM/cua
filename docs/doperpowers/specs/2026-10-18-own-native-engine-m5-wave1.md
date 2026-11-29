@@ -120,11 +120,38 @@ session's to add on `docs/117-progress`).
 - [x] T8e — reviewed 2026-11-23 (#258's `electron/frontmost/click.selection` and #259's `electron/frontmost/click.point`
   caret cells, judged in 'reading' mode, and ruling 1154's alert guard on the matrix; fixes 450dcbe2a..8e5d62f3e, two
   rounds; merged 3a7523da8). It has not yet run on a runner.
-- [ ] The hosted geometry (rulings 1160, 1164): one guard and placement module for sittings A to D, the display mode
+- [x] The hosted geometry (rulings 1160, 1164): one guard and placement module for sittings A to D, the display mode
   set after the warm-ups, the cleanup's window list and mode, and #528's diagnostics. Then A and B re-run placed.
 - [x] T11a — reviewed 2026-11-23 (61743b1da, fixes dbde89ba4, 46d5bb93b) on `feat/117-m5`.
 - [x] T11b — reviewed 2026-11-23 (e1b4a8a01, fixes 9cb3921c7, d20874c8a) on `feat/117-m5-flip` (pushed, merges
   16da95398, 4d02b54a0, all `[skip ci]`); merges only after O1, M4 (#513) on main and the owner's go.
+- [x] Pilots A and B, placed and on their own judges (2026-11-23): A 45283816201 and B 45297067593, each PASS. Both
+  ran on that day's engine. A judged acceptance needs them again on the head the owner sits from.
+- [x] Sitting C's pilots C to C-7 (2026-11-23 to 11-24; rulings 1188 to 1226). C-7 (45446649714) was accepted with
+  both lanes complete. The first full form, 45468052791 (rulings 1227 to 1229), and the split into a job per run
+  (ruling 1228) followed. The split's filtered rerun and the base rebuilt from raw records came next (rulings 1230 to
+  1239), then the owner's speed decision (1240).
+- [x] #587/#590's engine fix proven by a proof run (ruling 1248; 46095539139 at the #601 merge, engine 0.3.1), then
+  #611's paste transport merged (1277).
+- [x] The full split C on 0.3.3, 46165236186 (ruling 1278: FAIL, the record). (a) R3's control moved before the
+  launch rows; (b) the symmetric warm-up was built; (d) the filtered n = 30 re-measure, 46183449035, read OWNER
+  (rulings 1280, 1285, 1287: #593 closed by measurement, the two paste rows accepted under #614).
+- [x] The full split C at ff1920e7d, 46204340204 (ruling 1288). Its verdict was FAIL on one cua midSwitch sample,
+  whose count did not match the field. 1278 (a) held in every run. The vendor lane's stall was a window-server hang
+  (1289, #615). #612's predicate was fixed (1290). Evidence: docs/evidence/2026-11-29-m5-sitting-c-full-1288.
+- [x] Ruling 1292's build, reviewed clean (ba7c82da0..54dd69f83): TextEdit's pristine put-back, the probe readings,
+  and n = 30 judging on marked speed-extra records (1293).
+- [x] Main merged in 2026-11-29 (8fc17980b: #617 and #616/#619, cua 0.31.2, engine 0.3.4, ci-gate green
+  46284670537). #616 makes an inputSourceChanged stop state no count once a key down has gone out.
+- [x] Ruling 1303's re-measure, 46290854952 at 8fc17980b: OWNER, with nothing failed. The 7 filtered cells qualify,
+  #612 runs clean, and the pristine put-back held 12/12 on its first live run. Ruling 1308 makes it the record
+  (8437af441). Evidence: docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303.
+- [ ] Ruling 1308's accepted-miss rule: run-to-run spread, per-run history (the judge and departures.json). In progress.
+- [ ] The owner's answer on the five near-parity speed rows. Until it comes, sitting C reads OWNER, not passed. Entries
+  for the three rows not yet accepted are prepared in the record's `owner-question-1308.json`.
+- [ ] Sitting D: never run on a runner. Its dispatch plan is with the coordinator; not dispatched.
+- [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
+  live. Then #560, before the owner's sitting (O1 to O6).
 
 ## Surprises & Discoveries
 
@@ -369,6 +396,33 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1308: the re-measure 46290854952 is the record (8437af441). Its five missed speed rows go to the
+  owner as near-parity: textedit getScreenshot, textedit typeText.replace, chrome pressKey.tab and the two #614 paste
+  rows. Until the owner answers, sitting C reads OWNER, not passed.
+  - #614's ratio bound (1278, 1287) is lowered. An accepted-miss entry states what the owner accepted, with the numbers
+    of every run that measured the row (`history`, shown and never judged). It carries no ratio gate against an
+    earlier n = 30.
+  - The re-ask rule. A row is the owner's again only when a later re-measurement shows it worse than the vendor by
+    more than the record's observed run-to-run spread, on the median or the p95: `cua_k / vendor_k − 1 > spread_k`.
+    - The spread of a measure is the range of its per-run cua/vendor ratio across the record's three runs, each run's
+      10 samples a lane. The entry's `record` holds those per-run numbers, and the judge derives the spread from them.
+    - A full run's n = 3 miss is not checked, as under 1278, since its n = 3 says nothing against an n = 30. A ratio
+      that cannot be formed withholds the acceptance, as before.
+  - Why this spread. It is the only one that every one of the five rows has: getScreenshot and pressKey.tab have one
+    n = 30 measurement each. It is the record's own noise: in run 3, the TextEdit rows' cua/vendor ratios rose
+    (paste 1.756, selectAll 1.697, getScreenshot 1.357; typeText.replace alone fell, to 0.850). The vendor's lane went
+    first there, as it did in run 1, where the same rows read low. A spread taken across sittings would mix the full runs' n = 3 timings, which are a different context (the full run's paste is about 80 ms, the
+    speed-extra cell's about 30 ms). The cost is a loose margin where the record was noisy.
+  - The figures, as median spread / p95 spread, with the margin each allows in parentheses:
+    - textedit paste.replace: 1.057 / 0.661 (2.057 / 1.661). The record's pooled ratios are 1.101 / 1.139.
+    - electron paste.replace: 0.194 / 0.592 (1.194 / 1.592); pooled 0.949 / 0.721.
+    - Prepared, not accepted:
+      - textedit getScreenshot: 0.697 / 0.537;
+      - textedit typeText.replace: 0.148 / 0.385;
+      - chrome pressKey.tab: 1.065 / 1.500.
+  - The two #614 entries carry the rule now. Under it, the record's own paste rows read accepted. The entries for the
+    other three rows are prepared in the record's directory (`owner-question-1308.json`, which the judge never reads),
+    with `ticket` and `ruling` left for the owner's answer.
 - 2026-11-29, ruling 1303: go on 1292's re-measure once ci-gate on 8fc17980b is green. The judging rules, fixed before
   the data:
   - The 8 speed rows are judged on their n = 30 samples alone. The two paste rows are judged against #614's bound;
@@ -1510,3 +1564,48 @@ session's to add on `docs/117-progress`).
 - 2026-11-23: T9 runs before T8 (accepted, 1119) so that T8's engine changes are the first to move `engineVersion` under the rule.
 - 2026-11-23: this wave's decisions are recorded here, not in the spec's Decision Log, which the design session and
   M4's re-cut are both editing on other branches; the design session folds this file in.
+
+## Outcomes & Retrospective
+
+Written 2026-11-29, when ruling 1308 made the re-measure the record. The design session folds this file into the
+spec; until then this section is the wave's account.
+
+**What the wave delivered.**
+- The ten planned tasks (T9, T8a to T8e, T10, T3b, T11a, T11b) were each reviewed clean. The flip stays unmerged on
+  `feat/117-m5-flip` until O1, M4 on main and the owner's go.
+- The hosted sittings' harness (T10) runs on GitHub-hosted macOS runners. Sittings A and B passed placed (11-23).
+- Sitting C went from pilot C to a judged split of three jobs and a judge. Its last full form found a real engine
+  defect: the midSwitch count did not match the field. #616 fixed it on main, and the re-measure proved the fix on
+  0.3.4: every cua midSwitch row states no count, and the vendor typed through every switch.
+- C now reads OWNER. Acceptances 3, 4 and 7 have nothing failed. Five speed rows are near parity and with the owner
+  (1308). #612 ran clean and can close.
+
+**What is not done.**
+- The owner's answer on the five rows.
+- Sitting D, which has never run.
+- A and B on the frozen head; E on the flip commit; F (T12 is not built); the flip shown live.
+- #560, before the owner's sitting.
+- The whole-branch review is held until the owner answers and D is planned (1308).
+
+**What went well.**
+- Fixing the judging rules before the data, every time (1278, 1280, 1288, 1303), kept each verdict from being argued
+  after the fact. When a run surprised, the rule to apply was already written.
+- Proof runs (1248) let an engine fix be proven on its own cells without re-running ~410 others. A filtered n = 30
+  re-measure answered speed questions that n = 3 could not.
+- Keeping the hang diagnosis apart (the stop-time capture, 1282 to 1290) let a window-server hang (#615) be told from a
+  cua stall. Otherwise the hang would have stood as a cua finding.
+
+**What cost more than it should have.**
+- Hosted-venue friction: the first-lane Korean composition, TextEdit's saved state and window frames, a key window
+  that would not settle, alerts. It took most of the wave's runs (C to C-7, then the warm-up, the pristine put-back).
+  A pilot per new venue behaviour, before a full sitting depends on it, was cheaper each time it was done.
+- Speed at n = 3 kept producing misses that n = 30 reversed (getAXState, selectAll), or that stayed within the
+  run-to-run noise. Judging speed at n = 3 at all is the open question for the next wave. The full runs' speed cells
+  could be dropped in favour of the speed-extra cell's n = 30.
+- An accepted miss's tight ratio bound (1287) failed on the very next n = 30, inside the record's own noise. 1308
+  replaces it with the observed spread.
+
+**For the next wave.**
+- Run D as its own pilot. It has never touched a runner, and its first run will find what C's first runs found.
+- Re-run A and B on the head the owner sits from.
+- Land #560 before anything of the harness runs on the owner's Mac.

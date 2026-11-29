@@ -83,24 +83,109 @@ for cmd in ('click-move', 'wheel', 'frames-2', 'screenshot'):
 # an action of k commands: blocks of k commands sent one after another to the same hidden tab (in the order sent,
 # blocks not overlapping), their latencies added up
 print('\n## k commands in a row to a hidden tab, one burner per core: their sum, ms\n')
-print('| k | blocks | p50 | p95 | p99 | p99.9 | max | >=3 s | >=5 s | >=10 s | >=15 s | >=20 s | >=30 s | >=60 s |')
-print('|---|' + '---|' * 13)
+print('| k | blocks | p50 | p95 | p99 | p99.9 | max | >=3 s | >=5 s | >=10 s | >=15 s | >=20 s | >=25 s | >=30 s | >=60 s |')
+print('|---|' + '---|' * 14)
 streams = {}
 for r in hidden:
     if r.get('phase') != 'frames':
         streams.setdefault((r['_file'], r['cell']), []).append(r['ms'])
-for k in (1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30):
+for k in (1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 30):
     sums = sorted(sum(s[i:i + k]) for s in streams.values() for i in range(0, len(s) - k + 1, k))
     n = len(sums)
     share = lambda limit: f'{100 * sum(1 for x in sums if x >= limit) / n:.2f}%'
     print(f'| {k} | {n} | {pct(sums, .5):.0f} | {pct(sums, .95):.0f} | {pct(sums, .99):.0f} | {pct(sums, .999):.0f} | {sums[-1]:.0f} | '
-          + ' | '.join(share(t) for t in (3000, 5000, 10000, 15000, 20000, 30000, 60000)) + ' |')
+          + ' | '.join(share(t) for t in (3000, 5000, 10000, 15000, 20000, 25000, 30000, 60000)) + ' |')
 
-# single commands against candidate per-command limits
+# single commands against candidate per-command limits: all of them, and those that need no frame (what an object
+# release is, the call the service sends with a 100 ms or 500 ms limit)
 print('\n## single commands to a hidden tab, one burner per core, against a per-command limit\n')
-print('| limit | commands over it, of ' + str(len(hidden)) + ' | one in |')
-print('|---|---|---|')
+plain = sorted(r['ms'] for r in hidden if r['cmd'] not in FRAME)
 every = sorted(r['ms'] for r in hidden)
-for limit in (100, 250, 500, 1000, 2000, 3000, 4000, 5000, 6000, 10000, 12000, 15000, 20000, 30000):
-    over = sum(1 for x in every if x >= limit)
-    print(f"| {limit / 1000:g} s | {over} ({100 * over / len(every):.3f}%) | {'never' if not over else round(len(every) / over)} |")
+print(f'| limit | commands over it, of {len(every)} | one in | of the {len(plain)} that need no frame | one in |')
+print('|---|---|---|---|---|')
+for limit in (100, 250, 500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 13000, 15000, 20000, 30000):
+    cells = []
+    for values in (every, plain):
+        over = sum(1 for x in values if x >= limit)
+        cells += [f'{over} ({100 * over / len(values):.3f}%)', 'never' if not over else str(round(len(values) / over))]
+    print(f"| {limit / 1000:g} s | " + ' | '.join(cells) + ' |')
+
+# an action as the service sends it, judged by today's limits and by two sets of proposed ones. Its commands are taken
+# as that many commands in a row to the same hidden tab (in the order sent, the frame rounds apart, trials not
+# overlapping), whatever the commands were. Commands that share a budget fail together once their sum reaches it.
+# What the rows do not hold is left out: the attach request itself, the load of a page, the wait for a load a click
+# starts. So "first in a task" is the three setup commands on the attach's critical path and no more.
+# Proposed, per action: `setup` for the commands that ready Chrome (the attach's, and a document's first use of the
+# locator engine), `floor` more for a locator command in flight when the action's 3 s end, `events` for a click's
+# three input events, `cap` for the action as a whole; a screenshot 20 s in all; the page's 10 s from the navigation.
+def trials(n):
+    for s in streams.values():
+        for i in range(0, len(s) - n + 1, n):
+            yield s[i:i + n]
+
+
+def spent(values, budget):
+    return sum(values) >= budget
+
+
+def proposed(setup, floor, events, cap):
+    late = lambda l: cap is not None and sum(l) >= cap
+    return {
+        'click at a point': lambda l: spent(l, events),
+        'click at a point, first in a task': lambda l: spent(l[:3], setup) or spent(l[3:], events) or late(l),
+        'locator read': lambda l: l[0] >= 3000 + floor,
+        'locator read, first in a task and a document': lambda l: spent(l[:6], setup) or l[6] >= 3000 + floor or late(l),
+        'locator click': lambda l: l[0] >= 3000 + floor or spent(l[1:], events) or late(l),
+        'locator click, first in a task and a document': lambda l: spent(l[:6], setup) or l[6] >= 3000 + floor or spent(l[7:], events) or late(l),
+        'screenshot': lambda l: spent(l, 20000),
+        'goto, up to the navigation': lambda l: spent(l[:3], setup) or spent(l[3:], 10000) or late(l),
+    }
+
+
+TODAY = {
+    'click at a point': (3, lambda l: spent(l, 3000)),
+    'click at a point, first in a task': (6, lambda l: spent(l, 3000)),
+    'locator read': (1, lambda l: l[0] >= 3000),
+    'locator read, first in a task and a document': (7, lambda l: spent(l, 3000)),
+    'locator click': (4, lambda l: l[0] >= 3000 or spent(l[1:], 3000)),
+    'locator click, first in a task and a document': (10, lambda l: spent(l[:7], 3000) or spent(l[7:], 3000)),
+    'screenshot': (5, lambda l: any(x >= 10000 for x in l)),
+    'goto, up to the navigation': (5, lambda l: spent(l, 10000)),
+}
+WIDE, NARROW = proposed(20000, 10000, 15000, 25000), proposed(8000, 5000, 10000, None)
+print('\n## an action on a hidden tab, one burner per core: how often a limit ends it\n')
+print('| action | commands | trials | today | proposed: setup 20 s, reply 10 s, events 15 s, 25 s in all | smaller: setup 8 s, reply 5 s, events 10 s, no cap |')
+print('|---|---|---|---|---|---|')
+for name, (n, today) in TODAY.items():
+    every = list(trials(n))
+    cell = lambda rule: (lambda hit: f"{hit} ({100 * hit / len(every):.2f}%, one in {'never' if not hit else round(len(every) / hit)})")(sum(1 for l in every if rule(l)))
+    print(f'| {name} | {n} | {len(every)} | {cell(today)} | {cell(WIDE[name])} | {cell(NARROW[name])} |')
+
+# a press that took 3 s or more, or got no answer in 30 s, in any hosted pass that ran with the service's setup (the
+# -bare passes, without focus emulation, apart): was the click in the page when the round read its counter afterwards
+print('\n## presses of 3 s or more, every hosted pass with the service\'s setup: did the click reach the page\n')
+print('| pass | cell | round | press, ms | release, ms | the page\'s click counter afterwards |')
+print('|---|---|---|---|---|---|')
+rounds = {}
+for path in sorted(glob.glob(os.path.join(HERE, 'macos/run-*/*.jsonl.gz'))):
+    if '-bare' in os.path.basename(path):
+        continue
+    for text in gzip.open(path, 'rt'):
+        r = json.loads(text)
+        if r['kind'] == 'sample' and r['cmd'] in ('click-press', 'click-release', 'click-verify'):
+            rounds.setdefault((os.path.relpath(path, HERE), r['cell'], r['round']), {})[r['cmd']] = r
+shown = lambda r: 'not sent' if r is None else f"{r['ms']:.0f}" if r['ok'] else 'no answer in 30 s'
+tally = {}
+presses = 0
+for (path, cell, number), d in sorted(rounds.items()):
+    press, verify = d.get('click-press'), d.get('click-verify')
+    if press is None or cell == 'active':
+        continue
+    presses += 1
+    if press['ok'] and press['ms'] < 3000:
+        continue
+    seen = 'not read' if verify is None or not verify['ok'] else 'the click' if verify.get('landed') else 'no click'
+    key = ('answered late' if press['ok'] else 'no answer', seen)
+    tally[key] = tally.get(key, 0) + 1
+    print(f"| {path} | {cell} | {number} | {shown(press)} | {shown(d.get('click-release'))} | {seen} |")
+print(f'\n{presses} presses to tabs other than the one in front; of those above: ' + ', '.join(f'{n} {a}, {b}' for (a, b), n in sorted(tally.items())))

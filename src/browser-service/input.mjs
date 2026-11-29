@@ -12,7 +12,12 @@
 // view in its frame, its visible centre taken, and the point mapped out through its frames' owners: a node inside an
 // out-of-process frame gets its events in that frame's own target, at its point there. Dropped from Bf: the in-app
 // browser's rounding and closed-shadow-root guard.
-import {Deadline, LOAD_MS, clamp} from './budgets.mjs';
+//
+// A click's cursor and events are Chrome's time, apart from the page's (#623): CLICK_EVENTS_MS, or the caller's budget
+// when larger; a load the click starts is then waited for within the click's own budget. A press or release that was
+// sent and timed out says the click may have landed and was not sent again (errors.mjs sentOnce).
+import {CLICK_EVENTS_MS, Deadline, LOAD_MS, clamp} from './budgets.mjs';
+import {sentOnce} from './errors.mjs';
 import {modifierMask, pressKeys} from './keyboard.mjs';
 import {performClipboardShortcut, typeText} from './paste.mjs';
 import {attemptBudget} from './selectors.mjs';
@@ -23,7 +28,8 @@ const isNested = target => target.sessionId != null || target.targetId != null; 
 const targetIdentity = target => `${target.tabId}:${target.sessionId ?? ''}:${target.targetId ?? ''}`;               // Uy
 const sameTarget = (a, b) => targetIdentity(a) === targetIdentity(b);                                                 // tR
 const buttonMask = button => (button === 'right' ? 2 : button === 'middle' ? 4 : 1);                                 // Yv
-// The click's own budget: the vendor names 10 s for cua clicks, which its clamp (3 s at most) cuts to 3 s.
+// The click's own budget: the vendor names 10 s for cua clicks, which its clamp (3 s at most) cuts to 3 s. Since #623 it
+// bounds the wait for a load the click starts; the events have CLICK_EVENTS_MS.
 const CUA_CLICK_MS = clamp(10000, 3000);
 
 function requireFinitePoint(command, point) {                                                                         // jt
@@ -177,29 +183,38 @@ export class CuaInput {
   }
 
   // Clicks at `point` (the top document's) `clickCount` times, the events going to `inputTarget` at `inputPoint` when
-  // the element is in an out-of-process frame; then waits for a page load the click started. One deadline, the click's
-  // budget (`timeoutMs`, clamped), bounds the whole: the cursor's acknowledgment, every Input call and the load wait
-  // (also when the click fails). A load in `loadTarget` (the frame) is waited for beside the tab's.
+  // the element is in an out-of-process frame; then waits for a page load the click started. The cursor's
+  // acknowledgment and every Input call are bounded by CLICK_EVENTS_MS (or the click's budget, `timeoutMs` clamped,
+  // when larger); the load wait, armed before the events and begun after them (also when the click fails), by the
+  // click's budget. A load in `loadTarget` (the frame) is waited for beside the tab's.
   async clickPoint({button = 'left', clickCount, inputPoint, inputTarget, loadTarget, modifiers, point, tabId, timeoutMs}) {
     const tab = tabIdOf(tabId);
     const budget = clamp(timeoutMs);
-    // An explicit zero budget is one attempt bounded by the default 3 s (the M1b ruling), not a spent deadline.
-    const deadline = attemptBudget(new Deadline(budget));
+    const deadline = new Deadline(Math.max(budget, CLICK_EVENTS_MS));
     const at = inputPoint ?? point;
     const target = inputTarget ?? {tabId: tab};
-    const waitFor = loadOf => this.cdp.waitForPageLoadEvent(loadOf, {timeoutMs: budget, deadline});
+    const events = Promise.withResolvers();
+    const waitFor = loadOf => this.cdp.waitForPageLoadEvent(loadOf, {timeoutMs: budget, after: events.promise});
     const loaded = loadTarget == null || !isNested(loadTarget) ? waitFor(tab) : Promise.all([waitFor(loadTarget), waitFor(tab)]);
+    const what = clickCount === 2 ? 'The double click' : 'The click';
     try {
       await this.cursor.moveMouse(tab, point.x, point.y, {deadline});
       await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: at.x, y: at.y, button: 'none', buttons: 0, modifiers}, {deadline});
       for (let count = 1; count <= clickCount; count += 1) {
-        await this.dispatchMouseDown({button, clickCount: count, deadline, modifiers, point: at, target});
-        await this.dispatchMouseRelease({button, clickCount: count, deadline, modifiers, point: at, target});
+        try {
+          await this.dispatchMouseDown({button, clickCount: count, deadline, modifiers, point: at, target});
+          await this.dispatchMouseRelease({button, clickCount: count, deadline, modifiers, point: at, target});
+        } catch (error) {
+          throw sentOnce(error, what);
+        }
       }
     } catch (error) {
+      events.resolve(new Deadline(0));
       await loaded.catch(() => {});
       throw error;
     }
+    // An explicit zero budget is one attempt bounded by the default 3 s (the M1b ruling), not a spent deadline.
+    events.resolve(attemptBudget(new Deadline(budget)));
     await loaded;
   }
 

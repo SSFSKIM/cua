@@ -301,7 +301,7 @@ test('a guarded page\'s popup becomes the session\'s active tab in the opener\'s
   assert.equal(logs.filter(l => l.includes('dropped: no current turn owns the tab')).length, 2);
 });
 
-test('executeCdp times out at 10 s by default and detaches the tab, so the next command answers "Debugger unattached"', async t => {
+test('executeCdp times out at 20 s by default and detaches the tab, so the next command answers "Debugger unattached"', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   const {ext, client, session} = setup();
   const a = session(client(), 'sA');
@@ -311,12 +311,12 @@ test('executeCdp times out at 10 s by default and detaches the tab, so the next 
   let outcome = null;
   a.call('executeCdp', {target: {tabId: tab.id}, method: 'Page.navigate', commandParams: {url: 'x'}}).then(r => { outcome = {r}; }, e => { outcome = {e}; });
   for (let i = 0; i < 5; i++) await settle();
-  t.mock.timers.tick(9_999);
+  t.mock.timers.tick(19_999);
   for (let i = 0; i < 5; i++) await settle();
   assert.equal(outcome, null);
   t.mock.timers.tick(1);
   for (let i = 0; i < 10; i++) await settle();
-  assert.equal(outcome?.e?.message, 'Timed out after 10000ms waiting for CDP command Page.navigate.');
+  assert.equal(outcome?.e?.message, 'Timed out after 20000ms waiting for CDP command Page.navigate.');
   assert.equal(ext.state.held.has(`tab:${tab.id}`), false, 'the debugger was detached');
   await assert.rejects(a.call('executeCdp', {target: {tabId: tab.id}, method: 'Page.enable'}), e => e.message === 'Debugger unattached');
   await a.call('attach', {tabId: tab.id});

@@ -29,7 +29,7 @@
 // the frame id; a frame window's own injected script gets the root's credential check (the vendor's lacks it, and its
 // reads then fail in same-process frames). Dropped: the in-app browser's frame content sizes, documentOnly (MCP-app
 // documents), the bound selector and credential flows built on it, telemetry and command timing.
-import {DEFAULT_ACTION_MS, Deadline} from './budgets.mjs';
+import {DEFAULT_ACTION_MS, Deadline, LATE_ANSWER_MS} from './budgets.mjs';
 import {BrowserServiceError} from './errors.mjs';
 import {INJECTED_GLOBAL, INJECTED_OPTIONS, SELECTOR_DEADLINE_EXCEEDED, checkSelectorDeadline, pageError, remoteObjects, resultValue, targetKey} from './injected.mjs';
 
@@ -339,9 +339,10 @@ export class SelectorEngine {
 
   // A locator's CDP command, bounded by the locator's budget: when that runs out the timeout is the caller's, not a stuck
   // debugger, so the host keeps the tab's debugger and the next action in the tab runs on it (#168; as waits, evaluate
-  // and downloads do).
+  // and downloads do). A command already sent when the budget runs out is waited for its deadline's lateAnswerMs more
+  // (LATE_ANSWER_MS by default, #623): the budget still decides that no further attempt starts.
   call(target, method, params, options = {}) {
-    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true});
+    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? LATE_ANSWER_MS});
   }
 
   // --- the interface ------------------------------------------------------------------------------------------------
@@ -545,7 +546,7 @@ export class SelectorEngine {
         handles: nodes.map(({node}) => new ElementHandle(this, {backendNodeId: node.backendNodeId, frameId, target: scope.target, oopifFrameChain: scope.oopifFrameChain, selector})),
       };
     } finally {
-      await this.call(scope.target, 'Runtime.releaseObjectGroup', {objectGroup}, {deadline: new Deadline(POLL_MS)}).catch(() => {});
+      await this.call(scope.target, 'Runtime.releaseObjectGroup', {objectGroup}, {deadline: new Deadline(POLL_MS, {lateAnswerMs: 0})}).catch(() => {});
     }
   }
 

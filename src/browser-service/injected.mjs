@@ -17,7 +17,7 @@
 // the frame tree each time. Dropped: the readonly evaluate contexts (the spec drops the read-only membrane), MCP-app
 // documents (forDocument), cached CDP expressions and telemetry attributes.
 import {readFileSync} from 'node:fs';
-import {Deadline} from './budgets.mjs';
+import {Deadline, LATE_ANSWER_MS} from './budgets.mjs';
 import {BrowserServiceError} from './errors.mjs';
 
 export const WORLD_NAME = 'cua-browser-injected';
@@ -127,9 +127,10 @@ export class InjectedScripts {
   mainFrames = new Map();             // targetKey(target) -> the target's main frame id
   epoch = 0;                          // counts invalidations, so a world made or filled across one is not kept
 
-  // A locator's CDP command (SelectorEngine.call): its budget running out keeps the tab's debugger (#168).
+  // A locator's CDP command (SelectorEngine.call): its budget running out keeps the tab's debugger (#168), and a command
+  // already sent then is waited for the deadline's lateAnswerMs more (#623).
   call(target, method, params, options = {}) {
-    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true});
+    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? LATE_ANSWER_MS});
   }
 
   // --- evaluation --------------------------------------------------------------------------------------------------
@@ -243,7 +244,7 @@ export class InjectedScripts {
   async release(target, objectIds) {
     for (const objectId of new Set(objectIds)) {
       if (objectId == null) continue;
-      await this.call(target, 'Runtime.releaseObject', {objectId}, {deadline: new Deadline(RELEASE_MS)}).catch(() => {});
+      await this.call(target, 'Runtime.releaseObject', {objectId}, {deadline: new Deadline(RELEASE_MS, {lateAnswerMs: 0})}).catch(() => {});
     }
   }
 

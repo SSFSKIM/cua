@@ -20,6 +20,7 @@
 // page function's own fixed sentences; anything else the page threw is reported as "<command> failed", never in the
 // page's words, because a page can throw with what it was given (the typed text, the clipboard's items).
 import {Deadline} from './budgets.mjs';
+import {sentOnce} from './errors.mjs';
 import {CREDENTIAL_FIELDS} from './injected.mjs';
 import {clipboardShortcut, NATIVE_CLIPBOARD_DISABLED} from './keyboard.mjs';
 import {tabIdOf} from './tabs.mjs';
@@ -286,7 +287,11 @@ const PAGE_SENTENCES = new Set([
 ]);
 const RELEASE_MS = 100;
 
-// Runs `pageFunction(args)` in the page (el): the target's main world, or the execution context given -> its data.
+// What a paste or a cut that was sent and timed out may have done to the page (#623).
+const EFFECTS = {paste: 'The paste', cut: 'The cut'};
+
+// Runs `pageFunction(args)` in the page (el): the target's main world, or the execution context given -> its data. A
+// paste or a cut sent and timed out says it may have landed and was not sent again (errors.mjs sentOnce).
 async function runInPage(session, {args, commandType, deadline, executionContextId, pageFunction, tabId, target}) {
   const where = target ?? {tabId};
   await session.clipboard.ensurePageClipboard(session.cdp, where, {deadline});
@@ -312,7 +317,7 @@ async function runInPage(session, {args, commandType, deadline, executionContext
     awaitPromise: true,
     ...(executionContextId == null ? {} : {contextId: executionContextId}),
     returnByValue: true,
-  }, {deadline});
+  }, {deadline}).catch(error => { throw EFFECTS[args.action] == null ? error : sentOnce(error, EFFECTS[args.action]); });
   if (result.exceptionDetails != null) {
     const objectId = result.exceptionDetails.exception?.objectId;
     if (objectId != null) await session.cdp.callTarget(where, 'Runtime.releaseObject', {objectId}, {deadline: new Deadline(RELEASE_MS)}).catch(() => {});

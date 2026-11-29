@@ -686,7 +686,8 @@ test('real host: beforeunload is accepted through the host as Page.handleJavaScr
   assert.deepEqual(host.ext.calls.find(c => c.params?.method === 'Page.handleJavaScriptDialog').params.params, {accept: true});
 });
 
-test('real host: a command the host timed out (detaching the tab) leaves "Debugger unattached", which the next command recovers from', async t => {
+// The host's own limit, the one that detaches, is chrome-host.test.mjs's (20 s on a fake clock).
+test('real host: a command whose named limit ran out keeps the debugger (#623); a tab Chrome detached answers "Debugger unattached", which the next command recovers from', async t => {
   const {host, cdp, tabId} = await realController(t);
   await cdp.attach(tabId);
   host.ext.holdCdp('Runtime.evaluate');
@@ -694,12 +695,10 @@ test('real host: a command the host timed out (detaching the tab) leaves "Debugg
   assert.equal(timedOut.code, 'timeout');
   assert.equal(timedOut.message, HOST_TIMEOUT(50, 'Runtime.evaluate'));
   host.ext.releaseCdp('Runtime.evaluate', evaluated('late'));
-  await waitFor(() => !host.ext.state.held.has(`tab:${tabId}`), 'the host to detach the timed-out tab');
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'a caller\'s limit never detaches the tab');
+  host.ext.addForeignFrame(tabId);
+  await waitFor(() => !host.ext.state.held.has(`tab:${tabId}`), 'Chrome to detach the tab');
   const attachesBefore = host.ext.calls.filter(c => c.method === 'debugger.attach').length;
   assert.deepEqual(await cdp.call(tabId, 'DOM.enable'), {});
   assert.equal(host.ext.calls.filter(c => c.method === 'debugger.attach').length, attachesBefore + 1, 'one re-attach');
-  host.ext.holdCdp('Runtime.evaluate');
-  await rejection(cdp.call(tabId, 'Runtime.evaluate', {expression: 'slow'}, {timeoutMs: 50, preserveOnTimeout: true}));
-  host.ext.releaseCdp('Runtime.evaluate', evaluated('late'));
-  assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'preserveOnTimeout keeps the debugger');
 });

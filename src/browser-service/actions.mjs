@@ -11,13 +11,14 @@
 // if it stays. Then the Input events go to the element's target (cursor first, page load waited for: input.mjs).
 // fill selects the field's text and pastes the value over it (paste.mjs); press focuses the element and presses keys
 // in its target (keyboard.mjs), a clipboard shortcut going to the virtual clipboard; pressSequentially types character
-// by character, its focus checked before each, within 5 s at most; selectOption and the checked state go through the
+// by character, its focus checked before each, the field made ready within 5 s at most and the characters until the
+// action's cap (#623: a character is three commands to Chrome); selectOption and the checked state go through the
 // injected script; waitFor polls a state. Every in-page function here is ours and side-effect free until it acts, so
 // the engine may retry it; a strict-mode violation or an open dialog ends the polling at once.
 // Dropped from Pf: the synthetic document-scoped click (MCP-app documents), the in-app browser's input target tokens
 // and box-model frame geometry, telemetry and command timing, the bound selector, the download source policy check.
-import {DOWNLOAD_MS, Deadline, PRESS_SEQUENTIALLY_MS, clamp} from './budgets.mjs';
-import {BrowserServiceError, isDeadlineError} from './errors.mjs';
+import {DOWNLOAD_MS, Deadline, PRESS_SEQUENTIALLY_MS, actionDeadline, clamp} from './budgets.mjs';
+import {BrowserServiceError, isDeadlineError, sentOnce} from './errors.mjs';
 import {checkSelectorDeadline} from './injected.mjs';
 import {pointThroughQuad} from './input.mjs';
 import {attemptBudget} from './selectors.mjs';
@@ -431,26 +432,31 @@ export const ACTION_HANDLERS = {
   },
 
   // Each character a key press (or inserted text) into the focused field, 50 ms apart, the field's focus checked
-  // before each; the whole within 5 s at most (zO), whatever the caller asks.
+  // before each. The field is made ready within 5 s at most (zO), whatever the caller asks; the characters, each a
+  // focus check and a key down and up, run until the action's cap (#623: ten characters were 30 commands, which on a
+  // starved tab outlasted 5 s 63% of the time). A key that was sent and timed out names its character.
   async playwright_locator_press_sequentially(params, session) {
     if (typeof params.value !== 'string') throw new Error('playwright_locator_press_sequentially requires string value');
     const tabId = tabIdOf(params.tab_id);
-    const overall = new Deadline(clamp(params.timeout_ms ?? PRESS_SEQUENTIALLY_MS, PRESS_SEQUENTIALLY_MS));
+    const readiness = new Deadline(clamp(params.timeout_ms ?? PRESS_SEQUENTIALLY_MS, PRESS_SEQUENTIALLY_MS));
     const targetToken = crypto.randomUUID();
     const prepared = await session.selectors.evaluateOnSelector(params.selector, tabId, prepareSequential,
-      {arg: {states: ['visible', 'enabled', 'editable'], targetToken}, deadline: within(overall, params.timeout_ms)});
+      {arg: {states: ['visible', 'enabled', 'editable'], targetToken}, deadline: within(readiness, params.timeout_ms)});
+    const typing = actionDeadline();
     const characters = Array.from(params.value);
     try {
       for (const [index, character] of characters.entries()) {
         const check = await session.selectors.evaluateOnSelector(params.selector, tabId, holdsSequentialFocus,
-          {arg: {targetToken}, deadline: within(overall, params.timeout_ms), retry: false});
+          {arg: {targetToken}, deadline: within(typing, params.timeout_ms), retry: false});
         if (!check.result || !sameTarget(prepared.target, check.target)) throw new Error('pressSequentially target changed or lost focus while typing');
-        await typeCharacter(session.cdp, prepared.target, character, {deadline: overall, platform: session.platform});
+        await typeCharacter(session.cdp, prepared.target, character, {deadline: typing, platform: session.platform}).catch(error => {
+          throw sentOnce(error, `Character ${index + 1} of ${characters.length}`);
+        });
         if (index < characters.length - 1) await sleep(SEQUENTIAL_KEY_GAP_MS);
       }
     } finally {
       await session.selectors.evaluateOnSelector(params.selector, tabId, clearSequentialToken,
-        {arg: {targetToken}, deadline: new Deadline(CLEANUP_MS), retry: false}).catch(() => {});
+        {arg: {targetToken}, deadline: new Deadline(CLEANUP_MS, {lateAnswerMs: 0}), retry: false}).catch(() => {});
     }
     return {};
   },

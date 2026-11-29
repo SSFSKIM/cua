@@ -33,6 +33,17 @@ export class BrowserServiceError extends Error {
 // The vendor's sentence for a CDP operation whose command ran out of budget (kv).
 export const DEADLINE_EXCEEDED = 'CDP operation exceeded its deadline before command dispatch';
 
+// A command with an effect (a click, a key, typed text, a navigation) that was handed to the browser and whose limit
+// ran out before the answer (the controller marks such a timeout with the command's method, `sentCommand`): it may have
+// landed, so the sentence says so and that it was not sent again, in the form playwright.evaluate's no-replay sentence
+// has (ruling 1306: a press answered late had landed 7 times in 8, and "timed out" alone invites a second click). Any
+// other failure is returned as it is. `subject` names what was sent ("The click").
+export function sentOnce(error, subject) {
+  if (!(error instanceof BrowserServiceError) || error.code !== 'timeout' || error.sentCommand == null) return error;
+  return new BrowserServiceError('timeout', `${error.message} ${subject} was sent to the page once and may have taken effect there; it was not sent again.`,
+    {retryable: false, cause: error});
+}
+
 const ALLOWED_PROTOCOLS = Object.freeze(['http:', 'https:']);
 const quotedList = items => (items.length === 0 ? 'none' : items.map(item => JSON.stringify(item)).join(', '));
 const ALWAYS_ALLOWED = new Set(['about:blank']);

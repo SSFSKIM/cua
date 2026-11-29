@@ -21,10 +21,11 @@ import {Deadline} from './budgets.mjs';
 const HEADER_BYTES = 4;
 const LE = endianness() === 'LE';
 const MAX_FRAME_BYTES = 0xffffffff;
-// The host's own bound on a CDP command without a timeoutMs (src/chrome/host.mjs DEFAULT_CDP_TIMEOUT_MS), and how long
-// past a command's bound the service still waits for the host's answer when the command has no deadline: the host
-// answers a timed-out command only after detaching the tab, and a detach can stall.
-export const HOST_CDP_TIMEOUT_MS = 10000;
+// The host's own bound on a CDP command without a timeoutMs (src/chrome/host.mjs DEFAULT_CDP_TIMEOUT_MS; 20 s since
+// #623: one command in 1,935 to a starved tab outlasted 10 s, one in 8,706 20 s), and how long past a command's bound
+// the service still waits for the host's answer when the command has no deadline: the host answers a timed-out
+// command only after detaching the tab, and a detach can stall.
+export const HOST_CDP_TIMEOUT_MS = 20000;
 export const CDP_ANSWER_GRACE_MS = 1000;
 const exceeded = () => new BrowserServiceError('timeout', DEADLINE_EXCEEDED);
 // How long discovery waits for a backend's getInfo ($_).
@@ -237,12 +238,18 @@ export class BackendApi {
   ping() { return this.sendRequest('ping'); }
 
   // {target: {tabId, sessionId? | targetId?}, method, commandParams, timeoutMs?, preserveDebuggerOnTimeout?}. The
-  // answer is awaited until the command's `deadline`, or without one until its timeoutMs (the host's 10 s default)
+  // answer is awaited until the command's `deadline`, or without one until its timeoutMs (the host's 20 s default)
   // plus a grace; past that the command is abandoned with the host's own timeout sentence, never re-sent.
+  //
+  // Only the host's own limit detaches the tab (#623): a command that names its timeoutMs is bounded by a caller's
+  // budget, whose running out says nothing of the debugger, so the host is asked to keep it (as #168 had locators do).
+  // A detach makes the next action a first use of the tab, on the same starved renderer.
   executeCdp(params, {deadline} = {}) {
-    const limit = typeof params.timeoutMs === 'number' && params.timeoutMs > 0 ? params.timeoutMs : HOST_CDP_TIMEOUT_MS;
+    const named = typeof params.timeoutMs === 'number' && params.timeoutMs > 0;
+    const limit = named ? params.timeoutMs : HOST_CDP_TIMEOUT_MS;
     const expired = () => new BrowserServiceError('timeout', `Timed out after ${limit}ms waiting for CDP command ${params.method}.`);
-    return this.sendSessionRequest('executeCdp', params, {deadline: deadline ?? new Deadline(limit + CDP_ANSWER_GRACE_MS), expired});
+    return this.sendSessionRequest('executeCdp', named ? {...params, preserveDebuggerOnTimeout: true} : params,
+      {deadline: deadline ?? new Deadline(limit + CDP_ANSWER_GRACE_MS), expired});
   }
 
   matchesCurrentSessionId(sessionId) {
@@ -259,7 +266,11 @@ export class BackendApi {
 
   takePageEvents() { return this.pendingPageEvents.splice(0); }
 
-  attach(tabId) { return this.sendSessionRequest('attach', {tabId}); }
+  // `deadline` bounds the wait for the attach (the readying budget, #623); without one it is not bounded.
+  attach(tabId, {deadline} = {}) {
+    return this.sendSessionRequest('attach', {tabId}, deadline == null ? {} : {deadline,
+      expired: () => new BrowserServiceError('timeout', `Timed out after ${deadline.ms}ms waiting for the debugger to attach to tab ${tabId}.`)});
+  }
   attachTarget(tabId, targetId) { return this.sendSessionRequest('attachTarget', {tabId, targetId}); }
   detach(tabId) { return this.sendSessionRequest('detach', {tabId}); }
   detachTarget(tabId, targetId) { return this.sendSessionRequest('detachTarget', {tabId, targetId}); }

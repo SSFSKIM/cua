@@ -10,6 +10,7 @@
 // 'blocked'. Dropped from Gu, Ui and BC: the in-app browser's input target tokens and its closed-shadow-root focus
 // guard (Yg and the input-guard world), which only the in-app browser backend turns on.
 import {platform as osPlatform} from 'node:os';
+import {sentOnce} from './errors.mjs';
 
 export const NATIVE_CLIPBOARD_DISABLED = 'Native clipboard shortcuts are disabled; use Browser Use virtual clipboard commands instead.';   // eb
 export const PLATFORM = osPlatform();
@@ -356,17 +357,22 @@ class Keyboard {
 }
 
 // Presses `keys` (Ui): the modifiers down in order, the last key down and up, the modifiers up in reverse. A clipboard
-// shortcut is refused here; callers that serve one (paste.mjs) check clipboardShortcut first.
+// shortcut is refused here; callers that serve one (paste.mjs) check clipboardShortcut first. A key event that was
+// sent and timed out says the key press may have landed and was not sent again (errors.mjs sentOnce, #623).
 export async function pressKeys(cdp, target, keys, {deadline, platform = PLATFORM} = {}) {
   const keyboard = new Keyboard(cdp, target, {deadline, platform});
   const names = canonicalKeys(keyNames(keys));
   const last = names[names.length - 1];
   if (!last) throw new Error('keypress requires at least one key');
   if (classify(names, platform) != null) throw new Error(NATIVE_CLIPBOARD_DISABLED);
-  for (const name of names.slice(0, -1)) await keyboard.down(name);
-  await keyboard.down(last);
-  await keyboard.up(last);
-  for (const name of names.slice(0, -1).reverse()) await keyboard.up(name);
+  try {
+    for (const name of names.slice(0, -1)) await keyboard.down(name);
+    await keyboard.down(last);
+    await keyboard.up(last);
+    for (const name of names.slice(0, -1).reverse()) await keyboard.up(name);
+  } catch (error) {
+    throw sentOnce(error, 'The key press');
+  }
 }
 
 // Types one character (BC): a key of the layout is pressed, anything else inserted as text.

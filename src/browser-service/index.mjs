@@ -36,6 +36,7 @@ import {DEVLOG_HANDLERS} from './devlogs.mjs';
 import {DIALOG_HANDLERS} from './dialogs.mjs';
 import {DOCUMENTATION_HANDLERS, Documentation, documentationAddendum} from './docs.mjs';
 import {DOWNLOAD_HANDLERS} from './downloads.mjs';
+import {actionCapMs, withinAction} from './budgets.mjs';
 import {serviceError} from './errors.mjs';
 import {EVALUATE_HANDLERS} from './evaluate.mjs';
 import {EXPORT_HANDLERS} from './exports.mjs';
@@ -75,7 +76,8 @@ function blockedByExtensionUi(error, clientInfo) {
 }
 
 // A command addressed to a browser: its backend's session, the tab claimed again when an earlier turn acquired it
-// (extension backends, as the vendor does), then the command.
+// (extension backends, as the vendor does), then the command; an action (ACTION_COMMANDS) inside its cap, its tab
+// readied first.
 function browserCommand(type, run) {
   return async (params, runtime) => {
     if (!('browser_id' in params)) throw new Error('Browser ID must be provided');
@@ -90,12 +92,24 @@ function browserCommand(type, run) {
         session.tabs.recordAcquired(tab.id);
       }
       runtime.commandSessions.add(session);
-      return await run(params, session);
+      if (!ACTION_COMMANDS.has(type)) return await run(params, session);
+      return await withinAction(actionCapMs(params), async () => {
+        if (Number.isSafeInteger(tabId) && tabId > 0) await session.ready(tabId, {locator: typeof params.selector === 'string'});
+        return await run(params, session);
+      });
     } catch (error) {
       throw blockedByExtensionUi(error, session.clientInfo);
     }
   };
 }
+
+// The commands that drive a tab's page through Chrome (#623): each runs as one action, inside its cap, with its tab
+// readied first on a budget of its own. Waits for the person (a dialog, a download, a file chooser), the commands that
+// only manage tabs, and raw CDP (the caller's own commands, on its own budget, behind a capability cua's host does not
+// announce) are not actions; the accessibility commands are refusals.
+const ACTION_COMMANDS = new Set(Object.keys({...ACTION_HANDLERS, ...READ_HANDLERS, ...EVALUATE_HANDLERS, ...SNAPSHOT_HANDLERS,
+  ...VISIBLE_DOM_HANDLERS, ...INPUT_HANDLERS, ...WAIT_HANDLERS, ...SCREENSHOT_HANDLERS, ...NAVIGATION_HANDLERS}));
+for (const type of ['playwright_locator_download_media', 'playwright_wait_for_timeout']) ACTION_COMMANDS.delete(type);
 
 export const COMMAND_HANDLERS = new Map([
   ...Object.entries(SELECTION_HANDLERS),

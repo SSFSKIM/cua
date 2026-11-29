@@ -9,8 +9,8 @@
 // past the tab (storage, targets, WebAuthn), never the methods that would subvert what the service itself manages
 // (document interception, file choosers, downloads, typing, navigation and history: each refusal names the API to use
 // instead), and no raw Fetch or Network or Target call while a media download's interceptor or a document response
-// the service is releasing is in play. A call's budget is its timeout_ms, 3 s by default, and the debugger is kept
-// when it runs out.
+// the service is releasing is in play. A call's budget is its timeout_ms, 10 s by default (#623: 3 s, the vendor's,
+// ended one command in 295 to a starved tab), and the debugger is kept when it runs out.
 // Changed: the gate's opening is the backend's announcement, where the vendor reads a Codex config switch
 // (assertFullCdpEnabled) and offers the command only to extension and in-app backends. Dropped: the per-origin
 // approval, origin policy and site checks of every URL a raw call names (ensureFullCdpAllowed, ensureRawCdpUrlAllowed
@@ -19,7 +19,7 @@ import {DOCUMENT_RESPONSES} from './downloads.mjs';
 import {serviceError} from './errors.mjs';
 import {tabIdOf} from './tabs.mjs';
 
-const RAW_CALL_MS = 3000;
+const RAW_CALL_MS = 10000;
 
 const DOMAINS = new Set([                                                                                             // EY
   'Accessibility', 'Audits', 'CacheStorage', 'Console', 'CSS', 'Database', 'Debugger', 'DOM', 'DOMDebugger', 'DOMSnapshot',

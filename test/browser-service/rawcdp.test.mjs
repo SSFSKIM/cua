@@ -87,15 +87,15 @@ function announced({type = 'extension', interceptors = false, paused = false, ca
   return {session, responses, calls, reads, run};
 }
 
-test('with the capability announced, a call goes to the tab or a child target on 3 s by default, its answer or {} returned', async () => {
+test('with the capability announced, a call goes to the tab or a child target on 10 s by default (#623), its answer or {} returned', async () => {
   const {calls, responses, run} = announced();
   assert.deepEqual(await run('tab_cdp_call', {method: 'Runtime.evaluate', params: {expression: '1+1'}}), {result: {type: 'number', value: 2}});
   assert.deepEqual(await run('tab_cdp_call', {method: 'Fetch.enable', params: {patterns: [{resourceType: 'Image'}]}, timeout_ms: 500}), {});
   assert.deepEqual(await run('tab_cdp_call', {method: 'Fetch.disable', target: {session_id: 'S1'}}), {});
   assert.deepEqual(calls, [
-    {tabId: 5, method: 'Runtime.evaluate', params: {expression: '1+1'}, target: undefined, timeoutMs: 3000},
+    {tabId: 5, method: 'Runtime.evaluate', params: {expression: '1+1'}, target: undefined, timeoutMs: 10000},
     {tabId: 5, method: 'Fetch.enable', params: {patterns: [{resourceType: 'Image'}, {requestStage: 'Response', resourceType: 'Document'}]}, target: undefined, timeoutMs: 500},
-    {tabId: 5, method: 'Fetch.disable', params: undefined, target: {sessionId: 'S1'}, timeoutMs: 3000},
+    {tabId: 5, method: 'Fetch.disable', params: undefined, target: {sessionId: 'S1'}, timeoutMs: 10000},
   ]);
   assert.equal(responses.ready, 3, 'the tab\'s interception is ready before each dispatch');
 });

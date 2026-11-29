@@ -16,11 +16,13 @@
 // credential observation gate, the security and preferences objects (no site policy, no Codex config), the orbit
 // session follow, site instructions and the AX tree.
 import {PageAssets} from './assets.mjs';
+import {Deadline, READY_MS} from './budgets.mjs';
 import {CdpController} from './cdp.mjs';
 import {Clipboard} from './clipboard.mjs';
 import {Cursor} from './cursor.mjs';
 import {DevLogs} from './devlogs.mjs';
 import {DocumentResponses, Downloads} from './downloads.mjs';
+import {isDeadlineError} from './errors.mjs';
 import {PageEvaluator} from './evaluate.mjs';
 import {LOCAL_FILESYSTEM} from './filesystem.mjs';
 import {InjectedScripts} from './injected.mjs';
@@ -93,6 +95,22 @@ export class BrowserSession {
   disposePromise;
 
   getCurrentSessionId() { return this.api.getCurrentSessionId(); }
+
+  // Readies Chrome for an action in tab `tabId` within READY_MS of its own, spent before the action's budget starts
+  // (#623): the tab attached (the attach request, focus emulation, the attach handlers' setup) and, for a `locator`
+  // action, the locator engine in its top document. A slow Chrome fails the action here with its timeout; any other
+  // failure is left for the action to meet in its own words.
+  async ready(tabId, {locator = false} = {}) {
+    const deadline = new Deadline(READY_MS, {lateAnswerMs: 0});
+    try {
+      await this.cdp.ensureAttachedTab(tabId, {deadline});
+      if (!locator) return;
+      const target = {tabId};
+      await this.injected.install(target, await this.injected.mainFrameId(target, {deadline}), {deadline});
+    } catch (error) {
+      if (isDeadlineError(error)) throw error;
+    }
+  }
 
   async dispose() {
     this.disposePromise ??= (async () => {

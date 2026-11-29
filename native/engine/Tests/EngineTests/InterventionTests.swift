@@ -396,9 +396,8 @@ final class KeyedSequenceStopTests: XCTestCase {
     XCTAssertNil(stopped.entered)
   }
 
-  /// The source check's stop (#616: `InputSourceChange`, which keyText answers as inputSourceChanged) between units with
-  /// no read-back to ask: what was posted is no count of the field (ruling 1294, 1), so nothing is confirmed: from 0 to
-  /// the whole text (ruling 1298; InputSourceStopTests has the rest).
+  /// The source check's stop (#616: `InputSourceChange`, which keyText answers as inputSourceChanged) between units, a
+  /// key down out: no number, {0, the whole text} (ruling 1299; InputSourceStopTests has the rest).
   func testASourceChangeStopsWithTheRangeToo() {
     var meta = meta()
     XCTAssertThrowsError(try keyText(units(4), concealed: false,

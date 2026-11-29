@@ -906,9 +906,6 @@ struct TypeReadbackRecord: Equatable {
   var readFailure: ReadbackReadFailure?
   /// #590: reads that failed and then answered, a plain request's on a plain field.
   var readsRetried = 0
-  /// #616 (rulings 1294 2, 1299 4): an input-source stop whose read-back's own readings showed more than was posted;
-  /// a literal request's only (`readbackAbovePosted: true`), a diagnostic no answer depends on.
-  var stopAbovePosted = false
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["confirmed": confirmed, "snapshotMs": (snapshotMs * 10).rounded() / 10]
@@ -921,7 +918,6 @@ struct TypeReadbackRecord: Equatable {
       if !concealed, checkpoints > 0 { wire["checkpoints"] = checkpoints }
       if stoppedBeforeKey { wire["stoppedBeforeKey"] = true }
       if let readFailure { wire["readFailure"] = readFailure.wire(timed: false) }
-      if stopAbovePosted, !concealed { wire["readbackAbovePosted"] = true }
       return wire
     }
     if concealed {
@@ -949,7 +945,6 @@ struct TypeReadbackRecord: Equatable {
     }
     if let readFailure { wire["readFailure"] = readFailure.wire(timed: true) }
     if readsRetried > 0 { wire["readsRetried"] = readsRetried }
-    if stopAbovePosted { wire["readbackAbovePosted"] = true }
     return wire
   }
 }
@@ -963,9 +958,6 @@ final class TypeReadback<Element> {
   private let concealed: Bool
   /// Units after the last checkpoint (or the start) that put text in, which a checkpoint or the final poll must confirm.
   private var unchecked = false
-  /// #616 (ruling 1299, 4): whether any reading `confirm` took showed more than the units it was confirming put in, a
-  /// diagnostic the stop reports (`stopAbovePosted`) and nothing decides on.
-  private var readAboveExpected = false
   /// The request's time left, in ms (#361: the paste route's; the keyed route's is unbounded): every poll's budget is
   /// the lesser of `typeReadbackBudgetMs` and this, read when the poll starts.
   private let remainingMs: () -> Double
@@ -1228,23 +1220,6 @@ final class TypeReadback<Element> {
     return nil
   }
 
-  /// #616 (rulings 1291, 1297, 1299): after an input-source change stopped the keys, the ordinary read-back run against
-  /// the prefix that was posted, `units[0..<posted]` (every unit whose key down went out, `offset` of the request's
-  /// UTF-16 units), as if the request had been that prefix: `confirm`, the poll a finished type_text ends with, by its
-  /// value or (a password field, #414) its length, its budget from now. The posted count, exact, only when it confirms
-  /// a prefix that holds no key that can leave the field (`leaves`, whose effect no read-back confirms) and does not
-  /// end in a Return (whose placeholder line can read as a second one); nil for anything else, and for a concealed
-  /// request, whose count would tell the secret's length.
-  func countAtStop(posted: Int, offset: Int) -> Int? {
-    reads.trace?.inReadback += 1
-    defer { reads.trace?.inReadback -= 1 }
-    guard !concealed, plan.expects, posted > 0, units[posted - 1].text != [0x0D], !units[0..<posted].contains(where: leaves) else { return nil }
-    readAboveExpected = false
-    defer { if readAboveExpected { record.stopAbovePosted = true } }
-    guard (try? confirm(through: posted, beforeKey: false, cutoff: reads.now() + budgetMs())) != nil else { return nil }
-    return offset
-  }
-
   /// Whether a unit's key can leave the field or submit it: any keyed control character but a Return in a field that
   /// takes it as text.
   private func leaves(_ unit: TypedUnit) -> Bool {
@@ -1309,7 +1284,6 @@ final class TypeReadback<Element> {
       case .read(let count, let range):
         var judged = readbackLengthJudged(count: count, range: range, basis: basis, typed: typed)
         record.reads += 1
-        if readbackLengthPast(count: count, range: range, basis: basis, typed: typed) { readAboveExpected = true }  // #616: diagnostic
         defer { final = .read(judged) }
         if let match = held {
           if count == match.count, range == match.range {
@@ -1462,7 +1436,6 @@ final class TypeReadback<Element> {
         let seenWith = caretSeenWith
         caretSeenWith = nil
         guard let read = value(element) else { return .unreadable }
-        if (read as NSString).length > (expected as NSString).length { readAboveExpected = true }  // #616: diagnostic
         if readbackMayBeTruncated(read) { return .differs(cut: true, actual: read) }  // a cut read never counts as equal
         // Code units, never Swift's ==, which takes canonically equivalent strings of different lengths for equal.
         if read.utf16.elementsEqual(expected.utf16) {
@@ -1528,7 +1501,6 @@ func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Boo
   // key-ups, pauses and work after it never move it.
   var lastPost: Double?
   try keyText(units, concealed: concealed, checkSource: checkSource, beforeUnit: readback.beforeUnit,
-              countStop: { readback.countAtStop(posted: $0, offset: $1) },
               checkIntervention: checkIntervention, post: { event in
                 guard post(event) else { return false }
                 let now = reads.now()

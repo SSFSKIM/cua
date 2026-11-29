@@ -48,6 +48,19 @@ test('an alert window that appeared, vanished or moved fails the step closed, na
   const unread = await frontToFinder(deps({lists: [ALERTS, null]}).deps);
   assert.deepEqual([unread.ok, unread.alerts.unchanged], [false, null]);
   assert.match(unread.detail, /unread/);
+  // A frame unread after is unread, never unchanged.
+  const frameless = await frontToFinder(deps({lists: [ALERTS, [{...alert(60, 893), bounds: null}, ...ALERTS.slice(1)]]}).deps);
+  assert.deepEqual([frameless.ok, frameless.alerts.unchanged], [false, null]);
+});
+
+test('the alert windows unread before: refused with no activation, failed closed (the list, or any frame in it)', async () => {
+  for (const before of [null, [{...alert(60, 893), bounds: null}, ...ALERTS.slice(1)]]) {
+    const {calls, deps: d} = deps({lists: [before, ALERTS]});
+    const out = await frontToFinder(d);
+    assert.deepEqual(calls, ['windows'], 'nothing activated, nothing read after');
+    assert.deepEqual([out.ok, out.activation.asked, out.alerts.unchanged], [false, false, null]);
+    assert.match(out.detail, /unread before the activation.*nothing was activated, failed closed/);
+  }
 });
 
 test('Finder already in front: nothing is activated', async () => {

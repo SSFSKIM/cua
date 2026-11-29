@@ -8,9 +8,11 @@
 // activated by its pid (../repl-parity/activate-process.swift, NSRunningApplication's activate, after checking its
 // bundle id; never a click, a key or an Accessibility action, and never aimed at an alert window). Nothing answers,
 // dismisses or moves an alert. The alert windows are read before and after, and any change (one appeared, vanished or
-// moved) fails the step closed, saying so: it would mean something touched an alert. An unread list is a change not
-// ruled out, so it fails closed too. Finder not taking the front is recorded and the step goes on, with one activation
-// and no retry: the fixture then reads as it reads. Hosted only, checked before anything is read or activated.
+// moved) fails the step closed, saying so: it would mean something touched an alert. An unread list, or an alert whose
+// frame went unread, is a change not ruled out, so it fails closed too; read so before the activation, nothing is
+// activated. Finder not taking the front is recorded and the step goes on (it passes), with one activation and no
+// retry: the fixture then reads as it reads. Hosted only, checked before anything is read or activated. D's plan makes
+// accept-native and textedit up need this step's PASS, so a fail-closed step stops the work after it.
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {FRONTMOST_PROCESS_SCRIPT, parseFrontmostProcess} from '../accept/key-guard.mjs';
@@ -27,11 +29,14 @@ const tryRead = read => { try { return read() ?? null; } catch { return null; } 
 const sleepFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rectText = b => (b ? `${b.x},${b.y} ${b.width}x${b.height}` : 'unbounded');
 const sameRect = (a, b) => ['x', 'y', 'width', 'height'].every(k => a?.[k] === b?.[k]);
+const isRect = b => Boolean(b) && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k]));
+// A reading of the alert windows that can be compared: a list, every frame in it read.
+const readWhole = list => Array.isArray(list) && list.every(w => isRect(w.bounds));
 
 // The alert windows' changes between two readings (alertWindows' entries). -> [change] (empty: unchanged), or null when
-// either went unread.
+// either went unread, the list or any frame in it.
 export function alertChanges(before, after) {
-  if (!Array.isArray(before) || !Array.isArray(after)) return null;
+  if (!readWhole(before) || !readWhole(after)) return null;
   const byNumber = new Map(after.map(w => [w.number, w]));
   const changes = before.flatMap(w => {
     const now = byNumber.get(w.number);
@@ -57,6 +62,11 @@ export async function frontToFinder({env = process.env, platform = process.platf
   assertGithubHosted(env, platform, 'the Finder activation');
   const {frontmost, windows, finderPid, activate} = {...defaults(), ...io};
   const alertsBefore = alertWindows(tryRead(windows)), frontBefore = tryRead(frontmost);
+  if (!readWhole(alertsBefore)) {
+    return {ok: false, tookFront: frontBefore?.bundleId === FINDER_BUNDLE, front: {before: frontBefore, after: frontBefore},
+      activation: {asked: false, reason: 'the alert windows were unread before it'}, alerts: {before: alertsBefore, after: null, unchanged: null, changes: null},
+      detail: `the alert windows were unread before the activation (${alertsBefore === null ? 'the list' : 'a frame'}), so a change could not be ruled out: nothing was activated, failed closed`};
+  }
   let activation, frontAfter = frontBefore;
   if (frontBefore?.bundleId === FINDER_BUNDLE) activation = {asked: false, reason: 'Finder was already in front'};
   else {

@@ -8,6 +8,7 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {Writable} from 'node:stream';
 import {join} from 'node:path';
+import {sittingPlan} from '../../scripts/hosted-sittings/plan.mjs';
 import {execStep, JOB_LIMIT_MINUTES, jobStartedOf, PROJECTION_PRIOR_MINUTES, PROJECTION_WARN_MINUTES, renderSitting, runSitting} from '../../scripts/hosted-sittings/run.mjs';
 
 const plan = (steps, form = 'full') => ({sitting: 'x', title: 'a test sitting', proves: 'nothing', form, setup: true, counts: [], pilotReads: false, steps});
@@ -283,4 +284,22 @@ test('the projection\'s priors: a matrix lane 60 or 50 min, a save-sheet step 6,
   const other = await runSitting(plan([step('matrix-vendor-1'), step('odd-1')]), {out: '/w/out', exec: async () => { u += 40 * 60000; return {exit: 0}; }, keep: () => {},
     readText: () => '', readJson: () => null, exists: () => false, remove: () => {}, now: () => u, log: () => {}, jobStartedMs: 0});
   assert.deepEqual(other.steps[1].projected, {finishMs: 80 * 60000, of: 'job', steps: 1, atPrior: 0, atMean: 1});
+});
+
+// Sitting D's chain (the review of its scratch warm-up and Finder step): warm-up-scratch -> front-finder -> accept-native
+// and textedit-up, and everything after textedit-up through its own needs. A Finder step that failed closed (alert
+// windows changed or unread: exit 1) stops the dependent work; a warm-up that failed stops the Finder step and so the rest.
+test('sitting D: a Finder step that failed closed skips accept-native, textedit up and every step after them', async () => {
+  const d = sittingPlan('d', {out: '/w/out', scratch: '/t/scratch', approvedRuntime: '/h', approvedEngine: '/e', runId: '1-1', commit: 'c'});
+  const failedFront = await run(d, {'front-finder': 1});
+  assert.deepEqual(failedFront.ran, ['scratch-install', 'warm-up-scratch', 'front-finder']);
+  assert.deepEqual(statuses(failedFront.report), {'scratch-install': 'PASS', 'warm-up-scratch': 'PASS', 'front-finder': 'FAIL', 'accept-native': 'SKIP', 'textedit-up': 'SKIP',
+    'verify-cua': 'SKIP', 'verify-vendor': 'SKIP', 'approval-cycles': 'SKIP', onboarding: 'SKIP', 'textedit-down': 'SKIP'});
+  assert.match(failedFront.report.steps.find(s => s.id === 'accept-native').reason, /needs front-finder, which did not pass/);
+  const failedWarm = await run(d, {'warm-up-scratch': 1});
+  assert.deepEqual(failedWarm.ran, ['scratch-install', 'warm-up-scratch']);
+  assert.equal(statuses(failedWarm.report)['front-finder'], 'SKIP');
+  // Finder not taking the front is the step's PASS (exit 0): the work goes on.
+  const passed = await run(d, {}, {files: {'/w/out/acceptance.json': null}});
+  assert.ok(passed.ran.includes('accept-native') && passed.ran.includes('textedit-up'));
 });

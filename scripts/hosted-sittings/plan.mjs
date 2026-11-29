@@ -227,15 +227,17 @@ function sittingD(ctx) {
     {id: 'warm-up-scratch', label: 'the scratch home\'s vendor helper makes its first capture, raising its alert before any fixture', kind: 'run', needs: ['scratch-install'],
       argv: ['node', 'scripts/hosted-sittings.mjs', 'warm-up', '--home', home, '--copy', 'vendor', '--out', `${ctx.out}/warm-up-scratch.json`]},
     // Ruling 1141: Finder activated, a neutral app, so the fixture does not start with an alert in front (its hand-back
-    // step is BLOCKED then by design); no alert window is touched, and a change in them fails this step closed.
-    {id: 'front-finder', label: 'Finder in front before accept-native, every alert left as it is (ruling 1141)', kind: 'run',
+    // step is BLOCKED then by design); no alert window is touched, and a change in them fails this step closed. Finder
+    // not taking the front still passes. Chained: it follows the warm-up's PASS, and accept-native and textedit up need
+    // its own, so a step that failed closed stops the work after it.
+    {id: 'front-finder', label: 'Finder in front before accept-native, every alert left as it is (ruling 1141)', kind: 'run', needs: ['warm-up-scratch'],
       argv: ['node', 'scripts/hosted-sittings.mjs', 'front-finder', '--out', `${ctx.out}/front-finder.json`]},
     // Its report read by the `acceptance` check: an alert guard's refusal in the TextEdit fixture is NO VERDICT (ruling 1154).
-    {id: 'accept-native', label: `accept-native --engine cua, items ${ACCEPT_NATIVE_ITEMS.join(', ')}`, kind: 'run', needs: ['scratch-install'], env: {CUA_HOME: home, XDG_CONFIG_HOME: acceptConfig(ctx)},
+    {id: 'accept-native', label: `accept-native --engine cua, items ${ACCEPT_NATIVE_ITEMS.join(', ')}`, kind: 'run', needs: ['scratch-install', 'front-finder'], env: {CUA_HOME: home, XDG_CONFIG_HOME: acceptConfig(ctx)},
       check: 'acceptance', record: `${ctx.out}/acceptance.json`, report: `${ctx.out}/acceptance.json`,
       argv: ['node', 'scripts/accept-native.mjs', '--engine', 'cua', '--live-textedit', '--live-secrets', '--items', ACCEPT_NATIVE_ITEMS.join(','), '--report', `${ctx.out}/acceptance.json`]},
     // The document's windows placed clear of the alerts once it is up (rulings 1160, 1164), recorded beside the sitting.
-    {id: 'textedit-up', label: 'a scratch TextEdit document, the window verify --bind and the approval cycles bind', kind: 'fixture',
+    {id: 'textedit-up', label: 'a scratch TextEdit document, the window verify --bind and the approval cycles bind', kind: 'fixture', needs: ['front-finder'],
       argv: ['node', 'scripts/hosted-sittings.mjs', 'textedit', 'up', '--file', `${ctx.scratch}/verify-bind.txt`, '--record', `${ctx.out}/textedit-placement.json`]},
     {id: 'verify-cua', label: 'verify --engine cua --bind TextEdit (Acceptance 2)', kind: 'run', needs: ['textedit-up'], argv: verify('cua')},
     {id: 'verify-vendor', label: 'verify --engine vendor --bind TextEdit (Acceptance 9, attested)', kind: 'run', needs: ['textedit-up'], argv: verify('vendor')},

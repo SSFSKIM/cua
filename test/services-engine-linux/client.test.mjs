@@ -46,7 +46,7 @@ test('the started server\'s own version is held to the minimum too: one swapped 
     [undefined, `cua-engine at <path> reported no version this cua recognizes in its capabilities (undefined); ${REMEDY}`],
     ['v0.4.7', `cua-engine at <path> reported no version this cua recognizes in its capabilities ("v0.4.7"); ${REMEDY}`],
   ]) {
-    const engine = fakeLinuxEngine(t, {version: 'cua-engine 0.4.7 (3944622deb44)', behaviour: `export function answer(command, input, ctx) {
+    const engine = fakeLinuxEngine(t, {version: 'cua-engine 0.4.8 (8660584eaaf1)', behaviour: `export function answer(command, input, ctx) {
       if (command === 'capabilities') return {output: {backend: 'x11', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: 'retained', desktop: true},
         text: {paste: 'verified', literal: true}, desktop: ctx.desktop, ${reported === undefined ? '' : `version: ${JSON.stringify(reported)}, `}build: 'swapped'}};
     }`});

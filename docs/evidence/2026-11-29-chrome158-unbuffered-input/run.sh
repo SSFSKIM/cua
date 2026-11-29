@@ -1,7 +1,7 @@
 #!/bin/bash
 # #620: input to tabs cua's browser service drives on Linux, origin/main's service against the fix's, on one Chrome for
-# Testing: first the person's own tab (measure.mjs --mode show, the fix's service), then a hidden tab in turn with
-# origin/main's service and the fix's, twice.
+# Testing: first the person's own tab (measure.mjs --mode show, the fix's service), then, in turn with origin/main's
+# service and the fix's, twice each: a hidden tab, and a hidden tab whose content is a cross-origin iframe.
 #   locked.sh t188 timeout -s TERM -k 60 25m bash run.sh <cft-tree> <out-dir> <before-tree> <after-tree> [clicks]
 # <cft-tree> holds chrome-linux64/chrome (#610's fetch-cft.sh); <out-dir> must not exist; the two trees are cua
 # checkouts (the host and the extension come from <after-tree>; #620 changes neither). Every path may be relative.
@@ -88,6 +88,8 @@ measure "$AFTER" show show-after
 for pass in 1 2; do
   measure "$BEFORE" hidden "before-$pass"
   measure "$AFTER" hidden "after-$pass"
+  measure "$BEFORE" frame "frame-before-$pass"
+  measure "$AFTER" frame "frame-after-$pass"
 done
 log "done: $(wc -l < "$OUT/samples.jsonl") rows; load $(cut -d' ' -f1-3 /proc/loadavg)"
 exit $code

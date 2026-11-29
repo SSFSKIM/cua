@@ -70,6 +70,27 @@ for label in show:
     print(f"- click: {c['ms']:.1f} ms, move {c['move']} ms, page counted {c['clicks']}; scroll: {s['ms']:.1f} ms, scrollTop {s['scrollTop']}")
     p = of(label, 'person')[0]
     print(f"- person's window before {p['before']}, after {p['after']}")
+framed = [l for l in dict.fromkeys(r['label'] for r in rows if r['mode'] == 'frame')]
+if framed:
+    print()
+    print('## A hidden tab whose content is a cross-origin iframe: coordinate clicks into the iframe, the first one the tab\'s first action')
+    print()
+    print('| pass | out of process | first click: move / whole | later clicks: move | later clicks: whole | clicks the iframe counted / in order | person\'s window unchanged |')
+    print('|---|---|---|---|---|---|---|')
+    for label in framed:
+        info = of(label, 'frame')[0]
+        clicks = of(label, 'click', phase='frame')
+        first, later = clicks[0], clicks[1:]
+        reached = sum(1 for r in clicks if r['ok'] and r['reached'])
+        ordered = sum(1 for r in clicks if r['page'] == ['pointermove', 'mousedown', 'mouseup', 'click'])
+        person = of(label, 'person')[0]
+        print(f"| {label} | {info['outOfProcess']} | {first['move']} / {first['ms']:.1f} | {stats([r['move'] for r in later])} | {stats([r['ms'] for r in later])} "
+              f"| {reached} / {ordered} of {len(clicks)} | {'yes' if person['before'] == person['after'] else 'NO'} |")
+    print()
+    print('Commands the service sent to the frame\'s session before the first click:')
+    print()
+    for label in framed:
+        print(f"- {label}: `{' '.join(of(label, 'frame')[0]['sentToFrame']) or '(none)'}`")
 for r in rows:
     if r['kind'] == 'error':
         print(f"\nERROR in {r['label']}: {r['error']}")

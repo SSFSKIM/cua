@@ -4,10 +4,10 @@ Medians in ms, maxima in brackets. "later clicks" leaves out each tab's first cl
 
 | pass | frames in 2 s, before / after | later clicks: move | later clicks: whole click | clicks reached, in order | wheel scroll: whole / wheel event | drag: whole / moves | DOM events | after the host's detach: move | person's window unchanged |
 |---|---|---|---|---|---|---|---|---|---|
-| before-1 | 14 / 1 | 755.9 (max 1012.6) | 764.8 (max 1019.7) | 15 / 15 of 15 | 2882.7 / 1002.5 (moved 200) | 4012.1 / 978.0, 987.3, 1017.9, 1015.3 (3 seen) | 0  | 1002.1, 719.7, 1036.6 | yes |
-| after-1 | 14 / 2 | 1.9 (max 6.8) | 250.8 (max 252.1) | 15 / 15 of 15 | 1688.3 / 610.7 (moved 200) | 10.2 / 1.6, 1.5, 1.3, 1.5 (3 seen) | 2 {'DOM.documentUpdated': 2} | 3.0, 2.1, 1.7 | yes |
-| before-2 | 14 / 1 | 755.5 (max 1020.2) | 761.2 (max 1026.2) | 15 / 15 of 15 | 2865.2 / 1008.6 (moved 200) | 4031.9 / 981.4, 1009.5, 1019.1, 1013.5 (3 seen) | 0  | 15.7, 518.4, 1024.3 | yes |
-| after-2 | 14 / 2 | 2.6 (max 3.3) | 251.1 (max 252.5) | 15 / 15 of 15 | 1661.2 / 593.0 (moved 200) | 28.4 / 2.7, 4.7, 7.1, 5.5 (3 seen) | 2 {'DOM.documentUpdated': 2} | 2.0, 2.1, 2.1 | yes |
+| before-1 | 14 / 1 | 754.6 (max 1015.8) | 762.4 (max 1022.1) | 15 / 15 of 15 | 2882.5 / 1008.6 (moved 200) | 4006.8 / 953.9, 1015.3, 1016.1, 1015.3 (3 seen) | 0  | 1006.7, 757.7, 1016.4 | yes |
+| after-1 | 14 / 1 | 1.8 (max 2.8) | 251.6 (max 252.3) | 15 / 15 of 15 | 1631.2 / 601.9 (moved 200) | 8.2 / 1.3, 1.2, 1.2, 1.0 (3 seen) | 2 {'DOM.documentUpdated': 2} | 1.2, 2.6, 2.2 | yes |
+| before-2 | 14 / 1 | 755.0 (max 1008.1) | 759.8 (max 1012.4) | 15 / 15 of 15 | 3048.2 / 1005.7 (moved 200) | 4061.4 / 1008.9, 1011.3, 1017.4, 1015.5 (3 seen) | 0  | 1012.4, 757.5, 1019.7 | yes |
+| after-2 | 14 / 2 | 2.0 (max 3.1) | 251.4 (max 252.0) | 15 / 15 of 15 | 1680.6 / 601.6 (moved 200) | 13.0 / 2.0, 1.9, 1.9, 1.5 (3 seen) | 2 {'DOM.documentUpdated': 2} | 1.8, 1.8, 3.1 | yes |
 
 The tab's readying at its first attach, and after the host's detach (the commands the service sent before the next click's events):
 
@@ -26,5 +26,21 @@ The tab's readying at its first attach, and after the host's detach (the command
 - screenshot DOM and Overlay enabled again against enables off: 0 pixels differ in the viewport
 - screenshot clicked against enables on again: 15990 pixels differ in the viewport, box {'left': 44, 'top': 40, 'right': 243, 'bottom': 119}; expected: the button, left 40..240, top 40..120 (its label and its pressed and focused look)
 - screenshot scrolled against clicked: 18095 pixels differ in the viewport, box {'left': 44, 'top': 40, 'right': 601, 'bottom': 234}; expected: the scroll box, left 300..602, top 40..242, and the button the pointer left (its hover look)
-- click: 251.6 ms, move 12.445 ms, page counted 1; scroll: 94.5 ms, scrollTop 200
+- click: 252.1 ms, move 3.135 ms, page counted 1; scroll: 82.7 ms, scrollTop 200
 - person's window before {'id': '4194306', 'title': 'cua620-person - Google Chrome for Testing'}, after {'id': '4194306', 'title': 'cua620-person - Google Chrome for Testing'}
+
+## A hidden tab whose content is a cross-origin iframe: coordinate clicks into the iframe, the first one the tab's first action
+
+| pass | out of process | first click: move / whole | later clicks: move | later clicks: whole | clicks the iframe counted / in order | person's window unchanged |
+|---|---|---|---|---|---|---|
+| frame-before-1 | True | 2.507 / 252.3 | 700.5 (max 971.4) | 707.0 (max 976.4) | 12 / 12 of 12 | yes |
+| frame-after-1 | True | 3.212 / 252.1 | 1.9 (max 3.1) | 251.1 (max 252.1) | 12 / 12 of 12 | yes |
+| frame-before-2 | True | 2.69 / 252.1 | 698.3 (max 968.7) | 702.7 (max 976.1) | 12 / 12 of 12 | yes |
+| frame-after-2 | True | 2.273 / 252.1 | 2.5 (max 10.7) | 251.4 (max 252.2) | 12 / 12 of 12 | yes |
+
+Commands the service sent to the frame's session before the first click:
+
+- frame-before-1: `(none)`
+- frame-after-1: `DOM.enable@frame (kept on timeout) Overlay.enable@frame (kept on timeout)`
+- frame-before-2: `(none)`
+- frame-after-2: `DOM.enable@frame (kept on timeout) Overlay.enable@frame (kept on timeout)`

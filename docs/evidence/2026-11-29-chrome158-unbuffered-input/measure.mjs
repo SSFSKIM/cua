@@ -2,7 +2,7 @@
 // #620: input to tabs cua's browser service drives, through the product's own command path, with the browser service
 // of the tree named by --tree (origin/main's, or the fix's that readies each target with DOM.enable and Overlay.enable
 // on Linux). run.sh starts it on a private display, beside a run-owned Chrome for Testing with cua's extension.
-//   node measure.mjs --mode hidden|show --tree <cua checkout> --socket <host socket> --url <fixture page base>
+//   node measure.mjs --mode hidden|show|frame --tree <cua checkout> --socket <host socket> --url <fixture page base>
 //        --out <samples.jsonl> --shots <dir> --label <label> [--clicks 12]
 // It is the browser service, not a stand-in: a BrowserSession (src/browser-service/session.mjs) over the host's
 // backend socket, its controller's attach and readying, and the input commands of input.mjs (cua_click, cua_scroll,
@@ -19,9 +19,14 @@
 //   existed. A window screenshot before the service touches the tab; the tab claimed and attached (the fix readies
 //   it) and a screenshot with the enables on; Overlay and DOM disabled on the same session and a screenshot; both
 //   enabled again and a screenshot; frames in 2 s with the enables on and off, interleaved three times; a click and a
-//   screenshot; a wheel scroll and a screenshot. Each screenshot is compared with the one before it, pixel by pixel, in the page's viewport: the
-//   click's own change (the button) and the scroll's (the scroll box, and the button the pointer left) are expected;
-//   anything else, an overlay drawn by the enables above all, is not.
+//   screenshot; a wheel scroll and a screenshot. Each screenshot is compared with the one before it, pixel by pixel,
+//   in the page's viewport: the click's own change (the button) and the scroll's (the scroll box, and the button the
+//   pointer left) are expected; anything else, an overlay drawn by the enables above all, is not.
+// frame: a tab the host creates, on a page whose content is a cross-origin iframe (out of process). Once the frame's
+//   target has auto-attached, coordinate clicks on the iframe's button, the first of them the first action on the
+//   tab after its load: no DOM, locator or frame lookup before it. Each click's times, and whether the iframe's page
+//   counted it and saw its pointer events in order (it tells the host page, which is read). Also the commands the
+//   service sent to the frame's session before the first click.
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
@@ -88,7 +93,10 @@ const frames = async (tabId, when) => record({kind: 'frames', when, ...await val
 // Every CDP command the service sends, and its debugger attaches as `(attach)`; each Input event's time at the controller.
 const sent = [];
 const executeCdp = api.executeCdp.bind(api);
-api.executeCdp = (params, options) => { sent.push(params.method); return executeCdp(params, options); };
+api.executeCdp = (params, options) => {
+  sent.push(`${params.method}${params.target?.sessionId != null ? '@frame' : ''}${params.preserveDebuggerOnTimeout ? ' (kept on timeout)' : ''}`);
+  return executeCdp(params, options);
+};
 const attach = api.attach.bind(api);
 api.attach = (...a) => { sent.push('(attach)'); return attach(...a); };
 const inputs = [];
@@ -206,8 +214,42 @@ async function show() {
   record({kind: 'person', before: person, after: personWindow()});
 }
 
+async function frame() {
+  const person = {before: personWindow()};
+  const tab = await session.tabs.create();
+  const tabId = tab.id;
+  // The frame's target as Chrome reports it to the service, passively: its auto-attach, and any detach.
+  const targets = [];
+  session.cdp.on('event', event => {
+    if (event.source.tabId !== tabId) return;
+    if (event.method === 'Target.attachedToTarget') targets.push({event: 'attached', type: event.params.targetInfo.type, url: event.params.targetInfo.url});
+    if (event.method === 'Target.detachedFromTarget') targets.push({event: 'detached'});
+    if (event.method === 'Page.frameDetached') targets.push({event: 'frameDetached', reason: event.params.reason});
+  });
+  await session.cdp.call(tabId, 'Page.navigate', {url: `${URL_BASE.replace(/\/page$/, '/frame-host')}?cell=${LABEL}`});
+  for (let i = 0; i < 100 && await value(tabId, 'document.readyState').catch(() => null) !== 'complete'; i++) await sleep(100);
+  for (let i = 0; i < 50 && !targets.some(t => t.event === 'attached'); i++) await sleep(100);
+  await sleep(500);
+  const oopif = targets.some(t => t.event === 'attached' && t.type === 'iframe');
+  record({kind: 'frame', tabId, outOfProcess: oopif, targets, sentToFrame: sent.filter(m => m.includes('@frame'))});
+  step(`tab ${tabId} loaded; out-of-process frame: ${oopif}`);
+  let counted = 0;
+  for (let i = 0; i < CLICKS; i++) {
+    const gap = i === 0 ? 0 : GAPS[i % GAPS.length];
+    await sleep(gap);
+    const before = await value(tabId, 'window.__frameEvents.length');
+    const result = await timed(() => INPUT_HANDLERS.cua_click({tab_id: String(tabId), x: 160, y: 100}, session));
+    await sleep(50);   // the iframe's postMessage to the host page
+    const page = await value(tabId, '({clicks: window.__frameClicks, events: window.__frameEvents})');
+    record({kind: 'click', phase: 'frame', i, gap, ...result, reached: page.clicks === counted + 1, page: page.events.slice(before)});
+    counted = page.clicks;
+  }
+  person.after = personWindow();
+  record({kind: 'person', ...person});
+}
+
 try {
-  await (MODE === 'show' ? show() : hidden());
+  await (MODE === 'show' ? show() : MODE === 'frame' ? frame() : hidden());
 } catch (error) {
   record({kind: 'error', error: String(error?.stack ?? error).slice(0, 400)});
   process.exitCode = 1;

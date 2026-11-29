@@ -1,14 +1,26 @@
-2026-11-29T18:36:51.833Z show-after: connecting
-2026-11-29T18:37:08.025Z show-after: closing
-2026-11-29T18:37:08.104Z before-1: connecting
-2026-11-29T18:37:08.196Z before-1: tab 575283597 loaded
-2026-11-29T18:37:44.372Z before-1: closing
-2026-11-29T18:37:44.472Z after-1: connecting
-2026-11-29T18:37:44.566Z after-1: tab 575283599 loaded
-2026-11-29T18:38:08.528Z after-1: closing
-2026-11-29T18:38:08.612Z before-2: connecting
-2026-11-29T18:38:08.679Z before-2: tab 575283601 loaded
-2026-11-29T18:38:43.808Z before-2: closing
-2026-11-29T18:38:43.921Z after-2: connecting
-2026-11-29T18:38:44.056Z after-2: tab 575283603 loaded
-2026-11-29T18:39:08.046Z after-2: closing
+2026-11-29T20:41:21.098Z show-after: connecting
+2026-11-29T20:41:37.226Z show-after: closing
+2026-11-29T20:41:37.314Z before-1: connecting
+2026-11-29T20:41:37.394Z before-1: tab 717528896 loaded
+2026-11-29T20:42:13.490Z before-1: closing
+2026-11-29T20:42:13.573Z after-1: connecting
+2026-11-29T20:42:13.648Z after-1: tab 717528898 loaded
+2026-11-29T20:42:37.544Z after-1: closing
+2026-11-29T20:42:37.618Z frame-before-1: connecting
+2026-11-29T20:42:38.306Z frame-before-1: tab 717528900 loaded; out-of-process frame: true
+2026-11-29T20:42:58.549Z frame-before-1: closing
+2026-11-29T20:42:58.619Z frame-after-1: connecting
+2026-11-29T20:42:59.300Z frame-after-1: tab 717528902 loaded; out-of-process frame: true
+2026-11-29T20:43:15.795Z frame-after-1: closing
+2026-11-29T20:43:15.890Z before-2: connecting
+2026-11-29T20:43:15.962Z before-2: tab 717528904 loaded
+2026-11-29T20:43:52.081Z before-2: closing
+2026-11-29T20:43:52.164Z after-2: connecting
+2026-11-29T20:43:52.260Z after-2: tab 717528906 loaded
+2026-11-29T20:44:16.216Z after-2: closing
+2026-11-29T20:44:16.291Z frame-before-2: connecting
+2026-11-29T20:44:16.985Z frame-before-2: tab 717528908 loaded; out-of-process frame: true
+2026-11-29T20:44:37.245Z frame-before-2: closing
+2026-11-29T20:44:37.322Z frame-after-2: connecting
+2026-11-29T20:44:38.001Z frame-after-2: tab 717528910 loaded; out-of-process frame: true
+2026-11-29T20:44:54.525Z frame-after-2: closing

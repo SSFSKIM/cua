@@ -369,6 +369,22 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1303: go on 1292's re-measure once ci-gate on 8fc17980b is green. The judging rules, fixed before
+  the data:
+  - The 8 speed rows are judged on their n = 30 samples alone. The two paste rows are judged against #614's bound;
+    textedit and chrome `typeText.replace` and the four new rows are judged against the ordinary bar. A row that
+    misses goes to the owner with its numbers, the probe readings beside it.
+  - The 7 cells (4 openPanel, 3 midSwitch) are judged pairwise on the 3 runs. midSwitch fails on any count after a key
+    down (1300). openPanel needs a verdict on both engines; another NO VERDICT is reported as such.
+  - #612 closes on this run if its speed-extra cua lanes run clean (1289). A stall is a cua finding by default, unless
+    the capture says otherwise; a WindowServer hang goes to #615.
+  - If the pristine put-back fails on its first live run, that is a FixtureChanged stop, rerun `--failed` under 1227,
+    and not a judged row.
+- 2026-11-29, the #616 merge (8fc17980b, main 132689873: #617 0.31.1 and #616/#619 0.31.2). The engine is 0.3.4: #616's
+  inputSourceChanged stop (no number once a key down has gone out, 0 only before any) plus feat's M5 engine changes.
+  The secret wrapper takes #616's "some or all of it may have been entered" wording, feat's #212 account sentences
+  included, and keeps #617's engineRecordTrusted. The matrix judges midSwitch with #616's midSwitchAnswer; feat's
+  judgeMidSwitch is gone. Feat's #186 every-boundary engine test was rewritten to #616's rule (rulings 1299, 1300).
 - 2026-11-29, ruling 1292 (3): the re-measure's plan (filtered, n = 30, with speed_extra). The dispatch waits for the
   engine fix.
   - SPEED_EXTRA (scripts/native-matrix/plan.mjs) gains these timed cases: textedit `pressKey.selectAll` and chrome

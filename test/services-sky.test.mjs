@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {symlinkSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createSkyService, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
+import {createSkyService, engineRecordTrusted, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
 import {SecretStoreError} from '../src/secrets/store.mjs';
 
 const VALUES = {'WORK_PASSWORD': 'sentinel-Value-1f9c', 'OTHER_LABEL': 'sentinel-Other-77ab'};
@@ -314,10 +314,15 @@ test('ruling 1247 (d): no answer after a secret\'s first key may have posted adv
     ['a transport timeout', () => { const e = new Error(`timed out ${value}`); e.name = 'SkyComputerUseTransportError'; throw e; }],
     ['a plain error', () => { throw new Error(`boom ${value}`); }],
     ['the vendor, no meta', engine('typeUnconfirmed', null)],
+    // #604: cua's Linux engine without its record (an engine before 0.4.8, or a failure after its input began), and the
+    // record read from no backend but cua's
+    ['Linux: no record', linuxFailure(undefined, `typed ${value} take a screenshot`), {platform: 'linux'}],
+    ['Linux: meta without the record', linuxFailure({}, `typed ${value}`), {platform: 'linux'}],
+    ['Linux: the vendor backend\'s record', linuxFailure({beforeInput: true}), {platform: 'linux', cuaEngine: false}],
   ];
   for (const [label, answer, options = {}] of branches) {
     const {service} = harness({answer, ...options});
-    const error = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+    const error = await rejection(service.handleRpc(options.platform === 'linux' ? linuxType(REF('WORK_PASSWORD')) : typeText(REF('WORK_PASSWORD'))));
     assert.equal(error.code, 'secret_input_failed', label);
     assert.match(error.message, /some or all of it may have been entered/, label);
     assert.doesNotMatch(error.message, /nothing was entered/, label);
@@ -400,6 +405,17 @@ test('P2-4: the record is read only from cua\'s engine as the selected backend, 
   writeFileSync(join(dir, 'vendor.mjs'), 'export const handleRpc = async () => null;\n');
   assert.equal(isCuaEngineService(engine), true);
   assert.equal(isCuaEngineService(join(dir, 'service.mjs')), true, 'a link to it');
+  // #604: cua's Linux service is cua's engine as the selected backend too, and its record is trusted only from the
+  // engine the launch verified, whose digest it passes (fix waves 1 to 3; the real service, an override and a
+  // replacement between starts: services-sky-linux-record.test.mjs)
+  const linux = fileURLToPath(new URL('../src/services/engine/linux/service.mjs', import.meta.url));
+  assert.equal(isCuaEngineService(linux), true, 'the Linux service');
+  assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: engine}), true, 'macOS: the approved bundle');
+  assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: linux, CUA_ENGINE_SHA256: 'a'.repeat(64)}), true, 'Linux: the installed engine');
+  for (const env of [{CUA_SKY_SERVICE: linux, CUA_ENGINE_SHA256: ''}, {CUA_SKY_SERVICE: linux, CUA_ENGINE_SHA256: '/h/engine/linux/install.json'}, {CUA_SKY_SERVICE: linux},
+    {CUA_SKY_SERVICE: join(dir, 'vendor.mjs'), CUA_ENGINE_SHA256: 'a'.repeat(64)}, {}]) {
+    assert.equal(engineRecordTrusted(env), false, JSON.stringify(env));
+  }
   for (const other of [join(dir, 'vendor.mjs'), join(dir, 'missing.mjs'), 'src/services/engine/service.mjs', undefined, '']) {
     assert.equal(isCuaEngineService(other), false, String(other));
   }
@@ -754,6 +770,33 @@ test('Linux: the macOS shapes and an unpinned window fail closed before any read
   }
   assert.deepEqual(received, []);
   assert.deepEqual(reads, []);
+});
+
+// cua's Linux engine's failure as its client raises it (src/services/engine/linux/client.mjs): a plain Error with the
+// engine's sentence, and its `meta` when the engine sent one (#604: from 0.4.8, `{beforeInput: true}` when none of the
+// request's input was posted).
+const linuxFailure = (meta, message = `window 9 is gone ${VALUES['WORK_PASSWORD']}`) => () => {
+  const error = new Error(message);
+  if (meta !== undefined) error.meta = meta;
+  throw error;
+};
+
+test('#604 Linux: cua\'s Linux engine\'s record that nothing was posted answers "nothing was entered"; without it, "may have been partly entered"', async () => {
+  const recorded = await rejection(harness({platform: 'linux', answer: linuxFailure({beforeInput: true})}).service.handleRpc(linuxType(REF('WORK_PASSWORD'))));
+  assert.equal(recorded.code, 'secret_input_failed');
+  assert.match(recorded.message, /^cua: type_text with secret "WORK_PASSWORD" failed \(failed\) after the secret was read, and nothing was entered\./);
+  assert.doesNotMatch(recorded.message, /may have been partly entered/);
+  assertValueFree(recorded);
+  for (const [label, answer, options] of [
+    ['no meta (an engine before 0.4.8)', linuxFailure(undefined), {}],
+    ['meta without the record', linuxFailure({}), {}],
+    ['the record not the literal true', linuxFailure({beforeInput: 'true'}), {}],
+    ['the record beside an input effect', linuxFailure({beforeInput: true, interruption: {phase: 'inFlight', effects: ['input']}}), {}],
+    ['the record from the vendor\'s backend', linuxFailure({beforeInput: true}), {cuaEngine: false}],
+  ]) {
+    const error = await rejection(harness({platform: 'linux', answer, ...options}).service.handleRpc(linuxType(REF('WORK_PASSWORD'))));
+    mayHaveEntered(error, label);
+  }
 });
 
 test('macOS: the Linux window shape is not pinned there', async () => {

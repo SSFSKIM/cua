@@ -5,7 +5,9 @@
 //! revalidates the field and the desktop focus, sends the family's paste chord once, confirms the inserted segment,
 //! and ends through the core's guarded cleanup on every path. The answer is applied (success), not applied (a refusal
 //! before dispatch, or the chord rejected outright), or unconfirmed (anything else after dispatch); nothing is ever
-//! sent a second time.
+//! sent a second time. A failure before the take of CLIPBOARD has posted none of the text, and its answer carries that
+//! record (#604, `Posted`); from the take on, none does, nor from the restore of a selection the focusing click moved,
+//! which may have changed PRIMARY.
 //!
 //! The chord goes through the background route; for a family that ignores it there (`families.rs`), the foreground
 //! route in dedicated mode (the window activated, then the desktop route) and a refusal in shared mode; a request
@@ -73,6 +75,12 @@ struct Request {
 struct Report {
     /// A focusing click went to the window: from the moment its pointer was placed.
     clicked: bool,
+    /// CLIPBOARD was about to be taken with the text: from here on the paste's input has begun (#604), whatever the
+    /// take answers, since its owner thread may take it after the take gave up.
+    taken: bool,
+    /// A selection the focusing click moved was about to be put back: the toolkit may have taken PRIMARY with it, so
+    /// from here on no failure carries the record either (#604).
+    selection_restored: bool,
     /// The chord's first press was about to go out: from here on the answer is the dispatch's own.
     dispatched: bool,
     restored: Option<bool>,
@@ -182,6 +190,9 @@ impl Engine {
             ..Report::default()
         };
         let result = self.paste_with(&request, &mut report);
+        if report.taken || report.selection_restored {
+            self.posted = super::Posted::Begun;
+        }
         self.extra.insert(
             "paste".into(),
             json!({
@@ -392,6 +403,9 @@ impl Engine {
                         #[cfg(test)]
                         crate::fault::identity(crate::fault::Identity::Restore);
                         confirmed(&element, bus, x, true)?;
+                        // a selection put back may have the toolkit take PRIMARY with it (GTK's entry does on X11),
+                        // which a middle-click paste could use: from here the record is withheld (#604); a caret is not
+                        report.selection_restored = before.selected().is_some();
                         report.restored = Some(field::restore(bus, &element.target, before)?);
                     }
                     seen = observe(bus, &element.target)?;
@@ -653,6 +667,8 @@ fn dispatch_and_confirm(
     let restore = clipboard.snapshot().map_err(|e| refused(&format!("{e:#}"), clicked))?;
     #[cfg(test)]
     crate::fault::identity(crate::fault::Identity::Snapshot);
+    // the paste's input begins: CLIPBOARD is to hold the text, which a later paste could use (#604)
+    report.taken = true;
     let pasted = clipboard
         .take(delivery.payload.clone(), restore)
         .map_err(|e| refused(&format!("{e:#}"), clicked))?;

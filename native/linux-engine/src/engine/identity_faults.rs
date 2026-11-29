@@ -260,17 +260,33 @@ fn place(twins: &Twins, n: u64, at: (i32, i32)) {
 }
 
 pub(super) fn request(engine: &mut Engine, command: &str, input: Value) -> Result<Value, String> {
+    request_recorded(engine, command, input).0
+}
+
+/// [`request`]'s answer, and whether its line carried the record that none of the request's input was posted
+/// (#604): `"meta":{"beforeInput":true}`, the only meta the engine sends.
+pub(super) fn request_recorded(engine: &mut Engine, command: &str, input: Value) -> (Result<Value, String>, bool) {
     let response = engine.handle(Request {
         id: json!(1),
         command: command.into(),
         input: Some(input),
     });
     engine.after_response();
-    if response.ok {
+    let line: Value = serde_json::from_str(&response.to_line()).unwrap();
+    let recorded = match line.get("meta") {
+        None => false,
+        Some(meta) => {
+            assert_eq!(meta, &json!({"beforeInput": true}), "the one record: {line}");
+            assert!(!response.ok, "only on a failure: {line}");
+            true
+        }
+    };
+    let answer = if response.ok {
         Ok(response.output)
     } else {
         Err(response.error.unwrap_or_default())
-    }
+    };
+    (answer, recorded)
 }
 
 pub(super) fn read(engine: &mut Engine, window: u32) -> Result<Value, String> {

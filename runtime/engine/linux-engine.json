@@ -1,14 +1,14 @@
 {
-  "version": "0.4.7",
-  "release": "linux-engine-v0.4.7",
+  "version": "0.4.8",
+  "release": "linux-engine-v0.4.8",
   "assets": {
     "x64": {
-      "url": "https://github.com/SSFSKIM/cua/releases/download/linux-engine-v0.4.7/cua-engine-0.4.7-linux-x64",
-      "sha256": "05b9cac46a266f70e280fad533f96f4b9dd5d725348b1ebf2217b9f0b16632cc"
+      "url": "https://github.com/SSFSKIM/cua/releases/download/linux-engine-v0.4.8/cua-engine-0.4.8-linux-x64",
+      "sha256": "3014476f8055b1608b95a35a3709290d79c826bd0874986c65efbf9133156c4b"
     },
     "arm64": {
-      "url": "https://github.com/SSFSKIM/cua/releases/download/linux-engine-v0.4.7/cua-engine-0.4.7-linux-arm64",
-      "sha256": "cd1ac299e5ee7d546b7535c0695368a3ed2830591838ffc1766b1e53afc8d631"
+      "url": "https://github.com/SSFSKIM/cua/releases/download/linux-engine-v0.4.8/cua-engine-0.4.8-linux-arm64",
+      "sha256": "92921a65a6d300cf1a2f1b0b4f8c9bca467b04adc47d749d7c6ac9b80d0c8899"
     }
   }
 }

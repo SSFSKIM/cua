@@ -2,7 +2,8 @@
 //!
 //! One JSON object per line on stdin, `{id, command, input}`; one compact JSON line per request on stdout,
 //! `{id, ok, output, error, restart}` in that key order, with cua's `notice` after them only while a drag's watch left
-//! something pending (M4's T14). `output` is a JSON value, never a JSON-encoded string.
+//! something pending (M4's T14), and cua's `meta` last only on a failure that posted none of its input (#604). `output`
+//! is a JSON value, never a JSON-encoded string.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,6 +31,21 @@ pub struct Response {
     /// is refused with it. Absent otherwise, so the line is the vendor's; the vendor's JavaScript ignores the key.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
+    /// cua's addition after the notice (#604): the failure's input record, only on a failure that posted none of its
+    /// request's input ([`Response::before_input`]). Absent otherwise, so the line is what it was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<InputMeta>,
+}
+
+/// A failure's input record (#604), as cua's macOS engine sends its own beside an error: `{"beforeInput":true}`, the
+/// engine's positive record that none of the request's input went out (no key, no paste chord, no clipboard or
+/// selection ownership taken), on which cua's secret wrapper says "nothing was entered" (ruling 1260). Only
+/// [`Response::before_input`] makes it, so it is never `false` on the wire, and never a count, which would tell a
+/// secret's length.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct InputMeta {
+    #[serde(rename = "beforeInput")]
+    before_input: bool,
 }
 
 impl Response {
@@ -41,6 +57,7 @@ impl Response {
             error: None,
             restart: false,
             notice: None,
+            meta: None,
         }
     }
 
@@ -52,7 +69,14 @@ impl Response {
             error: Some(error),
             restart: false,
             notice: None,
+            meta: None,
         }
+    }
+
+    /// The failure carrying the record that none of its request's input was posted (#604).
+    pub fn before_input(mut self) -> Self {
+        self.meta = Some(InputMeta { before_input: true });
+        self
     }
 
     /// The response carrying `notice`, if there is one.
@@ -476,6 +500,29 @@ mod tests {
             Response::success(json!(5), Value::Null).with_notice(None).to_line(),
             r#"{"id":5,"ok":true,"output":null,"error":null,"restart":false}"#,
             "no notice: the vendor's line, byte for byte"
+        );
+    }
+
+    /// #604: the record that none of a request's input was posted rides on the failure's `meta`, after the vendor's keys
+    /// and a pending notice, as `{"beforeInput":true}`; with no record there is no `meta` at all, never a false one.
+    #[test]
+    fn a_failure_that_posted_none_of_its_input_carries_its_record_after_every_other_key() {
+        let refused = Response::failure(json!(8), "window 9 is gone".into()).before_input();
+        assert_eq!(
+            refused.to_line(),
+            r#"{"id":8,"ok":false,"output":null,"error":"window 9 is gone","restart":false,"meta":{"beforeInput":true}}"#
+        );
+        let noticed = Response::failure(json!(9), "refused".into())
+            .with_notice(Some("Pending from your last drag".into()))
+            .before_input();
+        assert_eq!(
+            noticed.to_line(),
+            r#"{"id":9,"ok":false,"output":null,"error":"refused","restart":false,"notice":"Pending from your last drag","meta":{"beforeInput":true}}"#
+        );
+        assert_eq!(
+            Response::failure(json!(7), "typed".into()).to_line(),
+            r#"{"id":7,"ok":false,"output":null,"error":"typed","restart":false}"#,
+            "no record: no meta"
         );
     }
 

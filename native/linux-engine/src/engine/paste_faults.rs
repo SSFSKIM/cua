@@ -14,9 +14,9 @@ use crate::fault::{self, Faults};
 use crate::paste::UNCONFIRMED;
 use crate::wire::Request;
 
-const TEXT: &str = "start";
+pub(super) const TEXT: &str = "start";
 
-struct Yad {
+pub(super) struct Yad {
     child: Child,
     file: std::path::PathBuf,
 }
@@ -52,7 +52,7 @@ fn text_node(node: &Value) -> Option<(String, bool)> {
     node["children"].as_array()?.iter().find_map(text_node)
 }
 
-fn read(engine: &mut Engine, id: u64) -> Option<(String, bool)> {
+pub(super) fn read(engine: &mut Engine, id: u64) -> Option<(String, bool)> {
     let state = request(
         engine,
         "get_window_state",
@@ -92,7 +92,7 @@ fn clear_display_record() {
 
 /// An engine and a focused yad text window holding `TEXT`, the caret at its end, on a display with no unconfirmed
 /// paste's window open.
-fn setup(tag: &str) -> (Engine, Yad, u64) {
+pub(super) fn setup(tag: &str) -> (Engine, Yad, u64) {
     clear_display_record();
     let title = format!("cua-engine-fault-{tag}-{}", std::process::id());
     let file = std::env::temp_dir().join(format!("{title}.txt"));

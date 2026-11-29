@@ -88,8 +88,14 @@ struct InputMeta {
   /// Intervention detection is off for this request (no Input Monitoring grant, or no tap): `intervention: "off"`.
   var interventionOff = false
   /// A type_text's UTF-16 units entered, on its result and on an error that stopped it; never for a concealed request,
-  /// whose count would tell a secret's length.
+  /// whose count would tell a secret's length. On an `inputSourceChanged` stop (#616, ruling 1291) it is the field's
+  /// own count where the field was read back, else the count of what was posted when no unit was part-way, and absent
+  /// when only a range can be told (`enteredRange`).
   var entered: Int?
+  /// #616 (ruling 1291): an `inputSourceChanged` stop that could not read the field back while a unit was part-way:
+  /// `low`, the UTF-16 units whose every event went out, `high`, those whose key down went out. `entered` is then
+  /// absent. Never for a concealed request.
+  var enteredRange: (low: Int, high: Int)?
   /// #602 (ruling 1260): the engine's positive record that the request stopped before any of its input went out: no key,
   /// no ⌘V or Return, no value write (a scroll, an activation or a focus step may have run). Set only where the engine
   /// knows it, by the stretch of the request that threw, never inferred from a null `startedAt`, which also reads null on
@@ -204,6 +210,7 @@ struct InputMeta {
     if pointUnconfirmed { wire["pointUnconfirmed"] = true }
     if interventionOff { wire["intervention"] = "off" }
     if let entered { wire["entered"] = entered }
+    if let enteredRange { wire["enteredRange"] = ["low": enteredRange.low, "high": enteredRange.high] }
     if beforeInput { wire["beforeInput"] = true }
     // Only once keys were posted: a refusal before them claims nothing about where keys went.
     if let keyTargetCutOff, startedAt != nil { wire["keyTargetCutOff"] = ["pid": Int(keyTargetCutOff)] }
@@ -449,13 +456,34 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
 /// throws before its first key event is posted (a checkpoint, the guard, the source check, a first event that could not
 /// be created) marks the meta `beforeInput` (#602): an intervention then is `userIntervened` as one between keys is, and
 /// only the mark tells the two apart.
+///
+/// #616 (ruling 1291): the source check stops the keys by throwing `InputSourceChange`, which this answers as
+/// `inputSourceChanged` with what cua can stand behind (`inputSourceChanged(_:total:concealed:)`). Keys posted before
+/// the check that saw the switch can land after it, and a unit whose key down went out (its text rides on it) may be in
+/// the field while its key up was never sent, so the count of units sent whole is no count of the field. `countStop`
+/// is asked, given the units sent whole and those whose key down went out, for the units the field shows, read back
+/// (`TypeReadback.countAtStop`), nil where it cannot tell; never for a concealed request, whose count would tell the
+/// secret's length.
 func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int, _ total: Int) throws -> Void,
              beforeUnit: (_ index: Int) throws -> Void = { _ in },
+             countStop: (_ whole: Int, _ posted: Int) -> Int? = { _, _ in nil },
              checkIntervention: () throws -> Void, post: (KeyEvent) -> Bool, pause: () -> Void, meta: inout InputMeta) throws {
   let total = units.reduce(0) { $0 + $1.consumed }
   var entered = 0
+  var whole = 0  // the units whose every event went out
+  var downPosted = false  // the current unit's key down went out
   var keyed = false
-  defer { if !concealed { meta.entered = entered } }
+  var stop: EnteredCount?
+  defer {
+    if !concealed {
+      switch stop {
+      case .range(let low, let high)?: meta.entered = nil; meta.enteredRange = (low, high)
+      case .readBack(let count)?, .posted(let count)?: meta.entered = count
+      case .nothing?: meta.entered = 0
+      case nil: meta.entered = entered
+      }
+    }
+  }
   do {
     for (index, unit) in units.enumerated() {
       try beforeUnit(index)
@@ -464,15 +492,63 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
         try checkSource(entered, total)
         guard meta.posting({ post(spec) }) else { throw EngineError(name: "eventCreationFailed", "A key event could not be created.") }
         keyed = true
+        if spec.kind == .down { downPosted = true }
         pause()
       }
       entered += unit.consumed
+      whole += 1
+      downPosted = false
     }
     try checkSource(entered, total)
+  } catch is InputSourceChange {
+    if !keyed { meta.beforeInput = true }
+    let posted = whole + (downPosted ? 1 : 0)
+    let consumed = { (count: Int) in units[0..<count].reduce(0) { $0 + $1.consumed } }
+    if posted == 0 {
+      stop = .nothing
+    } else if !concealed, let shown = countStop(whole, posted) {
+      stop = .readBack(consumed(shown))
+    } else {
+      let high = consumed(posted)
+      stop = entered == high ? .posted(entered) : .range(low: entered, high: high)
+    }
+    throw inputSourceChanged(stop!, total: total, concealed: concealed)
   } catch {
     if !keyed { meta.beforeInput = true }
     throw error
   }
+}
+
+/// #616: the source check's stop (`Engine.checkInputSource`), answered by keyText as `inputSourceChanged`.
+struct InputSourceChange: Error {}
+
+/// #616 (ruling 1291): what an `inputSourceChanged` stop can say was entered: nothing (no key down went out); the
+/// field's own count, read back; or, unread, the count of what was posted when no unit was part-way, else the range
+/// from the units sent whole to those whose key down went out.
+enum EnteredCount: Equatable {
+  case nothing
+  case readBack(Int)
+  case posted(Int)
+  case range(low: Int, high: Int)
+}
+
+/// #616 (ruling 1291): the `inputSourceChanged` sentence. Never a single number cua cannot stand behind: unread with a
+/// unit part-way, the range, and the field to be read before going on. A concealed request's tells no count (it would
+/// tell the secret's length), and once anything may have gone in it advises no observation (ruling 1247, d).
+func inputSourceChanged(_ count: EnteredCount, total: Int, concealed: Bool) -> EngineError {
+  let message: String
+  switch (count, concealed) {
+  case (.nothing, true): message = "The input source changed before the text was typed; nothing was entered."
+  case (_, true): message = "The input source changed while the text was typed, so some or all of it may have been entered. " + readbackConcealedRemedy
+  case (.nothing, false): message = "The input source changed after 0 of \(total) characters were entered."
+  case (.readBack(let shown), false):
+    message = "The input source changed after \(shown) of \(total) characters were entered, as the field reads back\(shown < total ? "; type the rest from there" : "")."
+  case (.posted(let sent), false):
+    message = "The input source changed after \(sent) of \(total) characters were entered; the field could not be read back, so read it before continuing."
+  case (.range(let low, let high), false):
+    message = "The input source changed after between \(low) and \(high) of \(total) characters were entered; the field could not be read back, so read it before continuing."
+  }
+  return EngineError(name: "inputSourceChanged", message)
 }
 
 /// A key sequence's presses, each its four events with no gap (F §6.4), the intervention guard between presses. Answered
@@ -988,9 +1064,9 @@ extension Engine {
                           reads: .live(pid: pid, markerRoute: readbackMarkerRoute(
                             bundleIdentifier: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)),
                           remainingMs: { Double(context.deadline - unixMilliseconds()) },  // as the paste route's (P2-7)
-                          checkSource: { entered, total in
+                          checkSource: { _, _ in
                             if !posted { try refuseLateKeys(deadline: context.deadline) }  // before the first event, not late
-                            try self.checkInputSource(initialSource, entered: entered, total: total)
+                            try self.checkInputSource(initialSource)
                           },
                           checkIntervention: guarding.checkInFlight, post: { posted = true; return poster.post($0) },
                           pause: { usleep(250) },  // the vendor's gap between typed-text events (F §12)
@@ -1014,13 +1090,10 @@ extension Engine {
     }, meta: &meta)
   }
 
-  /// The source check before every event and after the last (the spec's Design, "Text"): a switch mid-request stops it
-  /// with how much was entered, rather than letting another input method compose the remaining keys.
-  private func checkInputSource(_ initial: String, entered: Int, total: Int) throws {
-    guard currentInputSourceID() == initial else {
-      throw EngineError(name: "inputSourceChanged",
-                        "The input source changed after \(entered) of \(total) characters were entered; get the app's state to see what was typed.")
-    }
+  /// The source check before every event and after the last (the spec's Design, "Text"): a switch mid-request stops it,
+  /// rather than letting another input method compose the remaining keys; keyText answers how much was entered (#616).
+  private func checkInputSource(_ initial: String) throws {
+    guard currentInputSourceID() == initial else { throw InputSourceChange() }
   }
 }
 

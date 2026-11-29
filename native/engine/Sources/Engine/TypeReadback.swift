@@ -1220,6 +1220,110 @@ final class TypeReadback<Element> {
     return nil
   }
 
+  /// #616 (ruling 1291): after an input-source change stopped the keys, `whole` units sent with every event and
+  /// `posted` with their key down, how many units the field shows: read back as the final poll reads it, by its value or
+  /// (a password field, #414) its length, never a concealed request's. Nil where no read-back is possible: no field was
+  /// expected, a read failed or never held still, the field changed classification (R1, `readbackClassify`) or is no
+  /// longer the focus, or what it shows is not the snapshot with a prefix of the text typed over its selection.
+  ///
+  /// Keys posted before the check that saw the switch can land after it, so a reading counts only once the same one has
+  /// held for the quiet window (`typeReadbackLengthDwellMs`) within the budget. A value that is the snapshot's own
+  /// (the selection held the text) also needs the caret past the insertion, as `confirm` does. Where keys that leave the
+  /// field (`leaves`) make several unit counts show the same, the count is the largest posted, else the smallest.
+  func countAtStop(whole: Int, posted: Int) -> Int? {
+    reads.trace?.inReadback += 1
+    defer { reads.trace?.inReadback -= 1 }
+    guard !concealed else { return nil }
+    let started = reads.now()
+    defer { record.pollMs += reads.now() - started }
+    let shown: Int?
+    switch plan {
+    case .expect(let field, let identity, let before, let range, _, let found):
+      shown = stopCountByValue(field, identity: identity, before: before, range: range, found: found)
+    case .expectLength(let field, let identity, let basis, _, let found):
+      shown = stopCountByLength(field, identity: identity, basis: basis, found: found)
+    case .refused, .unread, .latched:
+      return nil
+    }
+    guard let shown else { return nil }
+    // What units 0..<n put in the field, in UTF-16 units, for every n: a password field's length (`readbackLengthUnits`)
+    // or a plain field's text (`readbackInsertion`), a key that can leave adding nothing.
+    var inserted = [0]
+    for unit in units {
+      let length: Int
+      if leaves(unit) { length = 0 } else if case .expectLength = plan { length = readbackLengthUnits(unit) } else { length = (readbackInsertion(unit) as NSString).length }
+      inserted.append(inserted[inserted.count - 1] + length)
+    }
+    let candidates = inserted.indices.filter { inserted[$0] == shown }
+    return candidates.last(where: { $0 <= posted }) ?? candidates.first
+  }
+
+  /// The field's value read until one reading holds for the quiet window, then matched against the snapshot with a
+  /// prefix of the typed text over its selection: the prefix's UTF-16 length, or nil.
+  private func stopCountByValue(_ field: Element, identity: ReadbackIdentity, before: String, range: NSRange, found: ReadbackLookup) -> Int? {
+    let value = reads.value, now = reads.now
+    var held: (read: String, since: Double)?
+    let poll = readbackPoll(field, identity: identity, reads: reads, budgetMs: budgetMs(), retry: retry) { element in
+      let at = now()
+      guard let read = value(element) else { held = nil; return .unreadable }
+      if let last = held, last.read.utf16.elementsEqual(read.utf16) {
+        return at - last.since >= typeReadbackLengthDwellMs ? .equal : .differs(cut: false, actual: nil)
+      }
+      held = (read, now())
+      return .differs(cut: false, actual: nil)
+    }
+    record.reads += poll.reads
+    guard poll.closed == nil, poll.matched, let stable = held?.read, !readbackMayBeTruncated(stable) else { return nil }
+    let refocus = reads.stillFocused(field, found)
+    guard refocus.focus == .focused else { return nil }
+    if let role = refocus.role, case .changed = readbackClassify(identity, role: role, subrole: nil) { return nil }
+    // The snapshot's text before and after its selection, and between them what the field took.
+    let shown = Array(stable.utf16), snapshot = Array(before.utf16)
+    guard range.location >= 0, range.length >= 0, range.location + range.length <= snapshot.count else { return nil }
+    let head = snapshot[0..<range.location], tail = snapshot[(range.location + range.length)...]
+    guard shown.count >= head.count + tail.count, shown.starts(with: head), shown.suffix(tail.count).elementsEqual(tail) else { return nil }
+    let middle = shown[head.count..<(shown.count - tail.count)]
+    let typed = Array(units.filter { !leaves($0) }.map(readbackInsertion).joined().utf16)
+    guard middle.count <= typed.count, typed.starts(with: middle) else { return nil }
+    if shown == snapshot, reads.range(field) != NSRange(location: range.location + middle.count, length: 0) { return nil }
+    return middle.count
+  }
+
+  /// A password field's length batch read until one reply holds for the quiet window, then judged against its basis:
+  /// the units typed over its selection, with the caret right after them wherever a range was read, or nil.
+  private func stopCountByLength(_ field: Element, identity: ReadbackIdentity, basis: ReadbackLengthBasis, found: ReadbackLookup) -> Int? {
+    let cutoff = reads.now() + budgetMs()
+    var held: (count: ReadbackWalkRead<Int>, range: NSRange?, since: Double)?
+    var stable: (count: ReadbackWalkRead<Int>, range: NSRange?)?
+    while stable == nil {
+      let at = reads.now()
+      guard cutoff - at >= typeReadbackMessagingTimeoutMs else { break }
+      guard case .read(let count, let range) = readbackLength(field, identity: identity, reads: reads) else { return nil }
+      record.reads += 1
+      if let last = held, last.count == count, last.range == range {
+        if at - last.since >= typeReadbackLengthDwellMs, reads.now() <= cutoff { stable = (count, range) }
+      } else {
+        held = (count, range, reads.now())
+      }
+      if stable == nil {
+        if cutoff - (reads.now() + typeReadbackPollIntervalMs) < typeReadbackMessagingTimeoutMs { break }
+        reads.sleep(typeReadbackPollIntervalMs)
+      }
+    }
+    guard let stable, reads.fieldFocused(field, found) == .focused else { return nil }
+    switch basis {
+    case .count(let before, let selection):
+      guard case .value(let now) = stable.count else { return nil }
+      let typed = now - (before - (selection?.length ?? 0))
+      guard typed >= 0 else { return nil }
+      if let selection, stable.range != NSRange(location: selection.location + typed, length: 0) { return nil }
+      return typed
+    case .caret(let start):
+      guard case .absent = stable.count, let range = stable.range, range.length == 0, range.location >= start.location else { return nil }
+      return range.location - start.location
+    }
+  }
+
   /// Whether a unit's key can leave the field or submit it: any keyed control character but a Return in a field that
   /// takes it as text.
   private func leaves(_ unit: TypedUnit) -> Bool {
@@ -1501,6 +1605,7 @@ func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Boo
   // key-ups, pauses and work after it never move it.
   var lastPost: Double?
   try keyText(units, concealed: concealed, checkSource: checkSource, beforeUnit: readback.beforeUnit,
+              countStop: { readback.countAtStop(whole: $0, posted: $1) },
               checkIntervention: checkIntervention, post: { event in
                 guard post(event) else { return false }
                 let now = reads.now()

@@ -396,10 +396,12 @@ final class KeyedSequenceStopTests: XCTestCase {
     XCTAssertNil(stopped.entered)
   }
 
+  /// The source check's stop (#616: `InputSourceChange`, which keyText answers as inputSourceChanged) between units, no
+  /// unit part-way and no read-back to ask: the count of what was posted (InputSourceStopTests has the rest).
   func testASourceChangeStopsWithTheCountToo() {
     var meta = meta()
     XCTAssertThrowsError(try keyText(units(4), concealed: false,
-                                     checkSource: { entered, _ in if entered == 2 { throw EngineError(name: "inputSourceChanged", "changed") } },
+                                     checkSource: { entered, _ in if entered == 2 { throw InputSourceChange() } },
                                      checkIntervention: {}, post: { _ in true }, pause: {}, meta: &meta)) { error in
       XCTAssertEqual((error as? EngineError)?.errorName, "inputSourceChanged")
     }
@@ -458,7 +460,7 @@ final class KeyedSequenceStopTests: XCTestCase {
     let stops: [(String, (inout InputMeta) throws -> Void)] = [
       ("the guard", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in }, checkIntervention: { throw userChanged("x") },
                                   post: { _ in true }, pause: {}, meta: &$0) }),
-      ("the source", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in throw EngineError(name: "inputSourceChanged", "changed") },
+      ("the source", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in throw InputSourceChange() },
                                    checkIntervention: {}, post: { _ in true }, pause: {}, meta: &$0) }),
       ("a checkpoint", { try keyText(self.units(3), concealed: true, checkSource: { _, _ in },
                                      beforeUnit: { _ in throw EngineError(name: "typeUnconfirmed", "checkpoint") },
@@ -490,7 +492,7 @@ final class KeyedSequenceStopTests: XCTestCase {
     XCTAssertFalse(midUnit.beforeInput, "the first unit's key down went before its next event failed")
 
     var after = meta()
-    XCTAssertThrowsError(try keyText(units(2), concealed: true, checkSource: { entered, total in if entered == total { throw EngineError(name: "inputSourceChanged", "changed") } },
+    XCTAssertThrowsError(try keyText(units(2), concealed: true, checkSource: { entered, total in if entered == total { throw InputSourceChange() } },
                                      checkIntervention: {}, post: { _ in true }, pause: {}, meta: &after))
     XCTAssertFalse(after.beforeInput, "the source check after the last key")
 

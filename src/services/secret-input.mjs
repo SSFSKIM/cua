@@ -118,7 +118,10 @@ export const secretUnentered = meta => {
 
 // After the value was read and handed to the vendor: a fixed classification of what went wrong, never its text, and
 // the warning `mayShow` names, if any (the sky service names one for every failure that may have entered part of it).
-export const inputFailed = (what, label, kind, mayShow = null) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read; it may have been partly entered. ${MAY_SHOW[mayShow] ?? ''}The runtime's error is withheld because it can contain the secret`);
+// Never fewer than may have been entered (#616, ruling 1291): a stop after the last key (cua's engine's inputSourceChanged
+// at its final source check, a read-back that failed) may have entered all of it, so the sentence says some or all,
+// and never a count, which would tell the secret's length.
+export const inputFailed = (what, label, kind, mayShow = null) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read; some or all of it may have been entered. ${MAY_SHOW[mayShow] ?? ''}The runtime's error is withheld because it can contain the secret`);
 // The same failure when the runtime records that nothing was posted (secretUnentered).
 export const inputFailedUnentered = (what, label, kind) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read, and ${NOTHING_ENTERED}. The runtime's error is withheld because it can contain the secret`);
 
@@ -154,7 +157,7 @@ export function userIntervened(what, label, kind, unentered, mayShow = 'unplaced
   const entered = !unentered;
   const password = entered && mayShow === 'passwordField';
   const instruction = (!entered ? INTERVENED : password ? INTERVENED_MAY_SHOW : INTERVENED_ENTERED)[kind];
-  return new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (userIntervened) after the secret was read: ${instruction}; ${entered ? 'it may have been partly entered' : NOTHING_ENTERED}. ${password ? MAY_SHOW.passwordField : ''}The runtime's error is withheld because it can contain the secret`);
+  return new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (userIntervened) after the secret was read: ${instruction}; ${entered ? 'some or all of it may have been entered' : NOTHING_ENTERED}. ${password ? MAY_SHOW.passwordField : ''}The runtime's error is withheld because it can contain the secret`);
 }
 
 // cua's native engine refused a concealed request before entering anything (its concealedInputUnavailable, with the

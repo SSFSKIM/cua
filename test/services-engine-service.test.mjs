@@ -446,6 +446,29 @@ test('intervention, entered and routeAdvice ride as cua/ meta on results and on 
   for (const key of ['cua/intervention', 'cua/entered', 'cua/routeAdvice', 'cua/delivery']) assert.equal(meta[key], null, key);
 });
 
+test('#616: an inputSourceChanged stop carries the field\'s count as cua/entered, or the range as cua/enteredRange in its place; the next call starts over', async t => {
+  const readBack = 'The input source changed after 70 of 1079 characters were entered, as the field reads back; type the rest from there.';
+  const range = 'The input source changed after between 67 and 70 of 1079 characters were entered; the field could not be read back, so read it before continuing.';
+  let read = true;
+  const {getApp, call, meta} = await session(t, {handlers: {
+    'execute:type_text': () => {
+      if (read) throw new EngineFailure(-10005, readBack, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", entered: 70}});
+      throw new EngineFailure(-10005, range, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", enteredRange: {low: 67, high: 70}}});
+    },
+    'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'"}}),
+  }});
+  const {app} = await getApp('TextEdit');
+  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${readBack}` && error.errorName === 'inputSourceChanged');
+  assert.equal(meta['cua/entered'], 70);
+  assert.equal(meta['cua/enteredRange'], null);
+  read = false;
+  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${range}`);
+  assert.equal(meta['cua/entered'], null, 'no single number where only a range can be told');
+  assert.deepEqual(meta['cua/enteredRange'], {low: 67, high: 70});
+  await call(() => app.pressKey('a'));
+  assert.equal(meta['cua/enteredRange'], null, 'none left standing');
+});
+
 test('cua/settle rides on the observation whose settle hit its cap, and on no other', async t => {
   const {getApp, call, meta, trees} = await session(t);
   const {app} = await getApp('TextEdit');

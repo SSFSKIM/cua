@@ -7,7 +7,7 @@
 // attempt the judge is handed is listed.
 
 import * as fs from 'node:fs';
-import {DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
+import {DEADLINE_GRACE_MS, DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
 import {readAcceptedMisses, readDepartures, readWithdrawnAcceptances} from '../native-matrix/departures.mjs';
 import {NOT_JUDGED_RULES, notJudgedRuleOf} from '../native-matrix/not-judged.mjs';
 
@@ -60,11 +60,18 @@ const median = list => { const xs = [...list].sort((a, b) => a - b); return xs.l
 const timesOf = (records, label) => records.flatMap(r => r.result.meta?.callTimes?.[label] ?? []).filter(Number.isFinite);
 const withoutOne = (list, value) => { const i = list.indexOf(value); return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)]; };
 const otherEngine = engine => (engine === 'cua' ? 'vendor' : 'cua');
-// The engine's own word that a call reached its deadline (#612): its timeoutReached, or its own request time within 10%
-// of the deadline; never a call's wall time. A slow call's record and a late answer's outcome alike.
-const atEngineDeadline = c => c?.errorName === 'timeoutReached' || (Number.isFinite(c?.engineMs) && c.engineMs >= 0.9 * DEFAULT_DEADLINE_MS);
-const deadlineText = c => (c.errorName === 'timeoutReached' ? 'the engine\'s own deadline error (timeoutReached)'
-  : `the engine's own request time ${(c.engineMs / 1000).toFixed(1)} s, within 10% of its deadline (${DEFAULT_DEADLINE_MS / 1000} s)`);
+// A call at its request deadline (#612; rulings 1284, 1290): it lasted within 10% of the request deadline (the engine's
+// DEFAULT_DEADLINE_MS plus its grace, 122 s), by the engine's own request time (cua/engineMs), with or without
+// timeoutReached; when the engine gave no time, by the call's own duration, and then only with the engine's
+// timeoutReached, so a call's wall time alone, which a cell's other work fills, is never the finding. An expected
+// refusal is not exempt; a timeoutReached well inside the deadline (the windowless getAXState's designed 5 s wait for a
+// window) is no finding. `ms`: the call's duration (a slow call's own, a late answer's durationMs).
+export const REQUEST_DEADLINE_MS = DEFAULT_DEADLINE_MS + DEADLINE_GRACE_MS;
+export const NEAR_REQUEST_DEADLINE_MS = 0.9 * REQUEST_DEADLINE_MS;
+const deadlineDuration = (c, ms) => (Number.isFinite(c?.engineMs) ? c.engineMs : c?.errorName === 'timeoutReached' && Number.isFinite(ms) ? ms : null);
+export const atEngineDeadline = (c, ms = c?.ms) => { const d = deadlineDuration(c, ms); return d !== null && d >= NEAR_REQUEST_DEADLINE_MS; };
+const deadlineText = (c, ms = c?.ms) => `${Number.isFinite(c.engineMs) ? `the engine's own request time ${(c.engineMs / 1000).toFixed(1)} s${c.errorName === 'timeoutReached' ? ' (timeoutReached)' : ''}`
+  : `the engine's own deadline error (timeoutReached) after ${(ms / 1000).toFixed(1)} s`}, within 10% of its request deadline (${REQUEST_DEADLINE_MS / 1000} s)`;
 function callsOf(ours) {
   const stopped = [], slow = [];
   // The run's records of one engine and cell: `self` and every complete one beside it.
@@ -100,7 +107,7 @@ function flightText(s) {
   if (!t.answered) return `no answer by ${limit}`;
   const after = `${t.approximate ? 'approximately ' : ''}${(t.durationMs / 1000).toFixed(1)} s`;
   const when = t.when ? `, ${t.when} the capture${t.approximate ? ' (its time approximate: the run\'s device steps held the controller)' : ''}` : '';
-  const finding = s.engine === 'cua' && atEngineDeadline(t.answer) ? `; **cua finding (#612)**: ${deadlineText(t.answer)}` : '';
+  const finding = s.engine === 'cua' && atEngineDeadline(t.answer, t.durationMs) ? `; **cua finding (#612)**: ${deadlineText(t.answer, t.durationMs)}` : '';
   return `answered after ${after} (${outcomeText(t.answer)})${when}, past ${limit}${finding}`;
 }
 function stoppedLines(j) {
@@ -114,8 +121,7 @@ function stoppedLines(j) {
   });
 }
 const slowLines = j => (j.slow ?? []).map(c => `- **cua finding (#612)**: ${j.dir} cua run ${c.run ?? '?'} (${c.cell}): ${c.label} (sample ${c.sample ?? '?'}) `
-  + `${c.errorName === 'timeoutReached' ? 'answered the engine\'s own deadline error (timeoutReached)' : `spent ${(c.engineMs / 1000).toFixed(1)} s in its engine request, within 10% of`} `
-  + `the engine deadline (${DEFAULT_DEADLINE_MS / 1000} s) though within its bound; the call's wall time ${(c.ms / 1000).toFixed(1)} s; ${besideText('cua', c.run, c.cell, c)} (a report line, not a judged cell)`);
+  + `reached its request deadline: ${deadlineText(c)}, though within its bound; the call's wall time ${(c.ms / 1000).toFixed(1)} s; ${besideText('cua', c.run, c.cell, c)} (a report line, not a judged cell)`);
 
 // `jobs`: [{dir, results: [{result}], hardware, report}] of the run jobs; `base`: the full run beneath filtered reruns,
 // or null; `scenesOf`: a recorded plan's scenes (../native-matrix/run.mjs). Ruling 1230: the jobs agree with each other

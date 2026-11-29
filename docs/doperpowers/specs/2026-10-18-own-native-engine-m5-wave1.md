@@ -369,6 +369,36 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1290: #612's finding keys on how long the call lasted against the request deadline, not on
+  timeoutReached alone. In 46204340204's runs 2 and 3, the cua lane recorded `method
+  windowless/background/getAXState.noWindow@finder act` as a slow call: 5.12 s, timeoutReached. That is the
+  engine's designed 5 s wait for a window, which the cell expects to end in a refusal. The vendor's identical
+  answer carries the error name unknownError. 1284's predicate would have printed both as cua findings and withheld
+  the clean line.
+  - A call is the finding when it lasted at least 0.9 × the request deadline. The request deadline is
+    DEFAULT_DEADLINE_MS plus its grace, 122 s, so the line is 109.8 s.
+    - The duration is the engine's own request time (cua/engineMs), with or without timeoutReached.
+    - When the engine gave no time, the duration is the call's own, and it counts only with the engine's
+      timeoutReached. A call's wall time with no word from the engine is never the finding.
+  - An expected refusal is not exempt. One that took 110 s counts.
+  - The change is on the judging side only: scripts/hosted-sittings/split.mjs atEngineDeadline, with a comment in
+    steps.mjs. The run side still records every timeoutReached in meta.slowCalls, a wider record than the finding.
+  - The judging runs as follows:
+    - Job 1 is rerun with `rerun --failed` at ff1920e7d. The whole job runs, both lanes.
+    - A hosted judge-only pass at the fix commit (jobs_run_id, ruling 1234) then judges run 1 at attempt 2, and
+      runs 2 and 3.
+    - Its report differs from the original judge's only by those two flags.
+    - The evidence README keeps both reports as printed.
+- 2026-11-29, ruling 1289: run job 1's stall in 46204340204 is not attributed to cua. It was on the vendor lane at
+  00:55. The harness's front-window helper timed out, the vendor engine's main thread was blocked in
+  CA::Render send_message, the put-back steps hit their 120 s bounds, and then ssh was lost. The capture is in
+  sitting/vendor/run-1/stop-capture.json.
+  - 46183449035's #612 stall shows the same sequence on cua's lane, without a capture. Both are probably one
+    window-server hang on the VM, which does not depend on the engine. That is an inference from the shared signature.
+  - Job 1 reruns whole, so that run 1 can pass on its own. Attempt 1 is kept, and the #612 line names it.
+  - The #612 line states which of #612's sequence the cua lanes ran. In this sitting's shape, with speed-extra off,
+    that is speed `textedit/method.paste.replace` followed by `textedit/frontmost/setValue.document`. #612 closes on
+    the next speed_extra sitting's clean cua lane.
 - 2026-11-29, ruling 1288: the next full sitting C runs as run 46204340204, on ff1920e7d. Its shape: split 1,2,3,
   no filter, no base, speed-extra off. Its pass criteria were set before the data, and it closes sitting C only if
   every one holds:

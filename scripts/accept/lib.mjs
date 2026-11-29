@@ -285,12 +285,17 @@ const FORBIDDEN = [
   [/(^|\/)\.build\//, 'build output'],
   [/(^|\/)node_modules\//, 'installed dependencies'],
   [/(^|\/)(auth\.json|\.env|credentials[^/]*)$/i, 'a credential file'],
-  [/\.(log|sock)$/i, 'a log or socket'],
+  // Tracked, a log is allowed under the evidence trees alone, each passing the privacy scan (ruling 1310,
+  // ./tracked-files.mjs, `evidenceLogs`); packed, none; a socket nowhere.
+  [/\.(log|sock)$/i, 'a log or socket', path => isExemptLog(path)],
   [/(^|\/)current\.json$/, 'an active-release pointer'],
 ];
-export function forbiddenPaths(paths) {
-  return paths.flatMap(path => FORBIDDEN.filter(([pattern]) => pattern.test(path)).map(([, why]) => `${path} (${why})`));
+export function forbiddenPaths(paths, {evidenceLogs = false} = {}) {
+  return paths.flatMap(path => FORBIDDEN.filter(([pattern, , exempt]) => pattern.test(path) && !(evidenceLogs && exempt?.(path))).map(([, why]) => `${path} (${why})`));
 }
+// The trees whose tracked logs are evidence (ruling 1310): docs/evidence/ (live runs) and docs/doperpowers/research/.
+export const EVIDENCE_LOG_TREES = Object.freeze(['docs/evidence/', 'docs/doperpowers/research/']);
+export const isExemptLog = path => /\.log$/i.test(path) && EVIDENCE_LOG_TREES.some(tree => path.startsWith(tree));
 
 export const PACKAGE_REQUIRED = [
   'bin/cua.mjs', 'cua-shim.mjs', 'verify.mjs', 'scripts/probe/lib.mjs', 'scripts/probe/pinned-engine.mjs', 'scripts/accept/window-close.mjs', 'scripts/accept/key-guard.mjs', 'scripts/accept/front-window.swift', 'README.md', '.claude-plugin/plugin.json',
@@ -303,11 +308,14 @@ export function missingFromPackage(files) {
   return missing;
 }
 
-// Strings that look like credentials or personal tokens in tracked text.
+// Strings that look like credentials or personal tokens in tracked text, and in the evidence logs' privacy scan
+// (./tracked-files.mjs): the one definition of both.
 export const TOKEN_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/,
   /\bgh[pousr]_[A-Za-z0-9]{30,}/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/,
   /\bxox[abpr]-[A-Za-z0-9-]{10,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
 ];
@@ -322,8 +330,9 @@ export const MINI_LAYOUT_FILES = [
   'scripts/mini-rules.mjs', 'test/mini-pause.test.mjs', 'test/mini-rules.test.mjs', 'test/mini-worker-probe.test.mjs',
   'test/fixtures/sandbox/seatbelt/tmpdir-relative.json',
 ];
-// -> {home, token}: whether `text` (the tracked file `path`) breaks either rule.
-export const personalText = (path, text, home) => ({home: !MINI_LAYOUT_FILES.includes(path) && text.includes(home + '/'), token: tokenLike(text)});
+// -> {home, token}: whether `text` (the tracked file `path`) breaks either rule; a null `home` has no home rule (a
+// GitHub-hosted runner's own, ./tracked-files.mjs).
+export const personalText = (path, text, home) => ({home: Boolean(home) && !MINI_LAYOUT_FILES.includes(path) && text.includes(home + '/'), token: tokenLike(text)});
 
 // Acceptance 10's "clean clone needs no research trees": the lines of code that name `pattern`, a local research tree
 // (the pattern itself lives only in accept-native.mjs, which the check does not search). A comment that cites one (a

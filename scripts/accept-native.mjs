@@ -91,8 +91,9 @@ import {pinLane} from './probe/pinned-engine.mjs';
 import {fingerprints, textLeaks} from './probe/leak-scan.mjs';
 import {
   acceptanceSelection, optInGaps, secretsProbeEvidence, approvalObservation, doctorHealth, forbiddenPaths, inventoryCheck, missingFromPackage, PROBE_SECRETS_PHASES, probePhasesFor, rollup, scenarioVerdict,
-  suiteEnv, suiteVerdict, judgeSkips, skipReasons, testReporterEnv, testSummary, tapDiagnostics, personalText, researchTreeLines, MINI_LAYOUT_FILES, commandOutput, SUITE_TIMEOUT_MS,
+  suiteEnv, suiteVerdict, judgeSkips, skipReasons, testReporterEnv, testSummary, tapDiagnostics, researchTreeLines, commandOutput, SUITE_TIMEOUT_MS,
 } from './accept/lib.mjs';
+import {trackedFileChecks} from './accept/tracked-files.mjs';
 import {APPROVALS_CHECK, FIXTURE_VERDICT_CHECK, fixtureGuardRecord, OWN_STEPS, runTextEdit, SECRET_STEPS, uiDeliveryCheck} from './accept/textedit.mjs';
 import {isGithubHosted} from './hosted-sittings/runner.mjs';
 import {textEditGuard} from './hosted-sittings/textedit-guard.mjs';
@@ -494,14 +495,8 @@ async function item10() {
 
   // NUL-separated: every path as it is, never quoted (core.quotePath) or cut.
   const tracked = sh('git', ['-C', REPO, 'ls-files', '-z']).split('\0').filter(Boolean);
-  const badTracked = forbiddenPaths(tracked);
-  const userHome = homedir();
-  const code = tracked.filter(p => !p.startsWith('docs/') && !/\.md$/.test(p) && existsSync(join(REPO, p)));
-  // Each file by its rule (the home path or a token-like string), never the text itself.
-  const personal = code.map(p => ({p, ...personalText(p, readFileSync(join(REPO, p), 'latin1'), userHome)})).filter(r => r.home || r.token)
-    .map(r => `${r.p} (${[r.home && 'names this user\'s home', r.token && 'token-like string'].filter(Boolean).join(', ')})`);
-  checks.push(check('nothing tracked is an archive, runtime, credential, log or machine-specific token', tracked.length && !badTracked.length && !personal.length ? 'PASS' : 'FAIL',
-    `${tracked.length} tracked files; forbidden: ${badTracked.join(', ') || 'none'}; code/config naming this user's home or holding token-like strings: ${personal.join(', ') || 'none'} (the mini's own layout is declared: ${MINI_LAYOUT_FILES.length} files, home rule only)`));
+  const {code, checks: trackedChecks} = trackedFileChecks({tracked, read: p => readFileSync(join(REPO, p), 'latin1'), exists: p => existsSync(join(REPO, p)), home: homedir()});
+  checks.push(...trackedChecks);
 
   const pack = await run('npm', ['pack', '--dry-run', '--json'], {env: suiteEnv()});
   const packed = parseJson(pack.stdout);

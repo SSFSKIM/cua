@@ -1,0 +1,91 @@
+// Acceptance 10's tracked-file check (scripts/accept/tracked-files.mjs; ruling 1310): a tracked log is allowed only
+// under docs/evidence/ and docs/doperpowers/research/, and every such log passes the evidence privacy scan; archives,
+// runtimes, credentials and tokens stay forbidden everywhere, those trees included. Fixtures only, never the real tree.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {homedir} from 'node:os';
+import {isExemptLog, privacyRules, trackedFileChecks} from '../scripts/accept/tracked-files.mjs';
+
+// Assembled at run time, so this file holds no token-shaped string the tracked-file scan would flag.
+const token = () => ['gh', 'p_', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('');
+const jwt = () => ['ey', 'JhbGciOiJIUzI1NiJ9', '.', 'eyJzdWIiOiIxIn0'].join('');
+const OTHER_HOME = '/Users/someone-else';
+const HOME = '/Users/the-owner';
+
+const run = (files, home = HOME) => {
+  const result = trackedFileChecks({tracked: Object.keys(files), read: p => files[p], exists: p => p in files, home});
+  return {...result, byName: Object.fromEntries(result.checks.map(c => [c.name, c]))};
+};
+const FORBIDDEN = 'nothing tracked is an archive, runtime, credential, log or machine-specific token';
+const LOGS = 'every tracked evidence log passes the privacy scan';
+
+test('a log is exempt only under docs/evidence/ and docs/doperpowers/research/', () => {
+  assert.equal(isExemptLog('docs/evidence/2026-11-29-x/sitting/logs/a.log'), true);
+  assert.equal(isExemptLog('docs/doperpowers/research/x/m2b/hold10/matrix-cua.log'), true);
+  for (const path of ['docs/other/x.log', 'logs/server.log', 'docs/evidence-x.log', 'scripts/docs/evidence/x.log', 'docs/evidence/x.sock']) assert.equal(isExemptLog(path), false, path);
+});
+
+test('an exempt clean log passes both checks; the runner\'s own home is not a hit', () => {
+  const {byName} = run({'docs/evidence/run/logs/step.log': 'ok: /Users/runner/work/_temp/x and /home/runner/work; done\n', 'src/a.mjs': 'export {};\n'});
+  assert.equal(byName[FORBIDDEN].status, 'PASS');
+  assert.equal(byName[LOGS].status, 'PASS');
+  assert.match(byName[LOGS].detail, /1 exempt log/);
+});
+
+test('an exempt log with a token-shaped string fails, by file and rule, never the text', () => {
+  for (const planted of [token(), jwt()]) {
+    const {byName} = run({'docs/evidence/run/logs/step.log': `line: ${planted}\n`});
+    assert.equal(byName[LOGS].status, 'FAIL');
+    assert.match(byName[LOGS].detail, /docs\/evidence\/run\/logs\/step\.log \(token\)/);
+    assert.ok(!byName[LOGS].detail.includes(planted));
+  }
+});
+
+test('an exempt log naming another user\'s home fails; so does one naming the current user\'s', () => {
+  for (const text of [`cwd ${OTHER_HOME}/x`, 'cwd /home/someone/x', `cwd ${HOME}/Developer`]) {
+    const {byName} = run({'docs/doperpowers/research/r/a.log': text});
+    assert.equal(byName[LOGS].status, 'FAIL', text);
+    assert.match(byName[LOGS].detail, /a\.log \(home path\)/);
+    assert.ok(!byName[LOGS].detail.includes('someone') && !byName[LOGS].detail.includes('the-owner'));
+  }
+  // This account's own home, read as it is, is a hit wherever it lies.
+  assert.deepEqual(privacyRules(`at ${homedir()}/x`, homedir()).includes('home path'), homedir() !== '/Users/runner' && homedir() !== '/home/runner');
+});
+
+test('emails, machine names and tailnet names are hits', () => {
+  const at = ['someone', '@', 'example.org'].join('');
+  assert.deepEqual(privacyRules(`mail ${at}`, HOME), ['email']);
+  assert.deepEqual(privacyRules('host my-box.local up', HOME), ['hostname']);
+  assert.deepEqual(privacyRules('the MacBook answered', HOME), ['hostname']);
+  assert.deepEqual(privacyRules('the Mac mini answered', HOME), ['hostname']);
+  assert.deepEqual(privacyRules('box.tail1234.ts.net via tailscale', HOME), ['tailnet']);
+  assert.deepEqual(privacyRules('nothing private: 3 cells, 0 failed', HOME), []);
+});
+
+test('a log outside the allowlist still fails, docs/ included; archives, credentials and tokens fail inside the trees too', () => {
+  const {byName} = run({'docs/other/x.log': 'clean\n'});
+  assert.equal(byName[FORBIDDEN].status, 'FAIL');
+  assert.match(byName[FORBIDDEN].detail, /docs\/other\/x\.log \(a log or socket\)/);
+  const inside = run({'docs/evidence/run/runtime.zip': '', 'docs/evidence/run/auth.json': '', 'docs/evidence/run/x.sock': ''});
+  assert.equal(inside.byName[FORBIDDEN].status, 'FAIL');
+  for (const p of ['runtime.zip', 'auth.json', 'x.sock']) assert.match(inside.byName[FORBIDDEN].detail, new RegExp(p.replace('.', '\\.')));
+  // A token in tracked code fails as before.
+  const code = run({'src/a.mjs': `const t = '${token()}';\n`});
+  assert.equal(code.byName[FORBIDDEN].status, 'FAIL');
+  assert.match(code.byName[FORBIDDEN].detail, /src\/a\.mjs \(token-like string\)/);
+});
+
+test('with no exempt log the privacy check passes, saying none was there', () => {
+  const {byName} = run({'src/a.mjs': 'export {};\n'});
+  assert.equal(byName[LOGS].status, 'PASS');
+  assert.match(byName[LOGS].detail, /0 exempt logs/);
+});
+
+test('on a hosted runner, code naming the runner\'s own home is no leak; a token in it still is', () => {
+  const files = {'test/x.test.mjs': "const home = '/Users/runner/work/x';\n"};
+  assert.equal(run(files, '/Users/runner').byName[FORBIDDEN].status, 'PASS');
+  assert.equal(run(files, '/Users/runner').byName[LOGS].status, 'PASS');
+  // The same file on a person's Mac whose home it names fails, as before.
+  assert.equal(run({'test/x.test.mjs': `const home = '${HOME}/x';\n`}).byName[FORBIDDEN].status, 'FAIL');
+  assert.equal(run({'test/x.test.mjs': `const t = '${token()}';\n`}, '/Users/runner').byName[FORBIDDEN].status, 'FAIL');
+});

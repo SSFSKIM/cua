@@ -91,8 +91,9 @@ import {pinLane} from './probe/pinned-engine.mjs';
 import {fingerprints, textLeaks} from './probe/leak-scan.mjs';
 import {
   acceptanceSelection, optInGaps, secretsProbeEvidence, approvalObservation, doctorHealth, forbiddenPaths, inventoryCheck, missingFromPackage, PROBE_SECRETS_PHASES, probePhasesFor, rollup, scenarioVerdict,
-  suiteEnv, suiteVerdict, judgeSkips, skipReasons, testReporterEnv, testSummary, tapDiagnostics, researchTreeLines, commandOutput, SUITE_TIMEOUT_MS,
+  suiteEnv, researchTreeLines, commandOutput, runItem,
 } from './accept/lib.mjs';
+import {suiteChecks} from './accept/suites.mjs';
 import {trackedFileChecks} from './accept/tracked-files.mjs';
 import {APPROVALS_CHECK, FIXTURE_VERDICT_CHECK, fixtureGuardRecord, OWN_STEPS, runTextEdit, SECRET_STEPS, uiDeliveryCheck} from './accept/textedit.mjs';
 import {isGithubHosted} from './hosted-sittings/runner.mjs';
@@ -208,7 +209,6 @@ const cuaEnv = extra => ({...process.env, CUA_HOME: home, ...extra});
 const parseJson = text => { try { return JSON.parse(text); } catch { return null; } };
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`;
 const ended = r => r.timedOut ? `timed out after ${seconds(r.ms)}` : `exit ${r.code ?? r.error ?? r.signal}`;
-const noisy = text => /\b(ExperimentalWarning|DeprecationWarning|Warning:)/.test(text);
 
 function addItem(id, title, checks, evidence) {
   const incomplete = incompleteRuns.splice(0);
@@ -222,26 +222,8 @@ function addItem(id, title, checks, evidence) {
 }
 
 // --- 1. suites -------------------------------------------------------------------------------------------------
-async function suites(cwd, {label}) {
-  const out = [];
-  const reporter = join(REPO, 'scripts', 'accept', 'suite-reporter.mjs');
-  const node = await run('npm', ['test'], {cwd, env: testReporterEnv(suiteEnv(), {reporter}), timeoutMs: SUITE_TIMEOUT_MS});
-  const summary = testSummary(node.stdout);
-  const {totals} = summary;
-  // Keep bounded, content-safe assertion diagnostics in acceptance.json for both this checkout and the clean clone.
-  // The reporter reduces structured events before writing stdout; raw TAP can contain forged framing in object keys.
-  // No raw TAP/stderr or arbitrary operands are persisted. The final report's sentinel scanner still applies.
-  const diagnostics = tapDiagnostics(node.stdout);
-  const failed = diagnostics.failures.map(failure => failure.name);
-  // Skips declared not applicable on this host (lib.mjs DECLARED_SKIPS), judged against the suite's own environment.
-  const verdict = node.streamsIncomplete
-    ? {status: 'FAIL', reason: `npm test's output did not complete (${ended(node)}): a process kept its pipes open after it exited, so its summary is not evidence`}
-    : suiteVerdict({code: node.code, ...summary, skips: judgeSkips(skipReasons(node.stdout), {env: suiteEnv(), root: cwd})});
-  out.push(check(`${label}npm test`, verdict.status,
-    totals ? `${verdict.reason}; ${totals.fail} failed${failed.length ? ` (${failed.join('; ')})` : ''}, ${totals.skipped} skipped, ${totals.todo} TODO in ${seconds(node.ms)}${noisy(node.stdout + node.stderr) || /^# warnings [1-9]/m.test(node.stdout) ? '; output has warnings' : ''}` : `${ended(node)}; ${verdict.reason}${failed.length ? ` (failed before that: ${failed.join('; ')})` : ''}`,
-    {totals, diagnostics}));
-  return out;
-}
+// Item 1's and item 10's clean clone's npm test, under the hard SUITE_TIMEOUT_MS (./accept/suites.mjs).
+const suites = (cwd, {label}) => suiteChecks(cwd, {label, run});
 const state = {};
 
 async function item1() {
@@ -584,7 +566,8 @@ const runDirBefore = existsSync(join(home, 'run')) ? readdirSync(join(home, 'run
 if (wanted(14)) await item14();        // one continuous owner window, before any unattended work
 if (!options['fresh-onboarding'] || state.onboarding === 'PASS') {
   // Each item's incomplete runs are its own (startItem); the shared live fixtures' are judged by their producers.
-  const one = async (id, item) => { if (wanted(id)) { startItem(); await item(); } };
+  // An output past its buffer inside an item is that item's named FAIL, and the run goes on to its report (runItem).
+  const one = async (id, item) => { if (wanted(id)) { startItem(); await runItem(id, item, {addItem}); } };
   await one(1, item1);
   await one(3, item3);                   // doctor first: item 2 reads its verification result
   await one(2, item2);

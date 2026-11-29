@@ -402,14 +402,27 @@ export function approvalObservation(connections, {engine} = {}) {
 }
 
 // accept-native's subprocess read: the command's whole stdout, whatever its exit (pgrep finding nothing and git grep -l
-// with no match exit 1), or '' when it could not start. An output past `maxBuffer` throws: execFileSync's default 1 MiB
-// once cut `git ls-files` at 11,227 of ~20k paths (sitting D's first run), and a cut read is never evidence.
+// with no match exit 1), or '' when it could not start. An output past `maxBuffer` throws OutputOverflow, carrying none
+// of what was read: execFileSync's default 1 MiB once cut `git ls-files` at 11,227 of ~20k paths (sitting D's first
+// run), and a cut read is never evidence. runItem turns the throw into the item's named FAIL.
 export const COMMAND_MAX_BUFFER = 256 * 1024 * 1024;
+export class OutputOverflow extends Error {}
+const mib = bytes => `${Number((bytes / (1024 * 1024)).toFixed(3))} MiB`;
 export function commandOutput(command, args, opts = {}) {
   const maxBuffer = opts.maxBuffer ?? COMMAND_MAX_BUFFER;
   try { return execFileSync(command, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts, maxBuffer}); } catch (error) {
-    if (error.code === 'ENOBUFS') throw new Error(`${command} ${args.join(' ')}: its output exceeded ${maxBuffer} bytes; refusing a truncated read`);
+    if (error.code === 'ENOBUFS') throw new OutputOverflow(`output of ${[command, ...args].join(' ')} exceeded ${mib(maxBuffer)}; a truncated read is no evidence`);
     return error.stdout ?? '';
+  }
+}
+
+// One accept-native item run: `item()` adds its own result; an OutputOverflow inside it becomes the item's one FAIL
+// (its partial checks dropped, the overflow named), through `addItem(id, title, checks)`, and the run goes on to its
+// report. Any other throw is the run's, as before.
+export async function runItem(id, item, {addItem}) {
+  try { await item(); } catch (error) {
+    if (!(error instanceof OutputOverflow)) throw error;
+    addItem(id, `item ${id}, stopped by a subprocess output past its buffer`, [{name: 'subprocess output read whole', status: 'FAIL', detail: error.message}]);
   }
 }
 

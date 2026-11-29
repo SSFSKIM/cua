@@ -3,7 +3,7 @@
 // this repository's ~20k tracked paths that way); and the npm test bound fits a whole suite on a hosted runner.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {commandOutput, COMMAND_MAX_BUFFER, SUITE_TIMEOUT_MS} from '../scripts/accept/lib.mjs';
+import {commandOutput, COMMAND_MAX_BUFFER, OutputOverflow, runItem, SUITE_TIMEOUT_MS} from '../scripts/accept/lib.mjs';
 
 const print = bytes => ['-e', `process.stdout.write('x'.repeat(${bytes}))`];
 
@@ -13,8 +13,27 @@ test('a read above execFileSync\'s default 1 MiB comes back whole', () => {
   assert.ok(COMMAND_MAX_BUFFER >= 64 * 1024 * 1024);
 });
 
-test('an output past the buffer throws, naming the command, rather than returning what was read', () => {
-  assert.throws(() => commandOutput(process.execPath, print(4096), {maxBuffer: 1024}), /output exceeded 1024 bytes.*truncated/);
+test('an output past the buffer throws, naming the command and the bound in MiB, rather than returning what was read', () => {
+  assert.throws(() => commandOutput(process.execPath, print(3 * 1024 * 1024), {maxBuffer: 2 * 1024 * 1024}),
+    error => error instanceof OutputOverflow && /^output of .*node -e .* exceeded 2 MiB/.test(error.message) && !error.message.includes('xxxx'));
+});
+
+test('an overflow inside an item becomes that item\'s named FAIL, its partial checks dropped, and the run goes on to its report', async () => {
+  const items = [];
+  const addItem = (id, title, checks) => items.push({id, title, checks});
+  await runItem(10, async () => {
+    const partial = [{name: 'README', status: 'PASS'}];
+    commandOutput(process.execPath, print(3 * 1024 * 1024), {maxBuffer: 2 * 1024 * 1024});
+    addItem(10, 'Packaging', partial);
+  }, {addItem});
+  assert.equal(items.length, 1);
+  assert.deepEqual(items[0].checks.map(c => [c.name, c.status]), [['subprocess output read whole', 'FAIL']]);
+  assert.match(items[0].checks[0].detail, /exceeded 2 MiB/);
+  // Any other throw is still the run's.
+  await assert.rejects(runItem(1, async () => { throw new Error('boom'); }, {addItem}), /boom/);
+  // An item that ends normally adds its own result alone.
+  await runItem(4, async () => addItem(4, 'verify', []), {addItem});
+  assert.deepEqual(items.map(i => i.id), [10, 4]);
 });
 
 test('a nonzero exit still returns its stdout (pgrep finding nothing, git grep -l with no match)', () => {

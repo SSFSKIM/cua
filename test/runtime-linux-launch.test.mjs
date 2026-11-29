@@ -60,7 +60,7 @@ test('a Linux computer-use launch runs cua\'s own host on cua\'s engine: the des
     CUA_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS: '1000', NODE_REPL_DISABLE_ANALYTICS: '1',
     CUA_REPL_SANDBOX_HELPER: join(home, 'sandbox', helper.path.split('/').at(-2), 'codex-linux-sandbox'), CUA_REPL_SANDBOX_HELPER_SHA256: helper.sha256,
     CUA_REPL_WORKER_NETWORK: 'enabled',
-    CUA_SKY_SERVICE: LINUX_ENGINE_SERVICE, CUA_ENGINE_BIN: enginePath, CUA_ENGINE_SOURCE: 'installed', CUA_DESKTOP_MODE: 'shared',
+    CUA_SKY_SERVICE: LINUX_ENGINE_SERVICE, CUA_ENGINE_BIN: enginePath, CUA_ENGINE_RECORD: join(home, 'engine', 'linux', 'install.json'), CUA_DESKTOP_MODE: 'shared',
   });
   assert.equal(runtime.paths.moduleDir, join(home, 'modules', runtime.manifest.parts.modules.lock, 'node_modules'), 'the module base is the ModuleTree');
   assert.equal(JSON.parse(env.CUA_REPL_TRUSTED_SERVICES).sky, SKY_SERVICE);

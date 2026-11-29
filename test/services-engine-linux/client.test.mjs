@@ -3,7 +3,7 @@
 // the capability report read on every start, requests by id, the restart rule, an engine that exits or writes garbage.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {renameSync} from 'node:fs';
+import {renameSync, writeFileSync} from 'node:fs';
 import {MIN_ENGINE_VERSION, createEngineClient, engineVersionOf, isOlder} from '../../src/services/engine/linux/client.mjs';
 import {fakeLinuxEngine} from '../helpers/fake-linux-engine.mjs';
 import {ownInstaller} from '../../src/runtime/installer.mjs';
@@ -95,7 +95,7 @@ test('an error answer rejects with its sentence; an answer with no sentence name
   assert.equal(engine.spawns().length, 1);
 });
 
-test('#604: a failure\'s input record rides on the error as its meta, as macOS\'s does; an answer without one, or not a plain object, leaves none', async t => {
+test('#604: a failure\'s input record rides on the error as its meta, as macOS\'s does, from an engine whose bytes its install record names; an answer without one, or not a plain object, leaves none', async t => {
   const engine = fakeLinuxEngine(t, {behaviour: `export function answer(command, input) {
     if (command !== 'type_text') return;
     if (input.text === 'refused') return {error: 'window 9 is gone', meta: {beforeInput: true}};
@@ -104,7 +104,7 @@ test('#604: a failure\'s input record rides on the error as its meta, as macOS\'
     if (input.text === 'listed') return {error: 'odd', meta: [true]};
     if (input.text === 'null') return {error: 'odd', meta: null};
   }`});
-  const made = client(t, engine);
+  const made = client(t, engine, {record: engine.installRecord()});
   const failure = async text => { try { await made.request('type_text', {window: {id: 7}, text}); } catch (error) { return error; } assert.fail(text); };
   const refused = await failure('refused');
   assert.equal(refused.message, 'window 9 is gone', 'the sentence is unchanged');
@@ -115,12 +115,42 @@ test('#604: a failure\'s input record rides on the error as its meta, as macOS\'
   for (const text of ['typed', 'listed', 'null']) assert.equal(Object.hasOwn(await failure(text), 'meta'), false, text);
 });
 
+// #604 fix wave 2: the record is carried only from an engine process whose executable, at its spawn, held the bytes
+// its install record names. The file may be replaced between starts, and each start runs what is there; a start whose
+// bytes the record does not name, or with no record, or an unreadable one, carries no record.
+test('#604: the record rides only from a process whose spawn matched the install record\'s digest, checked at every start', async t => {
+  const behaviour = `export function answer(command) {
+    if (command === 'type_text') return {error: 'refused before input', meta: {beforeInput: true}};
+    if (command === 'move') return {error: 'the X connection broke', restart: true};
+  }`;
+  const first = fakeLinuxEngine(t, {behaviour});
+  const other = fakeLinuxEngine(t, {behaviour});
+  const record = first.installRecord();
+  const metaOf = async made => { try { await made.request('type_text', {window: {id: 7}, text: 'x'}); } catch (error) { return Object.hasOwn(error, 'meta') ? error.meta : null; } assert.fail('expected a rejection'); };
+  const made = client(t, first, {record});
+  assert.deepEqual(await metaOf(made), {beforeInput: true}, 'the installed bytes');
+  await assert.rejects(made.request('move', {}), {message: 'the X connection broke'});
+  assert.deepEqual(await metaOf(made), {beforeInput: true}, 'the same file at the next start, checked again');
+  renameSync(other.path, first.path);
+  await assert.rejects(made.request('move', {}), {message: 'the X connection broke'});
+  assert.equal(await metaOf(made), null, 'another file at the path: it runs, and its record is not carried');
+  assert.equal(first.spawns().length, 2);
+  assert.equal(other.spawns().length, 1, 'the replacement did start: hot replacement works as it did');
+  // no record named, one that is absent, one that is not a record, one naming other bytes: none is carried
+  const fresh = fakeLinuxEngine(t, {behaviour});
+  assert.equal(await metaOf(client(t, fresh)), null, 'no record');
+  assert.equal(await metaOf(client(t, fresh, {record: `${fresh.dir}/absent.json`})), null, 'an absent record');
+  writeFileSync(`${fresh.dir}/garbled.json`, '{"schema": 1, "sha256": "zz"}');
+  assert.equal(await metaOf(client(t, fresh, {record: `${fresh.dir}/garbled.json`})), null, 'not a record');
+  assert.equal(await metaOf(client(t, fresh, {record})), null, 'another file\'s record');
+});
+
 test('restart: true ends that engine and fails what else was pending, with no record of the answered request\'s; the next request starts a fresh engine, its version checked again', async t => {
   const engine = fakeLinuxEngine(t, {behaviour: `export async function answer(command, input, ctx) {
     if (command === 'move') return {error: 'the X connection broke', restart: true, meta: {beforeInput: true}};
     if (command === 'press_key') { await new Promise(resolve => setTimeout(resolve, 2000)); return undefined; }
   }`});
-  const made = client(t, engine);
+  const made = client(t, engine, {record: engine.installRecord()});
   await made.capabilities();
   const slow = made.request('press_key', {key: 'a'});
   const broken = made.request('move', {x: 1, y: 2});

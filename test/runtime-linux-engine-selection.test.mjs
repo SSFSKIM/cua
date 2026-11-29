@@ -471,11 +471,11 @@ test('a Linux computer launch with cua\'s engine runs cua\'s own service (M3): C
   for (const name of ['CUA_NATIVE_ENGINE', 'CUA_LINUX_ENGINE_BIN']) assert.equal(name in cua.env, false, `${name} is the proxy's alone`);
   const built = engineAt(join(dir, 'checkout', 'cua-engine'));
   assert.equal(launch({CUA_NATIVE_ENGINE: 'cua', CUA_LINUX_ENGINE_BIN: built}).env.CUA_ENGINE_BIN, built);
-  // #604 fix wave 1: the worker learns whether its engine is the installed one, verified against its install record;
-  // the secret wrapper trusts the engine's record that nothing was posted only then
-  assert.equal(cua.env.CUA_ENGINE_SOURCE, 'installed');
-  assert.equal(launch({CUA_NATIVE_ENGINE: 'cua', CUA_LINUX_ENGINE_BIN: built}).env.CUA_ENGINE_SOURCE, 'override');
-  assert.equal(launch({CUA_ENGINE_SOURCE: 'installed', CUA_LINUX_ENGINE_BIN: built}).env.CUA_ENGINE_SOURCE, 'override', 'never the caller\'s word');
+  // #604 fix waves 1 and 2: the worker is told the install record of the installed engine, which its service checks
+  // each start's bytes against; an override has none, and the caller's variable never reaches the worker
+  assert.equal(cua.env.CUA_ENGINE_RECORD, join(dirname(path), 'install.json'));
+  assert.equal('CUA_ENGINE_RECORD' in launch({CUA_NATIVE_ENGINE: 'cua', CUA_LINUX_ENGINE_BIN: built}).env, false, 'an override has no record');
+  assert.equal('CUA_ENGINE_RECORD' in launch({CUA_ENGINE_RECORD: join(dirname(path), 'install.json'), CUA_LINUX_ENGINE_BIN: built}).env, false, 'never the caller\'s word');
   // The device mode: the caller's CUA_DESKTOP_MODE, else engine.json's desktop; anything else is refused before launch.
   assert.equal(launch({CUA_NATIVE_ENGINE: 'cua', CUA_DESKTOP_MODE: 'dedicated'}).env.CUA_DESKTOP_MODE, 'dedicated');
   mkdirSync(join(user, '.config', 'cua'), {recursive: true});

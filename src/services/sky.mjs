@@ -293,15 +293,17 @@ const isService = (servicePath, service) => {
 export const isCuaEngineService = servicePath => isService(servicePath, MACOS_ENGINE_SERVICE) || isService(servicePath, LINUX_ENGINE_SERVICE);
 
 // Whether the launch environment `env` selects a backend whose record that nothing was posted the wrapper may rest on:
-// cua's macOS engine service, which drives the approved engine bundle; or cua's Linux service driving the engine the
-// launch verified, the installed one, its bytes checked against its install record (CUA_ENGINE_SOURCE installed,
-// src/runtime/launch.mjs; #604's fix wave 1). The Linux service is the same module whatever engine it spawns, and an
-// override (CUA_LINUX_ENGINE_BIN) only has to run and report a version, so its record could claim nothing was posted
-// after it posted: an override, or a launch naming no source, keeps every failure on "may have been entered".
+// cua's macOS engine service, which drives the approved engine bundle; or cua's Linux service driving the installed
+// engine, whose install record the launch names (CUA_ENGINE_RECORD, src/runtime/launch.mjs; #604's fix waves 1 and 2).
+// The Linux service is the same module whatever engine it spawns, and an override (CUA_LINUX_ENGINE_BIN) only has to run
+// and report a version, so its record could claim nothing was posted after it posted: an override, which has no record,
+// keeps every failure on "may have been entered". The file may still be replaced between starts, so the service's
+// client carries a record only from a process whose bytes matched the install record at its spawn
+// (./engine/linux/client.mjs).
 export function engineRecordTrusted(env) {
   const servicePath = env.CUA_SKY_SERVICE;
   if (isService(servicePath, MACOS_ENGINE_SERVICE)) return true;
-  return isService(servicePath, LINUX_ENGINE_SERVICE) && env.CUA_ENGINE_SOURCE === 'installed';
+  return isService(servicePath, LINUX_ENGINE_SERVICE) && typeof env.CUA_ENGINE_RECORD === 'string' && env.CUA_ENGINE_RECORD !== '';
 }
 
 // The service as the trusted worker runs it, configured by the launch environment; `platform` is the process's unless a

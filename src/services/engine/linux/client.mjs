@@ -26,8 +26,10 @@
 // An error answer rejects with its sentence. A line may carry cua's `notice` (what a drag's after-release watch left
 // pending, #171 M4 T14): `exchange` resolves to it beside the output, and an error answer's sentence is followed by it on
 // a line of its own, so a failed read still reports it. An error answer's `meta` (from 0.4.8, `{beforeInput: true}` on a
-// failure that posted none of its input, #604) rides on the error as its `meta`, as cua's macOS client carries its own;
-// an older engine sends none, and the secret wrapper then answers that the secret may have been entered.
+// failure that posted none of its input, #604) rides on the error as its `meta`, as cua's macOS client carries its own,
+// only from a process whose executable held, just before its spawn, the bytes the install record `record` names
+// (recordNames; fix wave 2): an override, a replacement with other bytes, or an older engine (which sends none) leave
+// the secret wrapper answering that the secret may have been entered.
 // `restart: true` ends that engine and fails every other request pending on
 // it with the same sentence, never the answer's meta, which is its own request's; a line that is not JSON or carries no numeric id ends it too; an engine that exits fails what
 // was pending with its status and the last 8 KiB of its stderr. The next request starts a fresh engine. As the vendor's
@@ -36,6 +38,8 @@
 // The vendor's SkyLinuxTransport (@oai/sky 0.7.5 targets/linux/sky_linux_transport.js) is the reference; its sentences
 // that name sky_linux name cua-engine here.
 import {execFile, spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {heldRecordStdio} from './held-record.mjs';
 import {jsonLine} from '../../../repl-host/jsonl.mjs';
@@ -91,14 +95,33 @@ function reportRefusal(path, report) {
   return null;
 }
 
+// Whether the file at `path` now holds the bytes the install record at `record` names (`cua install`'s install.json:
+// schema 1 and the SHA-256 of the file it placed; src/runtime/linux-engine.mjs, which this module may not import, the
+// trusted worker refusing src/runtime). False with no record, an unreadable or malformed one, or an unreadable file.
+function recordNames(path, record) {
+  if (typeof record !== 'string' || record === '') return false;
+  try {
+    const named = JSON.parse(readFileSync(record, 'utf8'));
+    if (named?.schema !== 1 || typeof named.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(named.sha256)) return false;
+    return createHash('sha256').update(readFileSync(path)).digest('hex') === named.sha256;
+  } catch {
+    return false;
+  }
+}
+
 // `path` the engine; `desktop` the device mode it is started in; `env` its environment (this process's when absent);
 // `held` what its spawn adds for the launcher shim's held record (./held-record.mjs: the trusted worker's, when the
-// REPL host handed one down).
-export function createEngineClient({path, desktop = 'shared', env, versionTimeoutMs = VERSION_TIMEOUT_MS, held = heldRecordStdio()}) {
+// REPL host handed one down); `record` the install record of the engine the launch verified (CUA_ENGINE_RECORD), or
+// none for an engine it did not (an override).
+export function createEngineClient({path, desktop = 'shared', env, versionTimeoutMs = VERSION_TIMEOUT_MS, held = heldRecordStdio(), record}) {
   let child = null;
   let starting = null;
   // Each process's capability report, so a request is judged by the report of the process it is sent to.
   const reports = new WeakMap();
+  // The processes whose executable held the bytes `record` names just before each was spawned (#604 fix wave 2): only
+  // their failures carry their input record. The file may be replaced between starts, and the next start runs what is
+  // there, checked again then.
+  const verified = new WeakSet();
   let nextId = 1;
   let stdoutBuffer = '';
   let stderrTail = '';
@@ -135,9 +158,10 @@ export function createEngineClient({path, desktop = 'shared', env, versionTimeou
     const sentence = typeof answer.error === 'string' ? answer.error : `cua-engine request failed: ${waiter.command}`;
     const error = new Error(notice === undefined ? sentence : `${sentence}\n${notice}`);
     // the failure's input record (#604: `{beforeInput: true}` when none of the request's input was posted), as the
-    // error's `meta`, which the secret wrapper reads as it reads macOS's (src/services/sky.mjs, secretUnentered)
+    // error's `meta`, which the secret wrapper reads as it reads macOS's (src/services/sky.mjs, secretUnentered); only
+    // from a process whose bytes its install record named at its spawn
     const meta = answer.meta;
-    if (meta !== null && typeof meta === 'object' && !Array.isArray(meta)) error.meta = {...meta};
+    if (verified.has(proc) && meta !== null && typeof meta === 'object' && !Array.isArray(meta)) error.meta = {...meta};
     // the other requests pending on the engine fail with the sentence alone: the answer's record is its own request's,
     // and one of theirs may have posted its input (#604)
     if (answer.restart === true) retire(proc, new Error(error.message));
@@ -145,9 +169,13 @@ export function createEngineClient({path, desktop = 'shared', env, versionTimeou
   }
 
   function launch() {
+    // the bytes read and checked just before the spawn, with nothing awaited between: a file replaced after the read and
+    // before the exec is the one window this leaves (#604 fix wave 2)
+    const named = recordNames(path, record);
     const proc = spawn(path, ['server', '--desktop', desktop], held
       ? {env: {...(env ?? process.env), ...held.env}, stdio: ['pipe', 'pipe', 'pipe', ...held.stdio]}
       : {env, stdio: ['pipe', 'pipe', 'pipe']});
+    if (named) verified.add(proc);
     for (const stream of [proc.stdin, proc.stdout, proc.stderr]) stream.unref?.();
     proc.stdin.on('error', error => retire(proc, error));
     proc.stdout.setEncoding('utf8');

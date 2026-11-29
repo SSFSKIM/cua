@@ -18,6 +18,7 @@
     "recordedBy": "the M5 wave's controller, ruling 1310 (B), 2026-11-29",
     "ciGateRun": "https://github.com/SSFSKIM/cua/actions/runs/46308266280",
     "sandboxLiveJob": "141488657487",
+    "testedCommitTag": "proof/sandbox-live-46308266280",
     "branchCommit": "7d7dddf97a062a89e6ef4547f48ffefc5aebd5da",
     "testedCommitIs": "ci-gate's commit on top of branchCommit (parent 7d7dddf97), kept reachable by the tag proof/sandbox-live-46308266280",
     "logLine": "hosted-gate: download proof, printed by scripts/sandbox-probe/download-proof.mjs in the sandbox-live job",

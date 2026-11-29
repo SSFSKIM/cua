@@ -397,8 +397,8 @@ final class KeyedSequenceStopTests: XCTestCase {
   }
 
   /// The source check's stop (#616: `InputSourceChange`, which keyText answers as inputSourceChanged) between units with
-  /// no read-back to ask: what was posted is no count of the field (ruling 1294, 1), so the range from 0 to it
-  /// (InputSourceStopTests has the rest).
+  /// no read-back to ask: what was posted is no count of the field (ruling 1294, 1), so nothing is confirmed: from 0 to
+  /// the whole text (ruling 1298; InputSourceStopTests has the rest).
   func testASourceChangeStopsWithTheRangeToo() {
     var meta = meta()
     XCTAssertThrowsError(try keyText(units(4), concealed: false,
@@ -408,7 +408,7 @@ final class KeyedSequenceStopTests: XCTestCase {
     }
     XCTAssertNil(meta.entered)
     XCTAssertEqual(meta.enteredRange?.low, 0)
-    XCTAssertEqual(meta.enteredRange?.high, 2)
+    XCTAssertEqual(meta.enteredRange?.high, 4)
   }
 
   /// press_key: the check runs between presses of a sequence, so `cmd+a Delete` stops before Delete.

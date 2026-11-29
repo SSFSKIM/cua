@@ -155,7 +155,24 @@ session's to add on `docs/117-progress`).
     accepted-miss → missed change there.
 - [ ] The owner's answer on the five near-parity speed rows. Until it comes, sitting C reads OWNER, not passed. Entries
   for the three rows not yet accepted are prepared in the record's `owner-question-1308.json`.
-- [ ] Sitting D: never run on a runner. Ruling 1309 says go, on xcode-27, once the 1308 change is reviewed and pushed.
+- [ ] Sitting D. Attempt 1 ran as 46308221812 at 7d7dddf97 and read FAIL.
+  - Passed: verify-cua, verify-vendor attested, the 20 approval cycles, and accept-native items 4 and 11–13.
+  - Harness faults, fixed under 1227 and reviewed in three rounds (fabbe7fe9..22c5a4286):
+    - accept-native read only the first 1 MiB of `git ls-files`;
+    - npm test was bounded at 300 s, now a hard 1800 s;
+    - a new replayd alert (window 105, most likely from item 13's first capture through the scratch runtime copy)
+      covered D's TextEdit windows.
+
+      D now runs warm-up-scratch (trigger only, 1141), then front-finder (a hosted-only Finder activation that fails
+      closed on any alert change), then places its TextEdit windows by AX, TextEdit's only. TextEdit is ended only by
+      bundle id and launch time.
+  - Item 2's download proof is re-recorded from sandbox-live 46308266280 (8fd9f9120; tag
+    proof/sandbox-live-46308266280).
+  - Ruling 1310: item 10 exempts tracked logs only under docs/evidence/ and docs/doperpowers/research/, each run through
+    the privacy scan. That scan found home paths in 32 committed logs.
+  - Ruling 1311: main's PR scrubs those logs and adds scripts/accept/privacy.mjs, which item 10 imports at the next main
+    merge. The history rewrite is the owner's.
+  - The rerun (`--failed`) waits for that PR and the merge.
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 

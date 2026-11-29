@@ -20,11 +20,6 @@
 //       application's -> {requested, readBack, matched, exitStatus, pid}. A move is a hosted-only write: off a
 //       GitHub-hosted runner (this process's RUNNER_ENVIRONMENT) nothing is read or moved
 //       -> {requested, readBack: null, matched: false, exitStatus: null, refused} (./runner.mjs moveRefusal)
-//   place-ax --pid <n> --window <number> --frame <x,y,w,h>
-//       the same for a window the frame probe will not move (Finder's only; sitting D's TextEdit windows): the window of
-//       pid given the frame's origin by the harness's own AX helper (../native-matrix/panel-ax.swift move: AXPosition
-//       alone, its size kept; ruling 1195's route), read back from the window list
-//       -> {requested, readBack, matched, exitStatus: null, pid, ax: {trusted, found, position}}. Hosted only, as place.
 //
 // What leaves the device: the targets' and the alerts' numbers and bounds, bundle ids, booleans. Never a title.
 import {spawnSync} from 'node:child_process';
@@ -99,8 +94,14 @@ export function placeWindow({pid = null, panel = false, window, frame}, io) {
     exitStatus: out?.exitStatus ?? null, pid: shown.ownerPid};
 }
 
-// A window moved by the harness's AX helper and read back (see the header's place-ax). io: {screen(), panelAx(args), env?,
-// platform?}. Hosted only: off a GitHub-hosted runner nothing is read or asked of the helper (`refused`).
+// A TextEdit window the frame probe will not move (it moves Finder's only; sitting D's documents), given the frame's
+// origin by the harness's own AX helper (../native-matrix/panel-ax.swift move: AXPosition alone, its size kept; ruling
+// 1195's route) and read back from the window list. Only TextEdit's: the window must be pid's, and pid's bundle id, as
+// the window list reads it from the running process (NSRunningApplication, never its name), com.apple.TextEdit; any
+// other window (an alert's above all, ruling 1141) throws before the helper is asked. No CLI reaches it. io: {screen(),
+// panelAx(args), env?, platform?}. Hosted only: off a GitHub-hosted runner nothing is read or asked of the helper
+// (`refused`). -> {requested, readBack, matched, exitStatus: null, pid, ax: {trusted, found, position}}.
+export const AX_PLACED_BUNDLE = 'com.apple.TextEdit';
 export function placeWindowByAx({pid, window, frame}, io) {
   const parts = String(frame ?? '').split(',').map(Number);
   if (parts.length !== 4 || !parts.every(Number.isFinite)) throw new Error('--frame needs x,y,w,h');
@@ -110,6 +111,7 @@ export function placeWindowByAx({pid, window, frame}, io) {
   const number = Number(window);
   const shown = (io.screen()?.windows ?? []).find(w => w.number === number);
   if (!shown || shown.ownerPid !== Number(pid)) throw new Error(`--window ${window} is not a window of pid ${pid} on screen`);
+  if (shown.ownerBundleId !== AX_PLACED_BUNDLE) throw new Error(`window ${window} is not TextEdit's (pid ${pid} runs ${shown.ownerBundleId ?? 'no bundle'}): only TextEdit's windows are moved by AX`);
   const b = shown.bounds;
   const ax = tryRead(() => io.panelAx(['move', String(shown.ownerPid), [b.x, b.y, b.width, b.height].join(','), parts.join(',')]));
   const readBack = (tryRead(io.screen)?.windows ?? []).find(w => w.number === number && w.ownerPid === shown.ownerPid)?.bounds ?? null;
@@ -150,11 +152,7 @@ export async function main(argv, {io = null} = {}) {
     if (!values.window || (!values.panel && !/^\d+$/.test(values.pid ?? ''))) throw new Error('place needs --pid <n> or --panel, --window <number> and --frame <x,y,w,h>');
     return placeWindow({pid: values.pid ?? null, panel: values.panel, window: values.window, frame: values.frame}, use);
   }
-  if (command === 'place-ax') {
-    if (!values.window || !/^\d+$/.test(values.pid ?? '')) throw new Error('place-ax needs --pid <n>, --window <number> and --frame <x,y,w,h>');
-    return placeWindowByAx({pid: values.pid, window: values.window, frame: values.frame}, use);
-  }
-  throw new Error('usage: guard-device.mjs read --target <scene>:<pid>[:<window>[:only]] ... [--key] [--key-window] | trust | place --pid <n>|--panel --window <number> --frame <x,y,w,h> | place-ax --pid <n> --window <number> --frame <x,y,w,h>');
+  throw new Error('usage: guard-device.mjs read --target <scene>:<pid>[:<window>[:only]] ... [--key] [--key-window] | trust | place --pid <n>|--panel --window <number> --frame <x,y,w,h>');
 }
 
 if (process.argv[1] && SCRIPT === fs.realpathSync(process.argv[1])) {

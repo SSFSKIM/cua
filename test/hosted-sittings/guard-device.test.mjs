@@ -132,6 +132,18 @@ test('place by AX: pid\'s window at its bounds given the frame\'s origin by the 
   }
 });
 
+// The 1141 boundary at the write: a pid and window that agree are not enough. The window's process must be TextEdit by
+// its bundle id as the window list reads it from the running process; an alert's matching pid and window is refused
+// before any AX write, and no CLI reaches the AX move.
+test('place by AX refuses a matching UserNotificationCenter pid and window before any AX write; no CLI reaches it', async () => {
+  for (const target of [{pid: 77, window: 90}, {pid: 600, window: 7, bundle: 'com.apple.finder'}]) {
+    const windows = target.bundle ? [alert, {...textedit(7, rect(79, 31, 627, 677)), ownerBundleId: target.bundle}] : screen.windows;
+    assert.throws(() => placeWindowByAx({pid: target.pid, window: target.window, frame: '1161,31,260,348'}, io({screen: () => ({windows, displays: screen.displays}),
+      panelAx: () => assert.fail('no AX write for a window that is not TextEdit\'s')})), /is not TextEdit's/);
+  }
+  await assert.rejects(main(['place-ax', '--pid', '77', '--window', '90', '--frame', '1,2,3,4'], {io: io({panelAx: () => assert.fail('no CLI reaches the AX move')})}), /usage/);
+});
+
 // The production default: an io with no `env` reads process.env, so the variable is set (or unset) there and restored.
 async function withRunnerEnvironment(value, body) {
   const before = process.env.RUNNER_ENVIRONMENT;

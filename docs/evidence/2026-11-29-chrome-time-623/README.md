@@ -2,8 +2,9 @@
 
 Task 189, rulings 1305 and 1306. The same actions, through cua's browser service, the real host and the real extension,
 on a run-owned Chrome for Testing 158.0.8127.88 with a run-owned profile and home, on a private display (Xvfb with
-openbox, never `:0`), once with main's tree (132689873) and once with #623's (67123c1b2). Each tree runs its own host
-(registered by its own `cua chrome register`) and its own extension, loaded unpacked.
+openbox, never `:0`), once with main's tree (132689873) and once with #623's: run p1 at 67123c1b2, run p2 at 756307cb8
+(after the first review wave, with each typing made cold). Each tree runs its own host (registered by its own `cua
+chrome register`) and its own extension, loaded unpacked.
 
 ## What ran
 
@@ -20,11 +21,31 @@ given tree under a fake node_repl runtime, as `test/browser-service/support/serv
 3. A first `cua_click` on the hidden tab's button: its press puts a tab no window shows into Chrome's one frame a second
    on Linux (#610's pre-flight, measured), after which a mouse move waits in the renderer for the next frame.
 4. Six `cua_click`s on the hidden tab, three 10-character `pressSequentially`s into its field, then three of each on
-   the tab that shows; the starving stopped; each page's own count of clicks and its field's value.
+   the tab that shows; the starving stopped; each page's own count of clicks and its field's value. The field is
+   cleared by a fill before each typing. In p1 that fill ran in the typing's own task, so the typing found the tab
+   attached and the locator engine installed: warm trials. In p2 it runs in a task of its own, so each typing is its
+   task's first use of the tab: attach, engine install and all.
 
 ## Result
 
-`python3 -I summarize.py runs/p1-main runs/p1-branch`:
+Run p2 (`python3 -I summarize.py runs/p2-main runs/p2-branch`), typing cold:
+
+| run | action | succeeded | each took (ms) | how the failures ended | slowest command (ms) |
+|---|---|---|---|---|---|
+| main | hidden click | 3 of 6 | 3018, 355, 3011, 2539, 3014, 590 | Timed out after Nms waiting for CDP command Input.dispatchMouseEvent. | 1976.1 |
+| main | hidden pressSequentially 10 | 0 of 3 | 3015, 3007, 3003 | Timed out after Nms waiting for selector #field: Timed out after Nms waiting for CDP command Runtime.evaluate. | 1948.8 |
+| main | showing click | 3 of 3 | 253, 255, 254 | - | 18.8 |
+| main | showing pressSequentially 10 | 3 of 3 | 681, 688, 748 | - | 51.4 |
+| #623 | hidden click | 6 of 6 | 3759, 3792, 3773, 3797, 3772, 3783 | - | 1989.1 |
+| #623 | hidden pressSequentially 10 | 3 of 3 | 22011, 21975, 21976 | - | 1985.7 |
+| #623 | showing click | 3 of 3 | 302, 313, 296 | - | 17.3 |
+| #623 | showing pressSequentially 10 | 3 of 3 | 733, 679, 750 | - | 69.2 |
+
+The pages: main's hidden page counted 4 clicks and its field read empty (no typing got past the field's readiness, which
+the first use spent); #623's counted 7 and read `abcdefghij`. Cold, main's typing ends at 3 s, inside the readiness its
+attach and engine install use up; #623's takes 22 s, inside its 25 s cap.
+
+Run p1 (`python3 -I summarize.py runs/p1-main runs/p1-branch`), typing warm:
 
 | run | action | succeeded | each took (ms) | how the failures ended | slowest command (ms) |
 |---|---|---|---|---|---|
@@ -41,10 +62,10 @@ given tree under a fake node_repl runtime, as `test/browser-service/support/serv
   read `abc`; on #623 it counted 7 and read `abcdefghij`. The tab that shows counted 3 and read `abcdefghij` on both.
 - Where the time goes, in every hidden click on both trees: the attach waits out the host's 1.5 s for its page guard
   (the sweep runs in the starved page), then the mouse move waits up to 2 s for a frame. On main both come out of the
-  click's 3 s, so the move is cut off and the press is never sent; the typing ends at its 5 s a few characters in. On
+  click's 3 s, so the move is cut off and the press is never sent; the warm typing ends at its 5 s a few characters in. On
   #623 the attach is the readying's (20 s) and the move the events' (15 s).
-- The tab that shows is untouched: the same commands (9 a click, 32 a typing) on both trees, its slowest command 23.7 ms,
-  every action under 0.7 s.
+- The tab that shows is untouched: the same commands (9 a click, 32 a typing) on both trees, its slowest command 23.7 ms
+  in p1 and 69.2 ms in p2, every action under 0.8 s.
 
 ## Where the stand-in differs, and what was tried first
 

@@ -12,7 +12,8 @@
 //   then, with --starve 1, one CPU burner per core started (burner.py, always busy) and the hidden tab's renderer let
 //   run 50 ms of every 2 s (starver.py);
 //   2 a first cua_click on the hidden tab's button (its first press puts the tab in Chrome's one-frame-a-second state),
-//   3 the measured cua_clicks, each a task of its own; 4 10-character pressSequentially into its field, each a task;
+//   3 the measured cua_clicks, each a task of its own; 4 10-character pressSequentially into its field, each a task
+//   of its own after the field was cleared in another, so each typing is its task's first use of the tab;
 //   5 the same clicks and typing on the tab that shows;
 //   then the starving stopped; 6 each page's own account: clicks counted, the field's value (the last typing's).
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
@@ -217,12 +218,15 @@ try {
   };
   for (let i = 1; i <= CLICK_TRIALS; i++) await trial(`hidden click ${i}`, hidden, {type: 'cua_click', ...button});
   for (let i = 1; i <= TYPE_TRIALS; i++) {
+    // The field cleared in a task of its own, so that each typing is its task's first use of the tab (#623 review P3).
     await rpc('execute', {type: 'playwright_locator_fill', browser_id: b, tab_id: hidden, selector: '#field', value: '', timeout_ms: 20000}).catch(() => {});
+    await handoff();
     await trial(`hidden pressSequentially 10 ${i}`, hidden, {type: 'playwright_locator_press_sequentially', selector: '#field', value: 'abcdefghij'});
   }
   for (let i = 1; i <= SHOWING_TRIALS; i++) {
     await trial(`showing click ${i}`, showing, {type: 'cua_click', ...button});
     await rpc('execute', {type: 'playwright_locator_fill', browser_id: b, tab_id: showing, selector: '#field', value: ''}).catch(() => {});
+    await handoff();
     await trial(`showing pressSequentially 10 ${i}`, showing, {type: 'playwright_locator_press_sequentially', selector: '#field', value: 'abcdefghij'});
   }
   record({kind: 'outcomes', outcomes});

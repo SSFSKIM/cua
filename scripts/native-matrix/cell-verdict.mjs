@@ -226,8 +226,9 @@ export function remeasuredStats(extra) {
 // 1278 (c): the bound it is held to is an n of that size); the account is the base's but for that. -> judgeSpeed's
 // shape over the re-measurement, with `remeasured: {runs, vendor, cua, need: {runs, samples}, short: [{run, vendor, cua,
 // off}]}` (its usable sample counts, and each run with the lanes `off` that plan, by their usable counts) and `base:
-// {vendor, cua, deltaPct, beat}`.
-export function judgeRemeasured(base, extra, {required = 1, samples = 1} = {}) {
+// {vendor, cua, deltaPct, beat}`. `exact` (ruling 1293's n30 rule, the records' meta.speedExtraJudge): exactly `required`
+// runs, so exactly required × samples a side, where the rule before it takes `required` or more; `need.exact` says so.
+export function judgeRemeasured(base, extra, {required = 1, samples = 1, exact: exactRuns = false} = {}) {
   const {vendor, cua, deltaPct, runs} = remeasuredStats(extra);
   // A lane's run holds the plan exactly: samples 1..`samples`, each once and usable, nothing beside them.
   const usable = (rows, run) => rows.filter(r => !causeOf(r) && runOf(r) === run).length;
@@ -236,9 +237,9 @@ export function judgeRemeasured(base, extra, {required = 1, samples = 1} = {}) {
     return mine.length === samples && mine.every(r => !causeOf(r)) && ids.every((id, i) => id === i + 1);
   };
   const short = runs.map(run => ({run, vendor: usable(extra.vendor, run), cua: usable(extra.cua, run), off: ['vendor', 'cua'].filter(e => !exact(extra[e], run))})).filter(c => c.off.length);
-  const qualifies = runs.length >= required && short.length === 0 && Boolean(vendor && cua);
+  const qualifies = (exactRuns ? runs.length === required : runs.length >= required) && short.length === 0 && Boolean(vendor && cua);
   return {vendor, cua, deltaPct, beat: qualifies ? beatOf(vendor, cua) : null, provisional: beatOf(vendor, cua), partial: {vendor, cua},
-    account: {...base.account, qualifies}, remeasured: {runs, vendor: vendor?.n ?? 0, cua: cua?.n ?? 0, need: {runs: required, samples}, short},
+    account: {...base.account, qualifies}, remeasured: {runs, vendor: vendor?.n ?? 0, cua: cua?.n ?? 0, need: {runs: required, samples, ...(exactRuns ? {exact: true} : {})}, short},
     base: {vendor: base.vendor, cua: base.cua, deltaPct: base.deltaPct, beat: base.beat}};
 }
 

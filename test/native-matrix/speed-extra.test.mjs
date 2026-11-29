@@ -383,3 +383,52 @@ test('ruling 1292\'s re-measure: a proof run\'s seven cells judged pairwise on i
     assert.match(renderSummary(j), /^- getScreenshot: re-measured, n = 30 a side \(runs 1, 2, 3\); no base beneath it \(a proof run, ruling 1292\)$/m);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
+
+// Whole-build review, Important 3: a proof run judges as speed extras only the records that carry the rule. A proof
+// filtering a timing that is also a speed-extra op judges that timing on its own filtered runs when the extras beside
+// it are unmarked, never on them.
+const proofDir = async (filter, extras, {runs = 3} = {}) => {
+  const {filteredPlan} = await import('../../scripts/native-matrix/run.mjs');
+  const plan = filteredPlan(filter);
+  const filtered = (engine, run) => cellResult({cell: 'matrix', device: 'mini', started: '2026-11-29T00:00:00Z', lanes: [{host: engine, engine, build: `b-${engine}`, version: 'v'}], complete: true,
+    rows: manifestOf({run, samples: 10}, plan).map(({section, id, sample, expect}) => ({section, id, engine, sample, ok: true, ...(section === 'speed' ? {inCellMs: engine === 'vendor' ? 100 : 40} : {}), ...(expect ? {expect} : {})})),
+    meta: {run, samples: 10, sitting: 's1', commit: 'c', os: OS, planId: 'filtered', filter: [...plan.only], nativeEngine: {approved: {build: 'a'.repeat(64)}}}});
+  const dir = fs.mkdtempSync(join(tmpdir(), 'speed-extra-proof-'));
+  for (let n = 1; n <= runs; n++) for (const engine of ['vendor', 'cua']) writeCellResult(join(dir, engine, `run-${n}`), filtered(engine, n));
+  extras.forEach((r, i) => writeCellResult(join(dir, 'speed-extra', `x-${i}`), r));
+  return dir;
+};
+const marked = list => list.map(r => ({...r, meta: {...r.meta, speedExtraJudge: 'n30'}}));
+const judgedIn = (dir, options = {}) => { try { const {results, problems} = readResults([dir]); return judge(results, problems, {departures: [], acceptedMisses: [], ...options}); } finally { fs.rmSync(dir, {recursive: true, force: true}); } };
+test('a proof run filtering a timing that is a speed-extra op judges it on its own runs beside unmarked extras, on the re-measurement beside marked ones', async () => {
+  const TIMING = 'textedit/method.typeText.replace';
+  const unmarked = judgedIn(await proofDir([TIMING], everyRun(100, 300)), {proof: [TIMING]});
+  const own = unmarked.speed.find(s => s.id === TIMING);
+  assert.deepEqual([own.vendor.n, own.cua.n, own.beat, own.remeasured, own.noBase], [3, 3, true, undefined, undefined], 'its three filtered timings a side, not the unmarked extras');
+  assert.deepEqual(unmarked.speed.map(s => s.id), [TIMING], 'no other op judged');
+  const over = judgedIn(await proofDir([TIMING], marked(everyRun(100, 300))), {proof: [TIMING]}).speed.find(s => s.id === TIMING);
+  assert.deepEqual([over.vendor.n, over.cua.n, over.beat, over.base.vendor.n, over.noBase], [30, 30, false, 3, undefined], 'marked: its re-measurement, over its filtered timings');
+});
+
+// Whole-build review, Important 4: the n30 rule is exactly three runs, so exactly 30 a side: four marked runs of ten do
+// not qualify, in a proof run or over a base. Unmarked records are judged as they always were (three or more runs).
+test('under the n30 rule a re-measurement qualifies on exactly three runs; unmarked, on three or more as before', async () => {
+  const four = (vendorMs, cuaMs) => [1, 2, 3, 4].flatMap(run => [extra('vendor', run, vendorMs), extra('cua', run, cuaMs)]);
+  const id = 'textedit/getAXState';
+  const proof = judgedIn(await proofDir(REMEASURE, marked(four(100, 40)), {runs: 4}), {proof: REMEASURE});
+  const p = proof.speed.find(s => s.id === id);
+  assert.deepEqual([p.beat, p.vendor.n, p.remeasured.runs, p.remeasured.need], [null, 40, [1, 2, 3, 4], {runs: 3, samples: 10, exact: true}]);
+  assert.match(proof.owner.find(o => o.startsWith(`speed: ${id} not qualified on re-measurement (`)) ?? '', /\(4 runs re-measured, where the n30 rule takes exactly 3; /);
+  // Over a base: four full runs a side, the extras of all four.
+  const fullDir = extras => {
+    const dir = fs.mkdtempSync(join(tmpdir(), 'speed-extra-'));
+    for (let n = 1; n <= 4; n++) for (const engine of ['vendor', 'cua']) writeCellResult(join(dir, engine, `run-${n}`), full(engine, n, 40));
+    extras.forEach((r, i) => writeCellResult(join(dir, 'speed-extra', `x-${i}`), r));
+    return dir;
+  };
+  const based = judgedIn(fullDir(marked(four(100, 40)))).speed.find(s => s.id === id);
+  assert.deepEqual([based.beat, based.remeasured.need.exact], [null, true]);
+  const legacy = judgedIn(fullDir(four(100, 40))).speed.find(s => s.id === id);
+  assert.deepEqual([legacy.beat, legacy.vendor.n, legacy.remeasured.need], [true, 40, {runs: 3, samples: 10}], 'unmarked: judged as it was');
+  assert.equal(judgedWith(marked(everyRun(100, 40))).speed.find(s => s.id === id).beat, true, 'exactly three marked runs qualify');
+});

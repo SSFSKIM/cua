@@ -401,7 +401,13 @@ session's to add on `docs/117-progress`).
       the workflow's input path. It belongs with the timed set it describes. The speed_extra input only says whether the
       cell runs, so plumbing the marker through it would let a dispatch mark records whose set it does not control.
     - A proof run judges the speed-extra ops only of records that carry the marker. Every speed row of those records is
-      judged except the controls, whatever the timed set.
+      judged except the controls, whatever the timed set. That holds in every path: a proof timing that is also a
+      speed-extra op (a filter naming `textedit/method.typeText.replace`) is judged on its own filtered runs beside
+      unmarked extras, and on its re-measurement over them beside marked ones (whole-build review, Important 3).
+    - The marker's rule is exactly three runs, so exactly 30 a side: an op any of whose records carries it qualifies
+      only on exactly RUNS_PER_SIDE runs re-measured (cell-verdict.mjs judgeRemeasured `exact`, `need.exact`), over a
+      base or in a proof run; four marked runs of ten are not qualified, and the owner's line says so. Unmarked records
+      keep the rule before it, three or more runs (whole-build review, Important 4: four marked pairs had read `beat`).
     - A historical proof run's unmarked records stay listed and never judged. Re-judged as a proof, 46052931439's jobs
       gain no owner line. #587's proof run 46095539139, re-judged with those unmarked records beside it, prints a report
       head byte-equal to the one its judge printed.

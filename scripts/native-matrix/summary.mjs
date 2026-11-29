@@ -344,6 +344,8 @@ export function runVerdict(section, id, vendorRows, cuaRows) {
 // (ruling 1232). Only as it takes a full run's samples (split review): a complete lane attesting its own side (ruling
 // 1149), of a run whose full pair is one proof (`pairable`). -> Map(id -> {vendor, cua, runs}).
 // `marked` (ruling 1293): only the records that carry SPEED_EXTRA_JUDGE, each of their speed rows whatever its id.
+// An op any of whose records carries the rule is judged by it (`rule`: exactly RUNS_PER_SIDE runs, cell-verdict.mjs
+// judgeRemeasured `exact`); one of unmarked records alone as it always was.
 function speedExtrasOf(results, own, pairable = () => true, {marked = false} = {}) {
   const extra = results.filter(r => own(r) && r.result.cell === 'speed-extra' && r.result.meta?.planId === 'speed-extra' && r.result.complete === true
     && (!marked || r.result.meta?.speedExtraJudge === SPEED_EXTRA_JUDGE)
@@ -353,8 +355,10 @@ function speedExtrasOf(results, own, pairable = () => true, {marked = false} = {
   const byId = new Map();
   for (const run of runs) for (const engine of ['vendor', 'cua']) for (const {result} of lane(engine, run)) for (const row of result.rows) {
     if (row.section !== 'speed' || !(marked || SPEED_EXTRA_IDS.includes(row.id) || SPEED_CONTROL_IDS.includes(row.id))) continue;
-    if (!byId.has(row.id)) byId.set(row.id, {vendor: [], cua: [], runs});
-    byId.get(row.id)[engine].push({...row, run});
+    if (!byId.has(row.id)) byId.set(row.id, {vendor: [], cua: [], runs, rule: null});
+    const entry = byId.get(row.id);
+    entry[engine].push({...row, run});
+    if (result.meta?.speedExtraJudge === SPEED_EXTRA_JUDGE) entry.rule = SPEED_EXTRA_JUDGE;
   }
   return byId;
 }
@@ -429,13 +433,16 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   methods.sort((a, b) => a.id.localeCompare(b.id));
 
   // Speed.
-  const speed = [], extras = speedExtrasOf(results, own, pairable);
+  // Ruling 1293: a proof run's speed extras are its marked records' alone, in every path (whole-build review, Important
+  // 3: a proof timing that is also a speed-extra op was judged on unmarked extras).
+  const speed = [], extras = speedExtrasOf(results, own, pairable), marked = proof ? speedExtrasOf(results, own, pairable, {marked: true}) : null;
+  const remeasure = (base, extra) => judgeRemeasured(base, extra, {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES, exact: extra.rule === SPEED_EXTRA_JUDGE});
   for (const [id, list] of groupBy(rows.filter(r => r.section === 'speed'), r => r.id)) {
     const [scene, op] = [id.slice(0, id.indexOf('/')), id.slice(id.indexOf('/') + 1)];
     const base = judgeSpeed(...sides(list), {required: RUNS_PER_SIDE, pairable, planned: plannedOf('speed', id)});
     // Ruling 1232: an op the full runs missed, re-measured, is judged on its re-measurement alone.
-    const extra = SPEED_EXTRA_IDS.includes(id) ? extras.get(id) : undefined;
-    speed.push({id, section: 'speed', scene, op, ...(extra ? judgeRemeasured(base, extra, {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES}) : base)});
+    const extra = proof ? (SPEED_CONTROL_IDS.includes(id) ? undefined : marked.get(id)) : SPEED_EXTRA_IDS.includes(id) ? extras.get(id) : undefined;
+    speed.push({id, section: 'speed', scene, op, ...(extra ? remeasure(base, extra) : base)});
   }
   // Ruling 1292: a proof run (a filtered split with no base, ruling 1248) holds no full runs' speed samples, so its
   // speed-extra ops are judged on their re-measurement alone as over a base, under the same qualification (ruling
@@ -444,11 +451,9 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // (meta.speedExtraJudge, ./plan.mjs SPEED_EXTRA_JUDGE), each of their ops but the controls whatever the timed set;
   // a historical proof run's unmarked records are listed, never judged, as they were.
   if (proof) {
-    const marked = speedExtrasOf(results, own, pairable, {marked: true});
     for (const id of [...marked.keys()].filter(x => !SPEED_CONTROL_IDS.includes(x) && !speed.some(s => s.id === x)).sort()) {
       const none = judgeSpeed([], [], {required: RUNS_PER_SIDE, pairable, planned: () => 0});
-      speed.push({id, section: 'speed', scene: id.slice(0, id.indexOf('/')), op: id.slice(id.indexOf('/') + 1),
-        ...judgeRemeasured(none, marked.get(id), {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES}), noBase: true});
+      speed.push({id, section: 'speed', scene: id.slice(0, id.indexOf('/')), op: id.slice(id.indexOf('/') + 1), ...remeasure(none, marked.get(id)), noBase: true});
     }
   }
   speed.sort((a, b) => a.id.localeCompare(b.id));
@@ -586,7 +591,8 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // Ruling 1232, as 1240 settles it: a pass on re-measurement counts as a pass; any other re-measured op is the owner's
   // whatever its numbers, unless its miss is accepted.
   // Why a re-measurement did not qualify, by its counts: too few runs, or a run whose lane does not hold its plan exactly.
-  const shortOf = r => [...(r.runs.length < r.need.runs ? [`${r.runs.length} of the ${r.need.runs} runs it needs re-measured`] : []),
+  const shortOf = r => [...(r.need.exact && r.runs.length !== r.need.runs ? [`${r.runs.length} runs re-measured, where the ${SPEED_EXTRA_JUDGE} rule takes exactly ${r.need.runs}`]
+    : r.runs.length < r.need.runs ? [`${r.runs.length} of the ${r.need.runs} runs it needs re-measured`] : []),
     ...r.short.map(c => `run ${c.run} holds ${c.vendor} vendor and ${c.cua} cua usable samples, where each re-measured run needs exactly samples 1 to ${r.need.samples} on each lane, each usable once (off: ${c.off.join(' and ')})`)].join('; ');
   const remeasuredLine = s => `speed: ${s.id} ${s.beat === true ? 'passes on re-measurement' : s.beat === false ? 'missed the 10% beat on re-measurement' : 'not qualified on re-measurement'} (${s.beat === null && s.remeasured.need ? `${shortOf(s.remeasured)}; ` : ''}cua ${round(s.cua?.median)} ms against ${round(s.vendor?.median)} ms, p95 ${round(s.cua?.p95)} against ${round(s.vendor?.p95)}, n = ${nOf(s.remeasured)}; ${s.noBase ? 'no base beneath it, a proof run' : `the base's n = ${s.base.vendor?.n ?? 0}: cua ${round(s.base.cua?.median)} ms against ${round(s.base.vendor?.median)} ms`}): the owner's whatever the numbers (ruling 1232)${s.acceptanceExceeded ? exceededNote(s.acceptanceExceeded) : ''}${s.acceptanceNotEvaluated ? `; ${s.acceptanceNotEvaluated.ticket}'s acceptance not evaluated: the re-measurement does not qualify` : ''}`;
   const ratio = v => (v === null ? 'unread' : v.toFixed(3));

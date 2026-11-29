@@ -1,0 +1,4849 @@
+{
+  "schema": "native-matrix-cell-1",
+  "cell": "matrix",
+  "device": "hosted-macos",
+  "started": "2026-11-29T18:36:18.315Z",
+  "finished": "2026-11-29T19:02:44.878Z",
+  "lanes": [
+    {
+      "host": "cua",
+      "engine": "cua",
+      "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+      "version": "0.3.4"
+    }
+  ],
+  "complete": true,
+  "verdict": "pass",
+  "judgesInterference": true,
+  "problems": [],
+  "rows": [
+    {
+      "section": "method",
+      "id": "openPanel/frontmost/pressKey.escape",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "textedit",
+      "target": "openPanel",
+      "regime": "frontmost",
+      "method": "pressKey",
+      "case": "escape",
+      "expect": "outcome",
+      "inCellMs": 7.211708000002545,
+      "wallMs": 25.503375000000233,
+      "inputRoute": "2'",
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit",
+          "com.apple.appkit.xpc.openAndSavePanelService"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      },
+      "outcome": {
+        "closed": true,
+        "documentInFront": true
+      },
+      "opening": "openPanel/frontmost/pressKey.escape",
+      "activations": 0
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.panel.pressKey.escape",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 7.211708000002545,
+      "wallMs": 25.503375000000233,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit",
+          "com.apple.appkit.xpc.openAndSavePanelService"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      },
+      "opening": "openPanel/frontmost/pressKey.escape"
+    },
+    {
+      "section": "method",
+      "id": "openPanel/background/getAXState.panel@finder",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "textedit",
+      "target": "openPanel",
+      "regime": "background",
+      "method": "getAXState",
+      "case": "panel",
+      "expect": "outcome",
+      "user": "finder",
+      "inCellMs": 3349.464416999981,
+      "wallMs": 3370.461290999985,
+      "inputRoute": null,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit",
+          "com.apple.appkit.xpc.openAndSavePanelService",
+          "com.apple.finder"
+        ],
+        "activate": {
+          "app": "com.apple.finder",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.finder",
+          "key": "com.apple.finder"
+        },
+        "after": {
+          "front": "com.apple.finder",
+          "key": "com.apple.finder"
+        }
+      },
+      "outcome": {
+        "panel": true,
+        "elements": 633
+      },
+      "opening": "openPanel/background@finder",
+      "toTop": {
+        "scene": "finder",
+        "path": "waited",
+        "ms": 961,
+        "topBefore": {
+          "bundleId": "com.apple.TextEdit",
+          "number": 879,
+          "layer": 0,
+          "owned": false
+        }
+      },
+      "interference": {
+        "ok": true,
+        "frontmost": true,
+        "topWindow": true,
+        "focus": true,
+        "activations": 0,
+        "route4": false,
+        "windowOrder": {
+          "before": false,
+          "after": false
+        }
+      }
+    },
+    {
+      "section": "method",
+      "id": "openPanel/background/click.cancel@finder",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "textedit",
+      "target": "openPanel",
+      "regime": "background",
+      "method": "click",
+      "case": "cancel",
+      "expect": "outcome",
+      "user": "finder",
+      "inCellMs": 261.166916999995,
+      "wallMs": 285.56333299999824,
+      "inputRoute": 3,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit",
+          "com.apple.appkit.xpc.openAndSavePanelService",
+          "com.apple.finder"
+        ],
+        "activate": {
+          "app": "com.apple.finder",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.finder",
+          "key": "com.apple.finder"
+        },
+        "after": {
+          "front": "com.apple.finder",
+          "key": "com.apple.finder"
+        }
+      },
+      "outcome": {
+        "closed": true,
+        "documentInFront": true
+      },
+      "opening": "openPanel/background@finder",
+      "toTop": {
+        "scene": "finder",
+        "path": "waited",
+        "ms": 961,
+        "topBefore": {
+          "bundleId": "com.apple.TextEdit",
+          "number": 879,
+          "layer": 0,
+          "owned": false
+        }
+      },
+      "interference": {
+        "ok": true,
+        "frontmost": true,
+        "topWindow": true,
+        "focus": true,
+        "activations": 0,
+        "route4": false,
+        "windowOrder": {
+          "before": false,
+          "after": false
+        }
+      }
+    },
+    {
+      "section": "unicode",
+      "id": "textedit/midSwitch/typeText.long",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "textedit",
+      "target": "textedit",
+      "regime": "frontmost",
+      "method": "typeText",
+      "case": "long",
+      "expect": "outcome",
+      "condition": "midSwitch",
+      "inCellMs": 316.15091600001324,
+      "wallMs": 2784.3366250000545,
+      "inputRoute": "2'",
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      },
+      "outcome": {
+        "stopped": true,
+        "errorName": "inputSourceChanged",
+        "message": "Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.",
+        "answer": "none",
+        "sentenceAgrees": true,
+        "entered": null,
+        "enteredRange": {
+          "high": 1079,
+          "low": 0
+        },
+        "beforeInput": null,
+        "length": 38,
+        "prefix": true,
+        "hash": "72a0280b4079082c4823f72d5847038ca4b3d689b8d4de7f4b8565ca5cc59ad0",
+        "intervalSource": "engine",
+        "switchOffsetMs": 141,
+        "retries": [
+          "the probe switched 3 ms after the action's interval"
+        ]
+      },
+      "attempts": 2
+    },
+    {
+      "section": "unicode",
+      "id": "chrome/midSwitch/typeText.long",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "chrome",
+      "target": "chrome",
+      "regime": "frontmost",
+      "method": "typeText",
+      "case": "long",
+      "expect": "outcome",
+      "condition": "midSwitch",
+      "inCellMs": 497.7328330000164,
+      "wallMs": 2882.155083999969,
+      "inputRoute": "2'",
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      },
+      "outcome": {
+        "stopped": true,
+        "errorName": "inputSourceChanged",
+        "message": "Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.",
+        "answer": "none",
+        "sentenceAgrees": true,
+        "entered": null,
+        "enteredRange": {
+          "high": 1079,
+          "low": 0
+        },
+        "beforeInput": null,
+        "length": 67,
+        "prefix": true,
+        "hash": "dd1fcc03cc4032ae7bda0d8dc8a173a13012f5bf468726598a1cbcac5eb4c59f",
+        "intervalSource": "engine",
+        "switchOffsetMs": 391
+      },
+      "attempts": 1
+    },
+    {
+      "section": "unicode",
+      "id": "electron/midSwitch/typeText.long",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "electron",
+      "target": "electron",
+      "regime": "frontmost",
+      "method": "typeText",
+      "case": "long",
+      "expect": "outcome",
+      "condition": "midSwitch",
+      "inCellMs": 554.6614590000245,
+      "wallMs": 3034.3524580000667,
+      "inputRoute": "2'",
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      },
+      "outcome": {
+        "stopped": true,
+        "errorName": "inputSourceChanged",
+        "message": "Computer Use server error -10005: The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.",
+        "answer": "none",
+        "sentenceAgrees": true,
+        "entered": null,
+        "enteredRange": {
+          "high": 1079,
+          "low": 0
+        },
+        "beforeInput": null,
+        "length": 39,
+        "prefix": true,
+        "hash": "e79df309e6b0e98a1b677e5d47765063170fd0fbe136d305230dca2ca1ade525",
+        "intervalSource": "engine",
+        "switchOffsetMs": 382
+      },
+      "attempts": 1
+    }
+  ],
+  "putBack": {
+    "ok": true,
+    "stopped": true,
+    "steps": {
+      "finder-teardown": {
+        "ok": true,
+        "steps": 6
+      },
+      "scenes-down": {
+        "ok": true,
+        "down": true,
+        "scenes": [
+          {
+            "scene": "electron",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0
+          },
+          {
+            "scene": "chrome",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0,
+            "page": {
+              "stopped": 1,
+              "remaining": 0
+            }
+          },
+          {
+            "scene": "finder",
+            "down": true
+          },
+          {
+            "scene": "textedit",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0
+          }
+        ]
+      },
+      "input-source": {
+        "ok": true,
+        "source": "com.apple.keylayout.US",
+        "sourceRestored": true,
+        "perContextRestored": true,
+        "perContextWritten": false,
+        "rounds": 1,
+        "read": {
+          "source": "com.apple.keylayout.US",
+          "perContext": null
+        }
+      },
+      "engine-stop": {
+        "ok": true,
+        "wasRunning": true,
+        "pid": 70933
+      },
+      "apps-check": {
+        "ok": true,
+        "running": {
+          "textedit": 0,
+          "chromeForTesting": 0,
+          "electronFixture": 0
+        }
+      },
+      "finder-check": {
+        "ok": true,
+        "runWindowGone": true,
+        "windowsAsAtBegin": true,
+        "keysAsSaved": true
+      },
+      "front-app": {
+        "ok": true,
+        "bundleId": "com.apple.UserNotificationCenter",
+        "reactivated": true,
+        "inFront": true
+      }
+    }
+  },
+  "meta": {
+    "run": 3,
+    "host": "cua",
+    "engine": "cua",
+    "samples": 10,
+    "sitting": "hosted-46290854952-1-c",
+    "planId": "filtered",
+    "plan": {
+      "frontmost": [
+        "openPanel"
+      ],
+      "background": [
+        {
+          "driven": "openPanel",
+          "user": "finder"
+        }
+      ],
+      "launch": [],
+      "speed": false,
+      "finding": false,
+      "concurrent": [],
+      "sheet": false,
+      "intervention": [],
+      "unicode": {
+        "fields": [
+          "textedit",
+          "chrome",
+          "electron"
+        ],
+        "conditions": [
+          "latin",
+          "midSwitch",
+          "korean",
+          "composing",
+          "perContext"
+        ]
+      }
+    },
+    "elicitations": [
+      {
+        "t": "2026-11-29T18:37:06.559Z",
+        "app": "com.apple.TextEdit",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-29T18:37:09.953Z",
+        "app": "com.apple.finder",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-29T18:37:13.407Z",
+        "app": "com.google.chrome.for.testing",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-29T18:37:19.681Z",
+        "app": "io.github.ssfskim.cua.fixture.electron",
+        "action": "accept"
+      }
+    ],
+    "keySkipped": [],
+    "hosted": true,
+    "desktopMode": "shared",
+    "laneOrder": {
+      "first": "vendor",
+      "position": 2
+    },
+    "filter": [
+      "method openPanel/frontmost/pressKey.escape",
+      "method openPanel/background/getAXState.panel@finder",
+      "method openPanel/background/click.cancel@finder",
+      "speed textedit/method.panel.pressKey.escape",
+      "unicode textedit/midSwitch/typeText.long",
+      "unicode chrome/midSwitch/typeText.long",
+      "unicode electron/midSwitch/typeText.long"
+    ],
+    "controller": {
+      "commit": "8fc17980ba957806fa465839d01b89341b5ed27c",
+      "dirty": false
+    },
+    "runDir": "/Users/runner/Library/Caches/cua-harness/native-matrix",
+    "load": {
+      "before": {
+        "loadavg": [
+          4.17,
+          4.28,
+          5.15
+        ],
+        "uptimeS": 3102,
+        "cpus": 3
+      },
+      "after": {
+        "loadavg": [
+          2.14,
+          2.58,
+          3.22
+        ],
+        "uptimeS": 4685,
+        "cpus": 3
+      }
+    },
+    "frontApp": {
+      "saved": "com.apple.UserNotificationCenter",
+      "now": "com.apple.UserNotificationCenter",
+      "same": true
+    },
+    "engineStopAtStart": {
+      "wasRunning": false
+    },
+    "nativeEngine": {
+      "requested": "cua",
+      "approved": {
+        "bundlePath": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+        "engineVersion": "0.3.4",
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "signature": {
+          "kind": "adhoc",
+          "identityMatches": null
+        }
+      },
+      "checkoutBuild": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+      "attested": [
+        {
+          "engine": "cua",
+          "version": "0.3.4",
+          "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+        }
+      ],
+      "unattested": 0
+    },
+    "runtime": {
+      "release": "26.928.40906-darwin-arm64"
+    },
+    "commit": "8fc17980ba957806fa465839d01b89341b5ed27c",
+    "hardware": {
+      "model": "VirtualMac2,1",
+      "chip": "Apple M1 (Virtual)",
+      "memoryBytes": 7516192768
+    },
+    "os": {
+      "name": "macOS",
+      "version": "27.0.1",
+      "build": "26A434"
+    },
+    "display": null,
+    "runner": {
+      "kind": "github-hosted",
+      "image": {
+        "name": "macos27",
+        "version": "20261123.0387.2"
+      },
+      "run": {
+        "id": "46290854952",
+        "attempt": "1"
+      },
+      "vm": {
+        "id": "8b864306-373e-4df8-9049-aa9fb77516cd",
+        "platformUuid": "C5A3496E-6140-5911-9168-E007A05F9861",
+        "bootedAt": "2026-11-29T17:44:39.000Z"
+      },
+      "install": {
+        "home": "/Users/runner/Library/Application Support/cua",
+        "release": "26.928.40906-darwin-arm64"
+      },
+      "engine": {
+        "bundle": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "engineVersion": "0.3.4"
+      },
+      "writtenAt": "2026-11-29T18:05:16.473Z"
+    },
+    "venue": {
+      "alerts": [
+        {
+          "number": 60,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 893,
+            "y": 244
+          }
+        },
+        {
+          "number": 34,
+          "bounds": {
+            "height": 348,
+            "width": 260,
+            "x": 830,
+            "y": 188
+          }
+        }
+      ],
+      "display": {
+        "height": 1080,
+        "width": 1920,
+        "x": 0,
+        "y": 0
+      },
+      "frames": {
+        "chrome": {
+          "x": 22,
+          "y": 60,
+          "width": 800,
+          "height": 760
+        },
+        "electron": {
+          "x": 102,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "finder": {
+          "x": 22,
+          "y": 80,
+          "width": 800,
+          "height": 520
+        },
+        "openPanel": {
+          "x": 80,
+          "y": 80,
+          "width": 720,
+          "height": 440
+        }
+      },
+      "textEdit": {
+        "domain": "com.apple.TextEdit",
+        "container": "/Users/runner/Library/Containers/com.apple.TextEdit/Data/Library/Preferences/com.apple.TextEdit",
+        "writes": [
+          {
+            "key": "WidthInChars",
+            "value": "60",
+            "written": true,
+            "readBack": "60",
+            "container": {
+              "readBack": "60",
+              "readBackBefore": null,
+              "written": true
+            },
+            "matched": true
+          },
+          {
+            "key": "NSRequiresOpenUntitledWindowAtLaunch",
+            "value": "NO",
+            "readsAs": "0",
+            "written": true,
+            "readBack": "0",
+            "container": {
+              "readBack": "0"
+            },
+            "matched": true
+          },
+          {
+            "key": "ApplePersistenceIgnoreState",
+            "value": "YES",
+            "readsAs": "1",
+            "written": true,
+            "readBack": "1",
+            "container": {
+              "readBack": "1"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSWindow Frame NSNavPanelAutosaveName",
+            "value": "80 560 720 440 0 0 1920 1055 ",
+            "written": true,
+            "readBack": "80 560 720 440 0 0 1920 1055",
+            "container": {
+              "readBack": "80 560 720 440 0 0 1920 1055"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSNavPanelExpandedSizeForOpenMode",
+            "value": "{720, 440}",
+            "written": true,
+            "readBack": "{720, 440}",
+            "container": {
+              "readBack": "{720, 440}"
+            },
+            "matched": true
+          }
+        ],
+        "ok": true,
+        "savedState": [
+          {
+            "path": "/Users/runner/Library/Saved Application State/com.apple.TextEdit.savedState",
+            "existed": false,
+            "removed": false
+          }
+        ]
+      },
+      "textEditDocument": {
+        "document": "cua-scene.rtf",
+        "view": {
+          "width": 480,
+          "height": 792
+        },
+        "controlWords": "\\vieww9600\\viewh15840",
+        "sha256": {
+          "default": {
+            "mini": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+            "hosted": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd"
+          },
+          "wide-page": {
+            "mini": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3",
+            "hosted": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+          }
+        }
+      },
+      "differences": [
+        {
+          "scene": "chrome",
+          "mini": {
+            "x": 80,
+            "y": 60,
+            "width": 1000,
+            "height": 760
+          },
+          "hosted": {
+            "x": 22,
+            "y": 60,
+            "width": 800,
+            "height": 760
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini's 80,60 1000x760 would overlap them; Chrome is 800x760 on a hosted runner (ruling 1169); the frame 22,60 800x760",
+          "grounding": "window points grounded on the notes field's frame as read in the run's window, toolbar and infobars whatever they are (../native-matrix/plan.mjs chromeDragFromField, ruling 1226); a frame not read leaves the drag invalid",
+          "cells": [
+            "chrome/frontmost/drag.select",
+            "chrome/background/drag.select@textedit",
+            "native-mac chrome (its tree: the page in the window, both lanes alike)"
+          ]
+        },
+        {
+          "scene": "electron",
+          "mini": {
+            "x": 140,
+            "y": 100,
+            "width": 720,
+            "height": 560
+          },
+          "hosted": {
+            "x": 102,
+            "y": 100,
+            "width": 720,
+            "height": 560
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini's 140,100 720x560 would overlap them; the frame 102,100 720x560",
+          "grounding": "window points on the fixture's size, unchanged at 720x560: its drag's layout (ELECTRON_FIELD_LAYOUT) holds as it is; #259's point is grounded on the field's frame as read (../native-matrix/plan.mjs electronPointFromField, ruling 1228); only the origin moved",
+          "cells": [
+            "electron/frontmost/drag.select",
+            "electron/frontmost/click.point",
+            "electron/background/drag.select@finder",
+            "native-mac electron (its tree)"
+          ]
+        },
+        {
+          "scene": "finder",
+          "mini": {
+            "x": 80,
+            "y": 80,
+            "width": 920,
+            "height": 520
+          },
+          "hosted": {
+            "x": 22,
+            "y": 80,
+            "width": 800,
+            "height": 520
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini's 80,80 920x520 would overlap them; the frame 22,80 800x520",
+          "grounding": "element-addressed rows; the height is the mini's, so the same rows are visible",
+          "cells": [
+            "finder/frontmost/click.row",
+            "finder/frontmost/pressKey.down",
+            "finder/frontmost/typeText.typeSelect",
+            "finder/frontmost/scroll.down",
+            "finder/frontmost/performSecondaryAction.down",
+            "finder/background/click.row@textedit",
+            "finder/background/pressKey.down@textedit",
+            "finder/background/typeText.typeSelect@textedit",
+            "finder/background/scroll.down@textedit",
+            "finder/background/performSecondaryAction.down@textedit",
+            "finder/background/click.row@electron",
+            "finder/background/pressKey.down@electron",
+            "finder/background/typeText.typeSelect@electron",
+            "finder/background/scroll.down@electron",
+            "finder/background/performSecondaryAction.down@electron",
+            "native-mac finder (its tree: the rows its height shows; the diff pairs equal frames only)"
+          ]
+        },
+        {
+          "scene": "textedit",
+          "mini": {
+            "WidthInChars": 75,
+            "NSRequiresOpenUntitledWindowAtLaunch": "YES (AppKit's default)",
+            "ApplePersistenceIgnoreState": "NO (AppKit's default: windows restored)"
+          },
+          "hosted": {
+            "WidthInChars": 60,
+            "NSRequiresOpenUntitledWindowAtLaunch": "NO",
+            "ApplePersistenceIgnoreState": "YES",
+            "saved application state": "to be removed after the warm-ups, outside the container (venue.textEdit.savedState says what was)"
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); at 1920x1080 TextEdit's default width put its new document at 242,107 603x505 (pilot A, run 45252131587), over alert 31; its origin is AppKit's cascade, read back by each run; the untitled document AppKit opens at launch stood at 241,87 586x488 on the runner's first TextEdit launch and 213,78 387x505 on the next (pilot A, run 45272465181), so none is opened (the design session); vv-1's launch window again stood at 241,87 586x488 with that key in force and its new document took 603x505, the default width, though the domain read WidthInChars 60 back (pilot A's re-run, run 45277221729): a window the warm-ups' saved state restored, and a domain write the sandboxed TextEdit does not read, so restoration is turned off, removing the saved state outside the container is attempted (venue.textEdit.savedState records the outcome) and every key is read back from TextEdit's container",
+          "grounding": "fractions of the document window (its drag) and its own rows: valid at any width the text view fills, the prepare's clicks proving each end",
+          "cells": [
+            "textedit/frontmost/drag.select",
+            "textedit/background/drag.select@finder",
+            "textedit/background/drag.select@chrome",
+            "native-mac textedit (its tree)"
+          ]
+        },
+        {
+          "scene": "textedit document",
+          "mini": {
+            "view size": "none: TextEdit takes the paper's width",
+            "sha256 default": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+            "sha256 wide-page": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3"
+          },
+          "hosted": {
+            "view size": "480x792 (\\vieww9600\\viewh15840)",
+            "sha256 default": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd",
+            "sha256 wide-page": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+          },
+          "reason": "the scene's cua-scene.rtf, opened as a file with no view size, stood at 213,78 627x877 on both sides (pilot B, run 45274556933): the paper's width, which WidthInChars does not change, its right edge 840 over alert 31; a view 480 wide ends left of the strip's 822 from the cascade origins read so far, one step more; its origin is AppKit's cascade, read back by each run",
+          "grounding": "the window's size only: the file is the mini's with the view size inserted, so its text and attribute runs are the mini's (textutil's text and HTML of both files are equal, test/repl-parity/scenes-mac.test.mjs); the cells' fractions and rows hold as for TextEdit's preferences; the wide page stays wider than the window (its 200% zoom)",
+          "cells": [
+            "textedit/frontmost/drag.select",
+            "textedit/background/drag.select@finder",
+            "textedit/background/drag.select@chrome",
+            "native-mac textedit (its tree)",
+            "hscroll/textedit-wide-page/right (the wide-page layout: its page wider than the window)"
+          ]
+        },
+        {
+          "scene": "openPanel",
+          "mini": "AppKit's: centred on the screen",
+          "hosted": {
+            "x": 80,
+            "y": 80,
+            "width": 720,
+            "height": 440
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini leaves the panel centred, where the alerts are; the frame 80,80 720x440",
+          "grounding": "element-addressed (its Cancel, its search field, the Save sheet's name field, A's New Document): the frame decides only whether the guard refuses them; on a hosted runner the matrix moves each opening into the strip by Accessibility (ruling 1195), and a read-back outside it is NO VERDICT venue",
+          "cells": [
+            "openPanel/frontmost/getAXState.panel",
+            "openPanel/frontmost/typeText.search",
+            "openPanel/frontmost/pressKey.escape",
+            "openPanel/frontmost/click.cancel",
+            "openPanel/background/getAXState.panel@finder",
+            "openPanel/background/click.cancel@finder",
+            "savePanel/frontmost/pressKey.escape",
+            "savePanel/frontmost/typeText.name",
+            "savePanel/frontmost/setValue.name",
+            "native-baseline setup.newDocument (the panel at TextEdit's launch, where one shows: the mini's)"
+          ]
+        }
+      ],
+      "inputSources": {
+        "via": "TISEnableInputSource (./input-sources.swift)",
+        "restored": "nothing: the VM is thrown away (ruling 1189)",
+        "sources": [
+          {
+            "id": "com.apple.keylayout.ABC",
+            "selects": true,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardLayout",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": true
+            },
+            "preference": true,
+            "held": true
+          },
+          {
+            "id": "com.apple.inputmethod.Korean",
+            "selects": false,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardInputMethodModeEnabled",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": false
+            },
+            "preference": true,
+            "held": true
+          },
+          {
+            "id": "com.apple.inputmethod.Korean.2SetKorean",
+            "selects": true,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardInputMode",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": true
+            },
+            "preference": true,
+            "held": true
+          }
+        ],
+        "preference": [
+          {
+            "InputSourceKind": "Keyboard Layout",
+            "KeyboardLayout ID": 0,
+            "KeyboardLayout Name": "U.S."
+          },
+          {
+            "Bundle ID": "com.apple.CharacterPaletteIM",
+            "InputSourceKind": "Non Keyboard Input Method"
+          },
+          {
+            "InputSourceKind": "Keyboard Layout",
+            "KeyboardLayout ID": 252,
+            "KeyboardLayout Name": "ABC"
+          },
+          {
+            "Bundle ID": "com.apple.inputmethod.Korean",
+            "InputSourceKind": "Keyboard Input Method"
+          },
+          {
+            "Bundle ID": "com.apple.inputmethod.Korean",
+            "Input Mode": "com.apple.inputmethod.Korean.2SetKorean",
+            "InputSourceKind": "Input Mode"
+          }
+        ],
+        "missing": [],
+        "reads": 1
+      },
+      "keyWindowTrust": {
+        "trusted": true,
+        "via": "loopback ssh"
+      }
+    },
+    "fixtures": {
+      "chrome": {
+        "appPath": "/Users/runner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+        "version": "155.0.8059.84",
+        "reused": true
+      },
+      "electron": {
+        "appPath": "/Users/runner/Library/Caches/cua-harness/electron-fixture/44.9.0-1357256d7cf8/cua Electron Fixture.app",
+        "bundleId": "io.github.ssfskim.cua.fixture.electron",
+        "electronVersion": "44.9.0",
+        "sourceHash": "1357256d7cf8",
+        "reused": true
+      }
+    },
+    "placement": {
+      "alerts": [
+        {
+          "height": 364,
+          "width": 260,
+          "x": 893,
+          "y": 244
+        },
+        {
+          "height": 348,
+          "width": 260,
+          "x": 830,
+          "y": 188
+        }
+      ],
+      "scenes": {
+        "textedit": {
+          "from": {
+            "height": 877,
+            "width": 507,
+            "x": 213,
+            "y": 78
+          },
+          "moved": false
+        },
+        "finder": {
+          "from": {
+            "height": 520,
+            "width": 800,
+            "x": 22,
+            "y": 80
+          },
+          "moved": false
+        },
+        "chrome": {
+          "from": {
+            "height": 760,
+            "width": 800,
+            "x": 22,
+            "y": 60
+          },
+          "moved": false
+        },
+        "electron": {
+          "from": {
+            "height": 560,
+            "width": 720,
+            "x": 102,
+            "y": 100
+          },
+          "moved": false
+        }
+      },
+      "panel": [
+        {
+          "beforeRow": 0,
+          "target": "openPanel",
+          "opening": "openPanel/frontmost/getAXState.panel",
+          "number": 825,
+          "from": {
+            "height": 448,
+            "width": 880,
+            "x": 520,
+            "y": 162
+          },
+          "to": {
+            "x": -58,
+            "y": 80,
+            "width": 880,
+            "height": 448
+          },
+          "readBack": {
+            "height": 448,
+            "width": 880,
+            "x": -58,
+            "y": 80
+          },
+          "matched": true,
+          "ax": {
+            "trusted": true,
+            "found": true,
+            "size": null,
+            "position": 0,
+            "readBack": {
+              "height": 448,
+              "width": 880,
+              "x": -58,
+              "y": 80
+            }
+          },
+          "pid": 69122,
+          "moved": true,
+          "inStrip": true
+        },
+        {
+          "beforeRow": 0,
+          "target": "openPanel",
+          "opening": "openPanel/frontmost/typeText.search",
+          "number": 839,
+          "from": {
+            "height": 448,
+            "width": 880,
+            "x": 520,
+            "y": 162
+          },
+          "to": {
+            "x": -58,
+            "y": 80,
+            "width": 880,
+            "height": 448
+          },
+          "readBack": {
+            "height": 448,
+            "width": 880,
+            "x": -58,
+            "y": 80
+          },
+          "matched": true,
+          "ax": {
+            "trusted": true,
+            "found": true,
+            "size": null,
+            "position": 0,
+            "readBack": {
+              "height": 448,
+              "width": 880,
+              "x": -58,
+              "y": 80
+            }
+          },
+          "pid": 69122,
+          "moved": true,
+          "inStrip": true
+        },
+        {
+          "beforeRow": 0,
+          "target": "openPanel",
+          "opening": "openPanel/frontmost/pressKey.escape",
+          "number": 853,
+          "from": {
+            "height": 448,
+            "width": 880,
+            "x": 520,
+            "y": 162
+          },
+          "to": {
+            "x": -58,
+            "y": 80,
+            "width": 880,
+            "height": 448
+          },
+          "readBack": {
+            "height": 448,
+            "width": 880,
+            "x": -58,
+            "y": 80
+          },
+          "matched": true,
+          "ax": {
+            "trusted": true,
+            "found": true,
+            "size": null,
+            "position": 0,
+            "readBack": {
+              "height": 448,
+              "width": 880,
+              "x": -58,
+              "y": 80
+            }
+          },
+          "pid": 69122,
+          "moved": true,
+          "inStrip": true
+        },
+        {
+          "beforeRow": 2,
+          "target": "openPanel",
+          "opening": "openPanel/frontmost/click.cancel",
+          "number": 865,
+          "from": {
+            "height": 448,
+            "width": 880,
+            "x": 520,
+            "y": 162
+          },
+          "to": {
+            "x": -58,
+            "y": 80,
+            "width": 880,
+            "height": 448
+          },
+          "readBack": {
+            "height": 448,
+            "width": 880,
+            "x": -58,
+            "y": 80
+          },
+          "matched": true,
+          "ax": {
+            "trusted": true,
+            "found": true,
+            "size": null,
+            "position": 0,
+            "readBack": {
+              "height": 448,
+              "width": 880,
+              "x": -58,
+              "y": 80
+            }
+          },
+          "pid": 69122,
+          "moved": true,
+          "inStrip": true
+        },
+        {
+          "beforeRow": 2,
+          "target": "openPanel",
+          "opening": "openPanel/background@finder",
+          "number": 879,
+          "from": {
+            "height": 448,
+            "width": 880,
+            "x": 520,
+            "y": 162
+          },
+          "to": {
+            "x": -58,
+            "y": 80,
+            "width": 880,
+            "height": 448
+          },
+          "readBack": {
+            "height": 448,
+            "width": 880,
+            "x": -58,
+            "y": 80
+          },
+          "matched": true,
+          "ax": {
+            "trusted": true,
+            "found": true,
+            "size": null,
+            "position": 0,
+            "readBack": {
+              "height": 448,
+              "width": 880,
+              "x": -58,
+              "y": 80
+            }
+          },
+          "pid": 69122,
+          "moved": true,
+          "inStrip": true
+        }
+      ]
+    },
+    "engineStopAfterSetup": {
+      "wasRunning": true,
+      "pid": 69657
+    },
+    "hostAttestation": {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 4.264,
+        "codex/nodeReplExecutionDurationMs": 126,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.4",
+          "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+        },
+        "cua/taskId": "13d61a01-3fe9-4e0b-8d74-fd9c3fdc58f2",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    "callTimes": {
+      "bind:textedit": [
+        846,
+        481
+      ],
+      "bind:finder": [
+        307
+      ],
+      "bind:chrome": [
+        2820
+      ],
+      "bind:electron": [
+        2859
+      ],
+      "warmup:prepare:textedit": [
+        92
+      ],
+      "warmup:textedit": [
+        91
+      ],
+      "warmup:prepare:chrome": [
+        111,
+        270
+      ],
+      "warmup:chrome": [
+        79,
+        24
+      ],
+      "warmup:prepare:electron": [
+        136,
+        172
+      ],
+      "warmup:electron": [
+        61,
+        29
+      ],
+      "keys:super+o": [
+        2974,
+        3882,
+        2607,
+        6439,
+        5237
+      ],
+      "method openPanel/frontmost/getAXState.panel prepare": [
+        2937
+      ],
+      "method openPanel/frontmost/getAXState.panel act": [
+        2522
+      ],
+      "method openPanel/frontmost/getAXState.panel check": [
+        25
+      ],
+      "close-panel:escape": [
+        3326,
+        2612,
+        102,
+        141,
+        160
+      ],
+      "method openPanel/frontmost/typeText.search prepare": [
+        7779
+      ],
+      "method openPanel/frontmost/pressKey.escape prepare": [
+        6980
+      ],
+      "method openPanel/frontmost/pressKey.escape act": [
+        26
+      ],
+      "method openPanel/frontmost/pressKey.escape check": [
+        580
+      ],
+      "method openPanel/frontmost/click.cancel prepare": [
+        10916
+      ],
+      "method openPanel/frontmost/click.cancel act": [
+        398
+      ],
+      "method openPanel/frontmost/click.cancel check": [
+        530
+      ],
+      "method openPanel/background/getAXState.panel@finder prepare": [
+        2750
+      ],
+      "method openPanel/background/getAXState.panel@finder act": [
+        3370
+      ],
+      "method openPanel/background/getAXState.panel@finder check": [
+        48
+      ],
+      "method openPanel/background/click.cancel@finder prepare": [
+        6453
+      ],
+      "method openPanel/background/click.cancel@finder act": [
+        286
+      ],
+      "method openPanel/background/click.cancel@finder check": [
+        470
+      ],
+      "unicode textedit/latin/typeText.latin prepare": [
+        809
+      ],
+      "unicode textedit/latin/typeText.latin act": [
+        248
+      ],
+      "unicode textedit/latin/typeText.latin check": [
+        439
+      ],
+      "unicode textedit/latin/paste.latin prepare": [
+        542
+      ],
+      "unicode textedit/latin/paste.latin act": [
+        56
+      ],
+      "unicode textedit/latin/paste.latin check": [
+        481
+      ],
+      "unicode textedit/latin/typeText.hangul prepare": [
+        584
+      ],
+      "unicode textedit/latin/typeText.hangul act": [
+        115
+      ],
+      "unicode textedit/latin/typeText.hangul check": [
+        427
+      ],
+      "unicode textedit/latin/paste.hangul prepare": [
+        614
+      ],
+      "unicode textedit/latin/paste.hangul act": [
+        79
+      ],
+      "unicode textedit/latin/paste.hangul check": [
+        409
+      ],
+      "unicode textedit/latin/typeText.jamo prepare": [
+        559
+      ],
+      "unicode textedit/latin/typeText.jamo act": [
+        87
+      ],
+      "unicode textedit/latin/typeText.jamo check": [
+        442
+      ],
+      "unicode textedit/latin/paste.jamo prepare": [
+        549
+      ],
+      "unicode textedit/latin/paste.jamo act": [
+        70
+      ],
+      "unicode textedit/latin/paste.jamo check": [
+        404
+      ],
+      "unicode textedit/latin/typeText.mixed prepare": [
+        545
+      ],
+      "unicode textedit/latin/typeText.mixed act": [
+        98
+      ],
+      "unicode textedit/latin/typeText.mixed check": [
+        423
+      ],
+      "unicode textedit/latin/paste.mixed prepare": [
+        559
+      ],
+      "unicode textedit/latin/paste.mixed act": [
+        62
+      ],
+      "unicode textedit/latin/paste.mixed check": [
+        454
+      ],
+      "unicode textedit/latin/typeText.emoji prepare": [
+        636
+      ],
+      "unicode textedit/latin/typeText.emoji act": [
+        221
+      ],
+      "unicode textedit/latin/typeText.emoji check": [
+        541
+      ],
+      "unicode textedit/latin/paste.emoji prepare": [
+        728
+      ],
+      "unicode textedit/latin/paste.emoji act": [
+        139
+      ],
+      "unicode textedit/latin/paste.emoji check": [
+        465
+      ],
+      "unicode textedit/latin/typeText.combining prepare": [
+        631
+      ],
+      "unicode textedit/latin/typeText.combining act": [
+        83
+      ],
+      "unicode textedit/latin/typeText.combining check": [
+        541
+      ],
+      "unicode textedit/latin/paste.combining prepare": [
+        676
+      ],
+      "unicode textedit/latin/paste.combining act": [
+        132
+      ],
+      "unicode textedit/latin/paste.combining check": [
+        453
+      ],
+      "unicode textedit/latin/typeText.kanji prepare": [
+        743
+      ],
+      "unicode textedit/latin/typeText.kanji act": [
+        173
+      ],
+      "unicode textedit/latin/typeText.kanji check": [
+        481
+      ],
+      "unicode textedit/latin/paste.kanji prepare": [
+        628
+      ],
+      "unicode textedit/latin/paste.kanji act": [
+        73
+      ],
+      "unicode textedit/latin/paste.kanji check": [
+        415
+      ],
+      "unicode textedit/latin/typeText.lines prepare": [
+        638
+      ],
+      "unicode textedit/latin/typeText.lines act": [
+        128
+      ],
+      "unicode textedit/latin/typeText.lines check": [
+        415
+      ],
+      "unicode textedit/latin/paste.lines prepare": [
+        567
+      ],
+      "unicode textedit/latin/paste.lines act": [
+        63
+      ],
+      "unicode textedit/latin/paste.lines check": [
+        385
+      ],
+      "unicode textedit/latin/typeText.acceptance4 prepare": [
+        571
+      ],
+      "unicode textedit/latin/typeText.acceptance4 act": [
+        76
+      ],
+      "unicode textedit/latin/typeText.acceptance4 check": [
+        402
+      ],
+      "unicode textedit/latin/paste.acceptance4 prepare": [
+        582
+      ],
+      "unicode textedit/latin/paste.acceptance4 act": [
+        61
+      ],
+      "unicode textedit/latin/paste.acceptance4 check": [
+        420
+      ],
+      "unicode textedit/latin/pressKey.rk prepare": [
+        569
+      ],
+      "unicode textedit/latin/pressKey.rk act": [
+        21
+      ],
+      "unicode textedit/latin/pressKey.rk check": [
+        425
+      ],
+      "unicode chrome/latin/typeText.latin prepare": [
+        502
+      ],
+      "unicode chrome/latin/typeText.latin act": [
+        352
+      ],
+      "unicode chrome/latin/typeText.latin check": [
+        382
+      ],
+      "unicode chrome/latin/paste.latin prepare": [
+        546
+      ],
+      "unicode chrome/latin/paste.latin act": [
+        157
+      ],
+      "unicode chrome/latin/paste.latin check": [
+        377
+      ],
+      "unicode chrome/latin/typeText.hangul prepare": [
+        485
+      ],
+      "unicode chrome/latin/typeText.hangul act": [
+        72
+      ],
+      "unicode chrome/latin/typeText.hangul check": [
+        345
+      ],
+      "unicode chrome/latin/paste.hangul prepare": [
+        497
+      ],
+      "unicode chrome/latin/paste.hangul act": [
+        61
+      ],
+      "unicode chrome/latin/paste.hangul check": [
+        341
+      ],
+      "unicode chrome/latin/typeText.jamo prepare": [
+        503
+      ],
+      "unicode chrome/latin/typeText.jamo act": [
+        37
+      ],
+      "unicode chrome/latin/typeText.jamo check": [
+        379
+      ],
+      "unicode chrome/latin/paste.jamo prepare": [
+        545
+      ],
+      "unicode chrome/latin/paste.jamo act": [
+        66
+      ],
+      "unicode chrome/latin/paste.jamo check": [
+        357
+      ],
+      "unicode chrome/latin/typeText.mixed prepare": [
+        569
+      ],
+      "unicode chrome/latin/typeText.mixed act": [
+        68
+      ],
+      "unicode chrome/latin/typeText.mixed check": [
+        323
+      ],
+      "unicode chrome/latin/paste.mixed prepare": [
+        617
+      ],
+      "unicode chrome/latin/paste.mixed act": [
+        70
+      ],
+      "unicode chrome/latin/paste.mixed check": [
+        347
+      ],
+      "unicode chrome/latin/typeText.emoji prepare": [
+        622
+      ],
+      "unicode chrome/latin/typeText.emoji act": [
+        90
+      ],
+      "unicode chrome/latin/typeText.emoji check": [
+        378
+      ],
+      "unicode chrome/latin/paste.emoji prepare": [
+        553
+      ],
+      "unicode chrome/latin/paste.emoji act": [
+        79
+      ],
+      "unicode chrome/latin/paste.emoji check": [
+        355
+      ],
+      "unicode chrome/latin/typeText.combining prepare": [
+        548
+      ],
+      "unicode chrome/latin/typeText.combining act": [
+        30
+      ],
+      "unicode chrome/latin/typeText.combining check": [
+        337
+      ],
+      "unicode chrome/latin/paste.combining prepare": [
+        518
+      ],
+      "unicode chrome/latin/paste.combining act": [
+        69
+      ],
+      "unicode chrome/latin/paste.combining check": [
+        357
+      ],
+      "unicode chrome/latin/typeText.kanji prepare": [
+        508
+      ],
+      "unicode chrome/latin/typeText.kanji act": [
+        44
+      ],
+      "unicode chrome/latin/typeText.kanji check": [
+        348
+      ],
+      "unicode chrome/latin/paste.kanji prepare": [
+        488
+      ],
+      "unicode chrome/latin/paste.kanji act": [
+        63
+      ],
+      "unicode chrome/latin/paste.kanji check": [
+        340
+      ],
+      "unicode chrome/latin/typeText.lines prepare": [
+        534
+      ],
+      "unicode chrome/latin/typeText.lines act": [
+        59
+      ],
+      "unicode chrome/latin/typeText.lines check": [
+        362
+      ],
+      "unicode chrome/latin/paste.lines prepare": [
+        522
+      ],
+      "unicode chrome/latin/paste.lines act": [
+        63
+      ],
+      "unicode chrome/latin/paste.lines check": [
+        348
+      ],
+      "unicode chrome/latin/typeText.acceptance4 prepare": [
+        625
+      ],
+      "unicode chrome/latin/typeText.acceptance4 act": [
+        86
+      ],
+      "unicode chrome/latin/typeText.acceptance4 check": [
+        399
+      ],
+      "unicode chrome/latin/paste.acceptance4 prepare": [
+        626
+      ],
+      "unicode chrome/latin/paste.acceptance4 act": [
+        70
+      ],
+      "unicode chrome/latin/paste.acceptance4 check": [
+        359
+      ],
+      "unicode chrome/latin/pressKey.rk prepare": [
+        624
+      ],
+      "unicode chrome/latin/pressKey.rk act": [
+        19
+      ],
+      "unicode chrome/latin/pressKey.rk check": [
+        365
+      ],
+      "unicode electron/latin/typeText.latin prepare": [
+        3156
+      ],
+      "unicode electron/latin/typeText.latin act": [
+        300
+      ],
+      "unicode electron/latin/typeText.latin check": [
+        344
+      ],
+      "unicode electron/latin/paste.latin prepare": [
+        555
+      ],
+      "unicode electron/latin/paste.latin act": [
+        119
+      ],
+      "unicode electron/latin/paste.latin check": [
+        325
+      ],
+      "unicode electron/latin/typeText.hangul prepare": [
+        474
+      ],
+      "unicode electron/latin/typeText.hangul act": [
+        55
+      ],
+      "unicode electron/latin/typeText.hangul check": [
+        344
+      ],
+      "unicode electron/latin/paste.hangul prepare": [
+        500
+      ],
+      "unicode electron/latin/paste.hangul act": [
+        72
+      ],
+      "unicode electron/latin/paste.hangul check": [
+        351
+      ],
+      "unicode electron/latin/typeText.jamo prepare": [
+        443
+      ],
+      "unicode electron/latin/typeText.jamo act": [
+        66
+      ],
+      "unicode electron/latin/typeText.jamo check": [
+        345
+      ],
+      "unicode electron/latin/paste.jamo prepare": [
+        492
+      ],
+      "unicode electron/latin/paste.jamo act": [
+        89
+      ],
+      "unicode electron/latin/paste.jamo check": [
+        312
+      ],
+      "unicode electron/latin/typeText.mixed prepare": [
+        462
+      ],
+      "unicode electron/latin/typeText.mixed act": [
+        74
+      ],
+      "unicode electron/latin/typeText.mixed check": [
+        308
+      ],
+      "unicode electron/latin/paste.mixed prepare": [
+        560
+      ],
+      "unicode electron/latin/paste.mixed act": [
+        79
+      ],
+      "unicode electron/latin/paste.mixed check": [
+        339
+      ],
+      "unicode electron/latin/typeText.emoji prepare": [
+        452
+      ],
+      "unicode electron/latin/typeText.emoji act": [
+        80
+      ],
+      "unicode electron/latin/typeText.emoji check": [
+        346
+      ],
+      "unicode electron/latin/paste.emoji prepare": [
+        509
+      ],
+      "unicode electron/latin/paste.emoji act": [
+        66
+      ],
+      "unicode electron/latin/paste.emoji check": [
+        331
+      ],
+      "unicode electron/latin/typeText.combining prepare": [
+        506
+      ],
+      "unicode electron/latin/typeText.combining act": [
+        43
+      ],
+      "unicode electron/latin/typeText.combining check": [
+        358
+      ],
+      "unicode electron/latin/paste.combining prepare": [
+        477
+      ],
+      "unicode electron/latin/paste.combining act": [
+        86
+      ],
+      "unicode electron/latin/paste.combining check": [
+        314
+      ],
+      "unicode electron/latin/typeText.kanji prepare": [
+        469
+      ],
+      "unicode electron/latin/typeText.kanji act": [
+        45
+      ],
+      "unicode electron/latin/typeText.kanji check": [
+        333
+      ],
+      "unicode electron/latin/paste.kanji prepare": [
+        473
+      ],
+      "unicode electron/latin/paste.kanji act": [
+        62
+      ],
+      "unicode electron/latin/paste.kanji check": [
+        317
+      ],
+      "unicode electron/latin/typeText.lines prepare": [
+        476
+      ],
+      "unicode electron/latin/typeText.lines act": [
+        95
+      ],
+      "unicode electron/latin/typeText.lines check": [
+        340
+      ],
+      "unicode electron/latin/paste.lines prepare": [
+        474
+      ],
+      "unicode electron/latin/paste.lines act": [
+        67
+      ],
+      "unicode electron/latin/paste.lines check": [
+        341
+      ],
+      "unicode electron/latin/typeText.acceptance4 prepare": [
+        539
+      ],
+      "unicode electron/latin/typeText.acceptance4 act": [
+        93
+      ],
+      "unicode electron/latin/typeText.acceptance4 check": [
+        353
+      ],
+      "unicode electron/latin/paste.acceptance4 prepare": [
+        517
+      ],
+      "unicode electron/latin/paste.acceptance4 act": [
+        90
+      ],
+      "unicode electron/latin/paste.acceptance4 check": [
+        350
+      ],
+      "unicode electron/latin/pressKey.rk prepare": [
+        506
+      ],
+      "unicode electron/latin/pressKey.rk act": [
+        41
+      ],
+      "unicode electron/latin/pressKey.rk check": [
+        373
+      ],
+      "field.empty": [
+        548,
+        745,
+        567,
+        527
+      ],
+      "row:4:1": [
+        2951
+      ],
+      "unicode.midSwitch.check": [
+        480,
+        512,
+        410,
+        426
+      ],
+      "row:4:2": [
+        2784
+      ],
+      "row:5:1": [
+        2882
+      ],
+      "row:6:1": [
+        3034
+      ],
+      "unicode textedit/korean/typeText.latin prepare": [
+        852
+      ],
+      "unicode textedit/korean/typeText.latin act": [
+        81
+      ],
+      "unicode textedit/korean/typeText.latin check": [
+        430
+      ],
+      "unicode textedit/korean/paste.latin prepare": [
+        650
+      ],
+      "unicode textedit/korean/paste.latin act": [
+        116
+      ],
+      "unicode textedit/korean/paste.latin check": [
+        581
+      ],
+      "unicode textedit/korean/typeText.hangul prepare": [
+        807
+      ],
+      "unicode textedit/korean/typeText.hangul act": [
+        206
+      ],
+      "unicode textedit/korean/typeText.hangul check": [
+        462
+      ],
+      "unicode textedit/korean/paste.hangul prepare": [
+        628
+      ],
+      "unicode textedit/korean/paste.hangul act": [
+        77
+      ],
+      "unicode textedit/korean/paste.hangul check": [
+        443
+      ],
+      "unicode textedit/korean/typeText.jamo prepare": [
+        590
+      ],
+      "unicode textedit/korean/typeText.jamo act": [
+        96
+      ],
+      "unicode textedit/korean/typeText.jamo check": [
+        424
+      ],
+      "unicode textedit/korean/paste.jamo prepare": [
+        582
+      ],
+      "unicode textedit/korean/paste.jamo act": [
+        89
+      ],
+      "unicode textedit/korean/paste.jamo check": [
+        410
+      ],
+      "unicode textedit/korean/typeText.mixed prepare": [
+        658
+      ],
+      "unicode textedit/korean/typeText.mixed act": [
+        173
+      ],
+      "unicode textedit/korean/typeText.mixed check": [
+        414
+      ],
+      "unicode textedit/korean/paste.mixed prepare": [
+        588
+      ],
+      "unicode textedit/korean/paste.mixed act": [
+        72
+      ],
+      "unicode textedit/korean/paste.mixed check": [
+        480
+      ],
+      "unicode textedit/korean/typeText.emoji prepare": [
+        639
+      ],
+      "unicode textedit/korean/typeText.emoji act": [
+        93
+      ],
+      "unicode textedit/korean/typeText.emoji check": [
+        444
+      ],
+      "unicode textedit/korean/paste.emoji prepare": [
+        635
+      ],
+      "unicode textedit/korean/paste.emoji act": [
+        77
+      ],
+      "unicode textedit/korean/paste.emoji check": [
+        429
+      ],
+      "unicode textedit/korean/typeText.combining prepare": [
+        610
+      ],
+      "unicode textedit/korean/typeText.combining act": [
+        94
+      ],
+      "unicode textedit/korean/typeText.combining check": [
+        447
+      ],
+      "unicode textedit/korean/paste.combining prepare": [
+        598
+      ],
+      "unicode textedit/korean/paste.combining act": [
+        73
+      ],
+      "unicode textedit/korean/paste.combining check": [
+        430
+      ],
+      "unicode textedit/korean/typeText.kanji prepare": [
+        568
+      ],
+      "unicode textedit/korean/typeText.kanji act": [
+        71
+      ],
+      "unicode textedit/korean/typeText.kanji check": [
+        424
+      ],
+      "unicode textedit/korean/paste.kanji prepare": [
+        558
+      ],
+      "unicode textedit/korean/paste.kanji act": [
+        58
+      ],
+      "unicode textedit/korean/paste.kanji check": [
+        432
+      ],
+      "unicode textedit/korean/typeText.lines prepare": [
+        675
+      ],
+      "unicode textedit/korean/typeText.lines act": [
+        196
+      ],
+      "unicode textedit/korean/typeText.lines check": [
+        421
+      ],
+      "unicode textedit/korean/paste.lines prepare": [
+        563
+      ],
+      "unicode textedit/korean/paste.lines act": [
+        40
+      ],
+      "unicode textedit/korean/paste.lines check": [
+        438
+      ],
+      "unicode textedit/korean/typeText.acceptance4 prepare": [
+        667
+      ],
+      "unicode textedit/korean/typeText.acceptance4 act": [
+        60
+      ],
+      "unicode textedit/korean/typeText.acceptance4 check": [
+        428
+      ],
+      "unicode textedit/korean/paste.acceptance4 prepare": [
+        603
+      ],
+      "unicode textedit/korean/paste.acceptance4 act": [
+        61
+      ],
+      "unicode textedit/korean/paste.acceptance4 check": [
+        439
+      ],
+      "unicode textedit/korean/pressKey.rk prepare": [
+        589
+      ],
+      "unicode textedit/korean/pressKey.rk act": [
+        24
+      ],
+      "unicode textedit/korean/pressKey.rk check": [
+        496
+      ],
+      "unicode chrome/korean/typeText.latin prepare": [
+        561
+      ],
+      "unicode chrome/korean/typeText.latin act": [
+        108
+      ],
+      "unicode chrome/korean/typeText.latin check": [
+        369
+      ],
+      "unicode chrome/korean/paste.latin prepare": [
+        598
+      ],
+      "unicode chrome/korean/paste.latin act": [
+        149
+      ],
+      "unicode chrome/korean/paste.latin check": [
+        405
+      ],
+      "unicode chrome/korean/typeText.hangul prepare": [
+        711
+      ],
+      "unicode chrome/korean/typeText.hangul act": [
+        92
+      ],
+      "unicode chrome/korean/typeText.hangul check": [
+        456
+      ],
+      "unicode chrome/korean/paste.hangul prepare": [
+        564
+      ],
+      "unicode chrome/korean/paste.hangul act": [
+        69
+      ],
+      "unicode chrome/korean/paste.hangul check": [
+        417
+      ],
+      "unicode chrome/korean/typeText.jamo prepare": [
+        525
+      ],
+      "unicode chrome/korean/typeText.jamo act": [
+        82
+      ],
+      "unicode chrome/korean/typeText.jamo check": [
+        402
+      ],
+      "unicode chrome/korean/paste.jamo prepare": [
+        556
+      ],
+      "unicode chrome/korean/paste.jamo act": [
+        68
+      ],
+      "unicode chrome/korean/paste.jamo check": [
+        402
+      ],
+      "unicode chrome/korean/typeText.mixed prepare": [
+        797
+      ],
+      "unicode chrome/korean/typeText.mixed act": [
+        158
+      ],
+      "unicode chrome/korean/typeText.mixed check": [
+        428
+      ],
+      "unicode chrome/korean/paste.mixed prepare": [
+        693
+      ],
+      "unicode chrome/korean/paste.mixed act": [
+        111
+      ],
+      "unicode chrome/korean/paste.mixed check": [
+        486
+      ],
+      "unicode chrome/korean/typeText.emoji prepare": [
+        663
+      ],
+      "unicode chrome/korean/typeText.emoji act": [
+        91
+      ],
+      "unicode chrome/korean/typeText.emoji check": [
+        435
+      ],
+      "unicode chrome/korean/paste.emoji prepare": [
+        557
+      ],
+      "unicode chrome/korean/paste.emoji act": [
+        156
+      ],
+      "unicode chrome/korean/paste.emoji check": [
+        466
+      ],
+      "unicode chrome/korean/typeText.combining prepare": [
+        710
+      ],
+      "unicode chrome/korean/typeText.combining act": [
+        99
+      ],
+      "unicode chrome/korean/typeText.combining check": [
+        434
+      ],
+      "unicode chrome/korean/paste.combining prepare": [
+        643
+      ],
+      "unicode chrome/korean/paste.combining act": [
+        104
+      ],
+      "unicode chrome/korean/paste.combining check": [
+        405
+      ],
+      "unicode chrome/korean/typeText.kanji prepare": [
+        575
+      ],
+      "unicode chrome/korean/typeText.kanji act": [
+        108
+      ],
+      "unicode chrome/korean/typeText.kanji check": [
+        435
+      ],
+      "unicode chrome/korean/paste.kanji prepare": [
+        631
+      ],
+      "unicode chrome/korean/paste.kanji act": [
+        150
+      ],
+      "unicode chrome/korean/paste.kanji check": [
+        452
+      ],
+      "unicode chrome/korean/typeText.lines prepare": [
+        760
+      ],
+      "unicode chrome/korean/typeText.lines act": [
+        228
+      ],
+      "unicode chrome/korean/typeText.lines check": [
+        390
+      ],
+      "unicode chrome/korean/paste.lines prepare": [
+        569
+      ],
+      "unicode chrome/korean/paste.lines act": [
+        112
+      ],
+      "unicode chrome/korean/paste.lines check": [
+        455
+      ],
+      "unicode chrome/korean/typeText.acceptance4 prepare": [
+        628
+      ],
+      "unicode chrome/korean/typeText.acceptance4 act": [
+        91
+      ],
+      "unicode chrome/korean/typeText.acceptance4 check": [
+        390
+      ],
+      "unicode chrome/korean/paste.acceptance4 prepare": [
+        760
+      ],
+      "unicode chrome/korean/paste.acceptance4 act": [
+        101
+      ],
+      "unicode chrome/korean/paste.acceptance4 check": [
+        383
+      ],
+      "unicode chrome/korean/pressKey.rk prepare": [
+        661
+      ],
+      "unicode chrome/korean/pressKey.rk act": [
+        20
+      ],
+      "unicode chrome/korean/pressKey.rk check": [
+        368
+      ],
+      "unicode electron/korean/typeText.latin prepare": [
+        483
+      ],
+      "unicode electron/korean/typeText.latin act": [
+        166
+      ],
+      "unicode electron/korean/typeText.latin check": [
+        360
+      ],
+      "unicode electron/korean/paste.latin prepare": [
+        581
+      ],
+      "unicode electron/korean/paste.latin act": [
+        79
+      ],
+      "unicode electron/korean/paste.latin check": [
+        336
+      ],
+      "unicode electron/korean/typeText.hangul prepare": [
+        552
+      ],
+      "unicode electron/korean/typeText.hangul act": [
+        109
+      ],
+      "unicode electron/korean/typeText.hangul check": [
+        353
+      ],
+      "unicode electron/korean/paste.hangul prepare": [
+        502
+      ],
+      "unicode electron/korean/paste.hangul act": [
+        154
+      ],
+      "unicode electron/korean/paste.hangul check": [
+        370
+      ],
+      "unicode electron/korean/typeText.jamo prepare": [
+        626
+      ],
+      "unicode electron/korean/typeText.jamo act": [
+        106
+      ],
+      "unicode electron/korean/typeText.jamo check": [
+        344
+      ],
+      "unicode electron/korean/paste.jamo prepare": [
+        478
+      ],
+      "unicode electron/korean/paste.jamo act": [
+        66
+      ],
+      "unicode electron/korean/paste.jamo check": [
+        331
+      ],
+      "unicode electron/korean/typeText.mixed prepare": [
+        631
+      ],
+      "unicode electron/korean/typeText.mixed act": [
+        115
+      ],
+      "unicode electron/korean/typeText.mixed check": [
+        339
+      ],
+      "unicode electron/korean/paste.mixed prepare": [
+        526
+      ],
+      "unicode electron/korean/paste.mixed act": [
+        76
+      ],
+      "unicode electron/korean/paste.mixed check": [
+        337
+      ],
+      "unicode electron/korean/typeText.emoji prepare": [
+        472
+      ],
+      "unicode electron/korean/typeText.emoji act": [
+        85
+      ],
+      "unicode electron/korean/typeText.emoji check": [
+        382
+      ],
+      "unicode electron/korean/paste.emoji prepare": [
+        599
+      ],
+      "unicode electron/korean/paste.emoji act": [
+        97
+      ],
+      "unicode electron/korean/paste.emoji check": [
+        355
+      ],
+      "unicode electron/korean/typeText.combining prepare": [
+        613
+      ],
+      "unicode electron/korean/typeText.combining act": [
+        142
+      ],
+      "unicode electron/korean/typeText.combining check": [
+        366
+      ],
+      "unicode electron/korean/paste.combining prepare": [
+        645
+      ],
+      "unicode electron/korean/paste.combining act": [
+        92
+      ],
+      "unicode electron/korean/paste.combining check": [
+        360
+      ],
+      "unicode electron/korean/typeText.kanji prepare": [
+        612
+      ],
+      "unicode electron/korean/typeText.kanji act": [
+        120
+      ],
+      "unicode electron/korean/typeText.kanji check": [
+        350
+      ],
+      "unicode electron/korean/paste.kanji prepare": [
+        563
+      ],
+      "unicode electron/korean/paste.kanji act": [
+        123
+      ],
+      "unicode electron/korean/paste.kanji check": [
+        348
+      ],
+      "unicode electron/korean/typeText.lines prepare": [
+        597
+      ],
+      "unicode electron/korean/typeText.lines act": [
+        223
+      ],
+      "unicode electron/korean/typeText.lines check": [
+        366
+      ],
+      "unicode electron/korean/paste.lines prepare": [
+        503
+      ],
+      "unicode electron/korean/paste.lines act": [
+        85
+      ],
+      "unicode electron/korean/paste.lines check": [
+        380
+      ],
+      "unicode electron/korean/typeText.acceptance4 prepare": [
+        508
+      ],
+      "unicode electron/korean/typeText.acceptance4 act": [
+        119
+      ],
+      "unicode electron/korean/typeText.acceptance4 check": [
+        402
+      ],
+      "unicode electron/korean/paste.acceptance4 prepare": [
+        523
+      ],
+      "unicode electron/korean/paste.acceptance4 act": [
+        92
+      ],
+      "unicode electron/korean/paste.acceptance4 check": [
+        353
+      ],
+      "unicode electron/korean/pressKey.rk prepare": [
+        575
+      ],
+      "unicode electron/korean/pressKey.rk act": [
+        24
+      ],
+      "unicode electron/korean/pressKey.rk check": [
+        386
+      ],
+      "unicode:prepare:textedit": [
+        717,
+        230,
+        120,
+        536
+      ],
+      "unicode:prepare:electron": [
+        173,
+        728,
+        377
+      ],
+      "unicode textedit/composing@electron/typeText.latin prepare": [
+        280
+      ],
+      "unicode textedit/composing@electron/typeText.latin act": [
+        220
+      ],
+      "unicode textedit/composing@electron/typeText.latin check": [
+        431
+      ],
+      "unicode textedit/composing@electron/paste.latin prepare": [
+        624
+      ],
+      "unicode textedit/composing@electron/paste.latin act": [
+        115
+      ],
+      "unicode textedit/composing@electron/paste.latin check": [
+        489
+      ],
+      "unicode textedit/composing@electron/typeText.hangul prepare": [
+        588
+      ],
+      "unicode textedit/composing@electron/typeText.hangul act": [
+        115
+      ],
+      "unicode textedit/composing@electron/typeText.hangul check": [
+        570
+      ],
+      "unicode textedit/composing@electron/paste.hangul prepare": [
+        596
+      ],
+      "unicode textedit/composing@electron/paste.hangul act": [
+        96
+      ],
+      "unicode textedit/composing@electron/paste.hangul check": [
+        462
+      ],
+      "unicode textedit/composing@electron/typeText.jamo prepare": [
+        662
+      ],
+      "unicode textedit/composing@electron/typeText.jamo act": [
+        107
+      ],
+      "unicode textedit/composing@electron/typeText.jamo check": [
+        433
+      ],
+      "unicode textedit/composing@electron/paste.jamo prepare": [
+        740
+      ],
+      "unicode textedit/composing@electron/paste.jamo act": [
+        101
+      ],
+      "unicode textedit/composing@electron/paste.jamo check": [
+        483
+      ],
+      "unicode textedit/composing@electron/typeText.mixed prepare": [
+        612
+      ],
+      "unicode textedit/composing@electron/typeText.mixed act": [
+        102
+      ],
+      "unicode textedit/composing@electron/typeText.mixed check": [
+        460
+      ],
+      "unicode textedit/composing@electron/paste.mixed prepare": [
+        603
+      ],
+      "unicode textedit/composing@electron/paste.mixed act": [
+        102
+      ],
+      "unicode textedit/composing@electron/paste.mixed check": [
+        453
+      ],
+      "unicode textedit/composing@electron/typeText.emoji prepare": [
+        579
+      ],
+      "unicode textedit/composing@electron/typeText.emoji act": [
+        87
+      ],
+      "unicode textedit/composing@electron/typeText.emoji check": [
+        498
+      ],
+      "unicode textedit/composing@electron/paste.emoji prepare": [
+        670
+      ],
+      "unicode textedit/composing@electron/paste.emoji act": [
+        117
+      ],
+      "unicode textedit/composing@electron/paste.emoji check": [
+        448
+      ],
+      "unicode textedit/composing@electron/typeText.combining prepare": [
+        618
+      ],
+      "unicode textedit/composing@electron/typeText.combining act": [
+        90
+      ],
+      "unicode textedit/composing@electron/typeText.combining check": [
+        449
+      ],
+      "unicode textedit/composing@electron/paste.combining prepare": [
+        601
+      ],
+      "unicode textedit/composing@electron/paste.combining act": [
+        108
+      ],
+      "unicode textedit/composing@electron/paste.combining check": [
+        469
+      ],
+      "unicode textedit/composing@electron/typeText.kanji prepare": [
+        601
+      ],
+      "unicode textedit/composing@electron/typeText.kanji act": [
+        104
+      ],
+      "unicode textedit/composing@electron/typeText.kanji check": [
+        490
+      ],
+      "unicode textedit/composing@electron/paste.kanji prepare": [
+        661
+      ],
+      "unicode textedit/composing@electron/paste.kanji act": [
+        99
+      ],
+      "unicode textedit/composing@electron/paste.kanji check": [
+        447
+      ],
+      "unicode textedit/composing@electron/typeText.lines prepare": [
+        547
+      ],
+      "unicode textedit/composing@electron/typeText.lines act": [
+        196
+      ],
+      "unicode textedit/composing@electron/typeText.lines check": [
+        476
+      ],
+      "unicode textedit/composing@electron/paste.lines prepare": [
+        549
+      ],
+      "unicode textedit/composing@electron/paste.lines act": [
+        102
+      ],
+      "unicode textedit/composing@electron/paste.lines check": [
+        428
+      ],
+      "unicode textedit/composing@electron/typeText.acceptance4 prepare": [
+        555
+      ],
+      "unicode textedit/composing@electron/typeText.acceptance4 act": [
+        113
+      ],
+      "unicode textedit/composing@electron/typeText.acceptance4 check": [
+        455
+      ],
+      "unicode textedit/composing@electron/paste.acceptance4 prepare": [
+        561
+      ],
+      "unicode textedit/composing@electron/paste.acceptance4 act": [
+        93
+      ],
+      "unicode textedit/composing@electron/paste.acceptance4 check": [
+        467
+      ],
+      "unicode:prepare:chrome": [
+        633,
+        478
+      ],
+      "unicode chrome/composing@textedit/typeText.latin prepare": [
+        425
+      ],
+      "unicode chrome/composing@textedit/typeText.latin act": [
+        195
+      ],
+      "unicode chrome/composing@textedit/typeText.latin check": [
+        352
+      ],
+      "unicode chrome/composing@textedit/paste.latin prepare": [
+        684
+      ],
+      "unicode chrome/composing@textedit/paste.latin act": [
+        97
+      ],
+      "unicode chrome/composing@textedit/paste.latin check": [
+        411
+      ],
+      "unicode chrome/composing@textedit/typeText.hangul prepare": [
+        723
+      ],
+      "unicode chrome/composing@textedit/typeText.hangul act": [
+        189
+      ],
+      "unicode chrome/composing@textedit/typeText.hangul check": [
+        500
+      ],
+      "unicode chrome/composing@textedit/paste.hangul prepare": [
+        647
+      ],
+      "unicode chrome/composing@textedit/paste.hangul act": [
+        120
+      ],
+      "unicode chrome/composing@textedit/paste.hangul check": [
+        505
+      ],
+      "unicode chrome/composing@textedit/typeText.jamo prepare": [
+        504
+      ],
+      "unicode chrome/composing@textedit/typeText.jamo act": [
+        108
+      ],
+      "unicode chrome/composing@textedit/typeText.jamo check": [
+        412
+      ],
+      "unicode chrome/composing@textedit/paste.jamo prepare": [
+        680
+      ],
+      "unicode chrome/composing@textedit/paste.jamo act": [
+        112
+      ],
+      "unicode chrome/composing@textedit/paste.jamo check": [
+        388
+      ],
+      "unicode chrome/composing@textedit/typeText.mixed prepare": [
+        671
+      ],
+      "unicode chrome/composing@textedit/typeText.mixed act": [
+        98
+      ],
+      "unicode chrome/composing@textedit/typeText.mixed check": [
+        369
+      ],
+      "unicode chrome/composing@textedit/paste.mixed prepare": [
+        659
+      ],
+      "unicode chrome/composing@textedit/paste.mixed act": [
+        90
+      ],
+      "unicode chrome/composing@textedit/paste.mixed check": [
+        390
+      ],
+      "unicode chrome/composing@textedit/typeText.emoji prepare": [
+        708
+      ],
+      "unicode chrome/composing@textedit/typeText.emoji act": [
+        128
+      ],
+      "unicode chrome/composing@textedit/typeText.emoji check": [
+        505
+      ],
+      "unicode chrome/composing@textedit/paste.emoji prepare": [
+        645
+      ],
+      "unicode chrome/composing@textedit/paste.emoji act": [
+        90
+      ],
+      "unicode chrome/composing@textedit/paste.emoji check": [
+        431
+      ],
+      "unicode chrome/composing@textedit/typeText.combining prepare": [
+        627
+      ],
+      "unicode chrome/composing@textedit/typeText.combining act": [
+        93
+      ],
+      "unicode chrome/composing@textedit/typeText.combining check": [
+        459
+      ],
+      "unicode chrome/composing@textedit/paste.combining prepare": [
+        551
+      ],
+      "unicode chrome/composing@textedit/paste.combining act": [
+        96
+      ],
+      "unicode chrome/composing@textedit/paste.combining check": [
+        391
+      ],
+      "unicode chrome/composing@textedit/typeText.kanji prepare": [
+        729
+      ],
+      "unicode chrome/composing@textedit/typeText.kanji act": [
+        107
+      ],
+      "unicode chrome/composing@textedit/typeText.kanji check": [
+        392
+      ],
+      "unicode chrome/composing@textedit/paste.kanji prepare": [
+        593
+      ],
+      "unicode chrome/composing@textedit/paste.kanji act": [
+        92
+      ],
+      "unicode chrome/composing@textedit/paste.kanji check": [
+        486
+      ],
+      "unicode chrome/composing@textedit/typeText.lines prepare": [
+        511
+      ],
+      "unicode chrome/composing@textedit/typeText.lines act": [
+        207
+      ],
+      "unicode chrome/composing@textedit/typeText.lines check": [
+        488
+      ],
+      "unicode chrome/composing@textedit/paste.lines prepare": [
+        667
+      ],
+      "unicode chrome/composing@textedit/paste.lines act": [
+        93
+      ],
+      "unicode chrome/composing@textedit/paste.lines check": [
+        389
+      ],
+      "unicode chrome/composing@textedit/typeText.acceptance4 prepare": [
+        594
+      ],
+      "unicode chrome/composing@textedit/typeText.acceptance4 act": [
+        89
+      ],
+      "unicode chrome/composing@textedit/typeText.acceptance4 check": [
+        369
+      ],
+      "unicode chrome/composing@textedit/paste.acceptance4 prepare": [
+        592
+      ],
+      "unicode chrome/composing@textedit/paste.acceptance4 act": [
+        89
+      ],
+      "unicode chrome/composing@textedit/paste.acceptance4 check": [
+        458
+      ],
+      "requery:electron": [
+        170
+      ],
+      "requery:textedit": [
+        99,
+        167
+      ],
+      "unicode electron/composing@textedit/typeText.latin prepare": [
+        479
+      ],
+      "unicode electron/composing@textedit/typeText.latin act": [
+        90
+      ],
+      "unicode electron/composing@textedit/typeText.latin check": [
+        327
+      ],
+      "unicode electron/composing@textedit/paste.latin prepare": [
+        442
+      ],
+      "unicode electron/composing@textedit/paste.latin act": [
+        86
+      ],
+      "unicode electron/composing@textedit/paste.latin check": [
+        360
+      ],
+      "unicode electron/composing@textedit/typeText.hangul prepare": [
+        441
+      ],
+      "unicode electron/composing@textedit/typeText.hangul act": [
+        93
+      ],
+      "unicode electron/composing@textedit/typeText.hangul check": [
+        347
+      ],
+      "unicode electron/composing@textedit/paste.hangul prepare": [
+        527
+      ],
+      "unicode electron/composing@textedit/paste.hangul act": [
+        102
+      ],
+      "unicode electron/composing@textedit/paste.hangul check": [
+        395
+      ],
+      "unicode electron/composing@textedit/typeText.jamo prepare": [
+        710
+      ],
+      "unicode electron/composing@textedit/typeText.jamo act": [
+        125
+      ],
+      "unicode electron/composing@textedit/typeText.jamo check": [
+        396
+      ],
+      "unicode electron/composing@textedit/paste.jamo prepare": [
+        518
+      ],
+      "unicode electron/composing@textedit/paste.jamo act": [
+        102
+      ],
+      "unicode electron/composing@textedit/paste.jamo check": [
+        417
+      ],
+      "unicode electron/composing@textedit/typeText.mixed prepare": [
+        610
+      ],
+      "unicode electron/composing@textedit/typeText.mixed act": [
+        96
+      ],
+      "unicode electron/composing@textedit/typeText.mixed check": [
+        385
+      ],
+      "unicode electron/composing@textedit/paste.mixed prepare": [
+        520
+      ],
+      "unicode electron/composing@textedit/paste.mixed act": [
+        88
+      ],
+      "unicode electron/composing@textedit/paste.mixed check": [
+        403
+      ],
+      "unicode electron/composing@textedit/typeText.emoji prepare": [
+        516
+      ],
+      "unicode electron/composing@textedit/typeText.emoji act": [
+        118
+      ],
+      "unicode electron/composing@textedit/typeText.emoji check": [
+        356
+      ],
+      "unicode electron/composing@textedit/paste.emoji prepare": [
+        513
+      ],
+      "unicode electron/composing@textedit/paste.emoji act": [
+        98
+      ],
+      "unicode electron/composing@textedit/paste.emoji check": [
+        378
+      ],
+      "unicode electron/composing@textedit/typeText.combining prepare": [
+        488
+      ],
+      "unicode electron/composing@textedit/typeText.combining act": [
+        146
+      ],
+      "unicode electron/composing@textedit/typeText.combining check": [
+        668
+      ],
+      "unicode electron/composing@textedit/paste.combining prepare": [
+        508
+      ],
+      "unicode electron/composing@textedit/paste.combining act": [
+        95
+      ],
+      "unicode electron/composing@textedit/paste.combining check": [
+        392
+      ],
+      "unicode electron/composing@textedit/typeText.kanji prepare": [
+        497
+      ],
+      "unicode electron/composing@textedit/typeText.kanji act": [
+        87
+      ],
+      "unicode electron/composing@textedit/typeText.kanji check": [
+        328
+      ],
+      "unicode electron/composing@textedit/paste.kanji prepare": [
+        468
+      ],
+      "unicode electron/composing@textedit/paste.kanji act": [
+        95
+      ],
+      "unicode electron/composing@textedit/paste.kanji check": [
+        374
+      ],
+      "unicode electron/composing@textedit/typeText.lines prepare": [
+        408
+      ],
+      "unicode electron/composing@textedit/typeText.lines act": [
+        183
+      ],
+      "unicode electron/composing@textedit/typeText.lines check": [
+        356
+      ],
+      "unicode electron/composing@textedit/paste.lines prepare": [
+        489
+      ],
+      "unicode electron/composing@textedit/paste.lines act": [
+        114
+      ],
+      "unicode electron/composing@textedit/paste.lines check": [
+        352
+      ],
+      "unicode electron/composing@textedit/typeText.acceptance4 prepare": [
+        447
+      ],
+      "unicode electron/composing@textedit/typeText.acceptance4 act": [
+        104
+      ],
+      "unicode electron/composing@textedit/typeText.acceptance4 check": [
+        601
+      ],
+      "unicode electron/composing@textedit/paste.acceptance4 prepare": [
+        426
+      ],
+      "unicode electron/composing@textedit/paste.acceptance4 act": [
+        87
+      ],
+      "unicode electron/composing@textedit/paste.acceptance4 check": [
+        346
+      ],
+      "unicode textedit/perContext@electron/typeText.latin prepare": [
+        306
+      ],
+      "unicode textedit/perContext@electron/typeText.latin act": [
+        212
+      ],
+      "unicode textedit/perContext@electron/typeText.latin check": [
+        432
+      ],
+      "unicode textedit/perContext@electron/paste.latin prepare": [
+        692
+      ],
+      "unicode textedit/perContext@electron/paste.latin act": [
+        104
+      ],
+      "unicode textedit/perContext@electron/paste.latin check": [
+        497
+      ],
+      "unicode textedit/perContext@electron/typeText.hangul prepare": [
+        591
+      ],
+      "unicode textedit/perContext@electron/typeText.hangul act": [
+        117
+      ],
+      "unicode textedit/perContext@electron/typeText.hangul check": [
+        437
+      ],
+      "unicode textedit/perContext@electron/paste.hangul prepare": [
+        559
+      ],
+      "unicode textedit/perContext@electron/paste.hangul act": [
+        89
+      ],
+      "unicode textedit/perContext@electron/paste.hangul check": [
+        799
+      ],
+      "unicode textedit/perContext@electron/typeText.jamo prepare": [
+        541
+      ],
+      "unicode textedit/perContext@electron/typeText.jamo act": [
+        89
+      ],
+      "unicode textedit/perContext@electron/typeText.jamo check": [
+        423
+      ],
+      "unicode textedit/perContext@electron/paste.jamo prepare": [
+        515
+      ],
+      "unicode textedit/perContext@electron/paste.jamo act": [
+        93
+      ],
+      "unicode textedit/perContext@electron/paste.jamo check": [
+        430
+      ],
+      "unicode textedit/perContext@electron/typeText.mixed prepare": [
+        587
+      ],
+      "unicode textedit/perContext@electron/typeText.mixed act": [
+        91
+      ],
+      "unicode textedit/perContext@electron/typeText.mixed check": [
+        441
+      ],
+      "unicode textedit/perContext@electron/paste.mixed prepare": [
+        570
+      ],
+      "unicode textedit/perContext@electron/paste.mixed act": [
+        96
+      ],
+      "unicode textedit/perContext@electron/paste.mixed check": [
+        434
+      ],
+      "unicode textedit/perContext@electron/typeText.emoji prepare": [
+        573
+      ],
+      "unicode textedit/perContext@electron/typeText.emoji act": [
+        86
+      ],
+      "unicode textedit/perContext@electron/typeText.emoji check": [
+        420
+      ],
+      "unicode textedit/perContext@electron/paste.emoji prepare": [
+        536
+      ],
+      "unicode textedit/perContext@electron/paste.emoji act": [
+        83
+      ],
+      "unicode textedit/perContext@electron/paste.emoji check": [
+        464
+      ],
+      "unicode textedit/perContext@electron/typeText.combining prepare": [
+        588
+      ],
+      "unicode textedit/perContext@electron/typeText.combining act": [
+        84
+      ],
+      "unicode textedit/perContext@electron/typeText.combining check": [
+        425
+      ],
+      "unicode textedit/perContext@electron/paste.combining prepare": [
+        509
+      ],
+      "unicode textedit/perContext@electron/paste.combining act": [
+        87
+      ],
+      "unicode textedit/perContext@electron/paste.combining check": [
+        445
+      ],
+      "unicode textedit/perContext@electron/typeText.kanji prepare": [
+        467
+      ],
+      "unicode textedit/perContext@electron/typeText.kanji act": [
+        81
+      ],
+      "unicode textedit/perContext@electron/typeText.kanji check": [
+        405
+      ],
+      "unicode textedit/perContext@electron/paste.kanji prepare": [
+        510
+      ],
+      "unicode textedit/perContext@electron/paste.kanji act": [
+        81
+      ],
+      "unicode textedit/perContext@electron/paste.kanji check": [
+        414
+      ],
+      "unicode textedit/perContext@electron/typeText.lines prepare": [
+        507
+      ],
+      "unicode textedit/perContext@electron/typeText.lines act": [
+        181
+      ],
+      "unicode textedit/perContext@electron/typeText.lines check": [
+        387
+      ],
+      "unicode textedit/perContext@electron/paste.lines prepare": [
+        522
+      ],
+      "unicode textedit/perContext@electron/paste.lines act": [
+        83
+      ],
+      "unicode textedit/perContext@electron/paste.lines check": [
+        402
+      ],
+      "unicode textedit/perContext@electron/typeText.acceptance4 prepare": [
+        533
+      ],
+      "unicode textedit/perContext@electron/typeText.acceptance4 act": [
+        81
+      ],
+      "unicode textedit/perContext@electron/typeText.acceptance4 check": [
+        410
+      ],
+      "unicode textedit/perContext@electron/paste.acceptance4 prepare": [
+        480
+      ],
+      "unicode textedit/perContext@electron/paste.acceptance4 act": [
+        81
+      ],
+      "unicode textedit/perContext@electron/paste.acceptance4 check": [
+        406
+      ],
+      "unicode chrome/perContext@textedit/typeText.latin prepare": [
+        152
+      ],
+      "unicode chrome/perContext@textedit/typeText.latin act": [
+        152
+      ],
+      "unicode chrome/perContext@textedit/typeText.latin check": [
+        365
+      ],
+      "unicode chrome/perContext@textedit/paste.latin prepare": [
+        571
+      ],
+      "unicode chrome/perContext@textedit/paste.latin act": [
+        83
+      ],
+      "unicode chrome/perContext@textedit/paste.latin check": [
+        338
+      ],
+      "unicode chrome/perContext@textedit/typeText.hangul prepare": [
+        477
+      ],
+      "unicode chrome/perContext@textedit/typeText.hangul act": [
+        82
+      ],
+      "unicode chrome/perContext@textedit/typeText.hangul check": [
+        362
+      ],
+      "unicode chrome/perContext@textedit/paste.hangul prepare": [
+        464
+      ],
+      "unicode chrome/perContext@textedit/paste.hangul act": [
+        78
+      ],
+      "unicode chrome/perContext@textedit/paste.hangul check": [
+        332
+      ],
+      "unicode chrome/perContext@textedit/typeText.jamo prepare": [
+        456
+      ],
+      "unicode chrome/perContext@textedit/typeText.jamo act": [
+        78
+      ],
+      "unicode chrome/perContext@textedit/typeText.jamo check": [
+        368
+      ],
+      "unicode chrome/perContext@textedit/paste.jamo prepare": [
+        479
+      ],
+      "unicode chrome/perContext@textedit/paste.jamo act": [
+        75
+      ],
+      "unicode chrome/perContext@textedit/paste.jamo check": [
+        370
+      ],
+      "unicode chrome/perContext@textedit/typeText.mixed prepare": [
+        448
+      ],
+      "unicode chrome/perContext@textedit/typeText.mixed act": [
+        79
+      ],
+      "unicode chrome/perContext@textedit/typeText.mixed check": [
+        377
+      ],
+      "unicode chrome/perContext@textedit/paste.mixed prepare": [
+        476
+      ],
+      "unicode chrome/perContext@textedit/paste.mixed act": [
+        79
+      ],
+      "unicode chrome/perContext@textedit/paste.mixed check": [
+        378
+      ],
+      "unicode chrome/perContext@textedit/typeText.emoji prepare": [
+        467
+      ],
+      "unicode chrome/perContext@textedit/typeText.emoji act": [
+        90
+      ],
+      "unicode chrome/perContext@textedit/typeText.emoji check": [
+        360
+      ],
+      "unicode chrome/perContext@textedit/paste.emoji prepare": [
+        757
+      ],
+      "unicode chrome/perContext@textedit/paste.emoji act": [
+        77
+      ],
+      "unicode chrome/perContext@textedit/paste.emoji check": [
+        371
+      ],
+      "unicode chrome/perContext@textedit/typeText.combining prepare": [
+        474
+      ],
+      "unicode chrome/perContext@textedit/typeText.combining act": [
+        81
+      ],
+      "unicode chrome/perContext@textedit/typeText.combining check": [
+        359
+      ],
+      "unicode chrome/perContext@textedit/paste.combining prepare": [
+        449
+      ],
+      "unicode chrome/perContext@textedit/paste.combining act": [
+        82
+      ],
+      "unicode chrome/perContext@textedit/paste.combining check": [
+        389
+      ],
+      "unicode chrome/perContext@textedit/typeText.kanji prepare": [
+        493
+      ],
+      "unicode chrome/perContext@textedit/typeText.kanji act": [
+        80
+      ],
+      "unicode chrome/perContext@textedit/typeText.kanji check": [
+        384
+      ],
+      "unicode chrome/perContext@textedit/paste.kanji prepare": [
+        468
+      ],
+      "unicode chrome/perContext@textedit/paste.kanji act": [
+        87
+      ],
+      "unicode chrome/perContext@textedit/paste.kanji check": [
+        415
+      ],
+      "unicode chrome/perContext@textedit/typeText.lines prepare": [
+        484
+      ],
+      "unicode chrome/perContext@textedit/typeText.lines act": [
+        181
+      ],
+      "unicode chrome/perContext@textedit/typeText.lines check": [
+        371
+      ],
+      "unicode chrome/perContext@textedit/paste.lines prepare": [
+        478
+      ],
+      "unicode chrome/perContext@textedit/paste.lines act": [
+        77
+      ],
+      "unicode chrome/perContext@textedit/paste.lines check": [
+        340
+      ],
+      "unicode chrome/perContext@textedit/typeText.acceptance4 prepare": [
+        491
+      ],
+      "unicode chrome/perContext@textedit/typeText.acceptance4 act": [
+        85
+      ],
+      "unicode chrome/perContext@textedit/typeText.acceptance4 check": [
+        365
+      ],
+      "unicode chrome/perContext@textedit/paste.acceptance4 prepare": [
+        459
+      ],
+      "unicode chrome/perContext@textedit/paste.acceptance4 act": [
+        77
+      ],
+      "unicode chrome/perContext@textedit/paste.acceptance4 check": [
+        362
+      ],
+      "unicode electron/perContext@textedit/typeText.latin prepare": [
+        463
+      ],
+      "unicode electron/perContext@textedit/typeText.latin act": [
+        85
+      ],
+      "unicode electron/perContext@textedit/typeText.latin check": [
+        325
+      ],
+      "unicode electron/perContext@textedit/paste.latin prepare": [
+        409
+      ],
+      "unicode electron/perContext@textedit/paste.latin act": [
+        79
+      ],
+      "unicode electron/perContext@textedit/paste.latin check": [
+        335
+      ],
+      "unicode electron/perContext@textedit/typeText.hangul prepare": [
+        462
+      ],
+      "unicode electron/perContext@textedit/typeText.hangul act": [
+        109
+      ],
+      "unicode electron/perContext@textedit/typeText.hangul check": [
+        327
+      ],
+      "unicode electron/perContext@textedit/paste.hangul prepare": [
+        496
+      ],
+      "unicode electron/perContext@textedit/paste.hangul act": [
+        93
+      ],
+      "unicode electron/perContext@textedit/paste.hangul check": [
+        359
+      ],
+      "unicode electron/perContext@textedit/typeText.jamo prepare": [
+        443
+      ],
+      "unicode electron/perContext@textedit/typeText.jamo act": [
+        85
+      ],
+      "unicode electron/perContext@textedit/typeText.jamo check": [
+        333
+      ],
+      "unicode electron/perContext@textedit/paste.jamo prepare": [
+        396
+      ],
+      "unicode electron/perContext@textedit/paste.jamo act": [
+        77
+      ],
+      "unicode electron/perContext@textedit/paste.jamo check": [
+        350
+      ],
+      "unicode electron/perContext@textedit/typeText.mixed prepare": [
+        397
+      ],
+      "unicode electron/perContext@textedit/typeText.mixed act": [
+        78
+      ],
+      "unicode electron/perContext@textedit/typeText.mixed check": [
+        346
+      ],
+      "unicode electron/perContext@textedit/paste.mixed prepare": [
+        426
+      ],
+      "unicode electron/perContext@textedit/paste.mixed act": [
+        80
+      ],
+      "unicode electron/perContext@textedit/paste.mixed check": [
+        330
+      ],
+      "unicode electron/perContext@textedit/typeText.emoji prepare": [
+        414
+      ],
+      "unicode electron/perContext@textedit/typeText.emoji act": [
+        82
+      ],
+      "unicode electron/perContext@textedit/typeText.emoji check": [
+        350
+      ],
+      "unicode electron/perContext@textedit/paste.emoji prepare": [
+        398
+      ],
+      "unicode electron/perContext@textedit/paste.emoji act": [
+        79
+      ],
+      "unicode electron/perContext@textedit/paste.emoji check": [
+        341
+      ],
+      "unicode electron/perContext@textedit/typeText.combining prepare": [
+        400
+      ],
+      "unicode electron/perContext@textedit/typeText.combining act": [
+        79
+      ],
+      "unicode electron/perContext@textedit/typeText.combining check": [
+        311
+      ],
+      "unicode electron/perContext@textedit/paste.combining prepare": [
+        401
+      ],
+      "unicode electron/perContext@textedit/paste.combining act": [
+        77
+      ],
+      "unicode electron/perContext@textedit/paste.combining check": [
+        346
+      ],
+      "unicode electron/perContext@textedit/typeText.kanji prepare": [
+        418
+      ],
+      "unicode electron/perContext@textedit/typeText.kanji act": [
+        80
+      ],
+      "unicode electron/perContext@textedit/typeText.kanji check": [
+        342
+      ],
+      "unicode electron/perContext@textedit/paste.kanji prepare": [
+        404
+      ],
+      "unicode electron/perContext@textedit/paste.kanji act": [
+        78
+      ],
+      "unicode electron/perContext@textedit/paste.kanji check": [
+        353
+      ],
+      "unicode electron/perContext@textedit/typeText.lines prepare": [
+        407
+      ],
+      "unicode electron/perContext@textedit/typeText.lines act": [
+        180
+      ],
+      "unicode electron/perContext@textedit/typeText.lines check": [
+        352
+      ],
+      "unicode electron/perContext@textedit/paste.lines prepare": [
+        387
+      ],
+      "unicode electron/perContext@textedit/paste.lines act": [
+        81
+      ],
+      "unicode electron/perContext@textedit/paste.lines check": [
+        343
+      ],
+      "unicode electron/perContext@textedit/typeText.acceptance4 prepare": [
+        397
+      ],
+      "unicode electron/perContext@textedit/typeText.acceptance4 act": [
+        84
+      ],
+      "unicode electron/perContext@textedit/typeText.acceptance4 check": [
+        357
+      ],
+      "unicode electron/perContext@textedit/paste.acceptance4 prepare": [
+        403
+      ],
+      "unicode electron/perContext@textedit/paste.acceptance4 act": [
+        79
+      ],
+      "unicode electron/perContext@textedit/paste.acceptance4 check": [
+        332
+      ]
+    },
+    "activationGuards": [
+      {
+        "scene": "finder",
+        "beforeRow": 0,
+        "at": [
+          1795977427203,
+          1795977429885
+        ],
+        "ok": true,
+        "windowOrder": {
+          "runWindowFound": true,
+          "windows": [
+            {
+              "ownerPid": 408,
+              "ownerName": "Finder",
+              "layer": 0,
+              "number": 766,
+              "bounds": {
+                "height": 520,
+                "width": 800,
+                "x": 22,
+                "y": 80
+              }
+            }
+          ]
+        },
+        "framePin": {
+          "pid": 408,
+          "window": 766,
+          "requested": {
+            "x": 22,
+            "y": 80,
+            "width": 800,
+            "height": 520
+          },
+          "readBack": {
+            "y": 80,
+            "height": 520,
+            "x": 22,
+            "width": 800
+          },
+          "matched": true,
+          "exitStatus": 0,
+          "diagnostic": null,
+          "excludedEntries": [
+            {
+              "index": 1,
+              "role": "AXScrollArea",
+              "subrole": "unknown"
+            }
+          ],
+          "trace": {
+            "samples": [
+              {
+                "stage": "initial",
+                "atMs": 20.881874999962747,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 548
+                }
+              },
+              {
+                "stage": "initial",
+                "atMs": 27.305124999955297,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 548
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 40.33941600006074,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 548
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 101.01770800026134,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 523
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 153.3226250000298,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 520
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 153.69229099992663,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 520
+                }
+              },
+              {
+                "stage": "final",
+                "atMs": 154.06950000021607,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 520
+                }
+              }
+            ],
+            "setters": [
+              {
+                "attribute": "size",
+                "startMs": 27.305707999970764,
+                "endMs": 30.94704100023955,
+                "axError": 0
+              },
+              {
+                "attribute": "position",
+                "startMs": 153.69233300024644,
+                "endMs": 153.88904100004584,
+                "axError": 0
+              }
+            ]
+          }
+        }
+      },
+      {
+        "scene": "finder",
+        "beforeRow": 2,
+        "at": [
+          1795977564541,
+          1795977567503
+        ],
+        "ok": true,
+        "windowOrder": {
+          "runWindowFound": true,
+          "windows": [
+            {
+              "ownerPid": 408,
+              "ownerName": "Finder",
+              "layer": 0,
+              "number": 766,
+              "bounds": {
+                "height": 520,
+                "width": 800,
+                "x": 22,
+                "y": 80
+              }
+            }
+          ]
+        },
+        "framePin": {
+          "pid": 408,
+          "window": 766,
+          "requested": {
+            "x": 22,
+            "y": 80,
+            "width": 800,
+            "height": 520
+          },
+          "readBack": {
+            "y": 80,
+            "height": 520,
+            "x": 22,
+            "width": 800
+          },
+          "matched": true,
+          "exitStatus": 0,
+          "diagnostic": null,
+          "excludedEntries": [
+            {
+              "index": 1,
+              "role": "AXScrollArea",
+              "subrole": "unknown"
+            }
+          ],
+          "trace": {
+            "samples": [
+              {
+                "stage": "initial",
+                "atMs": 20.881874999962747,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 548
+                }
+              },
+              {
+                "stage": "initial",
+                "atMs": 27.305124999955297,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 548
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 40.33941600006074,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 548
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 101.01770800026134,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 523
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 153.3226250000298,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 520
+                }
+              },
+              {
+                "stage": "after-size",
+                "atMs": 153.69229099992663,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 520
+                }
+              },
+              {
+                "stage": "final",
+                "atMs": 154.06950000021607,
+                "frame": {
+                  "x": 22,
+                  "y": 80,
+                  "width": 800,
+                  "height": 520
+                }
+              }
+            ],
+            "setters": [
+              {
+                "attribute": "size",
+                "startMs": 27.305707999970764,
+                "endMs": 30.94704100023955,
+                "axError": 0
+              },
+              {
+                "attribute": "position",
+                "startMs": 153.69233300024644,
+                "endMs": 153.88904100004584,
+                "axError": 0
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "keyWindowRead": {
+      "warmup:prepare:textedit": 1,
+      "warmup:textedit": 1,
+      "warmup:prepare:chrome": 2,
+      "warmup:chrome": 2,
+      "warmup:prepare:electron": 2,
+      "warmup:electron": 2,
+      "keys:super+o": 5,
+      "row:4": 115,
+      "row:4:1": 1,
+      "row:4:2": 1,
+      "row:5": 1,
+      "row:5:1": 1,
+      "row:6": 1,
+      "row:6:1": 1,
+      "row:7": 330,
+      "unicode:prepare:textedit": 4,
+      "unicode:prepare:electron": 3,
+      "unicode:prepare:chrome": 2
+    },
+    "alertsHeld": [
+      {
+        "when": "before the warm-up's typing in textedit",
+        "count": 2,
+        "windows": [
+          {
+            "bundleId": "com.apple.UserNotificationCenter",
+            "layer": 8,
+            "titled": false,
+            "size": [
+              260,
+              364
+            ]
+          },
+          {
+            "bundleId": "com.apple.UserNotificationCenter",
+            "layer": 8,
+            "titled": false,
+            "size": [
+              260,
+              348
+            ]
+          }
+        ],
+        "checks": 446
+      }
+    ],
+    "warmUp": {
+      "steps": [
+        {
+          "venue": "textedit",
+          "kind": "typeText",
+          "at": [
+            1795977443074,
+            1795977456773
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 75,
+          "caret": {
+            "placed": true,
+            "count": 1,
+            "write": 0,
+            "caret": {
+              "location": 0,
+              "length": 0
+            },
+            "length": 514
+          },
+          "neutral": {
+            "restored": true,
+            "reopened": true,
+            "pressed": 0,
+            "moved": 0,
+            "count": 1,
+            "length": 514,
+            "window": {
+              "number": 810
+            },
+            "previous": 763,
+            "sheet": "none"
+          },
+          "confirmed": {
+            "ok": true,
+            "window": 810,
+            "front": "com.apple.TextEdit",
+            "key": "com.apple.TextEdit",
+            "own": {
+              "number": 810,
+              "ok": true,
+              "frontmost": true,
+              "focusedWindow": "run",
+              "mainWindow": "run"
+            }
+          },
+          "rebound": {
+            "front": true,
+            "bound": true
+          }
+        },
+        {
+          "venue": "chrome",
+          "kind": "typeText",
+          "at": [
+            1795977457015,
+            1795977460806
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 62,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "electron",
+          "kind": "typeText",
+          "at": [
+            1795977461148,
+            1795977465296
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 44,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "chrome",
+          "kind": "composition",
+          "at": [
+            1795978019836,
+            1795978031281
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 12,
+          "cleared": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          },
+          "composed": "complete",
+          "composedReads": 1,
+          "ended": true,
+          "retried": false,
+          "korean": true,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "electron",
+          "kind": "composition",
+          "at": [
+            1795978135453,
+            1795978147475
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 15,
+          "cleared": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          },
+          "composed": "complete",
+          "composedReads": 1,
+          "ended": true,
+          "retried": false,
+          "korean": true,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        }
+      ]
+    },
+    "probeReadings": {
+      "undoCount": "not readable: Accessibility exposes no undo count (the undo manager's levels are the app's own); Edit > Undo's title and enabled state stand for it",
+      "engineState": "not exposed: no cua-engine --probe mode (input-source, keystroke, focus, text-view, window-frame, watch-activations, cursor) and no engine method reports its observers or its typing latch; the latch shows only per call, in a typeText reply's cua/typeReadback",
+      "points": [
+        {
+          "point": "row 0",
+          "scene": "textedit",
+          "read": true,
+          "elements": 51,
+          "capped": false,
+          "valueMs": 0.14,
+          "valueLength": 514,
+          "undo": {
+            "item": "undo",
+            "action": null,
+            "enabled": false
+          }
+        }
+      ]
+    },
+    "panelCloses": [
+      {
+        "beforeRow": 0,
+        "target": "openPanel",
+        "steps": [
+          {
+            "step": "escape",
+            "ok": true,
+            "closed": true,
+            "device": "closed"
+          }
+        ],
+        "closed": true
+      },
+      {
+        "beforeRow": 0,
+        "target": "openPanel",
+        "steps": [
+          {
+            "step": "escape",
+            "ok": true,
+            "closed": true,
+            "device": "closed"
+          }
+        ],
+        "closed": true
+      },
+      {
+        "beforeRow": 2,
+        "target": "openPanel",
+        "steps": [
+          {
+            "step": "escape",
+            "ok": true,
+            "closed": true,
+            "device": "closed"
+          }
+        ],
+        "closed": true
+      },
+      {
+        "beforeRow": 2,
+        "target": "openPanel",
+        "steps": [
+          {
+            "step": "escape",
+            "ok": true,
+            "closed": true,
+            "device": "closed"
+          }
+        ],
+        "closed": true
+      },
+      {
+        "beforeRow": 4,
+        "target": "openPanel",
+        "steps": [
+          {
+            "step": "escape",
+            "ok": true,
+            "closed": true,
+            "device": "closed"
+          }
+        ],
+        "closed": true
+      }
+    ],
+    "inputSource": {
+      "savedNow": true,
+      "perContextOff": true,
+      "latin": true,
+      "restored": true
+    },
+    "unicode": {
+      "readings": [
+        {
+          "when": "latin:textedit",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "latin:chrome",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "latin:electron",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "midSwitch:textedit",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after textedit/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after textedit/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "midSwitch:chrome",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after chrome/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "midSwitch:electron",
+          "current": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "after electron/midSwitch/typeText.long",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:textedit pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:chrome pre-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:chrome post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:chrome warm-up:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:chrome after the warm-up pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:chrome after the warm-up post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:electron pre-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "korean:electron warm-up:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "korean:electron after the warm-up pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "korean:electron after the warm-up post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@electron:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@electron pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@electron",
+          "group": "textedit@electron",
+          "attempt": 1,
+          "engine": "cua",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          },
+          "scheduled": 1795978261784,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795978261828,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": true,
+          "read": "jamo",
+          "reads": 1,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 1,
+              "selected": {
+                "length": 0,
+                "location": 1
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          }
+        },
+        {
+          "when": "composing@textedit:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@textedit pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@textedit",
+          "group": "chrome@textedit",
+          "attempt": 1,
+          "engine": "cua",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 1
+          },
+          "scheduled": 1795978389892,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795978389959,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": true,
+          "read": "jamo",
+          "reads": 1,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 1,
+              "selected": {
+                "length": 0,
+                "location": 1
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          }
+        },
+        {
+          "when": "composing@textedit:end",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "composing@textedit pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "composing@textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "composing@textedit",
+          "group": "electron@textedit",
+          "attempt": 1,
+          "engine": "cua",
+          "prepared": "neither",
+          "markedAtEmpty": {
+            "before": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            },
+            "after": {
+              "ok": true,
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          },
+          "emptiedBy": "harness",
+          "fallback": false,
+          "harnessEmpty": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 1
+          },
+          "scheduled": 1795978520434,
+          "posted": true,
+          "probe": {
+            "postedAt": 1795978520476,
+            "units": 1,
+            "layout": "com.apple.keylayout.2SetHangul",
+            "mode": "ansiKeys"
+          },
+          "composed": true,
+          "read": "jamo",
+          "reads": 1,
+          "afterKey": {
+            "source": {
+              "current": "com.apple.inputmethod.Korean.2SetKorean",
+              "layout": "com.apple.keylayout.2SetHangul"
+            },
+            "focused": {
+              "ok": true,
+              "role": "AXTextArea",
+              "characters": 1,
+              "selected": {
+                "length": 0,
+                "location": 1
+              },
+              "marked": {
+                "open": false,
+                "length": 0
+              },
+              "samePrepared": true
+            }
+          }
+        },
+        {
+          "when": "perContext:textedit pre-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.2SetHangul"
+        },
+        {
+          "when": "perContext:textedit post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "perContext@electron",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:textedit@electron",
+          "perContext": true,
+          "drivenKorean": true,
+          "userLatin": true,
+          "heldAfter": false,
+          "reads": 4,
+          "current": "com.apple.keylayout.ABC",
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:chrome pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:chrome post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "perContext@textedit",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:chrome@textedit",
+          "perContext": true,
+          "drivenKorean": true,
+          "userLatin": true,
+          "heldAfter": false,
+          "reads": 4,
+          "current": "com.apple.keylayout.ABC",
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:electron pre-refocus",
+          "select": "com.apple.inputmethod.Korean.2SetKorean",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:electron post-refocus",
+          "current": "com.apple.inputmethod.Korean.2SetKorean",
+          "layout": "com.apple.keylayout.2SetHangul",
+          "held": true
+        },
+        {
+          "when": "perContext@textedit",
+          "select": "com.apple.keylayout.ABC",
+          "held": true,
+          "layout": "com.apple.keylayout.ABC"
+        },
+        {
+          "when": "perContext:electron@textedit",
+          "perContext": true,
+          "drivenKorean": true,
+          "userLatin": true,
+          "heldAfter": false,
+          "reads": 4,
+          "current": "com.apple.keylayout.ABC",
+          "layout": "com.apple.keylayout.ABC"
+        }
+      ]
+    },
+    "keyWindowUnread": {
+      "row:4": 1
+    },
+    "keyWindowUnreadReasons": {
+      "row:4": {
+        "Accessibility lists no window at the scene window's bounds, and shows it as no sheet of the window behind it": 1
+      }
+    },
+    "activations": {
+      "accounted": [
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977425181
+        },
+        {
+          "kind": "harness",
+          "key": "activate:finder",
+          "bundleId": "com.apple.finder",
+          "at": 1795977428331
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795977430582
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795977436601
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977443151
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795977457129
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795977461343
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977466084
+        },
+        {
+          "kind": "harness",
+          "key": "activate:finder",
+          "bundleId": "com.apple.finder",
+          "at": 1795977565837
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977591281
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795977689695
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795977772777
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977863073
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795977885919
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795977898109
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977911953
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795977915428
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795977916862
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795978014344
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978016211
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795978017326
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978027613
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795978029079
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978129752
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978132056
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978133247
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978143850
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978145349
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978251836
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978252905
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978373455
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978379890
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978381232
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978512340
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978513248
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978633132
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978634351
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978636378
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978734912
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795978738499
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978742374
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795978743287
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978744444
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795978831409
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978834896
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978838692
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978839529
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795978840718
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795978928036
+        }
+      ],
+      "unaccounted": []
+    },
+    "electronMode": {
+      "file": "electron-accessibility.jsonl",
+      "records": 89
+    },
+    "preparationCleanup": {
+      "removed": true,
+      "restored": [
+        "state",
+        "run"
+      ],
+      "helpersStopped": [],
+      "engineStop": {
+        "wasRunning": false
+      }
+    },
+    "service": {
+      "helpers": [
+        {
+          "path": "~/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine",
+          "kind": "cua",
+          "origin": "approved engine",
+          "ageSeconds": 16,
+          "startedDuringRun": true
+        }
+      ]
+    },
+    "finished": "2026-11-29T19:02:44.877Z"
+  }
+}

@@ -52,8 +52,9 @@
 //   "shared" | "rearmed" | "replacedSpent"), cua/pointUnconfirmed, cua/intervention ("off": intervention detection is not running,
 //   no Input Monitoring grant), cua/entered (the UTF-16 units a type_text entered, on its result and on the error that
 //   stopped it; on an inputSourceChanged stop the field's own count where it was read back, #616), cua/enteredRange
-//   ({low, high} in its place when an inputSourceChanged stop's field did not settle: the last prefix it was confirmed
-//   to hold, else 0, and the units whose key down went out, #616), cua/routeAdvice (the per-app route-4 override, once route 3's guard has failed three actions in a
+//   ({low, high} in its place when the read-back did not confirm an inputSourceChanged stop's posted prefix: the last
+//   checkpoint that read back, else 0, and the larger of what was posted and what the field's reading stands for, #616),
+//   cua/routeAdvice (the per-app route-4 override, once route 3's guard has failed three actions in a
 //   row for the app) and cua/delivery (route 3's delivery guard after a pointer action's events, #200: the restores it
 //   made, whether it brought the user's app back to the front, the latency of the first, its own time, the screen hold's,
 //   whether it reached the hold's cap and left a raise, when the events were posted, the hold's real span to its

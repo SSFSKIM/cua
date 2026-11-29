@@ -169,6 +169,7 @@ test('unbufferedInput: an out-of-process frame\'s session is readied the same wa
   const enables = api.calls.filter(c => ['DOM.enable', 'Overlay.enable'].includes(c.params?.method));
   assert.deepEqual(enables.map(c => c.params.preserveDebuggerOnTimeout), [true, true],
     'a frame\'s enable that stalls must not cost the tab its debugger (#620\'s re-review)');
+  assert.deepEqual(enables.map(c => c.params.passive), [undefined, undefined], 'sent within a caller\'s action, so it touches as any command does');
 });
 
 test('unbufferedInput: a frame target is readied as it auto-attaches, before any caller resolves it, keeping the debugger on timeout (#620)', async () => {
@@ -181,7 +182,16 @@ test('unbufferedInput: a frame target is readied as it auto-attaches, before any
   await drain();
   assert.deepEqual(ops(linux), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`]);
   assert.deepEqual(linux.calls.map(c => c.params.preserveDebuggerOnTimeout), [true, true]);
+  assert.deepEqual(linux.calls.map(c => c.params.passive), [true, true], 'passive: no action of the turn asked for it (#620\'s third review)');
   assert.deepEqual(linux.calls.map(c => c.params.target), [{tabId: TAB, sessionId: OOPIF_SESSION}, {tabId: TAB, sessionId: OOPIF_SESSION}]);
+  const unused = scriptedApi();
+  unused.usedThisTurn = () => false;
+  const idle = new CdpController(unused, {unbufferedInput: true});
+  await idle.attach(TAB);
+  unused.calls.length = 0;
+  unused.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  assert.deepEqual(unused.calls, [], 'a live turn that has not used the browser yet is not begun by the readying');
   const refusing = scriptedApi();
   const quiet = new CdpController(refusing, {unbufferedInput: true});
   await quiet.attach(TAB);
@@ -847,4 +857,25 @@ test('real host: a frame\'s enable that stalls past its limit times out alone; t
   assert.equal(cdp.isTabAttached(tabId), true);
   assert.deepEqual(await cdp.call(tabId, 'Runtime.evaluate', {expression: '1'}), {result: {type: 'string', value: 'fake-evaluated:1'}});
   assert.equal(attaches(), before, 'no re-attach');
+});
+
+// #620's third review: the readying a frame's auto-attach sets off is no use of the tab. Sent as an ordinary command it
+// would move a tab of an earlier turn into the turn now running (the host's touch), and that turn's late cleanup would
+// leave the tab open and attached.
+test('real host: a frame auto-attaching in an earlier turn\'s tab does not move the tab into the current turn; the late cleanup closes it (#620)', async t => {
+  const host = await startRealHost(t);
+  let meta = {session_id: 'cdp-turns', turn_id: 'task-1'};
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => meta});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  await cdp.attach(tabId);
+  meta = {session_id: 'cdp-turns', turn_id: 'task-2'};
+  await api.getTabs();                                  // task-2 has used the browser; task-1's end is late
+  host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
+  const frameOverlay = () => host.ext.calls.some(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION);
+  await waitFor(frameOverlay, 'the frame to be readied as it attached');
+  await api.turnEnded({session_id: 'cdp-turns', turn_id: 'task-1'});
+  assert.equal(host.ext.state.tabs.has(tabId), false, 'task-1\'s unmarked tab closes with task-1');
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), false);
 });

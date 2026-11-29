@@ -661,13 +661,14 @@ export class CdpController extends Emitter {
   // a target that refuses keeps the wait, and only a spent budget fails the attachment. A frame's are sent with the
   // debugger kept on timeout: the host detaches the whole tab when a command to any of its targets passes its limit,
   // and a frame that stalls must cost only its own setup (#620's re-review).
-  async enableUnbufferedInput(target, options = {}) {
+  // `passive`: sent for no action of the turn (a frame's auto-attach), so the host leaves the tab in the turn it belongs to.
+  async enableUnbufferedInput(target, options = {}, {passive = false} = {}) {
     if (!this.unbufferedInput) return;
     for (const method of ['DOM.enable', 'Overlay.enable']) {
       try {
         const timeoutMs = callTimeout(options);
         await this.api.executeCdp({target, method, commandParams: {}, ...(isNested(target) ? {preserveDebuggerOnTimeout: true} : {}),
-          ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
+          ...(passive ? {passive: true} : {}), ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
       } catch (error) {
         if (isDeadlineError(error)) throw error;
         return;
@@ -901,8 +902,13 @@ export class CdpController extends Emitter {
     // Readied at once on Linux, unawaited (#620's re-review): a coordinate click can be the first thing sent into an
     // out-of-process frame, and Chrome routes the tab's mouse event into the frame's own widget, which the tab's
     // Overlay does not reach. The frame's initialisation sends them again when a caller resolves it; a repeat is
-    // harmless.
-    this.enableUnbufferedInput(session.target).catch(() => {});
+    // harmless. It must leave ownership exactly as it was without it (#620's third review), since the attach is
+    // Chrome's doing, not the turn's: it is sent `passive`, so the host does not move an earlier turn's tab into this
+    // one (whose late cleanup would then leave the tab open and attached), and only once the live turn has used the
+    // browser, so it never begins a turn in the host (which resumes handed-off tabs into it) nor has one tracked for
+    // its end. The initialisation runs inside an action of the turn, and touches as any command does.
+    if (this.api.usedThisTurn?.() === false) return;
+    this.enableUnbufferedInput(session.target, {}, {passive: true}).catch(() => {});
   }
 
   handleDetachedFromTarget(event) {

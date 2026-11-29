@@ -253,6 +253,19 @@ test('getInfo and getUserTabs do not become the cached session; other requests d
   assert.deepEqual(h.pipe.sent.at(-1).params, {name: 'case-1', session_id: 's1', turn_id: 't1', session_context: 'live'});
 });
 
+test('usedThisTurn: whether the live turn has already sent a session request, so one more changes no turn in the host (#620)', async () => {
+  const h = sessionApi();
+  assert.equal(h.api.usedThisTurn(), false, 'nothing sent yet');
+  await answered(h, () => h.api.getUserTabs());
+  assert.equal(h.api.usedThisTurn(), false, 'getUserTabs does not count, as it does not become the cached session');
+  await answered(h, () => h.api.getTabs());
+  assert.equal(h.api.usedThisTurn(), true);
+  h.state.meta = {session_id: 's1', turn_id: 't2'};
+  assert.equal(h.api.usedThisTurn(), false, 'a new turn that has not used the browser');
+  h.state.meta = null;
+  assert.equal(h.api.usedThisTurn(), false, 'no live turn: a request would carry the cached one');
+});
+
 test('getCommittedTabUrl falls back to the tab list when the backend has no handler for it', async () => {
   const h = sessionApi();
   h.answers.getCommittedTabUrl = new Error('No handler registered for method: getCommittedTabUrl');

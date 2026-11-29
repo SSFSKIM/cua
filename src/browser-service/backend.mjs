@@ -336,6 +336,15 @@ export class BackendApi {
 
   sendRequest(method, params = {}) { return this.backend.request(method, params); }
 
+  // Whether the live turn has already sent this backend a session request (one that becomes the cached session): the
+  // host has begun that turn and the turn's end is tracked, so one more request begins no turn and resumes no handed-off
+  // tab. A request no action of the turn asked for (#620's readying as a frame attaches) is sent only then.
+  usedThisTurn() {
+    const meta = this.getTurnMetadata();
+    if (meta == null || this.lastSessionParams == null) return false;
+    return sessionIdOf(meta) === this.lastSessionParams.session_id && meta.turn_id === this.lastSessionParams.turn_id;
+  }
+
   matchesCurrentTurn(turn) {
     if (this.getTurnMetadata() == null && this.lastSessionParams == null) return false;
     const session = this.getSessionParams();

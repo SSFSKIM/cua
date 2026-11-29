@@ -490,7 +490,7 @@ test('#616: a concealed inputSourceChanged says some or all of the secret may ha
     ['after the last key (the final source check), a text field', {...posted, typeReadback: concealedRecord()}],
     ['part-way, a password field', {...posted, typeReadback: concealedRecord({secure: true})}],
     // An engine that carried a count anyway: the wrapper's sentence is its own, so none reaches it.
-    ['an engine whose message and meta carry a count', {...posted, entered: 12, enteredRange: {low: 11, high: 12}}, 'The input source changed after between 11 and 12 of 12 characters were entered; read the field before continuing.'],
+    ['an engine whose message and meta carry a count', {...posted, entered: 12, enteredRange: {low: 11, high: 12}}, 'The input source changed part-way, so cua could not confirm how much was entered: at least 11 of 12 characters; read the field before continuing.'],
   ];
   for (const [label, meta, message = sentence] of entered) {
     const {service} = harness({answer: () => { throw new EngineError('inputSourceChanged', `${message} ${value}`, meta); }});

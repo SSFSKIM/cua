@@ -205,8 +205,8 @@ async function perContextRows(ctx, field, rows) {
 
 // The mid-switch row: the Latin source, the field's scene in front, a long keyed typeText, and the probe's switch to
 // Korean scheduled inside it. It must stop with inputSourceChanged, its sentence's answer agreeing with the meta and
-// the field (`midSwitchAnswer`, #616): an exact count that is `cua/entered` and the field's length, or a range whose
-// endpoints are `cua/enteredRange`'s with the field's length between them; and the field holding exactly the text's
+// the field (`midSwitchAnswer`, #616): an exact count that is `cua/entered` and the field's length, or an unconfirmed
+// answer whose least is `cua/enteredRange`'s, with the field's length between it and the total; and the field holding exactly the text's
 // first that many units (its hash). A range answer passes so, and the section's `midSwitchAnswers` names it for design,
 // since every mid-switch field is readable and should be read back exactly. The Latin source is selected again after it.
 async function midSwitchRow(ctx, r) {

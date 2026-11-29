@@ -73,16 +73,18 @@ test('#616: a mid-switch answer is judged by its sentence agreeing with the meta
   const answered = ({sentence, meta, length}) => runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch'
     ? {...midSwitch(c), message: `Computer Use server error -10005: ${sentence}`, _meta: {'cua/actionInterval': midSwitch(c)._meta['cua/actionInterval'], ...meta}}
     : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, length)), length} : midSwitch(c))}).then(out => out.result);
-  const range = (low, high) => `The input source changed after between ${low} and ${high} of ${total} characters were entered; read the field before continuing.`;
+  const range = low => `The input source changed part-way, so cua could not confirm how much was entered${low ? `: at least ${low} of ${total} characters` : ''}; read the field before continuing.`;
   const count = n => `The input source changed after ${n} of ${total} characters were entered, as the field reads back; type the rest from there.`;
 
-  const held = await answered({sentence: range(28, 31), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30});
+  const held = await answered({sentence: range(28), meta: {'cua/enteredRange': {low: 28, high: total}}, length: 30});
   const row = held.rows[0];
   assert.deepEqual([row.ok, row.outcome.answer, row.outcome.sentenceAgrees, row.outcome.inRange, row.outcome.exact, row.outcome.entered],
     [true, 'range', true, true, false, null]);
-  assert.deepEqual(row.outcome.said, {low: 28, high: 31, total});
+  assert.deepEqual(row.outcome.said, {low: 28, total});
   assert.deepEqual(held.meta.unicode.midSwitchAnswers, {cua: {exact: 0, range: 1, none: 0, rangeOnReadable: [{id: row.id, sample: row.sample}]}},
     'a range on a readable field goes to design');
+  const none = (await answered({sentence: range(0), meta: {'cua/enteredRange': {low: 0, high: total}}, length: 30})).rows[0];
+  assert.deepEqual([none.ok, none.outcome.said], [true, {low: 0}], 'nothing confirmed: no "at least"');
 
   const exact = await answered({sentence: count(30), meta: {'cua/entered': 30}, length: 30});
   assert.deepEqual([exact.rows[0].ok, exact.rows[0].outcome.answer], [true, 'exact']);
@@ -90,14 +92,16 @@ test('#616: a mid-switch answer is judged by its sentence agreeing with the meta
 
   // Each disagreement fails the row though the field holds a prefix.
   for (const [label, answer] of [
-    ['a field outside the range', {sentence: range(28, 29), meta: {'cua/enteredRange': {low: 28, high: 29}}, length: 30}],
-    ['a sentence whose range is not the meta\'s', {sentence: range(27, 31), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
+    ['a field short of the least confirmed', {sentence: range(31), meta: {'cua/enteredRange': {low: 31, high: total}}, length: 30}],
+    ['a sentence whose least is not the meta\'s', {sentence: range(27), meta: {'cua/enteredRange': {low: 28, high: total}}, length: 30}],
+    ['a high end that is not the whole text', {sentence: range(28), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
+    ['a sentence naming no least where the meta has one', {sentence: range(0), meta: {'cua/enteredRange': {low: 28, high: total}}, length: 30}],
+    ['"at least 0"', {sentence: range(0).replace('entered;', `entered: at least 0 of ${total} characters;`), meta: {'cua/enteredRange': {low: 0, high: total}}, length: 30}],
     ['a sentence whose count is not the meta\'s', {sentence: count(29), meta: {'cua/entered': 30}, length: 30}],
     ['a count the field is not as long as', {sentence: count(31), meta: {'cua/entered': 31}, length: 30}],
-    ['a count with a range beside it', {sentence: count(30), meta: {'cua/entered': 30, 'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
-    ['another total', {sentence: range(28, 31).replace(`of ${total}`, `of ${total + 1}`), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
-    ['a range that is none (low = high)', {sentence: range(30, 30), meta: {'cua/enteredRange': {low: 30, high: 30}}, length: 30}],
-    ['a high end past the total', {sentence: range(28, total + 1), meta: {'cua/enteredRange': {low: 28, high: total + 1}}, length: 30}],
+    ['a count with a range beside it', {sentence: count(30), meta: {'cua/entered': 30, 'cua/enteredRange': {low: 28, high: total}}, length: 30}],
+    ['another total', {sentence: range(28).replace(`of ${total}`, `of ${total + 1}`), meta: {'cua/enteredRange': {low: 28, high: total}}, length: 30}],
+    ['a least that is the whole text (low = high)', {sentence: range(total), meta: {'cua/enteredRange': {low: total, high: total}}, length: total}],
   ]) {
     const out = (await answered(answer)).rows[0];
     assert.deepEqual([out.ok, out.outcome.sentenceAgrees], [false, false], label);

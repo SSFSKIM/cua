@@ -2,9 +2,9 @@
   "schema": 1,
   "gate": "sandbox-live",
   "conclusion": "success",
-  "runId": "45191827117",
-  "testedCommit": "4979805047e8c5944582fab55700b1606987c1ca",
-  "anchorCommit": "d38630f96bc18e9803a898d22ec52e3cd97c9741",
+  "runId": "46308266280",
+  "testedCommit": "56d9723e9a01663fdd76a740bd83138c74b22788",
+  "anchorCommit": "1610082767add8586685cb5041b73cb8fec2978d",
   "install": {
     "outcome": "PASS",
     "source": "download",
@@ -13,5 +13,14 @@
     "sha256": "93bf16b32c80c567e46141f87317ab48489f5b9b6454060ba694f1eed5fbf857",
     "hashVerified": true,
     "archiveSize": 687457051
+  },
+  "provenance": {
+    "recordedBy": "the M5 wave's controller, ruling 1310 (B), 2026-11-29",
+    "ciGateRun": "https://github.com/SSFSKIM/cua/actions/runs/46308266280",
+    "sandboxLiveJob": "141488657487",
+    "branchCommit": "7d7dddf97a062a89e6ef4547f48ffefc5aebd5da",
+    "testedCommitIs": "ci-gate's commit on top of branchCommit (parent 7d7dddf97), kept reachable by the tag proof/sandbox-live-46308266280",
+    "logLine": "hosted-gate: download proof, printed by scripts/sandbox-probe/download-proof.mjs in the sandbox-live job",
+    "replaces": {"runId": "45191827117", "testedCommit": "4979805047e8c5944582fab55700b1606987c1ca", "anchorCommit": "d38630f96bc18e9803a898d22ec52e3cd97c9741", "why": "Linux M6 (#568, #594; 161008276) touched the acquisition paths since"}
   }
 }

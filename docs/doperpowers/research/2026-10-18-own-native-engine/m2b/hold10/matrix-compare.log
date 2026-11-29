@@ -1,4 +1,4 @@
-wrote /Users/new/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/matrix-comparison.txt
+wrote ~/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/matrix-comparison.txt
 VERDICT: FAIL
   blocking: method: electron/background/click.button@finder is worse on cua
   blocking: method: electron/background/drag.select@finder is worse on cua

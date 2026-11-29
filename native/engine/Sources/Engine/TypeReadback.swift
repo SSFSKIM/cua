@@ -841,8 +841,6 @@ func readbackPoll<Element>(_ field: Element, identity: ReadbackIdentity, reads: 
 /// actual differ, the same span of each (cut short at either's end), never splitting a surrogate pair.
 struct ReadbackExcerpt: Equatable {
   let start: Int
-  /// The first UTF-16 unit where expected and actual differ (#616's stop reads it; never shown).
-  var firstDifference = 0
   let expected: String
   let actual: String
   let expectedLength: Int
@@ -861,9 +859,7 @@ func readbackExcerpt(expected: String, actual: String, radius: Int = typeReadbac
     if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end -= 1 }
     return String(utf16CodeUnits: Array(units[start..<end]), count: end - start)
   }
-  var excerpt = ReadbackExcerpt(start: start, expected: cut(e), actual: cut(a), expectedLength: e.count, actualLength: a.count)
-  excerpt.firstDifference = first
-  return excerpt
+  return ReadbackExcerpt(start: start, expected: cut(e), actual: cut(a), expectedLength: e.count, actualLength: a.count)
 }
 
 /// What the read-back did, the meta's `typeReadback`: value-free (lengths only, and only on a mismatch).
@@ -910,13 +906,9 @@ struct TypeReadbackRecord: Equatable {
   var readFailure: ReadbackReadFailure?
   /// #590: reads that failed and then answered, a plain request's on a plain field.
   var readsRetried = 0
-  /// #616 (rulings 1294 2, 1298): an input-source stop whose read-back readings showed more than was posted; a literal
-  /// request's only (`readbackAbovePosted: true`).
+  /// #616 (rulings 1294 2, 1299 4): an input-source stop whose read-back's own readings showed more than was posted;
+  /// a literal request's only (`readbackAbovePosted: true`), a diagnostic no answer depends on.
   var stopAbovePosted = false
-  /// #616: where a value mismatch's reading first differs from the expected value (UTF-16), and whether a password
-  /// field's length poll ended on a reply past any genuine field's; never on the wire.
-  var mismatchAt: Int?
-  var lengthOvershot = false
 
   var wire: [String: Any] {
     var wire: [String: Any] = ["confirmed": confirmed, "snapshotMs": (snapshotMs * 10).rounded() / 10]
@@ -971,10 +963,9 @@ final class TypeReadback<Element> {
   private let concealed: Bool
   /// Units after the last checkpoint (or the start) that put text in, which a checkpoint or the final poll must confirm.
   private var unchecked = false
-  /// #616: the request's UTF-16 units through the last checkpoint that read back (0 before any), the range's low end
-  /// should an input-source change stop the keys (`countAtStop`).
-  private var confirmed = 0
-  private var confirmedUnits = 0
+  /// #616 (ruling 1299, 4): whether any reading `confirm` took showed more than the units it was confirming put in, a
+  /// diagnostic the stop reports (`stopAbovePosted`) and nothing decides on.
+  private var readAboveExpected = false
   /// The request's time left, in ms (#361: the paste route's; the keyed route's is unbounded): every poll's budget is
   /// the lesser of `typeReadbackBudgetMs` and this, read when the poll starts.
   private let remainingMs: () -> Double
@@ -1182,8 +1173,6 @@ final class TypeReadback<Element> {
         record.checkpoints += 1
         try confirm(through: index, beforeKey: true)
         unchecked = false
-        confirmed = units[0..<index].reduce(0) { $0 + $1.consumed }  // #616: the last prefix read back
-        confirmedUnits = index
       }
     } else {
       unchecked = true
@@ -1239,65 +1228,21 @@ final class TypeReadback<Element> {
     return nil
   }
 
-  /// #616 (rulings 1291, 1297, 1298): after an input-source change stopped the keys, the ordinary read-back run against
+  /// #616 (rulings 1291, 1297, 1299): after an input-source change stopped the keys, the ordinary read-back run against
   /// the prefix that was posted, `units[0..<posted]` (every unit whose key down went out, `offset` of the request's
   /// UTF-16 units), as if the request had been that prefix: `confirm`, the poll a finished type_text ends with, by its
-  /// value or (a password field, #414) its length, its budget from now. Its confirming is exact at the posted count,
-  /// unless a key that can leave the field (`leaves`) was posted, whose effect no read-back confirms, or the prefix ends
-  /// in a Return with no caret seen after it (an ending Return's placeholder line reads as a second one). Anything else
-  /// is unconfirmed, with the least cua confirmed was entered: the last checkpoint that read back, unless confirm's own
-  /// readings at the stop contradict it (`stopContradicts`), else 0. Never a concealed request's, whose count would
-  /// tell the secret's length.
-  func countAtStop(posted: Int, offset: Int) -> StopReading {
+  /// value or (a password field, #414) its length, its budget from now. The posted count, exact, only when it confirms
+  /// a prefix that holds no key that can leave the field (`leaves`, whose effect no read-back confirms) and does not
+  /// end in a Return (whose placeholder line can read as a second one); nil for anything else, and for a concealed
+  /// request, whose count would tell the secret's length.
+  func countAtStop(posted: Int, offset: Int) -> Int? {
     reads.trace?.inReadback += 1
     defer { reads.trace?.inReadback -= 1 }
-    guard !concealed, plan.expects else { return .unconfirmed(low: confirmed) }
-    guard !units[0..<posted].contains(where: leaves) else { return .unconfirmed(low: confirmed) }
-    do {
-      try confirm(through: posted, beforeKey: false, cutoff: reads.now() + budgetMs())
-    } catch {
-      // confirm's own readings: a field longer than the prefix posted shows more than was posted (ruling 1294, 2).
-      if record.reason == .valueMismatch, let shown = record.actualLength, let expected = record.expectedLength, shown > expected { record.stopAbovePosted = true }
-      if record.lengthOvershot { record.stopAbovePosted = true }
-      return .unconfirmed(low: stopContradicts() ? 0 : confirmed)
-    }
-    guard posted == 0 || units[posted - 1].text != [0x0D] || stopCaretAfterReturn(through: posted) else { return .unconfirmed(low: confirmed) }
-    return .exact(offset)
-  }
-
-  /// Whether confirm's failed readings at the stop contradict the last checkpoint: a plain field whose reading differs
-  /// from the expected value within the snapshot's text before the selection and the checkpoint's text; a password
-  /// field whose length or caret did not match, its readings not kept, so nothing it confirmed can stand.
-  private func stopContradicts() -> Bool {
-    guard confirmed > 0 else { return false }
-    switch plan {
-    case .expect(_, _, _, let range, _, _):
-      guard record.reason == .valueMismatch, let at = record.mismatchAt else { return false }
-      let checkpoint = units[0..<confirmedUnits].filter { !leaves($0) }.reduce(0) { $0 + (readbackInsertion($1) as NSString).length }
-      return at < range.location + checkpoint
-    case .expectLength:
-      return record.reason == .lengthMismatch || record.reason == .caretMismatch
-    case .refused, .unread, .latched:
-      return false
-    }
-  }
-
-  /// Caret evidence that the field's caret sits after the posted prefix's ending Return: a plain field's selected range
-  /// read now, {location + the prefix's text, 0}; a password field's confirmation checked its caret only where its
-  /// snapshot read a range.
-  private func stopCaretAfterReturn(through posted: Int) -> Bool {
-    switch plan {
-    case .expect(let field, _, _, let range, _, _):
-      let inserted = units[0..<posted].filter { !leaves($0) }.reduce(0) { $0 + (readbackInsertion($1) as NSString).length }
-      return reads.range(field) == NSRange(location: range.location + inserted, length: 0)
-    case .expectLength(_, _, let basis, _, _):
-      switch basis {
-      case .count(_, let range): return range != nil
-      case .caret: return true
-      }
-    case .refused, .unread, .latched:
-      return false
-    }
+    guard !concealed, plan.expects, posted > 0, units[posted - 1].text != [0x0D], !units[0..<posted].contains(where: leaves) else { return nil }
+    readAboveExpected = false
+    defer { if readAboveExpected { record.stopAbovePosted = true } }
+    guard (try? confirm(through: posted, beforeKey: false, cutoff: reads.now() + budgetMs())) != nil else { return nil }
+    return offset
   }
 
   /// Whether a unit's key can leave the field or submit it: any keyed control character but a Return in a field that
@@ -1364,6 +1309,7 @@ final class TypeReadback<Element> {
       case .read(let count, let range):
         var judged = readbackLengthJudged(count: count, range: range, basis: basis, typed: typed)
         record.reads += 1
+        if readbackLengthPast(count: count, range: range, basis: basis, typed: typed) { readAboveExpected = true }  // #616: diagnostic
         defer { final = .read(judged) }
         if let match = held {
           if count == match.count, range == match.range {
@@ -1381,7 +1327,6 @@ final class TypeReadback<Element> {
         } else if judged != .unreadable, readbackLengthOvershoots(count: count, range: range, basis: basis, typed: typed) {
           // A failed count read is no evidence either way; a readable reply past any genuine field's is.
           if concealed { tainted = true }
-          record.lengthOvershot = true
           return .overshoots
         }
         return .goesOn
@@ -1517,6 +1462,7 @@ final class TypeReadback<Element> {
         let seenWith = caretSeenWith
         caretSeenWith = nil
         guard let read = value(element) else { return .unreadable }
+        if (read as NSString).length > (expected as NSString).length { readAboveExpected = true }  // #616: diagnostic
         if readbackMayBeTruncated(read) { return .differs(cut: true, actual: read) }  // a cut read never counts as equal
         // Code units, never Swift's ==, which takes canonically equivalent strings of different lengths for equal.
         if read.utf16.elementsEqual(expected.utf16) {
@@ -1545,7 +1491,6 @@ final class TypeReadback<Element> {
     guard let excerpt = excerpt?() else { throw unconfirmed(.concealedMismatch, beforeKey) }
     record.expectedLength = excerpt.expectedLength
     record.actualLength = excerpt.actualLength
-    record.mismatchAt = excerpt.firstDifference
     throw unconfirmed(.valueMismatch, beforeKey, excerpt: excerpt)
   }
 

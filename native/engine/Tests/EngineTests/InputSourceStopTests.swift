@@ -1,10 +1,10 @@
 import XCTest
 @testable import Engine
 
-// #616 (rulings 1291, 1297, 1298): a keyed type_text stopped by an input-source change runs the ordinary read-back
-// against the prefix that was posted: confirmed, exact at the posted count with a place to resume from; otherwise
-// unconfirmed, with at least the last checkpoint that read back (unless the stop's readings contradict it) and at most
-// the whole text, and no count. The
+// #616 (rulings 1291, 1297, 1299): a keyed type_text stopped by an input-source change runs the ordinary read-back
+// against the prefix that was posted: confirmed, and the prefix holding no key that can leave the field and not ending
+// in a Return, exact at the posted count with a place to resume from; anything else carries no number, meta {0, the
+// whole text}. The
 // stop comes between a post and the count: the text is 67 keyed characters, a Unicode run of three that one key down
 // carries, and the rest keyed, 1079 in all; the source switches as the run's key down is posted, and the check before
 // its key up sees it, so the run may be in the field though its key up was never sent (the hosted run's 67 against 70).
@@ -146,8 +146,8 @@ final class InputSourceStopTests: XCTestCase {
     XCTAssertEqual(meta.wire["entered"] as? Int, 3)
   }
 
-  /// Over-delivery: 67 posted, 70 in the field. No read-back confirms 67; the high end is the whole text (ruling 1298),
-  /// and the read-back's own reading of more than was posted is marked.
+  /// Over-delivery: 67 posted, 70 in the field. No read-back confirms 67: no number, and the read-back's own reading of
+  /// more than was posted is marked.
   func testOverDeliveryRaisesTheHighEndAndIsMarked() throws {
     let field = field()
     let (error, meta) = type(text, into: FakeApp(field), switchBefore: 67, onSwitch: { field.value = String(repeating: "a", count: 70) })
@@ -175,22 +175,25 @@ final class InputSourceStopTests: XCTestCase {
 
   // MARK: Where the caret tells
 
+  // MARK: A prefix ending in a Return (ruling 1299)
+
   /// Safari's contenteditable reads an ending Return with its empty last line's placeholder: "x\n\ny" stopped after its
-  /// first Return reads "x\n\n" with the caret at 2, one Return, not two.
-  func testAnEndingReturnsPlaceholderLineIsNoSecondReturn() throws {
+  /// first Return reads "x\n\n" with the caret at 2, which the read-back would confirm. Still no number: a prefix ending
+  /// in a Return is never exact, so it is not read back at all.
+  func testAPrefixEndingInAReturnThatConfirmsCarriesNoNumber() throws {
     let field = field()
     field.lineAtEndAfterReturn = "\n"
     let (error, meta) = type("x\n\ny", into: FakeApp(field), switchAt: "\r")
     XCTAssertEqual(field.value, "x\n\n")
-    XCTAssertEqual(try XCTUnwrap(error).message, "The input source changed after 2 of 4 characters were entered, as the field reads back; type the rest from there.")
-    XCTAssertEqual(meta.wire["entered"] as? Int, 2)
-    XCTAssertNil(record(meta)["readbackAbovePosted"])
+    XCTAssertEqual(try XCTUnwrap(error).message, unconfirmed)
+    XCTAssertNil(meta.wire["entered"])
+    XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 0, "high": 4])
+    XCTAssertEqual([field.count("value"), field.count("range")], [1, 1], "not read back: the snapshot's reads alone")
   }
 
-  /// Ruling 1298, P1-3: "x\n\ny" stopped after the second Return's key down, the field taking only the first and showing
-  /// its placeholder line: "x\n\n" with the caret at 2 reads as the posted prefix, but no caret sits after the second
-  /// Return, so it is no count.
-  func testAPrefixEndingInAReturnNeedsTheCaretAfterIt() throws {
+  /// "x\n\ny" stopped after the second Return's key down, the field taking only the first and showing its placeholder
+  /// line, "x\n\n" with the caret at 2: no number.
+  func testASecondReturnThePlaceholderLineMimicsCarriesNoNumber() throws {
     let field = field()
     field.lineAtEndAfterReturn = "\n"
     let app = FakeApp(field)
@@ -208,26 +211,23 @@ final class InputSourceStopTests: XCTestCase {
       XCTAssertEqual((error as? EngineError)?.message, self.unconfirmed)
     }
     XCTAssertEqual(field.value, "x\n\n")
-    XCTAssertEqual(field.range, NSRange(location: 2, length: 0))
     XCTAssertNil(meta.wire["entered"])
     XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 0, "high": 4])
   }
 
-  /// "x\n" typed whole and stopped at the final source check reads "x\n\n", the caret at 2: the whole text.
-  func testAWholeTextEndingInAReturnWithItsPlaceholderLineIsExact() throws {
+  /// "x\n" typed whole and stopped at the final source check, the field reading "x\n\n": no number.
+  func testAWholeTextEndingInAReturnCarriesNoNumber() throws {
     let field = field()
     field.lineAtEndAfterReturn = "\n"
     let (error, meta) = type("x\n", into: FakeApp(field), switchAt: "\r")
-    XCTAssertEqual(try XCTUnwrap(error).message, "The input source changed after 2 of 2 characters were entered, as the field reads back.")
-    XCTAssertEqual(meta.wire["entered"] as? Int, 2)
+    XCTAssertEqual(try XCTUnwrap(error).message, unconfirmed)
+    XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 0, "high": 2])
   }
 
-  /// Two Returns typed read the same value with the caret after both.
-  func testTwoReturnsWithTheCaretAfterBothAreTwo() throws {
+  /// A Return inside the prefix, text after it confirmed: exact.
+  func testAReturnInsideAConfirmedPrefixIsExact() throws {
     let field = field()
-    var returns = 0
-    let (error, meta) = type("x\n\ny", into: FakeApp(field), switchBefore: 3, onSwitch: { returns = field.value?.filter { $0 == "\n" }.count ?? 0 })
-    XCTAssertEqual(returns, 2)
+    let (error, meta) = type("x\nyz", into: FakeApp(field), switchBefore: 3)
     XCTAssertEqual(try XCTUnwrap(error).message, "The input source changed after 3 of 4 characters were entered, as the field reads back; type the rest from there.")
     XCTAssertEqual(meta.wire["entered"] as? Int, 3)
   }
@@ -253,8 +253,7 @@ final class InputSourceStopTests: XCTestCase {
 
   // MARK: Inside a Unicode-string event
 
-  /// A field holding two of the run's three characters past what was posted: unconfirmed, the whole text the high end,
-  /// marked as more than was posted.
+  /// A field holding two of the run's three characters past what was posted: no number, marked as more than was posted.
   func testAReadingEndingInsideAUnicodeRunMapsToTheRequestsUnits() throws {
     let field = field()
     let (error, meta) = type(text, into: FakeApp(field), switchBefore: 67, onSwitch: { field.value = String(repeating: "a", count: 67) + "日本" })
@@ -273,30 +272,30 @@ final class InputSourceStopTests: XCTestCase {
     XCTAssertNil(record(meta)["readbackAbovePosted"])
   }
 
-  // MARK: The range
+  // MARK: A Tab
 
-  /// A Tab the field ignored, posted and unconfirmed: never an exact count past it; at least the checkpoint before it.
+  /// A prefix ending in a Tab the field ignored, posted and unconfirmed: no number.
   func testAnIgnoredTabIsNeverCountedExactly() throws {
     let field = field("AXTextField")
     field.transform = { $0 == "\t" ? "" : $0 }
     let (error, meta) = type("ab\tcd", into: FakeApp(field), switchAt: "\t")
     XCTAssertEqual(try XCTUnwrap(error).message,
-                   "The input source changed part-way, so cua could not confirm how much was entered: at least 2 of 5 characters; read the field before continuing.")
-    XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 2, "high": 5])
+                   unconfirmed)
+    XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 0, "high": 5])
     XCTAssertEqual(record(meta)["checkpoints"] as? Int, 1)
   }
 
-  /// The low end is the last checkpoint that read back when nothing the stop read contradicts it.
-  func testTheLowEndIsTheLastCheckpointWhenNothingElseReadsBack() throws {
+  /// A Tab inside the prefix, its checkpoint read back, the reads after the stop failing: no number.
+  func testACheckpointBeforeAStopIsNoNumber() throws {
     let field = field("AXTextField")  // a Tab leaves it: the text before it is read back first
     let (error, meta) = type("ab\tcd", into: FakeApp(field), switchAt: "c", onSwitch: { field.failingAfterTyping["value"] = .max })
     XCTAssertEqual(try XCTUnwrap(error).message,
-                   "The input source changed part-way, so cua could not confirm how much was entered: at least 2 of 5 characters; read the field before continuing.")
-    XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 2, "high": 5])
+                   unconfirmed)
+    XCTAssertEqual(meta.wire["enteredRange"] as? [String: Int], ["low": 0, "high": 5])
   }
 
-  /// Ruling 1298, P1-1: a checkpoint at 2, then the field cleared, then a stop with nothing posted past the checkpoint.
-  /// The stop's read-back reads the field empty, which contradicts the checkpoint: no count, no place to resume from.
+  /// A checkpoint at 2, then the field cleared, then a stop with nothing posted past the checkpoint: the read-back reads
+  /// the field empty, so no number and no place to resume from.
   func testACheckpointTheFieldNoLongerShowsIsNoCount() throws {
     let field = field("AXTextField")
     let (error, meta) = type("ab\tcd", into: FakeApp(field), switchBefore: 2, onSwitch: {
@@ -400,6 +399,19 @@ final class InputSourceStopTests: XCTestCase {
     XCTAssertEqual(try XCTUnwrap(noneError).message, unconfirmed)
     XCTAssertEqual(noneMeta.wire["enteredRange"] as? [String: Int], ["low": 0, "high": 1079])
     XCTAssertEqual(late.count("value") + none.count("value"), 0)
+  }
+
+  /// A password field whose length matched what was posted and then grew past it before the quiet window closed (the
+  /// length poll's held match left, its `.changed` exit): no number, and marked.
+  func testAPasswordFieldsHeldMatchLeftForMoreIsMarked() throws {
+    let field = field("AXSecureTextField")
+    field.changeAfterReads = 3  // the snapshot's batch, then a match held, then two more characters
+    field.change = { $0.deliver(Array("bb".utf16)) }
+    let (error, meta) = type(text, into: FakeApp(field), switchAt: run)
+    XCTAssertEqual(try XCTUnwrap(error).message, unconfirmed)
+    XCTAssertEqual(record(meta)["readbackAbovePosted"] as? Bool, true)
+    XCTAssertEqual(record(meta)["reason"] as? String, "lengthMismatch")
+    XCTAssertEqual(field.count("value"), 0)
   }
 
   func testAPasswordFieldWhoseLengthCannotBeReadStatesTheRange() throws {

@@ -159,6 +159,20 @@ func readbackLengthJudged(count: ReadbackWalkRead<Int>, range: NSRange?, basis: 
   return .confirmed
 }
 
+/// #616 (ruling 1299, 4): whether a read shows more typed than `typed` units: a count past the basis's less its selection
+/// plus them, or (the caret's basis) a caret past them. A diagnostic only (`TypeReadback.countAtStop`); nothing decides
+/// on it.
+func readbackLengthPast(count: ReadbackWalkRead<Int>, range: NSRange?, basis: ReadbackLengthBasis, typed: Int) -> Bool {
+  switch basis {
+  case .count(let before, let selection):
+    guard case .value(let now) = count else { return false }
+    return now > before - (selection?.length ?? 0) + typed
+  case .caret(let start):
+    guard let range, range.location <= readbackLengthLimit else { return false }
+    return range.location > start.location + typed
+  }
+}
+
 /// Whether a read is past where a genuine field can ever be, so the poll ends at it (#414, the hosted qualification's
 /// fix): a caret whose location is past the text's end, since a genuine caret rises from the selection's start to
 /// location + typed and never beyond; or, from a basis with nothing selected (an empty range, or an empty field read

@@ -29,7 +29,7 @@
 // failure that posted none of its input, #604) rides on the error as its `meta`, as cua's macOS client carries its own;
 // an older engine sends none, and the secret wrapper then answers that the secret may have been entered.
 // `restart: true` ends that engine and fails every other request pending on
-// it with the same error; a line that is not JSON or carries no numeric id ends it too; an engine that exits fails what
+// it with the same sentence, never the answer's meta, which is its own request's; a line that is not JSON or carries no numeric id ends it too; an engine that exits fails what
 // was pending with its status and the last 8 KiB of its stderr. The next request starts a fresh engine. As the vendor's
 // transport does, the child's pipes are unref'd and the child is ref'd only while a request is pending, so an idle
 // engine never holds the worker; the engine ends with the worker.
@@ -138,7 +138,9 @@ export function createEngineClient({path, desktop = 'shared', env, versionTimeou
     // error's `meta`, which the secret wrapper reads as it reads macOS's (src/services/sky.mjs, secretUnentered)
     const meta = answer.meta;
     if (meta !== null && typeof meta === 'object' && !Array.isArray(meta)) error.meta = {...meta};
-    if (answer.restart === true) retire(proc, error);
+    // the other requests pending on the engine fail with the sentence alone: the answer's record is its own request's,
+    // and one of theirs may have posted its input (#604)
+    if (answer.restart === true) retire(proc, new Error(error.message));
     waiter.reject(error);
   }
 

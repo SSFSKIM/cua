@@ -187,8 +187,9 @@ function launchAppId(request) {
 // worker's: createElicitation, requestMeta).
 // On macOS every request's time through handleRpc, success or failure, is set as `cua/serviceMs` through
 // `setResponseMeta` (the trusted worker's nodeRepl.setResponseMeta, on either host) read with `now`. `cuaEngine` says
-// the service is cua's own engine's, macOS's or Linux's (isCuaEngineService), whose record that nothing was posted a failure's
-// diagnostic may rest on; with any other service every failure after substitution may have entered the secret.
+// the selected backend's record that nothing was posted is one a failure's diagnostic may rest on (engineRecordTrusted:
+// cua's macOS engine, or cua's Linux service on the engine the launch verified); with any other backend every failure
+// after substitution may have entered the secret.
 export function createSkyService({loadVendor, secrets, secretsUnavailable = null, platform = process.platform, env = process.env, cuaEngine = false,
   nodeRepl = globalThis.nodeRepl, openApplication = target => globalThis.nodeRepl.launchServices.openApplication(target),
   now = () => performance.now(), setResponseMeta = meta => globalThis.nodeRepl?.setResponseMeta?.(meta)}) {
@@ -279,22 +280,37 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
   return {handleRpc, kernelReset};
 }
 
-// cua's own engine services, macOS's (./engine/service.mjs, #602) and Linux's (./engine/linux/service.mjs, #604), the
-// selections whose failures' input metas the wrapper reads for what was entered: the module CUA_SKY_SERVICE names is one
-// when both resolve to the same file.
-const CUA_ENGINE_SERVICES = ['./engine/service.mjs', './engine/linux/service.mjs'].map(path => fileURLToPath(new URL(path, import.meta.url)));
+// cua's own engine services, macOS's (./engine/service.mjs, #602) and Linux's (./engine/linux/service.mjs, #604): the
+// module CUA_SKY_SERVICE names is one when both resolve to the same file.
+const MACOS_ENGINE_SERVICE = fileURLToPath(new URL('./engine/service.mjs', import.meta.url));
+const LINUX_ENGINE_SERVICE = fileURLToPath(new URL('./engine/linux/service.mjs', import.meta.url));
 const realPath = path => { try { return realpathSync(path); } catch { return null; } };
-export function isCuaEngineService(servicePath) {
+const isService = (servicePath, service) => {
   if (typeof servicePath !== 'string' || !isAbsolute(servicePath)) return false;
   const named = realPath(servicePath);
-  return named !== null && CUA_ENGINE_SERVICES.some(engine => realPath(engine) === named);
+  return named !== null && realPath(service) === named;
+};
+export const isCuaEngineService = servicePath => isService(servicePath, MACOS_ENGINE_SERVICE) || isService(servicePath, LINUX_ENGINE_SERVICE);
+
+// Whether the launch environment `env` selects a backend whose record that nothing was posted the wrapper may rest on:
+// cua's macOS engine service, which drives the approved engine bundle; or cua's Linux service driving the engine the
+// launch verified, the installed one, its bytes checked against its install record (CUA_ENGINE_SOURCE installed,
+// src/runtime/launch.mjs; #604's fix wave 1). The Linux service is the same module whatever engine it spawns, and an
+// override (CUA_LINUX_ENGINE_BIN) only has to run and report a version, so its record could claim nothing was posted
+// after it posted: an override, or a launch naming no source, keeps every failure on "may have been entered".
+export function engineRecordTrusted(env) {
+  const servicePath = env.CUA_SKY_SERVICE;
+  if (isService(servicePath, MACOS_ENGINE_SERVICE)) return true;
+  return isService(servicePath, LINUX_ENGINE_SERVICE) && env.CUA_ENGINE_SOURCE === 'installed';
 }
 
-// The service as the trusted worker runs it, configured by the launch environment.
-export function skyServiceFromEnv(env = process.env) {
+// The service as the trusted worker runs it, configured by the launch environment; `platform` is the process's unless a
+// test names another.
+export function skyServiceFromEnv(env = process.env, {platform} = {}) {
   const servicePath = env.CUA_SKY_SERVICE;
   return createSkyService({
-    cuaEngine: isCuaEngineService(servicePath),
+    ...(platform === undefined ? {} : {platform}),
+    cuaEngine: engineRecordTrusted(env),
     loadVendor: async () => {
       if (!servicePath) throw new Error('cua: the sky service is not configured for this runtime (CUA_SKY_SERVICE) [sky_not_configured]');
       return import(pathToFileURL(servicePath).href);

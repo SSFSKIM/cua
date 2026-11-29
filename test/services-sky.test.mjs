@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {symlinkSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createSkyService, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
+import {createSkyService, engineRecordTrusted, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
 import {SecretStoreError} from '../src/secrets/store.mjs';
 
 const VALUES = {'WORK_PASSWORD': 'sentinel-Value-1f9c', 'OTHER_LABEL': 'sentinel-Other-77ab'};
@@ -405,8 +405,15 @@ test('P2-4: the record is read only from cua\'s engine as the selected backend, 
   writeFileSync(join(dir, 'vendor.mjs'), 'export const handleRpc = async () => null;\n');
   assert.equal(isCuaEngineService(engine), true);
   assert.equal(isCuaEngineService(join(dir, 'service.mjs')), true, 'a link to it');
-  // #604: cua's Linux service is cua's engine as the selected backend too
-  assert.equal(isCuaEngineService(fileURLToPath(new URL('../src/services/engine/linux/service.mjs', import.meta.url))), true, 'the Linux service');
+  // #604: cua's Linux service is cua's engine as the selected backend too, and its record is trusted only from the
+  // engine the launch verified (fix wave 1; the real service with an override: services-sky-linux-record.test.mjs)
+  const linux = fileURLToPath(new URL('../src/services/engine/linux/service.mjs', import.meta.url));
+  assert.equal(isCuaEngineService(linux), true, 'the Linux service');
+  assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: engine}), true, 'macOS: the approved bundle');
+  assert.equal(engineRecordTrusted({CUA_SKY_SERVICE: linux, CUA_ENGINE_SOURCE: 'installed'}), true, 'Linux: the installed engine');
+  for (const env of [{CUA_SKY_SERVICE: linux, CUA_ENGINE_SOURCE: 'override'}, {CUA_SKY_SERVICE: linux}, {CUA_SKY_SERVICE: join(dir, 'vendor.mjs'), CUA_ENGINE_SOURCE: 'installed'}, {}]) {
+    assert.equal(engineRecordTrusted(env), false, JSON.stringify(env));
+  }
   for (const other of [join(dir, 'vendor.mjs'), join(dir, 'missing.mjs'), 'src/services/engine/service.mjs', undefined, '']) {
     assert.equal(isCuaEngineService(other), false, String(other));
   }

@@ -115,17 +115,18 @@ test('#604: a failure\'s input record rides on the error as its meta, as macOS\'
   for (const text of ['typed', 'listed', 'null']) assert.equal(Object.hasOwn(await failure(text), 'meta'), false, text);
 });
 
-test('restart: true ends that engine and fails what else was pending; the next request starts a fresh engine, its version checked again', async t => {
+test('restart: true ends that engine and fails what else was pending, with no record of the answered request\'s; the next request starts a fresh engine, its version checked again', async t => {
   const engine = fakeLinuxEngine(t, {behaviour: `export async function answer(command, input, ctx) {
-    if (command === 'move') return {error: 'the X connection broke', restart: true};
+    if (command === 'move') return {error: 'the X connection broke', restart: true, meta: {beforeInput: true}};
     if (command === 'press_key') { await new Promise(resolve => setTimeout(resolve, 2000)); return undefined; }
   }`});
   const made = client(t, engine);
   await made.capabilities();
   const slow = made.request('press_key', {key: 'a'});
   const broken = made.request('move', {x: 1, y: 2});
-  await assert.rejects(broken, {message: 'the X connection broke'});
-  await assert.rejects(slow, {message: 'the X connection broke'});
+  await assert.rejects(broken, error => error.message === 'the X connection broke' && error.meta?.beforeInput === true);
+  // #604 fix wave 1: the record is the answered request's alone; what else was pending may have posted its input
+  await assert.rejects(slow, error => error.message === 'the X connection broke' && !Object.hasOwn(error, 'meta'));
   assert.equal((await made.request('list_windows', {})).length, 2);
   const spawns = engine.spawns();
   assert.equal(spawns.length, 2);

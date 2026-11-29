@@ -66,6 +66,11 @@
 //   CUA_ENGINE_BIN                           computer surface, linux: cua-engine, installed under
 //                                            <home>/engine/linux or named by CUA_LINUX_ENGINE_BIN (its canonical path,
 //                                            the selection's), which cua's Linux service spawns as a child over stdio
+//   CUA_ENGINE_SOURCE                        computer surface, linux: how the selection found CUA_ENGINE_BIN, `installed`
+//                                            (the home's engine, its bytes verified against its install record) or
+//                                            `override` (CUA_LINUX_ENGINE_BIN: run, never verified). The secret wrapper
+//                                            trusts the engine's record that nothing was entered only from `installed`
+//                                            (src/services/sky.mjs engineRecordTrusted; #604)
 //   CUA_DESKTOP_MODE                         computer surface, cua's engine selected: the device mode (desktopModeFor:
 //                                            shared or dedicated), which cua's Linux service passes to the engine as
 //                                            --desktop, and cua's macOS service names in its connection's ping (#282:
@@ -341,7 +346,8 @@ export function buildLaunch({runtime, home, sessionId, surfaces = ['computer'], 
   // On Linux cua's engine runs behind cua's own service (#171 M3), in the device mode the session resolves.
   if (enabled.includes('computer')) {
     if (linux) {
-      Object.assign(env, {CUA_SKY_SERVICE: LINUX_ENGINE_SERVICE, CUA_ENGINE_BIN: linuxEngine.path, CUA_DESKTOP_MODE: desktopModeFor({env: ambient}).mode});
+      Object.assign(env, {CUA_SKY_SERVICE: LINUX_ENGINE_SERVICE, CUA_ENGINE_BIN: linuxEngine.path, CUA_ENGINE_SOURCE: linuxEngine.source,
+        CUA_DESKTOP_MODE: desktopModeFor({env: ambient}).mode});
     } else {
       Object.assign(env, cuaEngine ? {CUA_SKY_SERVICE: ENGINE_SERVICE, CUA_ENGINE_APP: cuaEngine.bundlePath, CUA_DESKTOP_MODE: desktopModeFor({env: ambient}).mode,
         ...cursorEnv(cursor ?? cursorContext({env: ambient}))}

@@ -165,6 +165,7 @@ export class CdpController extends Emitter {
   frameSessionsByTabId = new Map();             // tabId -> Map(frameId | targetId -> session)
   frameSessionsBySessionId = new Map();         // sessionId -> {frameId, sessionId, target, targetId}
   initializedFrameSessions = new WeakSet();
+  inputFramesByTabId = new Map();               // tabId -> Map(sessionId -> {target, readied, readying}) (#620)
   frameSessionInitializationPromises = new WeakMap();
   attachedFrameTargetIdsByTabId = new Map();
   oopifAutoAttachTabIds = new Set();
@@ -272,6 +273,9 @@ export class CdpController extends Emitter {
     } catch (error) {
       if (isUnattached(error) && canRetry) return await this.executeTargetCdp(target, method, params, options, false);
       throw classified(error);
+    }
+    if (this.unbufferedInput && method.startsWith('Input.') && !isNested(target)) {
+      await this.readyInputFrames(target.tabId, options);
     }
     if (options.prepareDispatch != null) await afterChecking(options, options.prepareDispatch);
     // A dialog may have opened, or the budget run out, while the tab was attached or the dispatch prepared.
@@ -657,23 +661,43 @@ export class CdpController extends Emitter {
   // (a click's move, a drag's moves) for the target's next frame: up to a second each. With the Overlay domain enabled
   // the renderer dispatches input without that wait (Blink's InspectorOverlayAgent::enable sets
   // SetNeedsUnbufferedInputForDebugger); Overlay needs DOM enabled first. Nothing is drawn and the frame rate stays as
-  // it was (#610's remedies). Sent to every target input goes to, at each attachment; best effort, as focus emulation:
+  // it was (#610's remedies). Sent to the tab at each attachment, to a frame as a caller resolves it, and to an
+  // auto-attached frame before an action's input (readyInputFrames); best effort, as focus emulation:
   // a target that refuses keeps the wait, and only a spent budget fails the attachment. A frame's are sent with the
   // debugger kept on timeout: the host detaches the whole tab when a command to any of its targets passes its limit,
   // and a frame that stalls must cost only its own setup (#620's re-review).
-  // `passive`: sent for no action of the turn (a frame's auto-attach), so the host leaves the tab in the turn it belongs to.
-  async enableUnbufferedInput(target, options = {}, {passive = false} = {}) {
+  async enableUnbufferedInput(target, options = {}) {
     if (!this.unbufferedInput) return;
     for (const method of ['DOM.enable', 'Overlay.enable']) {
       try {
         const timeoutMs = callTimeout(options);
         await this.api.executeCdp({target, method, commandParams: {}, ...(isNested(target) ? {preserveDebuggerOnTimeout: true} : {}),
-          ...(passive ? {passive: true} : {}), ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
+          ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
       } catch (error) {
         if (isDeadlineError(error)) throw error;
         return;
       }
     }
+  }
+
+  // #620: a coordinate click can be the first thing sent into an out-of-process frame: Chrome routes the tab's mouse
+  // event into the frame's own widget, whose flag the tab's Overlay does not set. So before the first Input of an
+  // action to a tab, every frame session that auto-attached in it and is not readied yet is readied, in parallel and
+  // within the action's budget; a refusal or a timeout is swallowed (a refusing frame is not asked again, a timed-out
+  // one is at the next input), and the input goes on. Readying runs only here, inside an action, never as a frame
+  // attaches: the action already owns the tab, so nothing it sends can change which turn owns it. 2026-11-29 (#620's
+  // third review): readying sent in the background as each frame attached was dropped, after three reviews each
+  // found a way it changed a tab's owner (the host's touch moving an earlier turn's tab, a turn begun in the host or
+  // tracked by the service for its end, an older host ignoring a passive flag).
+  async readyInputFrames(tabId, options) {
+    const frames = this.inputFramesByTabId.get(tabId);
+    if (frames == null) return;
+    await Promise.all([...frames.values()].filter(frame => !frame.readied).map(frame => {
+      frame.readying ??= this.enableUnbufferedInput(frame.target, options)
+        .then(() => { frame.readied = true; }, () => {})
+        .finally(() => { frame.readying = null; });
+      return frame.readying;
+    }));
   }
 
   async enableOopifAutoAttachForTarget(target, options = {}) {
@@ -843,6 +867,7 @@ export class CdpController extends Emitter {
     // The frame targets attached for the tab stay remembered (the vendor's choice): the host may still hold their
     // debuggees after losing the tab's, and the next detach or close releases them.
     this.deleteFrameSessionsForTab(tabId);
+    this.inputFramesByTabId.delete(tabId);
     this.jsDialogsByTabId.delete(tabId);
     this.oopifAutoAttachTabIds.delete(tabId);
     this.discardRawCdpEventsForTab(tabId);
@@ -891,6 +916,12 @@ export class CdpController extends Emitter {
     if (typeof tabId !== 'number' || typeof sessionId !== 'string' || !isFrameTarget(info)) return;
     const targetId = targetIdOf(info);
     if (targetId == null) return;
+    // For readyInputFrames, kept apart from the frame-session maps: they forget a live session on a frameDetached swap.
+    if (this.unbufferedInput) {
+      const frames = this.inputFramesByTabId.get(tabId) ?? new Map();
+      this.inputFramesByTabId.set(tabId, frames);
+      if (!frames.has(sessionId)) frames.set(sessionId, {target: {tabId, sessionId}, readied: false, readying: null});
+    }
     const known = this.frameSessionsBySessionId.get(sessionId);
     if (known != null) {
       this.setFrameSessionTargetId(tabId, targetId, known);
@@ -899,19 +930,10 @@ export class CdpController extends Emitter {
     const session = {frameId: null, sessionId, target: {tabId, sessionId}, targetId};
     this.frameSessionsBySessionId.set(sessionId, session);
     this.setFrameSessionTargetId(tabId, targetId, session);
-    // Readied at once on Linux, unawaited (#620's re-review): a coordinate click can be the first thing sent into an
-    // out-of-process frame, and Chrome routes the tab's mouse event into the frame's own widget, which the tab's
-    // Overlay does not reach. The frame's initialisation sends them again when a caller resolves it; a repeat is
-    // harmless. It must leave ownership exactly as it was without it (#620's third review), since the attach is
-    // Chrome's doing, not the turn's: it is sent `passive`, so the host does not move an earlier turn's tab into this
-    // one (whose late cleanup would then leave the tab open and attached), and only once the live turn has used the
-    // browser, so it never begins a turn in the host (which resumes handed-off tabs into it) nor has one tracked for
-    // its end. The initialisation runs inside an action of the turn, and touches as any command does.
-    if (this.api.usedThisTurn?.() === false) return;
-    this.enableUnbufferedInput(session.target, {}, {passive: true}).catch(() => {});
   }
 
   handleDetachedFromTarget(event) {
+    this.inputFramesByTabId.get(event.source.tabId)?.delete(event.params.sessionId);
     const session = this.frameSessionsBySessionId.get(event.params.sessionId);
     if (session != null) this.deleteFrameSession(session);
   }

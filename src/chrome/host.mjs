@@ -23,9 +23,7 @@
 //   intercepts it), enforces timeoutMs (default 10 s) and on timeout detaches the tab unless preserveDebuggerOnTimeout,
 //   answering the vendor extension's timeout wording; the next command then answers "Debugger unattached", the string
 //   the service's single re-attach recovers from (browser-service.mjs 47585-47595). A command still waiting at its
-//   timeout (a close behind its window check) is never sent. A command marked `passive` (cua's own, #620: the service
-//   readying a frame as it attaches, which no action of the turn asked for) leaves the tab in the turn it belongs to,
-//   where any other command takes it into the turn that sent it.
+//   timeout (a close behind its window check) is never sent.
 // - A detach the user caused (canceled_by_user) is forwarded as onCDPDetach and the tab is never attached again.
 // - No close the host makes or relays takes a window's last tab with it (closeTab): Chrome closes a window with its last
 //   tab, and a profile left with no window unloads, its extension and this host with it, so the next session finds the
@@ -530,12 +528,12 @@ export function createHost({extension: port, hello, home = null, now = () => new
       return {};
     },
 
-    async executeCdp({target, method, commandParams, timeoutMs, preserveDebuggerOnTimeout, passive}, s, turn) {
+    async executeCdp({target, method, commandParams, timeoutMs, preserveDebuggerOnTimeout}, s, turn) {
       if (typeof method !== 'string') refuse('executeCdp requires a method');
       const {tabId, sessionId, targetId} = target ?? {};
       if (sessionId != null && targetId != null) refuse('CDP target must provide either sessionId or targetId, not both.');
       const tab = ownedTab(s, tabId, 'executeCdp');
-      if (passive !== true) touch(s, tab, turn);
+      touch(s, tab, turn);
       if (!tab.attached) refuse('Debugger unattached');
       let debuggee = {tabId};
       if (targetId != null) {

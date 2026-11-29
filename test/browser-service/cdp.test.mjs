@@ -169,40 +169,105 @@ test('unbufferedInput: an out-of-process frame\'s session is readied the same wa
   const enables = api.calls.filter(c => ['DOM.enable', 'Overlay.enable'].includes(c.params?.method));
   assert.deepEqual(enables.map(c => c.params.preserveDebuggerOnTimeout), [true, true],
     'a frame\'s enable that stalls must not cost the tab its debugger (#620\'s re-review)');
-  assert.deepEqual(enables.map(c => c.params.passive), [undefined, undefined], 'sent within a caller\'s action, so it touches as any command does');
 });
 
-test('unbufferedInput: a frame target is readied as it auto-attaches, before any caller resolves it, keeping the debugger on timeout (#620)', async () => {
-  const {api} = await attached();
-  const linux = scriptedApi();
-  const cdp = new CdpController(linux, {unbufferedInput: true});
+// #620, fix wave 4: an out-of-process frame is readied inside the action that sends input, never in the background.
+// Readying sent outside an action had to be kept from changing which turn owns the tab (three reviews found three ways
+// it did), so nothing is sent until an action sends Input to the tab, which owns the tab already.
+const S2 = '2C4E6A8B0D1F3A5C7E9B1D3F5A7C9E0B';
+const T2 = '7F5D3B1A9E8C6A4F2D0B8E6C4A2F0D9B';
+const inputTo = (cdp, tab = TAB) => cdp.call(tab, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2, button: 'none', buttons: 0});
+
+test('unbufferedInput: an auto-attached frame is readied before the tab\'s first Input, once per session, kept on timeout; nothing before (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
   await cdp.attach(TAB);
-  linux.calls.length = 0;
-  linux.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  api.calls.length = 0;
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget({sessionId: S2, targetId: T2}));
   await drain();
-  assert.deepEqual(ops(linux), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`]);
-  assert.deepEqual(linux.calls.map(c => c.params.preserveDebuggerOnTimeout), [true, true]);
-  assert.deepEqual(linux.calls.map(c => c.params.passive), [true, true], 'passive: no action of the turn asked for it (#620\'s third review)');
-  assert.deepEqual(linux.calls.map(c => c.params.target), [{tabId: TAB, sessionId: OOPIF_SESSION}, {tabId: TAB, sessionId: OOPIF_SESSION}]);
-  const unused = scriptedApi();
-  unused.usedThisTurn = () => false;
-  const idle = new CdpController(unused, {unbufferedInput: true});
-  await idle.attach(TAB);
-  unused.calls.length = 0;
-  unused.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  assert.deepEqual(api.calls, [], 'nothing is sent as a frame attaches');
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '1'});
+  assert.deepEqual(ops(api), ['Runtime.evaluate@tab'], 'nor before a command that is not input');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.equal(ops(api).at(-1), 'Input.dispatchMouseEvent@tab');
+  assert.deepEqual(ops(api).slice(0, -1).sort(), [`DOM.enable@${OOPIF_SESSION}`, `DOM.enable@${S2}`, `Overlay.enable@${OOPIF_SESSION}`, `Overlay.enable@${S2}`].sort());
+  assert.deepEqual(ops(api).slice(0, 2).sort(), [`DOM.enable@${OOPIF_SESSION}`, `DOM.enable@${S2}`].sort(), 'the sessions in parallel');
+  assert.ok(api.calls.slice(0, -1).every(c => c.params.preserveDebuggerOnTimeout === true));
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'later input pays nothing');
+});
+
+test('unbufferedInput: a detached frame session is dropped from the readying; a frameDetached swap keeps it (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget({sessionId: S2, targetId: T2}));
+  api.event({tabId: TAB}, 'Target.detachedFromTarget', {sessionId: S2, targetId: T2});
+  // Chrome's swap as the frame moves out of process: the frame-session maps forget the session, the target lives on.
+  api.event({tabId: TAB}, 'Page.frameDetached', {frameId: OOPIF_FRAME, reason: 'swap'});
   await drain();
-  assert.deepEqual(unused.calls, [], 'a live turn that has not used the browser yet is not begun by the readying');
-  const refusing = scriptedApi();
-  const quiet = new CdpController(refusing, {unbufferedInput: true});
-  await quiet.attach(TAB);
-  refusing.calls.length = 0;
-  refusing.fail('DOM.enable', 'DOM agent is not available');
-  refusing.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
-  await drain();
-  assert.deepEqual(ops(refusing), [`DOM.enable@${OOPIF_SESSION}`], 'a refusal is swallowed, and Overlay is not asked for');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab']);
+});
+
+test('unbufferedInput: a frame\'s refused enable fails nothing and is not asked again; a timed-out one is, at the next input (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
   api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
   await drain();
-  assert.deepEqual(api.calls, [], 'without the option (macOS) nothing is sent');
+  api.calls.length = 0;
+  api.fail('DOM.enable', 'DOM agent is not available');
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab'], 'refused: the input goes on, Overlay is not asked for');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'a refusing target is not asked again');
+  const slow = scriptedApi();
+  const again = new CdpController(slow, {unbufferedInput: true});
+  await again.attach(TAB);
+  slow.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  slow.calls.length = 0;
+  slow.fail('Overlay.enable', HOST_TIMEOUT(10000, 'Overlay.enable'));
+  await inputTo(again);
+  assert.equal(ops(slow).at(-1), 'Input.dispatchMouseEvent@tab', 'a frame that timed out does not fail the input');
+  slow.calls.length = 0;
+  await inputTo(again);
+  assert.deepEqual(ops(slow), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab'], 'it is asked again');
+});
+
+test('unbufferedInput: a tab attached again forgets its frames; they are readied again as they attach again (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  await inputTo(cdp);
+  api.detached({tabId: TAB, reason: 'target_closed'});
+  await cdp.attach(TAB);
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'the old session is gone with the tab\'s attachment');
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab']);
+});
+
+test('without unbufferedInput (macOS) a frame is not readied before input (#620)', async () => {
+  const {api, cdp} = await attached();
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab']);
 });
 
 test('without unbufferedInput (macOS) readying sends neither enable (#620)', async () => {
@@ -848,10 +913,13 @@ test('real host: a frame\'s enable that stalls past its limit times out alone; t
   t.after(() => host.ext.releaseCdp('Overlay.enable'));
   host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
   const frameOverlay = () => host.ext.calls.filter(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION).length;
-  await waitFor(() => frameOverlay() === 1, 'the frame to be readied as it attached');
-  // A caller resolving the frame with a short budget: its setup's Overlay.enable stalls too, and the host times it out.
+  await waitFor(() => cdp.frameSessionsBySessionId.has(OOPIF_SESSION), 'the frame to be known');
+  // A caller resolving the frame with a short budget: its setup's Overlay.enable stalls, and the host times it out.
   await cdp.targetForFrameOrAttach(tabId, OOPIF_FRAME, {timeoutMs: 100});
-  await waitFor(() => frameOverlay() === 2, 'the frame\'s own setup to ask again');
+  await waitFor(() => frameOverlay() === 1, 'the frame\'s setup to ask for Overlay');
+  // An input with a short budget: the frame's readying stalls the same way, and the input still goes out.
+  assert.deepEqual(await cdp.call(tabId, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2}, {timeoutMs: 100}), {});
+  assert.equal(frameOverlay(), 2, 'the input readied the frame');
   await sleep(300);
   assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'the tab\'s debugger is kept');
   assert.equal(cdp.isTabAttached(tabId), true);
@@ -859,10 +927,10 @@ test('real host: a frame\'s enable that stalls past its limit times out alone; t
   assert.equal(attaches(), before, 'no re-attach');
 });
 
-// #620's third review: the readying a frame's auto-attach sets off is no use of the tab. Sent as an ordinary command it
-// would move a tab of an earlier turn into the turn now running (the host's touch), and that turn's late cleanup would
-// leave the tab open and attached.
-test('real host: a frame auto-attaching in an earlier turn\'s tab does not move the tab into the current turn; the late cleanup closes it (#620)', async t => {
+// #620's third review, and the route fix wave 4 took: readying sent as a frame auto-attaches is no use of the tab, and
+// any request it makes can change which turn owns the tab (the host's touch, the turn the host begins, the turn the
+// service tracks for its end). So nothing is sent until an action sends input to the tab.
+test('real host: nothing reaches the host as a frame attaches; an earlier turn\'s late cleanup still closes its tab; the next input readies a frame (#620)', async t => {
   const host = await startRealHost(t);
   let meta = {session_id: 'cdp-turns', turn_id: 'task-1'};
   const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => meta});
@@ -872,10 +940,20 @@ test('real host: a frame auto-attaching in an earlier turn\'s tab does not move 
   await cdp.attach(tabId);
   meta = {session_id: 'cdp-turns', turn_id: 'task-2'};
   await api.getTabs();                                  // task-2 has used the browser; task-1's end is late
+  const requests = host.ext.calls.length;
   host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
-  const frameOverlay = () => host.ext.calls.some(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION);
-  await waitFor(frameOverlay, 'the frame to be readied as it attached');
+  await waitFor(() => cdp.frameSessionsBySessionId.has(OOPIF_SESSION), 'the service to hear of the frame');
+  await sleep(100);
+  assert.deepEqual(host.ext.calls.slice(requests), [], 'no command outside an action');
   await api.turnEnded({session_id: 'cdp-turns', turn_id: 'task-1'});
   assert.equal(host.ext.state.tabs.has(tabId), false, 'task-1\'s unmarked tab closes with task-1');
   assert.equal(host.ext.state.held.has(`tab:${tabId}`), false);
+
+  const {id: next} = await api.createTab();
+  await cdp.attach(next);
+  host.ext.cdpEvent({tabId: next}, 'Target.attachedToTarget', attachedToTarget({sessionId: S2, targetId: T2}));
+  await waitFor(() => cdp.frameSessionsBySessionId.has(S2), 'the service to hear of the frame');
+  await cdp.call(next, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2});
+  assert.deepEqual(host.ext.calls.filter(c => c.params?.sessionId === S2).map(c => c.params.method), ['DOM.enable', 'Overlay.enable'],
+    'readied by the input, in task-2\'s own action');
 });

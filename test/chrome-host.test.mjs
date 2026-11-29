@@ -488,24 +488,6 @@ test('a tab of turn N used by turn N+1 before turn N ends belongs to N+1', async
   assert.equal(ext.state.tabs.has(tab.id), false);
 });
 
-test('a passive executeCdp (the service\'s readying as a frame attaches, #620) does not move a tab of turn N into turn N+1', async () => {
-  const {ext, client, session} = setup();
-  const a = session(client(), 'sA', 'task-1');
-  const tab = await a.call('createTab', {});
-  await a.call('attach', {tabId: tab.id});
-  a.turn = 'task-2';
-  await a.call('getTabs', {});                // task-2 has begun; task-1's turnEnded is late
-  assert.deepEqual(await a.call('executeCdp', {target: {tabId: tab.id, sessionId: 'S1'}, method: 'Overlay.enable', commandParams: {}, passive: true}), {});
-  await a.end('task-1');
-  assert.equal(ext.state.tabs.has(tab.id), false, 'it closes with task-1, as without the command');
-  assert.equal(ext.state.held.has(`tab:${tab.id}`), false);
-  const b = session(client(), 'sB', 'task-1');
-  const other = await b.call('createTab', {});
-  b.turn = 'task-2';
-  await assert.rejects(b.call('executeCdp', {target: {tabId: other.id}, method: 'Overlay.enable', commandParams: {}, passive: true}), /Debugger unattached/,
-    'a passive command is refused, as any, on a tab not attached');
-});
-
 test('a turn that has ended takes no new tabs; one ending while createTab is in flight closes the new tab', async () => {
   const {ext, client, session, sent} = setup();
   const a = session(client(), 'sA', 'task-1');

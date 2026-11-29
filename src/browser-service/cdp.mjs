@@ -61,8 +61,6 @@ const callTimeout = options => (options.deadline ? options.deadline.timeoutMs(op
 const dispatchTimeout = options => { options.beforeDispatch?.(); return callTimeout(options); };
 const withinDeadline = (work, options) => (options.deadline ? options.deadline.race(work) : work);
 const afterChecking = async (options, start) => { checkDeadline(options); return await withinDeadline(start(), options); };
-// What an attachment made for a command may use of the command's options: its budget, never its dispatch hooks (the
-// no-replay rule's beforeDispatch marks the command's own dispatch, not the setup's).
 // A call's options inside an action: with no budget of its own, the action's cap once that ends before the host's own
 // limit would (a limit the host enforces, and the only one that detaches the tab).
 const withinCap = options => {
@@ -70,6 +68,8 @@ const withinCap = options => {
   if (cap == null || options.deadline != null || (options.timeoutMs === undefined && cap.remaining() >= HOST_CDP_TIMEOUT_MS)) return options;
   return {...options, deadline: cap};
 };
+// What an attachment made for a command may use of the command's options: its budget, never its dispatch hooks (the
+// no-replay rule's beforeDispatch marks the command's own dispatch, not the setup's).
 const setupOptions = options => ({
   ...(options.deadline !== undefined ? {deadline: options.deadline} : {}),
   ...(options.timeoutMs !== undefined ? {timeoutMs: options.timeoutMs} : {}),

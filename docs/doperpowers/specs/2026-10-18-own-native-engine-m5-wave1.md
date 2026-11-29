@@ -375,14 +375,21 @@ session's to add on `docs/117-progress`).
   engine's designed 5 s wait for a window, which the cell expects to end in a refusal. The vendor's identical
   answer carries the error name unknownError. 1284's predicate would have printed both as cua findings and withheld
   the clean line.
-  - A call is the finding when it lasted at least 0.9 × the request deadline. The request deadline is
-    DEFAULT_DEADLINE_MS plus its grace, 122 s, so the line is 109.8 s.
-    - The duration is the engine's own request time (cua/engineMs), with or without timeoutReached.
-    - When the engine gave no time, the duration is the call's own, and it counts only with the engine's
-      timeoutReached. A call's wall time with no word from the engine is never the finding.
+  - A call is the finding when it lasted at least 0.9 × the request bound. The bound is DEFAULT_DEADLINE_MS plus its
+    grace, 122 s, so the line is 109.8 s.
+    - Duration is the engine's own request time (cua/engineMs) or the call's own duration, with or without
+      timeoutReached or an engine time. Past 109.8 s the client has all but given up on the engine, which is the
+      stall #612 is about. This amends the review round's first cut: there, a call's own duration counted only with
+      timeoutReached, and the coordinator corrected it.
+    - The one exception is a scene bind (`bind:*`, BIND_MS 120 s). Its own cell may spend that long on the
+      harness's launch and window polling without the engine, so a bind is the finding only on the engine's word:
+      its request time, or timeoutReached at that duration.
+    - The judge also reads meta.callTimes, because the run side lists in meta.slowCalls only the calls the engine
+      spoke about. A late answer to a stopped lane always lasts past the lane's limit, so it is always the finding,
+      unless it is a bind's.
   - An expected refusal is not exempt. One that took 110 s counts.
   - The change is on the judging side only: scripts/hosted-sittings/split.mjs atEngineDeadline, with a comment in
-    steps.mjs. The run side still records every timeoutReached in meta.slowCalls, a wider record than the finding.
+    steps.mjs.
   - The judging runs as follows:
     - Job 1 is rerun with `rerun --failed` at ff1920e7d. The whole job runs, both lanes.
     - A hosted judge-only pass at the fix commit (jobs_run_id, ruling 1234) then judges run 1 at attempt 2, and

@@ -276,10 +276,11 @@ const callLabelOf = (ctx, code) => ctx.callLabel ?? (() => { const m = TAG.exec(
 // Every lane call's wall time by its label (meta.callTimes, recorded and never judged: the rows keep their own timings),
 // so a stop's call can be set beside the other samples of the same call on both lanes; and each call whose engine says
 // it reached its deadline, by its own error (timeoutReached) or its own time for the request (cua/engineMs within 10% of
-// the deadline), never by the call's wall time, which a cell's other work fills (meta.slowCalls). The record is wider
-// than the finding: the judge counts a recorded call as cua's #612 finding only when it lasted within 10% of the 122 s
-// request deadline (ruling 1290, ../hosted-sittings/split.mjs atEngineDeadline), so a timeoutReached well inside it,
-// such as the windowless getAXState's designed 5 s wait, is recorded and is no finding.
+// the deadline) (meta.slowCalls). The judge decides the finding, not this record (ruling 1290,
+// ../hosted-sittings/split.mjs atEngineDeadline): a call that lasted at least 90% of the 122 s request bound, by its
+// engine time or by its own duration here (meta.callTimes, which it reads too), a scene bind's only on the engine's
+// word; so a timeoutReached well inside it, such as the windowless getAXState's designed 5 s wait, is recorded and is
+// no finding.
 export const NEAR_DEADLINE_MS = 0.9 * DEFAULT_DEADLINE_MS;
 function recordCall(ctx, label, r) {
   if (!Number.isFinite(r?.wallMs)) return;

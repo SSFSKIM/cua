@@ -61,17 +61,21 @@ const timesOf = (records, label) => records.flatMap(r => r.result.meta?.callTime
 const withoutOne = (list, value) => { const i = list.indexOf(value); return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)]; };
 const otherEngine = engine => (engine === 'cua' ? 'vendor' : 'cua');
 // A call at its request deadline (#612; rulings 1284, 1290): it lasted within 10% of the request deadline (the engine's
-// DEFAULT_DEADLINE_MS plus its grace, 122 s), by the engine's own request time (cua/engineMs), with or without
-// timeoutReached; when the engine gave no time, by the call's own duration, and then only with the engine's
-// timeoutReached, so a call's wall time alone, which a cell's other work fills, is never the finding. An expected
-// refusal is not exempt; a timeoutReached well inside the deadline (the windowless getAXState's designed 5 s wait for a
-// window) is no finding. `ms`: the call's duration (a slow call's own, a late answer's durationMs).
+// DEFAULT_DEADLINE_MS plus its grace, 122 s), by the engine's own request time (cua/engineMs) or by the call's own
+// duration, with or without timeoutReached or an engine time: past that, the client has all but given up on the
+// engine, the stall #612 is about. An expected refusal is not exempt; a timeoutReached well inside the deadline (the
+// windowless getAXState's designed 5 s wait for a window) is no finding. One exception: a harness step whose own cell
+// may spend the deadline without the engine (the scene binds, BIND_MS, the harness's own launch and window polling) is
+// the finding only on the engine's word, its request time or its timeoutReached at that duration. `ms`: the call's
+// duration (a slow call's own, a timed call's, a late answer's durationMs); `label`: the call's.
 export const REQUEST_DEADLINE_MS = DEFAULT_DEADLINE_MS + DEADLINE_GRACE_MS;
 export const NEAR_REQUEST_DEADLINE_MS = 0.9 * REQUEST_DEADLINE_MS;
-const deadlineDuration = (c, ms) => (Number.isFinite(c?.engineMs) ? c.engineMs : c?.errorName === 'timeoutReached' && Number.isFinite(ms) ? ms : null);
-export const atEngineDeadline = (c, ms = c?.ms) => { const d = deadlineDuration(c, ms); return d !== null && d >= NEAR_REQUEST_DEADLINE_MS; };
-const deadlineText = (c, ms = c?.ms) => `${Number.isFinite(c.engineMs) ? `the engine's own request time ${(c.engineMs / 1000).toFixed(1)} s${c.errorName === 'timeoutReached' ? ' (timeoutReached)' : ''}`
-  : `the engine's own deadline error (timeoutReached) after ${(ms / 1000).toFixed(1)} s`}, within 10% of its request deadline (${REQUEST_DEADLINE_MS / 1000} s)`;
+const OWN_LONG_CELL = /^bind:/;
+const near = ms => Number.isFinite(ms) && ms >= NEAR_REQUEST_DEADLINE_MS;
+export const atEngineDeadline = (c, ms = c?.ms, label = c?.label) => near(c?.engineMs)
+  || (near(ms) && (!OWN_LONG_CELL.test(String(label ?? '')) || c?.errorName === 'timeoutReached'));
+const deadlineText = (c, ms = c?.ms) => `${near(c?.engineMs) ? `the engine's own request time ${(c.engineMs / 1000).toFixed(1)} s${c.errorName === 'timeoutReached' ? ' (timeoutReached)' : ''}`
+  : `the call's own duration ${(ms / 1000).toFixed(1)} s${c?.errorName === 'timeoutReached' ? ' with the engine\'s timeoutReached' : Number.isFinite(c?.engineMs) ? `, its last engine request ${(c.engineMs / 1000).toFixed(1)} s` : ', no engine time'}`}: at least 90% of its ${REQUEST_DEADLINE_MS / 1000} s request bound`;
 function callsOf(ours) {
   const stopped = [], slow = [];
   // The run's records of one engine and cell: `self` and every complete one beside it.
@@ -86,10 +90,17 @@ function callsOf(ours) {
         inFlight: t ? {...t, ...beside(t.label)} : null});
     }
     if (engine !== 'cua') continue;
-    for (const c of meta.slowCalls ?? []) {
-      if (!atEngineDeadline(c)) continue;
-      const peer = beside(c.label);
-      slow.push({run, cell: result.cell, ...c, other: peer.other, own: withoutOne(peer.own, c.ms)});
+    const add = c => { const peer = beside(c.label); slow.push({run, cell: result.cell, ...c, other: peer.other, own: withoutOne(peer.own, c.ms)}); };
+    const listed = meta.slowCalls ?? [];
+    for (const c of listed) if (atEngineDeadline(c)) add(c);
+    // A call the run's record did not list as slow (it lists the engine's word alone, ../native-matrix/steps.mjs) that
+    // lasted near the deadline all the same, by its timed duration (meta.callTimes, in call order under its label).
+    for (const [label, times] of Object.entries(meta.callTimes ?? {})) {
+      (Array.isArray(times) ? times : []).forEach((ms, i) => {
+        if (listed.some(c => c.label === label && c.ms === ms)) return;
+        const c = {label, sample: null, call: i + 1, ms, engineMs: null, errorName: null};
+        if (atEngineDeadline(c)) add(c);
+      });
     }
   }
   return {stopped, slow};
@@ -107,7 +118,7 @@ function flightText(s) {
   if (!t.answered) return `no answer by ${limit}`;
   const after = `${t.approximate ? 'approximately ' : ''}${(t.durationMs / 1000).toFixed(1)} s`;
   const when = t.when ? `, ${t.when} the capture${t.approximate ? ' (its time approximate: the run\'s device steps held the controller)' : ''}` : '';
-  const finding = s.engine === 'cua' && atEngineDeadline(t.answer, t.durationMs) ? `; **cua finding (#612)**: ${deadlineText(t.answer, t.durationMs)}` : '';
+  const finding = s.engine === 'cua' && atEngineDeadline(t.answer, t.durationMs, t.label) ? `; **cua finding (#612)**: ${deadlineText(t.answer, t.durationMs)}` : '';
   return `answered after ${after} (${outcomeText(t.answer)})${when}, past ${limit}${finding}`;
 }
 function stoppedLines(j) {
@@ -120,8 +131,8 @@ function stoppedLines(j) {
     return [head, ...flight, ...down];
   });
 }
-const slowLines = j => (j.slow ?? []).map(c => `- **cua finding (#612)**: ${j.dir} cua run ${c.run ?? '?'} (${c.cell}): ${c.label} (sample ${c.sample ?? '?'}) `
-  + `reached its request deadline: ${deadlineText(c)}, though within its bound; the call's wall time ${(c.ms / 1000).toFixed(1)} s; ${besideText('cua', c.run, c.cell, c)} (a report line, not a judged cell)`);
+const slowLines = j => (j.slow ?? []).map(c => `- **cua finding (#612)**: ${j.dir} cua run ${c.run ?? '?'} (${c.cell}): ${c.label} (${c.sample != null ? `sample ${c.sample}` : c.call ? `call ${c.call} under its label` : 'sample ?'}) `
+  + `lasted near its request bound: ${deadlineText(c)}, though within the lane's limit; the call's wall time ${(c.ms / 1000).toFixed(1)} s; ${besideText('cua', c.run, c.cell, c)} (a report line, not a judged cell)`);
 
 // `jobs`: [{dir, results: [{result}], hardware, report}] of the run jobs; `base`: the full run beneath filtered reruns,
 // or null; `scenesOf`: a recorded plan's scenes (../native-matrix/run.mjs). Ruling 1230: the jobs agree with each other

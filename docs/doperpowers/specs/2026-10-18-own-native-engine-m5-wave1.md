@@ -383,11 +383,11 @@ session's to add on `docs/117-progress`).
       timeoutReached, and the coordinator corrected it.
     - The one exception is a harness setup step with BIND_MS of its own (120 s): a scene bind (`bind:*`) or the
       lane's first cell (`lane first cell`, which only starts the serve). Its own cell may spend that long on the
-      harness's launch and window polling without the engine, so a bind is the finding only on the engine's word:
-      its request time, or timeoutReached at that duration.
+      harness's launch and window polling, or on the serve's start, without the engine. So either step is the
+      finding only on the engine's word: its request time, or timeoutReached at that duration.
     - The judge also reads meta.callTimes, because the run side lists in meta.slowCalls only the calls the engine
       spoke about. A late answer to a stopped lane always lasts past the lane's limit, so it is always the finding,
-      unless it is a bind's.
+      unless it is one of those two setup steps.
   - An expected refusal is not exempt. One that took 110 s counts.
   - The change is on the judging side only: scripts/hosted-sittings/split.mjs atEngineDeadline, with a comment in
     steps.mjs.

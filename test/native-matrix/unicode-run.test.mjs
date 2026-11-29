@@ -67,17 +67,39 @@ test('the mid-switch row: a switch outside the typing is retried; a typing the s
   assert.equal(outside.result.rows[0].invalid, undefined);
 });
 
-test('#616: a mid-switch answered with a range passes when the field holds a prefix whose length lies in it, and fails otherwise', async () => {
+test('#616: a mid-switch answer is judged by its sentence agreeing with the meta and the field; a range that holds passes, and is counted and flagged on a readable field', async () => {
   const plan = {...planOf('korean', {scene: 'textedit'}), unicode: {fields: ['textedit'], conditions: ['midSwitch']}};
-  const ranged = (low, high, length) => async () => (await runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch'
-    ? {...midSwitch(c), message: `Computer Use server error -10005: The input source changed after between ${low} and ${high} of ${MID_SWITCH.text.length} characters were entered; the field could not be read back, so read it before continuing.`,
-      _meta: {'cua/actionInterval': midSwitch(c)._meta['cua/actionInterval'], 'cua/enteredRange': {low, high}}}
-    : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, length)), length} : midSwitch(c))})).result.rows[0];
-  const held = await ranged(28, 31, 30)();
-  assert.deepEqual([held.ok, held.outcome.stopped, held.outcome.entered, held.outcome.inRange, held.outcome.exact], [true, true, null, true, false]);
-  assert.deepEqual(held.outcome.enteredRange, {low: 28, high: 31});
-  const outside = await ranged(28, 29, 30)();
-  assert.deepEqual([outside.ok, outside.outcome.inRange], [false, false]);
+  const total = MID_SWITCH.text.length;
+  const answered = ({sentence, meta, length}) => runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch'
+    ? {...midSwitch(c), message: `Computer Use server error -10005: ${sentence}`, _meta: {'cua/actionInterval': midSwitch(c)._meta['cua/actionInterval'], ...meta}}
+    : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, length)), length} : midSwitch(c))}).then(out => out.result);
+  const range = (low, high) => `The input source changed after between ${low} and ${high} of ${total} characters were entered; read the field before continuing.`;
+  const count = n => `The input source changed after ${n} of ${total} characters were entered, as the field reads back; type the rest from there.`;
+
+  const held = await answered({sentence: range(28, 31), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30});
+  const row = held.rows[0];
+  assert.deepEqual([row.ok, row.outcome.answer, row.outcome.sentenceAgrees, row.outcome.inRange, row.outcome.exact, row.outcome.entered],
+    [true, 'range', true, true, false, null]);
+  assert.deepEqual(row.outcome.said, {low: 28, high: 31, total});
+  assert.deepEqual(held.meta.unicode.midSwitchAnswers, {cua: {exact: 0, range: 1, none: 0, rangeOnReadable: [{id: row.id, sample: row.sample}]}},
+    'a range on a readable field goes to design');
+
+  const exact = await answered({sentence: count(30), meta: {'cua/entered': 30}, length: 30});
+  assert.deepEqual([exact.rows[0].ok, exact.rows[0].outcome.answer], [true, 'exact']);
+  assert.deepEqual(exact.meta.unicode.midSwitchAnswers.cua, {exact: 1, range: 0, none: 0, rangeOnReadable: []});
+
+  // Each disagreement fails the row though the field holds a prefix.
+  for (const [label, answer] of [
+    ['a field outside the range', {sentence: range(28, 29), meta: {'cua/enteredRange': {low: 28, high: 29}}, length: 30}],
+    ['a sentence whose range is not the meta\'s', {sentence: range(27, 31), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
+    ['a sentence whose count is not the meta\'s', {sentence: count(29), meta: {'cua/entered': 30}, length: 30}],
+    ['a count the field is not as long as', {sentence: count(31), meta: {'cua/entered': 31}, length: 30}],
+    ['a count with a range beside it', {sentence: count(30), meta: {'cua/entered': 30, 'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
+    ['another total', {sentence: range(28, 31).replace(`of ${total}`, `of ${total + 1}`), meta: {'cua/enteredRange': {low: 28, high: 31}}, length: 30}],
+  ]) {
+    const out = (await answered(answer)).rows[0];
+    assert.deepEqual([out.ok, out.outcome.sentenceAgrees], [false, false], label);
+  }
 });
 
 test('a composition the user window did not show, or a per-context context that did not hold, leaves those rows invalid; a row that disturbed the composition fails and the rest are invalid', async () => {

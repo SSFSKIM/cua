@@ -33,9 +33,13 @@ test('a row that kept the message is judged by the engine\'s sentence; an invali
     {id: 'textedit/midSwitch/typeText.long', engine: 'cua', sample: 3, invalid: 'the probe switched 10 ms after the action\'s interval'});
 });
 
-test('#616: a kept range sentence is judged by the range the field lay in', () => {
-  const sentence = 'Computer Use server error -10005: The input source changed after between 67 and 70 of 1079 characters were entered; the field could not be read back, so read it before continuing.';
-  const held = rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 67, high: 70}, inRange: true, length: 70, exact: false}));
-  assert.deepEqual([held.ok, held.stopped, held.inRange], [true, true, true]);
-  assert.equal(rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 67, high: 70}, inRange: false, length: 71, exact: false})).ok, false);
+test('#616: a kept range sentence is judged by its endpoints agreeing with the meta and the field the live judge recorded', () => {
+  const sentence = 'Computer Use server error -10005: The input source changed after between 67 and 70 of 1079 characters were entered; read the field before continuing.';
+  const row = extra => rejudgeMidSwitch(recorded({message: sentence, entered: null, enteredRange: {low: 67, high: 70}, inRange: true, length: 70, exact: false, ...extra}));
+  const held = row({});
+  assert.deepEqual([held.ok, held.stopped, held.answer, held.sentenceAgrees, held.inRange], [true, true, 'range', true, true]);
+  assert.equal(row({length: 71, inRange: false}).ok, false, 'the field outside it');
+  assert.equal(row({enteredRange: {low: 66, high: 70}}).sentenceAgrees, false, 'the meta\'s range is not the sentence\'s');
+  assert.equal(rejudgeMidSwitch(recorded({message: sentence.replace('between 67 and 70', '69'), entered: 70, length: 70})).sentenceAgrees, false,
+    'a count the meta does not carry');
 });

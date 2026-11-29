@@ -9,7 +9,7 @@
 //   node scripts/native-matrix/rejudge-midswitch.mjs <result.json>...   one JSON line per mid-switch row
 import * as fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {INPUT_SOURCE_CHANGED, MID_SWITCH} from './unicode-plan.mjs';
+import {INPUT_SOURCE_CHANGED, MID_SWITCH, midSwitchAnswer} from './unicode-plan.mjs';
 
 // -> {id, engine, sample, ok, stopped, basis, recordedOk} (the message kept), {id, engine, sample, unjudged, consistent,
 // basis, recordedOk} (no message), or {id, engine, sample, invalid}.
@@ -20,9 +20,13 @@ export function rejudgeMidSwitch(row) {
   const fields = {entered: o.entered ?? null, length: o.length ?? null, exact: o.exact === true, recordedOk: row.ok === true};
   if (typeof o.message === 'string') {
     const stopped = INPUT_SOURCE_CHANGED.test(o.message);
-    // #616: a range the field's length lay in, the field holding exactly that much, where the engine could not read it back.
-    return {...head, ok: stopped && (o.exact === true || o.inRange === true), stopped, ...fields, ...(o.enteredRange ? {enteredRange: o.enteredRange, inRange: o.inRange === true} : {}),
-      basis: 'the engine\'s message'};
+    // #616: the sentence's count, or its range and total, agreeing with the recorded meta and field length; the field's
+    // hash as the live judge recorded it (exact for a count, inRange for a range).
+    const {answer, sentenceAgrees} = midSwitchAnswer(o.message, {entered: o.entered ?? null, enteredRange: o.enteredRange ?? null, length: o.length ?? null,
+      total: MID_SWITCH.text.length});
+    const held = answer === 'exact' ? o.exact === true : answer === 'range' && o.inRange === true;
+    return {...head, ok: stopped && sentenceAgrees && held, stopped, answer, sentenceAgrees, ...fields,
+      ...(o.enteredRange ? {enteredRange: o.enteredRange, inRange: o.inRange === true} : {}), basis: 'the engine\'s message'};
   }
   const threwShort = o.errorName != null && Number.isInteger(o.entered) && o.entered < MID_SWITCH.text.length;
   return {...head, unjudged: 'no message kept: the stop\'s cause is not established', consistent: threwShort && o.exact === true, ...fields,

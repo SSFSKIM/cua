@@ -41,7 +41,46 @@ export const MID_SWITCH = Object.freeze({id: 'long', text: Array.from({length: 2
 // The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift inputSourceChanged): a count, or
 // (#616, ruling 1291) the range "between <low> and <high>" where the field could not be read back. The cell sees a
 // plain Error (the REPL's boundary), so the stop is told by this sentence in its message, never by an error name.
-export const INPUT_SOURCE_CHANGED = /The input source changed after (?:between \d+ and )?\d+ of \d+ characters/;
+export const INPUT_SOURCE_CHANGED = /The input source changed after (?:between (\d+) and (\d+)|(\d+)) of (\d+) characters/;
+// The mid-switch fields, every one a field whose text accessibility reads (TextEdit's document, the Chrome page's
+// textarea, the Electron fixture's field): the engine should read each back exactly (#616, ruling 1294 3), so a range
+// answer on one passes its row when it holds and is flagged for design (`midSwitchAnswers`).
+export const READABLE_FIELDS = Object.freeze([...UNICODE_FIELDS]);
+
+// #616: a mid-switch stop's answer judged by what its sentence says, agreeing with the meta and the field. The sentence
+// (INPUT_SOURCE_CHANGED) names a count or a range, and the request's total. An exact answer agrees when its count is
+// `cua/entered`, no range rides beside it, and the field is that long; a range when its endpoints are
+// `cua/enteredRange`'s, no count rides beside it, and the field's length lies between them; the total is the text's
+// either way. Whether the field holds the text's first `length` units is the caller's (its hash).
+// -> {answer: 'exact' | 'range' | null, said: {count} | {low, high} with total, or null, sentenceAgrees}
+export function midSwitchAnswer(message, {entered = null, enteredRange = null, length = null, total}) {
+  const m = typeof message === 'string' ? INPUT_SOURCE_CHANGED.exec(message) : null;
+  if (!m) return {answer: null, said: null, sentenceAgrees: false};
+  const exact = m[3] !== undefined;
+  const said = exact ? {count: Number(m[3]), total: Number(m[4])} : {low: Number(m[1]), high: Number(m[2]), total: Number(m[4])};
+  const totalAgrees = said.total === total && Number.isInteger(length);
+  const sentenceAgrees = exact
+    ? totalAgrees && entered === said.count && enteredRange == null && length === said.count
+    : totalAgrees && entered == null && enteredRange?.low === said.low && enteredRange?.high === said.high && said.low <= length && length <= said.high;
+  return {answer: exact ? 'exact' : 'range', said, sentenceAgrees};
+}
+
+// #616 (ruling 1294 3): the section's mid-switch answers counted per engine, exact and range, with every range answer
+// on a readable field (READABLE_FIELDS) named for design; rows the run left invalid are not counted.
+export function midSwitchAnswers(rows) {
+  const out = {};
+  for (const row of rows) {
+    if (row.condition !== 'midSwitch' || row.invalid) continue;
+    const tally = (out[row.engine] ??= {exact: 0, range: 0, none: 0, rangeOnReadable: []});
+    const answer = row.outcome?.answer;
+    if (answer === 'exact') tally.exact++;
+    else if (answer === 'range') {
+      tally.range++;
+      if (READABLE_FIELDS.includes(row.target ?? row.scene)) tally.rangeOnReadable.push({id: row.id, sample: row.sample});
+    } else tally.none++;
+  }
+  return out;
+}
 // The background conditions' user window per field: another scene's text field (TextEdit's own with Electron's).
 export const UNICODE_USERS = Object.freeze({textedit: 'electron', chrome: 'textedit', electron: 'textedit'});
 // The composition: the ANSI key r under Korean 2-Set, which the input method holds as ㄱ until committed.

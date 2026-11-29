@@ -65,7 +65,7 @@ else:
 
 fix_rows = [r for r in rows if r['kind'] == 'fix']
 if fix_rows:
-    print('\n## Fixes (a created, inactive tab after a click; 15 samples each)\n')
+    print('\n## Fixes (a created, inactive tab; each remedy applied, four clicks, then 10 samples)\n')
     print('| remedy | applied | frames in 2 s | command | n | failed | p50 | max | >=250 ms |')
     print('|---|---|---|---|---|---|---|---|---|')
     notes = {r['fix']: r for r in rows if r['kind'] == 'fix-summary'}
@@ -89,13 +89,25 @@ if fix_rows:
         if r['kind'] == 'fix-note':
             print(f"fix {r['fix']}: screencast frames received {r.get('framesSeen')}")
 
+shots = [r for r in rows if r['kind'] == 'sample' and r['cmd'] == 'screenshot']
+if shots:
+    print('\nscreenshots by route, per cell: ' + '; '.join(
+        f"{cell} " + ', '.join(f"{via} {sum(1 for r in shots if r['cell'] == cell and r.get('via') == via)}" for via in ('screencast', 'capture', 'none')
+                               if any(r['cell'] == cell and r.get('via') == via for r in shots))
+        for cell in CELLS if any(r['cell'] == cell for r in shots)))
+two = [r for r in rows if r['kind'] == 'sample' and r['cmd'] == 'frames-2']
+if two:
+    print('two-frame waits cut at the 5 s cap, per cell: ' + ', '.join(
+        f"{cell} {sum(1 for r in two if r['cell'] == cell and r.get('capped'))}/{sum(1 for r in two if r['cell'] == cell)}" for cell in CELLS
+        if any(r['cell'] == cell for r in two)))
+
 procs = [r for r in rows if r['kind'] == 'processes']
 for r in procs:
     kinds = {}
     for p in r['list']:
-        key = (p['type'], p['ni'], tuple(p['threadNice']))
+        key = (p['type'], p['ni'], p.get('pri'), tuple(p['threadNice']))
         kinds[key] = kinds.get(key, 0) + 1
-    print(f"processes {r['when']}: " + '; '.join(f'{k[0]} nice {k[1]} threads {list(k[2])} x{v}' for k, v in sorted(kinds.items())))
+    print(f"processes {r['when']}: " + '; '.join(f'{k[0]} nice {k[1]} pri {k[2]} threads {list(k[3])} x{v}' for k, v in sorted(kinds.items(), key=str)))
 
 if '--states' in flags:
     print('\n## States (each page over 2 s: visibility, focus, animation frames, 50 ms timer ticks of 40)\n')
@@ -114,7 +126,7 @@ if '--states' in flags:
         if r['kind'] == 'state' and r['when'].startswith('after') and r.get('ok'):
             print(f"visibility log {r['cell']}: {r['visLog']} lifecycle {r['life']}")
     for r in rows:
-        if r['kind'] == 'windows':
+        if r['kind'] == 'windows' and 'active' in r:
             print(f"windows {r['when']}: active {r['active']}; " + '; '.join(f"{k} {r[k]['id']} {r[k]['map']} {r[k]['width']}x{r[k]['height']}+{r[k]['x']}+{r[k]['y']} {r[k]['wm']}" for k in 'ABC'))
 
 if '--slow' in flags:

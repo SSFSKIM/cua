@@ -1,0 +1,20 @@
+# #610: the three gates the hosted macOS measurement ran as, on branch 610-macos-probe only (never merged): add them
+# under `gates:` in .github/ci-kit.yml on a branch, then from that branch's worktree
+#   ci-gate --gates cdp-610-versions,cdp-610-controls,cdp-610-load
+# Dispatch only, so no ci/** ref's run selects them on its own. Their verdict says whether every pass ran, never
+# whether a stall was found; the measurements are in the log (hosted-macos.sh, pack-log.py unpack).
+  - name: cdp-610-versions
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh versions
+  - name: cdp-610-controls
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh controls
+  - name: cdp-610-load
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh load

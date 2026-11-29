@@ -3,7 +3,9 @@
 //! after that click says the click reached the window and no paste was dispatched; and the Copy's context menu, once
 //! opened, is closed with an Escape that is said to have been sent, never to have closed it. Each refusal site the
 //! paste route reaches after its click is brought about here at the step just before it, on one GTK 3 window of the
-//! identity fixture (`tests/support/gtk3-twins.py`) whose title is its own, so its association is the vendor's.
+//! identity fixture (`tests/support/gtk3-twins.py`) whose title is its own, so its association is the vendor's. Each
+//! refusal before the paste's take of CLIPBOARD carries the record that none of the text was posted, the click being no
+//! input of it; each from the take on carries none (#604).
 //!
 //! They need `--features live` (an X display, AT-SPI) and python3-gi with GTK 3. Without python3-gi each says so on
 //! stderr and passes, except under `CUA171_GTK_TESTS=required` (the engine-linux gate), where it fails.
@@ -20,7 +22,9 @@ use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
 use super::Engine;
-use super::identity_faults::{Fixture, active, clipboard_text, find, fixture, read, request, wait_for};
+use super::identity_faults::{
+    Fixture, active, clipboard_text, find, fixture, read, request, request_recorded, wait_for,
+};
 use crate::clipboard::tests::{Behaviour, TestOwner, clear_clipboard, intern, serial, server_time};
 use crate::fault::{self, Faults, Identity};
 
@@ -71,15 +75,21 @@ fn node(engine: &mut Engine, window: u32, value: &str) -> Value {
     find(&state["ax_tree"], &|n| n["value"] == json!(value)).unwrap_or_else(|| panic!("{value}"))["id"].clone()
 }
 
-/// A paste of `PASTED` into the field whose value is `value`, which lacks the focus, so the paste clicks it first.
-fn paste_into(engine: &mut Engine, window: u32, value: &str) -> Result<Value, String> {
+/// A paste of `PASTED` into the field whose value is `value`, which lacks the focus, so the paste clicks it first; and
+/// whether its failure carried the record that none of its input was posted (#604).
+fn paste_into(engine: &mut Engine, window: u32, value: &str) -> (Result<Value, String>, bool) {
     let field = node(engine, window, value);
-    request(
+    request_recorded(
         engine,
         "type_text",
         json!({"window": {"id": window}, "element_id": field, "text": "PASTED"}),
     )
 }
+
+/// #604: a refusal before the paste took CLIPBOARD carries the record that none of its input was posted, its focusing
+/// click being no input of the text; one from the take on carries none, CLIPBOARD having held the text.
+const BEFORE_THE_TAKE: bool = true;
+const FROM_THE_TAKE: bool = false;
 
 /// The fixture's records with `key`.
 pub(super) fn records(fixture: &Fixture, key: &str) -> Vec<Value> {
@@ -94,11 +104,21 @@ pub(super) fn records(fixture: &Fixture, key: &str) -> Vec<Value> {
         .collect()
 }
 
-/// What each case checks once refused: the answer, the one focusing press on the second entry, no key sent.
-fn refused_after_the_click(fixture: &Fixture, answer: Result<Value, String>, cause: &str) {
+/// What each case checks once refused: the answer and its record (#604), the one focusing press on the second entry,
+/// no key sent.
+fn refused_after_the_click(
+    fixture: &Fixture,
+    (answer, recorded): (Result<Value, String>, bool),
+    cause: &str,
+    record: bool,
+) {
     let sent = fault::sent();
     assert!(fault::identity_hook_ran(), "the hook ran: {answer:?}");
     assert_eq!(answer, Err(after_click(cause)));
+    assert_eq!(
+        recorded, record,
+        "the record that nothing of the input was posted: {answer:?}"
+    );
     assert_eq!(
         records(fixture, "button"),
         [json!({"button": 1, "window": 1})],
@@ -136,9 +156,13 @@ fn a_field_that_never_takes_the_focus_says_its_clicks_reached_the_window() {
         return;
     };
     fault::arm(Faults::default());
-    let answer = paste_into(&mut engine, window, "nofocus-1");
+    let (answer, recorded) = paste_into(&mut engine, window, "nofocus-1");
     let sent = fault::sent();
     assert_eq!(answer, Err(after_click("element did not take the focus when clicked")));
+    assert!(
+        recorded,
+        "its clicks are no input of the text: nothing of it was posted"
+    );
     assert!(sent.is_empty(), "no key was sent: {sent:?}");
     assert_eq!(clipboard_text(), "before");
     drop(fixture);
@@ -157,7 +181,12 @@ fn a_field_that_loses_the_focus_at_its_restore_says_the_click_reached_the_window
     fault::arm(Faults::default());
     fault::arm_identity(Identity::Restore, 1, focus_first_entry(&fixture));
     let answer = paste_into(&mut engine, window, "other-1");
-    refused_after_the_click(&fixture, answer, "requested field or selection changed before dispatch");
+    refused_after_the_click(
+        &fixture,
+        answer,
+        "requested field or selection changed before dispatch",
+        BEFORE_THE_TAKE,
+    );
     assert_eq!(clipboard_text(), "before");
 }
 
@@ -176,7 +205,12 @@ fn a_desktop_focus_change_after_the_click_says_the_click_reached_the_window() {
     fault::arm(Faults::default());
     fault::arm_identity(Identity::Restore, 1, move || x_focus(window));
     let answer = paste_into(&mut engine, window, "other-1");
-    refused_after_the_click(&fixture, answer, "requested field or selection changed before dispatch");
+    refused_after_the_click(
+        &fixture,
+        answer,
+        "requested field or selection changed before dispatch",
+        BEFORE_THE_TAKE,
+    );
     assert_eq!(clipboard_text(), "before");
 }
 
@@ -221,7 +255,7 @@ fn a_clipboard_lock_held_after_the_click_says_the_click_reached_the_window() {
     );
     let answer = paste_into(&mut engine, window, "other-1");
     drop(holder);
-    refused_after_the_click(&fixture, answer, "clipboard busy");
+    refused_after_the_click(&fixture, answer, "clipboard busy", BEFORE_THE_TAKE);
     assert_eq!(clipboard_text(), "before");
 }
 
@@ -250,7 +284,8 @@ fn an_unconfirmed_paste_s_window_opened_after_the_click_says_the_click_reached_t
         .unwrap();
         conn.sync().unwrap();
     });
-    let answer = paste_into(&mut engine, window, "other-1");
+    let (answer, recorded) = paste_into(&mut engine, window, "other-1");
+    assert!(recorded, "refused under the lock, before the take: {answer:?}");
     let said = answer.clone().unwrap_err();
     clear_clipboard();
     let retry = said
@@ -293,6 +328,7 @@ fn a_silent_clipboard_owner_after_the_click_says_the_click_reached_the_window() 
         &fixture,
         answer,
         "clipboard capture timed out: the clipboard owner did not answer TARGETS within 500 ms",
+        BEFORE_THE_TAKE,
     );
 }
 
@@ -316,7 +352,13 @@ fn a_copy_between_the_snapshot_and_the_take_after_the_click_says_the_click_reach
         }),
     );
     let answer = paste_into(&mut engine, window, "other-1");
-    refused_after_the_click(&fixture, answer, "the clipboard changed after it was read");
+    // the take's own refusal: its owner thread may have taken CLIPBOARD, so no record
+    refused_after_the_click(
+        &fixture,
+        answer,
+        "the clipboard changed after it was read",
+        FROM_THE_TAKE,
+    );
     assert_eq!(clipboard_text(), "newer", "the newer copy is left alone");
     drop(holder);
 }
@@ -334,7 +376,12 @@ fn a_field_changed_at_the_revalidation_after_the_click_says_the_click_reached_th
     fault::arm(Faults::default());
     fault::arm_identity(Identity::Taken, 1, focus_first_entry(&fixture));
     let answer = paste_into(&mut engine, window, "other-1");
-    refused_after_the_click(&fixture, answer, "requested field or selection changed before dispatch");
+    refused_after_the_click(
+        &fixture,
+        answer,
+        "requested field or selection changed before dispatch",
+        FROM_THE_TAKE,
+    );
     assert_eq!(clipboard_text(), "before", "the clipboard holds what it held");
 }
 
@@ -363,6 +410,7 @@ fn a_clipboard_taken_from_the_paste_after_the_click_says_the_click_reached_the_w
         &fixture,
         answer,
         "another program took the clipboard before the paste was sent",
+        FROM_THE_TAKE,
     );
     assert_eq!(clipboard_text(), "taken", "the new owner's contents are left alone");
     drop(holder);

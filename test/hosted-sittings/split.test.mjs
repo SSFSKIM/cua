@@ -703,6 +703,12 @@ test('the last judged sitting C among directories of one date is the one whose r
   };
   assert.deepEqual(lastJudgedOf({list: () => Object.keys(records), resultsOf: name => ({results: records[name], problems: []})}),
     {dir: 'docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3', cua: ['0.3.0 build b3'], skipped: []});
+  // A stopped attempt's cua record that never attested an engine (no build) is not a build the directory names.
+  const stopped = job('/x', {build: 'b3', id: '46204340204'}).results;
+  const unattested = structuredClone(stopped.find(r => r.result.lanes[0].engine === 'cua'));
+  delete unattested.result.lanes[0].build;
+  assert.deepEqual(lastJudgedOf({list: () => ['2026-11-29-m5-sitting-c-full-1288'], resultsOf: () => ({results: [...stopped, unattested], problems: []})}),
+    {dir: 'docs/evidence/2026-11-29-m5-sitting-c-full-1288', cua: ['0.3.0 build b3'], skipped: []});
 });
 
 // Review of the warm-up round (6a): a directory whose read yields no record, or some record that could not be parsed,

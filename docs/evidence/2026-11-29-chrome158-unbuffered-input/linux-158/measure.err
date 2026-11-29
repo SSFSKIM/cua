@@ -1,0 +1,14 @@
+2026-11-29T18:36:51.833Z show-after: connecting
+2026-11-29T18:37:08.025Z show-after: closing
+2026-11-29T18:37:08.104Z before-1: connecting
+2026-11-29T18:37:08.196Z before-1: tab 575283597 loaded
+2026-11-29T18:37:44.372Z before-1: closing
+2026-11-29T18:37:44.472Z after-1: connecting
+2026-11-29T18:37:44.566Z after-1: tab 575283599 loaded
+2026-11-29T18:38:08.528Z after-1: closing
+2026-11-29T18:38:08.612Z before-2: connecting
+2026-11-29T18:38:08.679Z before-2: tab 575283601 loaded
+2026-11-29T18:38:43.808Z before-2: closing
+2026-11-29T18:38:43.921Z after-2: connecting
+2026-11-29T18:38:44.056Z after-2: tab 575283603 loaded
+2026-11-29T18:39:08.046Z after-2: closing

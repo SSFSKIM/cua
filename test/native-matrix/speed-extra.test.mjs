@@ -39,6 +39,9 @@ test('the speed-extra cell times its ops (method timings and TextEdit\'s speed o
 test('a speed-extra run records each op\'s samples on its own prepare, TextEdit\'s document written back between samples', async () => {
   const calls = [];
   const {result} = await runWith({plan: planOf('speed-extra'), cellName: 'speed-extra', calls});
+  // Ruling 1293: the record names the rule it is judged by; a matrix run's does not.
+  assert.equal(result.meta.speedExtraJudge, 'n30');
+  assert.equal((await runWith({plan: planOf('method', {scene: 'textedit'})})).result.meta.speedExtraJudge, undefined);
   assert.deepEqual(result.rows.map(r => `${r.section} ${r.id}#${r.sample}`).sort(), [...IDS, ...CONTROLS].flatMap(id => [1, 2].map(s => `speed ${id}#${s}`)).sort());
   assert.deepEqual(validateCellResult(result), []);
   // TextEdit's speed ops as the full run times them: its own observation cells, each sample measured, before its cases.
@@ -345,7 +348,8 @@ test('a re-measured run qualifies only with exactly samples 1..SPEED_EXTRA_SAMPL
 
 // Ruling 1292's re-measure as dispatched: a proof run (filtered, no base: the engine fix it waits for moves cua's
 // engine version, and a rerun combines only over the same engines, ruling 1230), speed_extra on. Its seven cells are
-// judged pairwise on its own filtered runs, and every speed-extra op at n = 30 on its re-measurement alone.
+// judged pairwise on its own filtered runs, and every speed-extra op at n = 30 on its re-measurement alone, its records
+// carrying the rule they are judged by (ruling 1293: meta.speedExtraJudge "n30"); unmarked, none is.
 const REMEASURE = ['openPanel/frontmost/pressKey.escape', 'openPanel/background/getAXState.panel@finder', 'openPanel/background/click.cancel@finder',
   'textedit/method.panel.pressKey.escape', 'textedit/midSwitch/typeText.long', 'chrome/midSwitch/typeText.long', 'electron/midSwitch/typeText.long'];
 test('ruling 1292\'s re-measure: a proof run\'s seven cells judged pairwise on its runs, every speed-extra op judged at n = 30 with no base', async () => {
@@ -357,9 +361,15 @@ test('ruling 1292\'s re-measure: a proof run\'s seven cells judged pairwise on i
   const dir = fs.mkdtempSync(join(tmpdir(), 'speed-extra-proof-'));
   try {
     for (let n = 1; n <= 3; n++) for (const engine of ['vendor', 'cua']) writeCellResult(join(dir, engine, `run-${n}`), filtered(engine, n));
-    everyRun(100, 40, [...IDS, ...CONTROLS]).forEach(r => writeCellResult(join(dir, 'speed-extra', r.lanes[0].engine, `run-${r.meta.run}`), r));
+    // Marked, with one op beyond SPEED_EXTRA's timed set: the marker, not the set, is the gate.
+    const BEYOND = 'finder/method.typeText.typeSelect';
+    everyRun(100, 40, [...IDS, ...CONTROLS, BEYOND]).forEach(r => writeCellResult(join(dir, 'speed-extra', r.lanes[0].engine, `run-${r.meta.run}`), {...r, meta: {...r.meta, speedExtraJudge: 'n30'}}));
     const {results, problems} = readResults([dir]);
     const j = judge(results, problems, {departures: [], acceptedMisses: [], proof: REMEASURE});
+    const beyond = j.speed.find(x => x.id === BEYOND);
+    assert.deepEqual([beyond.noBase, beyond.vendor.n, beyond.cua.n, beyond.beat], [true, 30, 30, true]);
+    const unmarked = judge(readResults([dir]).results.map(r => ({...r, result: {...r.result, meta: {...r.result.meta, speedExtraJudge: undefined}}})), problems, {departures: [], acceptedMisses: [], proof: REMEASURE});
+    assert.deepEqual(unmarked.speed.map(s => s.id), ['textedit/method.panel.pressKey.escape'], 'unmarked: the proof cell\'s timing alone, no speed extra');
     assert.deepEqual(j.cells.map(c => `${c.section} ${c.id}`).sort(), [...plan.only].sort());
     assert.deepEqual(j.cells.map(c => [c.id, c.account.pairs, c.qualifies]).filter(([, pairs, q]) => pairs !== 3 || !q), [], 'each cell on three run pairs');
     const timing = j.speed.find(s => s.id === 'textedit/method.panel.pressKey.escape');

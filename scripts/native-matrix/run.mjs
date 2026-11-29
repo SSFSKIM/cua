@@ -72,7 +72,7 @@ import {BIND_MS, LaneTimeout, connectLane, helpersOf} from './lane.mjs';
 import {caseCells, findingCell, launchCell, launchCheckCell, selectCell} from './matrix-cells.mjs';
 import {accountActivations, judgeInterference, userWindowOf} from './oracle.mjs';
 import {manifestOf} from './manifest.mjs';
-import {caseId, casesOf, FOCUS_REASONS, isPanelTarget, MATRIX_SCENE_ARGS, methodTimingId, OWNER_OPTIONS, SCENE_OF, SPEED_EXTRA, speedExtraCases, speedExtraOpIds, speedExtraOps, WINDOWLESS_BUNDLE_ID} from './plan.mjs';
+import {caseId, casesOf, FOCUS_REASONS, isPanelTarget, MATRIX_SCENE_ARGS, methodTimingId, OWNER_OPTIONS, SCENE_OF, SPEED_EXTRA, SPEED_EXTRA_JUDGE, speedExtraCases, speedExtraOpIds, speedExtraOps, WINDOWLESS_BUNDLE_ID} from './plan.mjs';
 import {closePanel, closeUntitledDocument, openPanelOf, PanelCloseStopped, panelWindowsIn, PanelStuck, tagOpening, untitledDocument} from './panels.mjs';
 import {finishProbeWitness, PROBE_ROWS, probeCells, ResetBlocked} from './probe-run.mjs';
 import {finishWitness, postControls, rowPosts, startWitness} from './witness.mjs';
@@ -242,7 +242,9 @@ async function runOnce(options, io) {
     // The lane that ran first in this run number and this lane's place (ruling 1226: a sitting alternates it).
     ...(firstLane ? {laneOrder: {first: firstLane, position: firstLane === engine ? 1 : 2}} : {}),
     // A filtered rerun's cells (ruling 1228), as `<section> <id>`.
-    ...(plan.only ? {filter: [...plan.only]} : {})};
+    ...(plan.only ? {filter: [...plan.only]} : {}),
+    // Ruling 1293: the speed-extra cell's records name the rule they are judged by (./plan.mjs SPEED_EXTRA_JUDGE).
+    ...(plan.speedExtra ? {speedExtraJudge: SPEED_EXTRA_JUDGE} : {})};
   let refused = false, complete = false, putBack, lanes = [{host, engine, build: null, version: null}];
   const write = () => {
     // A narrowed cell is judged on its own (summary counts only the whole matrix's runs): its verdict judges the oracle.

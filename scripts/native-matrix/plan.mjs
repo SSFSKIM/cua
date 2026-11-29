@@ -857,6 +857,12 @@ export const SPEED_EXTRA = Object.freeze({
 });
 // A target's speed-extra cases of any of `kinds`, in the full run's order.
 export const speedExtraCases = (target, ...kinds) => casesOf(target, 'frontmost').filter(c => kinds.some(kind => SPEED_EXTRA[target]?.[kind].includes(`${c.method}.${c.case}`)));
+// The judging rule every speed-extra record of this plan carries (ruling 1293; meta.speedExtraJudge): "n30", ruling
+// 1292's re-measure, its ops judged at n = 30 under ruling 1280's qualification. A proof run's speed extras are judged
+// only on records that carry it (./summary.mjs), so a historical proof run's unmarked records read as they were judged.
+// Set here, with the set it describes, rather than on the workflow's speed_extra input, which only says whether the
+// cell runs and never what it times.
+export const SPEED_EXTRA_JUDGE = 'n30';
 // A target's speed-extra speed ops (ruling 1292), and their rows' ids.
 export const speedExtraOps = target => SPEED_EXTRA[target]?.ops ?? [];
 export const speedExtraOpIds = target => speedExtraOps(target).map(op => `${SCENE_OF[target]}/${op}`);

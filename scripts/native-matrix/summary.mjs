@@ -88,7 +88,7 @@ import {acceptanceExceeded, acceptedMissProblems, departureProblems, readAccepte
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {NO_VERDICT_CAUSES, sampleCause} from './front-key.mjs';
 import {cellsOf, manifestOf, SPEED_OPS} from './manifest.mjs';
-import {caseId, casesOf, ENGINE_METHOD, isCaretRow, isPointerdownRow, METHODS, methodTimingId, NOT_APPLICABLE, OWN_EFFECT_IDS, OWNER_OPTIONS, pointerdownReference, TARGETS} from './plan.mjs';
+import {caseId, casesOf, ENGINE_METHOD, isCaretRow, isPointerdownRow, METHODS, methodTimingId, NOT_APPLICABLE, OWN_EFFECT_IDS, OWNER_OPTIONS, pointerdownReference, SPEED_EXTRA_JUDGE, TARGETS} from './plan.mjs';
 import {MATRIX_CELLS} from './registry.mjs';
 import {filteredPlan, FULL_PLAN, SPEED_CONTROL_IDS, SPEED_EXTRA_IDS} from './run.mjs';
 import {exclusionOf, NOT_JUDGED_RULES, notJudgedRefusal, notJudgedRuleOf} from './not-judged.mjs';
@@ -343,14 +343,16 @@ export function runVerdict(section, id, vendorRows, cuaRows) {
 // the runs whose two lanes both have them, by op: the judge judges the missed ops on them alone and reports the controls
 // (ruling 1232). Only as it takes a full run's samples (split review): a complete lane attesting its own side (ruling
 // 1149), of a run whose full pair is one proof (`pairable`). -> Map(id -> {vendor, cua, runs}).
-function speedExtrasOf(results, own, pairable = () => true) {
+// `marked` (ruling 1293): only the records that carry SPEED_EXTRA_JUDGE, each of their speed rows whatever its id.
+function speedExtrasOf(results, own, pairable = () => true, {marked = false} = {}) {
   const extra = results.filter(r => own(r) && r.result.cell === 'speed-extra' && r.result.meta?.planId === 'speed-extra' && r.result.complete === true
+    && (!marked || r.result.meta?.speedExtraJudge === SPEED_EXTRA_JUDGE)
     && pairable(r.result.meta?.run) && r.result.lanes?.[0]?.engine && r.result.rows.every(row => row.engine === r.result.lanes[0].engine) && !unmeasuredSide(r.result));
   const lane = (engine, run) => extra.filter(r => r.result.lanes[0]?.engine === engine && r.result.meta?.run === run);
   const runs = [...new Set(extra.map(r => r.result.meta?.run))].filter(run => lane('vendor', run).length && lane('cua', run).length).sort((a, b) => a - b);
   const byId = new Map();
   for (const run of runs) for (const engine of ['vendor', 'cua']) for (const {result} of lane(engine, run)) for (const row of result.rows) {
-    if (row.section !== 'speed' || !(SPEED_EXTRA_IDS.includes(row.id) || SPEED_CONTROL_IDS.includes(row.id))) continue;
+    if (row.section !== 'speed' || !(marked || SPEED_EXTRA_IDS.includes(row.id) || SPEED_CONTROL_IDS.includes(row.id))) continue;
     if (!byId.has(row.id)) byId.set(row.id, {vendor: [], cua: [], runs});
     byId.get(row.id)[engine].push({...row, run});
   }
@@ -438,11 +440,16 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // Ruling 1292: a proof run (a filtered split with no base, ruling 1248) holds no full runs' speed samples, so its
   // speed-extra ops are judged on their re-measurement alone as over a base, under the same qualification (ruling
   // 1280: exactly samples 1 to SPEED_EXTRA_SAMPLES a lane in each of RUNS_PER_SIDE runs), with no base beneath them
-  // (`noBase`); its controls are reported as ever.
-  if (proof) for (const id of SPEED_EXTRA_IDS.filter(x => extras.has(x) && !speed.some(s => s.id === x))) {
-    const none = judgeSpeed([], [], {required: RUNS_PER_SIDE, pairable, planned: () => 0});
-    speed.push({id, section: 'speed', scene: id.slice(0, id.indexOf('/')), op: id.slice(id.indexOf('/') + 1),
-      ...judgeRemeasured(none, extras.get(id), {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES}), noBase: true});
+  // (`noBase`); its controls are reported as ever. Ruling 1293: only on records that carry the rule
+  // (meta.speedExtraJudge, ./plan.mjs SPEED_EXTRA_JUDGE), each of their ops but the controls whatever the timed set;
+  // a historical proof run's unmarked records are listed, never judged, as they were.
+  if (proof) {
+    const marked = speedExtrasOf(results, own, pairable, {marked: true});
+    for (const id of [...marked.keys()].filter(x => !SPEED_CONTROL_IDS.includes(x) && !speed.some(s => s.id === x)).sort()) {
+      const none = judgeSpeed([], [], {required: RUNS_PER_SIDE, pairable, planned: () => 0});
+      speed.push({id, section: 'speed', scene: id.slice(0, id.indexOf('/')), op: id.slice(id.indexOf('/') + 1),
+        ...judgeRemeasured(none, marked.get(id), {required: RUNS_PER_SIDE, samples: SPEED_EXTRA_SAMPLES}), noBase: true});
+    }
   }
   speed.sort((a, b) => a.id.localeCompare(b.id));
   // Ruling 1240: a miss the owner accepted (departures.json's acceptedMisses) stays judged with its numbers and reads

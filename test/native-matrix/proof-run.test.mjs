@@ -26,12 +26,10 @@ test('the proof form judges its cells alone on the filtered runs, and its headin
     const missing = logs.filter(l => l.startsWith('  missing: ')).map(l => l.slice('  missing: '.length));
     assert.deepEqual(missing, ['concurrent use: textedit/concurrent.sheet@electron has no valid cua sample', '1 cell(s) do not qualify: fewer than 3 complete run pairs (NO VERDICT by cell)'], logs.join('\n'));
     assert.deepEqual(logs.filter(l => l.startsWith('  blocking: ')), []);
-    // A departure declared for a cell outside the proof is none of its business: no owner line asks to remove it. Ruling
-    // 1292: the jobs' speed-extra ops are judged on their re-measurement, with no base: typeText.replace's miss (#593's
-    // acceptance withdrawn, ruling 1285) is the owner's; paste.replace's are accepted misses (#614).
-    assert.deepEqual(logs.filter(l => l.startsWith('  owner: ')), [
-      '  owner: speed: textedit/method.typeText.replace missed the 10% beat on re-measurement (cua 300.7 ms against 304.9 ms, p95 442 against 406, n = 30 a side; no base beneath it, a proof run): the owner\'s whatever the numbers (ruling 1232)']);
-    assert.match(text, /^\d+ ops? (was|were) re-measured, at n = 30 a side \(the speed-extra cell, 10 samples a lane in each of runs 1, 2, 3\), and (is|are) judged on the re-measurement alone \(a proof run: no base beneath them, ruling 1292\)/m);
+    // A departure declared for a cell outside the proof is none of its business: no owner line asks to remove it. The
+    // jobs' speed-extra records carry no judging rule (ruling 1293): listed, never judged, so no owner line either.
+    assert.deepEqual(logs.filter(l => l.startsWith('  owner: ')), []);
+    assert.doesNotMatch(text, /ops? (was|were) re-measured, at n = |on re-measurement \|/, 'no op judged on a re-measurement');
     assert.equal(logs.find(l => l.startsWith('VERDICT: ')), 'VERDICT: NO VERDICT');
     assert.equal(code, 4);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
@@ -48,15 +46,38 @@ test('the proof judgment: its cells and nothing else, no other cell, finding ele
   assert.ok(!j.missing.some(m => /manifest missing|finding elements|full matrix run/.test(m)), j.missing.join('\n'));
   assert.equal(j.findingVerdict, 'not in the proof');
   assert.deepEqual(j.options, [], 'the owner options are other cells\' runs');
-  // The save-sheet and speed-extra records the jobs also hold are listed, never counted as cells; ruling 1292: the
-  // speed-extra cell's ops are judged on their re-measurement alone, at n = 30 under ruling 1280's rule, no base beneath.
+  // The save-sheet and speed-extra records the jobs also hold are listed, never counted: their speed-extra records carry
+  // no judging rule (ruling 1293), so none of their ops is judged.
   assert.ok(j.narrowed.some(n => n.cell === 'intervention-save-sheet') && j.narrowed.some(n => n.cell === 'speed-extra'), JSON.stringify(j.narrowed));
-  const typed = j.speed.find(s => s.id === 'textedit/method.typeText.replace');
-  assert.deepEqual([typed.noBase, typed.remeasured.runs, typed.remeasured.need, typed.vendor.n, typed.cua.n, typed.beat], [true, [1, 2, 3], {runs: 3, samples: 10}, 30, 30, false]);
-  assert.ok(j.speed.every(s => s.noBase === true), 'nothing but the speed-extra cell\'s ops is a proof run\'s speed');
+  assert.deepEqual(j.speed, []);
   // A proof cell the runs' filter does not hold: its rows absent from each run's manifest, missing proof by name.
   const wider = judge(results, problems, {proof: [...PROOF, 'finder/frontmost/typeText.typeSelect']});
   assert.ok(wider.missing.some(m => /row\(s\) of the manifest missing \(method finder\/frontmost\/typeText\.typeSelect#\d\)/.test(m)), wider.missing.join('\n'));
   // Without the proof form the same records hold no full run: nothing of them is judged.
   assert.equal(judge(results, problems).runs.cua, 0);
+});
+
+// Ruling 1293: an unmarked historical proof run reads as it was judged. #587's proof run (46095539139, speed_extra off)
+// re-judged here with the unmarked speed-extra records of 46052931439's jobs beside it: the report's head (its title,
+// verdict, runs and the three points) is byte for byte the one its judge printed, and no op is re-measured.
+test('an unmarked historical proof run reads as it was printed, unmarked speed-extra records beside it judged nothing', async () => {
+  const P = 'docs/evidence/2026-11-28-m5-sitting-c-proof-587';
+  const CELLS = ['finder/frontmost/typeText.typeSelect', 'finder/background/typeText.typeSelect@textedit', 'finder/background/typeText.typeSelect@electron', 'textedit/latin/typeText.latin',
+    'textedit/concurrent.sheet@electron', 'openPanel/background/getAXState.panel@finder', 'openPanel/background/click.cancel@finder'];
+  const head = text => text.slice(0, text.indexOf('\n## By the lane that ran first'));
+  const printed = fs.readFileSync(join(P, 'sitting', 'comparison.md'), 'utf8');
+  assert.ok(head(printed).length > 200 && head(printed).includes('Verdict: **PASS**'));
+  const dir = fs.mkdtempSync(join(tmpdir(), 'proof-historical-'));
+  try {
+    const out = join(dir, 'comparison.md'), logs = [];
+    const jobs = ['1-1', '2-2', '3-1'].map(n => `${P}/jobs/m5-sitting-c-run-${n}/sitting`);
+    const extras = JOBS.map(d => `${d}/speed-extra`);
+    assert.ok(extras.every(d => fs.existsSync(d)), 'the unmarked speed-extra records');
+    const code = await main(['compare', ...jobs, ...extras, '--proof', CELLS.join(','), '--out', out], {log: line => logs.push(line)});
+    const text = fs.readFileSync(out, 'utf8');
+    assert.equal(head(text), head(printed));
+    assert.doesNotMatch(text, /ops? (was|were) re-measured, at n = |on re-measurement \|/, 'no op judged on a re-measurement');
+    assert.equal(logs.find(l => l.startsWith('VERDICT: ')), 'VERDICT: PASS');
+    assert.equal(code, 0);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

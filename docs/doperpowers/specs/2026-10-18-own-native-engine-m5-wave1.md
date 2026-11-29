@@ -391,10 +391,20 @@ session's to add on `docs/117-progress`).
   - The re-measure is a proof run (base_run_id empty), because the engine fix it waits for moves cua's engine
     version. A rerun combines only over the same engines (ruling 1230), so a base of 46204340204 would be refused at
     jobs-check. Its seven cells are judged pairwise on its own runs (ruling 1248).
-  - Ruling 1248 had a proof run list the speed-extra records without counting them. Now its speed-extra ops are
-    judged on their re-measurement alone, as over a base, with none beneath them (`noBase`, said in the report), and
-    its controls are reported. On 46052931439's jobs, re-judged as a proof, this adds one owner line:
-    textedit/method.typeText.replace's miss at n = 30.
+  - Ruling 1248 had a proof run list the speed-extra records without counting them. Now a proof run judges its
+    speed-extra ops on their re-measurement alone, as over a base but with none beneath them. The report says so
+    (`noBase`), and the controls are reported as before.
+  - Ruling 1293 gates this on a judging rule the records carry.
+    - Every speed-extra record now carries `meta.speedExtraJudge: "n30"`, which is 1292's re-measure: n = 30 under
+      1280's rule.
+    - The marker is set in the plan (plan.mjs SPEED_EXTRA_JUDGE, written by run.mjs for the speed-extra plan), not on
+      the workflow's input path. It belongs with the timed set it describes. The speed_extra input only says whether the
+      cell runs, so plumbing the marker through it would let a dispatch mark records whose set it does not control.
+    - A proof run judges the speed-extra ops only of records that carry the marker. Every speed row of those records is
+      judged except the controls, whatever the timed set.
+    - A historical proof run's unmarked records stay listed and never judged. Re-judged as a proof, 46052931439's jobs
+      gain no owner line. #587's proof run 46095539139, re-judged with those unmarked records beside it, prints a report
+      head byte-equal to the one its judge printed.
   - The dispatch inputs (m5-sittings.yml, workflow_dispatch on feat/117-m5 at the commit to test, once the engine fix
     is on it):
     - sitting `c`, form `split`, split_runs `1,2,3`, speed_extra `true`, base_run_id empty, jobs_run_id empty, image

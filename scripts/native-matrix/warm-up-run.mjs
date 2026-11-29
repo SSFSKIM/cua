@@ -31,7 +31,7 @@ import {prelude} from './matrix-cells.mjs';
 import {FIELD_WHY} from './matrix-device.mjs';
 import {FOCUS_REASONS, TEXT_FIELDS, WARM_UP_TEXT} from './plan.mjs';
 import {scheduledActCell} from './probe-plan.mjs';
-import {activate, AlertGuarded, AlertHeld, alertCheck, device, errorNameOf, js, keyWindowScene, notActivated, read, sendKeys, Stop} from './steps.mjs';
+import {activate, AlertGuarded, AlertHeld, alertCheck, device, errorNameOf, js, keyReading, keyWindowScene, notActivated, read, sendKeys, Stop} from './steps.mjs';
 
 const j = JSON.stringify;
 // What the warm-up types (./plan.mjs, beside the cases' own strings).
@@ -141,7 +141,11 @@ export async function typingWarmUp(ctx, scenes) {
 // (ruling 1292: 46204340204's TextEdit rows ran slower after it): it is replaced by a pristine copy, a new document in
 // the same TextEdit process, so the pid every bind, tap and guard names stays the run's, and its window is a new one, which the
 // lane's engine is bound to again (`ctx.rebind`, ./run.mjs bindScene: TextEdit in front, then the run's bind cell),
-// recorded on the step (`rebound`). A bind that fails stops the run, as the run's own binds do.
+// recorded on the step (`rebound`). A bind that fails stops the run, as the run's own binds do. Keys never sent typed
+// nothing there, so the document is left as it is: no swap. A swap once begun fails closed: a put-back that does not
+// hold on its second try, that names no replacement window, or whose replacement is not confirmed (`confirmed`, read once
+// TextEdit is in front for the bind: that window TextEdit's key and main window, TextEdit the front and key app; its
+// frame the device confirmed in the put-back's own answer) stops the run before the bind (FixtureChanged).
 async function typeInto(ctx, venue, seen) {
   const front = activate(ctx, venue);
   if (notActivated(ctx, venue) || !front?.ok) return {sent: false, ok: false, errorName: null, unsent: `${venue} did not come to the front`};
@@ -154,8 +158,8 @@ async function typeInto(ctx, venue, seen) {
     return placed ? {caret: kept} : {unsent: 'the caret was not put at the document\'s start', caret: kept};
   };
   Object.assign(seen, await warmUpAct(ctx, venue, {act: warmUpTypeCell(venue), keys: ['typeText'], keysAs: 'typing', pasting: true, between: caret}));
-  // Nothing typed and nothing to take back when the caret was not placed.
-  if (textedit && !placed) return seen;
+  // Nothing typed and nothing to take back when the caret was not placed or the keys were never sent.
+  if (textedit && (!placed || !seen.sent)) return seen;
   const putBack = () => neutral(ctx, textedit ? ['field-reopen', '--scene', venue] : ['field-empty', '--scene', venue], textedit ? 'restored' : 'emptied');
   const done = answer => answer[textedit ? 'restored' : 'emptied'] === true;
   seen.neutral = putBack();
@@ -165,12 +169,26 @@ async function typeInto(ctx, venue, seen) {
     seen.secondTry = putBack();
     if (!done(seen.secondTry)) throw new FixtureChanged(venue, seen.secondTry.why ?? 'other');
   }
-  // The scene's window is the reopened document's whenever a new one was recorded: the engine bound to it again.
-  const reopened = [seen.neutral, seen.secondTry].some(a => a?.reopened === true);
-  if (textedit && reopened) {
-    const window = (seen.secondTry ?? seen.neutral).window;
-    if (window) ctx.records.textedit = {...ctx.records.textedit, window: {...ctx.records.textedit.window, number: window.number}};
-    seen.rebound = await ctx.rebind(venue);
+  // The scene's window is the reopened document's: confirmed, then the engine bound to it again.
+  if (textedit) {
+    const number = (seen.secondTry ?? seen.neutral).window?.number;
+    if (!Number.isSafeInteger(number)) throw new FixtureChanged(venue, 'window-unconfirmed');
+    ctx.records.textedit = {...ctx.records.textedit, window: {...ctx.records.textedit.window, number}};
+    const confirm = () => {
+      seen.confirmed = replacementSeen(read(ctx, null, {frontKey: true, keyWindow: venue}), venue, number);
+      if (!seen.confirmed.ok) throw new FixtureChanged(venue, 'window-unconfirmed');
+    };
+    seen.rebound = await ctx.rebind(venue, {confirm});
   }
   return seen;
+}
+// The reopened document's window as a read with the scene's key window saw it (../hosted-sittings/key-window.mjs
+// ownKeyWindow): `ok` when the app is the front and key application, and the recorded window, the replacement, is on
+// screen, in front, and the app's own focused and main window. -> {ok, window, front, key, own: {number, ok, frontmost,
+// focusedWindow, mainWindow}}.
+function replacementSeen(r, venue, number) {
+  const app = SCENES[venue].bundleId, {front, key} = keyReading(r), k = r?.ownKey ?? {};
+  const own = {number: k.number ?? null, ok: k.ok === true, frontmost: k.frontmost ?? null, focusedWindow: k.focusedWindow ?? null, mainWindow: k.mainWindow ?? null};
+  const ok = front === app && key === app && own.number === number && own.ok && own.frontmost === true && own.focusedWindow === 'run' && own.mainWindow === 'run';
+  return {ok, window: number, front, key, own};
 }

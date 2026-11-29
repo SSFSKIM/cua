@@ -334,28 +334,36 @@ test('field-caret: the caret put at the field\'s start by the AX helper; the fie
 // to its frame and recorded as the scene's, its path the scene's file.
 const RTF = textEditDocument().rtf;
 const COPY_AT = rect(237, 102, 507, 877);
-// The scenes' device reads: TextEdit (pid 300) with its edited window 10; the open adds window 11 at `opensAt` (TextEdit
-// cascades a new document), unless `opens` is false. The helper's close removes the window at its bounds when `closes`,
-// answering `sheet`; its caret reads `caret`.
-function swapper({opensAt = COPY_AT, closes = true, sheet = 'none', opens = true, alive = true, closeAnswer = {}, moveTo = DOCUMENT.bounds, caret = {}} = {}) {
+// The scenes' device reads: TextEdit (pid 300) with its edited window 10; each open adds the next window (11, 12, ...) at
+// `opensAt` (TextEdit cascades a new document), unless `opens` is false. The helper's close removes the window at its
+// bounds when it is a copy or `closes`, answering `sheet` for window 10; its caret reads `caret`; its move puts the window
+// at the frame asked for, or at `moveTo` when set, and reads it back there; the window list then shows it at `listedAt`
+// when set. The options stay live (`options`), so a test changes them between two swaps.
+function swapper(given = {}) {
+  const options = {opensAt: COPY_AT, closes: true, sheet: 'none', opens: true, alive: true, closeAnswer: {}, moveTo: null, listedAt: null, caret: {}, ...given};
   const asked = [], opened = [];
-  let shown = [{number: 10, bounds: DOCUMENT.bounds, onScreen: true}], clock = 0;
+  let shown = [{number: 10, bounds: DOCUMENT.bounds, onScreen: true}], clock = 0, next = 11;
   const at = text => shown.find(w => rectArg(w.bounds) === text);
-  const sceneIo = {runningApps: () => (alive ? [{pid: 300, bundleId: 'com.apple.TextEdit'}] : []), appWindows: () => shown, now: () => clock, sleep: async ms => { clock += ms; },
-    openApp: request => { opened.push(request); if (opens) shown = [...shown, {number: 11, bounds: opensAt, onScreen: true}]; }};
+  const rectOf = text => { const [x, y, width, height] = text.split(',').map(Number); return rect(x, y, width, height); };
+  const sceneIo = {runningApps: () => (options.alive ? [{pid: 300, bundleId: 'com.apple.TextEdit'}] : []), appWindows: () => shown, now: () => clock, sleep: async ms => { clock += ms; },
+    openApp: request => { opened.push(request); if (options.opens) shown = [...shown, {number: next++, bounds: options.opensAt, onScreen: true}]; }};
   const io = {...HOSTED, sceneIo: () => sceneIo, windows: () => shown.map(w => ({...DOCUMENT, number: w.number, bounds: w.bounds})),
     panelAx: args => {
       asked.push(args);
       const w = at(args[2]);
       if (args[0] === 'close') {
-        // The copy, unedited, always closes; the edited window as `closes` says.
-        if (w && (w.number === 11 || closes)) shown = shown.filter(x => x !== w);
-        return {trusted: true, found: Boolean(w), windows: shown.length, kind: w ? 'window' : null, windowMatches: w ? 1 : 0, pressed: w ? 0 : null, sheet: w?.number === 10 ? sheet : 'none', answered: null, ...(w?.number === 10 ? closeAnswer : {})};
+        // A copy, unedited, always closes; the edited window as `closes` says.
+        if (w && (w.number !== 10 || options.closes)) shown = shown.filter(x => x !== w);
+        return {trusted: true, found: Boolean(w), windows: shown.length, kind: w ? 'window' : null, windowMatches: w ? 1 : 0, pressed: w ? 0 : null, sheet: w?.number === 10 ? options.sheet : 'none', answered: null, ...(w?.number === 10 ? options.closeAnswer : {})};
       }
-      if (args[0] === 'move') { shown = shown.map(x => (x === w ? {...x, bounds: moveTo} : x)); return {trusted: true, found: true, windows: 1, kind: 'window', size: null, position: 0, readBack: moveTo}; }
-      return {trusted: true, found: true, windows: 2, kind: 'window', windowMatches: 1, count: 1, walked: 12, write: 0, caret: {location: 0, length: 0}, length: 512, digest: DIGEST, ...caret};
+      if (args[0] === 'move') {
+        const to = options.moveTo ?? rectOf(args[3]);
+        shown = shown.map(x => (x === w ? {...x, bounds: options.listedAt ?? to} : x));
+        return {trusted: true, found: true, windows: 1, kind: 'window', size: null, position: 0, readBack: to};
+      }
+      return {trusted: true, found: true, windows: 2, kind: 'window', windowMatches: 1, count: 1, walked: 12, write: 0, caret: {location: 0, length: 0}, length: 512, digest: DIGEST, ...options.caret};
     }};
-  return {io, asked, opened, shown: () => shown};
+  return {io, asked, opened, options, shown: () => shown};
 }
 const rectArg = b => [b.x, b.y, b.width, b.height].join(',');
 const withDocument = async body => {
@@ -426,8 +434,31 @@ test('field-reopen fails closed with why: a copy not its own text, a close not p
   await run({alive: false}, a => assert.equal(a.why, 'relaunched'));
   await run({opens: false}, (a, {asked}) => { assert.equal(a.why, 'reopen-failed'); assert.deepEqual(asked, []); });
   await run({moveTo: rect(213, 78, 600, 877)}, (a, d, dir) => {
-    assert.deepEqual([a.restored, a.reopened, a.why], [false, true, 'frame-changed']);
+    assert.deepEqual([a.restored, a.reopened, a.why, a.window], [false, true, 'frame-changed', {number: 11}], 'a copy that became the scene\'s is named by its window');
     assert.equal(readState(dir).scenes.textedit.window.number, 11, 'the copy is the scene\'s once the edited window is gone, so a second try swaps it');
+  });
+  // The move read back at the frame, but the window list shows the copy elsewhere: not put back.
+  await run({listedAt: rect(237, 102, 507, 877)}, (a, d, dir) => {
+    assert.deepEqual([a.restored, a.reopened, a.why, a.window], [false, true, 'frame-changed', {number: 11}]);
+    assert.deepEqual(readState(dir).scenes.textedit.window, {number: 11, bounds: rect(237, 102, 507, 877)}, 'recorded where the list shows it');
+  });
+});
+
+// Whole-build review, Important 1: a retry after a frame not put back aims at the frame the edited window had, never at
+// the frame the first copy was left at, and holds only once the window list shows its copy there.
+test('field-reopen: a second try after a frame not put back places its copy at the original frame, kept on the scene\'s record', async () => {
+  await withDocument(async dir => {
+    const d = swapper({moveTo: rect(100, 78, 507, 877)});
+    const first = await reopenOf(dir, d.io);
+    assert.deepEqual([first.restored, first.why, first.window], [false, 'frame-changed', {number: 11}]);
+    assert.deepEqual(readState(dir).scenes.textedit.frame, DOCUMENT.bounds, 'the frame to put back is the edited window\'s, kept for the next try');
+    d.options.moveTo = null;
+    const second = await reopenOf(dir, d.io);
+    assert.deepEqual([second.restored, second.reopened, second.window, second.previous], [true, true, {number: 12}, 11]);
+    assert.deepEqual(d.asked.at(-1), ['move', '300', rectArg(COPY_AT), rectArg(DOCUMENT.bounds)], 'moved to the original frame, not to where the first copy was left');
+    assert.deepEqual(d.shown(), [{number: 12, bounds: DOCUMENT.bounds, onScreen: true}]);
+    const recorded = readState(dir).scenes.textedit;
+    assert.deepEqual([recorded.window, recorded.frame, recorded.reopened], [{number: 12, bounds: DOCUMENT.bounds}, DOCUMENT.bounds, 2]);
   });
 });
 

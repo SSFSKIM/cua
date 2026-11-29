@@ -488,15 +488,19 @@ async function awaitOnlyWindow(pid, {io, boundMs = 20_000, holdMs = TEXTEDIT_HOL
 // `verify(window)` reads it (-> {ok: true, ...} | {fail}: the harness's digest check), and only then `close({pid,
 // bounds})` closes the edited window (-> {pressed, sheet} | {fail}; the launch argument NSCloseAlwaysConfirmsChanges NO
 // keeps the close from prompting, and a sheet it raised all the same is answered Don't Save or left unanswered), and
-// `place(window, from)` moves the copy to the closed window's frame (-> {bounds} | {why, reason}). The copy, its path
-// and window, is the scene's record from the close on. A new document is a new NSDocument and text view: no undo history,
+// `place(window, frame)` moves the copy to the scene's frame (-> {bounds} | {why, reason}), which the window list must
+// then show it at. That frame is the one the edited window had at the first swap, kept on the scene's record (`frame`),
+// so a second try after a copy left elsewhere aims where the first did, never at that copy's own frame. The copy, its
+// path and window, is the scene's record from the close on. A new document is a new NSDocument and text view: no undo history,
 // no text the typing left. Fail-closed, with why: a TextEdit that is no longer the recorded process (relaunched), a copy
 // that did not open alone (reopen-failed) or did not verify (verify's own), a close not pressed (close-failed), a sheet
-// not answered (sheet-unanswered) or a window still open after it (still-open), a frame not put back (frame-changed).
-// Before the close, a failure closes the copy again (it is unedited: no prompt), so the edited window stays the scene's.
-// -> {reopened: true, window, previous, verified, closed} | {reopened: false, why, reason, window?, verified?, closed?}:
-// `window` the copy's window once it is the scene's.
+// not answered (sheet-unanswered) or a window still open after it (still-open), a frame not put back or not listed there
+// (frame-changed). Before the close, a failure closes the copy again (it is unedited: no prompt), so the edited window
+// stays the scene's. -> {reopened: true, window, previous, verified, closed} | {reopened: false, why, reason, window?,
+// verified?, closed?}: `window` the copy's window once it is the scene's, where the window list shows it.
 export const REOPEN_CLOSE_MS = 10_000;
+const nearFrame = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 2);
+const frameText = b => [b.x, b.y, b.width, b.height].join(',');
 // The run's document's new window: one on-screen document window of `pid` not in `before`, the only new one for `holdMs`.
 async function awaitNewWindow(pid, {before, io, boundMs = 20_000, holdMs = TEXTEDIT_HOLD_MS}) {
   let alone = null;
@@ -520,7 +524,7 @@ export async function reopenTextEdit({run, io = defaultIo(), verify, close, plac
   const shown = () => documentWindows(io.appWindows(record.pid));
   const old = shown().find(w => w.number === previous) ?? null;
   if (!old) return {reopened: false, why: 'window-off-screen', reason: `the scene's window ${previous} is not on screen: nothing to swap`};
-  const reopened = (record.reopened ?? 0) + 1;
+  const reopened = (record.reopened ?? 0) + 1, frame = record.frame ?? old.bounds;
   const dir = join(dirname(record.document), `reopened-${reopened}`);
   fs.mkdirSync(dir, {recursive: true, mode: 0o700});
   const document = join(dir, basename(record.document));
@@ -545,12 +549,17 @@ export async function reopenTextEdit({run, io = defaultIo(), verify, close, plac
     await io.sleep(250);
   }
   if (!alive()) return relaunched('after its edited window closed');
-  const write = w => writeState(run, {...state, scenes: {...state.scenes, textedit: {...record, document, window: w, reopened}}});
+  const write = w => writeState(run, {...state, scenes: {...state.scenes, textedit: {...record, document, window: w, frame, reopened}}});
   write(window);
-  const placed = await place(window, old.bounds);
+  const placed = await place(window, frame);
   if (placed?.why) return {reopened: false, why: placed.why, reason: placed.reason, window, verified, closed};
-  const at = {number: window.number, bounds: placed.bounds};
+  // Put back only where the window list shows it: the move's own read-back is Accessibility's, the binds' the list's.
+  const listed = shown().find(w => w.number === window.number) ?? null;
+  const at = {number: window.number, bounds: listed?.bounds ?? placed.bounds};
   write(at);
+  if (!listed || !nearFrame(listed.bounds, frame)) {
+    return {reopened: false, why: 'frame-changed', reason: `window ${window.number} is listed ${listed ? `at ${frameText(listed.bounds)}` : 'nowhere'} after its move, not at the scene's ${frameText(frame)}`, window: at, verified, closed};
+  }
   return {reopened: true, window: at, previous, verified, closed};
 }
 // Launches `app` and waits for its window (`awaitOne`: awaitWindow's new window by default); a launch whose window never

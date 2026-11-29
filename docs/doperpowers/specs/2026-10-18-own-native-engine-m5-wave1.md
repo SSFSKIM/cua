@@ -444,8 +444,10 @@ session's to add on `docs/117-progress`).
        field-caret kept before the typing.
     4. Only then is the edited window closed. The harness's AX helper (panel-ax `close`) presses its close button,
        which needs exactly one top-level window at the bounds.
-    5. The copy is moved to the closed window's frame, and the copy, its window and its path, become the scene's
-       record (`document`, `window`).
+    5. The copy is moved to the scene's frame, and the copy, its window and its path, become the scene's record
+       (`document`, `window`). The scene's frame is the edited window's at the first swap, kept on the record
+       (`frame`), so a second try aims there too, never at a first copy's own frame (whole-build review, Important 1:
+       a retry had certified a copy left 100 pt off).
     A new document is a new NSDocument and text view: no undo history, and no layout or attribute runs left by the
     typing or by a strip of it.
   - How the close avoids or answers the save sheet:
@@ -467,19 +469,27 @@ session's to add on `docs/117-progress`).
     - The pid stays. It is checked before the open, after it and after the close; otherwise `relaunched`.
     - The window number is new. It is recorded in the scene's state once the edited window has closed, so every
       device read (key window, alert bounds, guards) names it, and the controller's record follows.
-    - The frame: the copy is moved to the closed window's frame by AXPosition. A size that differs, or a move that
-      does not take, is `frame-changed`.
-    - The key state and the engines' binding: the lane's engine is bound again (run.mjs bindScene: TextEdit activated
-      and checked front and key, then the run's own bind cell under the same `bind:textedit` label). A bind that fails
-      stops the run, as the run's binds do.
+    - The frame: the copy is moved to the scene's frame by AXPosition, and the window list must then show it there
+      (±2 pt). A size that differs, a move that does not take, or a list that shows it elsewhere, is `frame-changed`.
+    - The key state and the engines' binding: the lane's engine is bound again (run.mjs bindScene: TextEdit activated,
+      then the run's own bind cell under the same `bind:textedit` label). Between the two, the replacement is
+      confirmed (warm-up-run.mjs replacementSeen, recorded as the step's `confirmed`): TextEdit the front and key
+      application, and the recorded window, the put-back's answer's, on screen, in front, and TextEdit's own focused
+      and main window. The activation alone passes on TextEdit's pid. Anything else stops the run
+      `window-unconfirmed`, as does a put-back that reads restored but names no window. A bind that fails stops the
+      run, as the run's binds do.
   - Fail-closed.
     - A failure before the edited window's close closes the unedited copy again, which raises no prompt, so the edited
       window stays the scene's. Those failures: the copy not its own text (`not-own-text`, `value-unread`,
       `windows-ambiguous`), the close not pressed (`close-failed`), the sheet unanswered (`sheet-unanswered`), or the
       edited window still open after 10 s (`still-open`).
-    - A frame not put back leaves the copy the scene's, so the second try swaps it in turn.
-    - A put-back that does not hold is tried once more, and a second failure raises FixtureChanged.
-    - FIELD_WHY codes: close-failed, sheet-unanswered, still-open, relaunched, reopen-failed, frame-changed.
+    - A frame not put back leaves the copy the scene's, named by its window in the answer, so the second try swaps it
+      in turn.
+    - Keys never sent (the key guard held them, the alert guard refused them) typed nothing, so nothing is swapped.
+      Once a swap begins, it fails closed: a put-back that does not hold is tried once more, and a second failure
+      raises FixtureChanged.
+    - FIELD_WHY codes: close-failed, sheet-unanswered, still-open, relaunched, reopen-failed, frame-changed,
+      window-unconfirmed.
     - Both lanes run the same steps.
   - The other restores the judged rows depend on are prepares, not put-backs. The web fields' field-empty restores
     their pristine state, since they start empty and an AXValue of "" is that state. The composing groups' field-empty

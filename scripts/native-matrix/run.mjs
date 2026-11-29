@@ -369,7 +369,7 @@ async function runOnce(options, io) {
     ctx.lane = guardLane(ctx, await connectLane({ops, pre, prepared, host, engine, connect: io.connect, bundleIds: [...SCENE_ORDER.map(id => SCENES[id].bundleId), WINDOWLESS_BUNDLE_ID], meta, stderrFile, onStop}));
     for (const id of scenes) await bindScene(ctx, id);
     // TextEdit's document reopened by the warm-up's put-back (ruling 1292, ./warm-up-run.mjs) is a new window: bound again.
-    ctx.rebind = id => bindScene(ctx, id, {again: true});
+    ctx.rebind = (id, {confirm}) => bindScene(ctx, id, {again: true, confirm});
     snapshot();
     // Ruling 1278 (b): each text venue typed into once through the lane's engine and put back by the harness, before any
     // judged row (./warm-up-run.mjs); the Korean composition's is the input sections' (./unicode-run.mjs).
@@ -629,10 +629,12 @@ const frameArg = frame => [frame.x, frame.y, frame.width, frame.height].join(','
 const placedEntry = ({scene: _scene, number: _number, ...entry}) => entry;
 // The lane's engine bound to a scene's app (the run's bind cell), the scene's own window in front first: getApp emits its
 // text, so that text is the run's. `again`: TextEdit's document reopened (ruling 1292), its new window bound as the first
-// was. A scene that does not come to the front or is not bound stops the run. -> {front: true, bound: true}.
-async function bindScene(ctx, id, {again = false} = {}) {
+// was, once `confirm` (the warm-up's: the new window the key window in front; it throws when it is not) holds with the
+// scene in front. A scene that does not come to the front or is not bound stops the run. -> {front: true, bound: true}.
+async function bindScene(ctx, id, {again = false, confirm = null} = {}) {
   const front = activate(ctx, id);
   if (!front?.ok) throw new Error(`${id} did not come to the front before its ${again ? 'bind after its document was reopened' : 'bind'} (${front?.reason ?? 'no answer'})`);
+  confirm?.();
   // The same cell under the same label as the first bind (../hosted-sittings/split.mjs reads a bind's time as one).
   const bound = await js(ctx, 'setup', `bind:${id}`, BIND(id, ctx.records[id].app, ctx.engine), {timeoutMs: BIND_MS});
   if (!bound.ok) throw new Error(`${id} could not be bound${again ? ' after its document was reopened' : ''}: ${bound.error}`);

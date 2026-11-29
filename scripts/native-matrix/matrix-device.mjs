@@ -306,7 +306,7 @@ export const USER_FIELDS = Object.freeze({textedit: {role: 'AXTextArea', name: '
 // Why a field write did not hold, as a fixed code beside the reason's sentence (`why`): what a public record keeps
 // (./warm-up-run.mjs), never the sentence.
 export const FIELD_WHY = Object.freeze(['off-hosted', 'scene-not-up', 'windows-unread', 'window-off-screen', 'untrusted', 'no-window', 'windows-ambiguous', 'no-field',
-  'fields-ambiguous', 'not-empty', 'value-unread', 'caret-elsewhere', 'not-kept', 'not-own-text', 'close-failed', 'sheet-unanswered', 'still-open', 'relaunched', 'reopen-failed', 'frame-changed']);
+  'fields-ambiguous', 'not-empty', 'value-unread', 'caret-elsewhere', 'not-kept', 'not-own-text', 'close-failed', 'sheet-unanswered', 'still-open', 'relaunched', 'reopen-failed', 'frame-changed', 'window-unconfirmed']);
 // The one field the AX helper would write in `scene`'s recorded window, or why there is none to write (`fail`: the
 // command's answer, `failed` with the reason or the refusal). Hosted only, as every helper write. -> {field, pid,
 // bounds} | {fail}.
@@ -394,11 +394,13 @@ const near = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - 
 // `caret` reads it, at the copy's own frame, and must give the kept length and digest (`verify`); only then is the edited
 // window closed by the harness's AX helper (./panel-ax.swift close: its close button, a sheet the close raised all the
 // same answered Don't Save, never Save; the scene's launch argument NSCloseAlwaysConfirmsChanges NO keeps the close
-// from prompting), and the copy moved to the closed window's frame (AXPosition alone, as placement moves a panel; a size
-// that differs, or a move that does not take, is `frame-changed`). The run's binds (./run.mjs bindScene) and every
+// from prompting), and the copy moved to the scene's frame, the one the edited window had at the first swap (AXPosition
+// alone, as placement moves a panel; a size that differs, a move that does not take, or a window list that does not
+// show it there, is `frame-changed`). The run's binds (./run.mjs bindScene) and every
 // device read (the state's window and file) then name the copy. io as caretUserField's, with sceneIo() (the scenes'
 // device reads: appWindows, runningApps, openApp, now, sleep). -> {restored, reopened, pressed, sheet, moved, count,
-// length, window: {number}, previous} | {restored: false, reopened?, why, reason, ...} | {restored: false, why, refused}.
+// length, window: {number}, previous} | {restored: false, reopened?, window?, why, reason, ...} (reopened and window
+// together: the copy the scene's) | {restored: false, why, refused}.
 const SHEETS = ['none', 'answered', 'unanswered'];
 export async function reopenUserDocument({scene}, io) {
   if (scene !== 'textedit') throw new Error('field-reopen names the textedit scene: its document is the one the harness opens again');
@@ -430,11 +432,12 @@ export async function reopenUserDocument({scene}, io) {
     moved = num(a?.position);
     const back = a?.readBack;
     if (back && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(back[k])) && near(back, from)) return {bounds: {x: back.x, y: back.y, width: back.width, height: back.height}};
-    return {why: 'frame-changed', reason: `window ${number} opened at ${rectArg(bounds)} and read back ${back ? rectArg(back) : 'unread'} after its move (AXError ${moved ?? 'none'}), not at the closed window's ${rectArg(from)}`};
+    return {why: 'frame-changed', reason: `window ${number} opened at ${rectArg(bounds)} and read back ${back ? rectArg(back) : 'unread'} after its move (AXError ${moved ?? 'none'}), not at the scene's ${rectArg(from)}`};
   };
   const opened = await reopenTextEdit({run: io.dir, io: io.sceneIo(), verify, close, place});
   const done = {pressed: opened.closed?.pressed ?? null, sheet: opened.closed?.sheet ?? null, moved, ...read};
-  if (!opened.reopened) return {restored: false, ...(opened.window ? {reopened: true} : {}), ...done, why: opened.why, reason: opened.reason};
+  // A copy that became the scene's is named by its window, so the run binds what the state records.
+  if (!opened.reopened) return {restored: false, ...(opened.window ? {reopened: true, window: {number: opened.window.number}} : {}), ...done, why: opened.why, reason: opened.reason};
   return {restored: true, reopened: true, ...done, window: {number: opened.window.number}, previous: opened.previous};
 }
 

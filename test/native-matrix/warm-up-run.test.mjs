@@ -63,7 +63,9 @@ test('the typing warm-up: one typeText into each text venue before the first jud
   assert.ok(Number.isSafeInteger(reopened.window?.number) && Number.isSafeInteger(reopened.previous) && reopened.window.number !== reopened.previous, JSON.stringify(reopened));
   assert.deepEqual(strip(result.meta.warmUp.steps), [
     {venue: 'textedit', kind: 'typeText', sent: true, ok: true, errorName: null, caret: {placed: true, count: 1, write: 0, caret: {location: 0, length: 0}, length: 512},
-      neutral: {restored: true, reopened: true, pressed: 0, sheet: 'none', moved: null, count: 1, length: 512, window: reopened.window, previous: reopened.previous}, rebound: {front: true, bound: true}},
+      neutral: {restored: true, reopened: true, pressed: 0, sheet: 'none', moved: null, count: 1, length: 512, window: reopened.window, previous: reopened.previous},
+      confirmed: {ok: true, window: reopened.window.number, front: 'com.apple.TextEdit', key: 'com.apple.TextEdit', own: {number: reopened.window.number, ok: true, frontmost: true, focusedWindow: 'run', mainWindow: 'run'}},
+      rebound: {front: true, bound: true}},
     {venue: 'chrome', kind: 'typeText', sent: true, ok: true, errorName: null, neutral: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}},
     {venue: 'electron', kind: 'typeText', sent: true, ok: true, errorName: null, neutral: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}},
   ]);
@@ -157,6 +159,57 @@ test('a reopen that held on its second try is bound again; a bind that then fail
   assert.deepEqual([stopped.code, stopped.result.complete], [1, false]);
   assert.ok(stopped.result.problems.some(p => p === 'textedit could not be bound after its document was reopened: Error: no such app'), JSON.stringify(stopped.result.problems));
   assert.ok(!stopped.result.rows.some(r => r.ok === true), 'no row judged');
+});
+
+// Whole-build review, Important 2: keys that were never sent typed nothing into TextEdit's document, so nothing is
+// swapped; a swap that ran fails closed on any answer that does not name the replacement's window, and the replacement
+// is confirmed the scene's key window, in front, before the engine is bound to it again.
+const UNC = 'com.apple.UserNotificationCenter';
+test('TextEdit\'s typing held by the capture alert: the document is left as it was, no swap, no bind again, and the run goes on', async () => {
+  let caret = false;
+  const ops = {matrix: (base, a) => {
+    if (a[0] === 'field-caret') caret = true;
+    const out = base(a);
+    if (caret && a[0] === 'read' && a.includes('--key-window') && a.includes('textedit')) { caret = false; return {...out, reading: {...out.reading, frontmost: {pid: 9, bundleId: UNC, owned: false}}}; }
+    if (a[0] === 'alerts' && a[1] === 'check') return {...out, export: {...out.export, held: {count: 1, windows: [{bundleId: UNC, layer: 8, titled: null, size: null}]}}};
+    return out;
+  }};
+  const {result, events, code} = await ordered({ops});
+  assert.deepEqual([code, result.complete], [0, true], JSON.stringify(result.problems));
+  const step = result.meta.warmUp.steps[0];
+  assert.deepEqual([step.venue, step.sent, step.unsent, step.neutral, step.rebound], ['textedit', false, 'the key guard held it: replayd\'s capture alert in front', undefined, undefined]);
+  assert.ok(!events.includes('field-reopen textedit'), JSON.stringify(events));
+  assert.equal(events.filter(e => e === 'bind textedit').length, 1, 'bound once, by the run\'s binds');
+});
+
+test('a put-back that reads restored but names no window, or whose replacement is not the key window in front, stops the run before any judged row', async () => {
+  const unnamed = {matrix: (base, a) => (a[0] === 'field-reopen' ? {answer: {restored: true, reopened: true, pressed: 0, sheet: 'none', moved: null, count: 1, length: 512, previous: 1}, at: [1, 2]} : base(a))};
+  // The confirmation's read: the read with TextEdit's key window just after the swap.
+  const confirming = change => {
+    let swapped = false;
+    return {matrix: (base, a) => {
+      if (a[0] === 'field-reopen') swapped = true;
+      const out = base(a);
+      if (swapped && a[0] === 'read' && a.includes('--key-window') && a.includes('textedit')) { swapped = false; return change(out); }
+      return out;
+    }};
+  };
+  const cases = [
+    [unnamed, step => assert.equal(step.confirmed, undefined)],
+    [confirming(out => ({...out, ownKey: {...out.ownKey, frontmost: false}})), step => assert.deepEqual([step.confirmed.ok, step.confirmed.own.frontmost], [false, false])],
+    [confirming(out => ({...out, ownKey: {...out.ownKey, number: 1}})), step => assert.deepEqual([step.confirmed.ok, step.confirmed.own.number], [false, 1])],
+    [confirming(out => ({...out, ownKey: {...out.ownKey, focusedWindow: 'other'}})), step => assert.equal(step.confirmed.ok, false)],
+    [confirming(out => ({...out, frontKey: {front: 'com.apple.TextEdit', key: UNC}})), step => assert.deepEqual([step.confirmed.ok, step.confirmed.key], [false, UNC])],
+  ];
+  for (const [ops, check] of cases) {
+    const {result, events, code} = await ordered({ops});
+    assert.deepEqual([code, result.complete], [1, false]);
+    assert.deepEqual(result.meta.warmUpStop, {venue: 'textedit', why: 'window-unconfirmed'});
+    assert.ok(result.rows.length > 0 && result.rows.every(r => r.ok === false && r.invalid === 'not run: the run stopped: the warm-up left textedit\'s fixture changed (window-unconfirmed)'),
+      JSON.stringify(result.rows[0]));
+    assert.equal(events.filter(e => e === 'bind textedit').length, 1, 'never bound to a window not confirmed');
+    check(result.meta.warmUp.steps[0]);
+  }
 });
 
 test('keys that were never sent changed nothing: a field that then does not read back is recorded and the run goes on', async () => {

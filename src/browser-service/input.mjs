@@ -5,12 +5,11 @@
 //
 // The model's coordinate input (`tab.cua.*`) and DOM-CUA input (`tab.dom_cua.*`, by the node ids
 // dom_cua_get_visible_dom lists): CDP mouse events at a viewport point, the agent's cursor aimed first (cursor.mjs),
-// a click's events sent back to back where the vendor awaits each (#620: a tab in the background on Linux answers each
-// at its next frame, one a second), its page load waited for (up to its budget, 3 s by default); drags along a path
-// with the left button held, released however the drag ends; scrolls by a mouse wheel whose effect is read back
-// (wheel-scroll.mjs; the vendor synthesizes a scroll gesture, which stalls in a renderer starved of frames, #141); key
-// presses (keyboard.mjs) with the clipboard shortcuts served by the virtual clipboard; typing by paste (paste.mjs). A
-// DOM-CUA node is scrolled into view in its frame, its visible centre taken, and the point mapped out through its frames' owners: a node inside an
+// a click's page load waited for (up to its budget, 3 s by default); drags along a path with the left button held,
+// released however the drag ends; scrolls by a mouse wheel whose effect is read back (wheel-scroll.mjs; the vendor
+// synthesizes a scroll gesture, which stalls in a renderer starved of frames, #141); key presses (keyboard.mjs) with the
+// clipboard shortcuts served by the virtual clipboard; typing by paste (paste.mjs). A DOM-CUA node is scrolled into
+// view in its frame, its visible centre taken, and the point mapped out through its frames' owners: a node inside an
 // out-of-process frame gets its events in that frame's own target, at its point there. Dropped from Bf: the in-app
 // browser's rounding and closed-shadow-root guard.
 import {Deadline, LOAD_MS, clamp} from './budgets.mjs';
@@ -180,7 +179,10 @@ export class CuaInput {
   // Clicks at `point` (the top document's) `clickCount` times, the events going to `inputTarget` at `inputPoint` when
   // the element is in an out-of-process frame; then waits for a page load the click started. One deadline, the click's
   // budget (`timeoutMs`, clamped), bounds the whole: the cursor's acknowledgment, every Input call and the load wait
-  // (also when the click fails). A load in `loadTarget` (the frame) is waited for beside the tab's.
+  // (also when the click fails). A load in `loadTarget` (the frame) is waited for beside the tab's. Each event is
+  // answered before the next is sent, so a failed one stops the click. 2026-11-29 (#620's review): sending them back to
+  // back was tried and dropped, because a press and release then took effect after a failed move and a retry could
+  // click twice. The frame wait it was meant to avoid is removed by the target's readying instead (cdp.mjs).
   async clickPoint({button = 'left', clickCount, inputPoint, inputTarget, loadTarget, modifiers, point, tabId, timeoutMs}) {
     const tab = tabIdOf(tabId);
     const budget = clamp(timeoutMs);
@@ -192,19 +194,11 @@ export class CuaInput {
     const loaded = loadTarget == null || !isNested(loadTarget) ? waitFor(tab) : Promise.all([waitFor(loadTarget), waitFor(tab)]);
     try {
       await this.cursor.moveMouse(tab, point.x, point.y, {deadline});
-      // The events go out back to back and are awaited together (#620): a tab Chrome draws once a second answers each
-      // mouse event at its next frame, so awaiting each before the next cost a second per event. One target's commands
-      // run in the order sent (the controller, the host and the extension pass them on in order without awaiting
-      // answers), so the page still gets move, press, release. A failed event fails the click with the earliest
-      // failure's error, as when each was awaited, once all have answered.
-      const moved = {type: 'mouseMoved', x: at.x, y: at.y, button: 'none', buttons: 0, modifiers};
-      const events = [this.cdp.callTarget(target, 'Input.dispatchMouseEvent', moved, {deadline})];
+      await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: at.x, y: at.y, button: 'none', buttons: 0, modifiers}, {deadline});
       for (let count = 1; count <= clickCount; count += 1) {
-        events.push(this.dispatchMouseDown({button, clickCount: count, deadline, modifiers, point: at, target}));
-        events.push(this.dispatchMouseRelease({button, clickCount: count, deadline, modifiers, point: at, target}));
+        await this.dispatchMouseDown({button, clickCount: count, deadline, modifiers, point: at, target});
+        await this.dispatchMouseRelease({button, clickCount: count, deadline, modifiers, point: at, target});
       }
-      const failed = (await Promise.allSettled(events)).find(result => result.status === 'rejected');
-      if (failed) throw failed.reason;
     } catch (error) {
       await loaded.catch(() => {});
       throw error;

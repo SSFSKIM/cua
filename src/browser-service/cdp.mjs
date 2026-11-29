@@ -3,10 +3,11 @@
 // (BS:48805-48946: YX, sf, ZX, QX, vO, eJ, hn, xO, uf, TO, CO, oJ, iJ, sJ, aJ, lJ, cJ, uJ).
 //
 // One controller per backend: it attaches tabs on first use, routes each CDP call to a tab or to an out-of-process
-// frame's session, re-attaches once when the backend answers "Debugger unattached", and turns the backend's events
-// into one stream (`event`, `tabAttached`, `tabDetached`) and a raw event queue per tab. It tracks JavaScript dialogs:
-// while one is open in a tab every command to the tab but Page.handleJavaScriptDialog fails with dialog_open, and a
-// beforeunload dialog is accepted at once (dialogs.mjs answers the others). Every call carries the command's
+// frame's session, re-attaches once when the backend answers "Debugger unattached", and turns the backend's events into
+// one stream (`event`, `tabAttached`, `tabDetached`) and a raw event queue per tab. On Linux it readies each target it
+// attaches for input that does not wait for a frame (DOM.enable, Overlay.enable; cua's own, #620). It tracks JavaScript
+// dialogs: while one is open in a tab every command to the tab but Page.handleJavaScriptDialog fails with dialog_open,
+// and a beforeunload dialog is accepted at once (dialogs.mjs answers the others). Every call carries the command's
 // Deadline (budgets.mjs) as the backend's timeoutMs.
 //
 // Options of a call: {deadline, timeoutMs, preserveOnTimeout, beforeDispatch, prepareDispatch, attach}. `beforeDispatch()`
@@ -115,10 +116,12 @@ export class Emitter {
 
 export class CdpController extends Emitter {
   // `api` is the backend's session API (backend.mjs BackendApi): addEventListener, attach, detach, attachTarget,
-  // detachTarget, executeCdp, getCommittedTabUrl.
-  constructor(api) {
+  // detachTarget, executeCdp, getCommittedTabUrl. `unbufferedInput` readies each target for input that does not wait
+  // for a frame (enableUnbufferedInput; the session sets it on Linux).
+  constructor(api, {unbufferedInput = false} = {}) {
     super();
     this.api = api;
+    this.unbufferedInput = unbufferedInput;
     this.api.addEventListener('onCDPDetach', detach => {
       if (typeof detach.tabId === 'number' && detach.targetId != null && this.attachedTabIds.has(detach.tabId)) {
         this.forgetFrameTarget(detach.tabId, detach.targetId);
@@ -149,6 +152,7 @@ export class CdpController extends Emitter {
   }
 
   api;
+  unbufferedInput;
   // {current(tabId) -> {id, type} | undefined, blockIfOpen(tabId)}: the tab's open dialog, and the dialog_open refusal.
   dialogs;
   fileChoosersById = new Map();
@@ -589,10 +593,11 @@ export class CdpController extends Emitter {
   }
 
   // Attaches the tab once for all callers. `options` ({deadline, timeoutMs}) is the budget of the caller that starts
-  // the attachment: every setup command (attach, focus emulation, the attach handlers' Page.enable and auto-attach) is
-  // given what is left of it at its own dispatch, and none is dispatched once it is spent. A caller that joined an
-  // attachment which then timed out because its starter's deadline ran out attaches again on its own budget; any
-  // other failure (a refusal, or a timeout of the starter's own smaller per-call bound) is everyone's.
+  // the attachment: every setup command (attach, focus emulation, Linux's input readying, the attach handlers'
+  // Page.enable and auto-attach) is given what is left of it at its own dispatch, and none is dispatched once it is
+  // spent. A caller that joined an attachment which then timed out because its starter's deadline ran out attaches
+  // again on its own budget; any other failure (a refusal, or a timeout of the starter's own smaller per-call bound) is
+  // everyone's.
   async ensureAttachedTab(tabId, options = {}) {
     if (this.attachedTabIds.has(tabId)) return;
     if (this.initializingTabIds.has(tabId)) throw new Error(UNATTACHED);
@@ -603,6 +608,7 @@ export class CdpController extends Emitter {
         checkDeadline(options);
         await this.api.attach(tabId);
         await this.enableFocusEmulation(tabId, options);
+        await this.enableUnbufferedInput({tabId}, options);
         if (this.tabAttachmentPromises.get(tabId) !== attaching) throw new Error('Debugger detached while attaching');
         this.attachedTabIds.add(tabId);
         this.initializingTabIds.add(tabId);
@@ -644,6 +650,25 @@ export class CdpController extends Emitter {
         ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
     } catch (error) {
       if (isDeadlineError(error)) throw error;
+    }
+  }
+
+  // #620: on Linux a tab in no window's picture is drawn once a second, and the renderer holds a mouse move or wheel
+  // (a click's move, a drag's moves) for the target's next frame: up to a second each. With the Overlay domain enabled
+  // the renderer dispatches input without that wait (Blink's InspectorOverlayAgent::enable sets
+  // SetNeedsUnbufferedInputForDebugger); Overlay needs DOM enabled first. Nothing is drawn and the frame rate stays as
+  // it was (#610's remedies). Sent to every target input goes to, at each attachment; best effort, as focus emulation:
+  // a target that refuses keeps the wait, and only a spent budget fails the attachment.
+  async enableUnbufferedInput(target, options = {}) {
+    if (!this.unbufferedInput) return;
+    for (const method of ['DOM.enable', 'Overlay.enable']) {
+      try {
+        const timeoutMs = callTimeout(options);
+        await this.api.executeCdp({target, method, commandParams: {}, ...(timeoutMs !== undefined ? {timeoutMs} : {})}, {deadline: options.deadline});
+      } catch (error) {
+        if (isDeadlineError(error)) throw error;
+        return;
+      }
     }
   }
 
@@ -926,6 +951,7 @@ export class CdpController extends Emitter {
     const bound = {deadline: options.deadline};
     await this.api.executeCdp({target: session.target, method: 'Page.enable', commandParams: {}, ...timeout()}, bound);
     await this.api.executeCdp({target: session.target, method: 'Runtime.enable', commandParams: {}, ...timeout()}, bound);
+    await this.enableUnbufferedInput(session.target, options);
     const tree = await this.api.executeCdp({target: session.target, method: 'Page.getFrameTree', commandParams: {}, ...timeout()}, bound);
     if (this.frameSessionsBySessionId.get(session.sessionId) !== session) return;
     this.setFrameSessionForFrame(session.target.tabId, tree.frameTree.frame.id, session);

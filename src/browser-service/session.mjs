@@ -40,7 +40,7 @@ export class BrowserSession {
     this.capabilities = {browser: capabilities?.browser ?? [], tab: capabilities?.tab ?? []};
     this.filesystem = filesystem;
     this.requestMeta = requestMeta;
-    this.cdp = new CdpController(api);
+    this.cdp = new CdpController(api, {unbufferedInput: platform === 'linux'});
     this.dev = new DevLogs(this.cdp);
     this.documentResponses = new DocumentResponses(this.cdp);
     this.downloads = new Downloads(api, this.documentResponses);

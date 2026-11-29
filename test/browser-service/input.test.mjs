@@ -7,9 +7,6 @@ import assert from 'node:assert/strict';
 import {Clipboard} from '../../src/browser-service/clipboard.mjs';
 import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {CuaInput, INPUT_HANDLERS, pointThroughQuad} from '../../src/browser-service/input.mjs';
-import {BackendApi, connect} from '../../src/browser-service/backend.mjs';
-import {CdpController} from '../../src/browser-service/cdp.mjs';
-import {nativePipe, startRealHost, waitFor} from './support/real-host.mjs';
 
 // The virtual clipboard with its page bridge recorded rather than installed (the bridge has its own tests,
 // clipboard-commands.test.mjs): `bridged` lists each installation asked for, with its options.
@@ -97,8 +94,8 @@ test('cua_double_click presses twice with rising click counts, left button', asy
     ['mouseMoved none', 'mousePressed left 1', 'mouseReleased left 1', 'mousePressed left 2', 'mouseReleased left 2']);
 });
 
-// #620: a click's Input events, each held unanswered until the test answers it (`answer(i, error?)`), so what was sent
-// before any answer came back is on record.
+// A click's Input events, each held unanswered until the test answers it (`answer(i, error?)`), so what was sent
+// before an answer came back is on record.
 function heldClick() {
   const {session, mouse} = setup();
   const send = session.cdp.callTarget.bind(session.cdp);
@@ -112,63 +109,40 @@ function heldClick() {
   return {session, mouse, pending, answer};
 }
 
-const until = async (predicate, what) => {
-  for (let i = 0; i < 100 && !predicate(); i++) await new Promise(resolve => setImmediate(resolve));
-  assert.ok(predicate(), what);
-};
+const ticks = () => new Promise(resolve => setImmediate(resolve));
 
-test('a click sends its move, press and release back to back on its target and awaits them together (#620)', async () => {
-  const {session, mouse, pending, answer} = heldClick();
-  let settled = false;
-  const click = session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId: 4}).then(() => { settled = true; });
-  await until(() => pending.length === 3, 'all three events are sent before any answer');
-  assert.deepEqual(mouse().map(e => e.type), ['mouseMoved', 'mousePressed', 'mouseReleased'], 'in the order of a click');
-  answer(0);
-  answer(1);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(pending.length, 3, 'nothing more is sent');
-  assert.equal(settled, false, 'the click waits for every event');
-  answer(2);
-  await click;
-  assert.equal(mouse().length, 3);
-});
-
-test('a double click sends all five of its events back to back, in order (#620)', async () => {
+// #620's review: a click whose events went out back to back let a press and release take effect after a move that
+// failed (a timeout, a detach mid-command), so the click answered failure for a click that may have happened, and a
+// retry could submit twice. Each event is answered before the next is sent, as the vendor's click does.
+test('a click sends each of its events only once the one before it has answered', async () => {
   const {session, mouse, pending, answer} = heldClick();
   const click = session.input.clickPoint({clickCount: 2, modifiers: 0, point: {x: 7, y: 8}, tabId: 4});
-  await until(() => pending.length === 5, 'all five events are sent before any answer');
+  const sent = [];
+  for (let i = 0; i < 5; i++) {
+    await ticks();
+    sent.push(mouse().length);
+    answer(i);
+  }
+  await click;
+  assert.deepEqual(sent, [1, 2, 3, 4, 5], 'one event in flight at a time');
   assert.deepEqual(mouse().map(e => `${e.type} ${e.clickCount ?? ''}`.trim()),
     ['mouseMoved', 'mousePressed 1', 'mouseReleased 1', 'mousePressed 2', 'mouseReleased 2']);
-  for (let i = 0; i < 5; i++) answer(i);
-  await click;
 });
 
-for (const [failing, name] of [[0, 'move'], [1, 'press'], [2, 'release']]) {
-  test(`a failed ${name} fails the click with its own error, after every event has answered (#620)`, async () => {
-    const {session, pending, answer} = heldClick();
-    let settled = false;
-    const click = session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId: 4});
-    click.catch(() => {}).finally(() => { settled = true; });
-    await until(() => pending.length === 3, 'all three events are sent');
-    const error = new Error(`Debugger unattached (${name})`);
-    answer(failing, error);
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(settled, false, 'the click settles only once every event has answered');
-    for (let i = 0; i < 3; i++) if (i !== failing) answer(i);
-    assert.equal(await rejection(click), error);
+for (const [failing, name, sent] of [['mouseMoved', 'move', ['mouseMoved']], ['mousePressed', 'press', ['mouseMoved', 'mousePressed']]]) {
+  test(`a failed ${name} fails the click with its error and sends nothing after it (#620's review)`, async () => {
+    const {session, mouse} = setup();
+    const send = session.cdp.callTarget.bind(session.cdp);
+    const error = new Error(`Debugger is not attached to the tab with id: 4. (${name})`);
+    session.cdp.callTarget = async (target, method, params, options) => {
+      const result = await send(target, method, params, options);
+      if (params?.type === failing) throw error;
+      return result;
+    };
+    assert.equal(await rejection(session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId: 4})), error);
+    assert.deepEqual(mouse().map(e => e.type), sent);
   });
 }
-
-test('when several of a click\'s events fail, the click fails with the earliest event\'s error, as when each was awaited (#620)', async () => {
-  const {session, pending, answer} = heldClick();
-  const click = session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId: 4});
-  await until(() => pending.length === 3, 'all three events are sent');
-  const press = new Error('press failed');
-  answer(2, new Error('release failed'));
-  answer(1, press);
-  answer(0);
-  assert.equal(await rejection(click), press);
-});
 
 test('the coordinate commands refuse non-finite points and unknown buttons before sending anything', async () => {
   const {log, run} = setup();
@@ -329,28 +303,3 @@ test('cua_move aims the cursor, then moves the pointer to the point with the key
   assert.deepEqual(log.map(e => e.method), ['moveMouse', 'Input.dispatchMouseEvent']);
   assert.equal((await rejection(run('cua_move', {x: 1, y: Number.NaN}))).message, 'cua_move requires finite x and y coordinates');
 });
-
-// --- against the real host ---------------------------------------------------------------------------------------------
-
-// #620's ordering argument on cua's side of Chrome: the controller, the backend socket, the host and the native port each
-// pass a click's events on in the order they were sent, without waiting for an answer, so the extension hands them to
-// chrome.debugger in that order (it calls sendCommand as each message arrives) and one session runs them in order.
-for (const attachFirst of [true, false]) {
-  const when = attachFirst ? 'on an attached tab' : 'when the click attaches the tab (the three share one attachment)';
-  test(`real host: a click's three events reach the extension in order before the first is answered, ${when} (#620)`, async t => {
-    const host = await startRealHost(t);
-    const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => ({session_id: 'input-real', turn_id: 't1'})});
-    t.after(() => api.close());
-    const cdp = new CdpController(api);
-    const {id: tabId} = await api.createTab();
-    if (attachFirst) await cdp.attach(tabId);
-    const input = new CuaInput(cdp, new Cursor(api), null, {platform: 'linux'});
-    host.ext.holdCdp('Input.dispatchMouseEvent');
-    const click = input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId});
-    const sent = () => host.ext.calls.filter(c => c.method === 'debugger.sendCommand' && c.params.method === 'Input.dispatchMouseEvent').map(c => c.params.params.type);
-    await waitFor(() => sent().length === 3, 'the three events to reach the extension unanswered');
-    assert.deepEqual(sent(), ['mouseMoved', 'mousePressed', 'mouseReleased']);
-    host.ext.releaseCdp('Input.dispatchMouseEvent');
-    await click;
-  });
-}

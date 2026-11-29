@@ -369,6 +369,20 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1288: the next full sitting C runs as run 46204340204, on ff1920e7d. Its shape: split 1,2,3,
+  no filter, no base, speed-extra off. Its pass criteria were set before the data, and it closes sitting C only if
+  every one holds:
+  - The verdict is PASS, and the only entries that count toward it are the owner-accepted ones under #614.
+  - Warm-up (b) runs as it did in (d), and its record is reported.
+  - The 1278 (a) section reads "held" in every run. A run that reads "not exercised" leaves (a) unproven, and is not a
+    pass.
+  - The #612 line is stated clean. A stall anywhere is a cua finding by default (1281), and so is a call answered only
+    near its 122 s deadline (1284). Its capture goes to the coordinator at once.
+  - A row that passed at n=30 but misses at n=3 gets a filtered n=30 re-measure on this build, not a declaration.
+  - Before the dispatch, the harness was changed (5129cf3e8, then the review's fixes 82c39f775 and ff1920e7d) so
+    that a lane counts as exercised for (a) only on execution evidence: `row.sceneDown` on the launch row, and a sheet
+    sample actually taken. The #612 line is stated only on admitted, complete records of every scheduled lane, and it
+    says "no recorded #612 finding", because a cell records only its last engine request's time (tech-debt-tracker).
 - 2026-11-28, ruling 1287: the owner accepts electron/method.paste.replace and textedit/method.paste.replace, as
   measured at n=30 in 46183449035, for the flip, under #614 (P3, deferred, parent #117).
   - The reading: equal at the median, much better at p95, and the vendor got faster on this image.

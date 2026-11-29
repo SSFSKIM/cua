@@ -420,7 +420,8 @@ session's to add on `docs/117-progress`).
   Each lane reads TextEdit at row 0 (after the warm-up and its put-back, before the first judged row) and, in the
   speed-extra cell, just before its first TextEdit row. The readings go on the lane's record (`meta.probeReadings`), a
   filtered rerun's are carried by combine (`meta.probeReadingsOfReruns`), and the report lists them per lane, run and
-  job ("Probe readings"). They come from the harness's own AX helper (panel-ax `readings`, a read with no write, hosted
+  job ("Probe readings"). A proof run's own readings are its filtered runs', labelled `proof run` with their job and
+  attempt, never `full run` (whole-build review, Minor). They come from the harness's own AX helper (panel-ax `readings`, a read with no write, hosted
   only like every helper call; recorded skipped elsewhere), never from the engine under test.
   - The AX tree size: the scene window's element count, breadth first, bounded at 5000 elements and 40 levels
     (`capped` when it stopped at 5000).
@@ -460,7 +461,13 @@ session's to add on `docs/117-progress`).
     - TextEdit autosaves the run's RTF in place, so closing it saves it without asking, unless "Ask to keep changes
       when closing documents" is on. The scene's launch arguments now pin that setting off for the TextEdit process
       alone (`-NSCloseAlwaysConfirmsChanges NO`, in the argument domain, as the existing
-      `-NSRequiresOpenUntitledWindowAtLaunch NO`).
+      `-NSRequiresOpenUntitledWindowAtLaunch NO`). Off is macOS's default, which Mountain Lion added as the opt-in to
+      Lion's behaviour ([TidBITS](https://tidbits.com/2012/08/07/the-very-model-of-a-modern-mountain-lion-document/)),
+      so the argument only pins the default against an image that turns it on. It governs documents that have a file:
+      an untitled document with changes still asks on close under it, as Lion's did. The rows that close a new
+      document dirty and expect its sheet (concurrent.sheet, #212's Save sheet) are untouched; concurrent.sheet passed
+      under the default in 46204340204. That the argument domain overrides this key on a hosted image is unverified
+      until a hosted run.
     - A sheet the close raises all the same (say, a failed autosave's) is answered within the same helper call, by
       the sheet's own button titled Don't Save, never Save or any other. The helper polls the closed window for an
       AXSheet child for up to 2 s, or until the window is gone.

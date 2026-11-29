@@ -184,7 +184,10 @@ export const SCENES = Object.freeze({
     // is open; that gate is _NSGetBoolAppConfig of this key, read through NSUserDefaults, so a launch argument sets it.
     // NSCloseAlwaysConfirmsChanges NO, likewise (ruling 1292): System Settings' "Ask to keep changes when closing
     // documents" for this process alone, off whatever the image sets, so closing the edited run document (the warm-up's
-    // put-back, reopenTextEdit) saves it in place as TextEdit autosaves and raises no save prompt.
+    // put-back, reopenTextEdit) saves it in place as TextEdit autosaves and raises no save prompt. Off is macOS's own
+    // default (the Lion behaviour), so this pins the default against an image that turns it on; it covers documents
+    // that have a file. An untitled document with changes still asks on close (save it or delete it), so the cases'
+    // save sheet on a new document (concurrent.sheet, #212's) is untouched: it passed under the default in 46204340204.
     launchArgs: ['-AppleLanguages', '(en)', '-ApplePersistenceIgnoreState', 'YES', '-NSRequiresOpenUntitledWindowAtLaunch', 'NO', '-NSCloseAlwaysConfirmsChanges', 'NO'],
     start: `${OPEN}, the run's document as the file`, stop: `${STOP}; the driver quits it through the engine first where it can (super+q, as the baseline does)`,
     typing: {target: 'document', mode: 'text', readBack: 'the document\'s AXValue contains the text sent'},

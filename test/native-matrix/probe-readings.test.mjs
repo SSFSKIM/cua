@@ -92,3 +92,16 @@ test('the report lists each lane\'s readings per run and job, the full run\'s, a
   assert.match(text, /- Undo count: not readable/);
   assert.deepEqual(renderProbeReadings(probeReadingsOf([], [])), []);
 });
+
+// Whole-build review, Minor: a proof run's runs are filtered runs, not full ones; their row-0 readings are labelled
+// so, with the job and attempt that read them.
+test('a proof run\'s own readings are labelled proof readings and keep their job and attempt', () => {
+  const proof = engine => ({result: {cell: 'matrix', complete: true, lanes: [{engine, build: 'b', version: 'v'}], rows: [],
+    meta: {run: 1, planId: 'filtered', filter: ['method textedit/frontmost/click.element'], runner: {run: {id: 88, attempt: 2}}, laneOrder: {first: 'cua', position: engine === 'cua' ? 1 : 2},
+      probeReadings: {undoCount: UNDO_COUNT, engineState: ENGINE_STATE[engine], points: [{point: 'row 0', scene: 'textedit', ...DRY}]}}}});
+  const p = probeReadingsOf([proof('vendor'), proof('cua')]);
+  assert.deepEqual(p.rows.map(r => [r.engine, r.source, r.job]), [['vendor', 'proof', {runId: 88, attempt: 2}], ['cua', 'proof', {runId: 88, attempt: 2}]]);
+  const text = renderProbeReadings(p).join('\n');
+  assert.match(text, /\| cua \| 1 \| proof run \(job 88, attempt 2\) \| first \| row 0 \| 1210 \|/);
+  assert.doesNotMatch(text, /full run/);
+});

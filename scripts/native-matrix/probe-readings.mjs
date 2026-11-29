@@ -61,12 +61,13 @@ export function takeProbeReading(ctx, point) {
 // ---- the report ---------------------------------------------------------------------------------------------------------
 
 const LANES = ['vendor', 'cua'];
-const SOURCES = ['full', 'rerun', 'speed-extra'];
+const SOURCES = ['full', 'proof', 'rerun', 'speed-extra'];
 const jobOfMeta = meta => (meta?.runner?.run?.id ? {runId: meta.runner.run.id, attempt: meta.runner.run.attempt ?? null} : null);
 const laneOf = laneOrder => (laneOrder?.position === 1 ? 'first' : laneOrder?.position === 2 ? 'second' : null);
 
 // `full`: [{result}] of the full runs as combined (a filtered rerun's readings carried as meta.probeReadingsOfReruns,
-// ./combine.mjs); `speedExtra`: [{result}] of the speed-extra cell's records. -> {rows: [{engine, run, source, job,
+// ./combine.mjs), or a proof run's filtered runs (ruling 1248: its runs judged, labelled `proof` with their job);
+// `speedExtra`: [{result}] of the speed-extra cell's records. -> {rows: [{engine, run, source, job,
 // lane, point, ...reading}], notes: {undoCount, engineState: {cua, vendor}}}.
 export function probeReadingsOf(full, speedExtra = []) {
   const rows = [];
@@ -76,7 +77,7 @@ export function probeReadingsOf(full, speedExtra = []) {
   for (const {result} of full) {
     const engine = result.lanes?.[0]?.engine, meta = result.meta ?? {};
     if (!LANES.includes(engine)) continue;
-    add(engine, meta.run, 'full', meta.probeReadings, meta.laneOrder, jobOfMeta(meta));
+    add(engine, meta.run, meta.planId === 'filtered' ? 'proof' : 'full', meta.probeReadings, meta.laneOrder, jobOfMeta(meta));
     for (const r of Array.isArray(meta.probeReadingsOfReruns) ? meta.probeReadingsOfReruns : []) {
       if (r?.engine === engine) add(engine, meta.run, 'rerun', r.readings, r.laneOrder, {runId: r.runId ?? null, attempt: r.attempt ?? null});
     }
@@ -92,7 +93,7 @@ export function probeReadingsOf(full, speedExtra = []) {
 
 const cellOf = text => String(text).replace(/\|/g, '\\|');
 const jobText = (source, job) => {
-  const name = source === 'full' ? 'full run' : source === 'rerun' ? 'filtered rerun' : source;
+  const name = source === 'full' ? 'full run' : source === 'proof' ? 'proof run' : source === 'rerun' ? 'filtered rerun' : source;
   return source !== 'full' && job?.runId ? `${name} (job ${job.runId}, attempt ${job.attempt ?? '?'})` : name;
 };
 const undoText = u => (!u?.item ? 'unread' : `${u.item === 'cantUndo' ? 'Can\'t Undo' : `Undo${u.action ? ` ${u.action}` : ''}`}${u.enabled === true ? ', enabled' : u.enabled === false ? ', disabled' : ''}`);

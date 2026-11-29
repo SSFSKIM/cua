@@ -781,11 +781,11 @@ const linuxFailure = (meta, message = `window 9 is gone ${VALUES['WORK_PASSWORD'
   throw error;
 };
 
-test('#604 Linux: cua\'s Linux engine\'s record that nothing was posted answers "nothing was entered"; without it, "may have been partly entered"', async () => {
+test('#604 Linux: cua\'s Linux engine\'s record that nothing was posted answers "nothing was entered"; without it, "some or all of it may have been entered" (#616)', async () => {
   const recorded = await rejection(harness({platform: 'linux', answer: linuxFailure({beforeInput: true})}).service.handleRpc(linuxType(REF('WORK_PASSWORD'))));
   assert.equal(recorded.code, 'secret_input_failed');
   assert.match(recorded.message, /^cua: type_text with secret "WORK_PASSWORD" failed \(failed\) after the secret was read, and nothing was entered\./);
-  assert.doesNotMatch(recorded.message, /may have been partly entered/);
+  assert.doesNotMatch(recorded.message, /may have been( partly)? entered/);
   assertValueFree(recorded);
   for (const [label, answer, options] of [
     ['no meta (an engine before 0.4.8)', linuxFailure(undefined), {}],

@@ -187,7 +187,7 @@ function launchAppId(request) {
 // worker's: createElicitation, requestMeta).
 // On macOS every request's time through handleRpc, success or failure, is set as `cua/serviceMs` through
 // `setResponseMeta` (the trusted worker's nodeRepl.setResponseMeta, on either host) read with `now`. `cuaEngine` says
-// the service is cua's own macOS engine's (isCuaEngineService), whose record that nothing was posted a failure's
+// the service is cua's own engine's, macOS's or Linux's (isCuaEngineService), whose record that nothing was posted a failure's
 // diagnostic may rest on; with any other service every failure after substitution may have entered the secret.
 export function createSkyService({loadVendor, secrets, secretsUnavailable = null, platform = process.platform, env = process.env, cuaEngine = false,
   nodeRepl = globalThis.nodeRepl, openApplication = target => globalThis.nodeRepl.launchServices.openApplication(target),
@@ -251,8 +251,10 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     } catch (error) {
       const kind = vendorFailureKind(error);
       // cua's engine, the selected backend, recorded that nothing of the input was posted (secretUnentered), whatever the
-      // error's name; never read from the vendor's service, which raises the same error class (ruling 1268).
-      const unentered = cuaEngine && error?.name === 'SkyComputerUseError' && secretUnentered(error.meta);
+      // error's name; never read from the vendor's service, which raises the same error class (ruling 1268). On macOS the
+      // record rides on the SkyComputerUseError's input meta; on Linux on the meta cua's Linux client puts on the error
+      // it raises for the engine's failure (./engine/linux/client.mjs, #604), the only error there that has one.
+      const unentered = cuaEngine && (platform === 'linux' || error?.name === 'SkyComputerUseError') && secretUnentered(error?.meta);
       // cua's engine refused the concealed request before entering anything: no keyed route it trusts, and no paste.
       if (kind === 'concealedInputUnavailable' && unentered) throw concealedInputUnavailable(method, reference.label);
       // Which warning a failure that may have entered part of the secret carries (secretMayShow): a password field that
@@ -277,14 +279,15 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
   return {handleRpc, kernelReset};
 }
 
-// cua's own macOS engine service (./engine/service.mjs), the one selection whose input metas the wrapper reads for what
-// was entered (#602): the module CUA_SKY_SERVICE names is it when both resolve to the same file.
-const CUA_ENGINE_SERVICE = fileURLToPath(new URL('./engine/service.mjs', import.meta.url));
+// cua's own engine services, macOS's (./engine/service.mjs, #602) and Linux's (./engine/linux/service.mjs, #604), the
+// selections whose failures' input metas the wrapper reads for what was entered: the module CUA_SKY_SERVICE names is one
+// when both resolve to the same file.
+const CUA_ENGINE_SERVICES = ['./engine/service.mjs', './engine/linux/service.mjs'].map(path => fileURLToPath(new URL(path, import.meta.url)));
 const realPath = path => { try { return realpathSync(path); } catch { return null; } };
 export function isCuaEngineService(servicePath) {
   if (typeof servicePath !== 'string' || !isAbsolute(servicePath)) return false;
-  const engine = realPath(CUA_ENGINE_SERVICE);
-  return engine !== null && realPath(servicePath) === engine;
+  const named = realPath(servicePath);
+  return named !== null && CUA_ENGINE_SERVICES.some(engine => realPath(engine) === named);
 }
 
 // The service as the trusted worker runs it, configured by the launch environment.

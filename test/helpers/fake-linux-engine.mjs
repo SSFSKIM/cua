@@ -6,7 +6,7 @@
 //
 // Answers come from `behaviour`, the source of a module exporting `answer(command, input, ctx)` (ctx: {pid, desktop,
 // count}, count being the requests this process received so far); it returns, or resolves to, undefined for the default
-// answer, or one of {output}, {error, restart?}, {raw: <a line written as is>}, {exit: <code>, stderr?: <text>}. The
+// answer, or one of {output}, {error, restart?, meta?}, {raw: <a line written as is>}, {exit: <code>, stderr?: <text>}. The
 // defaults: capabilities is the X11 report with the started mode; list_windows two gedit windows (7, 8); list_apps
 // their app; get_window_state a three-node tree of window 7 with one screenshot unless include_screenshot is false;
 // get_screenshot that screenshot; clipboard_read a handle; every other command null.
@@ -59,7 +59,7 @@ createInterface({input: process.stdin}).on('line', async line => {
   if ('exit' in result) { if (result.stderr) process.stderr.write(result.stderr); setTimeout(() => process.exit(result.exit), 20); return; }
   if ('raw' in result) { process.stdout.write(result.raw + '\\n'); return; }
   const answerLine = {...('error' in result
-    ? {id: request.id, ok: false, error: result.error, ...(result.restart ? {restart: true} : {})}
+    ? {id: request.id, ok: false, error: result.error, ...(result.restart ? {restart: true} : {}), ...('meta' in result ? {meta: result.meta} : {})}
     : {id: request.id, ok: true, output: result.output ?? fallback(request.command, request.input).output}), ...('notice' in result ? {notice: result.notice} : {})};
   process.stdout.write(JSON.stringify(answerLine) + '\\n');
 });

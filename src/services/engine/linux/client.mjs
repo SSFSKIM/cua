@@ -25,7 +25,10 @@
 // requests may be pipelined (the engine executes them one at a time, in order). `output` is the command's JSON value.
 // An error answer rejects with its sentence. A line may carry cua's `notice` (what a drag's after-release watch left
 // pending, #171 M4 T14): `exchange` resolves to it beside the output, and an error answer's sentence is followed by it on
-// a line of its own, so a failed read still reports it. `restart: true` ends that engine and fails every other request pending on
+// a line of its own, so a failed read still reports it. An error answer's `meta` (from 0.4.8, `{beforeInput: true}` on a
+// failure that posted none of its input, #604) rides on the error as its `meta`, as cua's macOS client carries its own;
+// an older engine sends none, and the secret wrapper then answers that the secret may have been entered.
+// `restart: true` ends that engine and fails every other request pending on
 // it with the same error; a line that is not JSON or carries no numeric id ends it too; an engine that exits fails what
 // was pending with its status and the last 8 KiB of its stderr. The next request starts a fresh engine. As the vendor's
 // transport does, the child's pipes are unref'd and the child is ref'd only while a request is pending, so an idle
@@ -131,6 +134,10 @@ export function createEngineClient({path, desktop = 'shared', env, versionTimeou
     if (answer.ok === true) return waiter.resolve({output: answer.output, notice});
     const sentence = typeof answer.error === 'string' ? answer.error : `cua-engine request failed: ${waiter.command}`;
     const error = new Error(notice === undefined ? sentence : `${sentence}\n${notice}`);
+    // the failure's input record (#604: `{beforeInput: true}` when none of the request's input was posted), as the
+    // error's `meta`, which the secret wrapper reads as it reads macOS's (src/services/sky.mjs, secretUnentered)
+    const meta = answer.meta;
+    if (meta !== null && typeof meta === 'object' && !Array.isArray(meta)) error.meta = {...meta};
     if (answer.restart === true) retire(proc, error);
     waiter.reject(error);
   }

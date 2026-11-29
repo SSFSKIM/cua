@@ -96,9 +96,10 @@ const MAY_SHOW = {
   unplaced: 'It may show where it went: do not capture the screen or read the app\'s accessibility state; ask the person to check, and do not enter it again. ',
 };
 
-// Rulings 1260 and 1268 (#602): nothing was entered only on cua's macOS engine's positive record that the request
-// stopped before any of its input went out (its input meta's `beforeInput: true`: no key, no ⌘V or Return, no value
-// write), and, when the meta carries #212's interruption account, only if its phase is one the engine sends and every
+// Rulings 1260 and 1268 (#602): nothing was entered only on cua's engine's positive record that the request stopped
+// before any of its input went out (its input meta's `beforeInput: true`: no key, no ⌘V or Return, no value write; on
+// Linux, from 0.4.8, no key, no paste chord and no clipboard taken, #604), and, when the meta carries #212's interruption
+// account (macOS only), only if its phase is one the engine sends and every
 // effect it names is a preparation step that never carries the value. The sky service reads it only from cua's engine
 // as the selected backend (sky.mjs). Anything else (no record, `startedAt` null alone, a meta or an account that is not
 // a plain object, an unknown phase or effect, effects not an array) answers "may have been entered"; an input or value

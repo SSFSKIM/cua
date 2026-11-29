@@ -95,6 +95,26 @@ test('an error answer rejects with its sentence; an answer with no sentence name
   assert.equal(engine.spawns().length, 1);
 });
 
+test('#604: a failure\'s input record rides on the error as its meta, as macOS\'s does; an answer without one, or not a plain object, leaves none', async t => {
+  const engine = fakeLinuxEngine(t, {behaviour: `export function answer(command, input) {
+    if (command !== 'type_text') return;
+    if (input.text === 'refused') return {error: 'window 9 is gone', meta: {beforeInput: true}};
+    if (input.text === 'noticed') return {error: 'refused', meta: {beforeInput: true}, notice: 'Pending from your last drag'};
+    if (input.text === 'typed') return {error: 'the paste could not be confirmed'};
+    if (input.text === 'listed') return {error: 'odd', meta: [true]};
+    if (input.text === 'null') return {error: 'odd', meta: null};
+  }`});
+  const made = client(t, engine);
+  const failure = async text => { try { await made.request('type_text', {window: {id: 7}, text}); } catch (error) { return error; } assert.fail(text); };
+  const refused = await failure('refused');
+  assert.equal(refused.message, 'window 9 is gone', 'the sentence is unchanged');
+  assert.deepEqual(refused.meta, {beforeInput: true});
+  const noticed = await failure('noticed');
+  assert.equal(noticed.message, 'refused\nPending from your last drag');
+  assert.deepEqual(noticed.meta, {beforeInput: true});
+  for (const text of ['typed', 'listed', 'null']) assert.equal(Object.hasOwn(await failure(text), 'meta'), false, text);
+});
+
 test('restart: true ends that engine and fails what else was pending; the next request starts a fresh engine, its version checked again', async t => {
   const engine = fakeLinuxEngine(t, {behaviour: `export async function answer(command, input, ctx) {
     if (command === 'move') return {error: 'the X connection broke', restart: true};

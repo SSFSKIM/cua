@@ -8,8 +8,9 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {main} from '../../scripts/native-matrix/matrix-device.mjs';
-import {writeState} from '../../scripts/repl-parity/scenes-mac.mjs';
+import {readState, textEditDocument, writeState} from '../../scripts/repl-parity/scenes-mac.mjs';
 import {MOVE_REFUSED_OFF_HOSTED} from '../../scripts/hosted-sittings/runner.mjs';
 import {PANEL_SERVICE} from '../../scripts/native-matrix/alert-guard.mjs';
 
@@ -169,15 +170,15 @@ test('panel element: the focused element\'s or the search field\'s frame read by
 // count on its answer; the other commands keep their first-match lookup. The review of the 1248 round: the window
 // written and the windows counted come from one frame scan, so geometry moving between two scans cannot make the
 // window written another than the one counted unique; the other commands make no second scan.
-// Ruling 1278 (b): `caret` and `strip`, TextEdit's document kept around the warm-up's typing, write into a window's
-// contents too, so they find their one window as `empty` does.
-test('the AX helper\'s field writes (empty, caret, strip) write only with exactly one window at the bounds, its target and its count from one scan, and say how many they found', () => {
+// Ruling 1278 (b): `caret`, TextEdit's document kept around the warm-up's typing, writes into a window's contents too,
+// so it finds its one window as `empty` does; so do ruling 1292's `readings` (a read of its contents) and `close`.
+test('the AX helper\'s field verbs (empty, caret, readings) and its close act only with exactly one window at the bounds, its target and its count from one scan, and say how many they found', () => {
   const source = fs.readFileSync(new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url), 'utf8');
   const verb = source.slice(source.indexOf('if fieldVerbs[args[1]] != nil {'), source.indexOf('if args[1] == "element" {'));
   const scans = [...source.matchAll(/windows\.(first|filter)\(where: atBounds\)|windows\.filter\(atBounds\)/g)].map(m => m[0]);
   assert.deepEqual(scans, ['windows.filter(atBounds)', 'windows.first(where: atBounds)'], 'one scan per verb: the field verbs\' list, or the others\' first match');
-  assert.match(source, /let fieldVerbs = \["empty": 6, "caret": 6, "strip": 6\]/);
-  assert.match(source, /let emptyMatches: \[AXUIElement\]\? = fieldVerbs\[args\[1\]\] != nil \? windows\.filter\(atBounds\) : nil/);
+  assert.match(source, /let fieldVerbs = \["empty": 6, "caret": 6, "readings": 6\]/);
+  assert.match(source, /let emptyMatches: \[AXUIElement\]\? = fieldVerbs\[args\[1\]\] != nil \|\| args\[1\] == "close" \? windows\.filter\(atBounds\) : nil/);
   assert.match(source, /let topLevel: AXUIElement\? = emptyMatches\.map \{ \$0\.first \} \?\? windows\.first\(where: atBounds\)/);
   assert.doesNotMatch(source, /near\(\$0, bounds\)[^\n]*\.count/, 'no count from a scan of its own');
   assert.match(verb, /let windowMatches = emptyMatches\?\.count \?\? 0/);
@@ -189,10 +190,10 @@ test('the AX helper\'s field writes (empty, caret, strip) write only with exactl
 test('the AX helper\'s move writes AXPosition alone: no write of AXSize anywhere in it; its field writes write only "" or a selection', () => {
   const source = fs.readFileSync(new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url), 'utf8');
   const writes = [...source.matchAll(/AXUIElementSetAttributeValue\(\s*\w+\s*,\s*(\w+)[^,]*,\s*([^)]+)\)/g)].map(m => [m[1], m[2].trim()]);
-  // The others: `empty`'s (ruling 1229(b)), a text field's AXValue, and `strip`'s (ruling 1278 (b)), its selected text,
-  // each only ever ""; and the selection `caret` and `strip` make.
-  assert.deepEqual([...new Set(writes.map(w => w[0]))], ['kAXPositionAttribute', 'kAXSelectedTextRangeAttribute', 'kAXSelectedTextAttribute', 'kAXValueAttribute']);
-  assert.deepEqual(writes.filter(w => ['kAXValueAttribute', 'kAXSelectedTextAttribute'].includes(w[0])).map(w => w[1]), ['"" as CFString', '"" as CFString']);
+  // The others: `empty`'s (ruling 1229(b)), a text field's AXValue, only ever ""; and the selection `caret` makes. No
+  // text of TextEdit's document is written: ruling 1292 puts it back by opening its file again.
+  assert.deepEqual([...new Set(writes.map(w => w[0]))], ['kAXPositionAttribute', 'kAXSelectedTextRangeAttribute', 'kAXValueAttribute']);
+  assert.deepEqual(writes.filter(w => w[0] === 'kAXValueAttribute').map(w => w[1]), ['"" as CFString']);
 });
 
 // Pilot C-4: the focused element's reading names it (role, subrole, AXIdentifier), whether or not it lies in the panel.
@@ -327,48 +328,163 @@ test('field-caret: the caret put at the field\'s start by the AX helper; the fie
   });
 });
 
-test('field-strip: the kept length and digest handed to the AX helper on its stdin, never its command line; what was typed before the field\'s own text removed and read back', async () => {
-  await withWebScenes(async dir => {
-    const asked = [];
-    const helper = answer => ({...HOSTED, windows: () => [DOCUMENT, PAGE],
-      panelAx: (args, options) => {
-        asked.push([args, options ?? null]);
-        if (args[0] === 'caret') return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, count: 1, walked: 12, write: 0, caret: {location: 0, length: 0}, length: 512, digest: DIGEST};
-        return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, count: 1, walked: 12, removed: 7, select: 0, selected: true, write: 0, readBack: 512, reads: 1, restored: true, ...answer};
-      }});
-    // Nothing kept yet: nothing is asked of the helper.
-    assert.deepEqual((await main(['field-strip', '--run', dir, '--scene', 'textedit'], {io: helper()})).answer, {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was removed'});
-    assert.deepEqual(asked, []);
-    await main(['field-caret', '--run', dir, '--scene', 'textedit'], {io: helper()});
-    const out = await main(['field-strip', '--run', dir, '--scene', 'textedit'], {io: helper()});
-    assert.deepEqual(asked.at(-1), [['strip', '300', '213,78,507,877', 'AXTextArea', 'First Text View'], {input: `512\n${DIGEST}\n`}]);
-    assert.ok(asked.every(([args]) => !args.includes(DIGEST)), 'the digest never on a command line');
-    assert.deepEqual(out.answer, {restored: true, count: 1, removed: 7, select: 0, selected: true, write: 0, readBack: 512, reads: 1});
-    assert.ok(!JSON.stringify(out).includes(DIGEST));
-    const answerOf = async answer => (await main(['field-strip', '--run', dir, '--scene', 'textedit'], {io: helper(answer)})).answer;
-    assert.deepEqual(await answerOf({removed: 0, select: null, selected: null, write: null, readBack: 512, reads: 0, restored: true}),
-      {restored: true, count: 1, removed: 0, select: null, selected: null, write: null, readBack: 512, reads: 0});
-    const refused = {removed: null, select: null, selected: null, write: null, readBack: null, reads: 0, restored: false};
-    assert.deepEqual([(await answerOf({...refused, refused: 'other'})).why, (await answerOf({...refused, refused: 'shorter'})).why, (await answerOf({...refused, refused: 'unread'})).why],
-      ['not-own-text', 'shorter', 'value-unread']);
-    // The selection not read back as the intended range: nothing deleted.
-    const unconfirmed = await answerOf({removed: null, select: 0, selected: false, write: null, readBack: null, reads: 0, restored: false, refused: 'select'});
-    assert.deepEqual([unconfirmed.why, unconfirmed.reason], ['selection-unconfirmed', 'the selection did not read back as the typed range: nothing was removed']);
-    assert.equal((await answerOf({restored: false, readBack: 509, reads: 4, write: -25205})).why, 'read-back');
-    const off = {env: {}, platform: 'darwin', panelAx: () => assert.fail('the helper is not asked'), windows: () => assert.fail('nothing read')};
-    assert.deepEqual((await main(['field-strip', '--run', dir, '--scene', 'textedit'], {io: off})).answer, {restored: false, why: 'off-hosted', refused: MOVE_REFUSED_OFF_HOSTED});
-    assert.deepEqual((await main(['field-caret', '--run', dir, '--scene', 'textedit'], {io: off})).answer, {placed: false, why: 'off-hosted', refused: MOVE_REFUSED_OFF_HOSTED});
+// Ruling 1292: TextEdit's document put back pristine. The scene's window closed by the AX helper, the run's file written
+// again and opened in the same TextEdit process, the new window recorded as the scene's and moved back to the old one's
+// frame, then the field read back with the kept length and digest.
+const RTF = textEditDocument().rtf;
+// The scenes' device reads: TextEdit (pid 300) with its window 10 until the helper's close takes; the open shows
+// window 11 at `opensAt` (the document's frame by default), unless `opens` is false or TextEdit is gone.
+function reopener({opensAt = DOCUMENT.bounds, closes = true, opens = true, alive = true, closeAnswer = {}, moveTo = DOCUMENT.bounds, caret = {}} = {}) {
+  const asked = [], opened = [];
+  let shown = [{number: 10, bounds: DOCUMENT.bounds, onScreen: true}], clock = 0;
+  const sceneIo = {runningApps: () => (alive ? [{pid: 300, bundleId: 'com.apple.TextEdit'}] : []), appWindows: () => shown, now: () => clock, sleep: async ms => { clock += ms; },
+    openApp: request => { opened.push(request); if (opens) shown = [{number: 11, bounds: opensAt, onScreen: true}]; }};
+  const io = {...HOSTED, sceneIo: () => sceneIo, windows: () => shown.map(w => ({...DOCUMENT, number: w.number, bounds: w.bounds})),
+    panelAx: args => {
+      asked.push(args);
+      if (args[0] === 'close') { if (closes) shown = []; return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, pressed: 0, ...closeAnswer}; }
+      if (args[0] === 'move') { shown = shown.map(w => ({...w, bounds: moveTo})); return {trusted: true, found: true, windows: 1, kind: 'window', size: null, position: 0, readBack: moveTo}; }
+      return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, count: 1, walked: 12, write: 0, caret: {location: 0, length: 0}, length: 512, digest: DIGEST, ...caret};
+    }};
+  return {io, asked, opened};
+}
+const withDocument = async body => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'field-reopen-'));
+  const document = join(dir, 'cua-scene.rtf');
+  try {
+    fs.writeFileSync(document, 'what the typing saved');
+    writeState(dir, {scenes: {textedit: {...TEXTEDIT, app: '/System/Applications/TextEdit.app', document, window: {number: 10, bounds: DOCUMENT.bounds}}}});
+    fs.writeFileSync(join(dir, 'field-textedit.kept'), `${JSON.stringify({length: 512, digest: DIGEST})}\n`, {mode: 0o600});
+    return await body(dir, document);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+};
+
+test('field-reopen: the window closed by the AX helper, the run\'s file written again from the fixture and opened in the same TextEdit, the new window recorded, its field read back with the kept digest', async () => {
+  await withDocument(async (dir, document) => {
+    const {io, asked, opened} = reopener();
+    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
+    assert.deepEqual(out.answer, {restored: true, reopened: true, pressed: 0, moved: null, count: 1, length: 512, window: {number: 11}, previous: 10});
+    assert.deepEqual(asked, [['close', '300', '213,78,507,877'], ['caret', '300', '213,78,507,877', 'AXTextArea', 'First Text View']]);
+    assert.deepEqual(opened, [{app: '/System/Applications/TextEdit.app', files: [document]}], 'no new instance: the running TextEdit takes the open');
+    assert.equal(fs.readFileSync(document, 'utf8'), RTF, 'the fixture\'s own bytes');
+    assert.equal(fs.statSync(document).mode & 0o777, 0o600);
+    const recorded = readState(dir).scenes.textedit;
+    assert.deepEqual([recorded.pid, recorded.window, recorded.reopened], [300, {number: 11, bounds: DOCUMENT.bounds}, 1]);
+    assert.ok(!JSON.stringify(out).includes(DIGEST), 'the digest stays on the device');
   });
 });
 
-// The review of the warm-up (finding 1): the strip deletes only once the typed range is set and read back as set.
-test('the AX helper\'s strip reads its length and digest from stdin and deletes only after the selection read back as the typed range', () => {
+test('field-reopen: a window that opened elsewhere is moved back to the closed one\'s frame; one that will not go there is frame-changed, recorded as the scene\'s', async () => {
+  await withDocument(async dir => {
+    const {io, asked} = reopener({opensAt: rect(240, 100, 507, 877)});
+    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
+    assert.deepEqual([out.answer.restored, out.answer.moved], [true, 0]);
+    assert.deepEqual(asked[1], ['move', '300', '240,100,507,877', '213,78,507,877']);
+    assert.deepEqual(readState(dir).scenes.textedit.window, {number: 11, bounds: DOCUMENT.bounds});
+  });
+  await withDocument(async dir => {
+    const {io} = reopener({opensAt: rect(240, 100, 600, 877), moveTo: rect(213, 78, 600, 877)});
+    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
+    assert.deepEqual([out.answer.restored, out.answer.reopened, out.answer.why], [false, true, 'frame-changed']);
+    assert.equal(readState(dir).scenes.textedit.window.number, 11, 'the window that opened is the scene\'s, so a second try closes it');
+  });
+});
+
+test('field-reopen fails closed with why: a close not pressed or that did not take, TextEdit gone, no document window, or not its own text', async () => {
+  const answerOf = async options => withDocument(async dir => (await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io: reopener(options).io})).answer);
+  assert.deepEqual(await answerOf({closeAnswer: {pressed: null}, closes: false}),
+    {restored: false, pressed: null, moved: null, why: 'close-failed', reason: 'window 10\'s close button was not pressed (no button found)'});
+  assert.equal((await answerOf({closeAnswer: {windowMatches: 2}, closes: false})).why, 'windows-ambiguous');
+  assert.equal((await answerOf({closes: false})).why, 'still-open');
+  assert.equal((await answerOf({alive: false})).why, 'relaunched');
+  assert.equal((await answerOf({opens: false})).why, 'reopen-failed');
+  const other = await answerOf({caret: {digest: 'b'.repeat(64)}});
+  assert.deepEqual([other.restored, other.reopened, other.why], [false, true, 'not-own-text']);
+  assert.equal((await answerOf({caret: {length: 500}})).why, 'not-own-text');
+  assert.equal((await answerOf({caret: {length: null, digest: null}})).why, 'value-unread');
+});
+
+test('field-reopen: a window a first try already closed is not pressed again; nothing kept, another scene, or off a hosted runner: nothing closed', async () => {
+  await withDocument(async dir => {
+    const {io, asked} = reopener();
+    const live = io.sceneIo(), base = live.openApp;
+    let shown = [];
+    live.appWindows = () => shown;
+    live.openApp = request => { base(request); shown = [{number: 11, bounds: DOCUMENT.bounds, onScreen: true}]; };
+    io.windows = () => shown.map(w => ({...DOCUMENT, number: w.number, bounds: w.bounds}));
+    const out = await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io});
+    assert.deepEqual([out.answer.restored, out.answer.pressed], [true, null]);
+    assert.ok(!asked.some(a => a[0] === 'close'), 'no close pressed');
+  });
+  await withDocument(async dir => {
+    fs.rmSync(join(dir, 'field-textedit.kept'));
+    const {io, asked} = reopener();
+    assert.deepEqual((await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io})).answer, {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was closed'});
+    assert.deepEqual(asked, []);
+    await assert.rejects(main(['field-reopen', '--run', dir, '--scene', 'chrome'], {io}), /field-reopen names the textedit scene/);
+    const off = {env: {}, platform: 'darwin', panelAx: () => assert.fail('the helper is not asked'), windows: () => assert.fail('nothing read'), sceneIo: () => assert.fail('nothing opened')};
+    assert.deepEqual((await main(['field-reopen', '--run', dir, '--scene', 'textedit'], {io: off})).answer, {restored: false, why: 'off-hosted', refused: MOVE_REFUSED_OFF_HOSTED});
+  });
+});
+
+// The helper's close presses only a top-level window's own close button, found as the field verbs find their window.
+test('the AX helper\'s close presses the AXCloseButton of exactly one top-level window at the bounds, never a sheet\'s', () => {
   const source = fs.readFileSync(new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url), 'utf8');
-  const strip = source.slice(source.indexOf('if args[1] == "strip" {'), source.indexOf('answer["settable"] = NSNull()'));
-  assert.match(source, /let fieldVerbs = \["empty": 6, "caret": 6, "strip": 6\]/, 'no length or digest among its arguments');
-  assert.match(source, /let stripInput: \(length: Int, digest: String\)\? = args\[1\] != "strip" \? nil : \{\n\s+guard let length = readLine\(\)[^\n]*let digest = readLine\(\)/);
-  assert.match(strip, /let \(length, own\) = stripInput!/);
-  const select = strip.indexOf('writeRange(field, 0, extra)'), confirm = strip.indexOf('selectedRange(field)'), remove = strip.indexOf('kAXSelectedTextAttribute');
-  assert.ok(select > 0 && confirm > select && remove > confirm, 'set, read back, then delete');
-  assert.match(strip, /answer\["refused"\] = "select"/);
+  const close = source.slice(source.indexOf('if args[1] == "close" {'), source.indexOf('if args[1] == "move" {'));
+  assert.match(close, /if windowMatches == 1, let topLevel, let raw = read\(topLevel, kAXCloseButtonAttribute\)/);
+  assert.match(close, /AXUIElementPerformAction\(raw as! AXUIElement, kAXPressAction as CFString\)/);
+  assert.doesNotMatch(close, /sheet/);
+});
+
+// ---- ruling 1292's probe readings, recorded and never judged ---------------------------------------------------------
+
+test('readings: the window\'s element count, one timed AXValue read and the Edit > Undo item by fixed codes, read by the AX helper; refused off a hosted runner', async () => {
+  await withWebScenes(async dir => {
+    const asked = [];
+    const helper = answer => ({...HOSTED, windows: () => [DOCUMENT, PAGE],
+      panelAx: args => { asked.push(args); return {trusted: true, found: true, windows: 1, kind: 'window', windowMatches: 1, count: 1, walked: 1210, elements: 1210, capped: false, valueMs: 3.27, valueLength: 2048,
+        undo: {item: 'undo', action: 'Typing', enabled: true}, ...answer}; }});
+    const out = await main(['readings', '--run', dir, '--scene', 'textedit'], {io: helper()});
+    assert.deepEqual(asked, [['readings', '300', '213,78,507,877', 'AXTextArea', 'First Text View']]);
+    assert.deepEqual(out.answer, {read: true, count: 1, elements: 1210, capped: false, valueMs: 3.27, valueLength: 2048, undo: {item: 'undo', action: 'Typing', enabled: true}});
+    const answerOf = async answer => (await main(['readings', '--run', dir, '--scene', 'textedit'], {io: helper(answer)})).answer;
+    assert.deepEqual((await answerOf({undo: {item: 'Undo Typing', action: 7, enabled: 'yes'}})).undo, {item: null, action: null, enabled: null}, 'codes alone');
+    assert.deepEqual((await answerOf({valueMs: null, valueLength: null})).valueMs, null);
+    assert.equal((await answerOf({trusted: false})).why, 'untrusted');
+    const off = {env: {}, platform: 'darwin', panelAx: () => assert.fail('the helper is not asked'), windows: () => assert.fail('nothing read')};
+    assert.deepEqual((await main(['readings', '--run', dir, '--scene', 'textedit'], {io: off})).answer, {read: false, why: 'off-hosted', refused: MOVE_REFUSED_OFF_HOSTED});
+  });
+});
+
+test('the AX helper\'s readings write nothing: its block makes no AX write and names the undo item by codes alone', () => {
+  const source = fs.readFileSync(new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url), 'utf8');
+  const readings = source.slice(source.indexOf('if args[1] == "readings" {'), source.indexOf('answer["settable"] = NSNull()'));
+  assert.ok(readings.length > 0);
+  assert.doesNotMatch(readings, /AXUIElementSetAttributeValue|AXUIElementPerformAction|writeRange/);
+  const undo = source.slice(source.indexOf('func undoItem()'), source.indexOf('if fieldVerbs[args[1]] != nil {'));
+  assert.match(undo, /out\["item"\] = cant \? "cantUndo" : "undo"/);
+  assert.match(undo, /UNDO_ACTIONS\.contains\(action\) \? action : "other"/);
+  assert.doesNotMatch(undo, /out\["\w+"\] = text\b/, 'never the title itself');
+});
+
+// Compiled and run off a hosted runner (no Accessibility call is made there): close and readings refuse with exit 3 as
+// every verb does, and the strip that ruling 1292 replaced is no verb any more.
+const swiftc = '/usr/bin/swiftc';
+test('the AX helper compiles; off a GitHub-hosted runner close and readings refuse before any Accessibility call, and strip is no verb', {skip: process.platform !== 'darwin' || !fs.existsSync(swiftc)}, () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'panel-ax-'));
+  try {
+    const bin = join(dir, 'panel-ax');
+    execFileSync(swiftc, ['-O', new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url).pathname, '-o', bin], {stdio: ['ignore', 'pipe', 'pipe'], timeout: 300_000});
+    const {RUNNER_ENVIRONMENT: _, ...env} = process.env;
+    const runOf = args => spawnSync(bin, args, {env: {...env, RUNNER_ENVIRONMENT: 'self-hosted'}, encoding: 'utf8', timeout: 30_000});
+    for (const args of [['close', '1', '0,0,10,10'], ['readings', '1', '0,0,10,10', 'AXTextArea', 'First Text View']]) {
+      const out = runOf(args);
+      assert.equal(out.status, 3, out.stderr);
+      assert.match(out.stderr, new RegExp(`panel-ax ${args[0]}: refused: it runs only on a GitHub-hosted runner`));
+      assert.equal(out.stdout, '');
+    }
+    const strip = runOf(['strip', '1', '0,0,10,10', 'AXTextArea', 'First Text View']);
+    assert.equal(strip.status, 64, strip.stderr);
+    assert.match(strip.stderr, /^usage: panel-ax /);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

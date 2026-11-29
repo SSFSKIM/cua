@@ -369,6 +369,40 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1292 (1): TextEdit's document is put back pristine, not stripped. In 46204340204 cua's TextEdit
+  speed rows ran 1.6–2.5× slower than in 46165236186 on the same build and image, and the vendor's getAXState.tree
+  slowed too; the one input before row 0 that differs is the warm-up's typing into TextEdit and its put-back.
+  - Mechanism: close and reopen in the same TextEdit process (`field-reopen`, scripts/native-matrix/matrix-device.mjs
+    reopenUserDocument; scripts/repl-parity/scenes-mac.mjs reopenTextEdit). The harness's AX helper presses the
+    window's close button (panel-ax `close`, exactly one top-level window at the bounds); TextEdit saves the edited
+    saved document as it closes, with no sheet. The run's file is then written again from the fixture's own bytes
+    (textEditDocument, with the record's layout and view) and opened with `open -g -a`, without `-n`, so the running
+    instance takes it. A new document is a new NSDocument and text view: no undo history and no layout or attribute
+    runs left by the typing or by a strip of it.
+  - Why not the others. Revert to Saved: autosave-in-place makes the typed text the saved version, and the menu and
+    its sheet cannot be proven here. Rewriting the file under the open document: TextEdit's external-change handling
+    can raise a dialog, and its timing is TextEdit's. Quit and relaunch: a new pid, which the R3 witness taps (started
+    before the warm-up), the key guard and both lanes' binds name, and a cold process.
+  - What reopening changes, and how each is handled. The pid stays (checked before the close, after it and after the
+    open; otherwise `relaunched`). The window number is new: recorded in the scene's state once it is TextEdit's only
+    on-screen window (awaitOnlyWindow, as `up` waits), so every device read (key window, alert bounds, guards) names
+    it, and the controller's record follows. The frame: moved back to the closed window's by AXPosition when it opened
+    elsewhere; a size that differs, or a move that does not take, is `frame-changed`. The key state and the engines'
+    binding: the lane's engine is bound again (run.mjs bindScene: TextEdit activated and checked front and key, then
+    the run's own bind cell under the same `bind:textedit` label); a bind that fails stops the run, as the run's binds
+    do.
+  - The digest check stays: the reopened field must read back with the length and digest field-caret kept before the
+    typing (`not-own-text`, `value-unread` otherwise). Fail-closed stays: a put-back that does not hold is tried once
+    more (a window the first try already closed is not pressed again), and a second failure raises FixtureChanged.
+    New FIELD_WHY codes: close-failed, still-open, relaunched, reopen-failed, frame-changed. Both lanes run the same
+    steps.
+  - The other restores the judged rows depend on: the web fields' field-empty (they start empty: an AXValue of "" is
+    their pristine state) and the composing groups' field-empty of their user windows, TextEdit's document included,
+    which are those rows' own prepares, not put-backs. The speed-extra cell's setValue.document is an engine case of
+    the full run's sequence, run on both lanes, and stays. The strip (`field-strip`, panel-ax `strip`) is removed.
+  - Not provable here: that TextEdit closes the edited document without a sheet and opens the file again in the same
+    process with its window at the same frame. The hosted run proves it, and each way it could fail stops the run
+    with its code.
 - 2026-11-29, ruling 1290: #612's finding keys on how long the call lasted against the request deadline, not on
   timeoutReached alone. In 46204340204's runs 2 and 3, the cua lane recorded `method
   windowless/background/getAXState.noWindow@finder act` as a slow call: 5.12 s, timeoutReached. That is the

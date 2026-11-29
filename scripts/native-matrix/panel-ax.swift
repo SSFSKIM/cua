@@ -39,30 +39,37 @@
 //       there, `write` the AXError of the write (0 is success, null when not attempted), `readBack` the value's length
 //       read back (null when unread), never the value.
 //   panel-ax caret <pid> <x,y,w,h> <role> <name>
-//   panel-ax strip <pid> <x,y,w,h> <role> <name>    (stdin: <length> and <digest>, a line each)
 //       TextEdit's document kept around the warm-up's typing (ruling 1278 (b)): it is the scene's fixed text, so it is
 //       never emptied. The field found as `empty` finds it. `caret` writes its AXSelectedTextRange at its start and
 //       reads its value's length (UTF-16 units) and SHA-256 digest (hex, of its UTF-8) -> {"trusted", "found",
 //       "windows", "kind", "windowMatches", "count", "walked", "write", "caret": {"location", "length"} | null,
-//       "length", "digest"} (to ./matrix-device.mjs, which keeps them on the device). `strip` takes those two on its
-//       stdin, so the digest is on no command line: when the field reads its own text (the digest's, `length` units)
-//       with something before it, that much is selected from the start and the selection read back; only when it reads
-//       back as exactly that range is AXSelectedText written "", then the value read back up to 4 times 250 ms apart
-//       until its digest is the one given. Nothing is written when the field does not end with its own text
-//       (`refused` "other"), reads shorter ("shorter"), is unread ("unread"), or the selection did not read back as the
-//       range ("select"), nor when it reads its own text alone (`removed` 0, `restored` true). -> {..., "removed",
-//       "select", "selected", "write", "readBack", "reads", "restored", "refused"?}: `select` and `write` the AXErrors
-//       (null when not attempted), `selected` whether the selection read back as the range, `readBack` the length read
-//       back. Never the value, and never the digest.
+//       "length", "digest"} (to ./matrix-device.mjs, which keeps them on the device, and compares the reopened
+//       document's with them, never printing either).
+//   panel-ax close <pid> <x,y,w,h>
+//       That top-level window (never a sheet; exactly one of the app's windows at the bounds, as `empty` finds it)
+//       closed: its AXCloseButton pressed (ruling 1292: TextEdit's document put back pristine by closing its window and
+//       opening the run's file again, ../repl-parity/scenes-mac.mjs reopenTextEdit). -> {"trusted", "found", "windows",
+//       "kind", "windowMatches", "pressed"}: the AXError of the press (0 is success, null when nothing was pressed).
+//   panel-ax readings <pid> <x,y,w,h> <role> <name>
+//       A read, no write (ruling 1292's probe readings, recorded and never judged): the window's Accessibility tree
+//       size, the field's AXValue read once and timed, and the app's Edit > Undo item. The window and the field found as
+//       `empty` finds them. -> {"trusted", "found", "windows", "kind", "windowMatches", "count", "walked", "elements",
+//       "capped", "valueMs", "valueLength", "undo"}: `elements` the elements under the window (breadth first, at most 5000
+//       elements and 40 levels; `capped` true when the walk stopped at its 5000), null unless exactly one window
+//       matched; `valueMs` the one AXValue read's time in ms (null when no one field matched or its value was unread),
+//       `valueLength` its UTF-16 length; `undo` {"item": "undo" | "cantUndo" | "other" | null, "action": one of
+//       UNDO_ACTIONS | "other" | null, "enabled": bool | null}: the Edit menu's first item titled Undo or Can't Undo, as
+//       Accessibility reads it without opening the menu (AppKit validates a menu item's title and state when it updates
+//       the menu, so it may lag the document), `item` null when the menu bar, its Edit menu or that item was unread.
 //   panel-ax raise <pid> <x,y,w,h>
 //       That top-level window (never a sheet) raised: its AXRaise action (ruling 1221, H2: a background row's user
 //       window that its activation left under another, ../repl-parity/scenes-mac.mjs activateScene `top`).
 //       -> {"trusted", "found", "windows", "kind", "raised"}: the AXError of the action (0 is success, null when no
 //       top-level window was at the bounds).
-// Numbers and booleans only: a title is compared inside, never printed.
-// Hosted only (rulings 1188, 1195, 1221, 1229(b) and 1278 (b)): move, cancel, empty, caret, strip and raise act on another app's windows, and element serves only a
-// hosted fallback, so each refuses off a GitHub-hosted runner here, before any Accessibility call, however the binary was run (exit 3). It never asks for a grant: an
-// untrusted process answers {"trusted": false} and touches nothing.
+// Numbers and booleans only: a title is compared inside, never printed (readings' undo item by fixed codes alone).
+// Hosted only (rulings 1188, 1195, 1221, 1229(b), 1278 (b) and 1292): move, cancel, empty, caret, close and raise act on another app's windows, and element and
+// readings serve only hosted runs, so each refuses off a GitHub-hosted runner here, before any Accessibility call, however the binary was run (exit 3). It never asks
+// for a grant: an untrusted process answers {"trusted": false} and touches nothing.
 import ApplicationServices
 import CryptoKit
 import Foundation
@@ -72,21 +79,12 @@ func emit(_ object: [String: Any]) {
   FileHandle.standardOutput.write(data + Data("\n".utf8))
 }
 let args = CommandLine.arguments
-// The verbs that write into one text field of one top-level window, and their argument counts.
-let fieldVerbs = ["empty": 6, "caret": 6, "strip": 6]
-guard args.count >= 4, ["move", "cancel", "element", "empty", "caret", "strip", "raise"].contains(args[1]), let pid = Int32(args[2]),
-      args.count == (["cancel", "raise"].contains(args[1]) ? 4 : fieldVerbs[args[1]] ?? 5) || (args[1] == "element" && args.count == 6 && args[5] == "hit" && args[4] != "focused"),
+// The verbs that act on one text field of one top-level window, and their argument counts.
+let fieldVerbs = ["empty": 6, "caret": 6, "readings": 6]
+guard args.count >= 4, ["move", "cancel", "element", "empty", "caret", "close", "readings", "raise"].contains(args[1]), let pid = Int32(args[2]),
+      args.count == (["cancel", "close", "raise"].contains(args[1]) ? 4 : fieldVerbs[args[1]] ?? 5) || (args[1] == "element" && args.count == 6 && args[5] == "hit" && args[4] != "focused"),
       args[1] != "element" || ["focused", "search", "name"].contains(args[4]) else {
-  FileHandle.standardError.write(Data("usage: panel-ax move <pid> <x,y,w,h> <x,y,w,h> | panel-ax element <pid> <x,y,w,h> focused|search|name | panel-ax cancel <pid> <x,y,w,h> | panel-ax empty|caret|strip <pid> <x,y,w,h> <role> <name> (strip: <length> and <digest> on stdin, a line each) | panel-ax raise <pid> <x,y,w,h>\n".utf8))
-  exit(64)
-}
-// strip's length and digest, read from stdin, so the digest is on no command line.
-let stripInput: (length: Int, digest: String)? = args[1] != "strip" ? nil : {
-  guard let length = readLine().flatMap({ Int($0) }), length >= 0, let digest = readLine(), digest.count == 64 else { return nil }
-  return (length, digest)
-}()
-if args[1] == "strip" && stripInput == nil {
-  FileHandle.standardError.write(Data("usage: panel-ax strip reads <length> and <digest> on stdin, a line each\n".utf8))
+  FileHandle.standardError.write(Data("usage: panel-ax move <pid> <x,y,w,h> <x,y,w,h> | panel-ax element <pid> <x,y,w,h> focused|search|name | panel-ax cancel|close|raise <pid> <x,y,w,h> | panel-ax empty|caret|readings <pid> <x,y,w,h> <role> <name>\n".utf8))
   exit(64)
 }
 if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted" {
@@ -125,11 +123,11 @@ func near(_ a: CGRect, _ b: CGRect) -> Bool {
 guard let bounds = rect(args[3]) else { emit(["trusted": true, "found": false, "failed": "bounds"]); exit(64) }
 let windows = (read(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
 let atBounds = { (w: AXUIElement) -> Bool in frame(w).map { near($0, bounds) } ?? false }
-// `empty`, `caret` and `strip`, the writes into a window's contents, need exactly one of the app's top-level windows at
-// the bounds, so a same-app window within the tolerance is never the one written: its target and its count come from
-// one scan, so a window whose frame moved between two scans cannot be the one written. The other commands take the
-// first match, in one scan of their own.
-let emptyMatches: [AXUIElement]? = fieldVerbs[args[1]] != nil ? windows.filter(atBounds) : nil
+// `empty`, `caret` and `readings`, the verbs on a window's contents, and `close` need exactly one of the app's top-level
+// windows at the bounds, so a same-app window within the tolerance is never the one written or closed: its target and
+// its count come from one scan, so a window whose frame moved between two scans cannot be the one written. The other
+// commands take the first match, in one scan of their own.
+let emptyMatches: [AXUIElement]? = fieldVerbs[args[1]] != nil || args[1] == "close" ? windows.filter(atBounds) : nil
 let topLevel: AXUIElement? = emptyMatches.map { $0.first } ?? windows.first(where: atBounds)
 // A Save sheet has a window of its own in the window list but is an AXSheet child of its document in AX
 // (scripts/cursor-sitting/ax-state.swift reads it so): with no top-level window at the bounds, the sheet at them, by
@@ -146,6 +144,16 @@ var answer: [String: Any] = ["trusted": true, "found": window != nil, "windows":
 
 if args[1] == "raise" {
   answer["raised"] = topLevel.map { Int(AXUIElementPerformAction($0, kAXRaiseAction as CFString).rawValue) as Any } ?? NSNull()
+  emit(answer)
+  exit(0)
+}
+
+if args[1] == "close" {
+  let windowMatches = emptyMatches?.count ?? 0
+  answer["windowMatches"] = windowMatches; answer["pressed"] = NSNull()
+  if windowMatches == 1, let topLevel, let raw = read(topLevel, kAXCloseButtonAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() {
+    answer["pressed"] = Int(AXUIElementPerformAction(raw as! AXUIElement, kAXPressAction as CFString).rawValue)
+  }
   emit(answer)
   exit(0)
 }
@@ -200,6 +208,24 @@ func writeRange(_ e: AXUIElement, _ location: Int, _ length: Int) -> Int? {
   return Int(AXUIElementSetAttributeValue(e, kAXSelectedTextRangeAttribute as CFString, wire).rawValue)
 }
 func selectedRange(_ e: AXUIElement) -> CFRange? { axValue(read(e, kAXSelectedTextRangeAttribute), .cfRange, CFRange()) }
+func children(_ e: AXUIElement) -> [AXUIElement] { (read(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
+// The undo actions TextEdit's text view names (its undo manager's action names, an app's constants); any other is "other".
+let UNDO_ACTIONS = ["Typing", "Paste", "Cut", "Delete", "Change", "Replace", "Set Value", "Paste and Match Style"]
+// The app's Edit > Undo item, read without opening the menu: the Edit menu's first item titled Undo, Undo <action> or
+// Can't Undo, by fixed codes alone (readings' `undo`).
+func undoItem() -> [String: Any] {
+  var out: [String: Any] = ["item": NSNull(), "action": NSNull(), "enabled": NSNull()]
+  guard let raw = read(app, kAXMenuBarAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID(),
+        let edit = children(raw as! AXUIElement).first(where: { title($0) == "Edit" }) else { return out }
+  let items = children(edit).flatMap { children($0) }
+  let undoTitle = { (t: String) -> Bool in t == "Undo" || t.hasPrefix("Undo ") || t.hasPrefix("Can't Undo") || t.hasPrefix("Can\u{2019}t Undo") }
+  guard let item = items.first(where: { title($0).map(undoTitle) ?? false }), let text = title(item) else { return out }
+  let cant = text.hasPrefix("Can")
+  out["item"] = cant ? "cantUndo" : "undo"
+  if !cant && text.count > 5 { let action = String(text.dropFirst(5)); out["action"] = UNDO_ACTIONS.contains(action) ? action : "other" }
+  out["enabled"] = (read(item, kAXEnabledAttribute) as? Bool).map { $0 as Any } ?? NSNull()
+  return out
+}
 
 if fieldVerbs[args[1]] != nil {
   let wanted = args[5]
@@ -221,36 +247,16 @@ if fieldVerbs[args[1]] != nil {
     emit(answer)
     exit(0)
   }
-  if args[1] == "strip" {
-    let (length, own) = stripInput!
-    answer["removed"] = NSNull(); answer["select"] = NSNull(); answer["selected"] = NSNull(); answer["write"] = NSNull(); answer["readBack"] = NSNull(); answer["reads"] = 0; answer["restored"] = false
+  if args[1] == "readings" {
+    answer["elements"] = windowMatches == 1 ? walked as Any : NSNull(); answer["capped"] = windowMatches == 1 ? (walked >= 5_000) as Any : NSNull()
+    answer["valueMs"] = NSNull(); answer["valueLength"] = NSNull()
     if let field {
-      if let text = value(field) {
-        let units = Array(text.utf16), extra = units.count - length
-        if extra < 0 { answer["refused"] = "shorter" }
-        else if digest(String(decoding: units[extra...], as: UTF16.self)) != own { answer["refused"] = "other" }
-        else if extra == 0 { answer["removed"] = 0; answer["restored"] = true; answer["readBack"] = units.count }
-        else {
-          // The typed range selected, then read back: only a selection that reads back exactly as that range is deleted,
-          // so a write the field took elsewhere never removes the document's own text.
-          answer["select"] = writeRange(field, 0, extra).map { $0 as Any } ?? NSNull()
-          let range = selectedRange(field)
-          let selected = range.map { $0.location == 0 && $0.length == extra } ?? false
-          answer["selected"] = selected
-          if !selected { answer["refused"] = "select"; emit(answer); exit(0) }
-          answer["removed"] = extra
-          answer["write"] = Int(AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, "" as CFString).rawValue)
-          var now: String? = nil, reads = 0
-          while reads < 4, now.map({ digest($0) != own }) ?? true {
-            if reads > 0 { usleep(250_000) }
-            now = value(field)
-            reads += 1
-          }
-          answer["readBack"] = now.map { $0.utf16.count as Any } ?? NSNull(); answer["reads"] = reads
-          answer["restored"] = now.map { digest($0) == own } ?? false
-        }
-      } else { answer["refused"] = "unread" }
+      let from = DispatchTime.now().uptimeNanoseconds
+      let text = value(field)
+      let ms = Double(DispatchTime.now().uptimeNanoseconds - from) / 1_000_000
+      if let text { answer["valueMs"] = (ms * 100).rounded() / 100; answer["valueLength"] = text.utf16.count }
     }
+    answer["undo"] = undoItem()
     emit(answer)
     exit(0)
   }

@@ -16,10 +16,12 @@
 //                a source is switched)
 // Each field is put back on the neutral path, the harness's own Accessibility write (./matrix-device.mjs, ./panel-ax.swift;
 // as ruling 1229(b)), never the engine under test: the web fields emptied (`field-empty`: they start empty), TextEdit's
-// document kept (its text is the frontmost cases' fixture, so the caret is put at its start before the typing and what
-// was typed before its text is removed after, read back by its digest, which stays on the device: `field-caret`,
-// `field-strip`). Those writes run only on a GitHub-hosted runner, so off one nothing is typed, as no field could be put
-// back: each step is recorded skipped.
+// document put back pristine (ruling 1292: its text is the frontmost cases' fixture, so the caret is put at its start
+// and its digest kept on the device before the typing, `field-caret`; after it the document is replaced, its window
+// closed and the run's file opened again in the same TextEdit, and the new document read back by that digest,
+// `field-reopen`; the lane's engine is then bound to TextEdit again, as the run's binds bound it). Those writes run
+// only on a GitHub-hosted runner, so off one nothing is typed, as no field could be put back: each step is recorded
+// skipped.
 //
 // The record holds kinds, times, booleans, counts, AXErrors and fixed codes (FIELD_WHY): never a keycode, a key list,
 // the text, a digest or an error's own words.
@@ -75,10 +77,13 @@ export const warmUpComposeCell = (venue, keys) => scheduledActCell(venue, {act: 
 
 // What a harness field command's answer keeps on the record: its numbers and booleans and its fixed code, never its
 // sentence. -> the answer, allowlisted.
-const KEPT = Object.freeze(['emptied', 'restored', 'placed', 'count', 'settable', 'write', 'select', 'selected', 'removed', 'readBack', 'reads', 'caret', 'length', 'windowMatches', 'exitCode']);
+const KEPT = Object.freeze(['emptied', 'restored', 'reopened', 'placed', 'count', 'settable', 'write', 'pressed', 'moved', 'readBack', 'reads', 'caret', 'length', 'windowMatches', 'exitCode']);
 const WHY = Object.freeze([...FIELD_WHY, 'command-failed', 'no-answer']);
 export const publicAnswer = a => ({...Object.fromEntries(Object.entries(a ?? {}).filter(([k, v]) => KEPT.includes(k) && (v === null || ['number', 'boolean'].includes(typeof v)
-  || (k === 'caret' && Number.isSafeInteger(v?.location) && Number.isSafeInteger(v?.length))))), ...(a?.why ? {why: WHY.includes(a.why) ? a.why : 'other'} : {})});
+  || (k === 'caret' && Number.isSafeInteger(v?.location) && Number.isSafeInteger(v?.length))))),
+  // The reopened document's window (ruling 1292): its number and the one it replaced.
+  ...(Number.isSafeInteger(a?.window?.number) ? {window: {number: a.window.number}} : {}), ...(Number.isSafeInteger(a?.previous) ? {previous: a.previous} : {}),
+  ...(a?.why ? {why: WHY.includes(a.why) ? a.why : 'other'} : {})});
 // The harness's write, a command that threw recorded by its exit code alone (never its words) and never the run's stop.
 // -> its answer, allowlisted (publicAnswer) | {[key]: false, why: 'command-failed' | 'no-answer', exitCode?}.
 export function neutral(ctx, args, key) {
@@ -129,14 +134,17 @@ export async function typingWarmUp(ctx, scenes) {
 // read the scene as it stands, with no prepare of their own, and the cases' prepares set only the fields they act on.
 // So a web field the typing reached is a fixture like TextEdit's document: put back, tried once more when it did not
 // read back so, and the run stopped when it still does not (FixtureChanged). Keys that were never sent changed nothing,
-// so a field that then does not read back is recorded alone. The second try is the only neutral recovery there is:
-// TextEdit's document is the RTF file the scene opened at its `up` (../repl-parity/scenes-mac.mjs textEditDocument),
-// whose bold line no Accessibility write of the whole text (AXValue, a plain string) restores, and opening it again
-// would be a new TextEdit process for the run's binds; matrix-device `document` only reads.
+// so a field that then does not read back is recorded alone. TextEdit's document is the RTF file the scene opened at
+// its `up` (../repl-parity/scenes-mac.mjs textEditDocument), whose bold line no Accessibility write of the whole text
+// (AXValue, a plain string) restores and whose undo history and layout a strip of the typing would leave changed
+// (ruling 1292: 46204340204's TextEdit rows ran slower after it): it is opened again, a new document in the same
+// TextEdit process, so the pid every bind, tap and guard names stays the run's, and its window is a new one, which the
+// lane's engine is bound to again (`ctx.rebind`, ./run.mjs bindScene: TextEdit in front, then the run's bind cell),
+// recorded on the step (`rebound`). A bind that fails stops the run, as the run's own binds do.
 async function typeInto(ctx, venue, seen) {
   const front = activate(ctx, venue);
   if (notActivated(ctx, venue) || !front?.ok) return {sent: false, ok: false, errorName: null, unsent: `${venue} did not come to the front`};
-  // TextEdit's document: the caret at its start, its length and digest kept on the device for the strip.
+  // TextEdit's document: the caret at its start, its length and digest kept on the device for the reopen's check.
   const textedit = venue === 'textedit';
   let placed = false;
   const caret = !textedit ? null : () => {
@@ -147,12 +155,21 @@ async function typeInto(ctx, venue, seen) {
   Object.assign(seen, await warmUpAct(ctx, venue, {act: warmUpTypeCell(venue), keys: ['typeText'], keysAs: 'typing', pasting: true, between: caret}));
   // Nothing typed and nothing to take back when the caret was not placed.
   if (textedit && !placed) return seen;
-  const putBack = () => neutral(ctx, textedit ? ['field-strip', '--scene', venue] : ['field-empty', '--scene', venue], textedit ? 'restored' : 'emptied');
+  const putBack = () => neutral(ctx, textedit ? ['field-reopen', '--scene', venue] : ['field-empty', '--scene', venue], textedit ? 'restored' : 'emptied');
   const done = answer => answer[textedit ? 'restored' : 'emptied'] === true;
   seen.neutral = putBack();
-  if (done(seen.neutral) || !seen.sent) return seen;
-  // Once more: a strip that reads the document as its own text again removes nothing and confirms it by its digest.
-  seen.secondTry = putBack();
-  if (!done(seen.secondTry)) throw new FixtureChanged(venue, seen.secondTry.why ?? 'other');
+  if (!done(seen.neutral) && seen.sent) {
+    // Once more: a reopen opens the run's file again whatever the first left (a window it already closed is not
+    // pressed again) and confirms it by its digest.
+    seen.secondTry = putBack();
+    if (!done(seen.secondTry)) throw new FixtureChanged(venue, seen.secondTry.why ?? 'other');
+  }
+  // The scene's window is the reopened document's whenever a new one was recorded: the engine bound to it again.
+  const reopened = [seen.neutral, seen.secondTry].some(a => a?.reopened === true);
+  if (textedit && reopened) {
+    const window = (seen.secondTry ?? seen.neutral).window;
+    if (window) ctx.records.textedit = {...ctx.records.textedit, window: {...ctx.records.textedit.window, number: window.number}};
+    seen.rebound = await ctx.rebind(venue);
+  }
   return seen;
 }

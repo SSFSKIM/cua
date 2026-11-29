@@ -360,13 +360,9 @@ async function runOnce(options, io) {
       return snapshotStop(ctx, 'lane connect', client);
     };
     ctx.lane = guardLane(ctx, await connectLane({ops, pre, prepared, host, engine, connect: io.connect, bundleIds: [...SCENE_ORDER.map(id => SCENES[id].bundleId), WINDOWLESS_BUNDLE_ID], meta, stderrFile, onStop}));
-    for (const id of scenes) {
-      // getApp emits its text: the scene's own window in front first, so that text is the run's.
-      const front = activate(ctx, id);
-      if (!front?.ok) throw new Error(`${id} did not come to the front before its bind (${front?.reason ?? 'no answer'})`);
-      const bound = await js(ctx, 'setup', `bind:${id}`, BIND(id, ctx.records[id].app, ctx.engine), {timeoutMs: BIND_MS});
-      if (!bound.ok) throw new Error(`${id} could not be bound: ${bound.error}`);
-    }
+    for (const id of scenes) await bindScene(ctx, id);
+    // TextEdit's document reopened by the warm-up's put-back (ruling 1292, ./warm-up-run.mjs) is a new window: bound again.
+    ctx.rebind = id => bindScene(ctx, id, {again: true});
     snapshot();
     // Ruling 1278 (b): each text venue typed into once through the lane's engine and put back by the harness, before any
     // judged row (./warm-up-run.mjs); the Korean composition's is the input sections' (./unicode-run.mjs).
@@ -622,6 +618,17 @@ const frameArg = frame => [frame.x, frame.y, frame.width, frame.height].join(','
 // One placed window as the run's meta keeps it (../hosted-sittings/alert-guard.mjs placeWindows' entry, its scene and
 // number left to the key).
 const placedEntry = ({scene: _scene, number: _number, ...entry}) => entry;
+// The lane's engine bound to a scene's app (the run's bind cell), the scene's own window in front first: getApp emits its
+// text, so that text is the run's. `again`: TextEdit's document reopened (ruling 1292), its new window bound as the first
+// was. A scene that does not come to the front or is not bound stops the run. -> {front: true, bound: true}.
+async function bindScene(ctx, id, {again = false} = {}) {
+  const front = activate(ctx, id);
+  if (!front?.ok) throw new Error(`${id} did not come to the front before its ${again ? 'bind after its document was reopened' : 'bind'} (${front?.reason ?? 'no answer'})`);
+  // The same cell under the same label as the first bind (../hosted-sittings/split.mjs reads a bind's time as one).
+  const bound = await js(ctx, 'setup', `bind:${id}`, BIND(id, ctx.records[id].app, ctx.engine), {timeoutMs: BIND_MS});
+  if (!bound.ok) throw new Error(`${id} could not be bound${again ? ' after its document was reopened' : ''}: ${bound.error}`);
+  return {front: true, bound: true};
+}
 async function placeScenes(ctx) {
   const bounds = read(ctx, null, {alertBounds: true})?.alertBounds ?? null;
   // The scenes' recorded windows: the ones up placed; a window a cell opens later is the guard's alone.

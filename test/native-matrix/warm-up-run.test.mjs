@@ -17,7 +17,7 @@ import {CHECKS} from '../../scripts/hosted-sittings/checks.mjs';
 import {runJobStops} from '../../scripts/hosted-sittings/split.mjs';
 
 const HOSTED = {RUNNER_ENVIRONMENT: 'github-hosted'};
-const tagOf = code => /cua-matrix-cell: ([\w.]+)/.exec(code)?.[1] ?? null;
+const tagOf = code => /cua-matrix-cell: ([\w.]+)/.exec(code)?.[1] ?? (/\/\* goldens:bind (\w+) \*\//.exec(code) ? `bind ${/\/\* goldens:bind (\w+) \*\//.exec(code)[1]}` : null);
 const short = id => (id === KOREAN_2SET ? 'Korean' : id === 'com.apple.keylayout.ABC' ? 'ABC' : id);
 // The frontmost regime of the three text scenes, nothing else.
 const TEXT_PLAN = {...planOf('method', {scene: 'textedit'}), frontmost: ['textedit', 'chrome', 'electron'], background: []};
@@ -47,8 +47,9 @@ test('the typing warm-up: one typeText into each text venue before the first jud
   const lastWarm = calls.findLastIndex(c => /^warmup\./.test(tagOf(c.code) ?? ''));
   assert.ok(lastWarm >= 0 && calls[lastWarm + 1].code.includes(firstRow), 'the first judged row\'s prepare is the first cell after the warm-up');
   assert.ok(calls.slice(0, lastWarm).every(c => !c.code.includes(firstRow)), 'and no row\'s cell before it');
-  assert.deepEqual(events.slice(first, first + 22), [
-    'activate textedit', 'warmup.prepare', 'field-caret textedit', 'alerts', 'warmup.typeText', 'alerts', 'field-strip textedit',
+  assert.deepEqual(events.slice(first, first + 24), [
+    // TextEdit's document reopened (ruling 1292), then the lane's engine bound to it again, as the run's binds bind.
+    'activate textedit', 'warmup.prepare', 'field-caret textedit', 'alerts', 'warmup.typeText', 'alerts', 'field-reopen textedit', 'activate textedit', 'bind textedit',
     'activate chrome', 'warmup.prepare', 'alerts', 'warmup.typeText', 'alerts', 'field-empty chrome',
     'activate electron', 'warmup.prepare', 'alerts', 'warmup.typeText', 'alerts', 'field-empty electron',
     // Then the frontmost regime.
@@ -58,9 +59,11 @@ test('the typing warm-up: one typeText into each text venue before the first jud
   assert.ok(warm.every(c => !/setValue\(/.test(c.code)), 'no engine setValue in any warm-up cell');
   assert.deepEqual(warm.filter(c => tagOf(c.code) === 'warmup.typeText').map(c => c.code.includes(`await __app.typeText(${JSON.stringify(WARM_UP_TEXT)});`)), [true, true, true]);
   assert.ok(warm.filter(c => tagOf(c.code) === 'warmup.prepare').every(c => /__app\.click\(/.test(c.code) && !/__app\.typeText/.test(c.code)));
+  const reopened = result.meta.warmUp.steps[0].neutral;
+  assert.ok(Number.isSafeInteger(reopened.window?.number) && Number.isSafeInteger(reopened.previous) && reopened.window.number !== reopened.previous, JSON.stringify(reopened));
   assert.deepEqual(strip(result.meta.warmUp.steps), [
     {venue: 'textedit', kind: 'typeText', sent: true, ok: true, errorName: null, caret: {placed: true, count: 1, write: 0, caret: {location: 0, length: 0}, length: 512},
-      neutral: {restored: true, count: 1, removed: 7, select: 0, selected: true, write: 0, readBack: 512, reads: 1}},
+      neutral: {restored: true, reopened: true, pressed: 0, moved: null, count: 1, length: 512, window: reopened.window, previous: reopened.previous}, rebound: {front: true, bound: true}},
     {venue: 'chrome', kind: 'typeText', sent: true, ok: true, errorName: null, neutral: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}},
     {venue: 'electron', kind: 'typeText', sent: true, ok: true, errorName: null, neutral: {emptied: true, count: 1, settable: true, write: 0, readBack: 0, reads: 1}},
   ]);
@@ -106,7 +109,7 @@ test('a warm-up whose cell failed is recorded and stops nothing; a field that re
 // own field (the speed and finding cells read the scene as it stands), so a web field that will not read back empty is
 // TextEdit's case too.
 test('a fixture the typing changed and the harness could not put back stops the run before any judged row, every sample NO VERDICT by that cause', async () => {
-  for (const [venue, command, answer] of [['textedit', 'field-strip', {restored: false, count: 1, removed: null, select: 0, selected: false, write: null, readBack: null, reads: 0, why: 'selection-unconfirmed'}],
+  for (const [venue, command, answer] of [['textedit', 'field-reopen', {restored: false, pressed: 0, moved: null, why: 'still-open'}],
     ['chrome', 'field-empty', {emptied: false, count: 1, settable: true, write: 0, readBack: 7, reads: 4, why: 'not-empty'}]]) {
     const asked = [];
     const ops = {matrix: (base, a) => { if (a[0] === command && a.includes(venue)) { asked.push(a[0]); return {answer, at: [1, 2]}; } return base(a); }};
@@ -127,13 +130,32 @@ test('a fixture the typing changed and the harness could not put back stops the 
 // in the reason, and jobs-check refuses the job until it is re-run (gh run rerun --failed), as ruling 1227's
 // infrastructure stops are: a stopped lane is never judged.
 test('a FixtureChanged stop fails the run step with its cause named, and jobs-check refuses the job until it is re-run', async () => {
-  const ops = {matrix: (base, a) => (a[0] === 'field-strip' ? {answer: {restored: false, why: 'selection-unconfirmed'}, at: [1, 2]} : base(a))};
+  const ops = {matrix: (base, a) => (a[0] === 'field-reopen' ? {answer: {restored: false, why: 'still-open'}, at: [1, 2]} : base(a))};
   const {result} = await ordered({ops});
   const path = '/o/cua/run-1/result.json';
   const [status, reason] = CHECKS.record({record: path}, {exit: 1, readJson: p => (p === path ? result : null), logText: () => '', exists: () => true});
   assert.equal(status, 'FAIL');
-  assert.match(reason, /^runtime error: the run is incomplete \(stopped: the warm-up's typing left textedit's document changed and the harness could not put it back \(selection-unconfirmed\): no row is judged on a changed fixture/);
+  assert.match(reason, /^runtime error: the run is incomplete \(stopped: the warm-up's typing left textedit's document changed and the harness could not put it back \(still-open\): no row is judged on a changed fixture/);
   assert.deepEqual(runJobStops({steps: [{id: 'run-1-cua', status, reason}]}), [{id: 'run-1-cua', status: 'FAIL', reason}]);
+});
+
+// Ruling 1292: a reopen that held on its second try leaves the new window bound as the first; a bind that fails after the
+// reopen stops the run, as the run's own binds do.
+test('a reopen that held on its second try is bound again; a bind that then fails stops the run before any judged row', async () => {
+  let tries = 0;
+  const second = {matrix: (base, a) => (a[0] === 'field-reopen' && ++tries === 1 ? {answer: {restored: false, reopened: true, pressed: 0, moved: null, why: 'frame-changed', window: {number: 77}, previous: 1}, at: [1, 2]} : base(a))};
+  const {result, events, code} = await ordered({ops: second});
+  assert.deepEqual([code, result.complete], [0, true], JSON.stringify(result.problems));
+  const step = result.meta.warmUp.steps[0];
+  assert.deepEqual([step.neutral.why, step.secondTry.restored, step.rebound], ['frame-changed', true, {front: true, bound: true}]);
+  const at = events.indexOf('field-reopen textedit');
+  assert.deepEqual(events.slice(at, at + 4), ['field-reopen textedit', 'field-reopen textedit', 'activate textedit', 'bind textedit']);
+  let binds = 0;
+  const rebindFails = c => (tagOf(c) === 'bind textedit' && ++binds === 2 ? {cellError: 'Error: no such app'} : null);
+  const stopped = await ordered({cell: rebindFails});
+  assert.deepEqual([stopped.code, stopped.result.complete], [1, false]);
+  assert.ok(stopped.result.problems.some(p => p === 'textedit could not be bound after its document was reopened: Error: no such app'), JSON.stringify(stopped.result.problems));
+  assert.ok(!stopped.result.rows.some(r => r.ok === true), 'no row judged');
 });
 
 test('keys that were never sent changed nothing: a field that then does not read back is recorded and the run goes on', async () => {
@@ -148,7 +170,7 @@ test('keys that were never sent changed nothing: a field that then does not read
 // Review finding 3: a public record keeps no error's words and no key list.
 test('a harness write that threw is recorded by its exit code alone, and a skipped send by its kind and key count, never its keys', async () => {
   const threw = {matrix: (base, a) => {
-    if (a[0] === 'field-strip') throw Object.assign(new Error(`panel-ax strip 300 secret-ish ${'f'.repeat(64)}`), {status: 2});
+    if (a[0] === 'field-reopen') throw Object.assign(new Error(`panel-ax caret 300 secret-ish ${'f'.repeat(64)}`), {status: 2});
     return base(a);
   }};
   const run = await ordered({ops: threw});

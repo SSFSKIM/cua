@@ -475,6 +475,56 @@ async function awaitOnlyWindow(pid, {io, boundMs = 20_000, holdMs = TEXTEDIT_HOL
     await io.sleep(250);
   }
 }
+// TextEdit's run document put back pristine (ruling 1292; ../native-matrix/matrix-device.mjs field-reopen): the scene's
+// window closed by `close({pid, bounds})` (the harness's own Accessibility press of its close button; TextEdit saves an
+// edited saved document as it closes it, with no sheet, so the typing leaves nothing behind but the file, which is then
+// written again), the run's file written again from the fixture's own bytes (textEditDocument, the record's layout and
+// view), and opened in the same TextEdit process (`open -g -a`, no -n: the running instance takes the open, so its pid,
+// which R3's witness taps, the key guard checks and the lanes' binds name, stays the run's). A new document is a new
+// NSDocument and text view: no undo history, no text the typing left, nothing a strip of it would leave. Its window is
+// a new one, recorded in the scene's state once it is TextEdit's only on-screen window (awaitOnlyWindow), then
+// `place(window, from)` puts it back at the closed window's frame (-> {bounds} | {why, reason}), so the run's guards,
+// placement and alert bounds find it where the old one was. Fail-closed, with why, at each step: a close that was not
+// pressed (close-failed) or did not take (still-open, a sheet holding it), a TextEdit that is no longer the recorded
+// process (relaunched), a document that did not open alone (reopen-failed), a frame not put back (frame-changed). A
+// window already closed (a first try that closed it and opened nothing) is not pressed again. -> {reopened: true,
+// window, previous} | {reopened: false, why, reason, window?}: `window` the new window when it was recorded.
+export const REOPEN_CLOSE_MS = 10_000;
+export async function reopenTextEdit({run, io = defaultIo(), close, place, boundMs = REOPEN_CLOSE_MS}) {
+  const state = readState(run), record = state.scenes.textedit;
+  if (!Number.isSafeInteger(record?.pid) || !Number.isSafeInteger(record?.window?.number) || !record.document) return {reopened: false, why: 'scene-not-up', reason: 'the textedit scene is not up in this run'};
+  const previous = record.window.number;
+  const alive = () => io.runningApps(TEXTEDIT_BUNDLE_ID).some(p => p.pid === record.pid);
+  const relaunched = when => ({reopened: false, why: 'relaunched', reason: `TextEdit (process ${record.pid}) is no longer running ${when}: the run's binds, taps and guards name that process`});
+  if (!alive()) return relaunched('before its window was closed');
+  const listed = () => documentWindows(io.appWindows(record.pid)).find(w => w.number === previous) ?? null;
+  const old = listed();
+  const from = old?.bounds ?? record.window.bounds;
+  if (old) {
+    const closed = await close({pid: record.pid, bounds: old.bounds});
+    if (closed?.fail) return {reopened: false, ...closed.fail};
+    if (closed?.pressed !== 0) return {reopened: false, why: 'close-failed', reason: `window ${previous}'s close button was not pressed (${closed?.pressed ?? 'no button found'})`};
+    for (const t0 = io.now(); listed();) {
+      if (io.now() - t0 >= boundMs) return {reopened: false, why: 'still-open', reason: `window ${previous} was still open ${boundMs} ms after its close button was pressed (a sheet may hold it)`};
+      await io.sleep(250);
+    }
+  }
+  if (!alive()) return relaunched('after its window closed');
+  fs.writeFileSync(record.document, textEditDocument({layout: record.layout ?? 'default', view: record.documentView?.view ?? null}).rtf, {mode: 0o600});
+  fs.chmodSync(record.document, 0o600);
+  io.openApp({app: record.app, files: [record.document]});
+  let window;
+  try { window = await awaitOnlyWindow(record.pid, {io}); } catch (error) { return {reopened: false, why: 'reopen-failed', reason: error.message}; }
+  if (!alive()) return relaunched('after its document was opened');
+  const reopened = (record.reopened ?? 0) + 1;
+  const write = w => writeState(run, {...state, scenes: {...state.scenes, textedit: {...record, window: w, reopened}}});
+  write(window);
+  const placed = await place(window, from);
+  if (placed?.why) return {reopened: false, why: placed.why, reason: placed.reason, window};
+  const at = {number: window.number, bounds: placed.bounds};
+  write(at);
+  return {reopened: true, window: at, previous};
+}
 // Launches `app` and waits for its window (`awaitOne`: awaitWindow's new window by default); a launch whose window never
 // comes is stopped again, since it is the run's. -> {pid, at, window}.
 async function launchOwn({io, awaitOne = pid => awaitWindow(pid, {io}), ...options}) {

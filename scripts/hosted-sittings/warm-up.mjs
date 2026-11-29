@@ -32,6 +32,7 @@ import {cell, parseCell} from '../native-baseline/cells.mjs';
 import {isAlertWindow} from '../native-matrix/alert-guard.mjs';
 import {CAPTURE_ALERT_PROCESS} from '../native-matrix/live-checks.mjs';
 import {assertGithubHosted} from './runner.mjs';
+import {processIdentity, signalRefusal, textEditPids as runningTextEdits} from './textedit-process.mjs';
 
 export const ALERT_WAIT_MS = 60_000;
 export const ALERT_POLL_MS = 1_000;
@@ -71,17 +72,21 @@ export function alertWindows(list) {
 }
 
 // One capture by `copy` ('cua' or 'vendor'): see the header. `home`: the CUA_HOME whose copy captures, the default home
-// (the setup's install) when null. -> {ok, engine (the one the result attested), bytes | error, textEdit: {pids, ended}},
-// or {ok: false, error} without a session while TextEdit already runs.
-export async function captureOnce(copy, {env, checkout, home = null, open = openSession, sleep = sleepFor,
-  textEditPids = () => String(spawnSync('/usr/bin/pgrep', ['-x', 'TextEdit'], {encoding: 'utf8'}).stdout ?? '').split('\n').filter(Boolean).map(Number),
-  signal = pid => process.kill(pid, 'SIGTERM')}) {
+// (the setup's install) when null. Refused off a GitHub-hosted runner, before anything is read. The TextEdit its bind
+// launched is ended by pid, each pid only while it is TextEdit by its bundle id, launched since the session began, and
+// still the process first read (./textedit-process.mjs); another is left alone and named (`refused`). -> {ok, engine
+// (the one the result attested), bytes | error, textEdit: {pids, ended, refused?}}, or {ok: false, error} without a
+// session while TextEdit already runs.
+export async function captureOnce(copy, {env, platform = process.platform, checkout, home = null, open = openSession, sleep = sleepFor, now = Date.now,
+  textEditPids = runningTextEdits, identity = processIdentity, signal = (pid, sig) => process.kill(pid, sig)}) {
+  assertGithubHosted(env, platform, 'the warm-up capture');
   const before = textEditPids();
   if (before.length) return {ok: false, error: `TextEdit is already running (pid ${before.join(', ')}): the warm-up ends only the TextEdit it launches`};
   // The default home, as the setup's install: the approved runtime whose helper copy the runs reuse; or the named one.
   const {CUA_HOME: _ignored, ...base} = env;
   const session = open({args: [join(checkout, 'bin', 'cua.mjs'), 'serve'], env: {...base, ...(home ? {CUA_HOME: home} : {}), CUA_NATIVE_ENGINE: copy}, clientName: 'cua-hosted-warm-up',
     onServerRequest: msg => (isTextEditApproval(msg) ? {action: 'accept', content: {}} : {action: 'decline'})});
+  const sessionStarted = Math.floor(now() / 1000) * 1000;
   let out;
   try {
     await session.initialize();
@@ -95,11 +100,17 @@ export async function captureOnce(copy, {env, checkout, home = null, open = open
   } finally {
     await session.close();
   }
-  const pids = textEditPids();
-  for (const pid of pids) { try { signal(pid); } catch { /* gone already */ } }
+  const pids = textEditPids(), refused = [];
+  for (const pid of pids) {
+    const seen = identity(pid);
+    if (!seen) continue;  // gone already
+    const why = seen.launchedAt < sessionStarted ? 'launched before the session' : signalRefusal(pid, seen, {identity});
+    if (why) { refused.push({pid, reason: why}); continue; }
+    try { signal(pid, 'SIGTERM'); } catch { /* gone already */ }
+  }
   let left = pids;
   for (let waited = 0; left.length && waited < TEXTEDIT_END_MS; waited += 250) { await sleep(250); left = textEditPids(); }
-  return {...out, textEdit: {pids, ended: left.length === 0}};
+  return {...out, textEdit: {pids, ended: left.length === 0, ...(refused.length ? {refused} : {})}};
 }
 
 // The alert windows a capture raised: those on a list read after it (`after`, then `atEnd`) whose number was not on the

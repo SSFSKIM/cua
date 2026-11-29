@@ -13,27 +13,44 @@
 // scratch one under a new alert, both refused NO VERDICT. The panel's are not moved; the guard refuses what an alert
 // still overlaps. A move is hosted only, refused at the write (./runner.mjs moveRefusal). The readings are this
 // runner's own (./guard-device.mjs readGuard).
-import {spawnSync} from 'node:child_process';
 import {placeWindows} from './alert-guard.mjs';
 import {defaultGuardIo, placeWindowByAx, readGuard} from './guard-device.mjs';
+import {assertGithubHosted} from './runner.mjs';
+import {processIdentity, signalRefusal, textEditPids as runningTextEdits} from './textedit-process.mjs';
 
-const runningTextEdits = () => String(spawnSync('/usr/bin/pgrep', ['-x', 'TextEdit'], {encoding: 'utf8'}).stdout ?? '').split('\n').filter(Boolean).map(Number);
 const sleepFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Every running TextEdit ended by pid, before `textedit up` opens the scratch document (a step before it may leave one:
 // the fixture refuses to quit a TextEdit whose windows it cannot confirm, D's first run left pid 60354's window up), so
 // the scratch document is the only TextEdit window the steps after it read: SIGTERM, a bounded wait, then SIGKILL for
-// any still running, read back. On a GitHub-hosted runner only (the caller's check), where every TextEdit is a step's.
-// -> {pids, killed, gone}.
-export async function endTextEdits({pids = runningTextEdits, signal = (pid, sig) => process.kill(pid, sig), sleep = sleepFor, waitMs = 5_000, pollMs = 250} = {}) {
-  const found = pids();
-  const send = (list, sig) => { for (const pid of list) { try { signal(pid, sig); } catch { /* gone already */ } } };
-  send(found, 'SIGTERM');
-  let left = found.length ? pids() : [];
-  for (let waited = 0; left.length && waited < waitMs; waited += pollMs) { await sleep(pollMs); left = pids(); }
-  const killed = [...left];
-  if (killed.length) { send(killed, 'SIGKILL'); await sleep(pollMs); left = pids(); }
-  return {pids: found, killed, gone: left.length === 0};
+// any still running, read back. Refused off a GitHub-hosted runner, where every TextEdit is a step's, before anything
+// is read. Each signal goes only to a pid that is still the process first read and TextEdit by its bundle id
+// (./textedit-process.mjs); one that is not is left alone and named (`refused`), and `gone` stays false while any
+// TextEdit runs, which `textedit up` refuses. -> {pids, killed, refused: [{pid, reason}], gone}.
+export async function endTextEdits({env = process.env, platform = process.platform, pids = runningTextEdits, identity = processIdentity,
+  signal = (pid, sig) => process.kill(pid, sig), sleep = sleepFor, waitMs = 5_000, pollMs = 250} = {}) {
+  assertGithubHosted(env, platform, 'ending TextEdit');
+  const found = pids(), seen = new Map(found.map(pid => [pid, identity(pid)])), refused = [];
+  const send = (list, sig) => list.filter(pid => {
+    const why = signalRefusal(pid, seen.get(pid), {identity});
+    if (why) { if (why !== 'gone or unreadable' && !refused.some(r => r.pid === pid)) refused.push({pid, reason: why}); return false; }
+    try { signal(pid, sig); return true; } catch { return false; }
+  });
+  const termed = send(found, 'SIGTERM');
+  let left = termed.length ? pids().filter(pid => termed.includes(pid)) : [];
+  for (let waited = 0; left.length && waited < waitMs; waited += pollMs) { await sleep(pollMs); left = pids().filter(pid => termed.includes(pid)); }
+  const killed = left.length ? send(left, 'SIGKILL') : [];
+  if (killed.length) await sleep(pollMs);
+  return {pids: found, killed, refused, gone: pids().length === 0};
+}
+
+// `textedit up`'s clearing (endTextEdits): ok only when no TextEdit runs after it; else nothing may be opened, and why.
+// -> {ok, ended, why?}.
+export async function clearForUp(options = {}) {
+  const ended = await endTextEdits(options);
+  if (ended.gone) return {ok: true, ended};
+  const alone = ended.refused.length ? `; left alone: ${ended.refused.map(r => `${r.pid} ${r.reason}`).join(', ')}` : '';
+  return {ok: false, ended, why: `textedit up refused: a TextEdit before it did not exit (pids ${ended.pids.join(', ') || 'none read'}${alone}), so the document is not opened beside it`};
 }
 
 // deps: {pids() (TextEdit's running processes), io (./guard-device.mjs's)}. -> {read({key, keyWindow}) (readGuard's

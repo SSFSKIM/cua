@@ -8,7 +8,7 @@ import {APPROVALS_CHECK, FIXTURE_VERDICT_CHECK, fixtureGuardRecord, fixtureKeyCe
 import {recordKeyUnread} from '../../scripts/hosted-sittings/alert-guard.mjs';
 import {CHECKS} from '../../scripts/hosted-sittings/checks.mjs';
 import {sittingPlan} from '../../scripts/hosted-sittings/plan.mjs';
-import {endTextEdits, textEditGuard} from '../../scripts/hosted-sittings/textedit-guard.mjs';
+import {clearForUp, endTextEdits, textEditGuard} from '../../scripts/hosted-sittings/textedit-guard.mjs';
 
 const UNC = 'com.apple.UserNotificationCenter';
 const rect = (x, y, width, height) => ({x, y, width, height});
@@ -146,18 +146,47 @@ test('sitting D: a TextEdit window under an alert moved clear of every alert by 
 
 // A TextEdit an earlier step left running (the fixture refuses to quit one whose windows it cannot confirm: D's first
 // run left pid 60354's window 111 up) is ended before textedit up opens its document, so the scratch document is the
-// only TextEdit window the steps after it read: by pid, SIGTERM, a bounded wait, then SIGKILL, read back.
+// only TextEdit window the steps after it read: by pid, SIGTERM, a bounded wait, then SIGKILL, read back. Each signal
+// only to a pid still TextEdit by its bundle id and still the process first read; refused off a hosted runner.
+const HOSTED_ENV = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+const TE = at => ({bundleId: 'com.apple.TextEdit', launchedAt: at});
 test('sitting D: a TextEdit left running is ended by pid before textedit up, read back gone; none running, nothing signalled', async () => {
   const signals = [];
   let running = [60354];
-  const ended = await endTextEdits({pids: () => running, signal: (pid, sig) => { signals.push([pid, sig]); if (sig === 'SIGKILL') running = []; }, sleep: async () => {}, waitMs: 1000, pollMs: 250});
+  const ended = await endTextEdits({...HOSTED_ENV, pids: () => running, identity: () => TE(1000), signal: (pid, sig) => { signals.push([pid, sig]); if (sig === 'SIGKILL') running = []; }, sleep: async () => {}, waitMs: 1000, pollMs: 250});
   assert.deepEqual(signals, [[60354, 'SIGTERM'], [60354, 'SIGKILL']]);
-  assert.deepEqual(ended, {pids: [60354], killed: [60354], gone: true});
-  const quiet = await endTextEdits({pids: () => [], signal: () => assert.fail('nothing to signal'), sleep: async () => {}});
-  assert.deepEqual(quiet, {pids: [], killed: [], gone: true});
+  assert.deepEqual(ended, {pids: [60354], killed: [60354], refused: [], gone: true});
+  const quiet = await endTextEdits({...HOSTED_ENV, pids: () => [], identity: () => assert.fail('nothing to read'), signal: () => assert.fail('nothing to signal'), sleep: async () => {}});
+  assert.deepEqual(quiet, {pids: [], killed: [], refused: [], gone: true});
   let polite = [7];
-  const termed = await endTextEdits({pids: () => polite, signal: () => { polite = []; }, sleep: async () => {}});
-  assert.deepEqual(termed, {pids: [7], killed: [], gone: true});
+  const termed = await endTextEdits({...HOSTED_ENV, pids: () => polite, identity: () => TE(5), signal: () => { polite = []; }, sleep: async () => {}});
+  assert.deepEqual(termed, {pids: [7], killed: [], refused: [], gone: true});
+});
+
+test('sitting D: a pid named TextEdit that is not TextEdit by bundle id, or no longer the process first read, is never signalled', async () => {
+  const notTextEdit = await endTextEdits({...HOSTED_ENV, pids: () => [42], identity: () => ({bundleId: 'com.example.TextEdit', launchedAt: 1}),
+    signal: () => assert.fail('another app is never signalled'), sleep: async () => {}});
+  assert.deepEqual([notTextEdit.gone, notTextEdit.refused], [false, [{pid: 42, reason: 'not TextEdit (com.example.TextEdit)'}]]);
+  // The pid reused between the first read and the signal: its launch time changed.
+  const reads = [TE(1000), TE(2000)];
+  const reused = await endTextEdits({...HOSTED_ENV, pids: () => [43], identity: () => reads.shift() ?? TE(2000),
+    signal: () => assert.fail('a reused pid is never signalled'), sleep: async () => {}});
+  assert.deepEqual(reused.refused, [{pid: 43, reason: 'not the process first read (its launch time changed)'}]);
+  assert.equal(reused.gone, false);
+});
+
+test('sitting D: ending TextEdit is refused off a GitHub-hosted runner, before anything is read or signalled', async () => {
+  for (const [env, platform] of [[{}, 'darwin'], [{RUNNER_ENVIRONMENT: 'github-hosted'}, 'linux']]) {
+    await assert.rejects(endTextEdits({env, platform, pids: () => assert.fail('nothing read'), signal: () => assert.fail('nothing signalled')}), /refused/);
+  }
+});
+
+test('sitting D: textedit up opens nothing when a TextEdit before it did not exit, and says why', async () => {
+  const stuck = await clearForUp({...HOSTED_ENV, pids: () => [60354], identity: () => TE(1000), signal: () => {}, sleep: async () => {}, waitMs: 500, pollMs: 250});
+  assert.equal(stuck.ok, false);
+  assert.match(stuck.why, /textedit up refused: a TextEdit before it did not exit \(pids 60354\)/);
+  const clear = await clearForUp({...HOSTED_ENV, pids: () => [], sleep: async () => {}});
+  assert.deepEqual([clear.ok, clear.why], [true, undefined]);
 });
 
 test('sitting D\'s hosted check: accept-native\'s refusal in the fixture is NO VERDICT; another item\'s failure stays FAIL; exit 0 passes', () => {

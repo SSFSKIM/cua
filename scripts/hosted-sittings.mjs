@@ -92,7 +92,7 @@ import {runWitnessTap, witnessTapIo} from './hosted-sittings/witness-tap.mjs';
 import {stepSections} from './hosted-sittings/key-route-report.mjs';
 import {pinDecision} from './hosted-sittings/pin.mjs';
 import {readScreenAtEnd} from './hosted-sittings/display-mode.mjs';
-import {endTextEdits, textEditGuard} from './hosted-sittings/textedit-guard.mjs';
+import {clearForUp, textEditGuard} from './hosted-sittings/textedit-guard.mjs';
 import {warmUpHome} from './hosted-sittings/warm-up.mjs';
 import {frontToFinder} from './hosted-sittings/neutral-front.mjs';
 import {readBackRows, renderReadBack, renderVenue} from './hosted-sittings/venue.mjs';
@@ -323,8 +323,14 @@ async function textedit(action, values) {
   mkdirSync(dirname(values.file), {recursive: true});
   if (!existsSync(values.file)) writeFileSync(values.file, 'cua hosted sitting: scratch document\n');
   // A TextEdit an earlier step left running (the fixture's refused quit) ended first: the document is then the only
-  // TextEdit window verify, the cycles and the onboarding read (scripts/hosted-sittings/textedit-guard.mjs endTextEdits).
-  const ended = await endTextEdits();
+  // TextEdit window verify, the cycles and the onboarding read (scripts/hosted-sittings/textedit-guard.mjs clearForUp);
+  // one that did not exit would stand beside it, so nothing is opened.
+  const {ok, ended, why} = await clearForUp();
+  if (!ok) {
+    if (values.record) writeJson(values.record, {ended, placement: null, refused: why});
+    process.stderr.write(`hosted-sittings: ${why}\n`);
+    return 1;
+  }
   if (spawnSync('open', ['-a', 'TextEdit', values.file]).status !== 0) return 1;
   for (let i = 0; i < 30; i++) {
     if (spawnSync('pgrep', ['-x', 'TextEdit']).status === 0) {

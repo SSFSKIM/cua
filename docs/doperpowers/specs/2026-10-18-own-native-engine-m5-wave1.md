@@ -369,6 +369,23 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1292 (2): probe readings, recorded and never judged (scripts/native-matrix/probe-readings.mjs).
+  Each lane reads TextEdit at row 0 (after the warm-up and its put-back, before the first judged row) and, in the
+  speed-extra cell, just before its first TextEdit row. The readings go on the lane's record (`meta.probeReadings`), a
+  filtered rerun's are carried by combine (`meta.probeReadingsOfReruns`), and the report lists them per lane, run and
+  job ("Probe readings"). They come from the harness's own AX helper (panel-ax `readings`, a read with no write, hosted
+  only like every helper call; recorded skipped elsewhere), never from the engine under test.
+  - The AX tree size: the scene window's element count, breadth first, bounded at 5000 elements and 40 levels
+    (`capped` when it stopped at 5000).
+  - The undo count is not readable: Accessibility exposes no undo count. Recorded instead is Edit > Undo's item, by
+    fixed codes: undo or cantUndo, the action name when it is one of TextEdit's (Typing, Paste, …; other names read
+    `other`), and whether it is enabled. It is read as Accessibility reads it without opening the menu. AppKit updates a
+    menu item's title and state when it updates the menu, so the item may lag the document.
+  - One timed read of the document's AXValue, in ms on the device, with its length.
+  - The engine's observer and latch state is not exposed. No `cua-engine --probe` mode (input-source, keystroke,
+    focus, text-view, window-frame, watch-activations, cursor) and no engine method reports cua's Enablement
+    observers or its typing latch; the latch shows only per call, in a typeText reply's `cua/typeReadback`. No vendor
+    method reports either. Recorded as "not exposed" with that reason, and no engine code was added.
 - 2026-11-29, ruling 1292 (1): TextEdit's document is put back pristine, not stripped. In 46204340204 cua's TextEdit
   speed rows ran 1.6–2.5× slower than in 46165236186 on the same build and image, and the vendor's getAXState.tree
   slowed too; the one input before row 0 that differs is the warm-up's typing into TextEdit and its put-back.

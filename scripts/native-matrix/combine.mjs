@@ -144,6 +144,8 @@ export function combineReruns(full, reruns) {
       base.meta.reruns = [...(base.meta.reruns ?? []), {...job, commit: rerun.meta.commit ?? null, filter: cells, build: rerun.lanes?.[0]?.build ?? null}];
       // Ruling 1278 (b): the rerun's warm-up is its job's, beside the full run's own and never as it (../native-matrix/warm-up.mjs).
       if (Array.isArray(rerun.meta.warmUp?.steps)) base.meta.warmUps = [...(base.meta.warmUps ?? []), {...job, engine, laneOrder: rerun.meta.laneOrder ?? null, steps: rerun.meta.warmUp.steps}];
+      // Ruling 1292: the rerun's probe readings likewise, beside the full run's own (./probe-readings.mjs).
+      if (Array.isArray(rerun.meta.probeReadings?.points)) base.meta.probeReadingsOfReruns = [...(base.meta.probeReadingsOfReruns ?? []), {...job, engine, laneOrder: rerun.meta.laneOrder ?? null, readings: rerun.meta.probeReadings}];
     }
     combined.push({run, ...job, cells});
   }

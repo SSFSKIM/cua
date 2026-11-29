@@ -67,6 +67,7 @@ import {BACKGROUND_PAIRINGS, CONCURRENT_USE, CONCURRENT_USE_SHEET, SCENES} from 
 import {cellResult, validateCellResult, writeCellResult} from './cell-result.mjs';
 import {checkVendorPreflight} from './goldens.mjs';
 import {BIND} from './goldens-cells.mjs';
+import {PROBE_POINTS, takeProbeReading} from './probe-readings.mjs';
 import {BIND_MS, LaneTimeout, connectLane, helpersOf} from './lane.mjs';
 import {caseCells, findingCell, launchCell, launchCheckCell, selectCell} from './matrix-cells.mjs';
 import {accountActivations, judgeInterference, userWindowOf} from './oracle.mjs';
@@ -367,6 +368,8 @@ async function runOnce(options, io) {
     // Ruling 1278 (b): each text venue typed into once through the lane's engine and put back by the harness, before any
     // judged row (./warm-up-run.mjs); the Korean composition's is the input sections' (./unicode-run.mjs).
     await typingWarmUp(ctx, scenes);
+    // Ruling 1292: TextEdit's state as this lane meets it at row 0, read by the harness's helper, recorded and never judged.
+    takeProbeReading(ctx, PROBE_POINTS.rowZero);
     for (const target of plan.frontmost) await frontmostTarget(ctx, target, plan);
     for (const pairing of plan.background) await backgroundPairing(ctx, pairing);
     await inputSections(ctx, plan);
@@ -827,6 +830,8 @@ function fillTimings(ctx, target, plan, cases = casesOf(target, 'frontmost')) {
 // field as the first did. A sample's number is its row's (ctx.n stands for it while the cases run: their rows' only use).
 async function speedExtraSamples(ctx, target, plan) {
   const run = ctx.n;
+  // Ruling 1292: TextEdit's state just before the cell's first TextEdit row, as at row 0.
+  if (target === 'textedit') takeProbeReading(ctx, PROBE_POINTS.speedExtra);
   try {
     for (let k = 1; k <= ctx.samples; k++) {
       ctx.n = k;

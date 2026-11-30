@@ -103,3 +103,22 @@ outside `digests.sha256` (which covers `result.json` files only):
 | path | digest as produced | digest as committed | rule that changed it |
 |---|---|---|---|
 | jobs/m5-sitting-c-run-1-1/sitting/vendor/run-1/stop-capture.json | d7ccc736f681c319b5ca120ad00747c56a0f12533e5b4d6af35dd5f932a2c804 | 8a00ccc45328f070c81f57e26ba1985b1c738a911dc07e5f4ff4349c2209b570 | machine name (a hosted runner's hostname without `.local`) |
+
+## Concurrent use: the probe's margin (ruling 1363)
+
+Ruling 1362 asked whether a concurrent-use PASS here could rest on a probe that went out after the action ended, since the old probe took its `postedAt` before a window-server read. The margin below is the action's end minus the probe's `postedAt`. All 18 concurrent samples in `sitting/combined` are PASS, one a run for each cell and engine.
+
+| cell | lane | min ms | median ms | max ms |
+|---|---|---|---|---|
+| chrome/concurrent@textedit | cua | 3767 | 5191 | 5940 |
+| finder/concurrent@textedit | cua | 440 | 506 | 799 |
+| textedit/concurrent.sheet@electron | cua | 283 | 366 | 381 |
+| chrome/concurrent@textedit | vendor | 8144 | 9535 | 9707 |
+| finder/concurrent@textedit | vendor | 1101 | 1448 | 1738 |
+| textedit/concurrent.sheet@electron | vendor | 352 | 358 | 390 |
+
+- The worst `postedAt`-to-key delay in this record is 19 ms. It is read from the sheet rows' key witness (`witness.keyAt`), over six samples: 4, 6, 7, 13, 14 and 19 ms.
+- The bar was max(10 × 19, 20) = 190 ms. No sample falls below it.
+- In the sheet variant the probe goes before the action by design. Its key was witnessed 245 to 376 ms before the call, with `beforeReceipt` true in every sample.
+
+The 19 ms worst delay is from the sheet rows only (chrome and finder rows carry no witness time); the smallest non-sheet margin, 440 ms, leaves room for a delay 23x worse than any observed, so the gap doesn't matter.

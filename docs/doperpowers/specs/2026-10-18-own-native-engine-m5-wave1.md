@@ -300,6 +300,23 @@ session's to add on `docs/117-progress`).
 
 ## Decision Log
 
+- 2026-11-30, ruling 1364: 1355's precedence applies to exception, invalidation and finalization paths; the cell
+  judge's equal and unpaired readings are 1144's comparative design. Reason: as ruled in 1362, item 2 would have
+  restated 12 tests encoding 1144 and turned a shared vendor failure (electron/frontmost/click.point) into a cua FAIL.
+  The r5 narrow check's finding on it is dismissed: it contradicts design intent and opens no false-PASS path.
+- 2026-11-30, rulings 1362 and 1363: four more safety fixes, then C's concurrent margins.
+  - The fixes:
+    - a proof made only of observation cells is refused, and coverage counts judged cells only;
+    - observations are identified by cell id, and the marker on any other row is malformed;
+    - the probe checks the window title the harness read when it selected the window;
+    - concurrent overlap is qualified by the probe's key-down interval, with pre-0.3.7 records kept on the postedAt
+      rule and marked in the judge's output.
+  - The C proof's filter is the three judged textedit rows (intervention.fires, preAction, saveSheet); firesPaste is
+    an observation outside it.
+  - C's concurrent PASS (46204340204) stands under 1363. The smallest margin from postedAt to the action's end is
+    283 ms, against a bar of 190 ms (10 × the record's worst witnessed delay of 19 ms). The numbers are in that
+    record's README.
+
 - 2026-11-30, ruling 1358: chrome/intervention.firesPaste is observation-only. The 1355 stop was triggered by the
   alertCheck path, which could drop a proven late key. Three review rounds each found a new false-PASS path in the
   cell's own judging, so a live PASS from it would prove less than the Swift test.

@@ -672,6 +672,22 @@ test('firesPaste\'s validity: the probe\'s send inside the request, the cell\'s 
   assert.equal(firesPasteValidity({engine: 'cua', act: {...unbegun, route: "2'"}, probe}), null);
 });
 
+test('firesPaste needs a key left to stop: the whole sequence (a ⌘V per line, a Return between) before the probe is a retried miss, then NO VERDICT', () => {
+  const lines = FIRES_PASTE_TEXT.split('\n').length;
+  // Every key, ending 50 ms before the probe's send: the request still open (the last effect wait, the restore, the
+  // cell's finish) with no checkpoint left to stop on.
+  const sequence = n => posts(...Array.from({length: n}, (_, i) => [i % 2 ? 'return' : 'commandV', SENT - 50 - 10 * (n - i)]));
+  const act = {value: {callAt: SENT - 900, endAt: SENT + 900}, ...pasteAct({paste: sequence(2 * lines - 1)})};
+  assert.match(firesPasteValidity({engine: 'cua', act, probe: PROBE}), /every ⌘V and Return of the paste had gone before the probe/);
+  const done = judgedOn(act);
+  assert.equal(done.ok, false);
+  assert.match(done.invalid, /no key was left to stop/);
+  // A key left: in flight, judged.
+  const inFlight = {...act, ...pasteAct({paste: sequence(2 * lines - 2)})};
+  assert.equal(firesPasteValidity({engine: 'cua', act: inFlight, probe: PROBE}), null);
+  assert.deepEqual([judgedOn(inFlight).ok, judgedOn(inFlight).invalid], [true, undefined]);
+});
+
 test('firesPaste on the vendor\'s lane: no route and no record, judged on the sentence and the follow-ups alone', () => {
   const vendor = over => firesPasteJudgment({engine: 'vendor', act: {route: null, engine: null}, probe: PROBE, ...followUps, ...over});
   assert.deepEqual(vendor(), {ok: true, outcome: {inFlight: null, route: null, posts: null, postsAfterProbe: null}});

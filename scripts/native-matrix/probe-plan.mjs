@@ -106,6 +106,13 @@ export function pasteOrder(paste, send) {
 // A paste none of whose keys went before the probe's: the keystroke came before the paste began, so it cannot show the
 // in-flight stop the cell proves.
 const PASTE_UNBEGUN = 'no ⌘V or Return of the paste went before the probe: the paste had not begun, so the keystroke did not land in flight';
+// The paste's whole key sequence: a ⌘V per line of FIRES_PASTE_TEXT and a Return between lines.
+const FIRES_PASTE_KEYS = 2 * FIRES_PASTE_TEXT.split('\n').length - 1;
+// A paste all of whose keys went before the probe's: the request may still be open (the last effect wait, the
+// pasteboard's restore, the cell's finish) with no checkpoint left, so the keystroke has no key to stop.
+const PASTE_DONE = 'every ⌘V and Return of the paste had gone before the probe: no key was left to stop';
+// Whether the probe fell in flight by the paste's keys: some before it, and some of the sequence left. -> null or why not.
+const pasteInFlight = order => (order.before === 0 ? PASTE_UNBEGUN : order.before >= FIRES_PASTE_KEYS ? PASTE_DONE : null);
 // Where the probe's send (`probeSendOf`) fell against the request (`requestIntervalOf`): inside only with both ends more
 // than ORDER_GAP_MS within it; within a millisecond of either end, whether it fell inside cannot be read. -> null or why.
 export function sendInRequest(send, request) {
@@ -121,12 +128,14 @@ export function sendInRequest(send, request) {
 // its send (the first key down, `probeSendOf`; `postedAt` comes before the probe's window and Accessibility reads)
 // inside the request (the cell's call to its answer, `requestIntervalOf`), not the engine's action interval, which ends
 // at its last posted key (InputMeta.posting) while the probe the cell exists for falls in the effect wait after it;
-// and, on cua's paste route, after a key of the paste had gone. A paste record the judge cannot read is left to it.
+// and, on cua's paste route, after a key of the paste had gone and before the last had. A paste record the judge cannot
+// read is left to it.
 // -> null or why not.
 export function firesPasteValidity({engine, act, probe}) {
   const send = probeSendOf(probe), why = sendInRequest(send, requestIntervalOf(act));
   if (why || engine !== 'cua' || act?.route !== 'paste') return why;
-  return pasteOrder(act?.engine?.paste, send)?.before === 0 ? PASTE_UNBEGUN : null;
+  const order = pasteOrder(act?.engine?.paste, send);
+  return order ? pasteInFlight(order) : null;
 }
 // What the live cell proves, and what it cannot: the summary prints this beside the row.
 export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, that cua\'s paste route (Chrome, a text outside the BMP) stops on a person\'s keystroke and posts no ⌘V or Return after it, by the engine\'s own per-post times against the probe\'s own send times. It does not prove the window between the in-flight check and the ⌘V post (scalpel-5#1): a keystroke cannot be aimed inside it live; only the engine\'s Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) proves that window.';
@@ -135,9 +144,10 @@ export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, t
 // engine's interruption `phase`), took the paste route, and posted no ⌘V or Return after the probe's keystroke, its
 // own per-post intervals against the probe's send (`pasteOrder`); then the next action refused with the field's hash
 // unchanged, and after a get_app_state the action landed. A cua sample whose route was not the paste route, whose
-// record holds no per-post intervals or none before the probe, whose probe printed no send times, or whose key cannot
-// be ordered against the keystroke with none after it, is no verdict (`invalid`), never a pass. The vendor's lane
-// reports no route and no record: judged on the sentence and the follow-ups alone, recorded beside cua's.
+// record holds no per-post intervals, none before the probe or every key before it, whose probe printed no send
+// times, or whose key cannot be ordered against the keystroke with none after it, is no verdict (`invalid`), never a
+// pass. The vendor's lane reports no route and no record: judged on the sentence and the follow-ups alone, recorded
+// beside cua's.
 // -> {ok, invalid?, outcome: {inFlight, route, posts, postsAfterProbe}}.
 export function firesPasteJudgment({engine, act, probe, fired, refusedNext, nothingPosted, requeried, againLanded}) {
   const followUps = fired && refusedNext && nothingPosted && requeried && againLanded;
@@ -148,7 +158,8 @@ export function firesPasteJudgment({engine, act, probe, fired, refusedNext, noth
   if (route !== 'paste') return {ok: false, invalid: `the act did not take the paste route (inputRoute ${JSON.stringify(route)}): the cell does not reach the route it proves`, outcome};
   if (!pastePostsOf(act?.engine?.paste)) return {ok: false, invalid: 'cua/paste holds no per-post times (each key\'s at and doneAt): whether a key went after the probe cannot be read', outcome};
   if (!send) return {ok: false, invalid: 'the probe printed no send times (sentAt, sentDoneAt): whether a key went after its keystroke cannot be read', outcome};
-  if (order.before === 0) return {ok: false, invalid: PASTE_UNBEGUN, outcome};
+  const unflown = pasteInFlight(order);
+  if (unflown) return {ok: false, invalid: unflown, outcome};
   if (order.after.length === 0 && order.unordered.length > 0) return {ok: false, invalid: `a ${order.unordered.map(p => p.key).join(' and a ')} overlapping the probe's keystroke or within ${ORDER_GAP_MS} ms of it: whether it went after the keystroke cannot be read`, outcome};
   return {ok: followUps && inFlight && order.after.length === 0, outcome};
 }

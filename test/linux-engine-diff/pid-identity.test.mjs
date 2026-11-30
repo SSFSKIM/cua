@@ -4,7 +4,7 @@
 // holds is left alone and recorded. Linux's /proc; no display.
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -190,16 +190,20 @@ async function group() {
   });
   return { leader, member: Number(readFileSync(file, 'utf8')) };
 }
+// A live process, never a zombie: the test's own observer, read from /proc on Linux (processIdentity) and through ps
+// elsewhere, so the group test, which only watches, runs on macOS too.
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
-    return processIdentity(pid) !== null;
   } catch {
     return false;
   }
+  if (process.platform === 'linux') return processIdentity(pid) !== null;
+  const ps = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
+  return ps.status === 0 && ps.stdout.trim() !== '' && !ps.stdout.trim().startsWith('Z');
 };
 
-test("a group lane's restore signals the lane's own group while its leader runs, and refuses, recorded, when ownership cannot be shown", { skip }, async () => {
+test("a group lane's restore signals the lane's own group while its leader runs, and refuses, recorded, when ownership cannot be shown", async () => {
   const desktop = new Desktop({ cua: 'unused', run: 'pidtest', reader: { async close() {} }, startActive: 0, nonce: 'n2' });
   const family = (pid, label) => {
     const s = { kind: 'family', family: 'gnome-text-editor', id: 7, pid, group: true, label };

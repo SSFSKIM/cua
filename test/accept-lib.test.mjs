@@ -415,7 +415,7 @@ test('the prompting Accessibility skip is accepted off hosted runners, never whe
 // exact reason where it cannot run on macOS, each gated by what keeps it from running there.
 const oneSkip = (reason, opts) => suiteVerdict({code: 0, totals: {tests: 2, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0},
   skips: judgeSkips(skipReasons(`ok 1 - a\nok 2 - b # SKIP ${reason}\n`), opts)}).status;
-const LINUX_ONLY = DECLARED_SKIPS.filter(d => d.onlyOn === 'linux').map(d => d.reason);
+const LINUX_ONLY = DECLARED_SKIPS.filter(d => d.onlyOn === 'linux' && d.kind === undefined).map(d => d.reason);
 test('Linux-only skips are declared on every other host, by their exact reason, each naming its own prerequisite; on Linux each is missing coverage', () => {
   for (const reason of LINUX_ONLY) {
     assert.equal(oneSkip(reason, {env: {}, platform: 'darwin'}), 'PASS', reason);
@@ -480,13 +480,13 @@ test('skipped suites under the acceptance reporter: each needs a declaration, no
   writeFileSync(fixture, [
     "import {describe, it, test} from 'node:test';",
     "test('runs', () => {});",
-    "test('a skipped test', {skip: 'declared test reason'}, () => {});",
+    "test('a skipped test', {skip: process.env.TEST_REASON}, () => {});",
     "describe('a wrapper', {skip: 'declared suite reason'}, () => { it('one', () => {}); it('two', () => {}); });",
     "describe('outer', () => { describe('inner', {skip: process.env.SUITE_REASON}, () => { it('x', () => {}); }); });",
   ].join('\n'));
-  const declared = [{reason: 'declared test reason', onlyOn: 'linux'}, {reason: 'declared suite reason', onlyOn: 'linux'}, {reason: 'declared inner reason', onlyOn: 'linux'}];
-  const verdict = innerReason => {
-    const r = spawnSync(process.execPath, ['--test', `--test-reporter=${SUITE_REPORTER}`, fixture], {encoding: 'utf8', cwd: dir, env: {...outsideRunner(), SUITE_REASON: innerReason}});
+  const declared = [{reason: 'declared test reason', onlyOn: 'linux'}, {reason: 'declared suite reason', kind: 'suite', onlyOn: 'linux'}, {reason: 'declared inner reason', kind: 'suite', onlyOn: 'linux'}];
+  const verdict = (innerReason, testReason = 'declared test reason') => {
+    const r = spawnSync(process.execPath, ['--test', `--test-reporter=${SUITE_REPORTER}`, fixture], {encoding: 'utf8', cwd: dir, env: {...outsideRunner(), SUITE_REASON: innerReason, TEST_REASON: testReason}});
     const summary = testSummary(r.stdout);
     const skips = judgeSkips(skipReasons(r.stdout), {suites: skipReasons(r.stdout, {suites: true}), env: {}, platform: 'darwin', declared});
     return {totals: summary.totals, skips, ...suiteVerdict({code: r.status, ...summary, skips})};
@@ -499,6 +499,16 @@ test('skipped suites under the acceptance reporter: each needs a declaration, no
   const bad = verdict('an undeclared suite reason');
   assert.equal(bad.status, 'BLOCKED');
   assert.match(bad.reason, /not declared: 1 × "an undeclared suite reason" \(a suite\)/);
+  // A declaration excuses its own kind alone (review round 2): a test borrowing a suite's reason, or a suite a test's,
+  // is not declared.
+  const testBorrows = verdict('declared inner reason', 'declared suite reason');
+  assert.equal(testBorrows.status, 'BLOCKED');
+  assert.match(testBorrows.reason, /not declared: 1 × "declared suite reason"(?! \(a suite\))/);
+  const suiteBorrows = verdict('declared test reason');
+  assert.equal(suiteBorrows.status, 'BLOCKED');
+  assert.match(suiteBorrows.reason, /not declared: 1 × "declared test reason" \(a suite\)/);
+  assert.deepEqual(DECLARED_SKIPS.filter(d => d.kind === 'suite').map(d => d.reason).length, 3, 'the three wrap71 subreaper groups');
+  assert.ok(DECLARED_SKIPS.every(d => d.kind === undefined || d.kind === 'suite'));
   // With no test skipped at all, an undeclared suite still blocks.
   const onlySuite = judgeSkips(new Map(), {suites: new Map([['nothing declares this', 1]]), env: {}, platform: 'darwin', declared});
   assert.equal(suiteVerdict({code: 0, totals: {tests: 1, pass: 1, fail: 0, cancelled: 0, skipped: 0, todo: 0}, skips: onlySuite}).status, 'BLOCKED');

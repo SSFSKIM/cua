@@ -102,7 +102,7 @@ export function doctorHealth({code, doctor, informational = DOCTOR_INFORMATIONAL
 // the test uses); or a host whose own grants make the tested path unreachable (`unreachableOn`). A skip that could run
 // on macOS was made to run instead of being declared. Each reason names its test's own prerequisite and is used by no
 // test that lacks it: judgeSkips matches by reason alone, so a shared generic reason would let a runnable test hide
-// behind a real one.
+// behind a real one. A declaration excuses one kind of skip: a test's, or with `kind: 'suite'` a skipped describe's.
 export const DECLARED_SKIPS = [
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor facade', researchTree: 'CUA_VENDOR_CUA'},
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor Sky facade', researchTree: 'CUA_VENDOR_CUA'},
@@ -126,9 +126,9 @@ export const DECLARED_SKIPS = [
   {reason: 'Linux only: drives cua\'s Linux engine binary', onlyOn: 'linux'},
   {reason: 'Linux only: wrap71.py reads the session\'s uid, passwd home and /run/user runtime directory', onlyOn: 'linux'},
   {reason: 'needs an unprivileged user namespace', onlyOn: 'linux'},
-  {reason: 'Linux only: wrap71\'s decoys run under a subreaper and read /proc', onlyOn: 'linux'},
-  {reason: 'Linux only: wrap71\'s own-Chrome rule runs under a subreaper and reads /proc', onlyOn: 'linux'},
-  {reason: 'Linux only: wrap71\'s audit-proxy rule runs under a subreaper and reads /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s decoys run under a subreaper and read /proc', kind: 'suite', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s own-Chrome rule runs under a subreaper and reads /proc', kind: 'suite', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s audit-proxy rule runs under a subreaper and reads /proc', kind: 'suite', onlyOn: 'linux'},
   {reason: 'Linux only: the fixture scope reads the real /proc', onlyOn: 'linux'},
   {reason: 'Linux only: a gate CLI reads the real /proc and roots', onlyOn: 'linux'},
   {reason: 'Linux only: the host holds the Linux sandbox\'s launcher while the engine drains', onlyOn: 'linux'},
@@ -161,7 +161,8 @@ export function skipReasons(text, {suites = false} = {}) {
 // -> {accepted: [{reason, count}], acceptedSuites: [{reason, count}], other: [{reason, count, suite?}]} for this host
 // (`env`, `platform`, `exists`, `tools`: ./host-tools.mjs's predicates) and the checkout the suite ran in (`root`, whose
 // node_modules a dependency entry looks in). Skipped suites (`suites`, skipReasons {suites: true}) need a declaration
-// as tests do; they are listed apart, as node:test does not count them among the skipped.
+// of their own kind (`kind: 'suite'`), as tests need one of theirs; they are listed apart, as node:test does not count
+// them among the skipped. A reason declared for one kind never excuses the other.
 export function judgeSkips(tally, {suites = new Map(), env = process.env, platform = process.platform, root, exists = existsSync, tools = {missingTools, HOST_CHECKS}, declared = DECLARED_SKIPS} = {}) {
   const applies = d => d.researchTree ? !env[d.researchTree] || !exists(env[d.researchTree])
     : d.dependency ? Boolean(root) && !exists(join(root, 'node_modules', d.dependency, 'package.json'))
@@ -169,10 +170,10 @@ export function judgeSkips(tally, {suites = new Map(), env = process.env, platfo
     : d.hostLacks ? tools.HOST_CHECKS[d.hostLacks]?.(env) === false
     : d.unreachableOn ? platform === d.unreachableOn.platform && env.RUNNER_ENVIRONMENT === d.unreachableOn.runnerEnvironment
     : d.onlyRunnerEnvironment ? env.RUNNER_ENVIRONMENT !== d.onlyRunnerEnvironment : d.onlyOn !== platform;
-  const isDeclared = reason => declared.some(d => d.reason === reason && applies(d));
+  const isDeclared = (reason, kind) => declared.some(d => d.reason === reason && (d.kind ?? 'test') === kind && applies(d));
   const accepted = [], acceptedSuites = [], other = [];
-  for (const [reason, count] of tally) (isDeclared(reason) ? accepted : other).push({reason, count});
-  for (const [reason, count] of suites) (isDeclared(reason) ? acceptedSuites.push({reason, count}) : other.push({reason, count, suite: true}));
+  for (const [reason, count] of tally) (isDeclared(reason, 'test') ? accepted : other).push({reason, count});
+  for (const [reason, count] of suites) (isDeclared(reason, 'suite') ? acceptedSuites.push({reason, count}) : other.push({reason, count, suite: true}));
   return {accepted, acceptedSuites, other};
 }
 

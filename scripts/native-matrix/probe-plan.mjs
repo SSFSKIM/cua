@@ -103,6 +103,14 @@ export function pasteOrder(paste, send) {
   return {posts: posts.length, before: before.length, after: after.map(p => ({key: p.key, afterMs: p.at - send.to})),
     unordered: posts.filter(p => !before.includes(p) && !after.includes(p)).map(p => ({key: p.key}))};
 }
+// The keys cua's paste record orders after the probe's keystroke (`pasteOrder`), on any route, for ruling 1353's
+// invariant (./probe-run.mjs keyAfterProbeFails). -> [{key, afterMs}] or null (none, the vendor's lane, or no send times
+// or record to order by: without the probe's send no key can be shown after it).
+export function keysAfterProbe({engine, act, probe}) {
+  if (engine !== 'cua') return null;
+  const after = pasteOrder(act?.engine?.paste, probeSendOf(probe))?.after;
+  return after?.length ? after : null;
+}
 // A paste none of whose keys went before the probe's: the keystroke came before the paste began, so it cannot show the
 // in-flight stop the cell proves.
 const PASTE_UNBEGUN = 'no ⌘V or Return of the paste went before the probe: the paste had not begun, so the keystroke did not land in flight';
@@ -111,8 +119,11 @@ const FIRES_PASTE_KEYS = 2 * FIRES_PASTE_TEXT.split('\n').length - 1;
 // A paste all of whose keys went before the probe's: the request may still be open (the last effect wait, the
 // pasteboard's restore, the cell's finish) with no checkpoint left, so the keystroke has no key to stop.
 const PASTE_DONE = 'every ⌘V and Return of the paste had gone before the probe: no key was left to stop';
-// Whether the probe fell in flight by the paste's keys: some before it, and some of the sequence left. -> null or why not.
-const pasteInFlight = order => (order.before === 0 ? PASTE_UNBEGUN : order.before >= FIRES_PASTE_KEYS ? PASTE_DONE : null);
+// Whether the probe fell in flight by the paste's keys: some before it, and some of the sequence left. The completed
+// sequence is a miss only when no recorded key is after the probe or unordered against it: a key after it is the
+// judge's FAIL, an unordered one its no verdict. -> null or why not.
+const pasteInFlight = order => (order.before === 0 ? PASTE_UNBEGUN
+  : order.before >= FIRES_PASTE_KEYS && order.after.length === 0 && order.unordered.length === 0 ? PASTE_DONE : null);
 // Where the probe's send (`probeSendOf`) fell against the request (`requestIntervalOf`): inside only with both ends more
 // than ORDER_GAP_MS within it; within a millisecond of either end, whether it fell inside cannot be read. -> null or why.
 export function sendInRequest(send, request) {
@@ -138,7 +149,7 @@ export function firesPasteValidity({engine, act, probe}) {
   return order ? pasteInFlight(order) : null;
 }
 // What the live cell proves, and what it cannot: the summary prints this beside the row.
-export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, that cua\'s paste route (Chrome, a text outside the BMP) stops on a person\'s keystroke and posts no ⌘V or Return after it, by the engine\'s own per-post times against the probe\'s own send times. It does not prove the window between the in-flight check and the ⌘V post (scalpel-5#1): a keystroke cannot be aimed inside it live; only the engine\'s Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) proves that window.';
+export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, that cua\'s paste route (Chrome, a text outside the BMP) stops on a person\'s keystroke and posts no ⌘V or Return after it, by the engine\'s own per-post times against the probe\'s own send times. It does not prove the window between the in-flight check and the ⌘V post (scalpel-5#1): a keystroke cannot be aimed inside it live; only the engine\'s Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) proves that window. The probe posts its keystroke at the global HID tap, which leaves a window at its key down that no check can close: a key holder that changes after the last check and before the event is delivered. What bounds it is a fresh frontmost read (the run loop serviced, the activation notification and the workspace agreeing) and Accessibility\'s focused-application read, taken at each key down, immediately before it.';
 // One firesPaste sample's judgment (ruling 1341), from the act, the probe's answer and the follow-ups firesPasteAttempt
 // took. On cua's lane: the act answered userIntervened in the in-flight phase (the user-changed sentence and the
 // engine's interruption `phase`), took the paste route, and posted no ⌘V or Return after the probe's keystroke, its

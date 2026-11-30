@@ -28,7 +28,7 @@
 //              tab of the person's in it (opened there through the DevTools port, as the person's Cmd-T would) stays
 //              open with that tab alone when the session's tab closes.
 // Exit 0 when every check of 1, 3 and 4 held and 2 ran with its arrangements held; 1 otherwise.
-import {appendFileSync, readFileSync} from 'node:fs';
+import {appendFileSync, existsSync, readFileSync} from 'node:fs';
 import {spawn, spawnSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {connect} from 'node:net';
@@ -42,6 +42,10 @@ const need = k => args[k] ?? (() => { throw new Error(`--${k} is required`); })(
 const TREE = need('tree'), SOCKET = need('socket'), UDD = need('udd'), CHROME = need('chrome'), OUT = need('out');
 const WINLIST = need('winlist-bin'), COVER = need('cover-bin');
 const ROUNDS = Number(args.rounds ?? 40), BURN = Number(args.burn ?? 1);
+// The panel run (ruling 1340): the person works in another app whose window fills the work area (--app, a bundle
+// opened with `open`), cua's window opens as the panel over it; --screen-bin reads the display, --shots takes
+// screenshots (screencapture) after the panel opens and after the person clicks their app.
+const APP = args.app ?? null, SCREEN = args['screen-bin'] ?? null, SHOTS = args.shots ?? null;
 const EXTENSION_ID = 'jkejaaijdfpohkdhankllbekkhmnippb';
 const LIMIT_MS = 30_000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -292,6 +296,49 @@ try {
   await targetOf(urlOf('control'));
   await sleep(1500);
 
+  // --- the person's app, frontmost, its window filling the work area
+  const scr = JSON.parse(spawnSync(SCREEN, [], {encoding: 'utf8'}).stdout);
+  const D = scr.frame, WK = scr.work;
+  say(`display ${D.w}x${D.h}, work area ${WK.x},${WK.y} ${WK.w}x${WK.h}`);
+  const appOut = `${OUT}.app.txt`;
+  if (spawnSync('open', ['-n', APP, '--stdout', appOut, '--args', String(WK.x), String(WK.y), String(WK.w), String(WK.h)]).status !== 0) throw new Error('open the fixture app');
+  const appLines = () => (existsSync(appOut) ? readFileSync(appOut, 'utf8').trim().split('\n') : []);
+  for (let i = 0; i < 100 && !appLines().some(l => / ready /.test(l)); i++) await sleep(100);
+  const appPid = Number(/ ready (\d+)/.exec(appLines().find(l => / ready /.test(l)) ?? '')?.[1]);
+  cleanups.push(() => { try { process.kill(appPid, 'SIGKILL'); } catch {} });
+  for (let i = 0; i < 50 && macState().frontmost?.pid !== appPid; i++) await sleep(200);
+  await sleep(1000);
+  say(`the person's app (pid ${appPid}) frontmost: ${macState().frontmost?.pid === appPid}`);
+  const shot = name => {
+    if (!SHOTS) return;
+    const r = spawnSync('screencapture', ['-x', `${SHOTS}-${name}.png`]);
+    say(`screenshot ${name}: exit ${r.status}`);
+  };
+  // the panel against the person's app: stacking, the part of the app's window it covers, the part of it that shows
+  const inter = (a, b) => { const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), rr = Math.min(a.x + a.w, b.x + b.w), t = Math.min(a.y + a.h, b.y + b.h); return rr > x && t > y ? {x, y, w: rr - x, h: t - y} : null; };
+  const visibleOf = (target, inFront) => {
+    const on = inter(target, {x: D.x, y: D.y, w: D.w, h: D.h});
+    if (!on) return 0;
+    let n = 0;
+    for (let x = on.x; x < on.x + on.w; x += 2) for (let y = on.y; y < on.y + on.h; y += 2)
+      if (!inFront.some(w => x >= w.x && x < w.x + w.w && y >= w.y && y < w.y + w.h)) n += Math.min(2, on.x + on.w - x) * Math.min(2, on.y + on.h - y);
+    return n;
+  };
+  const panelAgainstApp = (when, number) => {
+    const m = macState();
+    const on = m.windows.filter(w => w.onScreen);
+    const cua = on.find(w => w.number === number), app = on.find(w => w.pid === appPid);
+    const at = on.indexOf(cua), appAt = on.indexOf(app);
+    const cb = cua ? {x: cua.x, y: cua.y, w: cua.w, h: cua.h} : null, ab = app ? {x: app.x, y: app.y, w: app.w, h: app.h} : null;
+    const covered = cb && ab && at < appAt ? inter(cb, ab) : null;
+    const row = {kind: 'panel', when, frontmost: m.frontmost?.bundleId, cua: cb, position: at, app: ab, appPosition: appAt, overApp: at >= 0 && at < appAt,
+      coversOfApp: covered ? covered.w * covered.h : 0, coversOfAppPct: covered && ab ? Math.round(10000 * covered.w * covered.h / (ab.w * ab.h)) / 100 : 0,
+      visible: cb ? visibleOf(cb, on.slice(0, Math.max(0, at)).map(w => ({x: w.x, y: w.y, w: w.w, h: w.h}))) : 0, appSays: appLines().at(-1)};
+    record(row);
+    say(`${when}: frontmost ${row.frontmost}; cua's window ${cb ? `${cb.x},${cb.y} ${cb.w}x${cb.h}` : '-'} at position ${at}, the person's app at ${appAt}; over the app: ${row.overApp}; covers ${row.coversOfApp} square points of the app's window (${row.coversOfAppPct}%); ${row.visible} square points of cua's window show; the app says "${row.appSays}"`);
+    return row;
+  };
+
   // --- 1. open
   const A = sessionOf('cua626-a', 't1');
   const before = await snapshot('1-before');
@@ -319,6 +366,15 @@ try {
     `cua's window at position ${macNew[0] ? positionOf(settled, macNew[0].number) : '?'}, the window that was in front at ${positionOf(settled, usedNumber)}`);
   say(`cua's window on the window server: ${JSON.stringify(macNew.map(w => ({number: w.number, owner: w.owner, bounds: boundsOf(w), onScreen: w.onScreen, position: positionOf(settled, w.number)})))} of ${settled.windows.filter(w => w.onScreen).length} on screen, front to back from 0`);
   record({kind: 'cua-window', chrome: cuaWin, mac: macNew});
+  // the panel (ruling 1340): 500x375, half off the display at the top right (the runner's Dock is at the bottom)
+  const want = {left: D.x + D.w - 250, top: WK.y, width: 500, height: 375};
+  check('1', 'the panel is placed as asked: 500x375, half off the display, at the top right below the menu bar',
+    cuaWin && ['left', 'top', 'width', 'height'].every(k => cuaWin[k] === want[k]), `Chrome says ${cuaWin?.left},${cuaWin?.top} ${cuaWin?.width}x${cuaWin?.height}; asked ${want.left},${want.top} ${want.width}x${want.height}`);
+  const opened = panelAgainstApp('1-opened', macNew[0]?.number);
+  check('1', 'about half the panel shows (250x375 points)', Math.abs(opened.visible - 250 * 375) <= 250 * 4, `${opened.visible} square points`);
+  check('1', 'the person\'s app keeps the focus', opened.frontmost === 'io.github.ssfskim.cua626fixture' && / key true main true active true$/.test(opened.appSays ?? ''), opened.appSays);
+  shot('1-opened');
+  const openedAt = Date.now();
 
   // --- 3. switch
   const tab2 = await A.call('createTab', {});
@@ -353,62 +409,22 @@ try {
   const winB = (await dt('Browser.getWindowForTarget', {targetId: people.b})).windowId;
   const cdpCua = (await dt('Browser.getWindowForTarget', {targetId: await targetOf(urlOf('driven-2'))})).windowId;
   check('2', 'the DevTools port names cua\'s window by the id Chrome\'s extension API gives it', cdpCua === cuaWin.id, `${cdpCua} / ${cuaWin.id}`);
-  const B0 = {left: 0, top: 25, width: 900, height: 560};
-  await dt('Browser.setWindowBounds', {windowId: winB, bounds: B0});
-  await dt('Browser.setWindowBounds', {windowId: cuaWin.id, bounds: {left: 60, top: 85, width: 900, height: 560}});
-  // A strip: another application's window over everything left of x = 900 (Target.activateTarget does not reorder
-  // Chrome's windows on the hosted runner, run 46338754848), so cua's window, spanning 60 to 960, shows its last 60
-  // points.
-  await sleep(1000);
-  const arrangementHeld = arrangement => {
-    const mac = macState();
-    const on = mac.windows.filter(w => w.onScreen);
-    const chrome = on.filter(w => /Chrome/.test(w.owner));
-    const cua = mac.windows.find(w => w.number === cuaMac);
-    const contains = (o, i) => o.x <= i.x && o.y <= i.y && o.x + o.w >= i.x + i.w && o.y + o.h >= i.y + i.h;
-    let held, why;
-    if (arrangement === 'strip') {
-      const iCov = on.findIndex(w => w.pid === cover?.pid), iC = on.indexOf(on.find(w => w.number === cuaMac));
-      const cov = on[iCov];
-      const shows = cov && cua ? cua.x + cua.w - (cov.x + cov.w) : 0;
-      held = iCov >= 0 && iC > iCov && shows > 0 && on.slice(0, iC).every(w => !contains(w, cua));
-      why = `the cover at ${iCov}, cua's window at ${iC} of ${on.length}; cua's ${boundsOf(cua ?? {})}, the cover ${cov ? boundsOf(cov) : 'not found'}: ${shows} points of cua's window show`;
-    } else if (arrangement === 'covered') {
-      const at = on.findIndex(w => w.pid === cover?.pid);
-      held = at >= 0 && chrome.every(w => on.indexOf(w) > at && contains(on[at], w));
-      why = `the cover at ${at} of ${on.length}; it contains ${chrome.filter(w => at >= 0 && contains(on[at], w)).length} of ${chrome.length} Chrome windows on screen`;
-    } else {
-      held = cua && !cua.onScreen;
-      why = `cua's window on screen: ${cua?.onScreen}`;
-    }
-    record({kind: 'arrangement', arrangement, held, why, windows: on.map(w => ({owner: w.owner, number: w.number, bounds: boundsOf(w)}))});
-    return {held, why};
-  };
   const benefit = [];
   startBurners();
   say(`${burners.length} CPU burners started; load ${loadavg().map(v => v.toFixed(2)).join(' ')}`);
-  for (const arrangement of ['strip', 'covered', 'minimized']) {
-    if (arrangement === 'strip') {
-      cover = await startCover('normal', 900);
-      await sleep(2000);
-      if (!arrangementHeld('strip').held) { stopCover(); cover = await startCover('floating', 900); await sleep(2000); }
+  for (const arrangement of ['panel-over-app', 'app-clicked']) {
+    if (arrangement === 'app-clicked') {
+      const over = panelAgainstApp('2-before-click', cuaMac);
+      check('2', `the panel is still over the app ${Math.round((Date.now() - openedAt) / 1000)} s after it opened, until the person clicks their app`, over.overApp, `position ${over.position}, the app at ${over.appPosition}`);
+      process.kill(appPid, 'SIGUSR1');             // the person clicks their app's window
+      await sleep(1500);
+      shot('2-app-clicked');
     }
-    if (arrangement === 'covered') {
-      stopCover();
-      cover = await startCover('normal');
-      await sleep(2000);
-      if (!arrangementHeld('covered').held) { stopCover(); cover = await startCover('floating'); await sleep(2000); }
-    }
-    if (arrangement === 'minimized') {
-      stopCover();
-      await dt('Browser.setWindowBounds', {windowId: cuaWin.id, bounds: {windowState: 'minimized'}});
-      await sleep(2000);
-    }
-    const first = arrangementHeld(arrangement);
-    check('2', `arrangement ${arrangement} holds before its rounds`, first.held, first.why);
+    const first = panelAgainstApp(`2-${arrangement}-before`, cuaMac);
+    check('2', `arrangement ${arrangement} holds before its rounds`, arrangement === 'panel-over-app' ? first.overApp && first.visible > 0 : !first.overApp, `over the app ${first.overApp}, ${first.visible} square points show`);
     const samples = await rounds(A, arrangement, cells);
-    const after = arrangementHeld(arrangement);
-    check('2', `arrangement ${arrangement} holds after its rounds`, after.held, after.why);
+    const after = panelAgainstApp(`2-${arrangement}-after`, cuaMac);
+    check('2', `arrangement ${arrangement} holds after its rounds`, arrangement === 'panel-over-app' ? after.overApp && after.visible > 0 : !after.overApp, `over the app ${after.overApp}, ${after.visible} square points show`);
     now = await chromeWindows();
     check('2', `the driven tab is still cua's window's active tab (${arrangement})`, inCua(tab2.id)?.active === true);
     for (const cell of cells) {
@@ -417,6 +433,13 @@ try {
       record({kind: 'stats', arrangement, cell: cell.name, ...st});
     }
   }
+  // once per session: a later tab of the session does not bring the panel back over the app
+  const tab3 = await A.call('createTab', {});
+  await attach(A, tab3.id);
+  await cdp(A, tab3.id, 'Runtime.evaluate', {expression: '1', returnByValue: true});
+  await sleep(1000);
+  const later = panelAgainstApp('2-later-tab', cuaMac);
+  check('2', 'a later tab of the session, created and driven, leaves the panel behind the app', !later.overApp && later.frontmost === 'io.github.ssfskim.cua626fixture', `over the app ${later.overApp}, frontmost ${later.frontmost}`);
   stopBurners();
   stopCover();
   say('| cua\'s window | tab | commands | failed | median | p90 | max | 250 ms or more | 1 s or more |');
@@ -425,7 +448,6 @@ try {
   check('2', 'every command answered', benefit.every(b => b.failed === 0), benefit.filter(b => b.failed).map(b => `${b.arrangement}/${b.cell}: ${b.failed}`).join('; '));
 
   // --- 4. close
-  // cua's window stays minimized: restoring it would make it Chrome's key window, the harness's doing, not the product's.
   await sleep(1000);
   const b4 = await snapshot('4-before-end');
   await A.end();

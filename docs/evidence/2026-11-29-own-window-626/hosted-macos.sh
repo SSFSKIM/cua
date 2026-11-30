@@ -84,7 +84,17 @@ done
 say "host socket after ~${n}s; $("$BIN" --version 2> /dev/null)"
 
 code=0
-if [ "$MODE" = front ] || [ "$MODE" = corner ]; then
+# the screenshots a run took, as JPEG through the log (the screen holds this job's fixture windows only)
+pack_shots() {
+  for shot in "$S"/shot-*.png; do
+    [ -e "$shot" ] || continue
+    sips -s format jpeg -s formatOptions 60 "$shot" --out "${shot%.png}.jpg" > /dev/null 2>&1 \
+      && python3 -I "$HERE/pack-log.py" pack-file "${shot%.png}.jpg" "$(basename "${shot%.png}.jpg")" \
+      || say "screenshot $(basename "$shot"): not converted"
+  done
+}
+swiftc -O -o "$S/mac-screen" "$HERE/mac-screen.swift" 2> "$ERR/swiftc-screen" || { say "FAIL swiftc mac-screen.swift: $(head -5 "$ERR/swiftc-screen" | tr '\n' ' ' | cut -c1-600)"; exit 1; }
+if true; then
   # the fixture app as an app bundle, so that `open` launches it as a person does and LaunchServices activates it
   APPB="$S/cua626fixture.app"
   mkdir -p "$APPB/Contents/MacOS"
@@ -101,24 +111,20 @@ if [ "$MODE" = front ] || [ "$MODE" = corner ]; then
 </dict></plist>
 PLIST
   if [ "$MODE" = corner ]; then
-    swiftc -O -o "$S/mac-screen" "$HERE/mac-screen.swift" 2> "$ERR/swiftc-screen" || { say "FAIL swiftc mac-screen.swift: $(head -5 "$ERR/swiftc-screen" | tr '\n' ' ' | cut -c1-600)"; exit 1; }
     perl -e 'alarm shift; exec @ARGV' 900 node "$HERE/corner.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
       --winlist-bin "$S/mac-windows" --screen-bin "$S/mac-screen" --app "$APPB" --out "$S/rows.jsonl" --shots "$S/shot" 2> "$ERR/probe" || code=$?
-    # the screenshots, as JPEG through the log (the screen holds this job's fixture windows only)
-    for shot in "$S"/shot-*.png; do
-      [ -e "$shot" ] || continue
-      sips -s format jpeg -s formatOptions 60 "$shot" --out "${shot%.png}.jpg" > /dev/null 2>&1 \
-        && python3 -I "$HERE/pack-log.py" pack-file "${shot%.png}.jpg" "$(basename "${shot%.png}.jpg")" \
-        || say "screenshot $(basename "$shot"): not converted"
-    done
-  else
+    pack_shots
+  elif [ "$MODE" = front ]; then
     perl -e 'alarm shift; exec @ARGV' 600 node "$HERE/front.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
       --winlist-bin "$S/mac-windows" --app "$APPB" --out "$S/rows.jsonl" 2> "$ERR/probe" || code=$?
+  else
+    # the whole proof, the person working in another app (ruling 1340's panel)
+    perl -e 'alarm shift; exec @ARGV' 1800 node "$HERE/probe.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
+      --winlist-bin "$S/mac-windows" --cover-bin "$S/mac-cover" --out "$S/rows.jsonl" --rounds "$ROUNDS" --burn 1 \
+      --app "$APPB" --screen-bin "$S/mac-screen" --shots "$S/shot" 2> "$ERR/probe" || code=$?
+    pack_shots
   fi
   [ ! -s "$S/rows.jsonl.app.txt" ] || sed 's/^/hosted-626: fixture app: /' "$S/rows.jsonl.app.txt" | head -40
-else
-perl -e 'alarm shift; exec @ARGV' 1800 node "$HERE/probe.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
-  --winlist-bin "$S/mac-windows" --cover-bin "$S/mac-cover" --out "$S/rows.jsonl" --rounds "$ROUNDS" --burn 1 2> "$ERR/probe" || code=$?
 fi
 say "probe exited $code"
 withheld "$ERR/probe" probe

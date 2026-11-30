@@ -218,7 +218,7 @@ session's to add on `docs/117-progress`).
   - #560 is 6aa455aff and d39a67fb3, review high, two rounds:
     - every venue read goes through boundVenue/deviceRecord, which checks github-hosted, the runner record's problems,
       and the VM's platform UUID and boot time;
-    -  checks that binding before it touches the GUI.
+    - the scratch TextEdit command (textedit up) checks that binding before it touches the GUI.
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 

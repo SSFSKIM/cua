@@ -198,14 +198,14 @@ let systemPromptOwners: [String: String] = [
   "com.apple.LocalAuthenticationRemoteService": "LocalAuthenticationRemoteService",
 ]
 
-/// The probe's gate at its post boundary (rulings 1342 and 1344): its keys go to the global HID tap, so the key holder
-/// receives them, and the frontmost layer-0 window alone does not say who that is. `frontLost` when that window, the
-/// engine's own passed over (the agent cursor's panels, never key), is not the named one. Refused when the on-screen
-/// window list (`windows`, front to back at every layer), the focused application and its focused window (`focus`, by
-/// Accessibility) or the frontmost application (`frontmost`) cannot be read; when a system prompt is the focused or the
-/// frontmost application (by bundle id), or a window above layer 0 belongs to either (a prompt's by its process name
-/// where no bundle id was read); or when the focused window is not the named one. A prompt or alert merely on screen,
-/// neither key nor frontmost (a venue's held alerts, clear of the scenes), is no refusal. Else open.
+/// The probe's gate at its post boundary (rulings 1342, 1344 and 1347): its keys go to the global HID tap, so the
+/// application receiving key events gets them, and the frontmost layer-0 window alone does not say which that is.
+/// `frontLost` when that window, the engine's own passed over (the agent cursor's panels, never key), is not the named
+/// one. Refused when the on-screen window list (`windows`, front to back at every layer), the focused application and
+/// its focused window (`focus`, by Accessibility) or the frontmost application (`frontmost`) cannot be read, and on any
+/// disagreement: open only when the frontmost application is the named window's and Accessibility names that
+/// application and the named window as focused. A prompt or alert merely on screen, neither key nor frontmost (a
+/// venue's held alerts, clear of the scenes), is no refusal; one that is frontmost or focused is named as a prompt.
 func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid_t) -> Bool, bundleId: (pid_t) -> String?,
                    focus: FocusReading, frontmost: pid_t?) -> KeystrokeGate {
   guard let windows else { return .refused("the window list could not be read") }
@@ -215,20 +215,18 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
     return .refused("which window holds the keyboard could not be read")
   }
   guard let frontmost else { return .refused("the frontmost application could not be read") }
-  for (pid, role) in [(appPid, "focused"), (frontmost, "frontmost")] where pid != named.pid {
-    if let bundle = bundleId(pid), systemPromptOwners[bundle] != nil {
-      return .refused("a system prompt is the \(role) application (\(bundle)): the keyboard may be its")
-    }
+  /// An application as a refusal names it: a system prompt as one, by its bundle id or its windows' process name.
+  func described(_ pid: pid_t) -> String {
+    let bundle = bundleId(pid)
+    let name = windows.first { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid }?[kCGWindowOwnerName as String] as? String
+    let prompt = bundle.map { systemPromptOwners[$0] != nil } ?? name.map { systemPromptOwners.values.contains($0) } ?? false
+    return "\(prompt ? "a system prompt, " : "")\(bundle ?? name ?? "pid \(pid)")"
   }
-  let holders = Set([appPid, windowPid, frontmost]).subtracting([named.pid])
-  for entry in windows {
-    guard let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue, layer > 0,
-          let owner = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, holders.contains(owner), !isEngine(owner) else { continue }
-    let name = bundleId(owner) ?? entry[kCGWindowOwnerName as String] as? String ?? "pid \(owner)"
-    return .refused("a window above layer 0 (\(name), layer \(layer)) belongs to the focused or frontmost application: the keyboard may be its")
+  guard frontmost == named.pid else {
+    return .refused("the frontmost application is not the named window's: \(described(frontmost)) receives the keys")
   }
   guard appPid == named.pid, named.matches(pid: windowPid, frame: focus.windowFrame) else {
-    return .refused("the named window does not hold the keyboard: pid \(appPid)'s focused window does")
+    return .refused("the named window does not hold the keyboard: \(described(appPid))'s focused window does")
   }
   return .open
 }

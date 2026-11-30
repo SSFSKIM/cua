@@ -316,18 +316,22 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertTrue(refusal(gate(session, frontmost: 96, bundles: [96: "com.apple.SecurityAgent"])).contains("com.apple.SecurityAgent"))
   }
 
-  /// Any other application's window above layer 0 whose owner is focused or frontmost refuses too: the keys may be its.
-  func testAWindowAboveLayer0OfTheFocusedOrFrontmostApplicationRefusesThePost() {
+  /// The frontmost application receives the keys: any other one refuses, though Accessibility names the named window as
+  /// focused, whether it owns a window above layer 0, only windows behind the named one, or none listed at all.
+  func testAnyOtherFrontmostApplicationRefusesThePost() {
     let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
-    XCTAssertTrue(refusal(gate([floating] + session, frontmost: 610)).contains("layer 3"))
+    XCTAssertTrue(refusal(gate([floating] + session, frontmost: 610)).contains("Helper"))
     XCTAssertEqual(gate([floating] + session), .open, "neither key nor front")
+    XCTAssertTrue(refusal(gate(session + [listed(611, layer: 0, elsewhere, owner: "Notes")], frontmost: 611)).contains("frontmost"),
+                  "a newly active ordinary app, its window behind")
+    XCTAssertTrue(refusal(gate(session, frontmost: 612)).contains("pid 612"), "an unidentified frontmost app with no window listed")
   }
 
   /// The key held by any other window, whatever its layer or owner, refuses: another app's, or another of the named app's.
   func testAKeyWindowThatIsNotTheNamedOneRefusesThePost() {
     let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
     let other = FocusReading(appPid: 610, bundleIdentifier: nil, windowPid: 610, windowFrame: elsewhere)
-    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("(Helper, layer 3) belongs to the focused"))
+    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("does not hold the keyboard"))
     XCTAssertTrue(refusal(gate(session + [listed(610, layer: 0, elsewhere)], focus: other)).contains("does not hold the keyboard"))
     let panel = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere)
     XCTAssertTrue(refusal(gate(session, focus: panel)).contains("does not hold the keyboard"))

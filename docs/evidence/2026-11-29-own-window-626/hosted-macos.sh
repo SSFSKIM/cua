@@ -19,6 +19,8 @@ ROUNDS=${1:-40}
 # Chrome window of the person's is minimized, instead of probe.mjs.
 MODE=probe
 [ "$ROUNDS" != front ] || { MODE=front; ROUNDS=0; }
+# `corner` (probe branch only, ruling 1337): corner.mjs, the limits of a mostly off-screen window and its speed.
+[ "$ROUNDS" != corner ] || { MODE=corner; ROUNDS=0; }
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-626: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -82,7 +84,7 @@ done
 say "host socket after ~${n}s; $("$BIN" --version 2> /dev/null)"
 
 code=0
-if [ "$MODE" = front ]; then
+if [ "$MODE" = front ] || [ "$MODE" = corner ]; then
   # the fixture app as an app bundle, so that `open` launches it as a person does and LaunchServices activates it
   APPB="$S/cua626fixture.app"
   mkdir -p "$APPB/Contents/MacOS"
@@ -98,8 +100,21 @@ if [ "$MODE" = front ]; then
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
-  perl -e 'alarm shift; exec @ARGV' 600 node "$HERE/front.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
-    --winlist-bin "$S/mac-windows" --app "$APPB" --out "$S/rows.jsonl" 2> "$ERR/probe" || code=$?
+  if [ "$MODE" = corner ]; then
+    swiftc -O -o "$S/mac-screen" "$HERE/mac-screen.swift" 2> "$ERR/swiftc-screen" || { say "FAIL swiftc mac-screen.swift: $(head -5 "$ERR/swiftc-screen" | tr '\n' ' ' | cut -c1-600)"; exit 1; }
+    perl -e 'alarm shift; exec @ARGV' 900 node "$HERE/corner.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
+      --winlist-bin "$S/mac-windows" --screen-bin "$S/mac-screen" --app "$APPB" --out "$S/rows.jsonl" --shots "$S/shot" 2> "$ERR/probe" || code=$?
+    # the screenshots, as JPEG through the log (the screen holds this job's fixture windows only)
+    for shot in "$S"/shot-*.png; do
+      [ -e "$shot" ] || continue
+      sips -s format jpeg -s formatOptions 60 "$shot" --out "${shot%.png}.jpg" > /dev/null 2>&1 \
+        && python3 -I "$HERE/pack-log.py" pack-file "${shot%.png}.jpg" "$(basename "${shot%.png}.jpg")" \
+        || say "screenshot $(basename "$shot"): not converted"
+    done
+  else
+    perl -e 'alarm shift; exec @ARGV' 600 node "$HERE/front.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
+      --winlist-bin "$S/mac-windows" --app "$APPB" --out "$S/rows.jsonl" 2> "$ERR/probe" || code=$?
+  fi
   [ ! -s "$S/rows.jsonl.app.txt" ] || sed 's/^/hosted-626: fixture app: /' "$S/rows.jsonl.app.txt" | head -40
 else
 perl -e 'alarm shift; exec @ARGV' 1800 node "$HERE/probe.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \

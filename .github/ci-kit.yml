@@ -310,3 +310,8 @@ gates:
       sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh 40; b=$?
       echo "hosted-626: front exited $a, probe exited $b"
       [ "$a" = 0 ] && [ "$b" = 0 ]
+  - name: own-window-626-corner
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 30
+    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh corner

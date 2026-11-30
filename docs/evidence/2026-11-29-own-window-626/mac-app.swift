@@ -25,6 +25,11 @@ for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotificatio
 for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
     NotificationCenter.default.addObserver(forName: name, object: app, queue: .main) { _ in report() }
 }
+// SIGUSR1: what the person's click on this window does: the window comes to the front, key, and the app active.
+signal(SIGUSR1, SIG_IGN)
+let click = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+click.setEventHandler { window.orderFrontRegardless(); window.makeKeyAndOrderFront(nil); app.activate(ignoringOtherApps: true); say("clicked"); report() }
+click.resume()
 window.makeKeyAndOrderFront(nil)
 app.activate(ignoringOtherApps: true)
 say("ready \(ProcessInfo.processInfo.processIdentifier) \(window.windowNumber)")

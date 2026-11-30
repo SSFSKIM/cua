@@ -5,7 +5,7 @@ import './helpers/scratch-home.mjs'; // first: nothing here may read the account
 // signed, launched or connected to), so the verdict is the one this commit's default gives.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {FALLBACK_HOMES, HOMES, PRE_MINIMUM_VERSION, approvedHomeProblem, defaultHomeProblem, fallbackSelectionProblem, hostOf, judgeFor, sittingVerdict} from '../scripts/accept/macos-selection.mjs';
@@ -187,4 +187,19 @@ test('the approved lane on doctor\'s own row: a healthy ad-hoc bundle passes thr
   const identity = await approvedDoctor(t, {signature: {kind: 'identity', identityMatches: false}});
   assert.equal(engineRow(identity).status, 'warn');
   assert.match(approvedProblem(identity), /^doctor's engine row warns, and the bundle is not signed ad hoc \(the one warning this lane expects\): /);
+});
+
+// Whole-branch review (scalpel-3#2): the approved lane witnesses doctor's cold launch of the approved bundle and its clean
+// stop. An engine already running (the approval's relaunched one, left up) is read without a launch, so nothing of the
+// launch is shown; one doctor launched and left running for a session is no clean stop. The hosted script stops the
+// approval's engine before doctor reads the home.
+test('the approved lane requires doctor\'s own cold launch of the approved bundle and its clean stop', async t => {
+  const live = await approvedDoctor(t, {running: true, launch: null});
+  assert.equal(engineRow(live).status, 'warn');
+  assert.equal(approvedProblem(live), 'doctor did not launch the approved bundle (an engine was already running), so its cold launch and clean stop are not witnessed');
+  const left = await approvedDoctor(t, {launch: {pid: 4242, leftRunning: true, detail: 'a session connected'}});
+  assert.equal(approvedProblem(left), 'doctor launched the approved bundle (pid 4242) but did not stop it: a session connected');
+  const script = readFileSync(new URL('../scripts/accept/macos-default-selection-hosted.sh', import.meta.url), 'utf8');
+  const approve = script.indexOf('sh -c "$CUA_HOSTED_APPROVE"'), stop = script.indexOf('node bin/cua.mjs engine stop', approve), judge = script.indexOf('macos-default-selection.mjs --older-node');
+  assert.ok(approve > 0 && stop > approve && stop < judge, 'the approval\'s engine is stopped before doctor reads the home');
 });

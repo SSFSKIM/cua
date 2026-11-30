@@ -26,7 +26,7 @@ use x11rb::protocol::xproto::{
 use x11rb::rust_connection::RustConnection;
 
 use super::quarantine::{Quarantine, Record};
-use super::serving::{Atom, CURRENT_TIME_REFUSAL, Closed, Format, Payload, Refusals, chunk_size, cleaned_at};
+use super::serving::{Atom, CURRENT_TIME_REFUSAL, Closed, Format, Payload, Refusals, chunk_size};
 use super::{Atoms, TRANSFER_GAP, TRANSFER_WAIT, input_only};
 
 /// The tests' interleavings: a pause in the `SelectionClear` handling between its check and its conclusion, a pause
@@ -560,8 +560,10 @@ fn close(shared: &mut Shared, id: u64, ending: Ending) -> Option<Record> {
     let active = shared.active.take_if(|a| a.id == id)?;
     let pending = ending == Ending::Unconfirmed && active.dispatched.is_some();
     // The server's time now, estimated never earlier than it is: the anchor was taken no later than the ownership
-    // timestamp was read.
-    let cleaned_at = cleaned_at(active.owned_at, active.anchor.elapsed());
+    // timestamp was read, so the time elapsed since it is at least the server's. One millisecond more covers a request
+    // stamped in the cleanup's own millisecond, and one per thousand the clocks' drift.
+    let elapsed = active.anchor.elapsed().as_millis() as u32;
+    let cleaned_at = active.owned_at.wrapping_add(elapsed).wrapping_add(1 + elapsed / 1000);
     let closed = Closed::new(active.owned_at, active.dispatched, cleaned_at, !pending, Instant::now());
     shared.refusals.push(closed);
     if shared.owned {

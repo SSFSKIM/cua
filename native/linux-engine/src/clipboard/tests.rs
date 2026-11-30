@@ -561,8 +561,8 @@ fn a_late_conversion_never_receives_the_restored_snapshot_as_the_paste() {
         Answer::Refused,
         "CurrentTime within 10 s of an unconfirmed paste"
     );
-    // The cleanup's end is estimated late, by up to the time it took to read the ownership timestamp and the server
-    // clock's lag; a request stamped after it is served.
+    // The cleanup's end is estimated late, by up to the time it took to read the ownership timestamp; a request
+    // stamped after it is served.
     let later = server_time_after(&conn, c.last_closed().unwrap().cleaned_at);
     assert_eq!(
         text_of(at_paste(later)),

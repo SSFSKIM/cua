@@ -109,20 +109,6 @@ pub fn within(time: u32, from: u32, to: u32) -> bool {
 /// How long after an unconfirmed paste a `CurrentTime` request is refused (Design, Serving generations).
 pub const CURRENT_TIME_REFUSAL: Duration = Duration::from_secs(10);
 
-/// How far the X server's clock may lag the engine's: it reads `CLOCK_MONOTONIC_COARSE` when that clock's resolution is
-/// 1 ms or finer (`GetTimeInMillis`, os/utils.c), which stands still between ticks and lags more when a tick is late.
-pub const SERVER_CLOCK_LAG: Duration = Duration::from_millis(10);
-
-/// The server's time at a paste's cleanup, estimated never earlier than it is, from `owned_at`, the server's time read
-/// for the take, and `elapsed`, the engine's clock since a moment no later than that read: the server's clock can have
-/// run further than the engine's since then only by what it lagged at that read, `SERVER_CLOCK_LAG` at most. One
-/// millisecond more covers a request stamped in the cleanup's own millisecond, and one per thousand the clocks' drift.
-pub fn cleaned_at(owned_at: u32, elapsed: Duration) -> u32 {
-    let elapsed = elapsed.as_millis() as u32;
-    let lag = SERVER_CLOCK_LAG.as_millis() as u32;
-    owned_at.wrapping_add(elapsed).wrapping_add(1 + lag + elapsed / 1000)
-}
-
 /// A paste whose cleanup has run: from when the engine took CLIPBOARD for it to the cleanup, the Ctrl+V's own
 /// timestamp, and, when it did not confirm and a conversion of it may still be pending, until when a `CurrentTime`
 /// request is refused (`confirmed` false opens that refusal).
@@ -432,31 +418,6 @@ mod tests {
             "more than 2^31 ms before the newest merged paste"
         );
         assert!(refusals.refuses(0x9000_0000, now));
-    }
-
-    /// The server's clock may lag the engine's when the ownership time is read and have caught up by the cleanup
-    /// (1.3 ms measured on a loaded KVM guest, #638): the estimate still reaches the latest time a request can carry.
-    #[test]
-    fn the_cleanup_s_estimate_covers_a_server_clock_that_lagged_at_the_ownership_read() {
-        // Engine clock in microseconds; the server's time at `t` with its clock lagging by `lag`.
-        let server = |t: u64, lag: u64| ((t - lag) / 1000) as u32;
-        let most = SERVER_CLOCK_LAG.as_micros() as u64;
-        for anchor in (4_294_967_294_000..4_294_967_296_000).step_by(37) {
-            for read_after in [0, 40, 400, 2_500] {
-                for lag in [0, 500, 999, 1_000, 1_300, most / 2, most] {
-                    for held in [0, 60, 999, 1_000, 300_017, 4_000_123] {
-                        let read = anchor + read_after;
-                        let owned_at = server(read, lag);
-                        let latest = server(read + held, 0);
-                        let estimate = cleaned_at(owned_at, Duration::from_micros(read_after + held));
-                        assert!(
-                            within(latest, owned_at, estimate),
-                            "anchor {anchor} read +{read_after} lag {lag} held {held}: {latest} past [{owned_at}, {estimate}]"
-                        );
-                    }
-                }
-            }
-        }
     }
 
     #[test]

@@ -4,9 +4,9 @@
 # with the setup's and runs' logs and the launchers; files over 1 MB gzipped, logs kept as .log.txt.
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/h9-487-arm64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/arm64/dev/t487-named-w3
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/h9-487-arm64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/arm64/dev/t487-named-w3
 X='--exclude decoy/ --exclude *.sock --exclude STOP --exclude *.pid'
 rm -rf "$DST"; mkdir -p "$DST/scripts"
 for v in 044 043; do

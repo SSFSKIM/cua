@@ -7,7 +7,7 @@
   "node": "v22.23.3",
   "runtimeRelease": "26.928.40906-linux-arm64",
   "ownNode": {
-    "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+    "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
     "version": "v24.18.0"
   },
   "hostVersion": "26.928.40906-linux-arm64",
@@ -7378,8 +7378,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7387,7 +7387,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7401,15 +7401,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7429,8 +7429,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7438,7 +7438,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7452,15 +7452,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7480,8 +7480,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7489,7 +7489,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7503,15 +7503,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7531,8 +7531,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7540,7 +7540,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7554,15 +7554,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7582,8 +7582,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7591,7 +7591,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7605,15 +7605,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7633,8 +7633,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7642,7 +7642,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7656,15 +7656,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7684,8 +7684,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7693,7 +7693,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7707,15 +7707,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7735,8 +7735,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7744,7 +7744,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7758,15 +7758,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7786,8 +7786,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7795,7 +7795,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7809,15 +7809,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7837,8 +7837,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7846,7 +7846,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7860,15 +7860,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7888,8 +7888,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7897,7 +7897,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7911,15 +7911,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7939,8 +7939,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7948,7 +7948,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -7962,15 +7962,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -7990,8 +7990,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7999,7 +7999,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8013,15 +8013,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8041,8 +8041,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8050,7 +8050,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8064,15 +8064,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8092,8 +8092,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8101,7 +8101,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8115,15 +8115,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8143,8 +8143,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8152,7 +8152,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8166,15 +8166,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8195,8 +8195,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8204,7 +8204,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8218,15 +8218,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8247,8 +8247,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8256,7 +8256,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8270,15 +8270,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8299,8 +8299,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8308,7 +8308,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8322,15 +8322,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8351,8 +8351,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8360,7 +8360,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8374,15 +8374,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8403,8 +8403,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8412,7 +8412,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8426,15 +8426,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8455,8 +8455,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8464,7 +8464,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8478,15 +8478,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8507,8 +8507,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8516,7 +8516,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8530,15 +8530,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8559,8 +8559,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8568,7 +8568,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8582,15 +8582,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8611,8 +8611,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8620,7 +8620,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8634,15 +8634,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8663,8 +8663,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8672,7 +8672,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8686,15 +8686,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8715,8 +8715,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8724,7 +8724,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8738,15 +8738,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8767,8 +8767,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8776,7 +8776,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8790,15 +8790,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8819,8 +8819,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8828,7 +8828,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8842,15 +8842,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8871,8 +8871,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8880,7 +8880,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8894,15 +8894,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8923,8 +8923,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8932,7 +8932,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8946,15 +8946,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -8975,8 +8975,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -8984,7 +8984,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -8998,15 +8998,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9027,8 +9027,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9036,7 +9036,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9050,15 +9050,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9079,8 +9079,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9088,7 +9088,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9102,15 +9102,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9131,8 +9131,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9140,7 +9140,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9154,15 +9154,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9187,8 +9187,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9196,7 +9196,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9210,15 +9210,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9244,8 +9244,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9253,7 +9253,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9267,15 +9267,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9301,8 +9301,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9310,7 +9310,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9324,15 +9324,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9358,8 +9358,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9367,7 +9367,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9381,15 +9381,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9415,8 +9415,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9424,7 +9424,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9438,15 +9438,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9472,8 +9472,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9481,7 +9481,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9495,15 +9495,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9529,8 +9529,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9538,7 +9538,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9552,15 +9552,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9586,8 +9586,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9595,7 +9595,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9609,15 +9609,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9643,8 +9643,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9652,7 +9652,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9666,15 +9666,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9700,8 +9700,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9709,7 +9709,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9723,15 +9723,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9756,8 +9756,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9765,7 +9765,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9779,15 +9779,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9807,8 +9807,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9816,7 +9816,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9830,15 +9830,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9858,8 +9858,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9867,7 +9867,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9881,15 +9881,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9909,8 +9909,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9918,7 +9918,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9932,15 +9932,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -9960,8 +9960,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -9969,7 +9969,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -9983,15 +9983,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10011,8 +10011,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10020,7 +10020,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10034,15 +10034,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10062,8 +10062,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10071,7 +10071,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10085,15 +10085,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10113,8 +10113,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10122,7 +10122,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10136,15 +10136,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10164,8 +10164,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10173,7 +10173,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10187,15 +10187,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10215,8 +10215,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10224,7 +10224,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10238,15 +10238,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10266,8 +10266,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10275,7 +10275,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10289,15 +10289,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10317,8 +10317,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10326,7 +10326,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10340,15 +10340,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10368,8 +10368,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10377,7 +10377,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10391,15 +10391,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10419,8 +10419,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10428,7 +10428,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10442,15 +10442,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10470,8 +10470,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10479,7 +10479,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10493,15 +10493,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10521,8 +10521,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10530,7 +10530,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10544,15 +10544,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10572,8 +10572,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10581,7 +10581,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10595,15 +10595,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10623,8 +10623,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10632,7 +10632,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10646,15 +10646,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10674,8 +10674,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10683,7 +10683,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10697,15 +10697,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10725,8 +10725,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10734,7 +10734,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10748,15 +10748,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10776,8 +10776,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10785,7 +10785,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10799,15 +10799,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10827,8 +10827,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10836,7 +10836,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10850,15 +10850,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10878,8 +10878,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10887,7 +10887,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10901,15 +10901,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10929,8 +10929,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10938,7 +10938,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -10952,15 +10952,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -10980,8 +10980,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -10989,7 +10989,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11003,15 +11003,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11031,8 +11031,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11040,7 +11040,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11054,15 +11054,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11082,8 +11082,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11091,7 +11091,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11105,15 +11105,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11133,8 +11133,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11142,7 +11142,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11156,15 +11156,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11184,8 +11184,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11193,7 +11193,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11207,15 +11207,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11235,8 +11235,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11244,7 +11244,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11258,15 +11258,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11286,8 +11286,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11295,7 +11295,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11309,15 +11309,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11337,8 +11337,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11346,7 +11346,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11360,15 +11360,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11388,8 +11388,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11397,7 +11397,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11411,15 +11411,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11439,8 +11439,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11448,7 +11448,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11462,15 +11462,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11490,8 +11490,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11499,7 +11499,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11513,15 +11513,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11541,8 +11541,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11550,7 +11550,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11564,15 +11564,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11592,8 +11592,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11601,7 +11601,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11615,15 +11615,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11643,8 +11643,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11652,7 +11652,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11666,15 +11666,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11694,8 +11694,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11703,7 +11703,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11717,15 +11717,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11745,8 +11745,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11754,7 +11754,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11768,15 +11768,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11796,8 +11796,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11805,7 +11805,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11819,15 +11819,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11847,8 +11847,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11856,7 +11856,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11870,15 +11870,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11898,8 +11898,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11907,7 +11907,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11921,15 +11921,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -11952,8 +11952,8 @@
         "codex/nodeReplExecutionDurationMs": 71
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -11961,7 +11961,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -11975,15 +11975,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -12000,8 +12000,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -12009,7 +12009,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -12023,15 +12023,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -12051,8 +12051,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-h4",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-h4",
         "commit": "72ed0a922e22ab59ef814c5cf458a7fd3df6992a",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -12060,7 +12060,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+          "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -12074,15 +12074,15 @@
               "at": 1791989115345.3613
             }
           },
-          "recordPath": "/home/admin/.local/share/cua-h4/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-h4/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/home/admin/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/home/user/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "37f4d13e31925131fbb7d1a67d6b36a51801f00c2cbf5d804b7b7445f4ebbe8b",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/home/admin/.local/share/cua-h4/chrome/host",
+              "launcher": "/home/user/.local/share/cua-h4/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]

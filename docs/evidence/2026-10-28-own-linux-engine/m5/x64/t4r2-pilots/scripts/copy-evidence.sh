@@ -2,8 +2,8 @@
 # task 88: the live pilots' compact records into the repository's evidence: each step's step.json and README.md, the
 # gate summary of the fix wave's reruns, the pilot logs and the launchers, no harness logs or results.
 set -eu
-P=/Users/new/.local/share/cua-171/m5-t4r2
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d/docs/evidence/2026-10-28-own-linux-engine/m5/x64/t4r2-pilots
+P=/Users/owner/.local/share/cua-171/m5-t4r2
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d/docs/evidence/2026-10-28-own-linux-engine/m5/x64/t4r2-pilots
 mkdir -p "$E/records" "$E/scripts"
 for set in out out2 out3; do
   for d in "$P/$set"/*/; do

@@ -7,9 +7,9 @@
 # no stress-ng and a 1-minute load below 1.0) runs before the printed gate command, which runs unchanged. hold-sittings
 # and the disk (ruling 937) are checked before each part. It stops at the first part that fails.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h7c
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h7c
 H7=ae3fc1e8
 ACC=$D/m5/home-arm64-042
 OUT=$D/m5/out-arm64-h7

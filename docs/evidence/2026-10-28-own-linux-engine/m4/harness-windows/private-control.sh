@@ -4,8 +4,8 @@
 # worktree's build and once with a build that still restores (make-restoring-build.py). $1: the cua engine; $2: the
 # evidence directory.
 set -u
-T=/Users/new/.local/share/cua-171/task35
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171
+T=/Users/owner/.local/share/cua-171/task35
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171
 CUA="${1:?engine}"
 OUT="${2:?evidence directory}"
 D=:91

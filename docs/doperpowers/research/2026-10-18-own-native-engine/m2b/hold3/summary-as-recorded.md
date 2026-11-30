@@ -44,8 +44,8 @@ Full matrix runs: 1 vendor, 2 cua (3 per side are the rule).
 - run 2 has no vendor full run: its samples cannot be compared with cua's
 - runs: 0 complete, attested full matrix run(s) on vendor, 3 are the rule
 - runs: 1 complete, attested full matrix run(s) on cua, 3 are the rule
-- /Users/new/Developer/GitHub/cua-117-m2b/docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold3/matrix/cua/run-2: matrix is incomplete (the put-back did not hold)
-- /Users/new/Developer/GitHub/cua-117-m2b/docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold3/matrix/vendor/run-1: matrix is incomplete (the put-back did not hold)
+- /Users/owner/Developer/GitHub/cua-117-m2b/docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold3/matrix/cua/run-2: matrix is incomplete (the put-back did not hold)
+- /Users/owner/Developer/GitHub/cua-117-m2b/docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold3/matrix/vendor/run-1: matrix is incomplete (the put-back did not hold)
 - method: chrome/background/click.apply@textedit has no valid cua sample
 - method: chrome/background/click.checkbox@textedit has no valid cua sample
 - method: chrome/background/drag.select@textedit has no valid cua sample

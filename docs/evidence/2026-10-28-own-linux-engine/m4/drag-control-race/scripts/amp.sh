@@ -6,4 +6,4 @@ set -u
 taskset -c 0 sh -c 'while :; do :; done' & hog1=$!
 taskset -c 0 sh -c 'while :; do :; done' & hog2=$!
 trap 'kill $hog1 $hog2 2>/dev/null' EXIT
-taskset -c 0 /Users/new/.local/share/cua-171/task75/run.sh alone "$1" "$2" "$3"
+taskset -c 0 /Users/owner/.local/share/cua-171/task75/run.sh alone "$1" "$2" "$3"

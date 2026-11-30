@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 1873229,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -40,7 +40,7 @@
      "lane": "stub-activating",
      "pid": 1873969,
      "build": "unidentified",
-     "bin": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t7-h4/scripts/linux-engine-diff/stub-activating.mjs",
+     "bin": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t7-h4/scripts/linux-engine-diff/stub-activating.mjs",
      "argv": [
       "server"
      ],
@@ -60,7 +60,7 @@
      "lane": "cua",
      "pid": 1874849,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -87,7 +87,7 @@
      "lane": "pinned",
      "pid": 1877817,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
      "argv": [
       "server"
      ],
@@ -107,7 +107,7 @@
      "lane": "cua",
      "pid": 1880600,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -134,7 +134,7 @@
      "lane": "pinned",
      "pid": 1883301,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
      "argv": [
       "server"
      ],
@@ -154,7 +154,7 @@
      "lane": "cua",
      "pid": 1886055,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -181,7 +181,7 @@
      "lane": "pinned",
      "pid": 1888782,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
      "argv": [
       "server"
      ],
@@ -201,7 +201,7 @@
      "lane": "cua",
      "pid": 1892338,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -228,7 +228,7 @@
      "lane": "pinned",
      "pid": 1895059,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
      "argv": [
       "server"
      ],
@@ -248,7 +248,7 @@
      "lane": "cua",
      "pid": 1897829,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -275,7 +275,7 @@
      "lane": "pinned",
      "pid": 1900569,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
      "argv": [
       "server"
      ],

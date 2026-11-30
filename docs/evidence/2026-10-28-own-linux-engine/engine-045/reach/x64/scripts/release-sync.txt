@@ -1,4 +1,4 @@
-== /Users/new/.local/share/cua-171/m5/out-x64-h10/L4d.pinned-release/run/results.jsonl
+== /Users/owner/.local/share/cua-171/m5/out-x64-h10/L4d.pinned-release/run/results.jsonl
 Chrome rows: 460; with release_sync 460; with all three of 0.4.5's fields 460
 
 --- part 1  cua long-left: 100 rows

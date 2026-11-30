@@ -4,8 +4,8 @@
 # both) is put beside its gate.mjs, and the plan printed under one fixed environment with the same arguments.
 #   compare.sh <name> <commit>
 set -u
-repo=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80
-T=/Users/new/.local/share/cua-171/task121
+repo=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80
+T=/Users/owner/.local/share/cua-171/task121
 C=$T/cmp
 name=$1; commit=$2; skip=${3:-^K}
 tree=$C/tree

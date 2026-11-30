@@ -4,8 +4,8 @@
 # harness and judge) and engine, under $T/w5: V5 at twice the load, one run of 25 blocks a Chrome version (75 in-front
 # samples each, at least 60 asked), 156 then 158; then 20 gate-form K1 and 20 K2 canary runs, alternating.
 set -u
-T=/Users/new/.local/share/cua-171/task118
-W5=/Users/new/Developer/GitHub/cua/.claude/worktrees/t118-wave5
+T=/Users/owner/.local/share/cua-171/task118
+W5=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t118-wave5
 "$T/scripts/build.sh" "$W5" arm64 > "$T/build-arm64-w5.out" 2>&1
 bin=$(awk '/cua-engine 0.4.2/ {print $1}' "$T/build-arm64-w5.out")
 [ -x "$bin" ] || { echo "$(date -u +%FT%TZ) wave 5: no binary: $(cat "$T/build-arm64-w5.out")" >> "$T/chain.log"; exit 1; }

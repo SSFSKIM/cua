@@ -1,5 +1,5 @@
 --- Cargo.toml	2026-11-11 04:06:05.000000000 -0800
-+++ /Users/new/.local/share/cua-171/task75/exp/native/linux-engine/Cargo.toml	2026-11-11 04:42:11.107752255 -0800
++++ /Users/owner/.local/share/cua-171/task75/exp/native/linux-engine/Cargo.toml	2026-11-11 04:42:11.107752255 -0800
 @@ -32,7 +32,7 @@
  # For the live tests alone, never in the binary: features of crates the engine already links, no new package. They
  # find the after-release watch's connection from outside a shipped binary and cut it: x11rb's res (X-Resource) lists
@@ -10,7 +10,7 @@
  
  [features]
 --- tests/live_device.rs	2026-11-11 04:06:05.000000000 -0800
-+++ /Users/new/.local/share/cua-171/task75/exp/native/linux-engine/tests/live_device.rs	2026-11-11 05:03:39.736884084 -0800
++++ /Users/owner/.local/share/cua-171/task75/exp/native/linux-engine/tests/live_device.rs	2026-11-11 05:03:39.736884084 -0800
 @@ -10,6 +10,8 @@
  #![cfg(feature = "live")]
  

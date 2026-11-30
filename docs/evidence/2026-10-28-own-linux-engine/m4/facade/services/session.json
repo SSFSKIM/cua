@@ -1,6 +1,6 @@
 {
   "mode": "bare",
-  "harness": "/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a29fe8eecf4a69f10",
+  "harness": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a29fe8eecf4a69f10",
   "command": [
     "docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts/facade.sh",
     "inner-services"

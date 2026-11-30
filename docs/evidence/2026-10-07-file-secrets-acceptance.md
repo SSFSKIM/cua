@@ -71,7 +71,7 @@ The mini's checkout was switched to this branch (`17e67c4`) and its launchd job 
 (`launchctl kickstart -k`); it reconnected to `wss://178-104-102-73.sslip.io/ws`. `cua doctor` there:
 `secrets.store pass` (one key before the test), `agent.running`, `agent.enrolled` and `agent.console` pass. The key was
 set over `ssh -tt` at the masked prompt in the mini user's real store (`stored CUA_TEST_SECRET in
-/Users/new/.config/claude-secrets/CUA_TEST_SECRET (mode 0600)`). A document was opened in TextEdit on the mini
+/Users/owner/.config/claude-secrets/CUA_TEST_SECRET (mode 0600)`). A document was opened in TextEdit on the mini
 (`open -a TextEdit /tmp/cua66-remote-465d16/cua66-remote-465d16.txt`), then from this MacBook:
 
 ```sh
@@ -105,8 +105,8 @@ archive`), the VM's installed runtime (`~/.local/share/cua`), the key set over `
 user's store.
 
 ```sh
-DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority node scripts/accept/linux-secret.mjs --key CUA_TEST_SECRET --app zenity
-DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority node scripts/accept/linux-secret.mjs --key CUA_TEST_SECRET --app gedit
+DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority node scripts/accept/linux-secret.mjs --key CUA_TEST_SECRET --app zenity
+DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority node scripts/accept/linux-secret.mjs --key CUA_TEST_SECRET --app gedit
 ```
 
 **zenity (`--entry`, PASS):** bound by X11 id; `typeText({{secret:CUA_TEST_SECRET}})` returned (the substituted

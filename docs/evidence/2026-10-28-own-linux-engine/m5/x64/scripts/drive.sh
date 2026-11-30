@@ -9,7 +9,7 @@
 # leftover, or the gate refused) stops the driver, since every later step would refuse on it too.
 # usage: drive.sh <step>...   (log: <outroot>/driver.log)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task89
 ACC=$D/m5/home-x64
 OUT=$D/m5/out-x64

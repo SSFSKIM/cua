@@ -24,7 +24,7 @@ test at test/linux-engine-diff/launch-plan.test.mjs:61:1
   + undefined
   - 'plan t14-late on arm64:'
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:64:10)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:64:10)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: true,
@@ -43,7 +43,7 @@ test at test/linux-engine-diff/launch-plan.test.mjs:71:1
   + undefined
   - 'plan t14 on x64:'
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:75:10)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:75:10)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: true,
@@ -60,7 +60,7 @@ test at test/linux-engine-diff/launch-plan.test.mjs:85:1
   
   0 !== 7
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:101:12)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:101:12)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: true,

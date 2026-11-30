@@ -1,7 +1,7 @@
 {
   "device": "cua-171",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-PmQIln",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-PmQIln.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-PmQIln",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-PmQIln.home",
   "token": "074bf973-3f97-44bb-8a64-d145082a6a4b",
   "xSession": {
     "DISPLAY": ":2",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-PmQIln/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-PmQIln/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

@@ -5,7 +5,7 @@
 # the load, the host lock's last line, /tmp/cua171-run-*, and the free disk (ruling 937). :0's pointer and the gate's
 # leftovers are read only in the sitting's own precheck, after the GO.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 echo "time $(date -u +%FT%TZ)"
 if [ -e "$D/hold-sittings" ]; then echo "hold-sittings: PRESENT"; else echo "hold-sittings: absent"; fi
 if pgrep -x stress-ng > /dev/null; then echo "stress-ng: RUNNING"; else echo "stress-ng: none"; fi

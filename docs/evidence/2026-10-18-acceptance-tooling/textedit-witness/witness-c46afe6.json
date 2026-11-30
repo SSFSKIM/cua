@@ -1,6 +1,6 @@
 {
   "startedAt": "2026-10-18T18:49:45.499Z",
-  "host": "Mac-mini.local",
+  "host": "host.local",
   "macos": "27.0",
   "initialFront": "com.apple.Terminal",
   "runningBefore": {

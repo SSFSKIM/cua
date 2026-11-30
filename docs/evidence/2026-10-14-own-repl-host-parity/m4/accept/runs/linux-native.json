@@ -4,17 +4,17 @@
  "environment": {
   "CUA_REPL_HOST": "cua",
   "CUA_SHIM_SURFACES": "computer",
-  "CUA_NODE": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node"
+  "CUA_NODE": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node"
  },
  "device": "cua-linux",
- "checkout": "/home/admin/Developer/GitHub/cua-parity",
+ "checkout": "/home/user/Developer/GitHub/cua-parity",
  "commit": "a5ccc1b40b85fd688cd4f47d52a70ee3a09ec09b",
  "harnessCommit": "60e5b8672326385b74ff8f34637b07940bf752c6",
  "started": "2026-10-15T18:38:49.475Z",
  "finished": "2026-10-15T18:39:15.177Z",
  "exitCode": 0,
  "report": {
-  "home": "/home/admin/.local/share/cua",
+  "home": "/home/user/.local/share/cua",
   "sandbox": "(unset: the platform default)",
   "steps": [
    {

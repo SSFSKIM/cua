@@ -11,7 +11,7 @@
 | D3 | private | 30 | 6.3 | 0 | negative check: the witness failed the activating stub (stacking, active, focus) / The judges' verdict for `cua`: PASS. / development run, not a release gate: m4-dev-D3-pilot complete |
 | D4 | private | 25 | 5.4 | 0 | negative check: the witness failed the activating stub (stacking, active, focus) / The judges' verdict for `cua`: PASS. / development run, not a release gate: m4-dev-D4-pilot complete |
 | D5 | private | 25 | 3.4 | 0 | negative check: the witness failed the activating stub (stacking, focus, active) / The judges' verdict for `cua`: PASS. / development run, not a release gate: m4-dev-D5-pilot complete |
-| R1 | own | 40 | 38.7 | 0 | 2026-11-15T06:02:13Z vendor exit 0 {"out":"/Users/new/.local/share/cua-171/m5/pilot-x64/out/R1.development-run.pilot/run/parity/vendor","cases":34,"pending":0,"pendingEnvironmentCells":0,"pendingObligations":[],"complete":true,"assertions":"RECORDED_VENDOR_DEFECT","coveredCases":31,"recordedVendorDe |
+| R1 | own | 40 | 38.7 | 0 | 2026-11-15T06:02:13Z vendor exit 0 {"out":"/Users/owner/.local/share/cua-171/m5/pilot-x64/out/R1.development-run.pilot/run/parity/vendor","cases":34,"pending":0,"pendingEnvironmentCells":0,"pendingObligations":[],"complete":true,"assertions":"RECORDED_VENDOR_DEFECT","coveredCases":31,"recordedVendorDe |
 | R2 | own | 45 | 21.7 | 0 | 2026-11-15T06:43:06Z compare exit 0 VERDICT: PASS |
 | R3 | own | 5 | 3.4 | 0 |  |
 | R4 | own | 3 | 1.1 | 0 |  |

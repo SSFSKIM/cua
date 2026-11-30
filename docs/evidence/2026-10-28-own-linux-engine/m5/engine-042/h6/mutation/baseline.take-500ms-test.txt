@@ -15,7 +15,7 @@
    Compiling pxfm v0.1.30
    Compiling zune-jpeg v0.5.15
    Compiling syn v2.0.119
-   Compiling cua-linux-engine v0.4.2 (/Users/new/.local/share/cua-171/task121/mutation/src-copy)
+   Compiling cua-linux-engine v0.4.2 (/Users/owner/.local/share/cua-171/task121/mutation/src-copy)
    Compiling itoa v1.0.18
    Compiling byteorder-lite v0.1.0
    Compiling x11rb-protocol v0.13.2
@@ -27,7 +27,7 @@
    Compiling image v0.25.10
    Compiling x11rb v0.13.2
     Finished `release` profile [optimized] target(s) in 57.06s
-     Running tests/live_device.rs (/Users/new/.local/share/cua-171/task121/mutation/target/release/deps/live_device-aab2470e93f7790f)
+     Running tests/live_device.rs (/Users/owner/.local/share/cua-171/task121/mutation/target/release/deps/live_device-aab2470e93f7790f)
 
 running 1 test
 test a_take_up_to_700_ms_after_a_plain_drag_s_release_is_reported_and_one_later_is_not ... ok

@@ -62,5 +62,5 @@ cua171-diff-m4-gate-V3-ed0cd044-input-pinned: the scroll series ended at 303; ba
 cua171-diff-m4-gate-V3-ed0cd044-input-pinned: the scroll series ended at 327; back to the top
 cua171-diff-m4-gate-V3-ed0cd044-input-newest: the scroll series ended at 339; back to the top
 run valid; release gate: FAIL: chrome-input activate_window cua; declared refusal (a loss, not a pass): chrome-input right_click_fallback cua, chrome-input secondary_action cua, chrome-input drag cua; text restores (the first word put back before a sample): pinned 0, newest 0, cua 0
-results: /Users/new/.local/share/cua-171/gate/out-c3/V3.release-gate/run/results.jsonl
+results: /Users/owner/.local/share/cua-171/gate/out-c3/V3.release-gate/run/results.jsonl
 {"exit": 1, "samples": 17450, "maps_samples": 5818, "flags": 0, "decoy_connections": 0, "leftovers": [], "processes": 1715, "browsers": 43}

@@ -14,7 +14,7 @@
 # Environment: WT (the release checkout, detached at the pin commit, clean), OLD_WT (old-install only).
 # usage: checks.sh <part>
 set -u
-T=/Users/new/.local/share/cua-171/task80
+T=/Users/owner/.local/share/cua-171/task80
 : "${WT:?}"
 HERE=$WT/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts
 part=$1
@@ -50,7 +50,7 @@ engines_left() { echo "== cua-engine processes of this home left: $(pgrep -f -c 
 cd "$WT" || exit 2
 case "$part" in
   fresh|accept|device|old)
-    [ -e /Users/new/.local/share/cua-171/hold-sittings ] && { log "hold-sittings exists: not started"; exit 3; }
+    [ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { log "hold-sittings exists: not started"; exit 3; }
     [ -z "$(git status --porcelain | grep -v '^?? node_modules$')" ] || { log "the checkout is not clean: not started"; exit 2; }
     log "== $part head $(git rev-parse HEAD) pin $(pin "$WT" release) $(pin "$WT" sha256)"
     node "$HERE/private-desktop.mjs" --harness "$WT" --out "$L/desktop" --session -- "$0" "inner-$part" > "$L/inner.out" 2>&1

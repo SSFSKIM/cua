@@ -24,12 +24,12 @@
    "ppid": 172977,
    "pgid": 172929,
    "first": 0.209,
-   "argv": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/docs/evidence/2026-10-28-own-linux-engine/m4/pointer-route/scripts/private-run.mjs /Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate /Users/new/.local/share/cua-171/gate/wrap71-proof/pr --vendor /Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --newest /Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --cua /Users/new/.local/share/cua-171/gate/artifact/cua-en",
+   "argv": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/docs/evidence/2026-10-28-own-linux-engine/m4/pointer-route/scripts/private-run.mjs /Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate /Users/owner/.local/share/cua-171/gate/wrap71-proof/pr --vendor /Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --newest /Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --cua /Users/owner/.local/share/cua-171/gate/artifact/cua-en",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock"
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock"
    },
    "paths": [],
    "browser": null,
@@ -42,12 +42,12 @@
    "ppid": 173074,
    "pgid": 173118,
    "first": 0.34,
-   "argv": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 173074",
+   "argv": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 173074",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "XAUTHORITY": "/tmp/c76-3IPScr/cua171-no-xauthority-173074-351eca23b4fb"
    },
    "paths": [],
@@ -63,10 +63,10 @@
    "first": 0.34,
    "argv": "Xvfb -displayfd 3 -noreset -screen 0 1280x800x24 -nolisten tcp",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock"
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock"
    },
    "paths": [],
    "browser": null,
@@ -81,15 +81,15 @@
    "first": 0.447,
    "argv": "openbox",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [
-    "/Users/new/.cache/openbox/openbox.log"
+    "/Users/owner/.cache/openbox/openbox.log"
    ],
    "browser": null,
    "last": 20.061
@@ -103,12 +103,12 @@
    "first": 0.555,
    "argv": "xterm -T person -e sleep 100000",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -123,12 +123,12 @@
    "first": 0.556,
    "argv": "sleep 100000",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -141,14 +141,14 @@
    "ppid": 173074,
    "pgid": 172929,
    "first": 0.778,
-   "argv": "/usr/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/docs/evidence/2026-10-28-own-linux-engine/m4/pointer-route/scripts/norecord.mjs /Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate --vendor /Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --newest /Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --cua /Users/new/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64 --scene desktop --ops list",
+   "argv": "/usr/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/docs/evidence/2026-10-28-own-linux-engine/m4/pointer-route/scripts/norecord.mjs /Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate --vendor /Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --newest /Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 --cua /Users/owner/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64 --scene desktop --ops list",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -161,14 +161,14 @@
    "ppid": 173074,
    "pgid": 172929,
    "first": 0.778,
-   "argv": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe order-watch",
+   "argv": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe order-watch",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -183,12 +183,12 @@
    "first": 0.908,
    "argv": "gh attestation verify /tmp/c76-3IPScr/cua171-candidate-IaaCUw/cua-engine --repo SSFSKIM/cua --signer-workflow SSFSKIM/cua/.github/workflows/linux-engine.yml --deny-self-hosted-runners --format json",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -206,7 +206,7 @@
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_STATE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -230,7 +230,7 @@
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_STATE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -251,12 +251,12 @@
    "first": 5.438,
    "argv": "/tmp/c76-3IPScr/cua171-candidate-IaaCUw/cua-engine server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -274,7 +274,7 @@
     "HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "XDG_DATA_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
@@ -294,12 +294,12 @@
    "first": 5.438,
    "argv": "xtrace -k -m 256 -d :1 -D :40 -n -o /tmp/c76-3IPScr/cua171-audit-DpUixh/x11.log",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -317,7 +317,7 @@
     "HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "XDG_DATA_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
@@ -335,14 +335,14 @@
    "ppid": 173134,
    "pgid": 173229,
    "first": 5.438,
-   "argv": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 173134",
+   "argv": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 173134",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/gate/wrap71-proof/decoy/a11y.sock",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -360,7 +360,7 @@
     "HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "XDG_DATA_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
@@ -380,12 +380,12 @@
    "first": 5.769,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -400,12 +400,12 @@
    "first": 6.009,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -420,12 +420,12 @@
    "first": 6.12,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -440,12 +440,12 @@
    "first": 6.337,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -460,12 +460,12 @@
    "first": 6.448,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -480,12 +480,12 @@
    "first": 6.685,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -500,12 +500,12 @@
    "first": 6.796,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -520,12 +520,12 @@
    "first": 6.906,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -540,12 +540,12 @@
    "first": 7.017,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -560,12 +560,12 @@
    "first": 7.149,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -580,12 +580,12 @@
    "first": 7.259,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -600,12 +600,12 @@
    "first": 7.368,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -620,12 +620,12 @@
    "first": 7.482,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -640,12 +640,12 @@
    "first": 7.591,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -660,12 +660,12 @@
    "first": 7.72,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -680,12 +680,12 @@
    "first": 7.836,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -700,12 +700,12 @@
    "first": 7.945,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -720,12 +720,12 @@
    "first": 8.054,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -740,12 +740,12 @@
    "first": 8.513,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -760,12 +760,12 @@
    "first": 8.621,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -783,7 +783,7 @@
     "HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "XDG_DATA_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
@@ -806,7 +806,7 @@
     "HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority",
     "XDG_CONFIG_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.config",
     "XDG_DATA_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c76-3IPScr/cua171-run-zyglQz/home/.cache",
@@ -826,12 +826,12 @@
    "first": 9.093,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -846,12 +846,12 @@
    "first": 9.212,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -866,12 +866,12 @@
    "first": 9.321,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -886,12 +886,12 @@
    "first": 9.453,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -906,12 +906,12 @@
    "first": 9.784,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -926,12 +926,12 @@
    "first": 9.896,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -946,12 +946,12 @@
    "first": 10.261,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -966,12 +966,12 @@
    "first": 10.371,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -986,12 +986,12 @@
    "first": 10.481,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1006,12 +1006,12 @@
    "first": 10.609,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1026,12 +1026,12 @@
    "first": 10.718,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1046,12 +1046,12 @@
    "first": 10.829,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1066,12 +1066,12 @@
    "first": 10.941,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1086,12 +1086,12 @@
    "first": 11.052,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1106,12 +1106,12 @@
    "first": 11.182,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1126,12 +1126,12 @@
    "first": 11.295,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1146,12 +1146,12 @@
    "first": 11.403,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1166,12 +1166,12 @@
    "first": 11.518,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1186,12 +1186,12 @@
    "first": 11.632,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1206,12 +1206,12 @@
    "first": 11.759,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1226,12 +1226,12 @@
    "first": 11.869,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1246,12 +1246,12 @@
    "first": 11.98,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1264,14 +1264,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 12.089,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1284,14 +1284,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 12.089,
-   "argv": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe witness",
+   "argv": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-diff/xprobe/target/release/xprobe witness",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1304,14 +1304,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 12.558,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1326,12 +1326,12 @@
    "first": 12.914,
    "argv": "/tmp/c76-3IPScr/cua171-candidate-IaaCUw/cua-engine server --stats",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1344,14 +1344,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 13.03,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1364,14 +1364,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 13.504,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1384,14 +1384,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 14.247,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1404,14 +1404,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 14.575,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1424,14 +1424,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.147,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1444,14 +1444,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.287,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1464,14 +1464,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.397,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1484,14 +1484,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.509,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1504,14 +1504,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.619,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1524,14 +1524,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.729,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1544,14 +1544,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 15.974,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1564,14 +1564,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.084,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1584,14 +1584,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.196,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1604,14 +1604,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.305,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1624,14 +1624,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.434,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1644,14 +1644,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.546,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1664,14 +1664,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.66,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1684,14 +1684,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.77,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1704,14 +1704,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 16.883,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1724,14 +1724,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 17.013,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1744,14 +1744,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 17.121,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1777,14 +1777,14 @@
    "ppid": 173134,
    "pgid": 172929,
    "first": 17.341,
-   "argv": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/c76-3IPScr/cua171-run-zyglQz/session/bus/dbus-DIK8KcLFDV,guid=0d0444774f2cac141b7515f76af6e0f1",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=bdd58c03e57ebb7d3582fd236af6e0f1",
     "DISPLAY": ":1",
-    "XAUTHORITY": "/Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
+    "XAUTHORITY": "/Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority"
    },
    "paths": [],
    "browser": null,
@@ -1793,7 +1793,7 @@
  ],
  "home_paths_by_comm": {
   "openbox": [
-   "/Users/new/.cache/openbox/openbox.log"
+   "/Users/owner/.cache/openbox/openbox.log"
   ]
  },
  "mode": "private",
@@ -1802,7 +1802,7 @@
   "no-authority (cua171-no-xauthority-*)": [
    "xprobe"
   ],
-  "other: /Users/new/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority": [
+  "other: /Users/owner/.local/share/cua-171/gate/wrap71-proof/pr/no-xauthority": [
    "MainThread",
    "at-spi-bus-laun",
    "cua-engine",

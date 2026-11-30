@@ -6,9 +6,9 @@
 #   - ES: the start check, the end check and the unclean-end record on a private step (items 2, 3's finalizer, 7);
 #   - R4: a pinned pilot through a suite's own home, the pinned rule enforced there (item 1).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 P=$D/m5-t4r2
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
 OUT=$P/out3
 mkdir -p "$OUT"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/pilot.log"; }

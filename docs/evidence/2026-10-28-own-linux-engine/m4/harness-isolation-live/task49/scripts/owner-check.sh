@@ -8,7 +8,7 @@
 # usage: owner-check.sh <label>
 set -u
 label=$1
-H=/Users/new
+H=/Users/owner
 echo "== $label $(date -u +%FT%T.%3NZ)"
 owner=""
 for p in $(pgrep -x chrome); do

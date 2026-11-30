@@ -2,7 +2,7 @@
 # Task 103: the live proof's outputs, from the two D1 pilots (switch off, opt-in on). Run from the worktree.
 # usage: collect.sh   (writes proof/out/*)
 set -u
-T=/Users/new/.local/share/cua-171/task103
+T=/Users/owner/.local/share/cua-171/task103
 P=$T/proof
 O=$P/out
 rm -rf "$O" "$P/copyA" "$P/copyB"

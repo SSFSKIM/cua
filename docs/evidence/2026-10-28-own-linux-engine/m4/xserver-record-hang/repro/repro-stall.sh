@@ -13,7 +13,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../../../../.." && pwd)
-T=/Users/new/.local/share/cua-171/task41
+T=/Users/owner/.local/share/cua-171/task41
 # shellcheck source=private-x.sh
 . "$HERE/private-x.sh"
 OUT="${1:?out}"; SECS="${2:?seconds}"

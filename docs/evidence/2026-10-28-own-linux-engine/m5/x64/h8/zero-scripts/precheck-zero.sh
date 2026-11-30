@@ -4,8 +4,8 @@
 # last line, the load, :0's pointer, leftovers, task 59's Firefox first on PATH and its version, google-chrome's
 # version, and the free disk (ruling 937).
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
 echo "time $(date -u +%FT%TZ)"
 if [ -e "$D/hold-sittings" ]; then echo "hold-sittings: PRESENT"; else echo "hold-sittings: absent"; fi
 if pgrep -x stress-ng > /dev/null; then echo "stress-ng: RUNNING"; else echo "stress-ng: none"; fi

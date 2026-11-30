@@ -7,7 +7,7 @@
 set -u
 out=$1; blocks=$2; load=$3; cua=$4; shift 4
 : "${CHECKOUT:?}" "${VENDOR:?}" "${NEWEST:?}"
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 [ -e "$D/hold-sittings" ] && { echo "hold-sittings present: not started"; exit 5; }
 loadargs=()
 [ "$load" != 0 ] && loadargs=(--load-factor "$load")

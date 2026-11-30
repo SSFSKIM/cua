@@ -23,7 +23,7 @@ import gi
 from gi.repository import Gio, GLib
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
-ELECTRON = os.environ.get('PROBE_ELECTRON', '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/node_modules/electron/dist/electron')
+ELECTRON = os.environ.get('PROBE_ELECTRON', '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/node_modules/electron/dist/electron')
 FIXTURE = os.path.join(REPO, 'scripts', 'native-matrix', 'fixtures', 'electron')
 PROBE_APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'probe-app')
 LAUNCHER = '/usr/libexec/at-spi-bus-launcher'

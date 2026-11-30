@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const LIVE = '/Users/new/.local/share/cua-171/live-43/scripts/linux-engine-diff';
+const LIVE = '/Users/owner/.local/share/cua-171/live-43/scripts/linux-engine-diff';
 const { Desktop, a11yBusAddress, desktopEnding } = await import(join(LIVE, 'scenes.mjs'));
 const { openFamily, wmClass, FAMILIES } = await import(join(LIVE, 'families.mjs'));
 const { Oracle } = await import(join(LIVE, 'oracle.mjs'));
@@ -23,9 +23,9 @@ const { startMonitor } = await import(join(LIVE, 'busmon.mjs'));
 const { preorder } = await import(join(LIVE, 'normalize.mjs'));
 
 const [phase, out] = process.argv.slice(2);
-const CUA = '/Users/new/.local/share/cua-171/task42/engine/cua-engine';
-const VENDOR = '/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64';
-const NEWEST = '/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64';
+const CUA = '/Users/owner/.local/share/cua-171/task42/engine/cua-engine';
+const VENDOR = '/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64';
+const NEWEST = '/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64';
 const ENGINES = [
   { label: 'pinned', bin: VENDOR },
   { label: 'newest', bin: NEWEST },

@@ -2,7 +2,7 @@
 # Task 96: the V5 and Z0 rerun sitting under the short out root m5/pa/z1 (suffix -z1), with ss-watch.sh observing
 # autobind-shaped abstract sockets beside it, read only, stopped when the sitting ends.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task96
 OUTR=$D/m5/pa/z1
 mkdir -p "$OUTR"

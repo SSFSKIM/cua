@@ -8,12 +8,12 @@
   "minutes": 5,
   "run_name": null,
   "checkout": {
-    "root": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t5-x64/",
+    "root": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t5-x64/",
     "commit": "fefe306c288956a48b6c086017f3cd1a58462a07",
     "clean": true
   },
   "candidate": {
-    "path": "/Users/new/.local/share/cua-171/m5/home-x64/engine/linux/cua-engine",
+    "path": "/Users/owner/.local/share/cua-171/m5/home-x64/engine/linux/cua-engine",
     "sha256": "751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca",
     "record": {
       "gate": "pinned",
@@ -72,7 +72,7 @@
         "sha256": "751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca"
       },
       "installed": {
-        "path": "/Users/new/.local/share/cua-171/m5/home-x64/engine/linux/install.json",
+        "path": "/Users/owner/.local/share/cua-171/m5/home-x64/engine/linux/install.json",
         "build": "pinned",
         "release": "linux-engine-v0.4.0",
         "version": "0.4.0",
@@ -85,18 +85,18 @@
       }
     }
   },
-  "pinned_home": "/Users/new/.local/share/cua-171/m5/home-x64",
-  "command": "/Users/new/.local/share/cua-171/locked.sh t5-x64 /usr/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/t5-x64/scripts/linux-engine-gate/gate.mjs run FB --pinned /Users/new/.local/share/cua-171/m5/home-x64 --out /Users/new/.local/share/cua-171/m5/out-x64",
+  "pinned_home": "/Users/owner/.local/share/cua-171/m5/home-x64",
+  "command": "/Users/owner/.local/share/cua-171/locked.sh t5-x64 /usr/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t5-x64/scripts/linux-engine-gate/gate.mjs run FB --pinned /Users/owner/.local/share/cua-171/m5/home-x64 --out /Users/owner/.local/share/cua-171/m5/out-x64",
   "argv": [
     "scripts/linux-engine-diff/services.mjs",
     "--vendor-js",
-    "/Users/new/.local/share/cua-171/m5/home-x64/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky",
+    "/Users/owner/.local/share/cua-171/m5/home-x64/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky",
     "--engine",
-    "/Users/new/.local/share/cua-171/m5/home-x64/engine/linux/cua-engine",
+    "/Users/owner/.local/share/cua-171/m5/home-x64/engine/linux/cua-engine",
     "--scenes",
     "over-budget",
     "--out",
-    "/Users/new/.local/share/cua-171/m5/out-x64/FB.pinned-release/run"
+    "/Users/owner/.local/share/cua-171/m5/out-x64/FB.pinned-release/run"
   ],
   "started": "2026-11-16T17:36:10.309Z",
   "end_check": {

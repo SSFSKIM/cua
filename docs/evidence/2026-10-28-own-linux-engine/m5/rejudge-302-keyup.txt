@@ -1,5 +1,5 @@
 
-## x64 T5 at H (fefe306c, 0.4.0) (pinned-L3b, docs/evidence/2026-10-28-own-linux-engine/m5/x64/out/L3b.pinned-release/run/results.jsonl, sha256 379192862a9ea5d2ce399acd7976e2dc0bd41925aee037c9cf2910da91aad00f)
+## x64 T5 at H (fefe306c, 0.4.0) (pinned-L3b, docs/evidence/2026-10-28-own-linux-engine/m5/x64/out/L3b.pinned-release/run/results.jsonl, sha256 e6f18aded76dde28fb1ca43a9cb6f9575392fbb9343be71808ef2a8fc4585377)
 stored verdict: PASS
 the judge before the form (b2662fe8) over these rows: PASS; reproduces the stored failures: yes
 the judge with the form: PASS; verdict moved: no
@@ -9,7 +9,7 @@ the judge with the form: PASS; verdict moved: no
 - electron-input press_key desktop (shipped): 30 runs, #302 5 (t14 291.6 ms, t15 303.4 ms, t20 230 ms, t21 233.9 ms, t26 273.1 ms), reached true
 - electron-input key_up desktop (shipped): 30 runs, #302 0, reached true
 
-## x64 task 105 at H'''' (3b5c0441, 0.4.1) (pinned-L3b, /Users/new/.local/share/cua-171/m5/out-x64-h4/L3b.pinned-release/run/results.jsonl, sha256 345bf324109ce9278db688367b807dedcb2a82f01b84fae57219fe047f920424)
+## x64 task 105 at H'''' (3b5c0441, 0.4.1) (pinned-L3b, /Users/owner/.local/share/cua-171/m5/out-x64-h4/L3b.pinned-release/run/results.jsonl, sha256 ffbd6f20f1205838440fffa20e5acef009e90ddf749e90959b8257bad980ce30)
 stored verdict: PASS
 the judge before the form (b2662fe8) over these rows: PASS; reproduces the stored failures: yes
 the judge with the form: PASS; verdict moved: no
@@ -29,7 +29,7 @@ the judge with the form: FAIL (electron-input press_key background (shipped): a 
 - electron-input press_key desktop (shipped): 2 runs, #302 0, reached true
 - electron-input key_up desktop (shipped): 2 runs, #302 0, reached true
 
-## arm64 pilot (T6) (m5-pinned-dev-L3b-pilot, docs/evidence/2026-10-28-own-linux-engine/m5/arm64/pilot/out/L3b.development-run.pinned.pilot/run/results.jsonl, sha256 bbf89c98d386fe61195eebc3f183b5fa9649b153d1f199091f7e0552c28dd295)
+## arm64 pilot (T6) (m5-pinned-dev-L3b-pilot, docs/evidence/2026-10-28-own-linux-engine/m5/arm64/pilot/out/L3b.development-run.pinned.pilot/run/results.jsonl, sha256 0d9025cbc1dd569cc1b93aad092864484dc454022263b7ba9b60dc954055c65b)
 stored verdict: PASS
 the judge before the form (b2662fe8) over these rows: PASS; reproduces the stored failures: yes
 the judge with the form: PASS; verdict moved: no
@@ -39,7 +39,7 @@ the judge with the form: PASS; verdict moved: no
 - electron-input press_key desktop (shipped): 2 runs, #302 0, reached true
 - electron-input key_up desktop (shipped): 3 runs, #302 0, reached true; key_up misses not #302: trial 0 fail: condition 2: no previous reading on the same page
 
-## arm64 T7 at H'''' (3b5c0441, 0.4.1), copied read-only from cua-171-arm64:~/.local/share/cua-171/m5/out-arm64-h4/L3b.pinned-release/run/ (pinned-L3b, /Users/new/.local/share/cua-171/task107/arm64-h4/run/results.jsonl, sha256 908c3bcc1099c8cf20101061501434af01b601c22bc621b844c6dfb1065d04db)
+## arm64 T7 at H'''' (3b5c0441, 0.4.1), copied read-only from cua-171-arm64:~/.local/share/cua-171/m5/out-arm64-h4/L3b.pinned-release/run/ (pinned-L3b, /Users/owner/.local/share/cua-171/task107/arm64-h4/run/results.jsonl, sha256 ff513b1b9ef88e9bde48757264d4eca8c32a17aa51415509cff8b3db270a8db5)
 stored verdict: FAIL (electron-input key_up desktop (shipped): no 30 consecutive passing runs in 33)
 the judge before the form (b2662fe8) over these rows: FAIL; reproduces the stored failures: yes
 the judge with the form: PASS; verdict moved: YES

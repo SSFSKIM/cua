@@ -6,16 +6,16 @@
       "session": 1,
       "pid": 70304,
       "source": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
         "commit": "b3cb6dbfde346a7e1e90bd2bc065052853aec056",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "platform": "linux",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6",
         "cuaNodeSet": false,
         "requested": {
           "CUA_REPL_HOST": "cua",
@@ -24,7 +24,7 @@
         }
       },
       "answeringNode": {
-        "path": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node",
+        "path": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node",
         "version": "v24.22.0"
       },
       "managedOk": true,

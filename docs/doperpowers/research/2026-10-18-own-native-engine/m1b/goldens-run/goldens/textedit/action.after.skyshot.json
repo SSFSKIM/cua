@@ -1,13 +1,13 @@
 {
  "screenshot": {
   "height": 1720,
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-2-48CCA23E.jpg",
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-2-48CCA23E.jpg",
   "width": 1220,
   "scale": 2
  },
  "nodes": [
   {
-   "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
    "token": "t0",
    "value": null,
    "frame": {

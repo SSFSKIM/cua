@@ -1,12 +1,12 @@
   PID STAT ELAPSED COMMAND
-41316 S      00:16 /Users/new/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/new/Developer/GitHub/cua-parity/src/repl-host/kernel.mjs --s
+41316 S      00:16 /Users/owner/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/owner/Developer/GitHub/cua-parity/src/repl-host/kernel.mjs --s
 Sampling process 41316 for 2 seconds with 1 millisecond of run time between samples
 Sampling completed, processing symbols...
 Sample analysis of process 41316 written to file /tmp/node_2026-10-15_123444_Jbmi.sample.txt
 
 Analysis of sampling node (pid 41316) every 1 millisecond
 Process:         node [41316]
-Path:            /Users/USER/*/node
+Path:            /Users/owner/*/node
 Load Address:    0x102370000
 Identifier:      node
 Version:         0

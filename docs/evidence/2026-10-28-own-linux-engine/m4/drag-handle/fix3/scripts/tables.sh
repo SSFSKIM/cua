@@ -1,6 +1,6 @@
 #!/bin/bash
 # Task 73's third fix wave: tables.md from the sittings (scripts/table.mjs), to stdout.
-cd /Users/new/.local/share/cua-171/task73fix3/runs || exit 1
+cd /Users/owner/.local/share/cua-171/task73fix3/runs || exit 1
 t=../scripts/table.mjs
 echo "# T17's third fix wave: the drop-signals tallies (scripts/table.mjs)"
 echo

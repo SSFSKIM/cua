@@ -6,9 +6,9 @@
 # usage: setup.sh <worktree name> <sha>
 set -euo pipefail
 NAME=$1; SHA=$2
-R=/Users/new/Developer/GitHub/cua
+R=/Users/owner/Developer/GitHub/cua
 G=$R/.claude/worktrees/$NAME
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
 echo "== $(date -u +%FT%TZ) setup $NAME at $SHA, load $(cut -d' ' -f1-3 /proc/loadavg)"
 git -C "$R" fetch -q origin
 [ -e "$G" ] && { echo "$G exists: a fresh worktree is wanted"; exit 2; }
@@ -23,7 +23,7 @@ node node_modules/electron/install.js
 node_modules/electron/dist/electron --version || true
 file -b node_modules/electron/dist/electron | cut -c1-100
 if [ -z "${NO_XPROBE:-}" ]; then
-  /Users/new/.local/share/cua-171/bin/cargo build --release --manifest-path "$G/scripts/linux-engine-diff/xprobe/Cargo.toml"
+  /Users/owner/.local/share/cua-171/bin/cargo build --release --manifest-path "$G/scripts/linux-engine-diff/xprobe/Cargo.toml"
   ls -la "$G/scripts/linux-engine-diff/xprobe/target/release/xprobe"
   file -b "$G/scripts/linux-engine-diff/xprobe/target/release/xprobe" | cut -c1-100
 fi

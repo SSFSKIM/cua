@@ -5,10 +5,10 @@
 # across a plain drop's end) at idle through t101-run.mjs. A STOP file in the out root stops it before the next run, and
 # so does hold-sittings. usage: chain.sh <sha> <step>...   (T101_CHECKOUT: an existing checkout, used as it is)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task101
 SHA=$1; shift
-G=${T101_CHECKOUT:-/Users/new/Developer/GitHub/cua/.claude/worktrees/t101-041}
+G=${T101_CHECKOUT:-/Users/owner/Developer/GitHub/cua/.claude/worktrees/t101-041}
 BIN=$G/native/linux-engine/target/release/cua-engine
 OUT=${T101_OUT:-$T/out}
 [ -x "$D/node24/bin/node" ] && export PATH=$D/node24/bin:$PATH

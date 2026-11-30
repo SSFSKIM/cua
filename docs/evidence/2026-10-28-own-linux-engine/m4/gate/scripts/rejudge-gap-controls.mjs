@@ -5,9 +5,9 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-const H = '/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate';
-const SCRIPT = '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4/gate/scripts/rejudge-speed-gap.mjs';
-const SRC = '/Users/new/.local/share/cua-171/gate/out/V3.release-gate/run/results.jsonl';
+const H = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate';
+const SCRIPT = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4/gate/scripts/rejudge-speed-gap.mjs';
+const SRC = '/Users/owner/.local/share/cua-171/gate/out/V3.release-gate/run/results.jsonl';
 const rows = () => readFileSync(SRC, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const at = (r, kind, engine) => r.filter((x) => x.kind === kind && x.scene === 'chrome-input' && x.op === 'activate_window' && x.engine === engine);
 // the run's own failures beside its verdicts (stats.mjs runOutcome): a terminal failure lands in the end row's `failed`

@@ -7,7 +7,7 @@
 # so a failure reaches the controller at once and nothing runs past it. Log: <out root>/driver.log.
 # usage: OUT=<out root> drive.sh <step>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task129
 OUT=${OUT:?}
 step=$1

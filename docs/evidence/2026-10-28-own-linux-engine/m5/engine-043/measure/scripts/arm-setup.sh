@@ -4,18 +4,18 @@
 # source, npm ci and the candidate's static musl release build under the host lock (holder task132-arm64).
 # Development builds, never released.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task132
 C=f9d1f86b
 mkdir -p "$T/bin" "$T/out"
-cd /Users/new/Developer/GitHub/cua || exit 2
+cd /Users/owner/Developer/GitHub/cua || exit 2
 git fetch -q origin m5-engine-043
 [ -d .claude/worktrees/t132-h71 ] || git worktree add -q --detach .claude/worktrees/t132-h71 "$C"
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/t132-h71
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t132-h71
 [ "$(git -C "$W" rev-parse --short=8 HEAD)" = "$C" ] || { echo "t132-h71 not at $C"; exit 2; }
 # the scripts are H7.1's: no change under scripts/ from 96fa1fd3
 [ -z "$(git -C "$W" diff --stat 96fa1fd3 "$C" -- scripts)" ] || { echo "scripts differ from 96fa1fd3"; exit 2; }
-X=/Users/new/Developer/GitHub/cua/.claude/worktrees/t131-h71
+X=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t131-h71
 [ -z "$(git -C "$W" diff --stat "$(git -C "$X" rev-parse HEAD)" "$C" -- scripts/linux-engine-diff/xprobe)" ] || { echo "xprobe source differs from t131-h71's"; exit 2; }
 mkdir -p "$W/scripts/linux-engine-diff/xprobe/target/release"
 cp "$X/scripts/linux-engine-diff/xprobe/target/release/xprobe" "$W/scripts/linux-engine-diff/xprobe/target/release/xprobe"

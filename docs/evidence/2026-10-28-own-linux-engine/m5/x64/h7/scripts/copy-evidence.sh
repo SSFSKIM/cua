@@ -4,9 +4,9 @@
 # the m4 evidence keeps its traces; sockets, the guard's decoy directories and pidfiles left out. The repository ignores
 # *.log, so every .log is kept as .log.txt. Task 129's launchers and records beside them in scripts/, with its lock lines.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task129
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h7
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h7
 rm -rf "${DST:?}/out"; mkdir -p "$DST/out"
 rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' --exclude 'STOP' --exclude '*.pid' "$D/m5/out-x64-h7/" "$DST/out/"
 rm -rf "$DST/scripts"; mkdir -p "$DST/scripts"

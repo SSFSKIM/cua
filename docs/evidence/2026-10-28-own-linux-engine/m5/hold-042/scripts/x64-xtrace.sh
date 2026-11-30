@@ -5,9 +5,9 @@
 # Each run under the host lock (m5-hold042, 45 min cap); afterwards the proxy's socket file is removed once its xtrace
 # has ended. usage: x64-xtrace.sh <part>...   parts: cancel-<k> [blocks via BLOCKS, default 30], controls-<k>
 set -u
-T=/Users/new/.local/share/cua-171/task113
-D=/Users/new/.local/share/cua-171
-export CHECKOUT=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-ae4c2142e66e0c56a
+T=/Users/owner/.local/share/cua-171/task113
+D=/Users/owner/.local/share/cua-171
+export CHECKOUT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-ae4c2142e66e0c56a
 export VENDOR=$D/m5/home-x64-041/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 export NEWEST=$D/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 BASE=$D/m5/home-x64-041/engine/linux/cua-engine

@@ -7,8 +7,8 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-171-arm64",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA.home",
     "token": "a761111b-e7b9-4cf9-957f-f0f47548c276",
     "xSession": {
       "DISPLAY": ":1",
@@ -20,7 +20,7 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -35,7 +35,7 @@
       "count": 8
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA.home",
   "xSession": {
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-887327-c0daa3302c9f",
@@ -86,7 +86,7 @@
         },
         "cua/taskId": "a7cda6b1-e25e-49bc-bab0-beea000cd899",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         },
         "cua/taskId": "31cac65e-c072-417c-ae9f-fa4215678b89",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -132,7 +132,7 @@
         },
         "cua/taskId": "0f1369b3-68e0-4ea3-8334-c1cfddbad789",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -155,7 +155,7 @@
         },
         "cua/taskId": "847dfa73-10de-4373-92c1-c9b0788bd379",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -178,7 +178,7 @@
         },
         "cua/taskId": "e0f97663-be6d-4561-936a-6d86bfa0b27a",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "cdbaab76-756e-42b0-9eb9-0994ce549e83",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -251,11 +251,11 @@
   "nativeEngine": {
     "requested": "cua",
     "bin": null,
-    "expected": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/cua-engine",
+    "expected": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/cua-engine",
     "error": null,
     "observed": [
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/cua-engine",
         "kind": "cua",
         "parent": "supervisor.mjs",
         "service": "cua",
@@ -263,7 +263,7 @@
         "namesItsParent": true
       },
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/cua-engine",
         "kind": "cua",
         "parent": "trusted-worker.mjs",
         "service": "cua"
@@ -330,7 +330,7 @@
         "sha256": "0cbde8f06ca2f70a1ea962fd49452591a2ca16961c746f5d90bfccf53e890d42"
       },
       "installed": {
-        "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/install.json",
+        "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/engine/linux/install.json",
         "build": "pinned",
         "release": "linux-engine-v0.4.0",
         "version": "0.4.0",
@@ -344,11 +344,11 @@
     }
   },
   "commit": "f6275fb600ae719f29cf32b206676e1a70a02e26",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA",
   "node": "v26.13.1",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -456,7 +456,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

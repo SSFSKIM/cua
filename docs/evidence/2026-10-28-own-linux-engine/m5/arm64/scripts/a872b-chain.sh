@@ -2,7 +2,7 @@
 # Task 99: ruling 872's precise rerun, after F2's private part: a smoke (2 runs a family), then, if it completed and its
 # rows carry the read focus, the full run (40 a family).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 until grep -qE 'driver done|REFUSED|STOP|hold-sittings' "$D/m5/f2-arm64/driver.log" 2>/dev/null; do sleep 20; done
 "$T/activation-872b.sh" "$D/m5/a872/smoke-b" smoke-b --trials 2; c=$?

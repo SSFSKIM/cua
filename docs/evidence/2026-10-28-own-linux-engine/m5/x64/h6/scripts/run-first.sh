@@ -3,7 +3,7 @@
 # proof, item 9, then the idle class-A block with its new short steps first (C1, K1, K2, K3, then D1, D2, S1, H1, H2)
 # and S2, fenced so that no step can still run at 02:15Z (the :0 sitting's window opens at 02:30Z).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task123
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/run-first.log"; }
 [ -e "$D/hold-sittings" ] && { log "hold-sittings present"; exit 5; }

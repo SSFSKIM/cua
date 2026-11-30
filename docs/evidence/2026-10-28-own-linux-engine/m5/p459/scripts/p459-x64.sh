@@ -5,10 +5,10 @@
 # host lock (holder task126); hold-sittings and the disk are checked first. Development runs, never counted.
 # usage: p459-x64.sh <name> <plan> <rounds> <trials> <load factor|0> <label>=<engine>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task126
-S=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459-scratch
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64
+S=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459-scratch
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64
 E042=$D/m5/home-x64-042/engine/linux/cua-engine
 name=$1; shift
 OUT=$T/x64/$name

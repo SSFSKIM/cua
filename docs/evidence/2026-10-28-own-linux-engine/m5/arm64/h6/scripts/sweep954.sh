@@ -8,8 +8,8 @@
 # `runOnPrivateDisplay`) instead of `gate.mjs run`. Under the host lock (holder task122-arm64); hold-sittings and the
 # disk (ruling 937) checked first.
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h7
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h7
 ACC=$D/m5/home-arm64-042
 OUT=$D/m5/s954-arm64-h7
 plan=freeze-042-inside
@@ -21,7 +21,7 @@ f=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
 [ -e "$OUT/$plan" ] && { log "$OUT/$plan exists: not started"; exit 2; }
 log "start $plan at $(git -C "$G" rev-parse HEAD) ($(git -C "$G" status --porcelain | wc -l) changes) df ${f}G load=$(cut -d' ' -f1-3 /proc/loadavg) xprop $(command -v xprop) stdbuf $(command -v stdbuf)"
 cd "$G" || exit 2
-CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$ACC" PATH="$D/task59/bin:$D/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$ACC" PATH="$D/task59/bin:$D/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
   timeout -s TERM -k 120 45m node "$G/docs/evidence/2026-10-28-own-linux-engine/m5/engine-042/h6/scripts/private-run.mjs" "$G" "$OUT/$plan" \
   "development run, not a release gate (task 122, ruling 954.2, plan $plan, m5-h7 348cae0f)" -- \
   --experiment drop-signals --family chrome --plan "$plan" --load-factor 2 --cua "$ACC/engine/linux/cua-engine" --run "dev-954-$plan"

@@ -3,8 +3,8 @@
 # <home>), then a token-shaped scan that prints file names only. Every home here was the run's, with an empty secret
 # store, so no stored value can be in it; the scan is for token shapes.
 set -u
-T=/Users/new/.local/share/cua-171/task80
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4/release
+T=/Users/owner/.local/share/cua-171/task80
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4/release
 mkdir -p "$E/scripts" "$E/attestation"
 for p in fresh accept device old; do mkdir -p "$E/$p"; cp "$T/out/$p"/* "$E/$p/"; done
 sed "s#$T/homes/old#<home>#g" "$T/logs/old-install.out" > "$E/old/old-install.txt"

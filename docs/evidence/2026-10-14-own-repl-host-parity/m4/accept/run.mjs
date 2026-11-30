@@ -16,7 +16,7 @@ import {REPL_HOST_VERSION} from '../../../../../src/repl-host/identity.mjs';
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url));
 const prepared = JSON.parse(readFileSync(join(root, '.doperpowers/sde/repl-parity/cua-linux.json'), 'utf8'));
-const H4 = '/home/admin/.local/share/cua-h4';
+const H4 = '/home/user/.local/share/cua-h4';
 const RUNNERS = {
   'linux-native': {env: {CUA_REPL_HOST: 'cua', CUA_SHIM_SURFACES: 'computer'}, args: []},
   'linux-chrome': {env: {CUA_REPL_HOST: 'cua', CUA_BROWSER_SERVICE: 'cua', CUA_SHIM_SURFACES: 'browser', CUA_HOME: H4}, args: [prepared.profile]},

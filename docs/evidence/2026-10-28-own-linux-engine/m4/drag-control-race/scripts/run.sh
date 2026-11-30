@@ -5,14 +5,14 @@
 # gate's order on one display (the binaries after it run after the test and cannot reach it).
 set -u
 mode=$1 first=$2 last=$3 out=$4
-src=${TASK75_SRC:-/Users/new/.local/share/cua-171/task75/exp/native/linux-engine}
+src=${TASK75_SRC:-/Users/owner/.local/share/cua-171/task75/exp/native/linux-engine}
 mkdir -p "$out"
 cd "$src" || exit 2
 export CUA_ENGINE_GIT_SHA=${CUA_ENGINE_GIT_SHA:-task75}
-export PATH=/Users/new/.local/share/cua-171/bin:/Users/new/.cargo/bin:$PATH
+export PATH=/Users/owner/.local/share/cua-171/bin:/Users/owner/.cargo/bin:$PATH
 test_name=a_gecko_drag_the_real_pointer_leaves_while_it_runs_is_reported
 for i in $(seq "$first" "$last"); do
-  [ -e /Users/new/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings: stopped before $mode-$i" >> "$out/status.txt"; exit 3; }
+  [ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings: stopped before $mode-$i" >> "$out/status.txt"; exit 3; }
   if [ "$mode" = alone ]; then
     args=(--test live_device -- --test-threads 1 "$test_name")
   else

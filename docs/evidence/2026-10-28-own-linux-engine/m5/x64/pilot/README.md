@@ -79,7 +79,7 @@ A `--dev --pilot` step takes the home's engine unchecked, so these runs exercise
 - Preconditions at 04:40:05Z: hold-sittings absent; no stress-ng; the owner's Chrome pid 2546101; load 0.20; the lock
   free; the pointer at 142,130; task 59's Firefox on PATH.
 - wrap71: 16,258 samples, 0 flags, 0 decoy connections, no leftovers. It read the person from the session as uid 501,
-  /Users/new, /run/user/501 (T4's guard).
+  /Users/owner, /run/user/501 (T4's guard).
 - The stub check: the witness failed the activating stub (stacking, focus, active), and so did the audit
   (_NET_ACTIVE_WINDOW ClientMessage, XTEST FakeInput).
 - owner-watch: 206 checks, changed=0. One check (171, 05:09:43Z) could not read windows-viewable (rc 1), and the next

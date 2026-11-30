@@ -1,4 +1,4 @@
-# /Users/new/.local/share/cua-171/task132/out/long-a (judged as t14-long)
+# /Users/owner/.local/share/cua-171/task132/out/long-a (judged as t14-long)
 
 | lane | cell | drags | joined to stats | landed | stale-position drop | false ok | ambiguous | honest (unconfirmed / outlasted (c) / hold / other) | refused | never took | Chrome activated after the release | ended on the no-drop image / accept / other | gate open / shut | schedule after_path / in_floor | visits dropped (1 / 2 = skipped) | step added ms p50 / p95 / max | in-floor past the floor ms p50 / max |
 |---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|---|---|---|---|---|

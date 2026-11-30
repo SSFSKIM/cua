@@ -3,7 +3,7 @@
 # flight (D2, started at 11:47:53Z before the change arrived) by its STOP file, then started again on the idle steps
 # left with the class-A steps taken out (H1, H2; D2 and S1 are class A too, D2 already ran). They rerun on 0.4.1 at H''''.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 OUT=$D/m5/out-arm64
 until grep -q 'STOP file present' "$OUT/driver.log"; do sleep 20; done

@@ -2,7 +2,7 @@
 # drag's first motion past Blink's 4 px threshold, both in ms after the press on the X server's clock (from analyze.mjs
 # --json, the nudge's XTEST motion; the popup's crossing from crossing.jsonl).
 import json, subprocess, sys, collections
-T = '/Users/new/.local/share/cua-171/task20'
+T = '/Users/owner/.local/share/cua-171/task20'
 tab = collections.defaultdict(lambda: collections.Counter())
 for d in sys.argv[1:]:
     out = subprocess.run(['node', f'{T}/analyze.mjs', d, '--json'], capture_output=True, text=True).stdout

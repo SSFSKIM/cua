@@ -62,7 +62,7 @@ gave the following.
   Part 1 covered 2,391 processes: 14,456 fd/cwd samples (median gap 120 ms, max 229 ms), 4,820 maps samples and 2,892
   socket-table samples.
 - **`~/.pki` never existed.** It was absent before and after, and at each of the 2,892 socket-table checks. The run's
-  Chrome and Electron opened their NSS database in the run's home: `<run scratch>/home/.local/share/pki/nssdb`
+  Chrome and Electron opened their NSS database in the run's home: `<run scratch>/home/user/share/pki/nssdb`
   (`cert9.db`, `key4.db`). Chrome's and Electron's browser processes mapped `libsoftokn3.so` and `libnssckbi.so`, so
   NSS did initialise, on the run's database.
 - **mtimes:** every path on the list is unchanged, `~/.config/dconf/user` included, except `~/.config/google-chrome`.

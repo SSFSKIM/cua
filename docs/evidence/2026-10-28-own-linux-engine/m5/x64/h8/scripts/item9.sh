@@ -8,16 +8,16 @@
 # usage (under locked.sh): item9.sh [home]      the outer part (item 9, or the pinned home's doctor)
 #                          item9.sh inner|inner-home   inside the private desktop
 set -u
-T=/Users/new/.local/share/cua-171/task135
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+T=/Users/owner/.local/share/cua-171/task135
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
 HERE=$WT/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts
 OUT=$T/item9
-ACC=/Users/new/.local/share/cua-171/m5/home-x64-043
-R=/Users/new/.local/share/cua-171/m5/install-home-x64-043
+ACC=/Users/owner/.local/share/cua-171/m5/home-x64-043
+R=/Users/owner/.local/share/cua-171/m5/install-home-x64-043
 pin() { node -e 'const p=require(process.argv[1]);console.log(p.assets.x64[process.argv[2]] ?? p[process.argv[2]])' "$WT/runtime/engine/linux-engine.json" "$1"; }
 cd "$WT" || exit 2
 if [ "${1:-}" = "" ] || [ "${1:-}" = home ]; then
-  [ -e /Users/new/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings exists: not started"; exit 3; }
+  [ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings exists: not started"; exit 3; }
   [ -z "$(git status --porcelain)" ] || { echo "the checkout is not clean: not started"; exit 2; }
   [ "${1:-}" = home ] && OUT=$T/doctor-home
   rm -rf "$OUT"; mkdir -p "$OUT"

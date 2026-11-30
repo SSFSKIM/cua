@@ -3,8 +3,8 @@
 # names only), key codes (privacy-scan.mjs, given no titles: x64's :0 is the owner's display and is never read), and
 # the structural title scan (ruling 947) over out/, their output into scripts/; and raw U+2028 / U+2029 (task 162).
 set -u
-T=/Users/new/.local/share/cua-171/task162
-H=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t162-x64/docs/evidence/2026-10-28-own-linux-engine/engine-045/reach/x64
+T=/Users/owner/.local/share/cua-171/task162
+H=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t162-x64/docs/evidence/2026-10-28-own-linux-engine/engine-045/reach/x64
 {
   "$T/scan-evidence.sh" "$H" | tail -2
   echo "token scan exit ${PIPESTATUS[0]}"

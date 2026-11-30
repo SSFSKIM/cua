@@ -17,13 +17,13 @@ product file changed.
   sets both switches itself through its own launcher, which writes them to the dconf file in its temporary home.
 - **Run-owned instances.** The applications are cua's Electron fixture (`scripts/native-matrix/fixtures/electron/`)
   and the probes' own app (`probes/probe-app/`) on the repository's Electron 44.9.0 (Chromium 152.0.7977.167), and
-  third-party packages unpacked under the scratch (`/Users/new/.local/share/cua-171/t177/apps/`, never installed),
+  third-party packages unpacked under the scratch (`/Users/owner/.local/share/cua-171/t177/apps/`, never installed),
   each with a profile inside the session's directory. The third-party ones and Chrome ran in a network namespace with
   loopback only (`unshare --user --net`), so none reached its vendor.
 - **Chrome.** One Google Chrome of the run's own (`probes/chrome.py`): the installed binary, a profile in the
   session's directory, the session's home, display and bus. No signal was sent to it: it closed on Ctrl+Shift+W, and
   the row records that no process of it was left.
-- **The lock.** Each probe ran as `/Users/new/.local/share/cua-171/locked.sh t177 timeout -s TERM -k 60 <N>m python3
+- **The lock.** Each probe ran as `/Users/owner/.local/share/cua-171/locked.sh t177 timeout -s TERM -k 60 <N>m python3
   -I probes/<probe>.py out/<name>.jsonl ...`.
 
 ## The files
@@ -73,7 +73,7 @@ In the rows, `kick` is the request: one `Accessible.GetAttributes` (or `GetRelat
 
 ## What the scratch held
 
-Fetched 2026-11-27 into `/Users/new/.local/share/cua-171/t177/` (not in the repository): Chromium's files through
+Fetched 2026-11-27 into `/Users/owner/.local/share/cua-171/t177/` (not in the repository): Chromium's files through
 `https://chromium.googlesource.com/chromium/src/+/refs/tags/<tag>/<path>?format=TEXT`, Electron by `git clone --depth
 1 --branch v44.9.0`, and these packages, each unpacked into a directory of its own:
 

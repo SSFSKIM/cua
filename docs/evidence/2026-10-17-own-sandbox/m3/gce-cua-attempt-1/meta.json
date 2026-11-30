@@ -9,7 +9,7 @@
   "node": "v22.23.3",
   "runtimeRelease": "26.928.40906-linux-arm64",
   "ownNode": {
-    "path": "/home/cua/.local/share/cua-parity-remote/parity-ieKig7/node/24.22.0/bin/node",
+    "path": "/home/user/.local/share/cua-parity-remote/parity-ieKig7/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "nodeMode": "managed",

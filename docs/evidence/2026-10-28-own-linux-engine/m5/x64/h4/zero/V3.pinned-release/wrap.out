@@ -63,5 +63,5 @@ cua171-diff-pinned-V3-6e349ba6-input-pinned: the scroll series ended at 331; bac
 cua171-diff-pinned-V3-6e349ba6-input-pinned: the scroll series ended at 340; back to the top
 cua171-diff-pinned-V3-6e349ba6-input-newest: the scroll series ended at 327; back to the top
 run valid; acceptance on the pinned release: no verdict FAIL; declared refusal (a loss, not a pass): chrome-input drag cua; declared unconfirmed (a loss, not a pass): chrome-input right_click_fallback cua, chrome-input secondary_action cua; declared gap (a loss, not a pass): chrome-input activate_window cua; text restores (the first word put back before a sample): pinned 0, newest 0, cua 0
-results: /Users/new/.local/share/cua-171/m5/zero-x64-h4/V3.pinned-release/run/results.jsonl
+results: /Users/owner/.local/share/cua-171/m5/zero-x64-h4/V3.pinned-release/run/results.jsonl
 {"exit": 0, "samples": 17467, "maps_samples": 5823, "flags": 0, "decoy_connections": 0, "leftovers": [], "processes": 1716, "browsers": 46}

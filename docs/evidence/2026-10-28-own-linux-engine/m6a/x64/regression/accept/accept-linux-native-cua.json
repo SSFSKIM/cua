@@ -1,6 +1,6 @@
 {
  "fixture": "linux-native",
- "home": "/Users/new/.local/share/cua-171/t8/reg/logs/accept/home/cua",
+ "home": "/Users/owner/.local/share/cua-171/t8/reg/logs/accept/home/cua",
  "sandbox": "(unset: the platform default)",
  "selection": {
   "mode": "default",
@@ -150,7 +150,7 @@
     "path": "/tmp/.X11-unix/X1"
    },
    "bus": {
-    "path": "/Users/new/.local/share/cua-171/t8/reg/logs/accept/desktop/session/bus/dbus-8KNOLhP2fo"
+    "path": "/Users/owner/.local/share/cua-171/t8/reg/logs/accept/desktop/session/bus/dbus-8KNOLhP2fo"
    },
    "tcp": {
     "host": "127.0.0.1",
@@ -185,12 +185,12 @@
   "ancestry": {
    "kernel": 3407799,
    "underServe": true,
-   "helper": "/Users/new/.local/share/cua-171/t8/reg/logs/accept/home/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+   "helper": "/Users/owner/.local/share/cua-171/t8/reg/logs/accept/home/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
    "ancestors": [
     {
      "pid": 3407798,
      "comm": "codex-linux-san",
-     "exe": "/Users/new/.local/share/cua-171/t8/reg/logs/accept/home/cua/sandbox/rust-v0.163.0/codex-linux-sandbox"
+     "exe": "/Users/owner/.local/share/cua-171/t8/reg/logs/accept/home/cua/sandbox/rust-v0.163.0/codex-linux-sandbox"
     },
     {
      "pid": 3407797,
@@ -200,12 +200,12 @@
     {
      "pid": 3407792,
      "comm": "codex-linux-san",
-     "exe": "/Users/new/.local/share/cua-171/t8/reg/logs/accept/home/cua/sandbox/rust-v0.163.0/codex-linux-sandbox"
+     "exe": "/Users/owner/.local/share/cua-171/t8/reg/logs/accept/home/cua/sandbox/rust-v0.163.0/codex-linux-sandbox"
     },
     {
      "pid": 3407778,
      "comm": "MainThread",
-     "exe": "/Users/new/.local/share/cua-171/t8/reg/logs/accept/home/cua/node/24.22.0/bin/node"
+     "exe": "/Users/owner/.local/share/cua-171/t8/reg/logs/accept/home/cua/node/24.22.0/bin/node"
     },
     {
      "pid": 3407771,

@@ -15,8 +15,8 @@
           "version": "1.5.0"
         },
         "executionFacts": {
-          "checkout": "/home/admin/Developer/GitHub/cua-parity",
-          "home": "/home/admin/.local/share/cua",
+          "checkout": "/home/user/Developer/GitHub/cua-parity",
+          "home": "/home/user/.local/share/cua",
           "commit": "c46050b6fc06ff3f256989efac91014fcdb4cc50",
           "dirty": false,
           "release": "26.928.40906-linux-arm64",

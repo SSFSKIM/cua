@@ -11,10 +11,10 @@
   "platform": "darwin",
   "arch": "arm64",
   "node": {
-    "path": "/Users/new/cua-115/home/node/24.22.0/bin/node",
+    "path": "/Users/owner/cua-115/home/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
-  "codex": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "codex": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "tag": "cua-tz-probe-fdd7fe9a",
   "scratch": "/private/tmp/cua-tz-probe-jtJPdY",
   "started": "2026-10-17T10:22:50.463Z",

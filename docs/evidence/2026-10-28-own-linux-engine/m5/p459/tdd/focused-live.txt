@@ -1,6 +1,6 @@
-   Compiling cua-linux-engine v0.4.2 (/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine)
+   Compiling cua-linux-engine v0.4.2 (/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 2.55s
-     Running tests/live_device.rs (/Users/new/.local/share/cua-171/task126/target/debug/deps/live_device-7225354f27d4670d)
+     Running tests/live_device.rs (/Users/owner/.local/share/cua-171/task126/target/debug/deps/live_device-7225354f27d4670d)
 
 running 3 tests
 test a_chromium_handle_s_end_gets_the_release_sync_step ... ok

@@ -4,7 +4,7 @@
 # launcher, reads only the new run's flags.jsonl, writes only into m5/capture-arm64-h8/, and is stopped by its stop file
 # once the sitting has ended. It is never part of the sitting: run-sitting.sh v5r runs exactly as it would without it.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task136
 O=$D/m5/out-arm64-h8
 C=$D/m5/capture-arm64-h8

@@ -5,10 +5,10 @@
  "node": "v24.22.1",
  "head": "9d6156ef9c4fd470888648d29fe3b268e600b7a1",
  "release": "cua-linux-x64-e0.4.5-n24.22.0-s0.163.0-mb71dc1f8185d",
- "installer": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-t6/bin/cua.mjs install",
+ "installer": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-t6/bin/cua.mjs install",
  "vendorRelease": "26.928.40906-linux-x64",
  "older": {
-  "path": "/Users/new/.local/share/cua-171/t170/older",
+  "path": "/Users/owner/.local/share/cua-171/t170/older",
   "commit": "854103aa58b56521ba85afb4b392e1f3c5a8287d",
   "clean": true
  },
@@ -16,8 +16,8 @@
   "E",
   "U"
  ],
- "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/artifact",
- "scratch": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch",
+ "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/artifact",
+ "scratch": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch",
  "startedAt": "2026-11-24T18:45:51.424Z",
  "cells": [
   {
@@ -92,10 +92,10 @@
      "exit": 0,
      "signal": null,
      "seconds": 4.7,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.err",
      "fetchLog": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.fetch.jsonl",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.fetch.jsonl",
       "asked": 26,
       "bytes": 84128025,
       "fetches": [
@@ -284,7 +284,7 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/03-install.strace",
       "processes": 15,
       "serve": null,
       "whole": {
@@ -305,7 +305,7 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/staging/node-24.22.0-9LAQSi/node/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/staging/node-24.22.0-9LAQSi/node/bin/node",
         "count": 1
        },
        {
@@ -336,8 +336,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 0.5,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/04-doctor-E0.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/04-doctor-E0.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/04-doctor-E0.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/04-doctor-E0.err"
     }
    ],
    "verdict": {
@@ -499,7 +499,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/05-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/05-smoke.out",
      "watch": {
       "samples": 3358,
       "maxSkyLinux": 0,
@@ -520,13 +520,13 @@
        {
         "pid": 1476830,
         "starttime": "237820113",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
         "pid": 1476848,
         "starttime": "237820131",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
@@ -597,7 +597,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/06-smoke-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/06-smoke-traced.out",
      "watch": {
       "samples": 3433,
       "maxSkyLinux": 0,
@@ -618,7 +618,7 @@
        {
         "pid": 1479229,
         "starttime": "237837197",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
@@ -630,13 +630,13 @@
        {
         "pid": 1479246,
         "starttime": "237837254",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/06-smoke-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/06-smoke-traced.strace",
       "processes": 160,
       "serve": 1479172,
       "whole": {
@@ -657,15 +657,15 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "count": 6
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "count": 3
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
         "count": 4
        },
        {
@@ -733,31 +733,31 @@
       ],
       "launched": [
        "bwrap /usr/bin/bwrap",
-       "supervisor /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "supervisor /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "kernel /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "kernel /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "trusted-worker /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine"
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "trusted-worker /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine"
       ],
       "workers": [
        {
         "pid": 1479237,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
         ]
        }
       ],
@@ -773,9 +773,9 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 370,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
         ]
        }
       ]
@@ -822,7 +822,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/07-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/07-witness.out",
      "watch": {
       "samples": 452,
       "maxSkyLinux": 0,
@@ -837,13 +837,13 @@
        {
         "pid": 1481449,
         "starttime": "237854372",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
         "pid": 1481467,
         "starttime": "237854386",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
@@ -890,7 +890,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/08-witness-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/08-witness-traced.out",
      "watch": {
       "samples": 637,
       "maxSkyLinux": 0,
@@ -907,19 +907,19 @@
        {
         "pid": 1482826,
         "starttime": "237856749",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
         "pid": 1482843,
         "starttime": "237856792",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/08-witness-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/08-witness-traced.strace",
       "processes": 1040,
       "serve": 1482770,
       "whole": {
@@ -940,15 +940,15 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "count": 4
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "count": 3
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
         "count": 4
        },
        {
@@ -995,31 +995,31 @@
       "files": [],
       "launched": [
        "bwrap /usr/bin/bwrap",
-       "supervisor /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "supervisor /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "kernel /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "kernel /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "trusted-worker /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine"
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "trusted-worker /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine"
       ],
       "workers": [
        {
         "pid": 1482834,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
         ]
        }
       ],
@@ -1035,9 +1035,9 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 366,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
         ]
        }
       ]
@@ -1153,7 +1153,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/11-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/11-loader.out"
      }
     },
     {
@@ -1216,7 +1216,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/09-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/09-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -1244,7 +1244,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -1330,7 +1330,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/10-browser-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/10-browser-traced.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -1358,7 +1358,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -1406,7 +1406,7 @@
       "engineProcesses": []
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/10-browser-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/10-browser-traced.strace",
       "processes": 83,
       "serve": 1484496,
       "whole": {
@@ -1427,11 +1427,11 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "count": 3
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
         "count": 4
        },
        {
@@ -1466,27 +1466,27 @@
       "files": [],
       "launched": [
        "bwrap /usr/bin/bwrap",
-       "supervisor /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "supervisor /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "kernel /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "kernel /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "trusted-worker /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "trusted-worker /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
       ],
       "workers": [
        {
         "pid": 1484602,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
         ]
        }
       ],
@@ -1502,9 +1502,9 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 10535,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/node/24.22.0/bin/node"
         ],
         "opened": 8
        }
@@ -1685,9 +1685,9 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/12-open-CUA_NATIVE_ENGINE=vendor.err",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/12-open-CUA_NATIVE_ENGINE=vendor.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/12-open-CUA_NATIVE_ENGINE=vendor.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/12-open-CUA_NATIVE_ENGINE=vendor.strace",
       "processes": 9,
       "serve": 1485014,
       "whole": {
@@ -1726,10 +1726,10 @@
      "exit": 1,
      "signal": null,
      "seconds": 1.3,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/13-doctor-CUA_NATIVE_ENGINE=vendor.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/13-doctor-CUA_NATIVE_ENGINE=vendor.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/13-doctor-CUA_NATIVE_ENGINE=vendor.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/13-doctor-CUA_NATIVE_ENGINE=vendor.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/13-doctor-CUA_NATIVE_ENGINE=vendor.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/13-doctor-CUA_NATIVE_ENGINE=vendor.strace",
       "processes": 14,
       "serve": null,
       "whole": {
@@ -1791,9 +1791,9 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/14-open-\"engine\": \"vendor\" in engine.json.err",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/14-open-\"engine\": \"vendor\" in engine.json.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/14-open-\"engine\": \"vendor\" in engine.json.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/14-open-\"engine\": \"vendor\" in engine.json.strace",
       "processes": 9,
       "serve": 1485053,
       "whole": {
@@ -1832,10 +1832,10 @@
      "exit": 1,
      "signal": null,
      "seconds": 1.1,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/15-doctor-\"engine\": \"vendor\" in engine.json.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/15-doctor-\"engine\": \"vendor\" in engine.json.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/15-doctor-\"engine\": \"vendor\" in engine.json.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/15-doctor-\"engine\": \"vendor\" in engine.json.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/15-doctor-\"engine\": \"vendor\" in engine.json.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/15-doctor-\"engine\": \"vendor\" in engine.json.strace",
       "processes": 14,
       "serve": null,
       "whole": {
@@ -1897,9 +1897,9 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/16-open-both.err",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/16-open-both.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/16-open-both.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/16-open-both.strace",
       "processes": 9,
       "serve": 1485092,
       "whole": {
@@ -1938,10 +1938,10 @@
      "exit": 1,
      "signal": null,
      "seconds": 1,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/17-doctor-both.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/17-doctor-both.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/17-doctor-both.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/17-doctor-both.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/17-doctor-both.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/17-doctor-both.strace",
       "processes": 14,
       "serve": null,
       "whole": {
@@ -2003,9 +2003,9 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/18-open-CUA_LINUX_ENGINE_BIN naming 0.4.4.err",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/18-open-CUA_LINUX_ENGINE_BIN naming 0.4.4.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/18-open-CUA_LINUX_ENGINE_BIN naming 0.4.4.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/18-open-CUA_LINUX_ENGINE_BIN naming 0.4.4.strace",
       "processes": 10,
       "serve": 1485127,
       "whole": {
@@ -2026,7 +2026,7 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/outdated/cua-engine",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/outdated/cua-engine",
         "count": 1
        },
        {
@@ -2040,7 +2040,7 @@
       ],
       "files": [],
       "launched": [
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/outdated/cua-engine"
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/outdated/cua-engine"
       ]
      }
     },
@@ -2050,10 +2050,10 @@
      "exit": 1,
      "signal": null,
      "seconds": 1.1,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/19-doctor-CUA_LINUX_ENGINE_BIN naming 0.4.4.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/19-doctor-CUA_LINUX_ENGINE_BIN naming 0.4.4.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/19-doctor-CUA_LINUX_ENGINE_BIN naming 0.4.4.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/19-doctor-CUA_LINUX_ENGINE_BIN naming 0.4.4.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/19-doctor-CUA_LINUX_ENGINE_BIN naming 0.4.4.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/19-doctor-CUA_LINUX_ENGINE_BIN naming 0.4.4.strace",
       "processes": 15,
       "serve": null,
       "whole": {
@@ -2074,7 +2074,7 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/outdated/cua-engine",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/outdated/cua-engine",
         "count": 1
        },
        {
@@ -2164,7 +2164,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/20-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/20-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -2192,7 +2192,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -2231,8 +2231,8 @@
      "exit": 1,
      "signal": null,
      "seconds": 0.5,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/21-install-vendor.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/21-install-vendor.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/21-install-vendor.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/21-install-vendor.err"
     },
     {
      "label": "22-smoke",
@@ -2299,7 +2299,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/22-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/22-smoke.out",
      "watch": {
       "samples": 3354,
       "maxSkyLinux": 0,
@@ -2314,13 +2314,13 @@
        {
         "pid": 1485615,
         "starttime": "237866365",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
         "pid": 1485633,
         "starttime": "237866378",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
@@ -2466,7 +2466,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/23-smoke-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/23-smoke-traced.out",
      "watch": {
       "samples": 3435,
       "maxSkyLinux": 0,
@@ -2487,7 +2487,7 @@
        {
         "pid": 1488605,
         "starttime": "237883795",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
@@ -2499,13 +2499,13 @@
        {
         "pid": 1488628,
         "starttime": "237883838",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/23-smoke-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/23-smoke-traced.strace",
       "processes": 160,
       "serve": 1488548,
       "whole": {
@@ -2526,15 +2526,15 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "count": 6
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
         "count": 3
        },
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
         "count": 4
        },
        {
@@ -2614,31 +2614,31 @@
       ],
       "launched": [
        "bwrap /usr/bin/bwrap",
-       "supervisor /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "supervisor /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "kernel /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "kernel /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
        "bwrap /usr/bin/bwrap",
-       "helper /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
-       "trusted-worker /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
-       "engine /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine"
+       "helper /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/sandbox/rust-v0.163.0/codex-linux-sandbox",
+       "trusted-worker /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+       "engine /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine"
       ],
       "workers": [
        {
         "pid": 1488612,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node"
         ]
        }
       ],
@@ -2654,9 +2654,9 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 369,
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
         "nodeExes": [
-         "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node"
+         "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node"
         ]
        }
       ]
@@ -2670,9 +2670,9 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/24-open-CUA_NATIVE_ENGINE=vendor, its tree there.err",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/24-open-CUA_NATIVE_ENGINE=vendor, its tree there.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/24-open-CUA_NATIVE_ENGINE=vendor, its tree there.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/24-open-CUA_NATIVE_ENGINE=vendor, its tree there.strace",
       "processes": 9,
       "serve": 1490863,
       "whole": {
@@ -2711,10 +2711,10 @@
      "exit": 1,
      "signal": null,
      "seconds": 1.3,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/25-doctor-CUA_NATIVE_ENGINE=vendor, its tree there.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/25-doctor-CUA_NATIVE_ENGINE=vendor, its tree there.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/25-doctor-CUA_NATIVE_ENGINE=vendor, its tree there.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/25-doctor-CUA_NATIVE_ENGINE=vendor, its tree there.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/25-doctor-CUA_NATIVE_ENGINE=vendor, its tree there.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/25-doctor-CUA_NATIVE_ENGINE=vendor, its tree there.strace",
       "processes": 14,
       "serve": null,
       "whole": {
@@ -2816,8 +2816,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 0.6,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/26-doctor-U1.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/26-doctor-U1.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/26-doctor-U1.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/26-doctor-U1.err"
     },
     {
      "what": "cua doctor --json, traced",
@@ -2825,10 +2825,10 @@
      "exit": 0,
      "signal": null,
      "seconds": 1.3,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/27-doctor-U1-traced.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/27-doctor-U1-traced.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/27-doctor-U1-traced.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/27-doctor-U1-traced.err",
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/27-doctor-U1-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/27-doctor-U1-traced.strace",
       "processes": 19,
       "serve": null,
       "whole": {
@@ -2849,7 +2849,7 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "count": 2
        },
        {
@@ -2959,16 +2959,16 @@
      "exit": 0,
      "signal": null,
      "seconds": 1.3,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.err",
      "fetchLog": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.fetch.jsonl",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.fetch.jsonl",
       "asked": 0,
       "bytes": 0,
       "fetches": []
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/28-install-U2.strace",
       "processes": 9,
       "serve": null,
       "whole": {
@@ -2989,7 +2989,7 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
         "count": 1
        },
        {
@@ -3024,16 +3024,16 @@
      "exit": 0,
      "signal": null,
      "seconds": 1.3,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.err",
      "fetchLog": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.fetch.jsonl",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.fetch.jsonl",
       "asked": 0,
       "bytes": 0,
       "fetches": []
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.strace",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/29-install-U2-json.strace",
       "processes": 9,
       "serve": null,
       "whole": {
@@ -3054,7 +3054,7 @@
       },
       "programs": [
        {
-        "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
+        "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/node/24.22.0/bin/node",
         "count": 1
        },
        {
@@ -3177,7 +3177,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/34-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/34-loader.out"
      }
     },
     {
@@ -3203,8 +3203,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 0.6,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/30-doctor-U3.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/30-doctor-U3.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/30-doctor-U3.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/30-doctor-U3.err"
     },
     {
      "label": "31-smoke",
@@ -3271,7 +3271,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/31-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/31-smoke.out",
      "watch": {
       "samples": 3353,
       "maxSkyLinux": 0,
@@ -3286,13 +3286,13 @@
        {
         "pid": 1491374,
         "starttime": "237902134",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
         "pid": 1491392,
         "starttime": "237902146",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
@@ -3339,7 +3339,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/32-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/32-witness.out",
      "watch": {
       "samples": 460,
       "maxSkyLinux": 0,
@@ -3354,13 +3354,13 @@
        {
         "pid": 1493580,
         "starttime": "237919043",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "skipped": null
        },
        {
         "pid": 1493596,
         "starttime": "237919059",
-        "exe": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/engine/linux/cua-engine",
         "skipped": null
        }
       ]
@@ -3419,7 +3419,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/33-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/33-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -3447,7 +3447,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -3486,10 +3486,10 @@
      "exit": 0,
      "signal": null,
      "seconds": 0.5,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/35-install-U3.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/35-install-U3.err",
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/35-install-U3.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/35-install-U3.err",
      "fetchLog": {
-      "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/35-install-U3.fetch.jsonl",
+      "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/35-install-U3.fetch.jsonl",
       "asked": 0,
       "bytes": 0,
       "fetches": []
@@ -3531,8 +3531,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 4.5,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/36-install-U4.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/36-install-U4.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/36-install-U4.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/36-install-U4.err"
     },
     {
      "what": "cua doctor --json",
@@ -3540,8 +3540,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 0.5,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/37-doctor-U4.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/37-doctor-U4.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/37-doctor-U4.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/37-doctor-U4.err"
     }
    ],
    "verdict": {
@@ -3579,8 +3579,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 3.8,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/38-install-U5.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/38-install-U5.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/38-install-U5.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/38-install-U5.err"
     },
     {
      "what": "cua doctor --json",
@@ -3588,8 +3588,8 @@
      "exit": 0,
      "signal": null,
      "seconds": 0.6,
-     "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/39-doctor-U5.out",
-     "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/39-doctor-U5.err"
+     "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/39-doctor-U5.out",
+     "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/39-doctor-U5.err"
     }
    ],
    "verdict": {
@@ -3604,7 +3604,7 @@
    "bytesFetched": 559026979
   },
   "importsOlder": {
-   "base": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+   "base": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
    "imported": {
     "playwright": {
      "code": null,
@@ -3638,7 +3638,7 @@
    "doctorSeconds": 0.5
   },
   "importsHere": {
-   "base": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+   "base": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
    "imported": {
     "playwright": {
      "code": null,
@@ -3705,16 +3705,16 @@
   }
  },
  "upgradedHome": {
-  "home": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua",
+  "home": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua",
   "install": {
    "label": "01-older-install",
    "exit": 0,
    "signal": null,
    "seconds": 32.3,
-   "out": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/01-older-install.out",
-   "err": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/01-older-install.err",
+   "out": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/01-older-install.out",
+   "err": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/01-older-install.err",
    "fetchLog": {
-    "file": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/scratch/01-older-install.fetch.jsonl",
+    "file": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/scratch/01-older-install.fetch.jsonl",
     "asked": 27,
     "bytes": 559026979,
     "fetches": [
@@ -3917,12 +3917,12 @@
   "control": [],
   "vendorRow": {
    "status": "pass",
-   "detail": "the vendor's release 26.928.40906-linux-x64 at /Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/runtimes/26.928.40906-linux-x64, kept for CUA_NATIVE_ENGINE=vendor: installed from its pinned archive (its length and SHA-256, the trust root on Linux), every layout path present, runtime 0.0.27/20260927214556-b77d38801cca, node 24.21.0-cua.1, linux-x64"
+   "detail": "the vendor's release 26.928.40906-linux-x64 at /Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/runtimes/26.928.40906-linux-x64, kept for CUA_NATIVE_ENGINE=vendor: installed from its pinned archive (its length and SHA-256, the trust root on Linux), every layout path present, runtime 0.0.27/20260927214556-b77d38801cca, node 24.21.0-cua.1, linux-x64"
   },
   "problems": [],
   "tree": {
    "release": "26.928.40906-linux-x64",
-   "path": "/Users/new/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/runtimes/26.928.40906-linux-x64",
+   "path": "/Users/owner/.local/share/cua-171/t170/pilot/x64-fw2/upgraded/cua/runtimes/26.928.40906-linux-x64",
    "bytes": 211063821,
    "installedAt": "2026-11-24T18:46:23.888Z",
    "source": "download"

@@ -8,7 +8,7 @@
 # Its own lines start with "step.sh ".
 # usage: step.sh <step>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task135
 step=$1
 LOCKED="$D/locked.sh h8-x64 "

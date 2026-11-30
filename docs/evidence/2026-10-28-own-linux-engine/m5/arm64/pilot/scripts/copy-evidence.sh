@@ -5,26 +5,26 @@
 # decoy directories left out; task 96's launchers and records beside them (scripts/). Run on the x64 host.
 set -u
 VM=cua-171-arm64
-SRC=/Users/new/.local/share/cua-171/m5/pilot-arm64
-T=/Users/new/.local/share/cua-171/task96
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/pilot
+SRC=/Users/owner/.local/share/cua-171/m5/pilot-arm64
+T=/Users/owner/.local/share/cua-171/task96
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/pilot
 STAGE=$T/vm-copy
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 # the VM's out roots and reruns (not the pilot home, its install home or the vendor packages)
 rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' --exclude 'STOP' --exclude 'home/' --exclude 'install-home/' \
   "$VM:$SRC/" "$STAGE/pilot-arm64/"
 # the V5 and Z0 rerun under the short out root (m5/pa/z1), as out-zero-z1
-rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' "$VM:/Users/new/.local/share/cua-171/m5/pa/z1/" "$STAGE/pilot-arm64/out-zero-z1/"
+rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' "$VM:/Users/owner/.local/share/cua-171/m5/pa/z1/" "$STAGE/pilot-arm64/out-zero-z1/"
 # L4a's rate run (m5/pa/l4) and its idle control, H1 (m5/pa/h1), as l4a-rate/
 mkdir -p "$STAGE/pilot-arm64/l4a-rate"
-rsync -a --no-specials --no-devices --exclude '*.sock' "$VM:/Users/new/.local/share/cua-171/m5/pa/l4/" "$STAGE/pilot-arm64/l4a-rate/L4a/"
-rsync -a --no-specials --no-devices --exclude '*.sock' "$VM:/Users/new/.local/share/cua-171/m5/pa/h1/" "$STAGE/pilot-arm64/l4a-rate/H1/"
+rsync -a --no-specials --no-devices --exclude '*.sock' "$VM:/Users/owner/.local/share/cua-171/m5/pa/l4/" "$STAGE/pilot-arm64/l4a-rate/L4a/"
+rsync -a --no-specials --no-devices --exclude '*.sock' "$VM:/Users/owner/.local/share/cua-171/m5/pa/h1/" "$STAGE/pilot-arm64/l4a-rate/H1/"
 # the controller's hold-sittings clearance records
 mkdir -p "$STAGE/holds"
-rsync -a "$VM:/Users/new/.local/share/cua-171/hold-sittings-cleared-*" "$STAGE/holds/"
+rsync -a "$VM:/Users/owner/.local/share/cua-171/hold-sittings-cleared-*" "$STAGE/holds/"
 # task 96's launchers and records on the VM (not the vendor debs)
 rsync -a --exclude 'vendor-index-*' "$VM:$T/" "$STAGE/task96/"
-scp -q "$VM:/Users/new/.local/share/cua-171/host-lock.log" "$STAGE/host-lock.log"
+scp -q "$VM:/Users/owner/.local/share/cua-171/host-lock.log" "$STAGE/host-lock.log"
 rm -rf "$DST"
 mkdir -p "$DST/scripts"
 for d in "$STAGE"/pilot-arm64/*/; do

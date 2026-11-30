@@ -1,14 +1,14 @@
 {
   "left": {
-    "file": "/Users/new/cua-115/probe-out/exp-signed-vendor-scoped.json",
+    "file": "/Users/owner/cua-115/probe-out/exp-signed-vendor-scoped.json",
     "label": "signed-vendor-scoped",
-    "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+    "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
     "appServer": "forward"
   },
   "right": {
-    "file": "/Users/new/cua-115/probe-out/exp-public-vendor-scoped.json",
+    "file": "/Users/owner/cua-115/probe-out/exp-public-vendor-scoped.json",
     "label": "public-vendor-scoped",
-    "cli": "/Users/new/cua-115/upstream/codex-rs/target/release/codex",
+    "cli": "/Users/owner/cua-115/upstream/codex-rs/target/release/codex",
     "appServer": "forward"
   },
   "confinementEqual": true,

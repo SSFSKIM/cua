@@ -69,7 +69,7 @@ Run `14c`, 05:01:49 to 05:04:03 (136 s, 21 turns):
 | `devices_use local` before `end_task` | `cua: a task is open on mini: call end_task there first, then devices_use` / `{"status":"error","code":"task_open"}` |
 | `end_task` | `{"status":"ended","ended":true,"taskId":"8d6d80c9-…"}` |
 | `devices_use local` | `{"status":"ok","device":"local","previous":"mini","note":"cua: every tool now drives this machine (local) again, …"}` |
-| local `js` | `SK.local` (the MacBook), through `await import('node:os')` (`require` is not defined in the REPL) |
+| local `js` | `host.local` (the MacBook), through `await import('node:os')` (`require` is not defined in the REPL) |
 
 The mini's agent: one session, `a31b42e6…`, two approvals answered (`elicitation/create 0 answered accept after 4706
 ms`, `1 … after 1203 ms`: the local client's hook, through the relay and the local server), then `closed (eof, code
@@ -136,7 +136,7 @@ On the mini, in a detached worktree of the branch head (`54603ef`) beside its ma
 - **14.** 05:09:15 to 05:11:45 (150 s, 21 turns): `devices_list` `macbook` `online`, `current` `local`; `devices_use
   macbook` ok with its notes; TextEdit on the MacBook read back `Value: G70-MACBOOK-822997`, closed unsaved; Chrome
   profile `school` (`af96e8b8-…`) bound, `example.com` opened, title `Example Domain`, closed; `devices_use local` before
-  `end_task` refused `task_open`; after `end_task`, `devices_use local` ok and the local `js` read `Mac-mini.local`. The
+  `end_task` refused `task_open`; after `end_task`, `devices_use local` ok and the local `js` read `host.local`. The
   MacBook's agent: one session `0cf21ec0…`, two approvals answered (989 and 910 ms), `closed (eof, code 0)`; the
   MacBook's `run/` gained no entry. The model sent `end_task` and `devices_use local` in parallel there; the switch
   waited for the `end_task` in flight and then succeeded, as designed.
@@ -157,7 +157,7 @@ On the mini, in a detached worktree of the branch head (`54603ef`) beside its ma
 
 - `npm test`: 778 tests, 777 pass, 0 fail, 1 skipped (704 before Phase G).
 - The standalone registration, `claude -p --strict-mcp-config --mcp-config ~/.config/cua-relay/mini.mcp.json` as it
-  is, 04:49:11 to 04:49:40: `js` read `Mac-mini.local`; `profiles_list`, `school` bound, `example.com` opened (title
+  is, 04:49:11 to 04:49:40: `js` read `host.local`; `profiles_list`, `school` bound, `example.com` opened (title
   `Example Domain`) and closed; `end_task` `ended`. As before, `claude -p` sent no `DELETE`: its session
   (`fdb3aee7…`) was evicted, being Idle, by the next run's `initialize`.
 

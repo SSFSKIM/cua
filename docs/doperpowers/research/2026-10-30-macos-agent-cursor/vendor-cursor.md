@@ -14,7 +14,7 @@
 - **[inference]**: reasoned from the code, not read in it.
 - **fact**: shown directly by a cited artifact.
 
-**Local artifacts.** Everything lives under `/Users/new/.local/share/cua-235/research/vendor/` and is never committed:
+**Local artifacts.** Everything lives under `/Users/owner/.local/share/cua-235/research/vendor/` and is never committed:
 
 | path | contents |
 |---|---|
@@ -220,7 +220,7 @@ That gives roughly 0.34–0.97 s, with damping 0.9.
 - The image is a full disc of glossy blue diagonal bands. The silhouette never changes (identical alpha in every frame); only the bands' colour and position move.
 - The colour cycles from light sky blue (mean about #7AC8FD) to deep azure (about #44AAFB, frames 11–13), to pale ice blue (about #ADE4FF, frames 33–35), and back. Frame 44 leads into frame 0, so it loops.
 - `SkyLensView` plays it as a 1.5 s loop over frames 0–43 and eases back to frame 0 over 1.2 s when stopped. With `isTinted`, it uses the `luminosityBlendMode` compositing filter.
-- **Contact sheet:** `/Users/new/.local/share/cua-235/research/vendor/lens-contact-sheet.png`. It shows the 45 frames at 4× on a light and a dark background, numbered in row-major order.
+- **Contact sheet:** `/Users/owner/.local/share/cua-235/research/vendor/lens-contact-sheet.png`. It shows the 45 frames at 4× on a light and a dark background, numbered in row-major order.
 
 ## 5. Accessibility
 

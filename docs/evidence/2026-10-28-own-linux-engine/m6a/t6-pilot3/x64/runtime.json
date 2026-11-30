@@ -5,9 +5,9 @@
  "node": "v24.22.1",
  "head": "ccfba5c29ebe6bda4f6d9f04765af381a527f1d8",
  "release": "cua-linux-x64-e0.4.4-n24.22.0-s0.163.0-mb71dc1f8185d",
- "installer": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install",
+ "installer": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install",
  "older": {
-  "path": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6-older",
+  "path": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6-older",
   "commit": "0d19fdfadce47fc6ba88db180fb4845346c9be26",
   "clean": true
  },
@@ -15,8 +15,8 @@
   "E",
   "U"
  ],
- "out": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/artifact",
- "scratch": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch",
+ "out": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/artifact",
+ "scratch": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch",
  "startedAt": "2026-11-23T19:21:54.297Z",
  "cells": [
   {
@@ -225,7 +225,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/03-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/03-smoke.out",
      "watch": {
       "samples": 3355,
       "maxSkyLinux": 0,
@@ -303,7 +303,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/04-smoke-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/04-smoke-traced.out",
      "watch": {
       "samples": 3588,
       "maxSkyLinux": 0,
@@ -317,14 +317,14 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/04-smoke-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/04-smoke-traced.strace",
       "processes": 162,
       "serve": 3128608,
       "workers": [
        {
         "pid": 3128772,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
+        "exe": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
        }
       ],
       "helpers": [
@@ -339,7 +339,7 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 332,
-        "exe": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
+        "exe": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
        }
       ],
       "runtimes": {
@@ -412,7 +412,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/05-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/05-witness.out",
      "watch": {
       "samples": 440,
       "maxSkyLinux": 0,
@@ -466,7 +466,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/06-witness-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/06-witness-traced.out",
      "watch": {
       "samples": 1136,
       "maxSkyLinux": 0,
@@ -479,14 +479,14 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/06-witness-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/06-witness-traced.strace",
       "processes": 1040,
       "serve": 3132368,
       "workers": [
        {
         "pid": 3132433,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
+        "exe": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
        }
       ],
       "helpers": [
@@ -501,7 +501,7 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 329,
-        "exe": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
+        "exe": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
        }
       ],
       "runtimes": {
@@ -643,7 +643,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/09-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/09-loader.out"
      }
     },
     {
@@ -706,7 +706,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/07-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/07-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -734,7 +734,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -819,7 +819,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/08-browser-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/08-browser-traced.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -847,7 +847,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -894,14 +894,14 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/08-browser-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/08-browser-traced.strace",
       "processes": 84,
       "serve": 3134387,
       "workers": [
        {
         "pid": 3134441,
         "underServe": true,
-        "exe": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
+        "exe": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node"
        }
       ],
       "helpers": [
@@ -916,7 +916,7 @@
         "underHelper": true,
         "underServe": true,
         "callsAfterExec": 10513,
-        "exe": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node",
+        "exe": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/node/24.22.0/bin/node",
         "opened": 8
        }
       ],
@@ -1039,7 +1039,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/13-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/13-loader.out"
      }
     },
     {
@@ -1114,7 +1114,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/10-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/10-smoke.out",
      "watch": {
       "samples": 3354,
       "maxSkyLinux": 0,
@@ -1168,7 +1168,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/11-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/11-witness.out",
      "watch": {
       "samples": 437,
       "maxSkyLinux": 0,
@@ -1234,7 +1234,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/12-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/12-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -1262,7 +1262,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -1397,8 +1397,8 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/14-open-vendor-env.err",
-     "trace": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/14-open-vendor-env.strace",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/14-open-vendor-env.err",
+     "trace": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/14-open-vendor-env.strace",
      "launched": [],
      "runtimes": {
       "calls": 2,
@@ -1415,8 +1415,8 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/15-open-vendor-settings.err",
-     "trace": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/15-open-vendor-settings.strace",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/15-open-vendor-settings.err",
+     "trace": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/15-open-vendor-settings.strace",
      "launched": [],
      "runtimes": {
       "calls": 2,
@@ -1479,7 +1479,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/16-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/16-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -1507,7 +1507,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -1620,7 +1620,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/17-rollback.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/17-rollback.out",
      "watch": {
       "samples": 341,
       "maxSkyLinux": 1,
@@ -1685,8 +1685,8 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/18-open-upgraded.err",
-     "trace": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/18-open-upgraded.strace",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/18-open-upgraded.err",
+     "trace": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/18-open-upgraded.strace",
      "launched": [],
      "runtimes": {
       "calls": 0,
@@ -1719,7 +1719,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/19-older-install-again.out"
+      "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/19-older-install-again.out"
      }
     },
     {
@@ -1746,8 +1746,8 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/20-open-upgraded-again.err",
-     "trace": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/20-open-upgraded-again.strace",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/20-open-upgraded-again.err",
+     "trace": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/20-open-upgraded-again.strace",
      "launched": [],
      "runtimes": {
       "calls": 0,
@@ -1794,9 +1794,9 @@
    "runs": [
     {
      "label": "the printed command, --json",
-     "command": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install --json",
+     "command": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install --json",
      "exit": 0,
-     "out": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/21-printed-install.out",
+     "out": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/21-printed-install.out",
      "expectChanged": {
       "sandboxHelper": false,
       "node": false,
@@ -1897,7 +1897,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/25-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/25-loader.out"
      }
     },
     {
@@ -1972,7 +1972,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/22-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/22-smoke.out",
      "watch": {
       "samples": 3352,
       "maxSkyLinux": 0,
@@ -2026,7 +2026,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/23-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/23-witness.out",
      "watch": {
       "samples": 444,
       "maxSkyLinux": 0,
@@ -2092,7 +2092,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/24-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/24-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -2120,7 +2120,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -2255,8 +2255,8 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/26-open-vendor-env.err",
-     "trace": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/26-open-vendor-env.strace",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/26-open-vendor-env.err",
+     "trace": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/26-open-vendor-env.strace",
      "launched": [],
      "runtimes": {
       "calls": 2,
@@ -2273,8 +2273,8 @@
      "replied": false,
      "spontaneous": true,
      "drained": true,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/27-open-vendor-settings.err",
-     "trace": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/27-open-vendor-settings.strace",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/27-open-vendor-settings.err",
+     "trace": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/27-open-vendor-settings.strace",
      "launched": [],
      "runtimes": {
       "calls": 2,
@@ -2337,7 +2337,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/28-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/28-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -2365,7 +2365,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -2496,7 +2496,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/32-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/32-loader.out"
      }
     },
     {
@@ -2571,7 +2571,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/29-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/29-smoke.out",
      "watch": {
       "samples": 3356,
       "maxSkyLinux": 0,
@@ -2625,7 +2625,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/30-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/30-witness.out",
      "watch": {
       "samples": 444,
       "maxSkyLinux": 0,
@@ -2691,7 +2691,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/31-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/31-browser.out",
      "imports": {
       "comparison": {
        "playwright": {
@@ -2719,7 +2719,7 @@
       }
      },
      "witness": {
-      "root": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+      "root": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
       "selected": {
        "playwright": "node_modules/playwright/index.mjs",
        "sharp": "node_modules/sharp/dist/index.mjs",
@@ -2760,7 +2760,7 @@
  ],
  "measured": {
   "importsOlder": {
-   "base": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/runtimes/26.928.40906-linux-x64/cua_node/lib",
+   "base": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua/runtimes/26.928.40906-linux-x64/cua_node/lib",
    "imported": {
     "playwright": {
      "code": null,
@@ -2794,7 +2794,7 @@
    "treeBytes": 39875835
   },
   "importsHere": {
-   "base": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
+   "base": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/user/.local/share/cua/modules/b71dc1f8185d2b37370bc0bb86bddd1768f959c98c836d96721571ba65a0b08c",
    "imported": {
     "playwright": {
      "code": null,
@@ -2893,11 +2893,11 @@
   }
  },
  "upgradedHome": {
-  "home": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua",
+  "home": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/upgraded/cua",
   "olderInstall": {
    "exit": 0,
    "seconds": 31,
-   "out": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/01-older-install.out"
+   "out": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot3b-x64/scratch/01-older-install.out"
   },
   "vendorRelease": "26.928.40906-linux-x64",
   "pinnedRelease": "26.928.40906-linux-x64",

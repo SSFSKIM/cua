@@ -1,7 +1,7 @@
 # M5 task 6: the cua-linux correctness sitting (2026-10-16)
 
 cua-linux (Tart VM on this Mac, linux-arm64, 4 vCPU / 8 GB in this sitting, X on :0 with openbox), Chrome profile `me` on the H4 home
-(`/home/admin/.local/share/cua-h4`, discovery only), parity clone `~/Developer/GitHub/cua-parity`. The VM's `~/cua`,
+(`/home/user/.local/share/cua-h4`, discovery only), parity clone `~/Developer/GitHub/cua-parity`. The VM's `~/cua`,
 `~/cua-m4`, default home and H4 home were not modified; no shell profile or service was changed; VM Chrome was never
 started or stopped.
 

@@ -8,12 +8,12 @@
   "minutes": 45,
   "run_name": null,
   "checkout": {
-    "root": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/",
+    "root": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/",
     "commit": "514f5c62dd6c74b1ed24c48f112ca9c35a70eece",
     "clean": true
   },
   "candidate": {
-    "path": "/Users/new/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64",
+    "path": "/Users/owner/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64",
     "sha256": "f7c12e9bc2ca415050c9dd0f955012aedc3f5d0e1fbcd8661daea7bee0b83937",
     "record": {
       "gate": true,
@@ -49,14 +49,14 @@
       }
     }
   },
-  "command": "/Users/new/.local/share/cua-171/locked.sh t18-gate /usr/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-gate/gate.mjs run R2 --candidate /Users/new/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64 --out /Users/new/.local/share/cua-171/gate/out",
+  "command": "/Users/owner/.local/share/cua-171/locked.sh t18-gate /usr/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-gate/gate.mjs run R2 --candidate /Users/owner/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64 --out /Users/owner/.local/share/cua-171/gate/out",
   "argv": [
     "docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts/facade.sh",
     "baseline"
   ],
   "env": {
     "ENGINE_BIN": "/tmp/cua171-candidate-mZy2OH/cua-engine",
-    "OUT": "/Users/new/.local/share/cua-171/gate/out/R2.release-gate/run",
+    "OUT": "/Users/owner/.local/share/cua-171/gate/out/R2.release-gate/run",
     "LOGS": "/tmp/cua171-gl-K8tuAO",
     "LABEL": "counted"
   },

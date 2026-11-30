@@ -4,10 +4,10 @@
 # for as many runs, the proxy's cost.
 # usage: sittings.sh <name-suffix> [proxied|direct|both]
 set -u
-t=/Users/new/.local/share/cua-171/task56-probe
+t=/Users/owner/.local/share/cua-171/task56-probe
 c=418f1e267ca01a43e213f3116545241045dec178
 h=$t/live/$c
-b=/Users/new/.local/share/cua-171/task56/build/$c/src/native/linux-engine/target/x86_64-unknown-linux-musl/release/cua-engine
+b=/Users/owner/.local/share/cua-171/task56/build/$c/src/native/linux-engine/target/x86_64-unknown-linux-musl/release/cua-engine
 which=${2:-both}
 cd "$t" || exit 2
 if [ "$which" != direct ]; then

@@ -1,6 +1,6 @@
 75286950
 Build complete! (15.80초)
-{"appPath":"/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app","bundle
+{"appPath":"/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app","bundle
 27.0
 ShowSidebar=1
 ShowStatusBar=Error: Could not find key 'ShowStatusBar' in domain 'com.apple.finder'.

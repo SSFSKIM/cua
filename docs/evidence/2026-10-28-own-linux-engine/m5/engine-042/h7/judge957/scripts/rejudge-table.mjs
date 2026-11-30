@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const where = (f) => f
-  .replace('/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/', 'm5/')
-  .replace('/Users/new/.local/share/cua-171/task128/vm-rows/', 'VM ~/.local/share/cua-171/m5/')
-  .replace('/Users/new/.local/share/cua-171/m5/', 'x64 ~/.local/share/cua-171/m5/')
+  .replace('/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/', 'm5/')
+  .replace('/Users/owner/.local/share/cua-171/task128/vm-rows/', 'VM ~/.local/share/cua-171/m5/')
+  .replace('/Users/owner/.local/share/cua-171/m5/', 'x64 ~/.local/share/cua-171/m5/')
   .replace(/\/run\/results\.jsonl(\.gz)?$/, '');
 const yn = (v) => (v === null ? '–' : v ? 'pass' : 'FAIL');
 const out = [

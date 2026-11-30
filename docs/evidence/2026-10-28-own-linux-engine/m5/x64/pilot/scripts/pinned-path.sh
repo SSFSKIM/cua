@@ -9,9 +9,9 @@
 #     case, 2 runs each, on a private X server it starts itself.
 # Each under the host lock (holder t87-pilot), capped at 45 minutes; hold-sittings and stress-ng checked before each.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task87/x64
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t87-pilot
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t87-pilot
 ACC=$D/m5/pilot-x64/home
 OUT=$D/m5/pilot-x64/out
 cd "$G" || exit 2

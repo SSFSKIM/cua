@@ -3,8 +3,8 @@
 # load, then ruling 930's canary proof (K2 five times, K1 once) on x64 against the pinned 0.4.2 engine of the run home.
 # The worktree stays clean throughout (the K steps run as the gate runs them, which refuses an unclean checkout).
 set -u
-repo=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80
-T=/Users/new/.local/share/cua-171/task121
+repo=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80
+T=/Users/owner/.local/share/cua-171/task121
 home=$T/home/.local/share/cua
 cd "$repo"
 echo "head $(git rev-parse HEAD) clean=$(git status --porcelain | wc -l)"

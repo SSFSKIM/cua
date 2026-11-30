@@ -28,7 +28,7 @@ Summary:
 | Node | 22.23.3 (nodejs.org linux-arm64 tarball) |
 | Others | bubblewrap 0.9.0, AppArmor 4.0.1, gedit 46.2 / GTK 3.24.41, mousepad 0.6.1 (GTK3), gnome-text-editor 46.3 / GTK 4.14.5 |
 
-Everything ran as `admin` (uid 1000) over SSH with `DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority`. The session bus
+Everything ran as `admin` (uid 1000) over SSH with `DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority`. The session bus
 came from the SSH session's `XDG_RUNTIME_DIR`. The checkout was pushed to a bare repository in the VM, and `npm ci`
 was run there. `CUA_HOME` was the XDG default `~/.local/share/cua`; the download install used a temporary home.
 
@@ -147,7 +147,7 @@ This may be specific to arm64 or to these GTK builds; no x64 machine was used. T
 - **The tab cell, finished (2026-10-06, 23:08–23:11 UTC).** After the owner signed in to ChatGPT in the VM's Chrome
   and ran `cua login`, and with Chrome relaunched (`google-chrome --profile-directory=Default` on `:0`), the VM's
   `~/cua` was moved to main `f41c037` (no dependency changes since `30c77ab`). All on the VM with
-  `DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority`:
+  `DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority`:
   - `node bin/cua.mjs doctor --json` (23:08:48): `ok: true`; `codex.login` **pass** ("the server has a Codex login in
     its own CODEX_HOME"); `chrome.hosts.live` **pass** ("1 OpenAI Chrome host(s) running"). Every other row pass, or
     skip for `secrets.helper` and the four `agent.*` rows.

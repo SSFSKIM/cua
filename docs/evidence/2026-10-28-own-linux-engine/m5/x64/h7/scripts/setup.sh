@@ -4,7 +4,7 @@
 # moving it would change another task's checkout). Then a real `npm ci` (the lockfile is the same as H6's), Electron's
 # binary, and xprobe through the cargo wrapper. Run under the host lock (locked.sh task129-x64).
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
 H7=ae3fc1e80685e192fd75d01a71ac14c034992a77
 cd "$G"
 echo "== $(date -u +%FT%TZ) setup at $(git rev-parse HEAD), load $(cut -d' ' -f1-3 /proc/loadavg)"
@@ -14,7 +14,7 @@ echo "node $(command -v node) $(node --version), npm $(npm --version), $(uname -
 npm ci --no-audit --no-fund
 node node_modules/electron/install.js
 node_modules/electron/dist/electron --version || true
-/Users/new/.local/share/cua-171/bin/cargo build --release --manifest-path "$G/scripts/linux-engine-diff/xprobe/Cargo.toml"
+/Users/owner/.local/share/cua-171/bin/cargo build --release --manifest-path "$G/scripts/linux-engine-diff/xprobe/Cargo.toml"
 ls -la "$G/scripts/linux-engine-diff/xprobe/target/release/xprobe"
 echo "changes after: $(git status --porcelain | wc -l)"
 echo "== $(date -u +%FT%TZ) setup done"

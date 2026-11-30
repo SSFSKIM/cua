@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { dropRow } from '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/harness-487/test/linux-engine-diff/drop-rows.mjs';
+import { dropRow } from '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/harness-487/test/linux-engine-diff/drop-rows.mjs';
 
 const [oldJ, newJ] = await Promise.all(process.argv.slice(2, 4).map((p) => import(pathToFileURL(p).href)));
 const storedMeta = JSON.parse(gunzipSync(readFileSync(process.argv[4])).toString('utf8').split('\n')[0]);

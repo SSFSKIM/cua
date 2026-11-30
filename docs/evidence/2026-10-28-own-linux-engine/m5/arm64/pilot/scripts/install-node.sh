@@ -5,7 +5,7 @@
 # ~/.local/share/cua-171/node24. Every harness command runs with node24/bin first on PATH.
 set -euo pipefail
 V=v24.22.1
-P=/Users/new/.local/share/cua-171/node24
+P=/Users/owner/.local/share/cua-171/node24
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 cd "$W"
 echo "== $(date -u +%FT%TZ) Node $V linux-arm64"

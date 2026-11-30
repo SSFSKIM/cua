@@ -7,6 +7,7 @@ import {homedir} from 'node:os';
 import {basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspect} from 'node:util';
+import {projectSlug} from '../../src/secrets/store.mjs';
 import {hasPrivateKey, redactTokens, scrubHomePaths} from './privacy.mjs';
 
 const ENUMS = {
@@ -24,8 +25,9 @@ const ownHome = () => {
   return home.split('/').filter(Boolean).length >= 2 ? home : null;
 };
 // Text as a record may hold it, or null when it holds a private key (the field is then withheld whole): every credential
-// the privacy scan knows withheld (privacy.mjs redactTokens); the reporter's home, as written and as a slug (every "/" a
-// "-", as a project store names a checkout), then any home directory (this rule's, and the privacy scan's) as `~`; every
+// the privacy scan knows withheld (privacy.mjs redactTokens); the reporter's home, as written and as the secret store's
+// slug of it (src/secrets/store.mjs projectSlug: every character but an ASCII letter or digit a "-", as a project's store
+// names a checkout), then any home directory (this rule's, and the privacy scan's) as `~`; every
 // line break escaped so nothing can start a line of its own; then cut at `cap` characters, marked when cut. Everything is
 // redacted before anything is cut.
 function scrub(value, cap) {
@@ -33,7 +35,7 @@ function scrub(value, cap) {
   if (hasPrivateKey(text)) return null;
   text = redactTokens(text);
   const home = ownHome();
-  if (home) text = text.replaceAll(home, '~').replaceAll(home.replaceAll('/', '-'), '~');
+  if (home) text = text.replaceAll(home, '~').replaceAll(projectSlug(home), '~');
   text = scrubHomePaths(text.replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~'))
     .replace(/[\r\n\u{85}\u{2028}\u{2029}]/gu, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
   return text.length > cap ? `${text.slice(0, cap)}… (${text.length - cap} more characters)` : text;
@@ -53,11 +55,25 @@ function operand(value) {
   const text = scrub(rendered, FIELD_CHARS);
   return text === null ? keyWithheld(value) : {type: value === null ? 'null' : typeof value, inspect: text};
 }
-// The message of a failure whose operands are recorded: Node's own (generatedMessage) is its first line, and a message
-// the test gave is kept without the diff Node appends to it. The diff repeats the operands, rendered and cut by Node
-// before any scrub could see them whole; the operands are recorded on their own.
-const DIFF = '\n+ actual - expected';
-const ownMessage = error => (error.generatedMessage === true ? error.message.split('\n')[0] : error.message.split(DIFF)[0]);
+// The message of a failure whose operands are recorded. Node's text can hold an operand it rendered and cut before any
+// scrub saw it whole, so none of it is kept: its own message (generatedMessage) is a summary from the operator, and a
+// message the test gave is kept only up to the diff Node appended to it, found once ANSI escapes are stripped (a colored
+// heading). The operands are recorded on their own. Of node:assert's assertions, three append a diff to a caller's
+// message: the deep ones under a heading (`+ actual - expected`; a partial one's, colored, without the `+`), strictEqual
+// that or, for two primitives, one line `<actual> !== <expected>`. One of them whose diff is not found is withheld.
+// -> the text, or null when withheld.
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
+const DIFF_HEADING = /\n(?:\+ )?actual - expected\n/;
+const APPENDS_DIFF = new Set(['strictEqual', 'deepStrictEqual', 'partialDeepStrictEqual']);
+function ownMessage(error) {
+  if (error.generatedMessage === true) return `assertion failed${ENUMS.operator.has(error.operator) ? ` (${error.operator})` : ''}`;
+  const text = error.message.replace(ANSI, '');
+  const heading = DIFF_HEADING.exec(text);
+  if (heading) return text.slice(0, heading.index);
+  if (!APPENDS_DIFF.has(error.operator)) return text;
+  const primitives = error.operator === 'strictEqual' ? /^([\s\S]*?)\n\n[^\n]* !== [^\n]*\n?$/.exec(text) : null;
+  return primitives ? primitives[1] : null;
+}
 // A secrets test's fixture values are generated to look like what the store holds, and no rule can tell them from a
 // real value: its failures record no message and no operand.
 const SECRETS_FILE = /secret/i;
@@ -88,8 +104,9 @@ export function failureDiagnostic(data, {root}) {
   for (const key of ['expected', 'actual', 'exitCode']) if (key in error) result[key] = secrets && !isScalar(error[key]) ? withheld(error[key]) : operand(error[key]);
   if (secrets || typeof error.message !== 'string') result.error = withheld(error.message);
   else {
-    const message = scrub('actual' in error || 'expected' in error ? ownMessage(error) : error.message, FIELD_CHARS);
-    result.error = message === null ? keyWithheld(error.message) : message;
+    const own = 'actual' in error || 'expected' in error ? ownMessage(error) : error.message;
+    const message = own === null ? null : scrub(own, FIELD_CHARS);
+    result.error = own === null ? {...withheld(error.message), why: 'the diff Node appends could not be told from the message'} : message === null ? keyWithheld(error.message) : message;
   }
   result.stack = typeof error.stack === 'string' ? error.stack.split('\n').slice(1).map(line => {
     // Only the terminal parenthesized coordinate, or a standalone frame, can be a source location. A function label

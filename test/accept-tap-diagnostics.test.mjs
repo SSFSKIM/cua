@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 import {tapDiagnostics, testReporterEnv, testSummary, skipReasons, suiteVerdict} from '../scripts/accept/lib.mjs';
 import {FAILURE_PREFIX, COMPLETE_PREFIX} from '../scripts/accept/tap-diagnostics.mjs';
+import {projectSlug} from '../src/secrets/store.mjs';
 
 const REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !['NODE_OPTIONS', 'NODE_TEST_CONTEXT'].includes(key)));
@@ -77,8 +78,8 @@ test('real assertions retain numbers, booleans, fixed codes, coordinates, the me
   const [failure] = actualFailure(t, "assert.deepStrictEqual(['first call answered with a sentence'], ['/expected/tmp']);").diagnostics.failures;
   assert.deepEqual(failure.actual, {type: 'object', inspect: "[ 'first call answered with a sentence' ]"});
   assert.deepEqual(failure.expected, {type: 'object', inspect: "[ '/expected/tmp' ]"});
-  // Node's own message is its first line: the diff after it repeats the operands, recorded on their own.
-  assert.equal(failure.error, 'Expected values to be strictly deep-equal:');
+  // Node's own message is none of its text: a summary from the operator, the operands recorded on their own.
+  assert.equal(failure.error, 'assertion failed (deepStrictEqual)');
   assert.deepEqual(actualFailure(t, "assert.equal('a string', 'b');").diagnostics.failures[0].actual, {type: 'string', inspect: "'a string'"});
 });
 
@@ -226,11 +227,37 @@ test('the scrub withholds every credential shape the privacy scan knows, whole; 
 // Review of efe74846e, finding 4: the reporter's own home, whatever its spelling (a space in it), and its slug (the home
 // with every "/" a "-", as a project store's directory names a checkout) are `~` before the generic home rule.
 test('the reporter\'s home and its slug are withheld, a home with a space in it whole', t => {
-  for (const home of ['/Users/Jane Doe', '/home/jdoe']) {
-    const slug = home.replaceAll('/', '-');
+  for (const home of ['/Users/Jane Doe', '/home/jdoe', '/Users/j.doe_x']) {
+    // The slug as the secret store names a project's folder (src/secrets/store.mjs projectSlug): `-Users-Jane-Doe`.
+    const slug = projectSlug(home);
     const value = `at ${home}/Library/x and ${slug}-Developer-cua and ${home}`;
     const [failure] = actualFailure(t, `throw new Error(${JSON.stringify(value)});`, {env: {HOME: home}}).diagnostics.failures;
     assert.equal(failure.error, 'at ~/Library/x and ~-Developer-cua and ~', home);
-    for (const name of ['Jane', 'Doe', 'jdoe']) assert.ok(!failure.error.includes(name), name);
+    for (const name of ['Jane', 'Doe', 'jdoe', 'j-doe']) assert.ok(!failure.error.includes(name), name);
   }
+});
+
+// Review round 2 of efe74846e, finding 1: Node's text can hold a value it cut before any scrub saw it whole. Its own
+// message (generatedMessage) is never recorded: a summary from the operator stands in. A caller's message is kept only
+// as far as it can be told from what Node appended (ANSI escapes stripped first, so a colored diff heading is found);
+// an assertion that appends a diff whose boundary is not found is withheld.
+test('Node\'s generated message is a summary from the operator; a caller\'s message is kept up to Node\'s appended diff, or withheld', t => {
+  const token = 'ghp_' + 'A'.repeat(36);
+  // A loose equal's generated message: Node cut the long operand, a token's head left on its first line.
+  const loose = actualFailure(t, `process.getBuiltinModule('node:assert').equal(${JSON.stringify('x'.repeat(600) + ' ' + token)}, 'b');`);
+  assert.equal(loose.diagnostics.failures[0].error, 'assertion failed (==)');
+  assert.ok(!loose.output.includes('ghp_'), 'no head of the token anywhere');
+  // A caller's message on a colored partialDeepStrictEqual: its heading in ANSI colors, without the "+".
+  const colored = actualFailure(t, `assert.partialDeepStrictEqual({a: ${JSON.stringify(token)}, b: 2}, {a: 2}, 'the caller says why');`, {env: {FORCE_COLOR: '1'}});
+  assert.match(colored.raw, /\u001b\[/, 'the diff was colored');
+  assert.equal(colored.diagnostics.failures[0].error, 'the caller says why');
+  assert.ok(!colored.output.includes('ghp_') && !colored.output.includes('\\u001b'), 'no token, no escape');
+  // strictEqual on primitives appends its values with no heading: one line, "<actual> !== <expected>".
+  assert.equal(actualFailure(t, `assert.equal('a', 'b', 'equal because');`).diagnostics.failures[0].error, 'equal because');
+  assert.equal(actualFailure(t, `assert.deepStrictEqual({a: 1}, {a: 2}, 'deep because');`).diagnostics.failures[0].error, 'deep because');
+  // A message no diff is appended to stays whole.
+  assert.equal(actualFailure(t, `assert.ok(false, 'ok because');`).diagnostics.failures[0].error, 'ok because');
+  // An assertion of a kind that appends a diff, its boundary not found: withheld.
+  const unbounded = actualFailure(t, `throw new assert.AssertionError({message: 'no heading here ${token}', actual: 1, expected: 2, operator: 'deepStrictEqual'});`).diagnostics.failures[0];
+  assert.deepEqual([unbounded.error.withheld, unbounded.error.why], [true, 'the diff Node appends could not be told from the message']);
 });

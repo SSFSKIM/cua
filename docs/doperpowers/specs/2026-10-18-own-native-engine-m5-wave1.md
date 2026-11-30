@@ -219,7 +219,7 @@ session's to add on `docs/117-progress`).
     - every venue read goes through boundVenue/deviceRecord, which checks github-hosted, the runner record's problems,
       and the VM's platform UUID and boot time;
     - the scratch TextEdit command (textedit up) checks that binding before it touches the GUI.
-- [x] The max whole-branch review's fix stage (2026-11-30, rulings 1335 to 1353), from b042bf147:
+- [x] The max whole-branch review's fix stage (2026-11-30, rulings 1335 to 1364), b042bf147..2906d8d86:
   - The impact check on C's and D's records came first. No verdict changed. C 1288's stop capture had a hosted
     hostname, now scrubbed with a digest row (1be07cd86).
   - Fix waves, each merged --no-ff:
@@ -234,10 +234,20 @@ session's to add on `docs/117-progress`).
     - round 1 (11 findings): fixed in 382d60e02 and a85518286, engine 0.3.7;
     - the probe gate corrected to key-or-front (69bad5594);
     - round 2 (3 P1s, 3 verdict P2s): fixed in 5e3d3b5b0, and 4 P2s logged;
-    - round 3, on that fix range alone under 1350's asymmetric bar (4 safety P1s): fixed on fix/117-wbr-r3. The same
-      branch adds 1353's invariant: a key recorded after the probe is FAIL, as one final precedence step with a
-      table test. A narrow closing check follows.
-  - The C proof of firesPaste with C's other intervention rows runs on H with engine 0.3.7 (1341, 1350).
+    - round 3, on that fix range alone under 1350's asymmetric bar (4 safety P1s), plus 1353's after-key
+      precedence: b3c5f027c (gate GREEN 46429859747).
+  - The closing checks:
+    - r4 (b323dcb06): 1355/1357 proven failures at the verdict layer.
+    - r5 (b0097072f): firesPaste observation-only (1358), plus four general-layer fixes.
+    - r6 (56d88968b): five more safety fixes (1362). Item 2 was dropped by 1364.
+  - Every remaining P2 is logged in tech-debt-tracker.md.
+  - C's records:
+    - r4: 0 verdict diffs.
+    - r5: 54 entries, all from firesPaste leaving judging (1361).
+    - r6: 0 judge diffs, plus 33 summary lines marking pre-0.3.7 rows qualified by post time.
+    - D is unaffected (no matrix judge).
+  - The C proof runs on H with engine 0.3.7. Its filter is the three judged textedit intervention rows; firesPaste is
+    an observation outside it (1362).
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 

@@ -1,5 +1,7 @@
 // Recompute every recorded sha256 across the repo: a 64-hex string that matched a tracked file's content at BASE must
-// still match a tracked file's content at HEAD. Usage (from the worktree root): node verify-hashes.mjs <BASE-commit>
+// still match a tracked file's content at HEAD. Usage (from the repo root): node scripts/accept/recorded-hashes.mjs <BASE-commit>.
+// It reads tracked text files only (git grep skips binaries, so a hash recorded inside a .gz is not read). Exit 1 on a
+// stale hash or a changed count of recorded hashes.
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const BASE = process.argv[2];

@@ -155,8 +155,8 @@ test('intervention fires: userIntervened with the user-changed sentence, the nex
 // paste route: userIntervened in flight, `cua/paste`'s per-post intervals (`posts`, each group's `at` relative to the
 // probe's post, which the doubles place PRE_MS.chrome after the act's call, its `doneAt` a millisecond later; the dry
 // probe's first key down goes a millisecond after its post). The drive is doubles throughout: it touches no engine.
-async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', interval, calls = []} = {}) {
-  return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls,
+async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', interval, calls = [], ops} = {}) {
+  return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls, ...(ops ? {ops} : {}),
     cell: c => {
       if (tagOf(c) === 'intervention.pasteAct') {
         const postedAt = atOf(c) + PRE_MS.chrome;
@@ -220,6 +220,20 @@ test('intervention fires on the paste route fails on the pre-fix engine\'s behav
   const quiet = await firesPasteRun({phase: null, postsAfterProbe: [-30, 40, 80]});
   assert.deepEqual([rowOf(quiet.result, FIRES_PASTE).ok, rowOf(quiet.result, FIRES_PASTE).invalid], [false, undefined]);
   assert.equal(quiet.result.verdict, 'fail');
+});
+
+// Ruling 1355: the watcher's end leaves every judged row invalid when its coverage is not proven, and the run
+// incomplete; a sample it judged a failure keeps that failure (`failedBeforeInvalid`), so the cell still fails.
+test('a sample judged a failure stays FAIL when the watcher\'s end leaves the run\'s judged rows invalid; a pass becomes no verdict', async () => {
+  const lost = stopWith(() => ({}));
+  const quiet = await firesPasteRun({phase: null, ops: lost});
+  const failed = rowOf(quiet.result, FIRES_PASTE);
+  assert.deepEqual([failed.ok, failed.invalid, failed.failedBeforeInvalid], [false, 'the activation watcher\'s coverage was not proven', true]);
+  assert.deepEqual([quiet.result.complete, quiet.result.verdict, validateCellResult(quiet.result)], [false, 'fail', []]);
+  const passing = await firesPasteRun({ops: lost});
+  const passed = rowOf(passing.result, FIRES_PASTE);
+  assert.deepEqual([passed.ok, passed.invalid, passed.failedBeforeInvalid], [true, 'the activation watcher\'s coverage was not proven', undefined]);
+  assert.equal(passing.result.verdict, 'no-verdict');
 });
 
 // The focus probe names the window but reads no focused value (Chrome can): from the act on, its `nth` read and after.

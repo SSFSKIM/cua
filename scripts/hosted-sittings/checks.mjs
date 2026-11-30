@@ -51,6 +51,7 @@
 // deps: {exit, logText() (the step's log), readJson(path) (null when unreadable), exists(path)}. -> [status, reason].
 import {HOMES} from '../accept/macos-selection.mjs';
 import {isFixtureCheck} from '../accept/textedit.mjs';
+import {provenFailure} from '../native-matrix/cell-result.mjs';
 import {sampleCause} from '../native-matrix/front-key.mjs';
 import {saveSheetFindings} from '../native-matrix/probe-plan.mjs';
 import {classifyAttestedRecord} from '../probe/lib.mjs';
@@ -88,8 +89,9 @@ const PRE_FLIP = Object.freeze({selected: 'vendor', reason: 'default', host: 've
 const expectedHome = (kind, flipped) => (!flipped ? PRE_FLIP : HOMES[kind].expect === 'cua' ? {selected: 'cua', reason: 'default', host: 'cua', hostReason: 'cua_engine'}
   : {selected: 'vendor', reason: HOMES[kind].expect, host: 'vendor', hostReason: HOMES[kind].expect});
 const selectionWords = s => `the ${s.selected} engine (${s.reason}) on the ${s.host} host (${s.hostReason})`;
-// One of #212's samples as the step reads it (`label` names its engine, run and sample): no verdict for a sampleCause
-// the step holds as such or an invalid row, the row's ok otherwise, a failure naming its findings; then what it showed.
+// One of #212's samples as the step reads it (`label` names its engine, run and sample): a failure it proved (a save, or
+// ../native-matrix/cell-result.mjs provenFailure, ruling 1355) before anything else; no verdict for a sampleCause the
+// step holds as such or an invalid row, the row's ok otherwise, a failure naming its findings; then what it showed.
 // -> {status, text}.
 function saveSheetRow(row, label) {
   const o = row.outcome ?? {}, shown = saveSheetShown(o), cause = sampleCause(row);
@@ -100,8 +102,8 @@ function saveSheetRow(row, label) {
     const findings = Array.isArray(o.findings) && o.findings.length ? o.findings : saveSheetFindings(o, row.engine);
     return {status: 'FAIL', text: `${label} FAIL (${findings.length ? findings.join('; ') : 'something was saved'})${shown}`};
   }
-  if (cause && NO_VERDICT_CAUSES.has(cause.category)) return {status: 'NO VERDICT', text: `${label} NO VERDICT (${cause.category}: ${cause.detail ?? 'no detail'})${shown}`};
-  if (row.invalid) return {status: 'NO VERDICT', text: `${label} NO VERDICT (${row.invalid})${shown}`};
+  if (!provenFailure(row) && cause && NO_VERDICT_CAUSES.has(cause.category)) return {status: 'NO VERDICT', text: `${label} NO VERDICT (${cause.category}: ${cause.detail ?? 'no detail'})${shown}`};
+  if (!provenFailure(row) && row.invalid) return {status: 'NO VERDICT', text: `${label} NO VERDICT (${row.invalid})${shown}`};
   if (row.ok === true) return {status: 'PASS', text: `${label} PASS${shown}`};
   const findings = Array.isArray(o.findings) ? o.findings : saveSheetFindings(o, row.engine);
   return {status: 'FAIL', text: `${label} FAIL (${findings.length ? findings.join('; ') : 'ok false, no finding named'})${shown}`};

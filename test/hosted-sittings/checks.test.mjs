@@ -159,9 +159,32 @@ test('#212\'s save-sheet step: a save found at an early exit fails on a hosted r
   assert.match(documentReason, /cua run-1 sample 1 FAIL/);
   const [byFile] = check('saveSheet', step, 1, record([early({unsaved: {document: false}, cancel: {cancelled: true, destinationFiles: ['x.rtf']}})]));
   assert.equal(byFile, 'FAIL');
-  // Nothing saved at the same exit keeps its no-verdict: the missing front/key reading is the run's, not a finding.
-  const [clean] = check('saveSheet', step, 1, record([early({unsaved: {document: false}, cancel: {cancelled: true, destinationFiles: []}})]));
+  // Nothing saved at the same exit keeps its no-verdict: the row keeps the exit's reason (./probe-run.mjs's proved), and
+  // the missing front/key reading is the run's, not a finding.
+  const [clean] = check('saveSheet', step, 1, record([{...early({unsaved: {document: false}, cancel: {cancelled: true, destinationFiles: []}}), invalid: 'the Go To dialog and its focused path field were not identified'}]));
   assert.equal(clean, 'NO VERDICT');
+});
+
+test('#212\'s save-sheet step reads a proven failure first (ruling 1355): never NO VERDICT for a later invalid or beside a late key; a sample with no verdict of its own stays NO VERDICT', () => {
+  const step = {row: 'textedit/intervention.saveSheet', engine: 'cua', records: ['/o/save-sheet/cua/run-1/result.json']};
+  const cua = {engine: 'cua', version: '0.3.7', build: 'a'.repeat(64)};
+  const record = rows => ({'/o/save-sheet/cua/run-1/result.json': {complete: true, meta: {hosted: true, nativeEngine: {requested: 'cua', attested: [cua], unattested: 0}}, rows}});
+  const failed = extra => ({section: 'intervention', id: step.row, engine: 'cua', sample: 1, ok: false, attempts: 1,
+    outcome: {sheetOpen: true, destinationFiles: [], unsaved: {document: false, edited: true, editedFrom: 'window'}, findings: ['cua acted though the probe\'s key reached TextEdit 40 ms before the engine received the request']}, ...extra});
+  const alertFront = {...TEXTEDIT_FRONT, after: {front: 'com.apple.UserNotificationCenter', key: 'com.apple.TextEdit'}};
+  for (const [name, row] of Object.entries({
+    'judged before the watcher\'s end left it invalid': failed({frontKey: TEXTEDIT_FRONT, invalid: 'the activation watcher\'s coverage was not proven', failedBeforeInvalid: true}),
+    'a late key on a held row': failed({lateKeys: [{key: 'return', afterMs: 40}], alertHeld: {keys: ['super+s'], front: 'com.apple.UserNotificationCenter'}, invalid: 'held'}),
+  })) {
+    const [status, reason] = check('saveSheet', step, 1, record([row]));
+    assert.equal(status, 'FAIL', `${name}: ${reason}`);
+    assert.match(reason, /cua run-1 sample 1 FAIL \(cua acted though the probe's key reached TextEdit/);
+  }
+  for (const [name, row] of Object.entries({
+    'a validity miss': failed({frontKey: TEXTEDIT_FRONT, invalid: 'nothing saved was not proved: the sheet still up'}),
+    'the alert in its readings (ruling 1141)': failed({frontKey: alertFront}),
+    'its readings missing on a hosted run': failed({}),
+  })) assert.equal(check('saveSheet', step, 1, record([row]))[0], 'NO VERDICT', name);
 });
 
 test('#212\'s save-sheet step: a row that passed passes; FAIL outranks NO VERDICT, which outranks PASS; a run\'s record is classed first', () => {

@@ -77,7 +77,7 @@
 // another kind; else NO VERDICT when proof is missing; else OWNER when only the owner's calls remain; else PASS (the
 // declared departures listed beside it).
 import {stats} from '../native-baseline/summary.mjs';
-import {isOsRecord, readCellResults} from './cell-result.mjs';
+import {isOsRecord, readCellResults, recordedVerdict} from './cell-result.mjs';
 import {findingSamples, judgeCell, judgeRemeasured, judgeSpeed, remeasuredStats, runOf} from './cell-verdict.mjs';
 import {noteLine, readCapabilityNotes} from './capability-notes.mjs';
 import {composingRetriesOf, renderComposingRetries} from './composing-retries.mjs';
@@ -583,7 +583,7 @@ export function judge(results, problems = [], {departures: entries = readDepartu
     if (own({result}) || proof) continue;
     for (const [engine, list] of groupBy(result.rows, r => r.engine)) {
       const valid = list.filter(r => !r.invalid);
-      others.push({cell: result.cell, path, engine, sections: [...new Set(list.map(r => r.section))], verdict: result.verdict, ok: valid.filter(r => r.ok).length, valid: valid.length, invalid: list.length - valid.length});
+      others.push({cell: result.cell, path, engine, sections: [...new Set(list.map(r => r.section))], verdict: recordedVerdict(result), ok: valid.filter(r => r.ok).length, valid: valid.length, invalid: list.length - valid.length});
     }
   }
 

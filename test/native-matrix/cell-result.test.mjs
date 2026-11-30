@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {CELL_RESULT_SCHEMA, cellResult, readCellResults, rowProblems, validateCellResult, verdictOf, writeCellResult} from '../../scripts/native-matrix/cell-result.mjs';
+import {CELL_RESULT_SCHEMA, cellResult, invalidateJudged, provenFailure, readCellResults, recordedVerdict, rowProblems, validateCellResult, verdictOf, writeCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 
 const row = (extra = {}) => ({section: 'method', id: 'textedit/background/click.element', engine: 'cua', sample: 1, ok: true, ...extra});
 const base = (extra = {}) => cellResult({cell: 'matrix', device: 'mini', started: '2026-10-21T00:00:00.000Z', finished: '2026-10-21T00:01:00.000Z',
@@ -17,9 +17,80 @@ test('the verdict: refused, then no-verdict without a valid row, fail on a bad r
   assert.equal(verdictOf({complete: true, rows: [row({ok: false, invalid: 'the probe posted outside the interval'})]}), 'no-verdict');
   assert.equal(verdictOf({complete: true, rows: [row(), row({ok: false, id: 'b'})]}), 'fail');
   assert.equal(verdictOf({complete: false, rows: [row()]}), 'no-verdict', 'an incomplete cell is no verdict: never a pass, never a plain fail');
-  assert.equal(verdictOf({complete: false, rows: [row({ok: false})]}), 'no-verdict', 'missing evidence outranks a failed row');
+  assert.equal(verdictOf({complete: false, rows: [row({ok: false})]}), 'fail', 'a proven failure outranks missing evidence (ruling 1355)');
+  assert.equal(verdictOf({complete: false, rows: [row({ok: false, invalid: 'not in front'})]}), 'no-verdict', 'a validity miss proves nothing');
   assert.equal(verdictOf({complete: false, rows: []}), 'no-verdict');
   assert.equal(verdictOf({complete: true, rows: [row(), row({id: 'c', ok: false, invalid: 'not in front'})]}), 'pass', 'an invalid row counts for nothing');
+});
+
+// Ruling 1355: a row that proved a failure is never dropped as invalid and never no verdict: FAIL over NO VERDICT over
+// dropped. An ok false that a validity miss set (the row invalid) proves nothing.
+const LATE = [{key: 'return', afterMs: 40}];
+test('a proven failure: a late key whatever else the row says, a judged failure, one judged before a later check left it invalid; never one without a verdict of its own', () => {
+  for (const [name, r] of Object.entries({
+    'a late key on a held row': row({ok: false, lateKeys: LATE, alertHeld: {keys: ['return'], front: 'com.apple.UserNotificationCenter'}, invalid: 'held'}),
+    'a late key on a validity miss': row({ok: false, lateKeys: LATE, invalid: 'the probe posted outside the interval'}),
+    'a late key on a split frame': row({ok: false, lateKeys: LATE, frameSplit: 'clamped'}),
+    'a judged failure': row({ok: false}),
+    'judged a failure before the watcher\'s end': row({ok: false, invalid: 'the activation watcher\'s coverage was not proven', failedBeforeInvalid: true}),
+  })) assert.equal(provenFailure(r), true, name);
+  for (const [name, r] of Object.entries({
+    'a pass': row(),
+    'a validity miss': row({ok: false, invalid: 'the probe posted outside the interval'}),
+    'no late key': row({ok: false, lateKeys: [], invalid: 'the probe posted outside the interval'}),
+    'a skipped act (its activation did not take)': row({ok: false, frontKey: {apps: ['com.apple.TextEdit'], activate: {app: 'com.apple.TextEdit', front: false, key: true}, before: {front: 'com.apple.finder', key: 'com.apple.finder'}, after: null}}),
+    'a speed sample unmeasured': row({section: 'speed', id: 'textedit/getAXState', ok: false}),
+    'a finding sample unmeasured': row({section: 'finding', id: 'textedit/lines', ok: false}),
+    'a declared row': row({ok: false, declared: {kind: 'vendor-defect', cause: 'the vendor scrolls the wrong axis'}}),
+    'a not-judged row': row({id: 'chrome/perContext@textedit/typeText.hangul', section: 'unicode', ok: false}),
+    // No verdict by its own conditions (rulings 1141, 1169): what failed may be the condition's, not the engine's.
+    'a failure with an alert in its readings': row({ok: false, frontKey: {apps: ['com.apple.TextEdit'], activate: {app: 'com.apple.TextEdit', front: true, key: true},
+      before: {front: 'com.apple.UserNotificationCenter', key: 'com.apple.TextEdit'}, after: {front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'}}}),
+    'a failure with its readings missing on a hosted run': row({ok: false, hosted: true}),
+    'a failure on a split frame': row({ok: false, frameSplit: 'clamped'}),
+    'a failure with an alert in its readings, left invalid after': row({ok: false, frontKey: {apps: ['com.apple.TextEdit'], activate: {app: 'com.apple.TextEdit', front: true, key: true},
+      before: {front: 'com.apple.UserNotificationCenter', key: 'com.apple.TextEdit'}, after: {front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'}}, invalid: 'gone', failedBeforeInvalid: true}),
+  })) assert.equal(provenFailure(r), false, name);
+});
+
+test('the verdict reads a proven failure first: FAIL over an incomplete cell and over the row\'s invalid reason; a validity miss stays dropped', () => {
+  assert.equal(verdictOf({complete: false, rows: [row(), row({id: 'b', ok: false})]}), 'fail');
+  assert.equal(verdictOf({complete: true, rows: [row({ok: false, lateKeys: LATE, invalid: 'held'})]}), 'fail');
+  assert.equal(verdictOf({complete: false, rows: [row({ok: false, invalid: 'the activation watcher\'s coverage was not proven', failedBeforeInvalid: true})]}), 'fail');
+  assert.equal(verdictOf({refused: true, complete: false, rows: [row({ok: false})]}), 'refused', 'refused is before anything ran');
+  // The controls: a validity miss, alone or beside a pass, and a not-judged row.
+  assert.equal(verdictOf({complete: false, rows: [row(), row({id: 'b', ok: false, invalid: 'not in front'})]}), 'no-verdict');
+  assert.equal(verdictOf({complete: true, rows: [row(), row({id: 'b', ok: false, invalid: 'not in front', lateKeys: []})]}), 'pass');
+  assert.equal(verdictOf({complete: false, rows: [row({id: 'chrome/perContext@textedit/typeText.hangul', section: 'unicode', ok: false})]}), 'no-verdict');
+  // A stored result: an incomplete one fails only on a proven failure, and still says it is incomplete.
+  const failing = base({complete: false, rows: [row(), row({id: 'b', ok: false})]});
+  assert.deepEqual([failing.complete, failing.verdict, validateCellResult(failing)], [false, 'fail', []]);
+  const forged = {...base({complete: false, rows: [row(), row({id: 'b', ok: false, invalid: 'not in front'})]}), verdict: 'fail'};
+  assert.ok(validateCellResult(forged).some(p => /an incomplete result cannot fail/.test(p)), JSON.stringify(validateCellResult(forged)));
+  assert.ok(validateCellResult({...base({complete: false}), verdict: 'pass'}).some(p => /an incomplete result cannot pass/.test(p)));
+  // A record written before the ruling stored no-verdict over that failure: it still loads, and is read by its rows.
+  const before = {...failing, verdict: 'no-verdict'};
+  assert.deepEqual([validateCellResult(before), recordedVerdict(before)], [[], 'fail']);
+  assert.ok(validateCellResult({...failing, complete: true, verdict: 'no-verdict'}).some(p => /does not follow/.test(p)), 'only an incomplete one');
+  assert.equal(recordedVerdict({...base({complete: false}), verdict: 'refused'}), 'refused');
+});
+
+test('a check that ends after a row\'s judgment leaves it invalid, a failure it proved kept as the row\'s (invalidateJudged)', () => {
+  const failed = row({ok: false});
+  invalidateJudged(failed, 'the activation watcher\'s coverage was not proven');
+  assert.deepEqual([failed.invalid, failed.failedBeforeInvalid, provenFailure(failed)], ['the activation watcher\'s coverage was not proven', true, true]);
+  const passed = row();
+  invalidateJudged(passed, 'gone');
+  assert.deepEqual([passed.invalid, passed.failedBeforeInvalid, provenFailure(passed)], ['gone', undefined, false]);
+  const missed = row({ok: false, invalid: 'not in front'});
+  invalidateJudged(missed, 'gone');
+  assert.deepEqual([missed.invalid, missed.failedBeforeInvalid, provenFailure(missed)], ['not in front', undefined, false], 'the first reason stands, a validity miss unpromoted');
+  // The marks conform only as they are made.
+  assert.deepEqual(rowProblems(failed), []);
+  assert.ok(rowProblems(row({failedBeforeInvalid: true})).some(p => /failedBeforeInvalid/.test(p)));
+  assert.deepEqual(rowProblems(row({ok: false, lateKeys: LATE})), []);
+  for (const lateKeys of [{}, [{key: 'return'}], [{key: '', afterMs: 3}]]) assert.ok(rowProblems(row({ok: false, lateKeys})).some(p => /lateKeys/.test(p)), JSON.stringify(lateKeys));
+  assert.ok(rowProblems(row({ok: true, lateKeys: LATE})).some(p => /lateKeys/.test(p)), 'a row with a late key is never ok');
 });
 
 test('a declared row is not ok and does not fail the verdict; it needs a kind and a cause', () => {

@@ -117,6 +117,33 @@ test('a failure in a secrets test file keeps its message and operands withheld',
   assert.ok(!output.includes('private-secret-fixture'));
 });
 
+// Whole-branch review, scalpel-1#2 (ruling 1335): a test is secret-bearing by what it exercises, not only by its name.
+// One that imports a secrets module or writes a secret reference, itself or through a helper of the test tree, records
+// no message and no operand
+// (services-sky.test.mjs puts its password-shaped fixtures in its failure messages); a withheld field records no length;
+// the content rules still run on every field a secret-bearing test records (its name here).
+test('a test that imports a secrets module, directly or through a test helper, is secret-bearing; a withheld field records no length', t => {
+  const store = JSON.stringify(new URL('../src/secrets/store.mjs', import.meta.url).href);
+  const body = "assert.equal('Fixture-Passw0rd!', 'other', 'exposed Fixture-Passw0rd!');";
+  for (const [how, options] of [
+    ['a direct import', {name: 'test/sky.test.mjs', head: ` import {projectSlug} from ${store};`}],
+    ['a helper of the test tree', {name: 'test/sky.test.mjs', head: " import './fixtures/harness.mjs';", files: {'test/fixtures/harness.mjs': `export {projectSlug} from ${store};\n`}}],
+    ['a relative secrets module', {name: 'test/sky.test.mjs', head: " import './fixtures/secret-cases.mjs';", files: {'test/fixtures/secret-cases.mjs': 'export const x = 1;\n'}}],
+    ['a secret reference it substitutes', {name: 'test/sky.test.mjs', head: " const reference = '{{secret:WORK_PASSWORD}}';"}],
+    ['its name', {name: 'secrets-store.test.mjs', testName: 'reaches janes-mini.local'}],
+  ]) {
+    const {output, diagnostics} = actualFailure(t, body, options);
+    const [failure] = diagnostics.failures;
+    assert.deepEqual([failure.actual.withheld, failure.expected.withheld, failure.error.withheld], [true, true, true], how);
+    assert.ok(!output.includes('Passw0rd'), how);
+    for (const field of ['actual', 'expected', 'error']) assert.deepEqual(Object.keys(failure[field]).sort(), ['type', 'withheld'], `${how}: ${field} records no length`);
+    assert.deepEqual(ruleHits(failure.name), {}, `${how}: the name passes the content rules`);
+  }
+  // A product module that imports the store is not followed: the test exercises that module, and its failures are read.
+  const product = actualFailure(t, body, {name: 'test/thing.test.mjs', head: " import '../src/thing.mjs';", files: {'src/thing.mjs': `export {projectSlug} from ${store};\n`}});
+  assert.deepEqual(product.diagnostics.failures[0].actual, {type: 'string', inspect: "'Fixture-Passw0rd!'"});
+});
+
 test('npm and nested runners inherit the reporter, but child output and t.diagnostic cannot inject evidence or totals', t => {
   const {dir, cleanup} = scratch('cua npm reporter '); t.after(cleanup);
   writeFileSync(join(dir, 'package.json'), JSON.stringify({scripts: {test: 'node --test parent.test.mjs'}}));

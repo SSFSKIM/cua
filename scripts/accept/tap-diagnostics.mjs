@@ -2,9 +2,10 @@
 // object keys, including forged failure/closing lines. Only suite-reporter.mjs emits the JSON records read below;
 // it does not forward test stdout or t.diagnostic into that channel. A failure's message and its operands are recorded
 // (ruling 1326: a failure withheld whole cannot be diagnosed from the record), each scrubbed by `scrub` and capped; a
-// secrets test file's stay withheld.
+// secret-bearing test's (secretBearing) stay withheld.
+import {readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
-import {basename} from 'node:path';
+import {basename, dirname, join, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspect, types} from 'node:util';
 import {projectSlug} from '../../src/secrets/store.mjs';
@@ -16,7 +17,8 @@ const ENUMS = {
 };
 // Error.code is caller-controlled, not a trusted namespace. Unknown values are explicitly withheld, not shape-checked.
 const CODES = new Set(['ERR_ASSERTION', 'ERR_TEST_FAILURE', 'ERR_INVALID_ARG_TYPE', 'ERR_MODULE_NOT_FOUND', 'ENOENT', 'EACCES', 'EPERM', 'EPIPE', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EADDRINUSE']);
-const withheld = value => ({withheld: true, type: value === null ? 'null' : typeof value, ...(typeof value === 'string' ? {chars: value.length} : {})});
+// A withheld field: its type, and nothing derived from its value (ruling 1335: not its length).
+const withheld = value => ({withheld: true, type: value === null ? 'null' : typeof value});
 const isScalar = value => value === null || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
 // The reporter's own home, which the generic rule cannot be trusted with (a name with a space in it), or null for one of
 // fewer than two components (`/root`), which names no one.
@@ -132,9 +134,37 @@ function ownMessage(error) {
   const primitives = error.operator === 'strictEqual' ? /^([\s\S]*?)\n\n[^\n]* !== [^\n]*\n?$/.exec(text) : null;
   return primitives ? primitives[1] : null;
 }
-// A secrets test's fixture values are generated to look like what the store holds, and no rule can tell them from a
-// real value: its failures record no message and no operand.
-const SECRETS_FILE = /secret/i;
+// A secret-bearing test's fixture values are made to look like what the store holds, and no rule can tell them from a
+// real value: its failures record no message and no operand (the content rules still run on what it does record). A
+// test file is secret-bearing by what it exercises (scalpel-1#2): its name says secret, or it writes a secret reference
+// (`{{secret:…}}`, what substitution resolves against a store) or imports a module whose specifier says secret
+// (src/secrets/, src/services/secret-input.mjs, a secrets fixture), itself or through a helper it imports from the test tree (`<root>/test/`, or the file's own directory outside it). A product module it imports is not
+// followed: the test exercises that module, not the store beneath it. A test file that cannot be read is secret-bearing.
+const SECRET = /secret/i;
+const SECRET_REFERENCE = /\{\{\s*secret:/;
+const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*(['"`])([^'"`\r\n]+)\1/g;
+const secretBearingFiles = new Map();
+function secretBearing(file, root) {
+  if (typeof file !== 'string') return true;
+  if (!secretBearingFiles.has(file)) {
+    const tree = file.startsWith(join(root, 'test') + sep) ? join(root, 'test') + sep : dirname(file) + sep;
+    const seen = new Set([file]), queue = [file];
+    let found = SECRET.test(basename(file));
+    while (!found && queue.length) {
+      const current = queue.shift();
+      let text;
+      try { text = readFileSync(current, 'utf8'); } catch { found = current === file; continue; }
+      if (SECRET_REFERENCE.test(text)) { found = true; break; }
+      for (const [, , specifier] of text.matchAll(SPECIFIER)) {
+        if (SECRET.test(specifier)) { found = true; break; }
+        const target = specifier.startsWith('.') ? resolve(dirname(current), specifier) : null;
+        if (target?.startsWith(tree) && !seen.has(target)) { seen.add(target); queue.push(target); }
+      }
+    }
+    secretBearingFiles.set(file, found);
+  }
+  return secretBearingFiles.get(file);
+}
 
 export function failureDiagnostic(data, {root}) {
   const coordinate = raw => {
@@ -158,7 +188,7 @@ export function failureDiagnostic(data, {root}) {
   if (!error) return {...result, diagnosticMissing: true};
   if ('code' in error) result.code = CODES.has(error.code) ? error.code : withheld(error.code);
   if (ENUMS.operator.has(error.operator)) result.operator = error.operator;
-  const secrets = typeof data.file === 'string' && SECRETS_FILE.test(basename(data.file));
+  const secrets = secretBearing(data.file, root);
   for (const key of ['expected', 'actual', 'exitCode']) if (key in error) result[key] = secrets && !isScalar(error[key]) ? withheld(error[key]) : operand(error[key]);
   if (secrets || typeof error.message !== 'string') result.error = withheld(error.message);
   else {

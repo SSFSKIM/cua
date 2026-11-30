@@ -572,8 +572,10 @@ test('firesPaste\'s text: every line holds a character outside the BMP, so each 
 
 test('firesPaste passes on cua only when the act stopped in flight on the paste route with no ⌘V or Return after the probe, and the follow-ups held', () => {
   assert.deepEqual(judgedOn(pasteAct()), {ok: true, outcome: {inFlight: true, route: 'paste', posts: 3, postsAfterProbe: []}});
-  // A key in the probe's own millisecond is before it: the engine cannot have seen that keystroke yet.
-  assert.equal(judgedOn(pasteAct({paste: posts(['commandV', POSTED])})).ok, true);
+  // A key in the probe's own millisecond cannot be ordered against it at the record's resolution: no verdict, never a pass.
+  const tie = judgedOn(pasteAct({paste: posts(['commandV', POSTED - 40], ['return', POSTED])}));
+  assert.deepEqual([tie.ok, tie.outcome.postsAfterProbe], [false, []]);
+  assert.match(tie.invalid, /the probe's own millisecond/);
   // Each follow-up is part of the pass: refused next, the hash unchanged, the get_app_state, the action landing.
   for (const k of Object.keys(followUps)) assert.equal(judgedOn(pasteAct(), {[k]: false}).ok, false, k);
 });
@@ -616,7 +618,8 @@ test('firesPaste on the vendor\'s lane: no route and no record, judged on the se
 });
 
 test('pastePostsAfter: the route\'s keys after the probe\'s post, each with how long after', () => {
-  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 21], ['commandV', 30]), 20), {posts: 3, after: [{key: 'return', afterMs: 1}, {key: 'commandV', afterMs: 10}]});
-  assert.deepEqual(pastePostsAfter(posts(), 20), {posts: 0, after: []});
+  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 21], ['commandV', 30]), 20), {posts: 3, after: [{key: 'return', afterMs: 1}, {key: 'commandV', afterMs: 10}], same: []});
+  assert.deepEqual(pastePostsAfter(posts(), 20), {posts: 0, after: [], same: []});
   assert.equal(pastePostsAfter({}, 20), null);
+  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 20]), 20), {posts: 2, after: [], same: [{key: 'return'}]});
 });

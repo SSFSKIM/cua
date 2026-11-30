@@ -74,12 +74,14 @@ export const FIRES_PASTE_TEXT = Array.from({length: 16}, (_, i) => `Line ${i + 1
 const PASTE_KEYS = new Set(['commandV', 'return']);
 // The paste route's own record of its keys (`cua/paste`'s `posts`: each ⌘V and Return with its Unix time in ms, taken
 // just before its events, on the action interval's clock) against the probe's post at `postedAt`. A key stamped in the
-// probe's own millisecond counts as before it: the engine cannot have seen a keystroke posted in the same millisecond.
-// -> {posts, after: [{key, afterMs}]}, or null when the record holds no per-post times (or the probe printed no post time).
+// probe's own millisecond cannot be ordered against it at the record's resolution, so it is listed apart (`same`).
+// -> {posts, after: [{key, afterMs}], same: [{key}]}, or null when the record holds no per-post times (or the probe
+// printed no post time).
 export function pastePostsAfter(paste, postedAt) {
   const posts = paste?.posts;
   if (!Array.isArray(posts) || !posts.every(p => PASTE_KEYS.has(p?.key) && Number.isSafeInteger(p?.at)) || !Number.isFinite(postedAt)) return null;
-  return {posts: posts.length, after: posts.filter(p => p.at > postedAt).map(p => ({key: p.key, afterMs: p.at - postedAt}))};
+  return {posts: posts.length, after: posts.filter(p => p.at > postedAt).map(p => ({key: p.key, afterMs: p.at - postedAt})),
+    same: posts.filter(p => p.at === postedAt).map(p => ({key: p.key}))};
 }
 // What the live cell proves, and what it cannot: the summary prints this beside the row.
 export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, that cua\'s paste route (Chrome, a text outside the BMP) stops on a person\'s keystroke and posts no ⌘V or Return after it, by the engine\'s own per-post times. It does not prove the window between the in-flight check and the ⌘V post (scalpel-5#1): a keystroke cannot be aimed inside it live; only the engine\'s Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) proves that window.';
@@ -87,7 +89,8 @@ export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, t
 // the act answered userIntervened in the in-flight phase (the user-changed sentence and the engine's interruption
 // `phase`), took the paste route, and posted no ⌘V or Return after the probe's post by its own per-post times; then the
 // next action refused with the field's hash unchanged, and after a get_app_state the action landed. A cua sample whose
-// route was not the paste route, or whose record holds no per-post times, is no verdict (`invalid`), never a pass. The
+// route was not the paste route, whose record holds no per-post times, or whose key shares the probe's millisecond with
+// none after it, is no verdict (`invalid`), never a pass. The
 // vendor's lane reports no route and no record: judged on the sentence and the follow-ups alone, recorded beside cua's.
 // -> {ok, invalid?, outcome: {inFlight, route, posts, postsAfterProbe}}.
 export function firesPasteJudgment({engine, act, postedAt, fired, refusedNext, nothingPosted, requeried, againLanded}) {
@@ -97,6 +100,7 @@ export function firesPasteJudgment({engine, act, postedAt, fired, refusedNext, n
   const outcome = {inFlight, route, posts: posted?.posts ?? null, postsAfterProbe: posted?.after ?? null};
   if (route !== 'paste') return {ok: false, invalid: `the act did not take the paste route (inputRoute ${JSON.stringify(route)}): the cell does not reach the route it proves`, outcome};
   if (!posted) return {ok: false, invalid: 'cua/paste holds no per-post times: whether a key went after the probe cannot be read', outcome};
+  if (posted.after.length === 0 && posted.same.length > 0) return {ok: false, invalid: `a ${posted.same.map(p => p.key).join(' and a ')} stamped in the probe's own millisecond: whether it went after the keystroke cannot be read`, outcome};
   return {ok: followUps && inFlight && posted.after.length === 0, outcome};
 }
 

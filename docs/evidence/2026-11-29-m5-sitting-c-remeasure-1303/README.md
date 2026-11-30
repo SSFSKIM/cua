@@ -121,3 +121,7 @@ scan (ruling 1313).
 ## The Accessibility prompt's id (ruling 1324)
 
 Until 65397ac96 the native matrix's alert-process list (`scripts/native-matrix/live-checks.mjs`) named the Accessibility prompt `com.apple.universalAccessAuthWarn`, but its bundle id is `com.apple.accessibility.universalAccessAuthWarn` (read in sitting D, run 46351431401). A read-only check of this run and of every sitting C record under `docs/evidence/` found no window, focus reading or engine refusal of that process, so no cell's verdict could change. Every front and key reading names only the cell's own scene apps. A focused prompt would have read NO VERDICT `alert` by that rule whatever the list said. No record carries `permissionsPending`, the only call that raises the prompt.
+
+## The keystroke probe's key check (ruling 1344)
+
+Ruling 1344 widened the keystroke probe's check before it posts. It now reads the full on-screen window list and refuses, as NO VERDICT, when any window above layer 0 holds key or the front, or when that cannot be read. Before, it checked only that the target was the first layer-0 window. C's probe rows stand: the read-only check under ruling 1325 found no row in which an app outside the cell's scenes, UserNotificationCenter included, read as front or key.

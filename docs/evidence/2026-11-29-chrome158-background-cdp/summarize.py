@@ -158,6 +158,7 @@ for r in rows:
             if window:
                 print(f"chrome://policy text after {name}: " + ' / '.join(window[1:]))
         print(f"chrome://prefs-internals, the list's pref: {(r.get('profilePrefs') or {}).get('urls')}")
+        print(f"chrome://management begins: {r.get('management')}")
 
 if '--states' in flags:
     print('\n## States (each page over 2 s: visibility, focus, animation frames, 50 ms timer ticks of 40)\n')

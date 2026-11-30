@@ -267,7 +267,8 @@ async function mapCells(list, when) {
 // its DevTools port: chrome://policy's rows for them (value, source, scope, level and status as the page words them),
 // and the profile pref the list maps to as chrome://prefs-internals prints it, with where its value comes from.
 // (The other policy's pref is in the local state, whose page a browser shows only with its debugging pages turned
-// on.) Nothing else of those pages is kept.
+// on.) And the first words of chrome://management: whether Chrome now tells the person their browser is managed.
+// Nothing else of those pages is kept.
 const POLICY_NAMES = ['ForceForegroundPriorityForUrls', 'ForceForegroundPriorityForAllTabs'];
 const POLICY_ROWS = `(() => {
   const NAMES = ${JSON.stringify(POLICY_NAMES)};
@@ -305,6 +306,18 @@ const PREF_VALUES = `(() => {
     return {allTabs: p.force_foreground_priority_for_all_tabs ?? null, urls: p.force_foreground_priority_for_urls ?? null};
   } catch (error) { return {error: String(error).slice(0, 100), length: text.length}; }
 })()`;
+const FIRST_WORDS = `(() => {
+  const out = [];
+  const walk = node => {
+    if (node.shadowRoot) walk(node.shadowRoot);
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) { const t = c.textContent.trim(); if (t) out.push(t.slice(0, 160)); }
+      else if (c.nodeType === 1 && !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(c.tagName) && getComputedStyle(c).display !== 'none') walk(c);
+    }
+  };
+  walk(document.body);
+  return out.slice(0, 4);
+})()`;
 async function onPage(browser, url, expression, waitMs = 2500) {
   const {targetId} = await browser('Target.createTarget', {url});
   try {
@@ -318,7 +331,8 @@ async function onPage(browser, url, expression, waitMs = 2500) {
 }
 async function policyRead(browser) {
   const row = {kind: 'policy'};
-  for (const [key, url, expression] of [['policyPage', 'chrome://policy/', POLICY_ROWS], ['profilePrefs', 'chrome://prefs-internals/', PREF_VALUES]]) {
+  for (const [key, url, expression] of [['policyPage', 'chrome://policy/', POLICY_ROWS], ['profilePrefs', 'chrome://prefs-internals/', PREF_VALUES],
+    ['management', 'chrome://management/', FIRST_WORDS]]) {
     try { row[key] = await onPage(browser, url, expression); } catch (error) { row[key] = {error: String(error?.message ?? error).slice(0, 200)}; }
   }
   record(row);

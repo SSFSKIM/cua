@@ -12,7 +12,7 @@ means read in the source: Chromium's at the tag named, or cua's at this base. **
 ## The answer
 
 **Yes, on macOS, whenever the Mac's CPU is busy. Chrome 158 did not bring the stall; it took away the grace a new tab
-had.**
+had in a Chrome for Testing.**
 
 - **The tab cua opens for an agent has its renderer in the background band.** Under one CPU burner per core a
   command to it takes 0.12 s at the median where the tab in front takes 1.4 to 1.6 ms; 17% take 0.25 s or more, 1.5 to 2.8%
@@ -23,7 +23,10 @@ had.**
 - **What 158 changed is a tab's first seconds.** The two builds in turn on the same runners, same load: a tab
   created just now and driven at once is fast on 157 (0 of 1440 commands at 250 ms or more, 6 of 6 passes) and
   starved from its first command on 158.0.8127.36 (292 of 1272, 6 of 6 passes; slowest 4.4 s) (M: `-ab2`, `-ab3`).
-  A tab created minutes ago is starved alike on both.
+  A tab created minutes ago is starved alike on both. Corrected under ruling 1314: that grace is Chromium's loading
+  voter, which is on only through the field-trial testing config a Chrome for Testing applies. A person's branded
+  Chrome has it only if a field trial gives it; where it is off, a new tab is exposed from its first command on
+  157 as on 158 (S, and M on Linux: "Why", below).
 - **On an idle machine nothing stalls**, on 157.0.8103.78, 158.0.8127.36 or 158.0.8127.88, on macOS or Linux (M:
   `macos/run-46240028745`, `linux/157-product`, `158-product`, `158new-product`).
 - **On Linux no command stalled for seconds at any load tried**, with Chrome allowed to lower its renderers too (M:
@@ -31,8 +34,8 @@ had.**
   that needs a frame from such a tab: a click's `mouseMoved`, a mouse wheel (M: `linux/157-product`, `158-product`,
   `157-more`, `158-more`).
 
-So #610's first question is answered: cua is affected, on every Chrome measured, and 158 widens it from tabs that
-have been open a while to every tab from its first command.
+So #610's first question is answered: cua is affected, on every Chrome measured, and where the loading voter is
+on 158 widens it from tabs that have been open a while to every tab from its first command.
 
 ## The product path
 
@@ -67,11 +70,31 @@ burners per core, the created tab is as fast as the one in front on all three bu
 `run-46242949467`): the priority is the cause. This is #384's starvation; here it is measured per command, on both
 versions, and without any load from a test suite.
 
-**Why a new tab was spared on 157 and is not on 158: U.** The priority code read above is the same at both tags
-(S: `performance_manager_tab_helper.cc`, `frame_visibility_decorator.cc`, `child_process_launcher.cc` and
-`base/process/process_mac.cc` are byte-identical; `process_priority_policy.cc` lost one early return). The one
-frame-timing default that changed, `UseDisplayRefreshRateForTimer`, set the other way on each build, changed nothing
-(M: `macos/run-46240028745`). The change was not found in the source; the measurement stands without it.
+**Why a new tab was spared on 157 and is not on 158: the loading voter, where the field-trial testing config is
+applied** (found under ruling 1314; this paragraph said "U" before). Where `LoadingPageVoter` is on, a background
+page holds a `kUserVisible` vote while it loads (S: `components/performance_manager/priority/
+loading_page_voter.cc:62-72` at 158.0.8127.36). On 157 "loading" took in the time after the load, until the page has
+been quiet for a second and a minute at most (S: 157.0.8103.78 `components/performance_manager/
+execution_context_priority/loading_page_voter.cc:117-130`; `decorators/page_load_tracker_decorator.h:71-86`); on 158
+it ends with the load (S: `loading_page_voter.cc:184-201`). Both of the voter's features are off in the code at both
+tags (S: `components/performance_manager/features.cc:195-197`). `PMLoadingPageVoterV2` is on only through
+`testing/variations/fieldtrial_testing_config.json`, which a build that is not Chrome-branded applies unless it is
+started with `--disable-field-trial-config` (S: `components/variations/service/
+variations_field_trial_creator.cc:143-155`), and a Chrome for Testing cannot be Chrome-branded (S: `build/config/
+chrome_build.gni:81-82`). No run before ruling 1314's passed that switch, and the parity gate does not pass it, so
+all of them ran with the voter on.
+
+Read off the renderer on Linux, where `kBestEffort` is nice 5: with the config, 157 lowers a new background tab's
+renderer 4.3 to 5.0 s after the tab is created and 158 at 0.44 s, as the load ends; with
+`--disable-field-trial-config` both lower it at 0.43 to 0.45 s; the one feature alone brings the config's behaviour
+back (M: `linux/prio-*`, three trials each; README, "Ruling 1314"). So the grace is the testing config's. It is real
+on a Chrome for Testing 157 and gone on 158. A branded Chrome has it only if a field trial turns the voter on, which
+was not measured (U). The steady-state stall, which is what #610 is about, does not depend on it.
+
+What was ruled out before stands: the priority code is the same at both tags (S: `performance_manager_tab_helper.cc`,
+`frame_visibility_decorator.cc`, `child_process_launcher.cc` and `base/process/process_mac.cc` are byte-identical;
+`process_priority_policy.cc` lost one early return), and the one frame-timing default that changed,
+`UseDisplayRefreshRateForTimer`, set the other way on each build, changed nothing (M: `macos/run-46240028745`).
 
 **Linux: one frame a second.** A tab the host created is in no window's picture. Once it has submitted more than 3
 frames that nobody drew, Chromium sends it one frame a second (S: `components/viz/service/frame_sinks/
@@ -91,8 +114,9 @@ of 30 on macOS, 0 of 56 or 57 on Linux) (M: `macos/run-46240028745` `*-bare`, `l
   (3.7, 4.1, 4.4, 7.3 s) and the tab in front stays at 1 to 2 ms in the same seconds (M).
 - 158 with the anti-throttling flags passed: `--disable-renderer-backgrounding` alone removes the stall (M).
 - 157 passed where 158 failed on the same image: a parity case opens a tab and drives it for a few seconds, which
-  on 157 falls inside the new tab's grace and on 158 does not (M for the grace; that it covers a whole parity case
-  is U, the grace's length was not measured).
+  on 157 falls inside the new tab's grace and on 158 does not (M for the grace). The grace's length is the loading
+  voter's: until the page has been quiet for a second after its load, a minute at most (S; about 4 s on an idle
+  Linux VM, M: `linux/prio-v157-default`). The gate's Chrome is a Chrome for Testing, so it has the voter.
 - The gate's own logs agree: on image 20261123.0526.1, first attempts with 158.0.8127.36 failed in four runs, and
   the 18 first attempts since the pin to 157.0.8103.78 all passed (M: the jobs' logs, read 2026-11-29; README).
 
@@ -128,11 +152,14 @@ indicator on the tab (U: not measured).
   this one step needs a Mac with a desktop.
 - **Whether a click in the active tab of a background window raises it on macOS** (settled in the follow-up below:
   it does not).
-- **How long 157 spares a new tab**, and so why a whole parity case passed on it: `measure.mjs --churn` with a pause
-  between a tab's load and its commands, 1 to 60 s, on a loaded runner.
-- **The Chromium change between 157.0.8103.78 and 158.0.8127.36.** Not found; not needed for the fix.
+- **How long 157 spares a new tab** (settled under ruling 1314, by the source: until the page has been quiet for a
+  second after its load, a minute at most; see "Why").
+- **The Chromium change between 157.0.8103.78 and 158.0.8127.36** (found under ruling 1314: the loading voter
+  stopped counting the time after a load; see "Why").
 - **A person's branded Chrome** was not measured; Chrome for Testing of the same versions was. Branded Chrome takes
-  field trials, which can set these features differently (U).
+  field trials, which can set these features differently (U). One of them is now named: the loading voter, on in
+  every run here and off in the code's defaults. Whether a person's Chrome spares a new tab at all, on any
+  version, is that field trial's decision.
 - **Resolution.** A cell here holds 60 to 2028 commands. A stall rarer than about one command in a thousand on an
   idle machine would not show.
 - **Occlusion on Linux:** the tab of a fully covered window read `hidden` without focus emulation, so Chrome saw the
@@ -144,6 +171,9 @@ indicator on the tab (U: not measured).
   test applies: the gate on the current stable build, green without reruns. On 157 the gate passes because of the
   new tab's grace, not because the product is unaffected: a case that drives one tab for long enough would stall on
   157 too (M: the tab created minutes ago).
+- That grace is the field-trial testing config's (ruling 1314; "Why", above). The pin holds for the gate, whose
+  Chrome for Testing applies the config on every run. It is no statement about a person's Chrome, where the
+  loading voter is on only by field trial.
 - The gate must not get `--disable-renderer-backgrounding`: it would pass and hide exactly this
   (`scripts/repl-parity/hosted/hosted.sh`'s header already says so).
 - For whoever runs two Chrome for Testing builds on one macOS runner: the second build never finishes its first

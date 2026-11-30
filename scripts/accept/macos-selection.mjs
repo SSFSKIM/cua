@@ -76,8 +76,9 @@ const GRANT_NAMES = Object.freeze({accessibility: 'Accessibility', screenRecordi
  * rather than its row's verdict: the hosted job signs ad hoc, which doctor's row always warns on (signatureWords), so
  * the row cannot pass there. A failing row is rejected as it stands. Otherwise the approved bundle must be this
  * checkout's build, the engine that answered at its socket that bundle, its three grants held (the hosted approval
- * grants all three) and doctor's own launch of it, cold and stopped cleanly; then a warning is accepted only when the bundle is signed ad hoc
- * and no other of the row's warnings (installedRow's: the source build, the grants, the launch, route 3's advice) holds.
+ * grants all three) and doctor's own launch of it, cold and stopped cleanly; then a warning is accepted only when the
+ * bundle is signed ad hoc and no other of the row's warnings (installedRow's: the source build, the grants, the launch,
+ * route 3's advice) holds.
  */
 function approvedInspectionProblem(report, sourceBuild) {
   const engine = row(report, 'engine'), facts = report.engine;

@@ -481,6 +481,36 @@ test('field-reopen: nothing kept, another scene, the scene\'s window gone, or of
   });
 });
 
+// #560 (the whole-branch review's scalpel-2#9): a document opened with the venue's view size (`documentView`, the
+// hosted runner's) is reopened with that view only while the venue still gives it, read again from the device's runner
+// record bound to this VM and boot (venueTextEditViewOf); a record missing, replaced or of another VM or boot, or a view
+// that changed, opens and writes nothing. A document without the venue's view keeps the fixture's own bytes.
+test('field-reopen: the venue\'s document view is read again before the copy is written; one the record no longer gives refuses, nothing written or opened', async () => {
+  const VIEW = {width: 507, height: 877};
+  const withView = async body => withDocument(async (dir, document) => {
+    const state = readState(dir);
+    writeState(dir, {...state, scenes: {...state.scenes, textedit: {...state.scenes.textedit, documentView: {view: VIEW, from: 'venue'}}}});
+    return body(dir, document);
+  });
+  for (const fresh of [null, {width: 600, height: 877}]) {
+    await withView(async dir => {
+      const d = swapper();
+      d.io.sceneIo().venueTextEditView = () => fresh;
+      const answer = await reopenOf(dir, d.io);
+      assert.deepEqual([answer.restored, answer.why], [false, 'venue-unbound'], JSON.stringify(answer));
+      assert.match(answer.reason, /^the venue's TextEdit view (is 600x877|is no longer given .*), not the one the document was opened with \(507x877\): nothing was written or opened$/);
+      assert.deepEqual([d.opened, d.asked], [[], []]);
+      assert.ok(!fs.existsSync(join(dir, 'textedit', 'reopened-1')), 'no copy written');
+    });
+  }
+  await withView(async dir => {
+    const d = swapper();
+    d.io.sceneIo().venueTextEditView = () => ({...VIEW});
+    assert.equal((await reopenOf(dir, d.io)).restored, true);
+    assert.equal(fs.readFileSync(join(dir, 'textedit', 'reopened-1', 'cua-scene.rtf'), 'utf8'), textEditDocument({view: VIEW}).rtf);
+  });
+});
+
 // The helper's close presses only a top-level window's own close button, found as the field verbs find their window,
 // and answers a sheet the close raised by its Don't Save button alone.
 test('the AX helper\'s close presses the AXCloseButton of exactly one top-level window at the bounds; a sheet it raised is answered Don\'t Save, never Save', () => {

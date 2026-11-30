@@ -305,7 +305,7 @@ export const USER_FIELDS = Object.freeze({textedit: {role: 'AXTextArea', name: '
   electron: {role: 'AXTextArea', name: 'Fixture text'}});
 // Why a field write did not hold, as a fixed code beside the reason's sentence (`why`): what a public record keeps
 // (./warm-up-run.mjs), never the sentence.
-export const FIELD_WHY = Object.freeze(['off-hosted', 'unbound', 'scene-not-up', 'windows-unread', 'window-off-screen', 'untrusted', 'no-window', 'windows-ambiguous', 'no-field',
+export const FIELD_WHY = Object.freeze(['off-hosted', 'unbound', 'venue-unbound', 'scene-not-up', 'windows-unread', 'window-off-screen', 'untrusted', 'no-window', 'windows-ambiguous', 'no-field',
   'fields-ambiguous', 'not-empty', 'value-unread', 'caret-elsewhere', 'not-kept', 'not-own-text', 'close-failed', 'sheet-unanswered', 'still-open', 'relaunched', 'reopen-failed', 'frame-changed', 'window-unconfirmed']);
 // A refused write's code: off a hosted runner, or on one whose runner record is not this VM's and boot's (#560).
 const refusedWhy = refused => (refused.refused === MOVE_REFUSED_OFF_HOSTED ? 'off-hosted' : 'unbound');

@@ -219,6 +219,25 @@ session's to add on `docs/117-progress`).
     - every venue read goes through boundVenue/deviceRecord, which checks github-hosted, the runner record's problems,
       and the VM's platform UUID and boot time;
     - the scratch TextEdit command (textedit up) checks that binding before it touches the GUI.
+- [x] The max whole-branch review's fix stage (2026-11-30, rulings 1335 to 1353), from b042bf147:
+  - The impact check on C's and D's records came first. No verdict changed. C 1288's stop capture had a hosted
+    hostname, now scrubbed with a digest row (1be07cd86).
+  - Fix waves, each merged --no-ff:
+    - verdict P1s and two verdict P2s (416209f0c);
+    - product, engine 0.3.5 (6d2e0e834);
+    - privacy (3033a8a89);
+    - fences (bc3ea4e3e);
+    - the live cell chrome/intervention.firesPaste, engine 0.3.6 (39bf787c1);
+    - #560's binding of four more writes (ec246612e, 80a00bf34).
+  - The other twelve verdict P2s and sweep#4/5#5 are logged in tech-debt-tracker.md.
+  - HIGH re-review:
+    - round 1 (11 findings): fixed in 382d60e02 and a85518286, engine 0.3.7;
+    - the probe gate corrected to key-or-front (69bad5594);
+    - round 2 (3 P1s, 3 verdict P2s): fixed in 5e3d3b5b0, and 4 P2s logged;
+    - round 3, on that fix range alone under 1350's asymmetric bar (4 safety P1s): fixed on fix/117-wbr-r3. The same
+      branch adds 1353's invariant: a key recorded after the probe is FAIL, as one final precedence step with a
+      table test. A narrow closing check follows.
+  - The C proof of firesPaste with C's other intervention rows runs on H with engine 0.3.7 (1341, 1350).
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 

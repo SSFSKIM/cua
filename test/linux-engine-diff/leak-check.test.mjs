@@ -231,3 +231,20 @@ test("no test npm runs needs a flag the declared Node range lacks: the cleanup c
     }
   }
 });
+
+// A process listing that fails (ENOBUFS on a busy Mac, whose error carries the whole table: every process's arguments)
+// is rethrown as a fresh error naming only the operation and its code: no stream, no cause, so no other process's
+// arguments reach a suite's stderr, and from there an assertion message or acceptance's record.
+test('a process listing that fails names only the operation and its code, never the table it read', () => {
+  const table = '  4242 /usr/bin/some-tool --password hunter2-private-argument\n';
+  const failing = () => { throw Object.assign(new Error(`spawnSync ps ENOBUFS`), { code: 'ENOBUFS', stdout: table, stderr: '', output: [null, table, ''] }); };
+  let thrown;
+  try { listProcesses('M=1', { proc: '/nonexistent', run: failing }); } catch (error) { thrown = error; }
+  assert.equal(thrown?.message, 'listing processes (ps) failed: ENOBUFS');
+  for (const key of ['stdout', 'stderr', 'output', 'cause']) assert.equal(key in thrown, false, key);
+  assert.ok(!String(thrown.stack).includes('hunter2'));
+  // and the whole table fits: the listing is read with a buffer far past execFileSync's 1 MiB default
+  let options;
+  listProcesses('M=1', { proc: '/nonexistent', run: (_cmd, _args, given) => { options = given; return table; } });
+  assert.ok(options.maxBuffer >= 64 * 1024 * 1024, String(options.maxBuffer));
+});

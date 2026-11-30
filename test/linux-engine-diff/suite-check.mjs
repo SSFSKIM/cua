@@ -67,7 +67,14 @@ export function listProcesses(mark, { proc = '/proc', run = execFileSync } = {})
     }
     return out;
   }
-  const text = run('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' });
+  // The whole table, past execFileSync's 1 MiB default on a busy Mac. A failure is rethrown fresh, naming only the
+  // operation and its code: the error execFileSync throws carries what ps printed, every process's arguments.
+  let text;
+  try {
+    text = run('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch (error) {
+    throw new Error(`listing processes (ps) failed: ${error?.code ?? (Number.isInteger(error?.status) ? `exit ${error.status}` : 'error')}`);
+  }
   return text
     .split('\n')
     .map((line) => line.match(/^\s*(\d+)\s+(.*)$/))

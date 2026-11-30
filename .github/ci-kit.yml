@@ -304,5 +304,9 @@ gates:
   - name: own-window-626-front
     on: [dispatch]
     lane: hosted-macos
-    timeout: 25
-    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh front
+    timeout: 60
+    run: |
+      sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh front; a=$?
+      sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh 40; b=$?
+      echo "hosted-626: front exited $a, probe exited $b"
+      [ "$a" = 0 ] && [ "$b" = 0 ]

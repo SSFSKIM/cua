@@ -169,16 +169,18 @@ test('C: the matrix, three runs a side with vendor and cua alternating per run n
 
 test('D: accept-native\'s exact selection with both live flags on a scratch home and its own sentinel store; verify --bind on each engine; #216\'s twenty cycles; T3b\'s staged onboarding last, on the scratch document', () => {
   const p = plan('d');
-  assert.deepEqual(ids(p), ['scratch-install', 'warm-up-scratch', 'front-finder', 'accept-native', 'textedit-up', 'verify-cua', 'verify-vendor', 'approval-cycles', 'onboarding', 'textedit-down']);
+  assert.deepEqual(ids(p), ['scratch-install', 'warm-up-scratch', 'textedit-up', 'front-finder', 'accept-native', 'verify-cua', 'verify-vendor', 'approval-cycles', 'onboarding', 'textedit-down']);
   assert.deepEqual(ACCEPT_NATIVE_ITEMS, [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13], 'never item 9, the release gates');
   const step = id => p.steps.find(s => s.id === id);
   // The scratch home's new vendor copy captures first, before any fixture (D's first run: its alert, window 105, came up
-  // during accept-native over the fixture's document); then Finder in front, no alert touched (ruling 1141).
+  // during accept-native over the fixture's document); then the scratch document up, so TextEdit runs before the
+  // fixture (attempt 2: its quit of a TextEdit it started refuses over TextEdit's own off-screen windows); then Finder in
+  // front, no alert touched (ruling 1141).
   const warm = step('warm-up-scratch');
   assert.deepEqual([warm.kind, warm.needs, warm.argv], ['run', ['scratch-install'], ['node', 'scripts/hosted-sittings.mjs', 'warm-up', '--home', '/t/scratch/cua-accept', '--copy', 'vendor', '--out', '/w/out/warm-up-scratch.json']]);
   const front = step('front-finder');
-  assert.deepEqual([front.kind, front.needs, front.argv], ['run', ['warm-up-scratch'], ['node', 'scripts/hosted-sittings.mjs', 'front-finder', '--out', '/w/out/front-finder.json']]);
-  assert.deepEqual(step('textedit-up').needs, ['front-finder'], 'a Finder step that failed closed stops the work after it');
+  assert.deepEqual([front.kind, front.needs, front.argv], ['run', ['textedit-up'], ['node', 'scripts/hosted-sittings.mjs', 'front-finder', '--out', '/w/out/front-finder.json']]);
+  assert.deepEqual(step('textedit-up').needs, ['warm-up-scratch']);
   const accept = step('accept-native');
   assert.deepEqual(accept.argv, ['node', 'scripts/accept-native.mjs', '--engine', 'cua', '--live-textedit', '--live-secrets', '--items', '1,2,3,4,5,6,7,8,10,11,12,13', '--report', '/w/out/acceptance.json']);
   assert.ok(!accept.argv.includes('--secret-key') && !accept.argv.includes('--secret-home'), 'the live secrets are generated sentinels in a temporary home accept-native makes and removes');

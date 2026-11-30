@@ -273,10 +273,29 @@ struct KeystrokeSend: Equatable {
   }
 }
 
-/// Posts `units` in order through `post`, `gate` checked before each unit and `pause` after each event: aborted when the
-/// gate finds the front lost, refused with its reason when it refuses, nothing posted from that boundary on; eventFailed
-/// when an event could not be made; the first key down's post stamped on `unixNow`.
-func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
+/// The check immediately before a key down (HIGH round 3, S1): the frontmost application, read fresh (`freshFrontmost`),
+/// and Accessibility's focused application, read after it, both the named window's application. Any change since the
+/// unit's gate, or either unread, refuses.
+func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focusedApp: pid_t?) -> KeystrokeGate {
+  guard let frontmost else { return .refused("the frontmost application could not be read fresh at the key down") }
+  guard let focusedApp else { return .refused("which application holds the keyboard could not be read at the key down") }
+  guard frontmost == named.pid else { return .refused("the keyboard moved before the key down: pid \(frontmost) is the frontmost application") }
+  guard focusedApp == named.pid else { return .refused("the keyboard moved before the key down: pid \(focusedApp) is the focused application") }
+  return .open
+}
+
+/// Posts `units` in order through `post`, `gate` checked before each unit, `keyDown` immediately before each key down,
+/// and `pause` after each event: aborted when the gate finds the front lost, refused with its reason when the gate or
+/// the key-down check refuses, nothing posted from there on but a stopped unit's modifier releases (its events after
+/// its key up), so no modifier stays held; eventFailed when an event could not be made; the first key down's post
+/// stamped on `unixNow`, after its check.
+///
+/// The key-down check narrows the window in which the keys can reach another window to the key down itself: global HID
+/// posting leaves a window there that no check can close, a key holder that changes after the last check and before
+/// the event is delivered. What bounds it is a fresh frontmost read (the run loop serviced, the notification and the
+/// workspace agreeing) and Accessibility's focused-application read, taken at each key down, immediately before it.
+func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, keyDown: () -> KeystrokeGate = { .open },
+                        post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
                         unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
   var send = KeystrokeSend(outcome: .posted)
   for unit in units {
@@ -286,6 +305,12 @@ func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, post: 
     case .refused(let why): send.outcome = .refused(why); return send
     }
     for spec in unit {
+      if spec.kind == .down, case .refused(let why) = keyDown() {
+        let releases = unit.lastIndex { $0.kind == .up }.map { unit[($0 + 1)...] } ?? []
+        for release in releases where release.kind == .flags || release.kind == .restore { _ = post(release) }
+        send.outcome = .refused(why)
+        return send
+      }
       // The first key down: the event the engine's intervention monitor sees (interventionEventMask has no
       // flags-changed, which a typed unit opens with).
       let first = send.sentAt == nil && spec.kind == .down
@@ -346,6 +371,7 @@ extension Probe {
     let named = NamedWindow(pid: request.pid, bounds: request.bounds)
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
     let focus = liveFocusSource()
+    let system = prepare(AXUIElementCreateSystemWide())
     let send = postKeystrokeUnits(units, gate: {
       // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
       // agree with it (freshFrontmost).
@@ -354,6 +380,11 @@ extension Probe {
       let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
       return keystrokeGate(named: named, windows: windows, isEngine: engine, bundleId: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
                            focus: focus.reading(), frontmost: frontmost)
+    }, keyDown: {
+      // Immediately before each key down: the frontmost application fresh, then Accessibility's focused application.
+      let frontmost = freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
+      return keyDownCheck(named: named, frontmost: frontmost, focusedApp: elementAttribute(system, kAXFocusedApplicationAttribute).map { pid(of: $0) })
     }, post: poster.post)
     let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
     let (answer, status) = keystrokeAnswer(send, report: report, postedAt: postedAt, units: units.count, size: size)

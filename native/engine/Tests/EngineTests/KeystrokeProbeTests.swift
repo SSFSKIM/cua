@@ -428,4 +428,60 @@ final class KeystrokeProbeTests: XCTestCase {
     }, pause: {}, unixNow: { unix += 1; return unix })
     XCTAssertEqual(send, KeystrokeSend(outcome: .posted, sentAt: 1_700_000_000_041, sentDoneAt: 1_700_000_000_044))
   }
+
+  // MARK: The key holder revalidated at the key down (HIGH round 3, S1)
+
+  /// The key-down check: a fresh frontmost application and Accessibility's focused application, both the named app's.
+  func testTheKeyDownCheckRefusesAnyChangeOrAnUnreadHolder() {
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focusedApp: 600), .open)
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focusedApp: 95)).contains("pid 95"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 95, focusedApp: 600)).contains("pid 95"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: nil, focusedApp: 600)).contains("could not be read"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focusedApp: nil)).contains("could not be read"))
+  }
+
+  /// An alert that takes the keyboard during the gate's own reads (the gate saw the named window) is caught by the check
+  /// immediately before the key down: no key down goes, and the unit's flags are restored.
+  func testAKeyHolderChangeDuringTheGatesReadsStopsBeforeTheKeyDown() {
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71])]
+    var posted: [KeyEvent.Kind] = []
+    let send = postKeystrokeUnits(typed, gate: { .open }, keyDown: { .refused("pid 95 is the focused application") },
+                                  post: { posted.append($0.kind); return true }, pause: {})
+    XCTAssertEqual(send, KeystrokeSend(outcome: .refused("pid 95 is the focused application")))
+    XCTAssertEqual(posted, [.flags, .restore], "no key down or up; the flags restored")
+  }
+
+  /// One that takes it in the pause between the unit's flags and its key down is caught the same way: the check runs
+  /// after the flags post, immediately before the key down, and the send is stamped after it.
+  func testAKeyHolderChangeBetweenTheFlagsAndTheKeyDownStopsBeforeTheKeyDown() {
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71])]
+    var alert = false
+    var steps: [String] = []
+    let send = postKeystrokeUnits(typed, gate: { .open }, keyDown: {
+      steps.append("check")
+      return alert ? .refused("pid 95 is the frontmost application") : .open
+    }, post: { event in
+      steps.append("\(event.kind)")
+      if event.kind == .flags { alert = true }  // the alert takes the keyboard while the probe is descheduled
+      return true
+    }, pause: {})
+    XCTAssertEqual(send.outcome, .refused("pid 95 is the frontmost application"))
+    XCTAssertEqual(steps, ["flags", "check", "restore"])
+    // Unchanged, the check runs immediately before the key down, then the stamp, then the post.
+    var order: [String] = []
+    let clear = postKeystrokeUnits(typed, gate: { .open }, keyDown: { order.append("check"); return .open },
+                                   post: { order.append("\($0.kind)"); return true }, pause: {}, unixNow: { order.append("stamp"); return 1 })
+    XCTAssertEqual(clear.outcome, .posted)
+    XCTAssertEqual(order, ["flags", "check", "stamp", "down", "stamp", "up", "restore"])
+  }
+
+  /// A chord stopped at its key down releases its modifiers (the flags-changed events after the key up), and nothing else.
+  func testAChordStoppedAtItsKeyDownReleasesItsModifiers() throws {
+    let chord = try keySpecUnits("alt+r")
+    var posted: [KeyEvent] = []
+    let send = postKeystrokeUnits(chord, gate: { .open }, keyDown: { .refused("moved") }, post: { posted.append($0); return true }, pause: {})
+    XCTAssertEqual(send.outcome, .refused("moved"))
+    XCTAssertEqual(posted.map(\.kind), [.flags, .flags])
+    XCTAssertEqual(posted.last?.flags, [], "the option key released")
+  }
 }

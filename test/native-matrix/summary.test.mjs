@@ -372,6 +372,9 @@ test('the probe cells and the Korean matrix are in every full run\'s manifest, j
   assert.ok(text.includes(FIRES_PASTE_SCOPE), 'the scope sentence');
   assert.match(FIRES_PASTE_SCOPE, /posts no ⌘V or Return after it/);
   assert.match(FIRES_PASTE_SCOPE, /only the engine's Swift test .* proves that window/);
+  // The residual race of global HID posting, stated with what bounds it (KeystrokeProbe.swift postKeystrokeUnits).
+  assert.match(FIRES_PASTE_SCOPE, /a window at its key down that no check can close: a key holder that changes after the last check and before the event is delivered/);
+  assert.match(FIRES_PASTE_SCOPE, /fresh frontmost read .* focused-application read, taken at each key down/);
 });
 
 test('the probe cells\' and the Korean matrix\'s background rows are judged by the oracle too: the sheet variant\'s interference fails it, a reading missing is missing proof', () => {

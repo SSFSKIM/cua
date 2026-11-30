@@ -7,7 +7,8 @@
 //
 // On a hosted runner replayd's capture alerts (UserNotificationCenter's windows, layer 8) stay on screen above the
 // scenes for the whole run (H0 (ii); pilot A, run 45220897246): an activation covers them, nothing closes them. A pointer
-// event that landed on one would answer it. So:
+// event that landed on one would answer it. A system permission or authentication prompt (SYSTEM_PROMPTS: the
+// Accessibility prompt, SecurityAgent's, CoreServicesUIAgent's) is guarded alike, as an alert window (ruling 1141). So:
 //   - a pointer event (a click by element or by point, a drag's ends, a scroll; an element click the engine may
 //     synthesize) is refused when an alert window overlaps a window of its target (every window the target's process
 //     shows, or a shared process's one recorded window, and the Open panel's), when the alert holds the front or the
@@ -33,6 +34,21 @@ export const isPanelWindow = w => w?.ownerBundleId === PANEL_SERVICE || /^(com\.
 // The window list's alert windows: UserNotificationCenter's (by bundle id, or by its process name when the bundle id was
 // not read), the process replayd's capture alert is shown by.
 export const isAlertWindow = w => w?.ownerBundleId === CAPTURE_ALERT || w?.ownerName === 'UserNotificationCenter';
+// The system's prompts the guard keeps every event away from, as it does the capture alert (ruling 1141: nothing
+// answers, clicks, dismisses, moves or activates one): replayd's capture alert's process and the permission and
+// authentication prompts', by bundle id, with the process names they run under.
+export const SYSTEM_PROMPTS = Object.freeze({
+  [CAPTURE_ALERT]: 'UserNotificationCenter',
+  'com.apple.accessibility.universalAccessAuthWarn': 'universalAccessAuthWarn',
+  'com.apple.SecurityAgent': 'SecurityAgent',
+  'com.apple.coreservices.uiagent': 'CoreServicesUIAgent',
+  'com.apple.LocalAuthenticationRemoteService': 'LocalAuthenticationRemoteService',
+});
+export const isSystemPrompt = bundleId => typeof bundleId === 'string' && Object.hasOwn(SYSTEM_PROMPTS, bundleId);
+// A system prompt's window: by its bundle id, or by its process name when the bundle id was not read; the capture
+// alert's as isAlertWindow names it.
+const PROMPT_NAMES = Object.values(SYSTEM_PROMPTS);
+export const isSystemPromptWindow = w => isAlertWindow(w) || isSystemPrompt(w?.ownerBundleId) || (w?.ownerBundleId == null && PROMPT_NAMES.includes(w?.ownerName));
 
 const isRect = r => Boolean(r) && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(r[k]));
 // Two rectangles sharing area (edges that only touch do not).
@@ -44,7 +60,8 @@ const rectText = r => `${r.x},${r.y} ${r.width}x${r.height}`;
 const documentSize = w => isRect(w?.bounds) && w.bounds.width >= 100 && w.bounds.height >= 100;
 
 // The guard's reading from one window list (./guard-device.mjs; scripts/native-matrix/system-windows.swift `windows`
-// and `displays`): the alert windows' bounds, and the bounds of the target windows a pointer can be sent to. `targets`:
+// and `displays`): the alert windows' bounds (every system prompt's, isSystemPromptWindow: a permission prompt is kept
+// clear of as the capture alert is), and the bounds of the target windows a pointer can be sent to. `targets`:
 // [{scene, pid, number?, only?}]: every on-screen window of `pid` (the run launched the process: a document or sheet a
 // cell opened among them), or with `only`, the one numbered `number` (a shared process, Finder's, that also shows the
 // owner's windows); `number` marks the recorded window, kept with null bounds when it is not on screen. The Open panel's
@@ -53,7 +70,7 @@ const documentSize = w => isRect(w?.bounds) && w.bounds.width >= 100 && w.bounds
 // -> {alerts: [{number, layer, bounds}], windows: [{scene, number, recorded, bounds}], displays?} | null.
 export function guardReading(windows, targets = [], displays) {
   if (!Array.isArray(windows)) return null;
-  const alerts = windows.filter(isAlertWindow).map(w => ({number: w.number ?? null, layer: w.layer ?? 0, bounds: w.bounds ?? null}));
+  const alerts = windows.filter(isSystemPromptWindow).map(w => ({number: w.number ?? null, layer: w.layer ?? 0, bounds: w.bounds ?? null}));
   const mine = (targets ?? []).filter(t => Number.isInteger(t?.pid)).flatMap(({scene, pid, number = null, only = false}) => {
     const shown = windows.filter(w => w.ownerPid === pid && (!only || w.number === number))
       .map(w => ({scene, number: w.number ?? null, recorded: number !== null && w.number === number, bounds: w.bounds ?? null}));
@@ -65,10 +82,13 @@ export function guardReading(windows, targets = [], displays) {
 
 // Why a pointer event must not be sent, from the fresh reading: `bounds` (guardReading's, null when unread), the front
 // and key applications (bundle ids), and the event's target `scenes` (null: every window read). Each of the target's
-// windows, and the Open panel's, is checked against each alert. -> {category: 'alert' | 'unread', detail} | null (send).
+// windows, and the Open panel's, is checked against each alert. A system prompt (SYSTEM_PROMPTS) holding the front or
+// the key refuses it. -> {category: 'alert' | 'unread', detail} | null (send).
 export function guardCause(bounds, {front = null, key = null} = {}, {scenes = null} = {}) {
-  if (front === CAPTURE_ALERT || key === CAPTURE_ALERT) {
-    return {category: 'alert', detail: `${CAPTURE_ALERT} holds the ${[front === CAPTURE_ALERT && 'front', key === CAPTURE_ALERT && 'key'].filter(Boolean).join(' and ')}`};
+  const held = [['front', front], ['key', key]].filter(([, bundle]) => isSystemPrompt(bundle));
+  if (held.length) {
+    const by = [...new Set(held.map(([, bundle]) => bundle))];
+    return {category: 'alert', detail: by.length === 1 ? `${by[0]} holds the ${held.map(([what]) => what).join(' and ')}` : held.map(([what, bundle]) => `${bundle} holds the ${what}`).join('; ')};
   }
   return overlapCause(bounds, scenes);
 }
@@ -88,7 +108,8 @@ function overlapCause(bounds, scenes) {
   return null;
 }
 
-// Why a key must not be sent: the alert holds the key, where the keys would go. The front is the key guard's own
+// Why a key must not be sent: the alert, or another system prompt (SYSTEM_PROMPTS), holds the key, where the keys
+// would go. The front is the key guard's own
 // (scripts/accept/key-guard.mjs sendIfFrontmost). -> {category: 'alert', detail} | null.
 // The key-cell premise every sitting shares (A, C and D): a key cell sends no pointer event of the harness's, and the
 // activation click cua's route 3 may synthesize around a keyed typeText, a paste or an element action is posted to the
@@ -98,7 +119,7 @@ function overlapCause(bounds, scenes) {
 // be taken refuses nothing here, and the cell, if the front check then sends it, goes unguarded against the alert
 // holding the key: the key guard's front check cannot see UserNotificationCenter holding the key while the target is in
 // front. Every such guard is counted (recordKeyUnread), so a sitting shows how many key cells went unchecked.
-export const keyCause = ({key = null} = {}) => (key === CAPTURE_ALERT ? {category: 'alert', detail: `${CAPTURE_ALERT} holds the key`} : null);
+export const keyCause = ({key = null} = {}) => (isSystemPrompt(key) ? {category: 'alert', detail: `${key} holds the key`} : null);
 // A key cell guarded with its key reading not taken (see keyCause), counted per cell in the record its side keeps, beside
 // the refusals: `keyUnread: {cell: n}`. It is counted at the guard, before the front check, so it counts the key cells
 // guarded unread, whether or not the front check then sent them.

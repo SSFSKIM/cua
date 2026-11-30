@@ -11,7 +11,10 @@ const rect = (x, y, width, height) => ({x, y, width, height});
 const alert = {ownerPid: 77, ownerName: 'UserNotificationCenter', ownerBundleId: UNC, layer: 8, number: 90, name: null, bounds: rect(382, 118, 260, 348)};
 const textedit = (number, bounds) => ({ownerPid: 600, ownerName: 'TextEdit', ownerBundleId: 'com.apple.TextEdit', layer: 0, number, name: 'Untitled', bounds});
 const screen = {windows: [alert, textedit(7, rect(79, 31, 627, 677))], displays: [rect(0, 0, 1920, 1080)]};
-const io = (extra = {}) => ({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', screen: () => screen, frontmost: () => ({pid: 600, bundleId: 'com.apple.TextEdit'}),
+// `binding`: the device's runner record bound to this VM and boot (../../scripts/hosted-sittings/runner.mjs deviceRecord),
+// which a write after setup needs (#560).
+const BOUND = () => ({record: {kind: 'github-hosted'}, why: null, present: true});
+const io = (extra = {}) => ({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: BOUND, screen: () => screen, frontmost: () => ({pid: 600, bundleId: 'com.apple.TextEdit'}),
   focus: () => ({focusedApp: {pid: 600, bundleId: 'com.apple.TextEdit'}, focusedWindow: {pid: 600, bounds: rect(79, 31, 627, 677)}}), ...extra});
 
 test('a target: scene, pid, and for a shared process its one window', () => {
@@ -110,6 +113,17 @@ test('place off a GitHub-hosted runner is refused before the probe is asked: not
   }
 });
 
+// #560 (the whole-branch review's scalpel-2#5): on a GitHub-hosted runner a move is still refused, nothing read or
+// asked, unless the device's runner record is this machine's and this boot's; by the probe and by AX alike.
+test('#560: place on a hosted runner whose record is not this VM\'s and boot\'s is refused before anything is read or moved', async () => {
+  const unbound = () => ({record: null, why: 'written on another VM or in another boot', present: true});
+  const never = {binding: unbound, screen: () => assert.fail('nothing read'), frameProbe: () => assert.fail('the probe is not asked'), panelAx: () => assert.fail('the helper is not asked')};
+  const out = await main(['place', '--pid', '600', '--window', '7', '--frame', '700,31,627,677'], {io: io(never)});
+  assert.deepEqual(out, {requested: rect(700, 31, 627, 677), readBack: null, matched: false, exitStatus: null,
+    refused: 'a hosted-only write is made only on the machine and in the boot the device\'s runner record names (#560): written on another VM or in another boot'});
+  assert.equal(placeWindowByAx({pid: 600, window: 7, frame: '1161,31,627,677'}, io(never)).refused, out.refused);
+});
+
 // Sitting D's TextEdit windows, which the engine's frame probe will not move (Finder's only): moved by the harness's own
 // AX helper (../native-matrix/panel-ax.swift move, AXPosition alone, ruling 1195's route), the window found by its
 // number among pid's own, and read back from the window list. Hosted only, refused before anything is read.
@@ -182,5 +196,29 @@ test('the device adapter forwards the sheet\'s bounds to ax-state window: the ar
     assert.deepEqual(io.axState(600, '262,127,603,505', '323,149,480,300'), {trusted: true, sheet: true});
     io.axState(600, '262,127,603,505');
     assert.deepEqual(ran, [['/cache/ax-state', 'window', '600', '262,127,603,505', '323,149,480,300'], ['/cache/ax-state', 'window', '600', '262,127,603,505']]);
+  } finally { rmSync(cache, {recursive: true, force: true}); }
+});
+
+// The whole-branch review's scalpel-2#4: the device's window list is read raw (system-windows.swift --raw,
+// ./neutral-front.mjs decodeRawWindows), so an alert window whose bounds cannot be decoded reaches the guard with its
+// bounds unread, and the guard refuses as unread; the default reading would drop it, and the guard would see no alert.
+test('the device adapter reads the window list raw: an alert whose bounds did not decode is kept, unread, and the guard refuses', async () => {
+  const {defaultGuardIo} = await import('../../scripts/hosted-sittings/guard-device.mjs');
+  const {mkdtempSync, rmSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const cache = mkdtempSync(join(tmpdir(), 'guard-cache-')), ran = [];
+  const raw = (pid, number, bounds, extra = {}) => ({ownerPid: pid, ownerName: 'App', ownerBundleId: null, layer: 0, number, name: null, alpha: 1,
+    rawBounds: bounds ? {X: bounds.x, Y: bounds.y, Width: bounds.width, Height: bounds.height} : {X: null, Y: null, Width: null, Height: null}, ...extra});
+  const reading = {at: 1, raw: true, displays: [rect(0, 0, 1920, 1080)], windows: [
+    raw(77, 90, null, {ownerName: 'UserNotificationCenter', ownerBundleId: UNC, layer: 8}),
+    raw(600, 7, rect(79, 31, 627, 677), {ownerName: 'TextEdit', ownerBundleId: 'com.apple.TextEdit'})]};
+  try {
+    const live = defaultGuardIo({cache, compile: () => '/cache/system-windows', runTool: (path, args) => { ran.push([path, ...args]); return JSON.stringify(reading); }});
+    const out = await main(['read', '--target', 'textedit:600'], {io: {...live, frontmost: () => ({pid: 600, bundleId: 'com.apple.TextEdit'})}});
+    assert.deepEqual(ran, [['/cache/system-windows', '--raw']]);
+    assert.deepEqual(out.bounds.alerts, [{number: 90, layer: 8, bounds: null}]);
+    assert.deepEqual(out.bounds.displays, [rect(0, 0, 1920, 1080)]);
+    assert.deepEqual(guardCause(out.bounds, out, {scenes: ['textedit']}), {category: 'unread', detail: 'alert window 90 has no readable bounds'});
   } finally { rmSync(cache, {recursive: true, force: true}); }
 });

@@ -15,7 +15,7 @@ const ALERTS = [alert(60, 893), alert(33, 830), alert(105, 440, 488)];
 function deps({fronts = [UNC, UNC, FINDER], lists = [ALERTS, ALERTS], activated = true} = {}) {
   const calls = [];
   let t = 0;
-  return {calls, deps: {env: HOSTED, platform: 'darwin', now: () => t, sleep: async ms => { t += ms; }, waitMs: 1000, pollMs: 100,
+  return {calls, deps: {env: HOSTED, platform: 'darwin', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true}), now: () => t, sleep: async ms => { t += ms; }, waitMs: 1000, pollMs: 100,
     frontmost: () => fronts.length > 1 ? fronts.shift() : fronts[0], windows: () => { calls.push('windows'); return lists.shift(); },
     finderPid: () => 424, activate: pid => { calls.push(`activate ${pid}`); return activated ? {activated: true} : {activated: false, reason: 'the activation was refused'}; }}};
 }
@@ -28,6 +28,18 @@ test('the alert in front: Finder activated once by its pid, takes the front, the
   assert.deepEqual(out.alerts.before.map(w => w.number), [60, 33, 105]);
   assert.equal(out.alerts.unchanged, true);
   assert.match(out.detail, /Finder took the front.*3 alert windows unchanged/);
+});
+
+// #560 (the whole-branch review's scalpel-2#5): the activation is a write after setup, bound to the machine and the boot
+// the device's record names; a record of another VM or boot, or none, activates nothing and reads nothing, failed closed.
+test('#560: with the runner record not this machine\'s and this boot\'s, nothing is read or activated, failed closed', async () => {
+  for (const why of ['written on another VM or in another boot', 'no runner record on this machine']) {
+    const {calls, deps: d} = deps();
+    const out = await frontToFinder({...d, binding: () => ({record: null, why, present: why !== 'no runner record on this machine'}), frontmost: () => assert.fail('the front is not read')});
+    assert.deepEqual(calls, [], 'no window list read, no activation');
+    assert.deepEqual([out.ok, out.activation], [false, {asked: false, reason: `the runner record is not this machine's and this boot's (#560): ${why}`}]);
+    assert.match(out.detail, /^the runner record is not this machine's and this boot's \(#560\): .*: nothing was activated, failed closed$/);
+  }
 });
 
 test('Finder not taking the front is recorded and the step goes on: one activation, no retry', async () => {

@@ -186,7 +186,8 @@ test('read --key-window <scene>: the scene app\'s own key window, read by ax-sta
 });
 
 // The device's own environment on a GitHub-hosted runner, as loopback.sh hands it the sessions.
-const HOSTED_DEVICE = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+const BOUND = () => ({record: {kind: 'github-hosted'}, why: null, present: true});
+const HOSTED_DEVICE = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: BOUND};
 test('place: the scene\'s recorded window moved by the frame probe and read back; a read-back off the frame does not match', async () => {
   await withRun(async dir => {
     const asked = [];
@@ -228,7 +229,7 @@ test('place with no env in its io reads the process\'s RUNNER_ENVIRONMENT: refus
     const to = rect(22, 100, 720, 560), args = ['place', '--run', dir, '--scene', 'electron', '--frame', '22,100,720,560'];
     const off = await withRunnerEnvironment(undefined, () => main(args, {io: {platform: 'darwin', probe: () => assert.fail('the probe is not asked'), state: () => assert.fail('nothing read')}}));
     assert.equal(off.answer.refused, MOVE_REFUSED_OFF_HOSTED);
-    const on = await withRunnerEnvironment('github-hosted', () => main(args, {io: {platform: 'darwin', probe: () => ({readBack: to, matched: true, exitStatus: 0})}}));
+    const on = await withRunnerEnvironment('github-hosted', () => main(args, {io: {platform: 'darwin', binding: BOUND, probe: () => ({readBack: to, matched: true, exitStatus: 0})}}));
     assert.deepEqual(on.answer, {requested: to, readBack: to, matched: true, exitStatus: 0});
   });
 });

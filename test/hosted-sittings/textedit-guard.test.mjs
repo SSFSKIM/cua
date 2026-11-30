@@ -127,7 +127,7 @@ test('sitting D: the front handed back: the capture alert in front after it, or 
 test('sitting D: a TextEdit window under an alert moved clear of every alert by the AX helper, by its pid, and read back', async () => {
   const asked = [];
   let at = rect(79, 31, 627, 677);
-  const axIo = {...io(at), screen: () => ({windows: windowsWith(at), displays: [rect(0, 0, 1920, 1080)]}), env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin',
+  const axIo = {...io(at), screen: () => ({windows: windowsWith(at), displays: [rect(0, 0, 1920, 1080)]}), env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true}),
     frameProbe: () => assert.fail('the frame probe moves Finder windows only'),
     panelAx: args => { asked.push(args); at = rect(...args[3].split(',').map(Number)); return {trusted: true, found: true, position: 0}; }};
   const placed = await textEditGuard({pids: () => [600], io: axIo}).place();

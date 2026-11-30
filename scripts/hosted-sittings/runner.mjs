@@ -116,10 +116,20 @@ export function deviceRecord({home = homedir(), ...at} = {}) {
 // Why a device refuses a window move (./guard-device.mjs placeWindow, ../native-matrix/matrix-device.mjs placeScene):
 // a move is a hosted-only write, so off a GitHub-hosted runner the frame probe is never asked.
 export const MOVE_REFUSED_OFF_HOSTED = 'a window is moved only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted): off one the frame probe is not asked';
-// A `place` command's answer off a GitHub-hosted runner (io.env, io.platform: the device's own, process's by default),
-// shaped like every other place answer, or null on one, where the move goes ahead.
-export const moveRefusal = (io, requested) => (isGithubHosted(io.env ?? process.env, io.platform ?? process.platform) ? null
-  : {requested, readBack: null, matched: false, exitStatus: null, refused: MOVE_REFUSED_OFF_HOSTED});
+// And on one, only on the machine and in the boot the device's record names (#560): the write's why follows.
+export const MOVE_REFUSED_UNBOUND = 'a hosted-only write is made only on the machine and in the boot the device\'s runner record names (#560)';
+// A `place` command's answer, and every other write after setup's (a panel cancelled, a field emptied: the device's
+// writes), off a GitHub-hosted runner (io.env, io.platform: the device's own, process's by default) or on one whose
+// record is not bound to this VM and boot (io.binding() -> deviceRecord's answer; by default the device's own record,
+// read under io.home with io.vm, deviceRecord's defaults), shaped like every other place answer; or null, where the
+// write goes ahead. Off a hosted runner the record is not read.
+export function moveRefusal(io, requested) {
+  const env = io.env ?? process.env, platform = io.platform ?? process.platform;
+  const refusal = refused => ({requested, readBack: null, matched: false, exitStatus: null, refused});
+  if (!isGithubHosted(env, platform)) return refusal(MOVE_REFUSED_OFF_HOSTED);
+  const {record, why} = io.binding ? io.binding() : deviceRecord({home: io.home, env, platform, vm: io.vm});
+  return record ? null : refusal(`${MOVE_REFUSED_UNBOUND}: ${why}`);
+}
 // The scene frames a device's record names (its venue's, ruling 1169): {scene: {x, y, width, height}} for each well-formed
 // frame, or null off a hosted runner (no record, an unattested one, or one with no venue), where every scene keeps its
 // own frame.

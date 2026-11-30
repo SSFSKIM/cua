@@ -496,8 +496,8 @@ async function awaitOnlyWindow(pid, {io, boundMs = 20_000, holdMs = TEXTEDIT_HOL
 // then show it at. That frame is the one the edited window had at the first swap, kept on the scene's record (`frame`),
 // so a second try after a copy left elsewhere aims where the first did, never at that copy's own frame. The copy, its
 // path and window, is the scene's record from the close on. A new document is a new NSDocument and text view: no undo history,
-// no text the typing left. Fail-closed, with why: a TextEdit that is no longer the recorded process (relaunched), a copy
-// that did not open alone (reopen-failed) or did not verify (verify's own), a close not pressed (close-failed), a sheet
+// no text the typing left. Fail-closed, with why: a venue view the device no longer gives (venue-unbound, #560), a
+// TextEdit that is no longer the recorded process (relaunched), a copy that did not open alone (reopen-failed) or did not verify (verify's own), a close not pressed (close-failed), a sheet
 // not answered (sheet-unanswered) or a window still open after it (still-open), a frame not put back or not listed there
 // (frame-changed). Before the close, a failure closes the copy again (it is unedited: no prompt), so the edited window
 // stays the scene's. -> {reopened: true, window, previous, verified, closed} | {reopened: false, why, reason, window?,
@@ -528,11 +528,21 @@ export async function reopenTextEdit({run, io = defaultIo(), verify, close, plac
   const shown = () => documentWindows(io.appWindows(record.pid));
   const old = shown().find(w => w.number === previous) ?? null;
   if (!old) return {reopened: false, why: 'window-off-screen', reason: `the scene's window ${previous} is not on screen: nothing to swap`};
+  // A document opened with the venue's view size (a hosted runner's) is copied with it only while the venue still gives
+  // that view, read again from the device's runner record bound to this VM and boot (#560, io.venueTextEditView): a
+  // record missing, replaced or of another VM or boot writes no hosted view, and nothing is written or opened.
+  const view = record.documentView?.view ?? null;
+  if (view) {
+    const fresh = io.venueTextEditView?.() ?? null;
+    if (fresh?.width !== view.width || fresh?.height !== view.height) {
+      return {reopened: false, why: 'venue-unbound', reason: `the venue's TextEdit view ${fresh ? `is ${fresh.width}x${fresh.height}` : 'is no longer given (no runner record of this machine and boot)'}, not the one the document was opened with (${view.width}x${view.height}): nothing was written or opened`};
+    }
+  }
   const reopened = (record.reopened ?? 0) + 1, frame = record.frame ?? old.bounds;
   const dir = join(dirname(record.document), `reopened-${reopened}`);
   fs.mkdirSync(dir, {recursive: true, mode: 0o700});
   const document = join(dir, basename(record.document));
-  fs.writeFileSync(document, textEditDocument({layout: record.layout ?? 'default', view: record.documentView?.view ?? null}).rtf, {mode: 0o600});
+  fs.writeFileSync(document, textEditDocument({layout: record.layout ?? 'default', view}).rtf, {mode: 0o600});
   const before = shown().map(w => w.number);
   io.openApp({app: record.app, files: [document]});
   let window;

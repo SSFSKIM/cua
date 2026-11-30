@@ -11,14 +11,15 @@
 // moved) fails the step closed, saying so: it would mean something touched an alert. An unread list, or an alert whose
 // frame went unread, is a change not ruled out, so it fails closed too; read so before the activation, nothing is
 // activated. Finder not taking the front is recorded and the step goes on (it passes), with one activation and no
-// retry: the fixture then reads as it reads. Hosted only, checked before anything is read or activated. D's plan makes
-// accept-native and textedit up need this step's PASS, so a fail-closed step stops the work after it. The window list
-// is read raw (system-windows.swift --raw, decodeRawWindows), so an alert whose bounds cannot be decoded is kept with
+// retry: the fixture then reads as it reads. Hosted only, checked before anything is read or activated, and only on the
+// machine and in the boot the device's runner record names (#560, ./runner.mjs deviceRecord), else failed closed. D's
+// plan makes accept-native and textedit up need this step's PASS, so a fail-closed step stops the work after it. The
+// window list is read raw (system-windows.swift --raw, decodeRawWindows), so an alert whose bounds cannot be decoded is kept with
 // its frame unread rather than dropped, and refuses.
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {FRONTMOST_PROCESS_SCRIPT, parseFrontmostProcess} from '../accept/key-guard.mjs';
-import {assertGithubHosted} from './runner.mjs';
+import {assertGithubHosted, deviceRecord} from './runner.mjs';
 import {alertWindows} from './warm-up.mjs';
 
 export const FINDER_BUNDLE = 'com.apple.finder';
@@ -69,6 +70,7 @@ export function decodeRawWindows(reading) {
 }
 
 const defaults = () => ({
+  binding: () => deviceRecord(),
   frontmost: () => parseFrontmostProcess(spawnSync('/bin/sh', ['-c', FRONTMOST_PROCESS_SCRIPT], {encoding: 'utf8', timeout: 10_000}).stdout ?? ''),
   windows: () => decodeRawWindows(JSON.parse(spawnSync('swift', [SYSTEM_WINDOWS_SCRIPT, '--raw'], {encoding: 'utf8', timeout: 120_000}).stdout)),
   finderPid: () => Number(String(spawnSync('/usr/bin/pgrep', ['-x', 'Finder'], {encoding: 'utf8'}).stdout ?? '').split('\n').find(Boolean)) || null,
@@ -81,7 +83,15 @@ const defaults = () => ({
 export async function frontToFinder({env = process.env, platform = process.platform, sleep = sleepFor, now = () => performance.now(),
   waitMs = FRONT_WAIT_MS, pollMs = FRONT_POLL_MS, ...io} = {}) {
   assertGithubHosted(env, platform, 'the Finder activation');
-  const {frontmost, windows, finderPid, activate} = {...defaults(), ...io};
+  const {frontmost, windows, finderPid, activate, binding} = {...defaults(), ...io};
+  // A write after setup, made only on the machine and in the boot the device's record names (#560): else nothing is read
+  // or activated, failed closed.
+  const {record, why} = binding();
+  if (!record) {
+    const refused = `the runner record is not this machine's and this boot's (#560): ${why}`;
+    return {ok: false, tookFront: null, front: {before: null, after: null}, activation: {asked: false, reason: refused},
+      alerts: {before: null, after: null, unchanged: null, changes: null}, detail: `${refused}: nothing was activated, failed closed`};
+  }
   const alertsBefore = alertWindows(tryRead(windows)), frontBefore = tryRead(frontmost);
   if (!readWhole(alertsBefore)) {
     return {ok: false, tookFront: frontBefore?.bundleId === FINDER_BUNDLE, front: {before: frontBefore, after: frontBefore},

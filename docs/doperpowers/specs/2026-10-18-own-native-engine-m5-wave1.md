@@ -173,6 +173,16 @@ session's to add on `docs/117-progress`).
   - Ruling 1311: main's PR scrubs those logs and adds scripts/accept/privacy.mjs, which item 10 imports at the next main
     merge. The history rewrite is the owner's.
   - The rerun (`--failed`) waits for that PR and the merge.
+  - Attempt 2 ran as 46329433396 at 6fbbf45e5, dispatched fresh because a `--failed` rerun replays the first attempt's
+    commit. It read FAIL.
+    - Passed: warm-up-scratch, front-finder, verify-cua, verify-vendor attested, the 20 approval cycles, and items 4
+      and 11–13. npm test ran 8331 tests with 0 failed in 1004 s.
+    - Items 1–3, 6–8 and item 10's clean clone were BLOCKED by skips accept-native does not declare (147, plus 1 TODO).
+      DECLARED_SKIPS predates the Linux-engine tests. Fixed under 1316 (1).
+    - Item 5 was BLOCKED on its quit step alone: TextEdit's own off-screen layer-0 windows remain, so #196 refuses the
+      quit. textedit-up now runs before front-finder and accept-native. The quit step that cannot pass on any machine
+      is main's separate ticket. Ruling 1316 (2).
+    - Onboarding was NO VERDICT after stage none: the engine's own Accessibility prompt held the key. Ruling 1316 (3).
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 
@@ -226,8 +236,31 @@ session's to add on `docs/117-progress`).
   - The judged pressKey.rk after the warm-up read 가 on both engines in every sample.
   - On this image, the first Korean composition in a fresh Chromium process loses its second key. That is the venue's
     behaviour, not either engine's, and the warm-up absorbs it.
+- 2026-11-30, D's attempt 2 (46329433396), onboarding: the engine's first untrusted call in stage none asks for
+  Accessibility with the system prompt (requireAccessibility). On the hosted runner the prompt came up as a layer-0
+  window, owned by the pid one after the engine's (41459, then 41460; in attempt 1, 19784 and 19785, one stage later).
+  It stayed up through every later relaunch and held the key, so no later cell was sent. U7 found the opposite on the
+  mini: for the engine launched with -g, universalAccessAuthWarn denied the request within about 40 ms and showed no
+  window. The owner's bundle id is inferred, not read (universalAccessAuthWarn); onboarding's record now carries it.
 
 ## Decision Log
+
+- 2026-11-30, ruling 1316, after D's attempt 2 (46329433396):
+  - (1) Each skip accept-native declares names the exact reason it cannot run on the host, gated by a condition that
+    holds there (the platform, a missing tool), never a blanket one. A skip that could run on macOS is fixed to run.
+    The two skips with no reason and the TODO are settled. The review looks for coverage lost by declaring.
+  - (2) D runs textedit-up after warm-up-scratch and before front-finder and accept-native. The fixture then finds
+    TextEdit running and leaves it, and textedit-down ends it by identity. The quit-by-identity path loses its live
+    proof: under #196 it could not pass on any machine, because TextEdit always holds off-screen layer-0 windows of its
+    own. Main registered that as its own ticket (relates #196).
+  - (3) T3b: a key window held only by a system-prompt app, matched by bundle id (com.apple.universalAccessAuthWarn),
+    does not block a cell when all of these hold:
+    - TextEdit is frontmost.
+    - The prompt's window does not overlap TextEdit's under the alert-guard rule (1154/1160/1164).
+    - The cell types nothing.
+    - The record shows the prompt's bundle id and frame, and that it was left untouched.
+    A cell that types keeps the strict front-and-key rule. Nothing answers, dismisses or moves the prompt (1141), and
+    universalAccessAuthWarn joins the system-prompt apps the screen reading knows.
 
 - 2026-11-23, T9: `engineVersion` 0.1.0 → 0.2.0 and the macOS service's `MIN_ENGINE_VERSION` is 0.2.0
   (`src/services/engine/client.mjs`). Every build before T9 reports 0.1.0, so every approved engine on an owner's Mac

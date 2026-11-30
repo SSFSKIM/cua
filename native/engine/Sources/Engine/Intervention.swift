@@ -137,8 +137,9 @@ enum InputEffect: String, CaseIterable {
   case value
   /// The action's own input: its events, or its accessibility action or write.
   case input
-  /// A held activation (a menu span or a focus hold) ended by the request, which may send the app a deactivation (none
-  /// when another holder keeps the activation).
+  /// An activation ended by the request, which may send the app a deactivation (none when another holder keeps it): a
+  /// held one's (a menu span or a focus hold) by its release, or any one's deactivation posted on the request's thread
+  /// (`ActivationPosts`), a per-action lease's as it unwinds included.
   case activationRelease
 
   /// Its phrase in the answer, after "What may have taken effect: ".

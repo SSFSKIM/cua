@@ -345,7 +345,8 @@ final class ActivationEffectsTests: XCTestCase {
     }
     XCTAssertEqual(seam.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2)],
                    "the activation and its click went, then its deactivation; the action's own click never started")
-    XCTAssertEqual(effects(metadata), ["activation", "activationClick"])
+    // The whole-branch review's scalpel-5#2: the per-action lease's deactivation as it unwound is named too.
+    XCTAssertEqual(effects(metadata), ["activation", "activationClick", "activationRelease"])
     XCTAssertNil(metadata.startedAt, "outside the action's interval")
   }
 
@@ -400,6 +401,6 @@ final class ActivationEffectsTests: XCTestCase {
     let ending = meta()
     _ = release()
     XCTAssertEqual(unwinding.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2)])
-    XCTAssertEqual(effects(ending), ["activationClick"], "the click posted as the hold unwound")
+    XCTAssertEqual(effects(ending), ["activationClick", "activationRelease"], "the click and the deactivation posted as the hold unwound")
   }
 }

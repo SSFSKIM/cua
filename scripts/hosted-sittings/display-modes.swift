@@ -7,7 +7,8 @@
 // display switched to its offered mode of that size, chosen by size (1x: its pixels its points; usable for the desktop),
 // never by id, for the session (CGCompleteDisplayConfiguration .forSession: it outlives this process, where app-only
 // would revert when it exits), then the display read back. One JSON object on stdout: {set, readBack: {bounds,
-// current}}, or {error} (exit 1) when no such mode is offered or a configuration call fails.
+// current}}, or {error} (exit 1) when no such mode is offered or a configuration call fails. Off a GitHub-hosted runner
+// (RUNNER_ENVIRONMENT) it is refused before any display is read (exit 3).
 import CoreGraphics
 import Foundation
 
@@ -44,6 +45,12 @@ func setMode(width: Int, height: Int) -> Int32 {
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.first == "set" {
+  // A hosted-only write, refused here too, however the script was run (the JS side's assertGithubHosted is not on this
+  // path): off a GitHub-hosted runner no display is read or configured (exit 3).
+  if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted" {
+    FileHandle.standardError.write(Data("display-modes set: refused: it runs only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted), never on a Mac of the owner's\n".utf8))
+    exit(3)
+  }
   guard arguments.count == 3, let width = Int(arguments[1]), let height = Int(arguments[2]) else {
     emit(["error": "usage: display-modes.swift [set <width> <height>]"]); exit(64)
   }

@@ -3,6 +3,10 @@
 // before and fresh after and any prompt watched for across the switch. Every reading and the switch are doubles here;
 // nothing configures this Mac's display.
 import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {existsSync, mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
 import {modeOf, MODE_WATCH_MS, screenAtEnd, switchDisplayMode, TARGET_MODE} from '../../scripts/hosted-sittings/display-mode.mjs';
 
@@ -148,4 +152,22 @@ test('the screen at a sitting\'s end: the alert windows (number, bounds, layer) 
   assert.deepEqual(end, {alerts: [{number: 90, layer: 8, bounds: CUA_ALERT.bounds}, {number: 91, layer: 8, bounds: VENDOR_ALERT.bounds}],
     mode: {width: 1920, height: 1080, modeId: 10, pixelWidth: 1920, pixelHeight: 1080}, bounds: rect(0, 0, 1920, 1080), modeHeld: true});
   assert.deepEqual(screenAtEnd({display: null, windows: null}), {alerts: null, mode: null, bounds: null, modeHeld: null});
+});
+
+// The whole-branch review's scalpel-2#8: the Swift entry point's own `set` refuses off a GitHub-hosted runner, as the JS
+// side does, before it reads or configures any display (exit 3, nothing on stdout). Compiled and run here with a size
+// no display offers (7x7), so even a guard that failed would configure nothing on this Mac.
+test('display-modes.swift set refuses off a GitHub-hosted runner before any display is configured', {skip: process.platform !== 'darwin' || !existsSync('/usr/bin/swiftc')}, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'display-modes-'));
+  try {
+    const bin = join(dir, 'display-modes');
+    execFileSync('/usr/bin/swiftc', ['-O', new URL('../../scripts/hosted-sittings/display-modes.swift', import.meta.url).pathname, '-o', bin], {stdio: ['ignore', 'pipe', 'pipe'], timeout: 300_000});
+    const {RUNNER_ENVIRONMENT: _, ...env} = process.env;
+    for (const runner of [undefined, 'self-hosted']) {
+      const out = spawnSync(bin, ['set', '7', '7'], {env: runner ? {...env, RUNNER_ENVIRONMENT: runner} : env, encoding: 'utf8', timeout: 30_000});
+      assert.equal(out.status, 3, out.stdout + out.stderr);
+      assert.match(out.stderr, /^display-modes set: refused: it runs only on a GitHub-hosted runner \(RUNNER_ENVIRONMENT=github-hosted\), never on a Mac of the owner's\n$/);
+      assert.equal(out.stdout, '');
+    }
+  } finally { rmSync(dir, {recursive: true, force: true}); }
 });

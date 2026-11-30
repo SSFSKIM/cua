@@ -548,13 +548,13 @@ npm run extension:pack                                        # dist/cua-extensi
 | `tabs.create` | `{url?, windowId?, group:{key, title}, openerTabId?, guard?}` | `{id, windowId}` (inactive; in the (window, key) group, created if needed; with `openerTabId` and no window, in the opener's window; `guard` guards it from its first document) |
 | `tabs.guard` | `{tabId}` | `{frames, blanked}` (guards the tab and sweeps every frame; resolves once the frames it blanked unloaded, ≤ 1 s; a page cua may not script rejects with Chrome's message) |
 | `tabs.unguard` | `{tabId}` | `{}` (removes the page guard from every frame) |
-| `tabs.activate` | `{tabId, windowId?}` | `{active: true}` (`chrome.tabs.update {active: true}`: its window's active tab; the window is neither focused nor raised), or `{active: false, windowId}` when the tab is not in `windowId` (left alone). Extension 0.4.0 on (#626) |
+| `tabs.activate` | `{tabId, windowId}` | `{active}`: whether the tab is `windowId`'s active tab after `chrome.tabs.highlight({windowId, tabs: [its index]})`, a selection by window and index (a drag landing meanwhile can only select another tab of `windowId`); the window is neither focused nor raised. `{active: false, windowId}` when the tab is not in `windowId` (left alone). Extension 0.4.0 on (#626) |
 | `tabs.remove` | `{tabId}` | `{}` |
 | `tabs.get` | `{tabId}` | `{id, windowId, url, title, status}` |
 | `tabs.ungroup` | `{tabId}` | `{}` |
 | `group.title` | `{windowId, key, title}` | `{}` |
 | `windows.query` | `{}` | `[{id, focused, type}]` |
-| `windows.create` | `{focused:false}` | `{id}` |
+| `windows.create` | `{focused:false, url?, group?, guard?}` | `{id}`; with `url` (0.4.0 on, #626) the window opens on that tab, grouped and guarded as `tabs.create`'s, and `{id, tabId}` names it |
 | `debugger.attach` | `debuggee` | `{alreadyHeld: boolean}` |
 | `debugger.detach` | `debuggee` | `{}` |
 | `debugger.sendCommand` | `{debuggee, sessionId?, method, params?}` | the CDP result |
@@ -937,12 +937,16 @@ No new npm dependencies.
   envelope (fail-closed for whatever answers). Alternatives rejected: keeping `unregister --vendor` as a migration
   command (the steps are few and exact, and keeping it kept the vendor registration code); reading a home with no
   registration as the cua route (nothing would launch its host; the row says what to run).
-- Decision (2026-11-29, #626, ruling 1314; extension 0.4.0): on macOS the tabs a session creates, its popups included,
-  open in a window of cua's own, one per session, opened unfocused (`windows.create {focused: false}`) at the session's
-  first created tab, which replaces the window's New Tab page; the created tab there that last took `attach` or
-  `executeCdp` is made the window's active tab by the new `tabs.activate` primitive, once per change. The window closes
-  with its last tab (the host's New Tab page keeps it only when it is the profile's last window with a tab, #148); a
-  tab of the person's in it keeps it open, and a tab of cua's the person drags into another window is left there.
+- Decision (2026-11-29, #626, ruling 1314; extension 0.4.0; revised by the review's fix wave): on macOS the tabs a
+  session creates, its popups included, open in a window of cua's own, one per session, opened unfocused on the
+  session's first created tab (`windows.create {focused: false, url}` answers that tab; no placeholder is made or
+  removed, since judging a tab cua's by a later look at the window could close one of the person's). The created tab
+  there that last took `attach` or `executeCdp` is made the window's active tab by the new `tabs.activate` primitive,
+  a selection by window and index (`chrome.tabs.highlight`), so a drag cannot turn it into a change of the person's
+  window; Chrome's `tabs.onActivated`, relayed as `tabs.activated`, tells the host when the person selects another tab
+  there. The window closes with its last tab while its session lives (the host's New Tab page keeps it only when it is
+  the profile's last window with a tab, #148; once the session's client is gone a surviving window is the person's);
+  a tab of the person's in it keeps it open, and a tab of cua's the person drags into another window is left there.
   Claimed tabs and the person's windows get no placement request; `preferredWindowId`, which names one of the person's
   windows, is not used there. Linux keeps the earlier placement (a CDP press raises the window it lands in, #622), and
   so do a MAWS peer and an extension before 0.4.0, which the host tells by the hello's version. Rationale: Chrome keeps

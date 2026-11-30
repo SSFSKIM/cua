@@ -684,7 +684,7 @@ command (Moving a home off the ChatGPT extension route, below).
 
 Every form has the same id, `jkejaaijdfpohkdhankllbekkhmnippb` (the manifest carries the public key), so registration,
 binding and doctor do not care which one is installed. It asks for `debugger`, `nativeMessaging`, `tabs`, `tabGroups`,
-`storage`, `alarms` and, from 0.4.0, `system.display` (where to place its window; no install warning) and has no host permissions. It adds no scripts to web pages; the agent acts in a tab only
+`storage` and `alarms` and has no host permissions. It adds no scripts to web pages; the agent acts in a tab only
 through Chrome's debugger, while Chrome shows its debugging bar. Its toolbar popup shows whether its host is connected
 (`host: connected io.github.ssfskim.cua`, or why not), the first 8 characters of its instance id (to match against `cua
 profiles bind`'s output) and how many tabs or frames it holds a debugger on. While the agent drives a tab, Chrome shows
@@ -896,9 +896,8 @@ its session, so you can tell which tabs not to touch; several Claude Code sessio
 refused another's. On macOS, with the extension at 0.4.0 or later, each session's tabs open in a Chrome window of its
 own (issue #626), whose front tab is the one the agent is driving:
 - **When:** it appears once per session, at the session's first tab, and closes with the session's last.
-- **Where:** it is a small panel (500x375), half off-screen at the top corner of your main display away from the Dock.
-  Chrome won't place a window less than half on screen. It shows over the window you are working in, even another
-  app's, until you click that window. cua never moves it back if you move it.
+- **Where:** Chrome places and sizes it as any new window. Whether it shows over the window you are working in is
+  not settled yet (issue #626).
 - **Focus:** it never takes the focus; your typing stays in your app.
 - **Speed:** Chrome keeps the agent's tab at full speed while any part of the panel shows, where a tab in the
   background of your window answers slowly on a busy Mac. Fully covered (by a full-screen or zoomed app, say) or

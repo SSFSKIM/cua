@@ -317,17 +317,12 @@ const primitives = {
     return {};
   },
 
-  // The displays, as chrome.system.display reports them: where the host places a window of cua's own (#626).
-  'displays.query': async () => (await chrome.system.display.getInfo()).map(({id, isPrimary, bounds, workArea}) => ({id, isPrimary, bounds, workArea})),
-
   'windows.query': async () => (await chrome.windows.getAll({})).map(({id, focused, type}) => ({id, focused, type})),
 
-  // A window, unfocused unless asked, at the bounds asked if any (Chrome refuses bounds less than half on a display).
-  // With `url` it opens on that tab, which is answered as `tabId` and, as tabs.create's are, grouped (`group`) and
-  // guarded (`guard`); without, on Chrome's New Tab page.
-  'windows.create': async ({focused = false, url, group, guard, left, top, width, height}) => {
-    const bounds = Object.fromEntries(Object.entries({left, top, width, height}).filter(([, v]) => Number.isInteger(v)));
-    const w = await chrome.windows.create({focused, type: 'normal', ...(url != null ? {url} : {}), ...bounds});
+  // A window, unfocused unless asked. With `url` it opens on that tab, which is answered as `tabId` and, as tabs.create's
+  // are, grouped (`group`) and guarded (`guard`); without, on Chrome's New Tab page.
+  'windows.create': async ({focused = false, url, group, guard}) => {
+    const w = await chrome.windows.create({focused, type: 'normal', ...(url != null ? {url} : {})});
     const tab = url != null ? w.tabs?.[0] : undefined;
     if (!tab) return {id: w.id};
     if (guard === true) guarded.add(tab.id);

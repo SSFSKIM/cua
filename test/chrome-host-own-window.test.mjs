@@ -39,7 +39,7 @@ test('the session\'s first created tab is the first tab of cua\'s window, opened
   const mine = [...ext.state.tabs.keys()][0];
   const a = session(client(), 'sA');
   const t1 = await a.call('createTab', {preferredWindowId: 1});
-  assert.deepEqual(sent('windows.create'), [{focused: false, url: 'about:blank', group: {key: 'sA', title: 'cua'}, guard: true, left: 1262, top: 37, width: 500, height: 375}]);
+  assert.deepEqual(sent('windows.create'), [{focused: false, url: 'about:blank', group: {key: 'sA', title: 'cua'}, guard: true}]);
   const win = ext.state.tabs.get(t1.id).windowId;
   assert.notEqual(win, 1, 'not the person\'s window, even when it is the preferred one');
   assert.equal(ext.state.windows.get(win).focused, false);
@@ -203,7 +203,7 @@ test('a popup the session takes opens in its window, opened for it if need be, w
   const a = session(client(), 'sA');
   await a.call('claimUserTab', {tabId: user.id});
   await host.onExtensionNotification({method: 'tabs.popup', params: {openerTabId: user.id, url: 'https://popup.invalid/x'}});
-  assert.deepEqual(sent('windows.create'), [{focused: false, url: 'https://popup.invalid/x', group: {key: 'sA', title: 'cua'}, guard: true, left: 1262, top: 37, width: 500, height: 375}]);
+  assert.deepEqual(sent('windows.create'), [{focused: false, url: 'https://popup.invalid/x', group: {key: 'sA', title: 'cua'}, guard: true}]);
   assert.deepEqual(sent('tabs.create'), [], 'the window opens on the popup itself');
   const popup = [...ext.state.tabs.values()].find(t => t.url === 'https://popup.invalid/x');
   assert.notEqual(popup.windowId, 1);
@@ -484,58 +484,4 @@ test('a selection in cua\'s new window reported before the window\'s creation an
   const t1 = await a.call('createTab', {});
   await a.call('attach', {tabId: t1.id});
   assert.deepEqual(sent('tabs.activate').map(p => p.tabId), [t1.id], 'the session\'s tab is not taken for the active one');
-});
-
-// --- the corner panel (ruling 1340): 500x375, half off-screen at the top corner away from the Dock ------------------
-
-const display = (workArea, extra = {}) => ({id: '1', isPrimary: true, bounds: {left: 0, top: 0, width: 1512, height: 982}, workArea, ...extra});
-
-test('cua\'s window opens as a 500x375 panel half off the primary display at the top corner away from the Dock', async () => {
-  const cases = [
-    ['Dock at the bottom: top right', display({left: 0, top: 37, width: 1512, height: 870}), {left: 1262, top: 37}],
-    ['Dock at the left: top right', display({left: 80, top: 37, width: 1432, height: 945}), {left: 1262, top: 37}],
-    ['Dock at the right: top left', display({left: 0, top: 37, width: 1432, height: 945}), {left: -250, top: 37}],
-    ['Dock hidden: top right', display({left: 0, top: 37, width: 1512, height: 945}), {left: 1262, top: 37}],
-  ];
-  for (const [name, d, at] of cases) {
-    const {ext, client, session, sent} = setup({...personal(), displays: [d]});
-    const a = session(client(), 'sA');
-    const t1 = await a.call('createTab', {});
-    assert.deepEqual(sent('windows.create'), [{focused: false, url: 'about:blank', group: {key: 'sA', title: 'cua'}, guard: true, ...at, width: 500, height: 375}], name);
-    assert.deepEqual(sent('displays.query'), [{}], name);
-    const w = ext.state.windows.get(ext.state.tabs.get(t1.id).windowId);
-    assert.deepEqual([w.left, w.top, w.width, w.height], [at.left, at.top, 500, 375], name);
-  }
-});
-
-test('the panel goes on the primary display, and to the other top corner when a display adjoins the side it would hide behind', async () => {
-  const primary = display({left: 0, top: 37, width: 1512, height: 870});
-  const left = {id: '2', isPrimary: false, bounds: {left: -1920, top: 0, width: 1920, height: 1080}, workArea: {left: -1920, top: 25, width: 1920, height: 1055}};
-  const right = {id: '3', isPrimary: false, bounds: {left: 1512, top: 0, width: 1920, height: 1080}, workArea: {left: 1512, top: 25, width: 1920, height: 1055}};
-  const one = setup({...personal(), displays: [left, primary]});
-  await one.session(one.client(), 'sA').call('createTab', {});
-  assert.deepEqual(['left', 'top'].map(k => one.sent('windows.create')[0][k]), [1262, 37], 'the primary display, though another is listed first');
-  const two = setup({...personal(), displays: [primary, right]});
-  await two.session(two.client(), 'sA').call('createTab', {});
-  assert.deepEqual(['left', 'top'].map(k => two.sent('windows.create')[0][k]), [-250, 37], 'a display to the right would show the hidden half: the left corner');
-});
-
-test('a panel the person moves or resizes stays where they put it: cua never moves it back', async () => {
-  const {ext, client, session, sent} = setup(personal());
-  const a = session(client(), 'sA');
-  const t1 = await a.call('createTab', {});
-  const win = ext.state.tabs.get(t1.id).windowId;
-  Object.assign(ext.state.windows.get(win), {left: 300, top: 200, width: 900, height: 700});   // the person moves it
-  const t2 = await a.call('createTab', {});
-  await a.call('attach', {tabId: t2.id});
-  await a.call('executeCdp', {target: {tabId: t2.id}, method: 'Runtime.evaluate', commandParams: {expression: '1'}});
-  assert.deepEqual([ext.state.tabs.get(t2.id).windowId, sent('windows.create').length], [win, 1]);
-  assert.deepEqual(ext.calls.filter(x => /^windows\.(update|create)$/.test(x.method)).length, 1, 'no window request after its creation');
-  assert.deepEqual([ext.state.windows.get(win).left, ext.state.windows.get(win).top], [300, 200]);
-});
-
-test('without the displays (an extension refusing displays.query) the window opens where Chrome places it', async () => {
-  const {client, session, sent} = setup({...personal(), extraPrimitives: {'displays.query': () => { throw new Error('No handler registered for method: displays.query'); }}});
-  await session(client(), 'sA').call('createTab', {});
-  assert.deepEqual(sent('windows.create'), [{focused: false, url: 'about:blank', group: {key: 'sA', title: 'cua'}, guard: true}]);
 });

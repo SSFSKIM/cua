@@ -31,8 +31,7 @@ export function defaultCdp({method, params}) {
 // its hello (profileName, a peer's own extensionId).
 export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.1.0', protocolVersion = 1,
   windows = [{id: 1, focused: true, type: 'normal'}], tabs = [], cdp = defaultCdp, extraPrimitives = {}, helloFields = {},
-  lastTabClosesWindow = true, newWindowTab = true,
-  displays = [{id: '1', isPrimary: true, bounds: {left: 0, top: 0, width: 1512, height: 982}, workArea: {left: 0, top: 37, width: 1512, height: 870}}]} = {}) {
+  lastTabClosesWindow = true, newWindowTab = true} = {}) {
   let nextTabId = 100;
   let nextWindowId = 50;
   let nextGroupId = 900;
@@ -117,17 +116,14 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
       for (const g of state.groups.values()) if (g.windowId === windowId && g.key === key) g.title = title;
       return {};
     },
-    // chrome.system.display.getInfo(): each display's id, whether primary, bounds and work area (less the menu bar and
-    // the Dock), in DIPs.
-    'displays.query': () => displays.map(d => structuredClone(d)),
     'windows.query': () => [...state.windows.values()].map(({id, focused, type}) => ({id, focused, type})),
     // As Chrome's, a new window opens on a New Tab page, its active tab (`newWindowTab: false`: a peer's window opens
     // empty).
     // As Chrome's, the window opens on its first tab: `url`, else a New Tab page; that tab grouped and guarded as
     // tabs.create's are. -> {id, tabId}
-    'windows.create': ({focused = false, url, group, guard, left, top, width, height}) => {
+    'windows.create': ({focused = false, url, group, guard}) => {
       const id = nextWindowId++;
-      state.windows.set(id, {id, focused, type: 'normal', ...(left !== undefined ? {left, top, width, height} : {})});
+      state.windows.set(id, {id, focused, type: 'normal'});
       if (!newWindowTab) return {id};
       const tab = addTab({windowId: id, url: url ?? 'chrome://newtab/', title: url == null ? 'New Tab' : '', active: true});
       if (group) tab.groupId = groupFor(id, group.key, group.title).id;

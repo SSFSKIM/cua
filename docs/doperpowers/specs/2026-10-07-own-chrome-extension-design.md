@@ -554,8 +554,7 @@ npm run extension:pack                                        # dist/cua-extensi
 | `tabs.ungroup` | `{tabId}` | `{}` |
 | `group.title` | `{windowId, key, title}` | `{}` |
 | `windows.query` | `{}` | `[{id, focused, type}]` |
-| `windows.create` | `{focused:false, url?, group?, guard?, left?, top?, width?, height?}` | `{id}`; with `url` (0.4.0 on, #626) the window opens on that tab, grouped and guarded as `tabs.create`'s, and `{id, tabId}` names it; bounds as asked (Chrome refuses bounds less than half on a display) |
-| `displays.query` | `{}` | `[{id, isPrimary, bounds, workArea}]` (`chrome.system.display.getInfo`; 0.4.0 on, the `system.display` permission, which carries no install warning) |
+| `windows.create` | `{focused:false, url?, group?, guard?}` | `{id}`; with `url` (0.4.0 on, #626) the window opens on that tab, grouped and guarded as `tabs.create`'s, and `{id, tabId}` names it |
 | `debugger.attach` | `debuggee` | `{alreadyHeld: boolean}` |
 | `debugger.detach` | `debuggee` | `{}` |
 | `debugger.sendCommand` | `{debuggee, sessionId?, method, params?}` | the CDP result |
@@ -948,11 +947,11 @@ No new npm dependencies.
   there. The window closes with its last tab while its session lives (the host's New Tab page keeps it only when it is
   the profile's last window with a tab, #148; once the session's client is gone a surviving window is the person's);
   a tab of the person's in it keeps it open, and a tab of cua's the person drags into another window is left there.
-  The window is a 500x375 panel half off the primary display, at its top edge below the menu bar, on the side away from
-  the Dock (read from `chrome.system.display`'s work area), or the other side when a display adjoins that one (owner's
-  ruling 1340). Chrome refuses window bounds less than half on a display (`windows_api.cc`
-  `WindowBoundsIntersectDisplays`) and makes its smallest browser window 500x375, so no smaller strip is possible
-  (measured, run 46399440730). It is placed once and never moved back. In a narrow race (the driven tab dragged out
+  Chrome places and sizes the window (no bounds are asked). A half-off-screen corner panel was tried and withdrawn
+  (rulings 1340, 1345): Chrome refuses bounds less than half on a display (`windows_api.cc`
+  `WindowBoundsIntersectDisplays`), keeps the window it creates on screen, makes its smallest browser window 500x375,
+  and at that size the agent's viewport broke parity's drag cells; bounds asked for did not decide where the window
+  landed in the stacking order either (hosted runs 46399440730, 46402846688, 46410016977). In a narrow race (the driven tab dragged out
   between `tabs.activate`'s read and its selection) a tab the person placed in cua's window can become that window's
   active tab; the person's own windows are never touched (accepted, review P1-1).
   Claimed tabs and the person's windows get no placement request; `preferredWindowId`, which names one of the person's

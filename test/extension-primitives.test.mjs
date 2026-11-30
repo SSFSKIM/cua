@@ -215,15 +215,6 @@ test('the decided limit: a tab of the person\'s in cua\'s window that inherits t
   assert.equal(stub.state.tabs.get(driven.id).active, false);
 });
 
-test('windows.create passes the bounds asked; displays.query answers each display\'s id, primary flag, bounds and work area', async () => {
-  const {stub, host} = await start();
-  const w = await host.request('windows.create', {focused: false, url: 'about:blank', left: 1262, top: 37, width: 500, height: 375});
-  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal', url: 'about:blank', left: 1262, top: 37, width: 500, height: 375}]]);
-  assert.deepEqual(['left', 'top', 'width', 'height'].map(k => stub.state.windows.get(w.id)[k]), [1262, 37, 500, 375]);
-  assert.deepEqual(await host.request('displays.query', {}), [{id: '1', isPrimary: true,
-    bounds: {left: 0, top: 0, width: 1512, height: 982}, workArea: {left: 0, top: 37, width: 1512, height: 870}}]);
-});
-
 test('windows.create with a url opens the window on that tab, unfocused, grouped and guarded as a created tab, and answers its id', async () => {
   const {stub, host} = await start();
   const w = await host.request('windows.create', {focused: false, url: 'about:blank', group: {key: 'S', title: 'cua'}, guard: true});

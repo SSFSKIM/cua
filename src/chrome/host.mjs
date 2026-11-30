@@ -60,8 +60,7 @@
 //   open in a window of cua's own (#626, ruling 1314): Chrome keeps a tab's renderer out of the background band only
 //   while it is the active tab of a window part of which shows (docs/doperpowers/specs/2026-11-29-chrome158-background-
 //   cdp.md). The window opens unfocused on the session's first created tab (windows.create answers it: no placeholder,
-//   nothing judged cua's by a later look), as a 500x375 panel half off the primary display at the top corner away from
-//   the Dock (panelBounds), never moved after. The driven tab, the created tab in it that last took attach or executeCdp,
+//   nothing judged cua's by a later look), where and at the size Chrome places a new window. The driven tab, the created tab in it that last took attach or executeCdp,
 //   is made its active tab (tabs.activate: selected by window and index, so never in another window; neither focuses
 //   nor raises it) when Chrome has not said it is (its tabs.activated, the person's selection included). The window
 //   closes with its last tab while its session lives (no New Tab page holds it open while another window of the
@@ -91,8 +90,6 @@ export const KEEP_WAIT_MS = 2000;
 export const ACTIVATE_WAIT_MS = 1000;
 // The first extension version that offers tabs.activate, which a window of cua's own needs.
 const ACTIVATE_VERSION = [0, 4, 0];
-// The size of a window of cua's own: Chrome's smallest browser window on macOS (a 1x1 request is made 500x375).
-const PANEL = {width: 500, height: 375};
 // A clear's reply can precede the page reading its restored size (Chromium 152); never hold a reset indefinitely.
 export const VIEWPORT_RESET_WAIT_MS = 1000;
 const SIZE_POLL_MS = 10;
@@ -398,26 +395,6 @@ export function createHost({extension: port, hello, home = null, now = () => new
 
   // --- a window of cua's own (macOS: the header's rule) -------------------------------------------------------------
 
-  // Where the window opens (ruling 1340): a 500x375 panel, half of it off the primary display (Chrome refuses bounds
-  // less than half on a display), at the display's top edge below the menu bar, on the side away from the Dock (the
-  // work area's narrower side), unless another display adjoins that side and would show the hidden half. Placed once,
-  // at creation: a panel the person moves or resizes stays where they put it. Without the displays, where Chrome
-  // places a new window. -> windows.create's bounds, or {}
-  async function panelBounds() {
-    const displays = await extension.request('displays.query', {}).catch(() => null);
-    const d = Array.isArray(displays) ? displays.find(x => x.isPrimary) ?? displays[0] : null;
-    const b = d?.bounds, area = d?.workArea;
-    if (![b?.left, b?.top, b?.width, b?.height, area?.left, area?.top, area?.width].every(Number.isFinite)) return {};
-    const half = PANEL.width / 2;
-    const right = {left: b.left + b.width - half, top: area.top}, left = {left: b.left - half, top: area.top};
-    const hidden = at => ({x: at === right ? b.left + b.width : at.left, y: at.top, w: half, h: PANEL.height});
-    const overlaps = (h, o) => h.x < o.left + o.width && o.left < h.x + h.w && h.y < o.top + o.height && o.top < h.y + h.h;
-    const shows = at => displays.some(o => o !== d && o?.bounds && overlaps(hidden(at), o.bounds));
-    const dockRight = area.left + area.width < b.left + b.width;
-    const order = dockRight ? [left, right] : [right, left];
-    return {...(order.find(at => !shows(at)) ?? order[0]), ...PANEL};
-  }
-
   // A tab the session creates, in its window: the window it has while that window lives and is still cua's, else a new
   // one, opened unfocused on the tab itself (windows.create answers its first tab: no placeholder is made, and no tab is
   // judged cua's by a later look at the window). One at a time per session, so concurrent first tabs open one window.
@@ -448,7 +425,8 @@ export function createHost({extension: port, hello, home = null, now = () => new
         return created;
       }
     }
-    const opened = await extension.request('windows.create', {focused: false, url, group, guard: true, ...(await panelBounds())});
+    // Chrome's own placement and size (bounds asked for do not decide where it lands, #626's hosted probe 46410016977)
+    const opened = await extension.request('windows.create', {focused: false, url, group, guard: true});
     if (!Number.isInteger(opened?.tabId)) refuse(`the extension opened window ${opened?.id} without answering its first tab`);
     if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);   // only the current window is cua's
     cuaWindows.set(opened.id, s);

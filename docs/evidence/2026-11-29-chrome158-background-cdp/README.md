@@ -618,7 +618,9 @@ Chrome for Testing 158.0.8127.36 unless it says 157, started with `--use-mock-ke
 and each pass's summary are in `macos/run-46362740359-fr1/`; `tables.md` there is `fr-table.py`'s output and holds
 every number below. After its rounds a pass tells its cells' renderers apart (the tab spins for 400 ms; the renderer
 whose CPU time grew is its own) and reads each one's `ps` priority and `taskinfo`'s requested role (through
-`sudo -n`; asked plainly it gave nothing). Two passes, both
+`sudo -n`; asked plainly it gave nothing). The `ps` numbers are to be read as roles: 4 is the background band
+wherever it was read, and the foreground value is the machine's, 20 on this runner (31 by default and 47 boosted on
+another Mac; the pre-flight, rulings 1330 and 1331). Two passes, both
 without the testing config, were cut at their 300 s caps with half their rounds done, and the two
 `/Library/Managed Preferences` passes did not run (below).
 

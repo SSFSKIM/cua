@@ -40,8 +40,9 @@ on 158 widens it from tabs that have been open a while to every tab from its fir
 One thing found later makes the answer larger where it applies (ruling 1314, at the end): everything above was
 measured with the field-trial testing config a Chrome for Testing applies, and that config also keeps the
 extension's own process out of the background band. With Chromium's code defaults that process is starved as
-well, and every command is slow, 0.22 s at the median to the tab in front (M). Which of the two a person's Chrome
-is in was not measured.
+well, and every command is slow, 0.22 s at the median to the tab in front (M). One branded Chrome 158, read on
+2026-11-30, is very likely in that second state, and at its lighter load a round trip to the extension took 3.5 ms
+at the median (rulings 1330 and 1331, at the end); no command to a tab was timed there.
 
 ## The product path
 
@@ -66,7 +67,10 @@ fixture, one site per tab).
 
 **macOS: the priority of the tab's process.** With the service's setup the created tab reads `visible`, keeps its
 timers and draws 118 to 122 frames in 2 s on an idle runner (M: `macos/run-46240028745`), yet `ps` shows its renderer
-at priority 4 where the others sit at 20 (M: every hosted pass; about one renderer at 4 per created tab). Focus
+in the background band, priority 4, where the others sit at the foreground value, 20 on the hosted runner (M: every
+hosted pass; about one renderer at 4 per created tab). The 4 is the band's value wherever it was read; the
+foreground value is the machine's (another Mac showed 31 by default and 47 boosted; ruling 1330, at the end), so
+these numbers are to be read as roles. Focus
 emulation makes the page visible to itself; it does not make the process a foreground one. Chromium's performance
 manager sets the process priority from the tab's real visibility (S: `components/performance_manager/
 performance_manager_tab_helper.cc:385-389`, `decorators/frame_visibility_decorator.cc:166`,
@@ -134,7 +138,7 @@ of 30 on macOS, 0 of 56 or 57 on Linux) (M: `macos/run-46240028745` `*-bare`, `l
 |---|---|---|---|
 | **A. A window of cua's own; the tab being driven is its active tab** | macOS under load: 0 of 2028 commands at 250 ms or more, at most 116 ms, beside a created tab at 0.12 s a command; 0 of 80 at load 37 to 124 (M: `-ab2`, `-ab3`, `-ab1`, cell `win2`). Linux: full frame rate and a 2 ms `mouseMoved` in the active tab of a covered and of a minimized window (M: `linux/158-product`). | One more Chrome window while a session has tabs; gone with them. **On Linux a click in it raises it and takes the keyboard focus, and restores it if minimized** (M: 60 of 60 rounds, both builds). | U on macOS: the window fully covered or minimized (see below); whether a click raises it. What was measured is a window's own tab that the session claimed, behind a second window as macOS cascades it. |
 | B. Bring the tab to the front of the person's window (`Page.bringToFront`) | macOS under load: `Runtime.evaluate` 1.0 to 1.2 ms from about 100, `mouseMoved` 5 to 11 ms, 121 to 122 frames (M: `-ab2`, `-ab3`, `abfix-v158`). Linux: full frame rate (M). | **Takes the tab the person is looking at** (M on Linux: the window's title became the agent's tab). Against the design's line 176. | |
-| C. A per-tab CDP setting: `Page.setWebLifecycleState {state: "active"}`, focus emulation again, `DOM.enable` + `Overlay.enable`, a 16×16 screencast kept running, a screenshot per action | macOS under load: none helps; `Runtime.evaluate` stays at 35 to 214 ms, where the tab in front takes 1 to 2, and the renderer at priority 4 (M: `abfix-v158`, two runners). | none | Ruled out for macOS. |
+| C. A per-tab CDP setting: `Page.setWebLifecycleState {state: "active"}`, focus emulation again, `DOM.enable` + `Overlay.enable`, a 16×16 screencast kept running, a screenshot per action | macOS under load: none helps; `Runtime.evaluate` stays at 35 to 214 ms, where the tab in front takes 1 to 2, and the renderer in the background band (M: `abfix-v158`, two runners). | none | Ruled out for macOS. |
 | D. Linux only, the frame wait: send a click's three events without awaiting each | the whole click in 2 to 3 ms where the awaited `mouseMoved` alone takes 1.01 s; every click reached the page (M: `linux/158-product`, 10 of 10 under every remedy) | none | Clicks only. For the wheel and the rest: a screencast kept while the tab is driven restores 60 Hz (M: `mouseMoved` 9.5 ms, two frames 33 ms), or `Overlay.enable` stops input waiting for frames (M for `mouseMoved`: 1.1 ms; the wheel by source only). |
 | E. Longer limits, a retry | none: under harder load commands outlast 30 s (M) | none | A mitigation, not a fix. |
 | F. Launch flags | removes it (M) | not available: cua attaches to the person's Chrome | Ruled out by 1296. |
@@ -168,8 +172,10 @@ indicator on the tab (U: not measured).
   field trials, which can set these features differently (U). One of them is now named: the loading voter, on in
   every run here and off in the code's defaults. Whether a person's Chrome spares a new tab at all, on any
   version, is that field trial's decision. A second one is the vote that keeps an extension's own process up
-  (`ExtensionServiceWorkerVoter`): without it the whole route is slow under load (ruling 1314, at the end), and
-  `ps -axo pri,command | grep -- --extension-process` on the person's Mac tells which state their Chrome is in.
+  (`ExtensionServiceWorkerVoter`): without it the whole route is slow under the runner's load (ruling 1314, at the
+  end). One branded Chrome 158 was read since, on 2026-11-30: the process that very likely hosts cua's worker was
+  in the background band, and a round trip to it took 3.5 ms at the median under a lighter load (rulings 1330 and
+  1331, at the end). No command to a tab was timed there.
 - **Resolution.** A cell here holds 60 to 2028 commands. A stall rarer than about one command in a thousand on an
   idle machine would not show.
 - **Occlusion on Linux:** the tab of a fully covered window read `hidden` without focus emulation, so Chrome saw the
@@ -590,8 +596,9 @@ that voter votes for it. In the same pass and under the same load as two plain b
 | 157 | 1.1 ms, at most 54 ms, 0 of 240 | 126 and 182 ms, 45 and 66 of 240 | 1.3 ms, 0 of 192 |
 | 158 | no vote for it: 133 ms, 50 of 240 | 128 and 126 ms, 41 and 44 of 240 | 202 ms, 57 of 192 |
 
-The voted tab's renderer had the foreground task role and `ps` priority 20; the others the background role with the
-suppression policy active and priority 4; all of them said `visible` and focused. At this tag a `kUserVisible`
+The voted tab's renderer had the foreground task role (`ps` priority 20 on this runner); the others the background
+role with the suppression policy active (priority 4, the background band); all of them said `visible` and focused.
+At this tag a `kUserVisible`
 priority is applied as `kUserBlocking` unless the feature `UserVisibleProcessPriority` is on, which it is not, in
 the code or in the testing config (S: `content/browser/renderer_host/render_process_host_impl.cc:1284-1287`,
 `:6112-6117`). So the middle level itself, a background role without suppression, was in use nowhere and is not
@@ -608,22 +615,46 @@ under 30 s old (S: `components/performance_manager/priority/loading_page_voter.c
 
 **With Chromium's own defaults the extension itself is starved (M, and new for #610).** Started with
 `--disable-field-trial-config`, the process that hosts cua's extension's service worker, through which every
-command passes, is at `ps` priority 4 like a background tab's, and every command is slow, to the tab in front too:
+command passes, is in the background band like a background tab's (`ps` priority 4), and every command is slow, to
+the tab in front too:
 
 | | the extension's process | tab in front | a background tab |
 |---|---|---|---|
-| 158, `--disable-field-trial-config` | priority 4 | 222 ms median, 56 of 144 at 250 ms or more, slowest 2.3 s | 415 to 421 ms, 391 of 418 |
-| 157, `--disable-field-trial-config` | priority 4 | 221 ms, 54 of 133, slowest 5.1 s | 410 to 422 ms, 348 of 384 |
-| either, as every earlier run | priority 20 | 1.3 to 2.5 ms, 0 of 240 | 126 to 128 ms |
+| 158, `--disable-field-trial-config` | background band (priority 4) | 222 ms median, 56 of 144 at 250 ms or more, slowest 2.3 s | 415 to 421 ms, 391 of 418 |
+| 157, `--disable-field-trial-config` | background band (priority 4) | 221 ms, 54 of 133, slowest 5.1 s | 410 to 422 ms, 348 of 384 |
+| either, as every earlier run | foreground (priority 20 on this runner) | 1.3 to 2.5 ms, 0 of 240 | 126 to 128 ms |
 
 What keeps that process up in every other run here is another vote, `ExtensionServiceWorkerVoter` (S:
 `components/performance_manager/priority/extension_service_worker_voter.cc:17-29`): off in the code (S:
 `components/performance_manager/features.cc:324`), on through the testing config. So every number in this document
 before this section was measured with the extension's own process protected. A person's branded Chrome is in one
-state or the other by field trial (U). What would settle it needs no run of cua's: on the person's Mac, with cua's
-extension loaded, `ps -axo pri,command | grep -- --extension-process` shows 4 or 20. If it is 4, #610 is larger
-than this document says: under load the whole route slows, not only commands to hidden tabs, and a window of cua's
-own (shape A) does not help with that part. Both passes were cut at their caps after 16 to 18 of 30 rounds.
+state or the other by field trial. Where it is unprotected #610 is larger than this document says: under the
+runner's load the whole route slows, not only commands to hidden tabs, and a window of cua's own (shape A) does not
+help with that part. Both passes were cut at their caps after 16 to 18 of 30 rounds. The runner's load was one
+burner per core on 3 cores, a load average of 8 to 13.
+
+**One branded Chrome, read on 2026-11-30 (M, rulings 1330 and 1331: two read-only checks outside this harness;
+their rows are not in the evidence directory).** Chrome 158.0.8127.38, Chrome-branded, on a 10-core Mac busy with
+other work:
+
+- **`ps` priorities are roles, and only the background band's number carries over.** Of 10 `--extension-process`
+  processes four were at priority 4, two at 31 (nice 5) and four at 47, with load averages of about 17, 33 and 44.
+  On that Mac 31 is the default, 47 boosted and 4 the background band; the hosted runner's foreground value is 20.
+  So on a branded Chrome under heavy load some extension processes sit in the background band. `lsof` showed no
+  extension path on any of them, so the listing alone does not tell which is cua's.
+- **cua's worker very likely runs in the background band there.** Over 200 tab listings through cua, one extension
+  process's CPU time rose by 0.17 s, and it was at priority 4; two others rose by 0.01 and 0.04 s, at 47, which is
+  noise.
+- **What that cost at that load.** The 200 round trips to the extension took 3.5 ms at the median, 14 ms at p95,
+  33.2 ms at most, none at 100 ms or more. The load average was about 15.7 over the run (27 and 40 over the longer
+  windows), about 1.5 times the cores. No quiet run was taken for comparison, and a tab's own renderer was not
+  measured there.
+
+So the one branded Chrome read is, very likely, in the unprotected state, and at about 1.5 times its cores the
+route's own share cost single-digit milliseconds, where the runner's Chrome for Testing without the testing config
+took 0.22 s to the tab in front at 3 to 4 times its cores. The two differ in load, in machine and in what was timed
+(a tab listing reaches no tab's renderer), so neither says what the other's case costs, and what lies between was
+not measured (U).
 
 **A route found: Chrome's own force-foreground policies (M).** Chrome has two enterprise policies that vote
 `kUserBlocking` for background content: `ForceForegroundPriorityForAllTabs` (Chrome 146 on) for every frame, and

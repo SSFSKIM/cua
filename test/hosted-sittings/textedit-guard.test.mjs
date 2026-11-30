@@ -9,6 +9,7 @@ import {recordKeyUnread} from '../../scripts/hosted-sittings/alert-guard.mjs';
 import {CHECKS} from '../../scripts/hosted-sittings/checks.mjs';
 import {sittingPlan} from '../../scripts/hosted-sittings/plan.mjs';
 import {clearForUp, endTextEdits, textEditGuard} from '../../scripts/hosted-sittings/textedit-guard.mjs';
+import {recordBindings} from './record-bindings.mjs';
 
 const UNC = 'com.apple.UserNotificationCenter';
 const rect = (x, y, width, height) => ({x, y, width, height});
@@ -148,7 +149,7 @@ test('sitting D: a TextEdit window under an alert moved clear of every alert by 
 // run left pid 60354's window 111 up) is ended before textedit up opens its document, so the scratch document is the
 // only TextEdit window the steps after it read: by pid, SIGTERM, a bounded wait, then SIGKILL, read back. Each signal
 // only to a pid still TextEdit by its bundle id and still the process first read; refused off a hosted runner.
-const HOSTED_ENV = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+const HOSTED_ENV = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true})};
 const TE = at => ({bundleId: 'com.apple.TextEdit', launchedAt: at});
 test('sitting D: a TextEdit left running is ended by pid before textedit up, read back gone; none running, nothing signalled', async () => {
   const signals = [];
@@ -202,6 +203,23 @@ test('sitting D: ending TextEdit is refused off a GitHub-hosted runner, before a
   for (const [env, platform] of [[{}, 'darwin'], [{RUNNER_ENVIRONMENT: 'github-hosted'}, 'linux']]) {
     await assert.rejects(endTextEdits({env, platform, pids: () => assert.fail('nothing read'), signal: () => assert.fail('nothing signalled')}), /refused/);
   }
+});
+
+// #560, ruling 1342: ending TextEdit is a write after setup wherever it runs (textedit down's, up's clearing, any caller
+// to come), bound at the function itself to the machine and the boot the device's record names, not to the hosted
+// marker alone: a record of another VM or boot, an unread identity or none reads and signals nothing.
+test('#560: ending TextEdit with the runner record not this machine\'s and this boot\'s reads and signals nothing', async t => {
+  const {bound, unbound} = recordBindings(t);
+  const untouched = {pids: () => assert.fail('nothing read'), identity: () => assert.fail('nothing read'), signal: () => assert.fail('nothing signalled'), sleep: async () => {}};
+  for (const [name, binding] of unbound) {
+    await assert.rejects(endTextEdits({...HOSTED_ENV, binding, ...untouched}),
+      /^Error: ending TextEdit: refused: a hosted-only write is made only on the machine and in the boot the device's runner record names \(#560\): /, name);
+    await assert.rejects(clearForUp({...HOSTED_ENV, binding, ...untouched}), /ending TextEdit: refused: .*\(#560\)/, name);
+  }
+  const signals = [];
+  let running = [60354];
+  const ended = await endTextEdits({...HOSTED_ENV, binding: bound, pids: () => running, identity: () => TE(1000), signal: (pid, sig) => { signals.push([pid, sig]); running = []; }, sleep: async () => {}});
+  assert.deepEqual([ended.gone, signals], [true, [[60354, 'SIGTERM']]]);
 });
 
 test('sitting D: textedit up opens nothing when a TextEdit before it did not exit, and says why', async () => {

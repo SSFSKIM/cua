@@ -15,7 +15,7 @@
 // runner's own (./guard-device.mjs readGuard).
 import {placeWindows} from './alert-guard.mjs';
 import {defaultGuardIo, placeWindowByAx, readGuard} from './guard-device.mjs';
-import {assertGithubHosted} from './runner.mjs';
+import {assertGithubHosted, deviceRecord, moveRefusal} from './runner.mjs';
 import {processIdentity, signalRefusal, textEditPids as runningTextEdits} from './textedit-process.mjs';
 
 const sleepFor = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -23,13 +23,16 @@ const sleepFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Every running TextEdit ended by pid, before `textedit up` opens the scratch document (a step before it may leave one:
 // the fixture refuses to quit a TextEdit whose windows it cannot confirm, D's first run left pid 60354's window up), so
 // the scratch document is the only TextEdit window the steps after it read: SIGTERM, a bounded wait, then SIGKILL for
-// any still running, read back. Refused off a GitHub-hosted runner, where every TextEdit is a step's, before anything
-// is read. Each signal goes only to a pid that is still the process first read and TextEdit by its bundle id
+// any still running, read back. Refused off a GitHub-hosted runner, where every TextEdit is a step's, and on one unless
+// the device's runner record is this machine's and this boot's (#560, ruling 1342: `binding`, ./runner.mjs moveRefusal;
+// every caller's, textedit down's and up's alike), before anything is read. Each signal goes only to a pid that is still the process first read and TextEdit by its bundle id
 // (./textedit-process.mjs); one that is not is left alone and named (`refused`), and `gone` stays false while any
 // TextEdit runs, which `textedit up` refuses. -> {pids, killed, refused: [{pid, reason}], gone}.
 export async function endTextEdits({env = process.env, platform = process.platform, pids = runningTextEdits, identity = processIdentity,
-  signal = (pid, sig) => process.kill(pid, sig), sleep = sleepFor, waitMs = 5_000, pollMs = 250} = {}) {
+  signal = (pid, sig) => process.kill(pid, sig), sleep = sleepFor, waitMs = 5_000, pollMs = 250, binding = () => deviceRecord({env, platform})} = {}) {
   assertGithubHosted(env, platform, 'ending TextEdit');
+  const unbound = moveRefusal({env, platform, binding}, null);
+  if (unbound) throw new Error(`ending TextEdit: refused: ${unbound.refused}`);
   const found = pids(), seen = new Map(found.map(pid => [pid, identity(pid)])), refused = [];
   const send = (list, sig) => list.filter(pid => {
     const why = signalRefusal(pid, seen.get(pid), {identity});

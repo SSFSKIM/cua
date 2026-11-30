@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {gzipSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -28,6 +29,7 @@ test('the runner exemption holds only for the whole path component', () => {
   assert.equal(homePathHits('/Users/runner/a'), 0);
   assert.equal(homePathHits('/Users/runner'), 0);
   assert.equal(homePathHits('say "/Users/runner" or (/home/runner), /home/runner: x'), 0);
+  assert.equal(homePathHits('**/Users/owner** and *"/home/user"*'), 0);
   assert.equal(homePathHits('/Users/runner+x/a'), 1);
   assert.equal(homePathHits('/Users/runner@x/a'), 1);
   assert.equal(homePathHits('/Users/runner-x/a /home/runner.x/a /home/runner_x'), 3);
@@ -131,6 +133,26 @@ test('private key: a PEM private-key header hits, a public-key header does not',
   assert.equal(hit('private-key', ['-----BEGIN RSA PRIV', 'ATE KEY-----'].join('')), 1);
   assert.equal(hit('private-key', ['-----BEGIN PRIV', 'ATE KEY-----'].join('')), 1);
   assert.equal(hit('private-key', '-----BEGIN PUBLIC KEY-----'), 0);
+});
+
+test('a home starts a path: a directory named home inside another path is not one, a shell default and a URL are', () => {
+  assert.equal(homePathHits('/Users/owner/scratch-1/home/run/a /tmp/x1/home/runtimes/b ./home/run ../home/x'), 0);
+  assert.equal(homePathHits('${ROOT:-/Users/alice/work} file:///home/bob/x "/home/carol" =/Users/dave/y'), 4);
+  assert.equal(scrubHomePaths('/Users/owner/s-1/home/run/a /home/bob/b', {placeholders: true}), '/Users/owner/s-1/home/run/a /home/user/b');
+});
+
+test('the CLI reads inside .gz files, where a compressed home path hides', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'privacy-'));
+  try {
+    writeFileSync(join(dir, 'run.jsonl.gz'), gzipSync('{"cwd":"/home/alice/proj"}\n'));
+    writeFileSync(join(dir, 'ok.jsonl.gz'), gzipSync('{"cwd":"/home/user/proj"}\n'));
+    writeFileSync(join(dir, 'not-gzip.gz'), 'plain text /Users/alice/x\n');
+    const r = spawnSync(process.execPath, [CLI, dir], {encoding: 'utf8'});
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, `${join(dir, 'not-gzip.gz')} (home path)\n${join(dir, 'run.jsonl.gz')} (home path)\n`);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
 });
 
 test('the CLI names the rules in a file and keeps the matched text out of its output; --rules and --counts narrow it', () => {

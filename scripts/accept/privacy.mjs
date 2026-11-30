@@ -9,14 +9,17 @@
 //   with a hit and exits 1 if any file hits, 0 if all are clean. --rules limits the scan to the named rules (ids in
 //   RULES); --counts prints each rule's file and occurrence counts instead.
 import {readdirSync, readFileSync, statSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {TOKEN_PATTERNS} from './lib.mjs';
 
 // A home path's name is ASCII letters, digits, `.`, `_`, `-` and any non-ASCII character, so `/Users/josé/x` and
 // `/home/<cjk name>/x` hit like `/Users/alice/x`. (The CLI reads files as latin1, so a UTF-8 name arrives as characters
-// from U+0080 up and matches the same way, and the rewrite round-trips every byte.)
-export const HOME_PATH = /\/(?:Users|home)\/[A-Za-z0-9._\u0080-\u{10FFFF}-]+/gu;
+// from U+0080 up and matches the same way, and the rewrite round-trips every byte.) The `/Users` or `/home` must start
+// a path: a letter, digit, `.` or non-ASCII character right before the slash makes it a directory named `home` inside
+// another path (`scratch-1/home/run/x`), not a home. A prefix such as `/mnt/c/Users/x` is therefore not matched.
+export const HOME_PATH = /(?<![A-Za-z0-9.\u0080-\u{10FFFF}])\/(?:Users|home)\/[A-Za-z0-9._\u0080-\u{10FFFF}-]+/gu;
 export const RUNNER_HOMES = new Set(['/Users/runner', '/home/runner']);
 // The fixed absolute placeholders committed evidence carries in place of a person's home (ruling 1312). They are
 // absolute so the validators that require an absolute path (scripts/repl-parity/node-provenance.mjs) pass unchanged.
@@ -24,9 +27,9 @@ export const PLACEHOLDER_HOMES = {'/Users': '/Users/owner', '/home': '/home/user
 const ALLOWED_HOMES = new Set([...RUNNER_HOMES, ...Object.values(PLACEHOLDER_HOMES)]);
 
 // An allowed home (a runner's or a placeholder) is exempt only when the whole path component is that name: the match ends the text or is followed by `/`,
-// whitespace, a quote (" ' `), a closer () ] } >), a backslash, or one of , ; : |. Anything else after `runner` (`+x`,
+// whitespace, a quote (" ' `), a closer () ] } >), a backslash, or one of , ; : | * ? ! < [ {  (`*` ends a name in markdown emphasis). Anything else after `runner` (`+x`,
 // `@x`, `=x`; and `-x`, `.x`, `_x`, which the pattern already takes into the match) names another component: a hit.
-const COMPONENT_END = /^(?:$|[\/\s"'`)\]}>\\,;:|])/;
+const COMPONENT_END = /^(?:$|[\/\s"'`)\]}>\\,;:|*?!<[{])/;
 const exempt = (m, text, end) => ALLOWED_HOMES.has(m) && COMPONENT_END.test(text.slice(end, end + 1));
 
 export function homePathHits(text) {
@@ -106,12 +109,20 @@ function* filesUnder(path) {
   }
 }
 
+// A file's text as the rules see it: a .gz or .tgz is read decompressed (a compressed file hides what it holds), and a
+// file that does not decompress is read as it is. Latin1, so every byte is one character.
+export function scannableText(file) {
+  const bytes = readFileSync(file);
+  if (/\.(?:gz|tgz)$/.test(file)) { try { return gunzipSync(bytes).toString('latin1'); } catch { /* not gzip */ } }
+  return bytes.toString('latin1');
+}
+
 // -> [{path, hits: {ruleId: occurrences}}] for the files under `paths` (files or directories) that hit a rule.
 export function scanPaths(paths, ids) {
   const out = [];
   for (const root of paths) {
     for (const f of filesUnder(root)) {
-      const hits = ruleHits(readFileSync(f, 'latin1'), ids);
+      const hits = ruleHits(scannableText(f), ids);
       if (Object.keys(hits).length > 0) out.push({path: f, hits});
     }
   }

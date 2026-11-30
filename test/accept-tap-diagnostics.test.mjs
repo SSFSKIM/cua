@@ -11,15 +11,19 @@ import {FAILURE_PREFIX, COMPLETE_PREFIX} from '../scripts/accept/tap-diagnostics
 
 const REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !['NODE_OPTIONS', 'NODE_TEST_CONTEXT'].includes(key)));
-function actualFailure(t, body) {
+function actualFailure(t, body, {name = 'failure.mjs'} = {}) {
   const scratchDir = scratch('cua diagnostic path '); t.after(scratchDir.cleanup);
-  const dir = realpathSync(scratchDir.dir), file = join(dir, 'failure.mjs');
+  const dir = realpathSync(scratchDir.dir), file = join(dir, name);
   writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';\ntest('actual failure', () => { ${body.replaceAll('$ROOT', dir)} });\n`);
   const run = reporter => spawnSync(process.execPath, ['--test', `--test-reporter=${reporter}`, file], {cwd: dir, encoding: 'utf8', env: outsideRunner()});
   const tap = run('tap'), structured = run(REPORTER);
   assert.equal(tap.status, 1, tap.stderr); assert.equal(structured.status, 1, structured.stderr);
   return {raw: tap.stdout, output: structured.stdout, diagnostics: tapDiagnostics(structured.stdout)};
 }
+
+// No line of the structured output but the reporter's own: a record is one JSON line, and every line break a value
+// holds (\r, \n, U+0085, U+2028, U+2029) is escaped before it is.
+const ownLines = output => output.split('\n').filter(Boolean).every(line => line.startsWith(FAILURE_PREFIX) || line.startsWith(COMPLETE_PREFIX) || /^(?:# (?:tests|suites|pass|fail|cancelled|skipped|todo|warnings) \d+|ok \d+ - skipped (?:test|suite) # SKIP.*)$/.test(line));
 
 test('actual Node reporter: newline object keys cannot create failure records or fields', t => {
   for (const key of [
@@ -29,9 +33,12 @@ test('actual Node reporter: newline object keys cannot create failure records or
     const {raw, output, diagnostics} = actualFailure(t, `assert.deepEqual({[${JSON.stringify(key)}]: true}, {});`);
     assert.ok(raw.includes('payload'));
     assert.equal(diagnostics.failures.length, 1);
-    assert.equal(diagnostics.failures[0].actual.withheld, true);
     assert.equal(diagnostics.complete, true);
-    assert.ok(!output.includes('payload'));
+    assert.ok(ownLines(output), output);
+    // The operand is recorded as its rendering, on one line.
+    assert.equal(diagnostics.failures[0].actual.type, 'object');
+    assert.match(diagnostics.failures[0].actual.inspect, /payload/);
+    assert.doesNotMatch(diagnostics.failures[0].actual.inspect + diagnostics.failures[0].error, /[\r\n\u{85}\u{2028}\u{2029}]/u);
   }
 });
 
@@ -44,8 +51,12 @@ test('actual Node reporter: computed function labels do not become source coordi
 
 test('stack-looking error prose cannot introduce paths absent from the runner-reported test file', t => {
   const {output, diagnostics} = actualFailure(t, "throw new Error('failure\\n    at label (file://$ROOT/private-message-payload:2:3)\\n    at node:internal/private-message-payload:4:2');");
-  assert.ok(!output.includes('private-message-payload'));
-  assert.ok(diagnostics.failures[0].stack.some(frame => /^<repo>\/failure\.mjs:2:\d+$/.test(frame)));
+  const [failure] = diagnostics.failures;
+  assert.ok(!failure.stack.some(frame => frame.includes('private-message-payload')), 'the prose is no frame');
+  assert.ok(failure.stack.some(frame => /^<repo>\/failure\.mjs:2:\d+$/.test(frame)));
+  // The prose itself is the message, recorded on one line.
+  assert.match(failure.error, /^failure\\u000a    at label \(file:\/\/.*private-message-payload:2:3\)\\u000a/);
+  assert.ok(ownLines(output), output);
 });
 
 test('actual Node reporter: unknown caller-controlled error codes are withheld', t => {
@@ -55,17 +66,47 @@ test('actual Node reporter: unknown caller-controlled error codes are withheld',
   assert.equal(diagnostics.failures[0].code.withheld, true);
 });
 
-test('real assertions retain numbers, booleans, fixed codes and coordinates, not arbitrary operands', t => {
+test('real assertions retain numbers, booleans, fixed codes, coordinates, the message and the operands\' renderings', t => {
   const counts = actualFailure(t, 'assert.equal(60, 58);').diagnostics.failures[0];
   assert.equal(counts.expected, 58); assert.equal(counts.actual, 60);
   assert.equal(counts.code, 'ERR_ASSERTION'); assert.equal(counts.operator, 'strictEqual');
   assert.match(counts.location, /^<repo>\/failure\.mjs:2:\d+$/);
   const bools = actualFailure(t, 'assert.equal(false, true);').diagnostics.failures[0];
   assert.equal(bools.expected, true); assert.equal(bools.actual, false);
-  const {output, diagnostics} = actualFailure(t, "assert.equal('private-string-payload', 'different');");
-  assert.equal(diagnostics.failures[0].actual.withheld, true);
-  assert.equal(diagnostics.failures[0].error.withheld, true);
-  assert.ok(!output.includes('private-string-payload'));
+  // A failure's first look (sitting D's attempt 4: a deepStrictEqual of two one-string arrays, all withheld).
+  const [failure] = actualFailure(t, "assert.deepStrictEqual(['first call answered with a sentence'], ['/expected/tmp']);").diagnostics.failures;
+  assert.deepEqual(failure.actual, {type: 'object', inspect: "[ 'first call answered with a sentence' ]"});
+  assert.deepEqual(failure.expected, {type: 'object', inspect: "[ '/expected/tmp' ]"});
+  assert.match(failure.error, /^Expected values to be strictly deep-equal:\\u000a.*first call answered with a sentence/);
+  assert.deepEqual(actualFailure(t, "assert.equal('a string', 'b');").diagnostics.failures[0].actual, {type: 'string', inspect: "'a string'"});
+});
+
+// Ruling 1326 (a): what is recorded passes the same rules as a name (diagnosticName's token shapes) and the privacy
+// scan's home-path rule (privacy.mjs); each field is capped, and a cut is marked.
+test('a message and operands are recorded scrubbed of home paths and token-shaped values, each capped', t => {
+  const token = ['gh', 'p_', 'B'.repeat(36)].join('');
+  const {output, diagnostics} = actualFailure(t, `assert.deepStrictEqual({home: '/Users/alice/Library/x', linux: '/home/bob/.config', token: ${JSON.stringify(token)}}, {}, ${JSON.stringify(`read /Users/alice/Developer/y with ${token}`)});`);
+  const [failure] = diagnostics.failures;
+  for (const value of ['alice', 'bob', token]) assert.ok(!output.includes(value), value);
+  assert.match(failure.error, /^read ~\/Developer\/y with <withheld>/);
+  assert.match(failure.actual.inspect, /home: '~\/Library\/x'.*linux: '~\/\.config'.*token: '<withheld>'/s);
+  const long = actualFailure(t, "assert.deepStrictEqual(['x'.repeat(10000)], []);").diagnostics.failures[0];
+  for (const field of [long.actual.inspect, long.error]) {
+    assert.ok(field.length <= 4096 + 40, `${field.length} characters`);
+    assert.match(field, /… \(\d+ more characters\)$/);
+  }
+  assert.equal(long.actual.type, 'object');
+  assert.deepEqual(long.expected, {type: 'object', inspect: '[]'});
+});
+
+// A secrets test's fixture values are generated to look like what the store holds, and no rule can tell them from a
+// real value: a failure in a secrets test file records no message and no operand.
+test('a failure in a secrets test file keeps its message and operands withheld', t => {
+  const {output, diagnostics} = actualFailure(t, "assert.equal('private-secret-fixture', 'other');", {name: 'secrets-store.test.mjs'});
+  const [failure] = diagnostics.failures;
+  assert.deepEqual([failure.actual.withheld, failure.expected.withheld, failure.error.withheld], [true, true, true]);
+  assert.equal(failure.code, 'ERR_ASSERTION');
+  assert.ok(!output.includes('private-secret-fixture'));
 });
 
 test('npm and nested runners inherit the reporter, but child output and t.diagnostic cannot inject evidence or totals', t => {
@@ -136,4 +177,20 @@ test('the structured reporter counts warnings from test processes without forwar
   const quiet = join(dir, 'quiet.mjs');
   writeFileSync(quiet, "import {test} from 'node:test';\ntest('quiet', () => {});\n");
   assert.match(run(REPORTER, quiet).stdout, /^# warnings 0$/m);
+});
+
+// Ruling 1327: the scrub comes before the cap, so a token that straddles a field's 4 KB cut is withheld whole, never cut
+// to a head that no longer matches its shape. In the message (cut at 4096 by `scrub`) and in an operand's rendering
+// (where util.inspect itself would otherwise cut a long string first).
+test('a token straddling the 4 KB cut is withheld whole, in the message and in an operand', t => {
+  const token = 'ghp_' + 'A'.repeat(36), head = token.slice(0, 10);
+  for (const pad of [4090, 8190]) {
+    const value = 'x'.repeat(pad) + token + ' tail';
+    const [failure] = actualFailure(t, `assert.equal(${JSON.stringify(value)}, 'other');`).diagnostics.failures;
+    assert.ok(!failure.actual.inspect.includes(head), `actual at ${pad}: no head of the token survives`);
+    assert.ok(!failure.error.includes(head), `message at ${pad}: no head of the token survives`);
+    assert.match(failure.actual.inspect, /… \(\d+ more characters\)$/, 'the operand was cut after the scrub');
+  }
+  const [thrown] = actualFailure(t, `throw new Error(${JSON.stringify('y'.repeat(4093) + token)});`).diagnostics.failures;
+  assert.ok(!thrown.error.includes(head), 'a thrown message straddling the cut');
 });

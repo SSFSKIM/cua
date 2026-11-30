@@ -14,9 +14,10 @@ export async function suiteChecks(cwd, {label, run}) {
   const node = await run('npm', ['test'], {cwd, env: testReporterEnv(suiteEnv(), {reporter: REPORTER}), timeoutMs: SUITE_TIMEOUT_MS});
   const summary = testSummary(node.stdout);
   const {totals} = summary;
-  // Keep bounded, content-safe assertion diagnostics in acceptance.json for both this checkout and the clean clone.
+  // Keep bounded, scrubbed assertion diagnostics in acceptance.json for both this checkout and the clean clone.
   // The reporter reduces structured events before writing stdout; raw TAP can contain forged framing in object keys.
-  // No raw TAP/stderr or arbitrary operands are persisted. The final report's sentinel scanner still applies.
+  // A failure's message and operands are kept scrubbed and capped (tap-diagnostics.mjs); no raw TAP or stderr is
+  // persisted. The final report's sentinel scanner still applies.
   const diagnostics = tapDiagnostics(node.stdout);
   const failed = diagnostics.failures.map(failure => failure.name);
   // Skips declared not applicable on this host (lib.mjs DECLARED_SKIPS), judged against the suite's own environment.

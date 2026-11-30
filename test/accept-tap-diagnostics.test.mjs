@@ -11,11 +11,11 @@ import {FAILURE_PREFIX, COMPLETE_PREFIX} from '../scripts/accept/tap-diagnostics
 
 const REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !['NODE_OPTIONS', 'NODE_TEST_CONTEXT'].includes(key)));
-function actualFailure(t, body, {name = 'failure.mjs'} = {}) {
+function actualFailure(t, body, {name = 'failure.mjs', env = {}} = {}) {
   const scratchDir = scratch('cua diagnostic path '); t.after(scratchDir.cleanup);
   const dir = realpathSync(scratchDir.dir), file = join(dir, name);
   writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';\ntest('actual failure', () => { ${body.replaceAll('$ROOT', dir)} });\n`);
-  const run = reporter => spawnSync(process.execPath, ['--test', `--test-reporter=${reporter}`, file], {cwd: dir, encoding: 'utf8', env: outsideRunner()});
+  const run = reporter => spawnSync(process.execPath, ['--test', `--test-reporter=${reporter}`, file], {cwd: dir, encoding: 'utf8', env: {...outsideRunner(), ...env}});
   const tap = run('tap'), structured = run(REPORTER);
   assert.equal(tap.status, 1, tap.stderr); assert.equal(structured.status, 1, structured.stderr);
   return {raw: tap.stdout, output: structured.stdout, diagnostics: tapDiagnostics(structured.stdout)};
@@ -77,7 +77,8 @@ test('real assertions retain numbers, booleans, fixed codes, coordinates, the me
   const [failure] = actualFailure(t, "assert.deepStrictEqual(['first call answered with a sentence'], ['/expected/tmp']);").diagnostics.failures;
   assert.deepEqual(failure.actual, {type: 'object', inspect: "[ 'first call answered with a sentence' ]"});
   assert.deepEqual(failure.expected, {type: 'object', inspect: "[ '/expected/tmp' ]"});
-  assert.match(failure.error, /^Expected values to be strictly deep-equal:\\u000a.*first call answered with a sentence/);
+  // Node's own message is its first line: the diff after it repeats the operands, recorded on their own.
+  assert.equal(failure.error, 'Expected values to be strictly deep-equal:');
   assert.deepEqual(actualFailure(t, "assert.equal('a string', 'b');").diagnostics.failures[0].actual, {type: 'string', inspect: "'a string'"});
 });
 
@@ -88,13 +89,15 @@ test('a message and operands are recorded scrubbed of home paths and token-shape
   const {output, diagnostics} = actualFailure(t, `assert.deepStrictEqual({home: '/Users/alice/Library/x', linux: '/home/bob/.config', token: ${JSON.stringify(token)}}, {}, ${JSON.stringify(`read /Users/alice/Developer/y with ${token}`)});`);
   const [failure] = diagnostics.failures;
   for (const value of ['alice', 'bob', token]) assert.ok(!output.includes(value), value);
-  assert.match(failure.error, /^read ~\/Developer\/y with <withheld>/);
+  // A message the test gave is kept, scrubbed, and the diff Node appends to it is not (the operands carry it).
+  assert.equal(failure.error, 'read ~/Developer/y with <withheld>');
   assert.match(failure.actual.inspect, /home: '~\/Library\/x'.*linux: '~\/\.config'.*token: '<withheld>'/s);
   const long = actualFailure(t, "assert.deepStrictEqual(['x'.repeat(10000)], []);").diagnostics.failures[0];
-  for (const field of [long.actual.inspect, long.error]) {
-    assert.ok(field.length <= 4096 + 40, `${field.length} characters`);
-    assert.match(field, /… \(\d+ more characters\)$/);
-  }
+  assert.ok(long.actual.inspect.length <= 4096 + 40, `${long.actual.inspect.length} characters`);
+  assert.match(long.actual.inspect, /… \(\d+ more characters\)$/);
+  const longThrown = actualFailure(t, "throw new Error('z'.repeat(10000));").diagnostics.failures[0];
+  assert.ok(longThrown.error.length <= 4096 + 40, `${longThrown.error.length} characters`);
+  assert.match(longThrown.error, /… \(\d+ more characters\)$/);
   assert.equal(long.actual.type, 'object');
   assert.deepEqual(long.expected, {type: 'object', inspect: '[]'});
 });
@@ -183,14 +186,51 @@ test('the structured reporter counts warnings from test processes without forwar
 // to a head that no longer matches its shape. In the message (cut at 4096 by `scrub`) and in an operand's rendering
 // (where util.inspect itself would otherwise cut a long string first).
 test('a token straddling the 4 KB cut is withheld whole, in the message and in an operand', t => {
-  const token = 'ghp_' + 'A'.repeat(36), head = token.slice(0, 10);
+  const token = 'ghp_' + 'A'.repeat(36);
   for (const pad of [4090, 8190]) {
-    const value = 'x'.repeat(pad) + token + ' tail';
-    const [failure] = actualFailure(t, `assert.equal(${JSON.stringify(value)}, 'other');`).diagnostics.failures;
-    assert.ok(!failure.actual.inspect.includes(head), `actual at ${pad}: no head of the token survives`);
-    assert.ok(!failure.error.includes(head), `message at ${pad}: no head of the token survives`);
+    const value = 'x'.repeat(pad) + ' ' + token + ' tail';
+    const [failure] = actualFailure(t, `assert.equal(${JSON.stringify(value)}, 'other', ${JSON.stringify(value)});`).diagnostics.failures;
+    assert.ok(!failure.actual.inspect.includes('ghp_'), `actual at ${pad}: no prefix of the token survives`);
+    assert.ok(!failure.error.includes('ghp_'), `message at ${pad}: no prefix of the token survives`);
     assert.match(failure.actual.inspect, /… \(\d+ more characters\)$/, 'the operand was cut after the scrub');
   }
-  const [thrown] = actualFailure(t, `throw new Error(${JSON.stringify('y'.repeat(4093) + token)});`).diagnostics.failures;
-  assert.ok(!thrown.error.includes(head), 'a thrown message straddling the cut');
+  // An earlier redaction shortens the text: a token past where any rendering might once have cut moves inside the field.
+  const early = 'sk-' + 'b'.repeat(4400);
+  const shortened = early + ' ' + 'x'.repeat(3785) + ' ' + token + ' tail';
+  const [moved] = actualFailure(t, `assert.equal(${JSON.stringify(shortened)}, 'other', ${JSON.stringify(shortened)});`).diagnostics.failures;
+  for (const field of [moved.actual.inspect, moved.error]) {
+    assert.ok(!field.includes('ghp_') && !field.includes('sk-'), 'no prefix of either token survives');
+    assert.match(field, /<withheld> x+ <withheld> tail/, 'both withheld, the rest kept');
+  }
+  const [thrown] = actualFailure(t, `throw new Error(${JSON.stringify('y'.repeat(4092) + ' ' + token)});`).diagnostics.failures;
+  assert.ok(!thrown.error.includes('ghp_'), 'a thrown message straddling the cut');
+});
+
+// Review of efe74846e, finding 2: the credential rules are the privacy scan's (privacy.mjs, lib.mjs TOKEN_PATTERNS
+// with its additions), the longest overlapping match withheld whole, and a private key withholds the whole field.
+test('the scrub withholds every credential shape the privacy scan knows, whole; a private key withholds the field', t => {
+  const fine = 'github_pat_' + 'C'.repeat(30), slack = 'xoxe-' + '1'.repeat(20);
+  const jwt = 'eyJ' + 'h'.repeat(20) + '.' + 'p'.repeat(20) + '.' + 'SIGNATUREsignature0123';
+  const value = `fine ${fine} slack ${slack} jwt ${jwt} end`;
+  const [failure] = actualFailure(t, `throw new Error(${JSON.stringify(value)});`).diagnostics.failures;
+  assert.equal(failure.error, 'fine <withheld> slack <withheld> jwt <withheld> end');
+  const [operand] = actualFailure(t, `assert.equal(${JSON.stringify(value)}, 'other');`).diagnostics.failures;
+  assert.equal(operand.actual.inspect, "'fine <withheld> slack <withheld> jwt <withheld> end'");
+  const key = '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----';
+  const [keyed] = actualFailure(t, `assert.equal(${JSON.stringify('key: ' + key)}, 'other', ${JSON.stringify('read ' + key)});`).diagnostics.failures;
+  assert.deepEqual([keyed.actual.withheld, keyed.actual.why, keyed.error.withheld, keyed.error.why], [true, 'private key', true, 'private key']);
+  assert.deepEqual(keyed.expected, {type: 'string', inspect: "'other'"});
+  for (const part of ['b3BlbnNzaC1rZXktdjEAAAAA', 'BEGIN']) assert.ok(!JSON.stringify(keyed).includes(part), part);
+});
+
+// Review of efe74846e, finding 4: the reporter's own home, whatever its spelling (a space in it), and its slug (the home
+// with every "/" a "-", as a project store's directory names a checkout) are `~` before the generic home rule.
+test('the reporter\'s home and its slug are withheld, a home with a space in it whole', t => {
+  for (const home of ['/Users/Jane Doe', '/home/jdoe']) {
+    const slug = home.replaceAll('/', '-');
+    const value = `at ${home}/Library/x and ${slug}-Developer-cua and ${home}`;
+    const [failure] = actualFailure(t, `throw new Error(${JSON.stringify(value)});`, {env: {HOME: home}}).diagnostics.failures;
+    assert.equal(failure.error, 'at ~/Library/x and ~-Developer-cua and ~', home);
+    for (const name of ['Jane', 'Doe', 'jdoe']) assert.ok(!failure.error.includes(name), name);
+  }
 });

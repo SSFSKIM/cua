@@ -114,6 +114,21 @@ const TOKENS = () => tokens ??= [
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*/g,
 ];
 const countAll = (re, text) => [...text.matchAll(re)].length;
+// For a scrub (./tap-diagnostics.mjs): `text` with every token rule's match withheld as `mark`, overlapping matches
+// withheld as one span (their union, so no part of the longest survives, a JWT's signature included).
+export function redactTokens(text, mark = '<withheld>') {
+  const spans = TOKENS().flatMap((re) => [...text.matchAll(re)].map((m) => [m.index, m.index + m[0].length])).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  let out = '', at = 0;
+  for (let i = 0; i < spans.length;) {
+    let [start, end] = spans[i++];
+    while (i < spans.length && spans[i][0] < end) end = Math.max(end, spans[i++][1]);
+    out += text.slice(at, start) + mark;
+    at = end;
+  }
+  return out + text.slice(at);
+}
+// Whether `text` holds a private key's header (the private-key rule).
+export const hasPrivateKey = (text) => text.search(KEY_HEADER) >= 0;
 
 // id, the name a report prints, and the rule's occurrence count in a text.
 export const RULES = [

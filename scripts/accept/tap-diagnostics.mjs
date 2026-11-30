@@ -3,10 +3,11 @@
 // it does not forward test stdout or t.diagnostic into that channel. A failure's message and its operands are recorded
 // (ruling 1326: a failure withheld whole cannot be diagnosed from the record), each scrubbed by `scrub` and capped; a
 // secrets test file's stay withheld.
+import {homedir} from 'node:os';
 import {basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspect} from 'node:util';
-import {scrubHomePaths} from './privacy.mjs';
+import {hasPrivateKey, redactTokens, scrubHomePaths} from './privacy.mjs';
 
 const ENUMS = {
   failureType: new Set(['testCodeFailure', 'subtestsFailed', 'cancelledByParent', 'testTimeoutFailure', 'hookFailed', 'testAborted', 'uncaughtException', 'unhandledRejection']),
@@ -16,27 +17,47 @@ const ENUMS = {
 const CODES = new Set(['ERR_ASSERTION', 'ERR_TEST_FAILURE', 'ERR_INVALID_ARG_TYPE', 'ERR_MODULE_NOT_FOUND', 'ENOENT', 'EACCES', 'EPERM', 'EPIPE', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EADDRINUSE']);
 const withheld = value => ({withheld: true, type: value === null ? 'null' : typeof value, ...(typeof value === 'string' ? {chars: value.length} : {})});
 const isScalar = value => value === null || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
-// Text as a record may hold it: token-shaped values withheld, a home directory (this rule's, and the privacy scan's,
-// privacy.mjs) as `~`, every line break escaped so nothing can start a line of its own, then cut at `cap` characters,
-// marked when cut.
+// The reporter's own home, which the generic rule cannot be trusted with (a name with a space in it), or null for one of
+// fewer than two components (`/root`), which names no one.
+const ownHome = () => {
+  const home = homedir().replace(/\/+$/, '');
+  return home.split('/').filter(Boolean).length >= 2 ? home : null;
+};
+// Text as a record may hold it, or null when it holds a private key (the field is then withheld whole): every credential
+// the privacy scan knows withheld (privacy.mjs redactTokens); the reporter's home, as written and as a slug (every "/" a
+// "-", as a project store names a checkout), then any home directory (this rule's, and the privacy scan's) as `~`; every
+// line break escaped so nothing can start a line of its own; then cut at `cap` characters, marked when cut. Everything is
+// redacted before anything is cut.
 function scrub(value, cap) {
-  const text = scrubHomePaths(String(value)
-    .replace(/\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '<withheld>')
-    .replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~'))
+  let text = String(value);
+  if (hasPrivateKey(text)) return null;
+  text = redactTokens(text);
+  const home = ownHome();
+  if (home) text = text.replaceAll(home, '~').replaceAll(home.replaceAll('/', '-'), '~');
+  text = scrubHomePaths(text.replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~'))
     .replace(/[\r\n\u{85}\u{2028}\u{2029}]/gu, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
   return text.length > cap ? `${text.slice(0, cap)}… (${text.length - cap} more characters)` : text;
 }
-export const diagnosticName = value => scrub(value, 1000);
+export const diagnosticName = value => scrub(value, 1000) ?? '<withheld>';
+// A field scrub withholds whole: what it was, and why.
+const keyWithheld = value => ({...withheld(value), why: 'private key'});
 // A message, and an operand's rendering, are each at most FIELD_CHARS characters (and the mark of the cut).
 const FIELD_CHARS = 4096;
 // An operand: a finite number, a boolean or null as itself; anything else as its util.inspect rendering, scrubbed.
-// Only the scrubbed rendering is cut (at FIELD_CHARS). util.inspect's own string cut (maxStringLength, twice that) falls
-// beyond what the field keeps, so no token the field shows was cut before the scrub saw it whole.
-// One that cannot be rendered is withheld.
+// The rendering keeps every string whole (maxStringLength: Infinity), so the scrub sees each token whole, and only the
+// scrubbed rendering is cut (at FIELD_CHARS). One that cannot be rendered is withheld.
 function operand(value) {
   if (isScalar(value)) return value;
-  try { return {type: value === null ? 'null' : typeof value, inspect: scrub(inspect(value, {depth: 4, breakLength: Infinity, maxStringLength: FIELD_CHARS * 2}), FIELD_CHARS)}; } catch { return withheld(value); }
+  let rendered;
+  try { rendered = inspect(value, {depth: 4, breakLength: Infinity, maxStringLength: Infinity}); } catch { return withheld(value); }
+  const text = scrub(rendered, FIELD_CHARS);
+  return text === null ? keyWithheld(value) : {type: value === null ? 'null' : typeof value, inspect: text};
 }
+// The message of a failure whose operands are recorded: Node's own (generatedMessage) is its first line, and a message
+// the test gave is kept without the diff Node appends to it. The diff repeats the operands, rendered and cut by Node
+// before any scrub could see them whole; the operands are recorded on their own.
+const DIFF = '\n+ actual - expected';
+const ownMessage = error => (error.generatedMessage === true ? error.message.split('\n')[0] : error.message.split(DIFF)[0]);
 // A secrets test's fixture values are generated to look like what the store holds, and no rule can tell them from a
 // real value: its failures record no message and no operand.
 const SECRETS_FILE = /secret/i;
@@ -65,7 +86,11 @@ export function failureDiagnostic(data, {root}) {
   if (ENUMS.operator.has(error.operator)) result.operator = error.operator;
   const secrets = typeof data.file === 'string' && SECRETS_FILE.test(basename(data.file));
   for (const key of ['expected', 'actual', 'exitCode']) if (key in error) result[key] = secrets && !isScalar(error[key]) ? withheld(error[key]) : operand(error[key]);
-  result.error = secrets || typeof error.message !== 'string' ? withheld(error.message) : scrub(error.message, FIELD_CHARS);
+  if (secrets || typeof error.message !== 'string') result.error = withheld(error.message);
+  else {
+    const message = scrub('actual' in error || 'expected' in error ? ownMessage(error) : error.message, FIELD_CHARS);
+    result.error = message === null ? keyWithheld(error.message) : message;
+  }
   result.stack = typeof error.stack === 'string' ? error.stack.split('\n').slice(1).map(line => {
     // Only the terminal parenthesized coordinate, or a standalone frame, can be a source location. A function label
     // may itself contain the checkout root; never search for the first root substring in the frame.

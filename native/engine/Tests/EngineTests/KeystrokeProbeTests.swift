@@ -208,4 +208,41 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(made.map { $0.flags.rawValue & 0xFF }, [0, 0, 0], "no device bit on press_key's events")
     XCTAssertEqual(made.map { $0.flags.contains(.maskAlternate) }, [true, true, true])
   }
+
+  // MARK: The send's own times (ruling 1341's review)
+
+  private let qz: [[KeyEvent]] = [
+    [KeyEvent(kind: .down, keyCode: 12, flags: [], text: [0x71]), KeyEvent(kind: .up, keyCode: 12, flags: [], text: [0x71])],
+    [KeyEvent(kind: .down, keyCode: 6, flags: [], text: [0x7A]), KeyEvent(kind: .up, keyCode: 6, flags: [], text: [0x7A])],
+  ]
+
+  /// When the person's key went out: `sentAt` read immediately before the first event's post and `sentDoneAt`
+  /// immediately after it returns, after the front-window check before it; `postedAt` comes before that check, so a
+  /// paste key posted during it is not after any event of the probe's. Only the first event is stamped.
+  func testTheSendIsStampedAroundTheFirstEventsPostAfterTheGate() {
+    var unix: Int64 = 1_700_000_000_000
+    var posted: [KeyEvent] = []
+    let send = postKeystrokeUnits(qz, gate: { unix += 50; return true }, post: { posted.append($0); unix += 3; return true },
+                                  pause: {}, unixNow: { unix += 1; return unix })
+    XCTAssertEqual(send, KeystrokeSend(outcome: .posted, sentAt: 1_700_000_000_051, sentDoneAt: 1_700_000_000_055))
+    XCTAssertEqual(posted, qz.flatMap { $0 })
+    XCTAssertEqual(send.wire as NSDictionary, ["sentAt": 1_700_000_000_051, "sentDoneAt": 1_700_000_000_055])
+  }
+
+  /// A gate that closes before the first unit sends nothing and stamps nothing; one that closes between units keeps the
+  /// first event's times; an event that could not be made is no send.
+  func testAGateOrAFailedEventStopsTheSendWithTheTimesOfWhatWent() {
+    var unix: Int64 = 1_700_000_000_000
+    let tick = { () -> Int64 in unix += 1; return unix }
+    var gates = 0
+    var posted = 0
+    let closed = postKeystrokeUnits(qz, gate: { false }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
+    XCTAssertEqual([closed.outcome == .aborted, closed.sentAt == nil, posted == 0], [true, true, true])
+    XCTAssertEqual(closed.wire as NSDictionary, [:])
+    let between = postKeystrokeUnits(qz, gate: { gates += 1; return gates == 1 }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
+    XCTAssertEqual(between, KeystrokeSend(outcome: .aborted, sentAt: 1_700_000_000_001, sentDoneAt: 1_700_000_000_002))
+    XCTAssertEqual(posted, 2)
+    let unmade = postKeystrokeUnits(qz, gate: { true }, post: { _ in false }, pause: {}, unixNow: tick)
+    XCTAssertEqual([unmade.outcome == .eventFailed, unmade.sentAt == nil], [true, true])
+  }
 }

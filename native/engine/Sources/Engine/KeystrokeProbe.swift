@@ -6,7 +6,7 @@ import Foundation
 // <text>` or `… --keys <spec>…`
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
 // types `text` from an HID-state event source at the HID event tap, checking the front window before every unit, and
-// prints the post time, the layout it keyed through and the presses it posted.
+// prints the post time, when its first event went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
 //
 // By default each typed unit is what type_text's keyed route posts: the layout's key press, its key down and up
 // carrying the character (CGEventKeyboardSetUnicodeString), a character the layout cannot key sent as a string run.
@@ -176,6 +176,40 @@ func pressesWire(_ units: [[KeyEvent]]) -> [[String: Any]] {
   }
 }
 
+/// What posting a keystroke's units did, and when the person's key went out: `sentAt`, the Unix ms read immediately
+/// before the first event's post, and `sentDoneAt`, immediately after that post returned (nil while nothing went).
+/// `postedAt`, read before the front-window check ahead of the first unit, keeps its meaning for the rows that place the
+/// probe by it; a reader ordering another process's events against the person's own reads these (ruling 1341's review).
+struct KeystrokeSend: Equatable {
+  enum Outcome: Equatable { case posted, aborted, eventFailed }
+  var outcome: Outcome
+  var sentAt: Int64?
+  var sentDoneAt: Int64?
+
+  var wire: [String: Any] {
+    guard let sentAt, let sentDoneAt else { return [:] }
+    return ["sentAt": Int(sentAt), "sentDoneAt": Int(sentDoneAt)]
+  }
+}
+
+/// Posts `units` in order through `post`, `gate` checked before each unit and `pause` after each event: aborted when a
+/// gate closes, eventFailed when an event could not be made, the first event's post stamped on `unixNow`.
+func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> Bool, post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
+                        unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
+  var send = KeystrokeSend(outcome: .posted)
+  for unit in units {
+    guard gate() else { send.outcome = .aborted; return send }
+    for spec in unit {
+      let first = send.sentAt == nil
+      let at = first ? unixNow() : 0
+      guard post(spec) else { send.outcome = .eventFailed; return send }
+      if first { send.sentAt = at; send.sentDoneAt = unixNow() }
+      pause()
+    }
+  }
+  return send
+}
+
 extension Probe {
   /// `keystroke …`: exits 0 when every unit was posted, 4 when the front window is not the named one (before or between
   /// units), 5 when the layout or an event could not be made, the mode cannot key the text or a key spec is unknown or
@@ -205,16 +239,15 @@ extension Probe {
     if request.mode == .keySpecs { report.merge(["keys": request.text, "flagsChanged": flagsChangedWire(units)]) { $1 } }
     let poster = EventPoster.toHIDTap()
     let postedAt = unixMilliseconds()
-    for unit in units {
-      guard frontWindowIs(pid: request.pid, bounds: request.bounds) else {
-        return emit(report.merging(["postedAt": Int(postedAt), "aborted": true, "units": units.count]) { $1 }, status: 4)
-      }
-      for spec in unit {
-        guard poster.post(spec) else { return emit(["error": "a key event could not be created"], status: 5) }
-        usleep(250)
-      }
+    let send = postKeystrokeUnits(units, gate: { frontWindowIs(pid: request.pid, bounds: request.bounds) }, post: poster.post)
+    switch send.outcome {
+    case .aborted:
+      return emit(report.merging(["postedAt": Int(postedAt), "aborted": true, "units": units.count].merging(send.wire) { $1 }) { $1 }, status: 4)
+    case .eventFailed:
+      return emit(["error": "a key event could not be created"], status: 5)
+    case .posted:
+      let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
+      return emit(report.merging(["postedAt": Int(postedAt), "units": units.count].merging(size) { $1 }.merging(send.wire) { $1 }) { $1 }, status: 0)
     }
-    let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
-    return emit(report.merging(["postedAt": Int(postedAt), "units": units.count].merging(size) { $1 }) { $1 }, status: 0)
   }
 }

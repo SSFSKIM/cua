@@ -102,12 +102,16 @@ const probe = async args => JSON.parse((compiled ? await run(join(probeDir, 'fro
 const pidOf = bundle => lsappinfoPid(spawnSync('/usr/bin/lsappinfo', ['info', '-only', 'pid', '-app', bundle], {encoding: 'utf8'}).stdout ?? '');
 const windowsOf = pid => readWindows([pid], {probe: p => probe(['windows', String(p)])});
 
-// The screen now: the frontmost app, the owner of the top on-screen window, and the alert processes running; a part
-// that could not be read is null (screenState reads it as unread).
+// The screen now: the frontmost app, the owner of the top on-screen window and its app's bundle id, and the alert
+// processes running; a part that could not be read is null (screenState reads it as unread).
 async function sample() {
-  let keyOwnerPid = null;
-  try { keyOwnerPid = (await probe(['front'])).topWindow?.ownerPid ?? null; } catch { /* unread: null */ }
-  return {front: localFrontmost(), keyOwnerPid, alertPids: ALERT_APPS.map(pidOf).filter(pid => pid !== null)};
+  let keyOwnerPid = null, keyOwnerBundleId = null;
+  try {
+    const front = await probe(['front']);
+    keyOwnerPid = front.topWindow?.ownerPid ?? null;
+    keyOwnerBundleId = typeof front.topBundleId === 'string' ? front.topBundleId : null;
+  } catch { /* unread: null */ }
+  return {front: localFrontmost(), keyOwnerPid, keyOwnerBundleId, alertPids: ALERT_APPS.map(pidOf).filter(pid => pid !== null)};
 }
 
 // The fixture: the approved app's process and its windows, read once it has a window on screen.
@@ -123,7 +127,8 @@ async function awaitFixture() {
 }
 
 // Before a bind: the fixture is still there, then the approved app is activated and must take front and key.
-// -> null when it did, else why the bind is not sent: 'alert' (a system prompt in front or key) or 'activation'.
+// -> {blocked: null when it did, else why the bind is not sent: 'alert' (a system prompt in front or key) or
+// 'activation'; keyOwner: the key window's app at the last read, so a record shows which prompt held it}.
 async function prepareBind(fixture) {
   const pid = pidOf(bundles.approve);
   const refusal = bindRefusal({app: bundles.approve, pid, windows: pid === null ? null : await windowsOf(pid), first: fixture});
@@ -132,10 +137,10 @@ async function prepareBind(fixture) {
   let now;
   for (let i = 0; i < 6; i++) {
     now = await sample();
-    if (now.front === bundles.approve && now.keyOwnerPid === fixture.pid) return null;
+    if (now.front === bundles.approve && now.keyOwnerPid === fixture.pid) return {blocked: null, keyOwner: now.keyOwnerBundleId};
     await sleep(500);
   }
-  return screenState(now) === 'alert' ? 'alert' : 'activation';
+  return {blocked: screenState(now) === 'alert' ? 'alert' : 'activation', keyOwner: now.keyOwnerBundleId};
 }
 
 // One connection running `plan`; resolves its record. A timed-out call, a protocol error or a wrong attestation throws.
@@ -190,8 +195,8 @@ async function runConnection(name, plan, fixture) {
         if (stop) throw Object.assign(stop, {message: `${name}: js_reset: ${stop.message}`});
       } else if (step.step === 'idle') await sleep(idleMs + 4000);
       else {
-        const blocked = await prepareBind(fixture);
-        bind = bindRecord({app: step.app, cycle: step.cycle, blocked});
+        const {blocked, keyOwner} = await prepareBind(fixture);
+        bind = Object.assign(bindRecord({app: step.app, cycle: step.cycle, blocked}), {keyOwner});
         if (blocked) { record.binds.push(bind); bind = null; continue; }
         opened = true;
         try {
@@ -210,7 +215,8 @@ async function runConnection(name, plan, fixture) {
             bind.refusal = refusalOf(text);
             if (bind.refusal === null) Object.assign(bind, {failed: true, failure: boundedError(text.startsWith(RESTART_NOTICE) ? text.split('\n').slice(1).join('\n') : text)});
           }
-          bind.after = screenState(await sample());
+          const after = await sample();
+          Object.assign(bind, {after: screenState(after), afterKeyOwner: after.keyOwnerBundleId});
         } catch (error) {
           // A stop interrupted the bind: it measured nothing the judge may read (judgeApprovalCycles `unmeasured`).
           bind.unmeasured = error.message;

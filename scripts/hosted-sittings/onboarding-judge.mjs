@@ -25,7 +25,10 @@
 // - Every result attests the engine that answered (_meta['cua/nativeEngine'], service.mjs): the run's approved cua
 //   build, classed as every hosted check classes it (../probe/lib.mjs classifyAttestation).
 // - Rulings 1136 and 1141: a cell counts only when TextEdit took front and key before it and no system prompt was front
-//   or key before or after it (the driver's `frontKey`, screenState's reading); else it is NO VERDICT.
+//   or key before or after it (the driver's `frontKey`, screenState's reading); else it is NO VERDICT. Ruling 1316's
+//   exception: a cell the driver sent with the Accessibility prompt holding the key (its `keyException` allowed, naming
+//   universalAccessAuthWarn, with the prompt's frame and untouched) counts with TextEdit front and the key not its own,
+//   and a reading around it in which TextEdit is front and only that prompt holds the key is read as clear.
 //
 // Verdicts, in ruling 1149's order (checks.mjs `record`): a result answered on another engine anywhere (the vendor's on
 // the cua side, state 1, or another build) is NO VERDICT naming it, before anything else; then FAIL for a behaviour other
@@ -34,6 +37,8 @@
 // back or not honoured, its relaunch not shown, its session lost), a cell not sent, held with no answer, or around which
 // TextEdit was not front and key, an unread status or doctor. PASS needs positive evidence for every stage. It never
 // throws on a record: what it cannot read is NO VERDICT. -> [status, reason].
+import {TEXTEDIT_BUNDLE} from '../accept/lib.mjs';
+import {ACCESSIBILITY_PROMPT_APP} from '../probe/approval-cycles.mjs';
 import {classifyAttestation} from '../probe/lib.mjs';
 
 const OK = 'ok';
@@ -74,17 +79,24 @@ function readBack(stage, want) {
   return Array.isArray(granted) && want.adds.every(key => granted.includes(key)) && Array.isArray(stage.rows.granted.missing) && stage.rows.granted.missing.length === 0;
 }
 
+// Ruling 1316's exception as the driver recorded it for a cell: allowed, the Accessibility prompt, its frame read, and
+// the prompt left untouched. Anything less is no exception, and the strict front-and-key rule judges the cell.
+const isFrame = b => isObject(b) && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k]));
+const promptExcepted = e => isObject(e) && e.ruling === 1316 && e.allowed === true && e.bundleId === ACCESSIBILITY_PROMPT_APP && isFrame(e.bounds) && e.untouched === true;
+
 // Why a cell has no proof of the product's answer, or null when it has: not sent, a wait, no result, no attestation, or
 // the screen around it (rulings 1136 and 1141).
 function cellUnproved(call, attestation) {
   if (!call.sent && call.alertGuard) return `${call.alertGuard.cause}: the alert guard refused the capture (${call.alertGuard.detail})`;
-  if (!call.sent) return call.skipped === 'activation' ? 'activation: TextEdit did not take front and key' : `not sent (${call.skipped ?? 'no reason recorded'})`;
+  if (!call.sent) return call.skipped === 'activation' ? `activation: TextEdit did not take front and key${call.keyException?.why ? ` (ruling 1316 not met: ${call.keyException.why})` : ''}` : `not sent (${call.skipped ?? 'no reason recorded'})`;
   if (call.waited || call.completion === 'timeout') return `no answer within its bound (${call.waitedBy ?? 'a wait'}): the product waited, and nothing answered it`;
   if (call.transportError || !call.resultPresent || call.completion === 'missing-result') return `no result (${call.errorText ?? 'transport'})`;
   if (attestation.status !== 'ok') return attestation.problem;
   const fk = call.frontKey;
-  if (!(fk.activate?.front === true && fk.activate?.key === true)) return 'activation: TextEdit did not take front and key';
+  const excepted = promptExcepted(call.keyException);
+  if (!(fk.activate?.front === true && (fk.activate?.key === true || excepted))) return 'activation: TextEdit did not take front and key';
   for (const when of ['before', 'after']) {
+    if (excepted && fk[when]?.state === 'alert' && fk[when].front === TEXTEDIT_BUNDLE && fk[when].keyOwnerBundleId === ACCESSIBILITY_PROMPT_APP) continue;
     if (fk[when]?.state === 'alert') return `alert: ${fk[when].front ?? 'a system prompt'} front or key ${when} the cell`;
     if (fk[when]?.state !== 'clear') return `unread: front and key ${when} the cell were not read`;
   }

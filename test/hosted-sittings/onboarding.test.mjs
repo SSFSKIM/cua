@@ -5,7 +5,7 @@
 // client.mjs's owed relaunch, doctor-engine.mjs's row), so nothing touches a TCC database, an engine or a GUI.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cuaCli, disposeSession, runOnboarding, STAGES} from '../../scripts/hosted-sittings/onboarding.mjs';
+import {CALLS, cuaCli, disposeSession, promptKeyException, runOnboarding, STAGES} from '../../scripts/hosted-sittings/onboarding.mjs';
 import {openSession} from '../../scripts/accept/mcp-session.mjs';
 import {EXPECTED, judgeOnboarding} from '../../scripts/hosted-sittings/onboarding-judge.mjs';
 import {CLIENTS, SERVICES} from '../../scripts/hosted-sittings/tcc.mjs';
@@ -18,6 +18,9 @@ const PANES = {accessibility: 'Accessibility', screenRecording: 'Screen & System
 const APPROVAL = {jsonrpc: '2.0', id: 'e1', method: 'elicitation/create', params: {message: 'Allow Computer Use to use "TextEdit"?', mode: 'form',
   requestedSchema: {type: 'object', properties: {}}, _meta: {connector_id: 'computer-use', codex_approval_kind: 'mcp_tool_call', tool_params: {app: 'com.apple.TextEdit'}}}};
 const TEXTEDIT = 'com.apple.TextEdit', ALERT = 'com.apple.UserNotificationCenter';
+// The Accessibility prompt of D's attempt 2: a layer-0 window of universalAccessAuthWarn holding the key (ruling 1316).
+const PROMPT = 'com.apple.universalAccessAuthWarn', PROMPT_PID = 41460;
+const PROMPT_CLEAR = {x: 60, y: 200, width: 260, height: 300}, PROMPT_OVER = {x: 800, y: 200, width: 260, height: 300};
 const CONFIRMATION = {jsonrpc: '2.0', id: 'e2', method: 'elicitation/create', params: {message: 'Type ready once the owner granted it', mode: 'form', requestedSchema: {type: 'object', properties: {answer: {type: 'string'}}}}};
 
 // The product as M4 built it, over a TCC table the doubles of grantRows and revokeRows edit. `fault` bends one behaviour.
@@ -31,14 +34,20 @@ function fakeProduct(fault = {}) {
   if (fault.stoppedAtStart) engine = null;   // the setup stops the engine after its approve
   const launch = () => { engine = {pid: nextPid++, grants: grantsNow()}; };   // a row is read at launch only (H0)
   const decision = {entry: 'O0', commit: 'c'.repeat(40)};
-  let jsCount = 0, alertShown = false, pendingExtra = false, clientAfter = false, unreadDone = false;
+  let jsCount = 0, activations = 0, alertShown = false, pendingExtra = false, clientAfter = false, unreadDone = false;
   // The screen around each cell: TextEdit (pid 500) front and key, unless a fault puts an alert or another app there.
   const screen = {
-    activate: () => { log.push(['activate']); },
+    activate: () => { log.push(['activate']); activations++; },
     sample: () => {
-      if (fault.noActivation) return {front: 'com.apple.finder', keyOwnerPid: 300, appPid: 500, alertPids: []};
-      if (fault.alertAfterJs === jsCount && !alertShown) { alertShown = true; return {front: ALERT, keyOwnerPid: 900, appPid: 500, alertPids: [900]}; }
-      return {front: TEXTEDIT, keyOwnerPid: 500, appPid: 500, alertPids: []};
+      if (fault.noActivation) return {front: 'com.apple.finder', keyOwnerPid: 300, keyOwnerBundleId: 'com.apple.finder', keyOwnerBounds: null, appPid: 500, alertPids: []};
+      if (fault.alertAfterJs === jsCount && !alertShown) { alertShown = true; return {front: ALERT, keyOwnerPid: 900, keyOwnerBundleId: ALERT, keyOwnerBounds: null, appPid: 500, alertPids: [900]}; }
+      // A key window held by another app with TextEdit front, from the third cell's activation on (stage none's two
+      // cells sent clear, as in D's attempt 2): the prompt (its pid found by lsappinfo or not), or `keyHeldBy.bundle`'s.
+      if (fault.keyHeldBy && activations > 2) {
+        const {bundle = PROMPT, bounds = PROMPT_CLEAR, pidFound = true} = fault.keyHeldBy;
+        return {front: TEXTEDIT, keyOwnerPid: PROMPT_PID, keyOwnerBundleId: bundle, keyOwnerBounds: bounds, keyOwnerNumber: 12, appPid: 500, alertPids: bundle === PROMPT && pidFound ? [PROMPT_PID] : []};
+      }
+      return {front: TEXTEDIT, keyOwnerPid: 500, keyOwnerBundleId: TEXTEDIT, keyOwnerBounds: {x: 700, y: 31, width: 627, height: 677}, appPid: 500, alertPids: []};
     },
     // The shared guard's reading of TextEdit's windows before a capture (scripts/hosted-sittings/textedit-guard.mjs
     // read): clear of the alert, unless a fault puts the document under it or leaves the screen unread.
@@ -233,11 +242,92 @@ test('a wait in the Accessibility stage leaves its session uncertain: the Screen
 test('ruling 1141 around each cell: TextEdit activated and front and key first, else the cell is not sent; an alert front or key after it is recorded', async () => {
   const {record} = await run();
   assert.deepEqual(record.stages[2].calls[1].frontKey, {activate: {app: TEXTEDIT, front: true, key: true},
-    before: {front: TEXTEDIT, keyOwnerPid: 500, state: 'clear'}, after: {front: TEXTEDIT, keyOwnerPid: 500, state: 'clear'}});
+    before: {front: TEXTEDIT, keyOwnerPid: 500, keyOwnerBundleId: TEXTEDIT, state: 'clear'}, after: {front: TEXTEDIT, keyOwnerPid: 500, keyOwnerBundleId: TEXTEDIT, state: 'clear'}});
+  assert.equal(record.stages[2].calls[1].keyException, undefined, 'TextEdit holding the key: no exception is recorded');
   const blocked = (await run({noActivation: true})).record;
   const call = blocked.stages[0].calls[0];
   assert.deepEqual([call.sent, call.skipped, call.frontKey.activate, call.frontKey.after], [false, 'activation', {app: TEXTEDIT, front: false, key: false}, null]);
   assert.match(judgeOnboarding(blocked).join(' '), /^NO VERDICT none: accessibility call: activation: TextEdit did not take front and key/);
+});
+
+// Ruling 1316: a key window held only by universalAccessAuthWarn's prompt does not block a cell that types nothing, with
+// TextEdit frontmost and the prompt's window clear of TextEdit's under the shared alert guard's rule; the prompt left as
+// it is. Anything else keeps the strict front-and-key rule.
+test('ruling 1316: the Accessibility prompt holding the key, TextEdit front, its window clear of TextEdit\'s: the cells are sent, the prompt recorded untouched, and judged as T3b', async () => {
+  const {product, record} = await run({keyHeldBy: {}});
+  assert.deepEqual(record.stages[0].calls.map(c => [c.sent, c.keyException]), [[true, undefined], [true, undefined]], 'stage none: TextEdit held the key');
+  for (const stage of record.stages.slice(1)) {
+    for (const call of stage.calls) {
+      assert.equal(call.sent, true, `${stage.id}/${call.id}`);
+      assert.deepEqual(call.keyException, {ruling: 1316, bundleId: PROMPT, bounds: PROMPT_CLEAR, untouched: true, allowed: true});
+      assert.deepEqual(call.frontKey.activate, {app: TEXTEDIT, front: true, key: false});
+      assert.deepEqual(call.frontKey.before, {front: TEXTEDIT, keyOwnerPid: PROMPT_PID, keyOwnerBundleId: PROMPT, state: 'alert'});
+    }
+  }
+  // Only TextEdit is activated, once per cell; nothing else acts on the screen.
+  assert.deepEqual([...new Set(product.log.map(e => e[0]))].filter(k => !['grant', 'revoke', 'cli', 'connect', 'js', 'close', 'pids'].includes(k)).sort(), ['activate', 'capture']);
+  const [status, reason] = judgeOnboarding(record);
+  assert.equal(status, 'PASS', reason);
+  // The prompt's pid not found by lsappinfo: its bundle id still reads it as the prompt.
+  const unlisted = (await run({keyHeldBy: {pidFound: false}})).record;
+  assert.deepEqual([unlisted.stages[3].calls[1].sent, unlisted.stages[3].calls[1].frontKey.before.state], [true, 'alert']);
+  assert.equal(judgeOnboarding(unlisted)[0], 'PASS');
+});
+
+test('ruling 1316 not met: the prompt over TextEdit\'s window, TextEdit\'s windows unread, or another app holding the key; each cell unsent as activation, NO VERDICT', async () => {
+  const over = (await run({keyHeldBy: {bounds: PROMPT_OVER}})).record;
+  const call = over.stages[1].calls[0];
+  assert.deepEqual([call.sent, call.skipped, call.keyException.allowed, call.keyException.bounds, call.keyException.untouched], [false, 'activation', false, PROMPT_OVER, true]);
+  assert.match(call.keyException.why, /^alert: alert window 12 \(800,200 260x300\) overlaps the textedit window 7/);
+  assert.match(judgeOnboarding(over).join(' '), /^NO VERDICT accessibility: accessibility call: activation: TextEdit did not take front and key \(ruling 1316 not met: alert: alert window 12/);
+  const unread = (await run({keyHeldBy: {}, captureUnread: true})).record;
+  assert.deepEqual([unread.stages[1].calls[0].sent, unread.stages[1].calls[0].keyException.allowed], [false, false]);
+  assert.match(unread.stages[1].calls[0].keyException.why, /^unread: /);
+  const unbounded = (await run({keyHeldBy: {bounds: null}})).record;
+  assert.match(unbounded.stages[1].calls[0].keyException.why, /^unread: alert window 12 has no readable bounds/);
+  const other = (await run({keyHeldBy: {bundle: 'com.apple.SecurityAgent'}})).record;
+  assert.deepEqual([other.stages[1].calls[0].sent, other.stages[1].calls[0].skipped, other.stages[1].calls[0].keyException], [false, 'activation', undefined]);
+  for (const r of [unread, unbounded, other]) assert.equal(judgeOnboarding(r)[0], 'NO VERDICT');
+});
+
+test('ruling 1316 holds only for a cell that types nothing, marked per call: a call not marked keeps the strict rule; the prompt is matched by bundle id, TextEdit must be front', () => {
+  assert.deepEqual(CALLS.map(c => [c.id, c.types]), [['accessibility', false], ['screenRecording', false]]);
+  const windows = {bounds: {alerts: [], windows: [{scene: 'textedit', number: 7, recorded: false, bounds: {x: 700, y: 31, width: 627, height: 677}}]}};
+  const sample = {front: TEXTEDIT, keyOwnerPid: PROMPT_PID, keyOwnerBundleId: PROMPT, keyOwnerBounds: PROMPT_CLEAR, keyOwnerNumber: 12, appPid: 500, alertPids: [PROMPT_PID]};
+  const read = () => windows;
+  assert.equal(promptKeyException(sample, {types: false}, read).allowed, true);
+  for (const call of [{types: true}, {}]) {
+    const typing = promptKeyException(sample, call, read);
+    assert.deepEqual([typing.allowed, typing.why], [false, 'the cell may type: a typing cell keeps the strict front-and-key rule'], JSON.stringify(call));
+  }
+  assert.equal(promptKeyException({...sample, keyOwnerBundleId: TEXTEDIT}, {types: false}, read), null, 'not the prompt: no exception');
+  assert.equal(promptKeyException({...sample, keyOwnerBundleId: null}, {types: false}, read), null, 'the bundle id unread: no exception');
+  assert.match(promptKeyException({...sample, front: 'com.apple.finder'}, {types: false}, read).why, /TextEdit is not frontmost/);
+  assert.match(promptKeyException({...sample, keyOwnerPid: null}, {types: false}, read).why, /^unread: /);
+  assert.match(promptKeyException(sample, {types: false}, () => ({bounds: {alerts: [], windows: []}})).why, /^unread: no TextEdit window was read/);
+  assert.match(promptKeyException(sample, {types: false}, () => { throw new Error('no list'); }).why, /^unread: /);
+  // The record keeps the frame only, never anything else the probe read.
+  assert.deepEqual(promptKeyException({...sample, keyOwnerBounds: {...PROMPT_CLEAR, title: 'x'}}, {types: false}, read).bounds, PROMPT_CLEAR);
+});
+
+test('the judge holds ruling 1316 to its record: no exception, one refused, a reading with another key owner or app in front, or a typing cell is NO VERDICT', async () => {
+  const {record} = await run({keyHeldBy: {}});
+  const nv = (mutate, why) => {
+    const copy = structuredClone(record);
+    mutate(copy.stages[2].calls[0]);
+    const [status, reason] = judgeOnboarding(copy);
+    assert.equal(status, 'NO VERDICT', `${why.source}: ${reason}`);
+    assert.match(reason, why);
+  };
+  nv(c => { delete c.keyException; }, /screenRecording: accessibility call: activation: TextEdit did not take front and key/);
+  nv(c => { c.keyException.allowed = false; }, /activation: TextEdit did not take front and key/);
+  nv(c => { c.keyException.bundleId = 'com.apple.SecurityAgent'; }, /activation: TextEdit did not take front and key/);
+  nv(c => { c.keyException.untouched = false; }, /activation: TextEdit did not take front and key/);
+  nv(c => { c.keyException.bounds = null; }, /activation: TextEdit did not take front and key/);
+  nv(c => { c.frontKey.activate.front = false; }, /activation: TextEdit did not take front and key/);
+  nv(c => { c.frontKey.after = {front: TEXTEDIT, keyOwnerPid: 900, keyOwnerBundleId: ALERT, state: 'alert'}; }, /alert: com\.apple\.TextEdit front or key after the cell/);
+  nv(c => { c.frontKey.before = {front: ALERT, keyOwnerPid: PROMPT_PID, keyOwnerBundleId: PROMPT, state: 'alert'}; }, /alert: com\.apple\.UserNotificationCenter front or key before the cell/);
+  nv(c => { c.frontKey.before.state = 'unread'; }, /unread: front and key before the cell were not read/);
 });
 
 test('an otherwise successful capture with the capture alert frontmost is NO VERDICT, never a pass', async () => {

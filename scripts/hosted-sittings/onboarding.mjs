@@ -27,8 +27,14 @@
 //
 // Rulings 1136 and 1141 around every cell (replayd's capture alert may stay up on a runner, and a window capture can
 // succeed behind it): TextEdit is activated and must take front and key first, or the cell is not sent; front and key
-// are read before and after it (`frontKey`, with scripts/probe/approval-cycles.mjs screenState's reading of a system
-// prompt), and the judge makes a failed activation, an alert or an unread sample NO VERDICT. The capture cell is held to
+// are read before and after it (`frontKey`: the front, the key window's owner and its app's bundle id, with
+// scripts/probe/approval-cycles.mjs screenState's reading of a system prompt), and the judge makes a failed activation,
+// an alert or an unread sample NO VERDICT. One exception, ruling 1316 (promptKeyException): the key window held only by
+// the Accessibility prompt (universalAccessAuthWarn, matched by bundle id), with TextEdit frontmost and the prompt's
+// window clear of TextEdit's under the shared alert guard's rule, does not block a cell that types nothing (`types:
+// false`, marked per call; a call without the mark keeps the strict rule). The call records the prompt's bundle id, its
+// frame and that it was left untouched (`keyException`); nothing here answers, dismisses, moves or activates it (1141).
+// The capture cell is held to
 // the shared alert guard's capture rule as well (rulings 1154, 1160, 1164; captureRefusal): read fresh once TextEdit took
 // front and key, a TextEdit window under an alert, or an unread screen, sends no capture; the refusal is in the call
 // (`alertGuard`) and the record (alertGuards, alertGuardCounts, alertGuardStop), and the judge makes it NO VERDICT.
@@ -55,7 +61,7 @@ import {FRONT_WINDOW_SCRIPT, localFrontmost} from '../accept/key-guard.mjs';
 import {TEXTEDIT_BUNDLE} from '../accept/lib.mjs';
 import {openSession, resultText} from '../accept/mcp-session.mjs';
 import {doctorFacts, permissionGuidance, replyFacts} from '../accept/onboarding.mjs';
-import {ALERT_APPS, screenState} from '../probe/approval-cycles.mjs';
+import {ACCESSIBILITY_PROMPT_APP, ALERT_APPS, screenState} from '../probe/approval-cycles.mjs';
 import {isAppApproval, lsappinfoPid} from '../probe/lib.mjs';
 import {pinLane, selectLane} from '../probe/pinned-engine.mjs';
 import {captureCause, recordRefusal} from './alert-guard.mjs';
@@ -90,10 +96,12 @@ export const STAGES = Object.freeze([
 ].map(Object.freeze));
 
 const BIND = `globalThis.app = await cua.getApp(${JSON.stringify(TEXTEDIT_BUNDLE)});`;
+// `types: false`: the cell sends no key (a bind; a bind and a capture), the condition ruling 1316's exception needs. A
+// cell that types leaves it out and keeps the strict front-and-key rule.
 export const CALLS = Object.freeze([
-  {id: 'accessibility', code: `${BIND}\nnodeRepl.write(JSON.stringify({onboarding: true, bound: true}));`},
-  {id: 'screenRecording', capture: true, code: `${BIND}\nnodeRepl.write(JSON.stringify({onboarding: true, bytes: (await app.getScreenshot({emit: false})).length}));`},
-]);
+  {id: 'accessibility', types: false, code: `${BIND}\nnodeRepl.write(JSON.stringify({onboarding: true, bound: true}));`},
+  {id: 'screenRecording', types: false, capture: true, code: `${BIND}\nnodeRepl.write(JSON.stringify({onboarding: true, bytes: (await app.getScreenshot({emit: false})).length}));`},
+].map(Object.freeze));
 
 // Before a capture cell (rulings 1154, 1160, 1164; ./alert-guard.mjs captureCause, the rule every sitting shares): the
 // window capture of TextEdit's windows refused when an alert overlaps one of them (the vendor may crop a display capture
@@ -103,6 +111,32 @@ function captureRefusal(sc) {
   let read = null;
   try { read = sc.capture(); } catch { read = null; }
   return captureCause(read?.bounds ?? null, {kind: 'window', scenes: ['textedit']});
+}
+
+// Ruling 1316: whether the key window, held by another app than TextEdit after the activation, may stand for this cell.
+// Only when the key window's app is the Accessibility prompt (by bundle id, from the FrontWindowProbe's top window) is
+// there anything to decide; every other owner gets null, and the strict rule (the cell unsent as 'activation'). The
+// prompt's window may stand when the cell types nothing (`call.types === false`), TextEdit is frontmost, the screen was
+// read, and the prompt's window overlaps none of TextEdit's windows under the shared alert guard's rule (rulings 1154,
+// 1160, 1164: captureCause with the prompt's window as the alert, TextEdit's windows from `readGuard()`, the guard's
+// fresh reading; a frame or a window list not read is unread, never clear). The prompt is only observed: its bundle id
+// and frame are recorded, never its title, and nothing acts on it (1141). -> null, or
+// {ruling: 1316, bundleId, bounds, untouched: true, allowed, why?}.
+export function promptKeyException(sample, call, readGuard) {
+  if (sample?.keyOwnerBundleId !== ACCESSIBILITY_PROMPT_APP) return null;
+  const b = sample.keyOwnerBounds;
+  const bounds = b && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k])) ? {x: b.x, y: b.y, width: b.width, height: b.height} : null;
+  const record = {ruling: 1316, bundleId: ACCESSIBILITY_PROMPT_APP, bounds, untouched: true};
+  const refused = why => ({...record, allowed: false, why});
+  if (call?.types !== false) return refused('the cell may type: a typing cell keeps the strict front-and-key rule');
+  if (sample.front !== TEXTEDIT_BUNDLE) return refused('TextEdit is not frontmost');
+  if (screenState(sample) === 'unread') return refused('unread: the front and the key window were not read');
+  let read = null;
+  try { read = readGuard(); } catch { read = null; }
+  const windows = read?.bounds?.windows;
+  if (Array.isArray(windows) && !windows.some(w => w?.scene === 'textedit')) return refused('unread: no TextEdit window was read');
+  const cause = captureCause({alerts: [{number: integer(sample.keyOwnerNumber), layer: 0, bounds}], windows}, {kind: 'window', scenes: ['textedit']});
+  return cause ? refused(`${cause.category}: ${cause.detail}`) : {...record, allowed: true};
 }
 
 // `cua <args> --json` as the driver runs it: the given environment, its input closed. -> (args) -> {status, stdout, stderr}.
@@ -157,8 +191,10 @@ function callFacts(id, reply, bundlePath) {
 const unsent = (id, skipped) => ({...callFacts(id, {}, null), sent: false, skipped, completion: 'not sent', resultPresent: false});
 
 // The screen as one sample, for the activate check and the readings around a cell: the frontmost app, the owner of the
-// top on-screen window (the key's proxy, as #216's witness reads it, scripts/approval-cycles.mjs), the system prompts'
-// pids, TextEdit's pid. The FrontWindowProbe is compiled once (interpreted when swiftc fails). -> {activate(), sample()}.
+// top on-screen window (the key's proxy, as #216's witness reads it, scripts/approval-cycles.mjs) with its app's bundle
+// id, its number and its frame (ruling 1316 matches the prompt by the bundle id and checks the frame), the system
+// prompts' pids, TextEdit's pid. The FrontWindowProbe is compiled once (interpreted when swiftc fails).
+// -> {activate(), capture(), sample()}.
 function localScreen() {
   let probe = null;
   const front = () => {
@@ -173,11 +209,17 @@ function localScreen() {
   return {
     activate: () => { spawnSync('/usr/bin/open', ['-b', TEXTEDIT_BUNDLE], {timeout: 15_000}); },
     capture: () => (guard ??= textEditGuard()).read(),
-    sample: () => ({front: localFrontmost(), keyOwnerPid: integer(front()?.topWindow?.ownerPid), appPid: pidOf(TEXTEDIT_BUNDLE), alertPids: ALERT_APPS.map(pidOf).filter(pid => pid !== null)}),
+    sample: () => {
+      const top = front();
+      return {front: localFrontmost(), keyOwnerPid: integer(top?.topWindow?.ownerPid), keyOwnerBundleId: text(top?.topBundleId),
+        keyOwnerNumber: integer(top?.topWindow?.number), keyOwnerBounds: top?.topWindow?.bounds ?? null,
+        appPid: pidOf(TEXTEDIT_BUNDLE), alertPids: ALERT_APPS.map(pidOf).filter(pid => pid !== null)};
+    },
   };
 }
-// A sample as the record keeps it: front, the key's owner and screenState's reading ('clear', 'alert' or 'unread').
-const reading = sample => ({front: text(sample?.front), keyOwnerPid: integer(sample?.keyOwnerPid), state: screenState(sample)});
+// A sample as the record keeps it: front, the key's owner and its app, and screenState's reading ('clear', 'alert' or
+// 'unread').
+const reading = sample => ({front: text(sample?.front), keyOwnerPid: integer(sample?.keyOwnerPid), keyOwnerBundleId: text(sample?.keyOwnerBundleId), state: screenState(sample)});
 const tookFrontKey = sample => ({front: sample?.front === TEXTEDIT_BUNDLE, key: integer(sample?.keyOwnerPid) !== null && sample.keyOwnerPid === sample.appPid});
 
 // The run's lane: cua's engine pinned explicitly, the launcher's selection and the attestation its results must carry.
@@ -337,12 +379,16 @@ export async function runOnboarding({env = process.env, platform = process.platf
         if (uncertain) facts = {...unsent(call.id, ABANDONED), frontKey: null};
         else {
           const {sample, activate} = await activateApp();
+          // TextEdit front but the key elsewhere: ruling 1316's exception decides only for the Accessibility prompt.
+          const exception = activate.front && !activate.key ? promptKeyException(sample, call, () => sc.capture()) : null;
+          const took = activate.front && (activate.key || exception?.allowed === true);
+          const noted = exception ? {keyException: exception} : {};
           // A capture cell under the shared alert guard's capture rule, read fresh once TextEdit took front and key.
-          const refused = activate.front && activate.key && call.capture ? captureRefusal(sc) : null;
-          if (!activate.front || !activate.key) facts = {...unsent(call.id, 'activation'), frontKey: {activate, before: reading(sample), after: null}};
+          const refused = took && call.capture ? captureRefusal(sc) : null;
+          if (!took) facts = {...unsent(call.id, 'activation'), ...noted, frontKey: {activate, before: reading(sample), after: null}};
           else if (refused) {
             recordRefusal(record, `${stage.id}/${call.id}`, refused);
-            facts = {...unsent(call.id, refused.category), alertGuard: {cause: refused.category, detail: refused.detail}, frontKey: {activate, before: reading(sample), after: null}};
+            facts = {...unsent(call.id, refused.category), ...noted, alertGuard: {cause: refused.category, detail: refused.detail}, frontKey: {activate, before: reading(sample), after: null}};
           } else {
             if (stage.relaunch === 'product' && index === 0) {
               // The retry bracketed: TextEdit already front and key, the baseline read, only its socket's allowance, the
@@ -353,7 +399,7 @@ export async function runOnboarding({env = process.env, platform = process.platf
               entry.relaunch.atDispatch = {pids: enginePids(lane.bundlePath)};
             }
             const reply = await session.js(call.code, CALL_MS);
-            facts = {...callFacts(call.id, reply, lane.bundlePath), frontKey: {activate, before: reading(sample), after: reading(sc.sample())}};
+            facts = {...callFacts(call.id, reply, lane.bundlePath), ...noted, frontKey: {activate, before: reading(sample), after: reading(sc.sample())}};
             if (facts.waitedBy === 'transport') uncertain = true;
           }
         }

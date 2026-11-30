@@ -2,7 +2,7 @@
 // bind's answer, the screen sample, and the judge over what the connections recorded.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {approvalCyclesPlan, attestationStop, bindRecord, judgeApprovalCycles, refusalOf, resetStep, screenState, stoppedVerdict, verdictLine} from '../scripts/probe/approval-cycles.mjs';
+import {ACCESSIBILITY_PROMPT_APP, ALERT_APPS, approvalCyclesPlan, attestationStop, bindRecord, judgeApprovalCycles, refusalOf, resetStep, screenState, stoppedVerdict, verdictLine} from '../scripts/probe/approval-cycles.mjs';
 import {STATE_1} from '../scripts/probe/lib.mjs';
 
 test('the plan binds the approved app, the declined one and the approved one again, then each cycle ends the task and binds both; js_reset and the idle stop once each', () => {
@@ -33,6 +33,17 @@ test('the screen is clear, has an alert in front or key, or could not be read; a
   assert.equal(screenState({front: null, keyOwnerPid: 10, alertPids: []}), 'unread', 'the frontmost app unread');
   assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: null, alertPids: []}), 'unread', 'the key window unread');
   assert.equal(screenState(null), 'unread');
+});
+
+// D's attempt 2 (46329433396): the Accessibility prompt the engine's first untrusted call raised held the key as a
+// layer-0 window. Ruling 1316: universalAccessAuthWarn is one of the system prompts the screen reading knows.
+test('universalAccessAuthWarn is a system prompt: a key held by it reads alert, by its pid or by the key window\'s bundle id', () => {
+  assert.equal(ACCESSIBILITY_PROMPT_APP, 'com.apple.universalAccessAuthWarn');
+  assert.ok(ALERT_APPS.includes(ACCESSIBILITY_PROMPT_APP));
+  assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: 41460, alertPids: [41460]}), 'alert', 'its pid among the prompts\' pids');
+  assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: 41460, keyOwnerBundleId: ACCESSIBILITY_PROMPT_APP, alertPids: []}), 'alert', 'its pid not found by lsappinfo, its bundle id read from the key window');
+  assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: 500, keyOwnerBundleId: 'com.apple.TextEdit', alertPids: []}), 'clear');
+  assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: null, keyOwnerBundleId: ACCESSIBILITY_PROMPT_APP, alertPids: []}), 'unread', 'the key window\'s pid unread is still unread');
 });
 
 // A connection's record as the script keeps it.

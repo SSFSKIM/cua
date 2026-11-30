@@ -8,9 +8,13 @@ import {attestationProblem, boundedError, isLifecycleRejection} from './lib.mjs'
 import {resultText} from '../accept/mcp-session.mjs';
 
 const NOT_APPROVED = 'Computer Use was not approved to use ';
-// System prompts that take the front (scripts/mini-rules.mjs SYSTEM_PROMPTS): replayd's capture alert is
-// UserNotificationCenter's (H0 (ii)). A bind with one in front or key is NO VERDICT (rulings 1136 and 1141).
-export const ALERT_APPS = Object.freeze(['com.apple.UserNotificationCenter', 'com.apple.SecurityAgent', 'com.apple.coreservices.uiagent']);
+// The Accessibility prompt's app: on a hosted runner the engine's first untrusted call raised it as a layer-0 window that
+// held the key through every later relaunch (D's attempt 2, 46329433396). Ruling 1316 names it a system prompt.
+export const ACCESSIBILITY_PROMPT_APP = 'com.apple.universalAccessAuthWarn';
+// System prompts that take the front or the key (scripts/mini-rules.mjs SYSTEM_PROMPTS, and the Accessibility prompt):
+// replayd's capture alert is UserNotificationCenter's (H0 (ii)). A bind with one in front or key is NO VERDICT (rulings
+// 1136 and 1141). Read only: nothing that reads this list answers, dismisses, moves or activates a prompt.
+export const ALERT_APPS = Object.freeze(['com.apple.UserNotificationCenter', 'com.apple.SecurityAgent', 'com.apple.coreservices.uiagent', ACCESSIBILITY_PROMPT_APP]);
 
 // The steps of the first connection: the approved app, the declined one and the approved one again in one task, then
 // `cycles` times an end_task and a bind of each in the new task; js_reset in cycle `resetAt` and an idle stop (the
@@ -40,11 +44,12 @@ export function refusalOf(text) {
 }
 
 // A sample of the screen ({front: the frontmost app's bundle id, keyOwnerPid: the pid owning the top on-screen window,
-// alertPids: the pids of the ALERT_APPS running}) -> 'clear', 'alert' (a system prompt in front or key) or 'unread' (a
-// part could not be read, which proves nothing either way).
+// keyOwnerBundleId?: that window's app, alertPids: the pids of the ALERT_APPS running}) -> 'clear', 'alert' (a system
+// prompt in front or key: its pid among the prompts', or the key window's app one of them, for a prompt lsappinfo does
+// not list) or 'unread' (a part could not be read, which proves nothing either way).
 export function screenState(sample) {
   if (!sample || typeof sample.front !== 'string' || !Number.isSafeInteger(sample.keyOwnerPid)) return 'unread';
-  return ALERT_APPS.includes(sample.front) || (sample.alertPids ?? []).includes(sample.keyOwnerPid) ? 'alert' : 'clear';
+  return ALERT_APPS.includes(sample.front) || (sample.alertPids ?? []).includes(sample.keyOwnerPid) || ALERT_APPS.includes(sample.keyOwnerBundleId) ? 'alert' : 'clear';
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

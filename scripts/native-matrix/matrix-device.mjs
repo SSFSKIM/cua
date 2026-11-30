@@ -173,6 +173,7 @@ import {alertWatch, bundlePids} from './live-checks.mjs';
 import {defaultIo, PROBE_MS, processTable, restoreInputSource, saveInputSource} from './live-device.mjs';
 import {FIXTURE_ACCESSIBILITY_FILE, FIXTURE_COUNTERS_FILE} from './fixtures/electron-fixture.mjs';
 import {ownedReading} from './oracle.mjs';
+import {probeArgsProblem} from './probe-args.mjs';
 import {parseAccessibilityRecord} from './residue-checks.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -1039,7 +1040,12 @@ const READ_WITH = Object.freeze(['front-key', 'window-order', 'alert-bounds']);
 const USAGE = 'usage: matrix-device.mjs compile|read|text-range|focused-text|field-empty|field-caret|field-reopen|readings|field-frame|document|place|panel|electron-mode|electron-counters|alerts|launched|probe|source|load|windowless --run <dir> … | step <scenes-mac.mjs arguments>';
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
+// The `probe keystroke` command's arguments against their one table (./probe-args.json, ruling 1370), checked before the
+// CLI reads or launches anything. Throws the table's words.
+export const checkProbeArgs = argv => { const why = probeArgsProblem('device', argv); if (why) throw new Error(why); };
+
 export async function main(argv, {io: given = {}} = {}) {
+  if (argv[0] === 'probe' && argv[1] === 'keystroke') checkProbeArgs(argv);
   const {command, positional, flags} = parse(argv);
   if (!flags.run || !isAbsolute(flags.run)) throw new Error('--run <absolute directory> is required');
   fs.mkdirSync(flags.run, {recursive: true, mode: 0o700});

@@ -86,6 +86,10 @@ struct KeystrokeRequest: Equatable {
         modes.append(.ansiKeys); index += 1
       case "--keys":
         modes.append(.keySpecs); index += 1
+      // No other flag (ruling 1370: the one table, scripts/native-matrix/probe-args.json): a misspelt or unknown one is
+      // a usage error, never the text.
+      case let flag where flag.hasPrefix("--") && flag.count > 2:
+        throw ProbeUsage(message: "keystroke takes no flag \(flag)")
       default:
         texts.append(arguments[index]); index += 1
       }

@@ -109,6 +109,22 @@ test('concurrent use and intervention fires: the overlap is the probe\'s key dow
   assert.deepEqual([good.ok, good.outcome.qualifiedBy, good.outcome.sendOffsetMs], [true, 'send', good.outcome.postOffsetMs + 1]);
 });
 
+// Ruling 1370: every drive path binds the probe's window title from its own focus read; the dry run's device double is
+// as strict as the device's parser (scripts/native-matrix/probe-args.json), so a path that leaves it out stops its run.
+// A read that gives no title is the row's no verdict, and no probe is started.
+test('the driven scene\'s probe rows bind the window title at selection; a read without one is no verdict and starts no probe', async () => {
+  const untitled = {matrix: (base, a) => { const answer = base(a); return a[0] === 'read' && a.includes('--focus') ? {...answer, focus: {...answer.focus, titleHash: undefined}} : answer; }};
+  for (const [kind, scene, id] of [['intervention-fires', 'textedit', 'textedit/intervention.fires'], ['pre-action-refusal', 'textedit', 'textedit/intervention.preAction'],
+    ['intervention-fires-paste', 'chrome', 'chrome/intervention.firesPaste'], ['intervention-save-sheet', 'textedit', 'textedit/intervention.saveSheet']]) {
+    const bound = await runWith({plan: planOf(kind, {scene}), cellName: kind});
+    const probe = matrixSteps(bound.steps, 'probe').find(a => a[1] === 'keystroke');
+    assert.equal(probe?.[probe.indexOf('--title-hash') + 1], USER_TITLE_HASH, `${kind}: the probe carries the title read at selection`);
+    const {result, steps} = await runWith({plan: planOf(kind, {scene}), cellName: kind, ops: untitled});
+    assert.equal(rowOf(result, id)?.invalid, `the focus probe did not read ${scene}'s window title at its selection`, kind);
+    assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'keystroke'), [], `${kind}: no probe`);
+  }
+});
+
 test('concurrent use: a post outside the interval is retried, aimed at the middle of the interval it measured; all attempts invalid is no verdict', async () => {
   const acts = [];
   // Finder's typing posts from 400 to 640 ms after the call: the first post, 120 ms after it, is too early.

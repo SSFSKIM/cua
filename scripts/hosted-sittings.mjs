@@ -160,12 +160,12 @@ function basesOf(values) {
 // Information only: a comparator that cannot be read is said so, never thrown.
 const lastJudgedC = () => lastJudgedOf({list: () => readdirSync(join(REPO, 'docs', 'evidence')), resultsOf: name => readResults([join(REPO, 'docs', 'evidence', name)])});
 // A job's directory as the judge reads it: its matrix records and the hardware the workflow wrote beside its sitting.
-// Every record under it (its matrix lanes, save-sheet and speed-extra cells) and its sitting report (sitting.json: the
-// run job's save-sheet verdicts, I3).
+// Every record under it (its matrix lanes, save-sheet and speed-extra cells), those that could not be read (jobs-check
+// refuses the job on them) and its sitting report (sitting.json: the run job's save-sheet verdicts, I3).
 function jobDir(dir) {
-  const {results} = readResults([dir]);
+  const {results, problems} = readResults([dir]);
   const readJsonFile = file => { try { return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null; } catch { return null; } };
-  return {dir, results, hardware: readJsonFile(join(dirname(dir), 'hardware.json')), report: readJsonFile(join(dir, 'sitting.json'))};
+  return {dir, results, problems, hardware: readJsonFile(join(dirname(dir), 'hardware.json')), report: readJsonFile(join(dir, 'sitting.json'))};
 }
 // Every result.json under `dir`, relative to it, in path order.
 function resultFiles(dir, rel = '') {

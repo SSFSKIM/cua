@@ -57,6 +57,7 @@ test('a speed-extra run records each op\'s samples on its own prepare, TextEdit\
 
 // Three full runs a side, every speed sample `ms`; the speed-extra results of `extra` runs beside them.
 const OS = {name: 'macOS', version: '26.0', build: '25A354'};
+const FRONT_KEY = {apps: ['com.app'], activate: {app: 'com.app', front: true, key: true}, before: {front: 'com.app', key: 'com.app'}, after: {front: 'com.app', key: 'com.app'}};
 const full = (engine, run, ms) => cellResult({cell: 'matrix', device: 'mini', started: '2026-11-27T00:00:00Z', lanes: [{host: engine, engine, build: `b-${engine}`, version: 'v'}], complete: true,
   rows: manifestOf({run, samples: 2}).filter(r => r.section === 'speed').map(({section, id, sample}) => ({section, id, engine, sample, ok: true, inCellMs: ms})),
   meta: {run, samples: 2, sitting: 's1', commit: 'c', os: OS, planId: 'full', nativeEngine: {approved: {build: 'a'.repeat(64)}}}});
@@ -109,6 +110,17 @@ test('TextEdit\'s speed ops are judged on their re-measurement at n = 30, the fu
   const short = judgedWith([1, 2, 3].flatMap(run => [extra('vendor', run, 100), extra('cua', run, 40, run === 3 ? 9 : 10)]));
   assert.deepEqual(short.speed.find(x => x.id === 'textedit/getScreenshot').remeasured.short, [{run: 3, vendor: 10, cua: 9, off: ['cua']}]);
   assert.equal(short.speed.find(x => x.id === 'textedit/getScreenshot').beat, null);
+});
+
+// Whole-branch review (scalpel-4#4): a hosted run's speed sample needs its front/key readings (front-key.mjs
+// frontKeyCause), the re-measurement's as the full runs': its rows carry their run's hosted mark, so a hosted
+// re-measurement without readings has no usable sample and does not qualify.
+test('a hosted re-measurement without front/key readings does not qualify; with them it does', () => {
+  const hosted = (r, readings) => ({...r, meta: {...r.meta, hosted: true}, rows: r.rows.map(row => ({...row, ...(readings ? {frontKey: FRONT_KEY} : {})}))});
+  const bare = judgedWith(everyRun(100, 40).map(r => hosted(r, false)));
+  for (const id of IDS) assert.deepEqual([bare.speed.find(x => x.id === id).beat, bare.speed.find(x => x.id === id).remeasured.cua], [null, 0], id);
+  const read = judgedWith(everyRun(100, 40).map(r => hosted(r, true)));
+  for (const id of IDS) assert.equal(read.speed.find(x => x.id === id).beat, true, id);
 });
 
 // The split judge's compare reads its one combined dir (../hosted-sittings/plan.mjs: `compare <out>/combined`): the

@@ -21,7 +21,7 @@ const engineOf = r => r.result.lanes?.[0]?.engine ?? null;
 // One job's identity as its records name it, its sitting report's save-sheet verdicts (I3 of the split review: a run job
 // passes on its harness, its verdicts ride to the judge) and the scenes it brought up (H2: a filtered unit raises its
 // own). -> {dir, runs, runId, attempt, planIds, image, vm, hardware, commit, vendor, cua, scenes, saveSheet}.
-function jobOf({dir, results, hardware = null, report = null}, scenesOf = () => []) {
+function jobOf({dir, results, problems = [], hardware = null, report = null}, scenesOf = () => []) {
   const ours = results.filter(({result}) => OURS.has(result?.cell)), matrix = ours.filter(({result}) => result.cell === 'matrix');
   const first = (matrix[0] ?? ours[0])?.result.meta ?? {};
   const one = values => [...new Set(values.filter(v => v !== undefined && v !== null))];
@@ -32,20 +32,21 @@ function jobOf({dir, results, hardware = null, report = null}, scenesOf = () => 
     commit: one(ours.map(r => r.result.meta?.commit)), vendor: one(ours.filter(r => engineOf(r) === 'vendor').map(r => r.result.lanes[0].version)),
     cua: one(ours.filter(r => engineOf(r) === 'cua').map(cuaOf)), scenes: one(ours.flatMap(r => (r.result.meta?.plan ? scenesOf(r.result.meta.plan) : []))),
     saveSheet: (report?.steps ?? []).filter(s => /^save-sheet-/.test(s.id)).map(s => ({id: s.id, status: s.status, reason: s.reason ?? null})),
-    lanes: scheduledLanes(report, ours), ...callsOf(ours)};
+    lanes: scheduledLanes(report, ours), unread: problems, ...callsOf(ours)};
 }
 // The lanes the job's sitting report scheduled (its matrix, speed-extra and save-sheet steps, ./plan.mjs) and those of
 // them with no admitted, complete record among the job's results (a step that wrote none, a record the artifact reader
-// dropped, a run that stopped). -> {scheduled: [step id], missing: [step id]}.
+// dropped, a run that stopped), and of those the ones with no record at all, complete or not (`absent`).
+// -> {scheduled: [step id], missing: [step id], absent: [step id]}.
 const LANE_STEP = /^(matrix|speed-extra|save-sheet)-(vendor|cua)-(\d+)$/;
 const STEP_CELL = Object.freeze({matrix: 'matrix', 'speed-extra': 'speed-extra', 'save-sheet': 'intervention-save-sheet'});
 function scheduledLanes(report, ours) {
   const scheduled = (report?.steps ?? []).map(s => s?.id).filter(id => LANE_STEP.test(id ?? ''));
-  const recorded = id => {
+  const recorded = (id, complete = true) => {
     const [, kind, engine, n] = LANE_STEP.exec(id);
-    return ours.some(({result}) => result.cell === STEP_CELL[kind] && result.lanes?.[0]?.engine === engine && result.meta?.run === Number(n) && result.complete === true);
+    return ours.some(({result}) => result.cell === STEP_CELL[kind] && result.lanes?.[0]?.engine === engine && result.meta?.run === Number(n) && (!complete || result.complete === true));
   };
-  return {scheduled, missing: scheduled.filter(id => !recorded(id))};
+  return {scheduled, missing: scheduled.filter(id => !recorded(id)), absent: scheduled.filter(id => !recorded(id, false))};
 }
 
 // Ruling 1282 (2) and 1284 (#612), recorded and never judged: each lane of the job that stopped (incomplete, or
@@ -162,6 +163,12 @@ export function jobsCheck(jobs, {base = null, scenesOf, lastJudged = null} = {})
   for (const [j, given] of read.map((j, i) => [j, jobs[i]])) {
     const stops = runJobStops(given.report);
     if (stops.length) refused.push(`${j.dir} stopped (${stops.map(s => `${s.id} ${s.status}${s.reason ? `: ${s.reason}` : ''}`).join('; ')}): re-run it before judging`);
+    // Its artifact must hold every record it scheduled, each readable: a record lost or unreadable after its step wrote
+    // it would leave that step's verdict (a save-sheet PASS) to grade the sitting with nothing under it.
+    if (j.unread.length) refused.push(`${j.dir} holds records that could not be read (${j.unread.join('; ')})`);
+    for (const id of j.lanes.absent.filter(id => !stops.some(s => s.id === id))) {
+      refused.push(`${j.dir} holds no record of ${id}, whose step ${given.report.steps.find(s => s.id === id).status}: its artifact is not the run's whole record`);
+    }
   }
   if (under) {
     for (const j of read.filter(x => x.planIds.includes('full'))) refused.push(`${j.dir} is a full run job over a full run beneath it: only filtered reruns combine with one`);

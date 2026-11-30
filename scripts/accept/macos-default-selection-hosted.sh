@@ -30,4 +30,6 @@ trap 'HOME="$H" node bin/cua.mjs engine stop > /dev/null 2>&1 || true; rm -rf "$
 # The run's own engine: built from this checkout, signed ad hoc (CI only), then approved in that home.
 HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/default-selection-build.json"
 HOME="$H" sh -c "$CUA_HOSTED_APPROVE"
+# The approval leaves its relaunched engine running: stopped, so doctor launches the approved bundle cold and stops it.
+HOME="$H" node bin/cua.mjs engine stop --json > /dev/null || refuse "the approval's engine could not be stopped before doctor reads the home"
 node scripts/accept/macos-default-selection.mjs --older-node "$older" --approved-home "$H" --out default-selection-approved-out/report.json

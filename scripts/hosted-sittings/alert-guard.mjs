@@ -77,6 +77,10 @@ function overlapCause(bounds, scenes) {
   const unbounded = bounds.alerts.find(a => !isRect(a.bounds));
   if (unbounded) return {category: 'unread', detail: `alert window ${unbounded.number ?? '?'} has no readable bounds`};
   const targets = bounds.windows.filter(w => scenes === null || scenes.includes(w.scene) || w.scene === 'openPanel');
+  // A target the guard could not locate (a recorded window not on screen, a window read with no bounds) cannot be shown
+  // clear of a visible alert.
+  const unlocated = bounds.alerts.length ? targets.find(w => !isRect(w.bounds)) : null;
+  if (unlocated) return {category: 'unread', detail: `the ${unlocated.scene} window ${unlocated.number ?? '?'} has no readable bounds`};
   for (const alert of bounds.alerts) {
     const hit = targets.find(w => overlaps(alert.bounds, w.bounds));
     if (hit) return {category: 'alert', detail: `alert window ${alert.number ?? '?'} (${rectText(alert.bounds)}) overlaps the ${hit.scene} window ${hit.number ?? '?'} (${rectText(hit.bounds)})`};

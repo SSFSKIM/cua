@@ -1169,7 +1169,7 @@ test('cua/serviceMs rides on a failure too, set before the error propagates, and
   assert.deepEqual(failing.metas, [{'cua/serviceMs': 12.346, 'cua/errorName': 'activationFailed'}]);
   const substituted = timedHarness({ticks: [5, 6]});
   await substituted.service.handleRpc(typeText(REF('WORK_PASSWORD')));
-  assert.deepEqual(substituted.metas, [{'cua/serviceMs': 1, 'cua/errorName': null}]);
+  assert.deepEqual(substituted.metas, [{'cua/approval': null}, {'cua/serviceMs': 1, 'cua/errorName': null}], 'a substituted call clears the approval first (scalpel-3#4)');
 });
 
 // cua/errorName (T10b′, the M5 wave-1 record): the engine's own name for a call's error, which the REPL's boundary drops
@@ -1216,6 +1216,30 @@ test('cua/errorName is reset per call: a success or an unclassified failure afte
   const concealed = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
   assert.notEqual(concealed.name, 'SkyComputerUseError');
   assert.equal(metas.at(-1), null);
+});
+
+// The whole-branch review's scalpel-3#4: response meta merges by key across a cell's calls, and a substituted call the
+// wrapper refuses itself (an unusable reference, a shape it does not expand, no store, a failed read) never reaches the
+// service's per-call reset. Its approval provenance is reset first, so a cell ending on such a call does not carry an
+// earlier call's approval of another app as its own.
+test('a substituted call the wrapper refuses before the service carries no earlier call\'s cua/approval', async () => {
+  for (const [label, refused, options] of [
+    ['an unusable reference', typeText(REF('lowercase-label')), {}],
+    ['a shape it does not expand', paste(REF('WORK_PASSWORD'), {format: 'html'}), {}],
+    ['no store', typeText(REF('WORK_PASSWORD')), {secretsUnavailable: 'secrets_disabled'}],
+    ['a failed read', typeText(REF('MISSING_LABEL')), {}],
+  ]) {
+    const merged = {};
+    const vendor = {handleRpc: async () => { merged['cua/approval'] = {action: 'accept', answeredBy: 'client'}; return {ok: true}; }};
+    const service = createSkyService({loadVendor: async () => vendor, secrets: {read: async name => {
+      if (!(name in VALUES)) throw new SecretStoreError('not_found', {key: name});
+      return VALUES[name];
+    }}, platform: 'darwin', cuaEngine: true, now: () => 0, setResponseMeta: meta => Object.assign(merged, meta), ...options});
+    await service.handleRpc({type: 'execute', method: 'click', args: [{app: 'com.example.A', element_index: 1}]});
+    assert.equal(merged['cua/approval']?.action, 'accept', `${label}: app A's call was approved`);
+    await rejection(service.handleRpc(refused));
+    assert.equal(merged['cua/approval'], null, `${label}: the refused call asked nothing`);
+  }
 });
 
 test('Linux results carry no cua/serviceMs: the separation is the macOS comparisons\'', async () => {

@@ -1075,7 +1075,14 @@ test('the default io reads the venue from the runner record under $HOME, only on
 // restored or left over (another VM, the same VM booted again, or a machine whose identity cannot be read) gives no
 // venue: TextEdit's document keeps the mini's bytes, every scene its own frame, and nothing is written under $HOME
 // (TextEdit's preferences, its saved state: only setup writes those, before any record exists).
-const filesUnder = dir => fs.readdirSync(dir, {recursive: true}).filter(name => fs.statSync(join(dir, name)).isFile()).sort();
+// $HOME's files and their bytes.
+const filesUnder = dir => Object.fromEntries(fs.readdirSync(dir, {recursive: true}).filter(name => fs.statSync(join(dir, name)).isFile()).sort()
+  .map(name => [name, fs.readFileSync(join(dir, name), 'utf8')]));
+// TextEdit's state on the machine, seeded: its container's preferences and its saved application state.
+const SEEDED_TEXTEDIT = {
+  [join('Library', 'Containers', 'com.apple.TextEdit', 'Data', 'Library', 'Preferences', 'com.apple.TextEdit.plist')]: 'sentinel preferences',
+  [join('Library', 'Saved Application State', 'com.apple.TextEdit.savedState', 'data.data')]: 'sentinel saved state',
+};
 async function upAgainstRecord(vm) {
   const home = fs.mkdtempSync(join(tmpdir(), 'scenes-home-')), saved = process.env.HOME;
   const frames = {electron: {x: 102, y: 100, width: 720, height: 560}, finder: {x: 22, y: 80, width: 800, height: 520}};
@@ -1084,14 +1091,16 @@ async function upAgainstRecord(vm) {
   let seen;
   process.env.HOME = home;
   try {
+    for (const [path, text] of Object.entries(SEEDED_TEXTEDIT)) { fs.mkdirSync(join(home, path, '..'), {recursive: true}); fs.writeFileSync(join(home, path), text); }
     fs.mkdirSync(join(home, '.local/share/cua-hosted'), {recursive: true});
     fs.writeFileSync(join(home, '.local/share/cua-hosted/runner.json'), JSON.stringify(attestedRecord(venue)));
+    const before = filesUnder(home);
     await withRun(async run => {
       const io = Object.assign(defaultIo(at), fakeDevice());
       const textedit = await upScene('textedit', {run, io}), electron = await upScene('electron', {run, io}), finder = await upScene('finder', {run, io});
       seen = {frames, read: [io.venueFrames(), io.venueTextEditView(), venueInputMissingOf(readRunnerRecord(home), at)],
         rtf: fs.readFileSync(textedit.document, 'utf8'), documentView: textedit.documentView ?? null,
-        electron: electron.launchFrame, finder: finder.setup.at(-1), home: filesUnder(home)};
+        electron: electron.launchFrame, finder: finder.setup.at(-1), homeUnchanged: JSON.stringify(filesUnder(home)) === JSON.stringify(before), seeded: Object.keys(before)};
     });
   } finally {
     process.env.HOME = saved;
@@ -1105,7 +1114,8 @@ function assertRefused(seen) {
   assert.equal(seen.documentView, null);
   assert.deepEqual(seen.electron, {frame: SCENES.electron.placement, from: 'scene'}, 'no move to a venue frame');
   assert.deepEqual(seen.finder, {finderFrame: {x: 80, y: 80, width: 920, height: 520}}, 'Finder pinned at its own frame');
-  assert.deepEqual(seen.home, [join('.local', 'share', 'cua-hosted', 'runner.json')], 'no preferences, no saved-state change under $HOME');
+  assert.ok(seen.homeUnchanged, 'TextEdit\'s preferences and saved state as seeded, nothing added under $HOME');
+  for (const path of Object.keys(SEEDED_TEXTEDIT)) assert.ok(seen.seeded.includes(path), path);
 }
 test('#560: a record from another VM (another platform UUID) gives no venue, and nothing is written', async () => {
   assertRefused(await upAgainstRecord(() => ({...RECORDED_VM, platformUuid: 'another'})));
@@ -1123,7 +1133,7 @@ test('#560: the record of this machine and this boot gives its venue: the view, 
   assert.deepEqual(seen.documentView, {view: {width: 480, height: 792}, from: 'venue'});
   assert.deepEqual(seen.electron, {frame: seen.frames.electron, from: 'venue'});
   assert.deepEqual(seen.finder, {finderFrame: seen.frames.finder});
-  assert.deepEqual(seen.home, [join('.local', 'share', 'cua-hosted', 'runner.json')]);
+  assert.ok(seen.homeUnchanged, 'TextEdit\'s preferences and saved state as seeded, nothing added under $HOME');
 });
 // Ruling 1168's pointerdown variants (the matrix's MATRIX_SCENE_ARGS) come up at the venue's frames as the shared
 // scenes do: the variant is a page or a switch beside the frame, never instead of it.

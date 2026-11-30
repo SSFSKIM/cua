@@ -267,9 +267,12 @@ function renderInputSources(sources) {
     '| source | enable | TIS\'s enabled list | the preference | held |', '|---|---|---|---|---|', ...each, ''];
 }
 
-// sitting.md's section: the venue's differences, one row each, with the cells resting on them. -> markdown.
-export function renderVenue(venue) {
+// sitting.md's section: the venue's differences, one row each, with the cells resting on them. `unattested`: why a
+// runner record that is there could not be attested when the report is written (#560, ./runner.mjs deviceRecord); the
+// venue is then unknown, never the scenes' own frames. -> markdown.
+export function renderVenue(venue, {unattested = null} = {}) {
   const head = ['## The venue (ruling 1169)', ''];
+  if (!venue && unattested) return [...head, `the runner record could not be attested when this was written (${unattested}): the frames the scenes were planned at and the alerts are unknown.`, ''].join('\n');
   if (!venue) return [...head, 'no venue recorded: the scenes ran on their own frames (no hosted setup on this machine).', ''].join('\n');
   const writes = venue.textEdit?.writes?.length ? `TextEdit's preferences (${venue.textEdit.domain}, read back from its container's plist): ${venue.textEdit.writes.map(textEditWriteText).join(', ')}.` : 'TextEdit\'s preferences: none recorded.';
   const states = venue.textEdit?.savedState ? ` TextEdit's saved application state: ${venue.textEdit.savedState.map(savedStateText).join('; ')}.` : '';
@@ -320,8 +323,9 @@ export function sceneFrames(record) {
 // against what the venue planned (TextEdit: the scene document's view size for the parity scenes' document, the matrix's
 // `textedit` and native-mac's `textedit/...`, its width in characters for a new or scratch document, and its right edge
 // left of the alerts, its origin being AppKit's; the panel: its saved frame) and whether an alert the venue read
-// overlapped them. `records`: [{step, record}]. -> [{step, window, planned, actual, overlap}].
-export function readBackRows(records, venue) {
+// overlapped them. `records`: [{step, record}]. `unattested` (renderVenue's): the venue unknown, so is each row's plan
+// and overlap ('unknown', null). -> [{step, window, planned, actual, overlap}].
+export function readBackRows(records, venue, {unattested = null} = {}) {
   const alerts = (venue?.alerts ?? []).map(a => a.bounds ?? a);
   const width = venue?.differences?.find(d => d.scene === 'textedit')?.hosted?.WidthInChars ?? TEXTEDIT_WIDTH_IN_CHARS;
   const view = venue?.textEditDocument?.view ?? null;
@@ -335,7 +339,8 @@ export function readBackRows(records, venue) {
       if (!kind) continue;
       // A panel the run moved: the frame it asked (ruling 1203: its own size, its right edge at the strip's).
       const planned = kind === 'openPanel' ? asked[window]?.to ?? venue?.frames?.openPanel ?? null : sceneDocument(window) ? `view ${view.width}x${view.height}, ${edge}` : `WidthInChars ${width}, ${edge}`;
-      out.push({step, window, planned, actual, overlap: alerts.some(a => overlaps(a, actual)), ...(resizes[window] ? {resized: resizes[window]} : {}),
+      const known = !unattested || venue;
+      out.push({step, window, planned: known ? planned : 'unknown', actual, overlap: known ? alerts.some(a => overlaps(a, actual)) : null, ...(resizes[window] ? {resized: resizes[window]} : {}),
         ...(asked[window]?.fallback ? {fallback: asked[window].fallback} : {})});
     }
   }
@@ -365,7 +370,7 @@ export function renderReadBack(rows) {
   const actual = r => `${rectText(r.actual)}${r.resized ? `, resized from ${size(r.resized.from)} to ${size(r.resized.to)}${size(r.actual) === size(r.resized.to) ? '' : ', the size not read back'}` : ''}${r.fallback ? `, x clamped: ruling 1203's fallback (its pointer cells left to the owner's sitting)` : ''}`;
   return [...head, 'Where each step\'s TextEdit windows and Open panels stood, against what the venue planned, and whether an alert the venue read overlapped them (the alert guard then refused the cells there). A panel the run resized as well as moved (ruling 1199) says so.', '',
     '| step | window | planned | actual | overlaps an alert |', '|---|---|---|---|---|',
-    ...rows.map(r => `| ${r.step} | ${r.window} | ${text(r.planned)} | ${actual(r)} | ${r.overlap ? 'yes' : 'no'} |`), ''].join('\n');
+    ...rows.map(r => `| ${r.step} | ${r.window} | ${text(r.planned)} | ${actual(r)} | ${r.overlap === null ? 'unknown' : r.overlap ? 'yes' : 'no'} |`), ''].join('\n');
 }
 const sameFrame = (a, b) => ['x', 'y', 'width', 'height'].every(k => a?.[k] === b?.[k]);
 // Why a pair's sides were not measured on one frame: each key both read whose frames differ. -> the reason, or null.

@@ -94,14 +94,25 @@ export const runnerText = r => (r ? `GitHub-hosted ${runnerKey(r)}; the run's in
 // (vmIdentity), is the record's platform UUID and boot time. Anything else (a hand-made record, an attested one read off
 // a runner, one copied, restored or left over from another VM or boot, a machine whose identity cannot be read) leaves
 // every scene and the TextEdit document as the mini's. -> the venue, or null.
-export function boundVenue(record, {env = process.env, platform = process.platform, vm = vmIdentity} = {}) {
-  if (!isGithubHosted(env, platform) || runnerProblems(record).length) return null;
+export const boundVenue = (record, at) => bindRecord(record, at).record?.venue ?? null;
+// The binding itself: `record` when all three hold, else null and why not. -> {record, why}.
+export function bindRecord(record, {env = process.env, platform = process.platform, vm = vmIdentity} = {}) {
+  const unbound = why => ({record: null, why});
+  if (!isGithubHosted(env, platform)) return unbound('not on a GitHub-hosted macOS runner');
+  const problems = runnerProblems(record);
+  if (problems.length) return unbound(`not a hosted runner's record (${problems[0]}${problems.length > 1 ? `, and ${problems.length - 1} more` : ''})`);
   const here = vm();
-  return here?.platformUuid === record.vm.platformUuid && here?.bootedAt === record.vm.bootedAt ? record.venue ?? null : null;
+  if (!here) return unbound('this machine\'s identity (its platform UUID and boot time) could not be read');
+  if (here.platformUuid !== record.vm.platformUuid || here.bootedAt !== record.vm.bootedAt) return unbound('written on another VM or in another boot');
+  return {record, why: null};
 }
-// The venue of the record under `home` (readRunnerRecord), bound as boundVenue binds it: the sitting's own reads
-// (scripts/hosted-sittings.mjs). -> the venue, or null.
-export const deviceVenue = ({home = homedir(), ...at} = {}) => boundVenue(readRunnerRecord(home), at);
+// The record under `home` (readRunnerRecord), bound as bindRecord binds it: the sitting's own reads (sitting.md's venue,
+// scripts/hosted-sittings.mjs; the scratch document's command, ./scratch-textedit.mjs). `present`: whether a record is
+// there at all, so a report tells a record it cannot attest from none. -> {record, why, present}.
+export function deviceRecord({home = homedir(), ...at} = {}) {
+  const raw = readRunnerRecord(home);
+  return raw === null ? {record: null, why: 'no runner record on this machine', present: false} : {...bindRecord(raw, at), present: true};
+}
 // Why a device refuses a window move (./guard-device.mjs placeWindow, ../native-matrix/matrix-device.mjs placeScene):
 // a move is a hosted-only write, so off a GitHub-hosted runner the frame probe is never asked.
 export const MOVE_REFUSED_OFF_HOSTED = 'a window is moved only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted): off one the frame probe is not asked';

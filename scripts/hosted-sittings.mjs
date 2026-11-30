@@ -84,7 +84,7 @@ import {filteredPlan, scenesOf} from './native-matrix/run.mjs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
-import {assertGithubHosted, deviceVenue, readRunnerRecord} from './hosted-sittings/runner.mjs';
+import {assertGithubHosted, deviceRecord, readRunnerRecord} from './hosted-sittings/runner.mjs';
 import {execStep, jobStartedOf, renderSitting, runSitting} from './hosted-sittings/run.mjs';
 import {hostedSetup} from './hosted-sittings/setup.mjs';
 import {runOnboarding} from './hosted-sittings/onboarding.mjs';
@@ -93,7 +93,7 @@ import {runWitnessTap, witnessTapIo} from './hosted-sittings/witness-tap.mjs';
 import {stepSections} from './hosted-sittings/key-route-report.mjs';
 import {pinDecision} from './hosted-sittings/pin.mjs';
 import {readScreenAtEnd} from './hosted-sittings/display-mode.mjs';
-import {clearForUp, endTextEdits, textEditGuard} from './hosted-sittings/textedit-guard.mjs';
+import {scratchTextEdit} from './hosted-sittings/scratch-textedit.mjs';
 import {warmUpHome} from './hosted-sittings/warm-up.mjs';
 import {frontToFinder} from './hosted-sittings/neutral-front.mjs';
 import {readBackRows, renderReadBack, renderVenue} from './hosted-sittings/venue.mjs';
@@ -291,8 +291,10 @@ async function runCommand(sitting, values) {
   // The venue setup wrote into the runner's record (ruling 1169): its key-window reader's grant, read over the loopback
   // ssh, says with the tally whether the key-window requirement was observed or vacuous (recorded check 3); TextEdit's
   // and the Open panel's read-backs say where they actually stood (recorded checks 1 and 2).
-  const venue = deviceVenue();
-  parts.push(renderKeyWindowObserved(venue?.keyWindowTrust ?? null, tally), renderReadBack(readBackRows(records, venue)));
+  // Bound to this machine and boot (#560): a record there that cannot be attested now leaves the plan and the overlap
+  // unknown (`unattested`), never "no alert".
+  const runner = deviceRecord(), venue = runner.record?.venue ?? null, unattested = runner.present && !runner.record ? runner.why : null;
+  parts.push(renderKeyWindowObserved(venue?.keyWindowTrust ?? null, tally), renderReadBack(readBackRows(records, venue, {unattested})));
   // The cleanup's record (rulings 1160, 1164): the alert windows (number, layer, bounds) and the display's mode as they
   // stand once every step ran, so the alerts' survival and the mode's hold through the sitting are shown.
   const screenAtEnd = readScreenAtEnd();
@@ -300,7 +302,7 @@ async function runCommand(sitting, values) {
     + `the display ${screenAtEnd.mode ? `${screenAtEnd.mode.width}x${screenAtEnd.mode.height} (mode ${screenAtEnd.mode.modeId})` : 'unread'}${screenAtEnd.modeHeld === false ? ', NOT the mode setup set' : ''}.`, '');
   // The venue (ruling 1169): every scene frame on this runner that differs from the mini's, why, and the cells resting on it,
   // as setup wrote it into the runner's record (the same block each lane's meta keeps).
-  parts.push(renderVenue(venue));
+  parts.push(renderVenue(venue, {unattested}));
   // A diagnostic's own section (C's key-route, ruling 1198), as it wrote it; one it did not write is named.
   parts.push(...stepSections(plan.steps, report, {read: path => (existsSync(path) ? readFileSync(path, 'utf8') : null)}));
   writeJson(join(out, 'sitting.json'), {...report, screenAtEnd, venue, ...(stops ? {runJobStops: stops} : {})});
@@ -309,50 +311,11 @@ async function runCommand(sitting, values) {
   return stops ? (stops.length ? 1 : 0) : report.exit;
 }
 
-// The scratch document up, its windows then placed clear of replayd's alerts from a fresh reading (rulings 1160, 1164;
-// scripts/hosted-sittings/textedit-guard.mjs), the placement printed and kept at --record. A placement that could not
-// be read or made is recorded, and nothing here refuses. What guards each later step that binds this document: verify
-// --bind, only its own checks (the app running with a window on screen, the approvals asked; no alert reading);
-// #216's approval cycles, TextEdit activated and front and key before each bind and a system prompt in front or key
-// around it NO VERDICT (rulings 1136, 1141; scripts/approval-cycles.mjs); T3b's onboarding, the same around each cell
-// and its capture cell under the shared capture rule (scripts/hosted-sittings/onboarding.mjs captureRefusal).
-// accept-native's own fixture document is placed and guarded by accept-native (scripts/accept/textedit.mjs).
+// The scratch TextEdit document (./hosted-sittings/scratch-textedit.mjs): up, bound to this machine's runner record
+// (#560), or down.
 async function textedit(action, values) {
-  assertGithubHosted(process.env, process.platform, 'the scratch TextEdit document');
-  if (action === 'down') {
-    // The same identity-checked end as up's (scripts/hosted-sittings/textedit-guard.mjs endTextEdits): only pids that
-    // are TextEdit by bundle id, rechecked before each signal; never by name alone.
-    const ended = await endTextEdits();
-    process.stdout.write(json({ended}));
-    return ended.gone ? 0 : 1;
-  }
-  if (action !== 'up' || !values.file) usage('textedit up --file <path> [--record <file>] | textedit down');
-  mkdirSync(dirname(values.file), {recursive: true});
-  if (!existsSync(values.file)) writeFileSync(values.file, 'cua hosted sitting: scratch document\n');
-  // A TextEdit an earlier step left running (the fixture's refused quit) ended first: the document is then the only
-  // TextEdit window verify, the cycles and the onboarding read (scripts/hosted-sittings/textedit-guard.mjs clearForUp);
-  // one that did not exit would stand beside it, so nothing is opened.
-  const {ok, ended, why} = await clearForUp();
-  if (!ok) {
-    if (values.record) writeJson(values.record, {ended, placement: null, refused: why});
-    process.stderr.write(`hosted-sittings: ${why}\n`);
-    return 1;
-  }
-  if (spawnSync('open', ['-a', 'TextEdit', values.file]).status !== 0) return 1;
-  for (let i = 0; i < 30; i++) {
-    if (spawnSync('pgrep', ['-x', 'TextEdit']).status === 0) {
-      spawnSync('sleep', ['2']);
-      let placement;
-      try { placement = await textEditGuard().place(); } catch (error) { placement = {error: error.message}; }
-      // The venue its frames were read against (ruling 1169): TextEdit sized by its own preferences, setup's.
-      const venue = deviceVenue();
-      process.stdout.write(json({ended, placement}));
-      if (values.record) writeJson(values.record, {ended, placement, venue});
-      return 0;
-    }
-    spawnSync('sleep', ['1']);
-  }
-  return 1;
+  const code = await scratchTextEdit(action, values);
+  return code === null ? usage('textedit up --file <path> [--record <file>] | textedit down') : code;
 }
 
 async function main(argv) {

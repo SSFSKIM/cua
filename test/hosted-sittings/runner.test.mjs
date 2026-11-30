@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
-import {assertGithubHosted, deviceVenue, hostedRunOf as hostedRunOfAny, readRunnerRecord, runnerKey, runnerProblems, runnerRecord, runnerRecordPath, runnerText, venueFramesOf, venueTextEditViewOf, vmIdentity} from '../../scripts/hosted-sittings/runner.mjs';
+import {assertGithubHosted, deviceRecord, hostedRunOf as hostedRunOfAny, readRunnerRecord, runnerKey, runnerProblems, runnerRecord, runnerRecordPath, runnerText, venueFramesOf, venueTextEditViewOf, vmIdentity} from '../../scripts/hosted-sittings/runner.mjs';
 
 const ENV = {RUNNER_ENVIRONMENT: 'github-hosted', ImageOS: 'macos26', ImageVersion: '20261117.0516.1', GITHUB_RUN_ID: '45144483807', GITHUB_RUN_ATTEMPT: '2'};
 const INSTALL = {home: '/Users/runner/Library/Application Support/cua', release: '26.928.40906-darwin-arm64'};
@@ -130,26 +130,34 @@ test('the venue\'s TextEdit document view: whole positive points read by the dev
   }
 });
 
-// #560, test 5: the sitting's own venue reads (scripts/hosted-sittings.mjs: sitting.md's venue, read-back and key-window
-// rows, and the scratch document's placement record) read the record under $HOME through deviceVenue, bound to the VM:
-// a record from another VM or boot, or a machine unread, gives no venue to record, and nothing is written.
-test('#560: the sitting\'s venue reads (hosted-sittings.mjs deviceVenue) give no venue from a record of another VM or boot', () => {
+// #560, test 5: the sitting's own reads of the record (scripts/hosted-sittings.mjs: sitting.md's venue, read-back and
+// key-window rows; the scratch document's command, ./scratch-textedit.mjs) read the record under $HOME through
+// deviceRecord, bound to the VM: a record from another VM or boot, or a machine unread, is no record of this machine,
+// with why; no record at all is told apart (`present`); and nothing is written.
+test('#560: the sitting\'s reads of the record (deviceRecord) bind it to this VM and boot, and say why one does not bind', () => {
   const home = mkdtempSync(join(tmpdir(), 'runner-home-'));
   try {
+    const at = vm => ({home, env: ENV, platform: 'darwin', vm});
+    assert.deepEqual(deviceRecord(at(() => MACHINE)), {record: null, why: 'no runner record on this machine', present: false});
     const venue = {frames: {finder: {x: 22, y: 80, width: 800, height: 520}}, keyWindowTrust: {trusted: true}};
     mkdirSync(dirname(runnerRecordPath(home)), {recursive: true});
     writeFileSync(runnerRecordPath(home), JSON.stringify({...record(), venue}));
-    const at = vm => ({home, env: ENV, platform: 'darwin', vm});
-    for (const vm of [() => ({...MACHINE, platformUuid: 'another'}), () => ({...MACHINE, bootedAt: '2026-11-24T00:00:00.000Z'}), () => null])
-      assert.equal(deviceVenue(at(vm)), null, JSON.stringify(vm()));
-    assert.equal(deviceVenue({...at(() => MACHINE), env: {}}), null, 'off a hosted runner');
-    assert.deepEqual(deviceVenue(at(() => MACHINE)), venue);
+    for (const [vm, why] of [[() => ({...MACHINE, platformUuid: 'another'}), /written on another VM or in another boot/], [() => ({...MACHINE, bootedAt: '2026-11-24T00:00:00.000Z'}), /written on another VM or in another boot/],
+      [() => null, /this machine's identity \(its platform UUID and boot time\) could not be read/]]) {
+      const read = deviceRecord(at(vm));
+      assert.deepEqual([read.record, read.present], [null, true]);
+      assert.match(read.why, why);
+    }
+    assert.match(deviceRecord({...at(() => MACHINE), env: {}}).why, /not on a GitHub-hosted macOS runner/);
+    assert.deepEqual(deviceRecord(at(() => MACHINE)), {record: {...record(), venue}, why: null, present: true});
     assert.deepEqual(readdirSync(home, {recursive: true}).sort(), ['.local', '.local/share', '.local/share/cua-hosted', '.local/share/cua-hosted/runner.json'], 'nothing written');
+    writeFileSync(runnerRecordPath(home), 'not json');
+    assert.match(deviceRecord(at(() => MACHINE)).why, /not a hosted runner's record/);
   } finally {
     rmSync(home, {recursive: true, force: true});
   }
-  // Both reads go through it: no raw venue read is left in the sitting's script.
+  // Every read of the record in the sitting's script goes through it: no raw venue read is left.
   const source = readFileSync(new URL('../../scripts/hosted-sittings.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /readRunnerRecord\([^)]*\)\?\.venue/);
-  assert.equal(source.match(/= deviceVenue\(\)/g)?.length, 2);
+  assert.match(source, /= deviceRecord\(\)/);
 });

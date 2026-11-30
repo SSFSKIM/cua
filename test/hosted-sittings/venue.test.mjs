@@ -360,6 +360,23 @@ test('the read-back of TextEdit and the Open panel per step: planned against act
   assert.match(renderReadBack([]), /No TextEdit window or Open panel was read back/);
 });
 
+// #560's review (P2): a sitting whose record cannot be attested when sitting.md is written (another VM or boot, the
+// machine's identity unread) has no venue to plan against, and it says so: the planned frame and an alert's overlap
+// are unknown, never "no alert" or "the scenes' own frames".
+test('a report that cannot attest the venue: the planned frames and the alert overlap are unknown, and the venue section says why', () => {
+  const scratch = {placement: {alerts: [], windows: [{scene: 'textedit', number: 3, from: rect(700, 107, 764, 505), moved: false}]}};
+  const why = 'this machine\'s identity (its platform UUID and boot time) could not be read';
+  const rows = readBackRows([{step: 'textedit up', record: scratch}], null, {unattested: why});
+  assert.deepEqual(rows, [{step: 'textedit up', window: 'textedit#1', planned: 'unknown', actual: rect(700, 107, 764, 505), overlap: null}]);
+  assert.match(renderReadBack(rows), /^\| textedit up \| textedit#1 \| unknown \| 700,107 764x505 \| unknown \|$/m);
+  const md = renderVenue(null, {unattested: why});
+  assert.match(md, /the runner record could not be attested when this was written \(this machine's identity .* could not be read\): the frames the scenes were planned at and the alerts are unknown/);
+  assert.doesNotMatch(md, /their own frames/);
+  // With no record at all, as before: no hosted setup, each scene at its own frame.
+  assert.match(renderVenue(null), /no venue recorded/);
+  assert.deepEqual(readBackRows([{step: 'textedit up', record: scratch}], null)[0].overlap, false);
+});
+
 // Ruling 1199: a panel the matrix resized to fit the strip (the system's 880x448 to the venue's frame), not only moved,
 // says so where sitting.md shows its placement, with whether its read-back took the size.
 test('the read-back of a panel the run resized: the row carries the resize and the table says it was resized, from and to', () => {

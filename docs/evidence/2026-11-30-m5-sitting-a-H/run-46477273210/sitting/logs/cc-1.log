@@ -1,0 +1,22 @@
+device hosted-macos (darwin): VirtualMac2,1, Apple M1 (Virtual) macOS 27.0.1, runtime 26.928.40906-darwin-arm64, clone fc80a96a23, host cua, engine cua (approved build e25cbf5621fc), computer surface
+cold 1: handshake miss (planned miss)
+cold 2: handshake hit (planned hit)
+cold 3: handshake miss (planned miss)
+cold 4: handshake hit (planned hit)
+cold 5: handshake hit (planned hit)
+warm.noop: 30/30 ok
+warm.getState: 30/30 ok
+warm.listApps: 30/30 ok
+warm.getAXState: 30/30 ok
+warm.getScreenshot: 30/30 ok
+task 1: ok
+task 2: ok
+task 3: ok
+task 4: ok
+task 5: ok
+task 6: ok
+task 7: ok
+task 8: ok
+task 9: ok
+task 10: ok
+complete; leftovers: {"serves":0,"textEditRunning":false}

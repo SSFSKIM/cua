@@ -295,3 +295,24 @@ test('recorded failure text passes every evidence privacy rule: emails, machine 
   const [cut] = actualFailure(t, `throw new Error(${JSON.stringify('x'.repeat(4089) + ' 1.2.3.456')});`).diagnostics.failures;
   assert.deepEqual(ruleHits(cut.error), {}, 'the cut field passes');
 });
+
+// Whole-branch review, scalpel-1#1: an operand is scrubbed before util.inspect renders it. Rendered first, a string's
+// escapes (`\n`, `\t`) erase the word boundary a token's shape needs, and binary data becomes numbers no rule reads as
+// text. Every string in it, a key's included, is scrubbed as itself; binary data is withheld, with no length.
+test('an operand is scrubbed before it is rendered: a token after an escaped line break, and in binary data, is never recorded', t => {
+  const token = 'ghp_' + 'A'.repeat(36);
+  const bytes = [...Buffer.from(token)];
+  const hex = bytes.map(b => b.toString(16)).join(' '), decimal = bytes.join(', ');
+  const {output, diagnostics} = actualFailure(t, `assert.deepStrictEqual({list: ['line\\n${token}', 'tab\\t${token}'], ['key\\n${token}']: 1}, {});`);
+  const [escaped] = diagnostics.failures;
+  assert.ok(!output.includes('ghp_') && !output.includes('AAAAAAAA'), 'no part of the token');
+  assert.match(escaped.actual.inspect, /'line\\n<withheld>', 'tab\\t<withheld>'/, 'each string scrubbed as itself, then rendered');
+  assert.match(escaped.actual.inspect, /'key\\n<withheld>': 1/, 'a key too');
+  for (const make of [`Buffer.from(${JSON.stringify(token)})`, `new Uint8Array(Buffer.from(${JSON.stringify(token)}))`, `{nested: [Buffer.from(${JSON.stringify(token)})]}`]) {
+    const binary = actualFailure(t, `assert.deepStrictEqual(${make}, {});`);
+    const [failure] = binary.diagnostics.failures;
+    for (const shape of [hex, decimal, bytes.slice(0, 8).map(b => b.toString(16)).join(' ')]) assert.ok(!binary.output.includes(shape), `${make}: no rendering of its bytes`);
+    assert.match(failure.actual.inspect, /binary data withheld/, make);
+    assert.doesNotMatch(failure.actual.inspect, /\d{2}/, `${make}: no length or byte`);
+  }
+});

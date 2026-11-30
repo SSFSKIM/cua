@@ -6,7 +6,7 @@
 import {homedir} from 'node:os';
 import {basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {inspect} from 'node:util';
+import {inspect, types} from 'node:util';
 import {projectSlug} from '../../src/secrets/store.mjs';
 import {hasPrivateKey, redactRules, ruleHits, RULES, scrubHomePaths} from './privacy.mjs';
 
@@ -63,13 +63,51 @@ export const diagnosticName = value => { const text = scrub(value, 1000); return
 const fieldWithheld = (value, {why}) => ({...withheld(value), why});
 // A message, and an operand's rendering, are each at most FIELD_CHARS characters (and the mark of the cut).
 const FIELD_CHARS = 4096;
-// An operand: a finite number, a boolean or null as itself; anything else as its util.inspect rendering, scrubbed.
-// The rendering keeps every string whole (maxStringLength: Infinity), so the scrub sees each token whole, and only the
-// scrubbed rendering is cut (at FIELD_CHARS). One that cannot be rendered is withheld.
+// What util.inspect renders as its text, verbatim: a part of an operand that stands for what was there.
+class Verbatim {
+  constructor(text) { this.text = text; }
+  [inspect.custom]() { return this.text; }
+}
+const BINARY = new Verbatim('[binary data withheld]');
+const DEPTH = 4;
+class PrivateKey extends Error {}
+const cleanString = text => { const out = clean(text); if (out === null) throw new PrivateKey(); return out; };
+// `value` as util.inspect should render it (scalpel-1#1): every string in it, a key's included, cleaned as itself before
+// util.inspect escapes it (an escape such as `\n` erases the boundary a token's shape needs); binary data (a Buffer, a
+// typed array, an ArrayBuffer) withheld, since its bytes render as numbers no rule reads as text; an accessor shown, not
+// called. Walked to the depth util.inspect renders, cycles kept. Throws PrivateKey for a string that holds one.
+function cleanOperand(value, seen = new Map(), depth = 0) {
+  if (typeof value === 'string') return cleanString(value);
+  if (typeof value === 'symbol') return value.description === undefined ? value : Symbol(cleanString(value.description));
+  if (typeof value === 'function') return new Verbatim(`[Function${value.name ? `: ${cleanString(value.name)}` : ''}]`);
+  if (value === null || typeof value !== 'object') return value;
+  if (types.isAnyArrayBuffer(value) || types.isArrayBufferView(value)) return BINARY;
+  if (seen.has(value)) return seen.get(value);
+  if (depth > DEPTH) return new Verbatim(Array.isArray(value) ? '[Array]' : '[Object]');
+  if (types.isBoxedPrimitive(value)) return cleanOperand(value.valueOf(), seen, depth);
+  if (types.isDate(value)) return new Date(value.getTime());
+  if (types.isRegExp(value) || types.isNativeError(value) || value instanceof Error) return new Verbatim(`[${cleanString(String(value))}]`);
+  const inner = v => cleanOperand(v, seen, depth + 1);
+  if (types.isMap(value)) { const out = new Map(); seen.set(value, out); for (const [k, v] of value) out.set(inner(k), inner(v)); return out; }
+  if (types.isSet(value)) { const out = new Set(); seen.set(value, out); for (const v of value) out.add(inner(v)); return out; }
+  const out = Array.isArray(value) ? [] : {};
+  seen.set(value, out);
+  for (const key of Reflect.ownKeys(value)) {
+    const property = Reflect.getOwnPropertyDescriptor(value, key);
+    if (!property?.enumerable) continue;
+    out[typeof key === 'string' ? cleanString(key) : cleanOperand(key)] = 'value' in property ? inner(property.value) : new Verbatim('[Getter/Setter]');
+  }
+  return out;
+}
+// An operand: a finite number, a boolean or null as itself; anything else cleaned (cleanOperand), rendered by
+// util.inspect and the rendering scrubbed. The rendering keeps every string whole (maxStringLength: Infinity), so the
+// scrub sees each token whole, and only the scrubbed rendering is cut (at FIELD_CHARS). One that holds a private key is
+// withheld, as is one that cannot be rendered.
 function operand(value) {
   if (isScalar(value)) return value;
   let rendered;
-  try { rendered = inspect(value, {depth: 4, breakLength: Infinity, maxStringLength: Infinity}); } catch { return withheld(value); }
+  try { rendered = inspect(cleanOperand(value), {depth: DEPTH, breakLength: Infinity, maxStringLength: Infinity}); }
+  catch (error) { return error instanceof PrivateKey ? fieldWithheld(value, {why: 'private key'}) : withheld(value); }
   const text = scrub(rendered, FIELD_CHARS);
   return scrubbed(text) ? {type: value === null ? 'null' : typeof value, inspect: text} : fieldWithheld(value, text);
 }

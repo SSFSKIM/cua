@@ -31,6 +31,7 @@ test('a proven failure: a late key whatever else the row says, a judged failure,
     'a late key on a held row': row({ok: false, lateKeys: LATE, alertHeld: {keys: ['return'], front: 'com.apple.UserNotificationCenter'}, invalid: 'held'}),
     'a late key on a validity miss': row({ok: false, lateKeys: LATE, invalid: 'the probe posted outside the interval'}),
     'a late key on a split frame': row({ok: false, lateKeys: LATE, frameSplit: 'clamped'}),
+    'a late key on a declared row (r5 item 5: the late key is read first)': row({ok: false, lateKeys: LATE, declared: {kind: 'vendor-defect', cause: 'the vendor scrolls the wrong axis'}}),
     'a judged failure': row({ok: false}),
     'judged a failure before the watcher\'s end': row({ok: false, invalid: 'the activation watcher\'s coverage was not proven', failedBeforeInvalid: true}),
   })) assert.equal(provenFailure(r), true, name);
@@ -56,6 +57,7 @@ test('a proven failure: a late key whatever else the row says, a judged failure,
 test('the verdict reads a proven failure first: FAIL over an incomplete cell and over the row\'s invalid reason; a validity miss stays dropped', () => {
   assert.equal(verdictOf({complete: false, rows: [row(), row({id: 'b', ok: false})]}), 'fail');
   assert.equal(verdictOf({complete: true, rows: [row({ok: false, lateKeys: LATE, invalid: 'held'})]}), 'fail');
+  assert.equal(verdictOf({complete: true, rows: [row(), row({id: 'b', ok: false, lateKeys: LATE, declared: {kind: 'vendor-defect', cause: 'declared'}})]}), 'fail', 'a declaration never excuses a late key');
   assert.equal(verdictOf({complete: false, rows: [row({ok: false, invalid: 'the activation watcher\'s coverage was not proven', failedBeforeInvalid: true})]}), 'fail');
   assert.equal(verdictOf({refused: true, complete: false, rows: [row({ok: false})]}), 'refused', 'refused is before anything ran');
   // The controls: a validity miss, alone or beside a pass, and a not-judged row.

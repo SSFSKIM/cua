@@ -104,14 +104,14 @@ const bounded = text => String(text).slice(0, ERROR_CHARS);
 
 // A row that proved a failure (ruling 1355): never dropped as invalid, never no verdict. A late key (`lateKeys`,
 // ruling 1353: the engine's own record, which no condition of the sample bears on) proves one on any row, whatever
-// cause or invalid reason it carries. Otherwise a judged sample proves one: not ok, with a verdict by its own
+// cause, invalid reason or declaration it carries (r5 item 5: read before the declaration's exemption). Otherwise a judged sample proves one: not ok, with a verdict by its own
 // conditions (no cause, ./front-key.mjs sampleCause, the judge's tags on the row), and no invalid reason but one a
 // check that ended after its judgment gave it (`failedBeforeInvalid`). So an ok false proves nothing where a validity
 // miss set it (the row invalid), where the sample had no verdict to begin with (an alert or missing readings, ruling
 // 1141; a skipped act; a run whose frames split, ruling 1169: what failed may be the condition's), on a speed or
 // finding sample (ok false there says only that it was not measured), a declared row or a not-judged one. -> boolean.
-export const provenFailure = row => row.observation === undefined && !exclusionOf(row) && row.declared === undefined && ((Array.isArray(row.lateKeys) && row.lateKeys.length > 0)
-  || (row.ok === false && (row.invalid === undefined || row.failedBeforeInvalid === true) && !['speed', 'finding'].includes(row.section)
+export const provenFailure = row => row.observation === undefined && !exclusionOf(row) && ((Array.isArray(row.lateKeys) && row.lateKeys.length > 0)
+  || (row.declared === undefined && row.ok === false && (row.invalid === undefined || row.failedBeforeInvalid === true) && !['speed', 'finding'].includes(row.section)
     && sampleCause({...row, invalid: undefined}) === null));
 // A check that ends after a row's judgment (the watcher's end, R3's witness) leaves it invalid (`reason`), unless an
 // earlier reason stands; a row it found judged not ok is marked `failedBeforeInvalid`, so the check never turns a failure

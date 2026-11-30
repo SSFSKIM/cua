@@ -29,6 +29,9 @@ test('a cua sample that proved a failure is judged though a cause would drop it,
   const shared = judgeCell('reference', [sample('vendor', {ok: false, ...sameEffect})], [{...proven['a judged failure the watcher\'s end left invalid'], ...sameEffect}]);
   assert.deepEqual([shared.verdict, shared.account.cua.noVerdict, shared.proven], ['worse', {}, [{run: 1, sample: 1, cause: 'invalid', compared: 'equal'}]]);
   assert.equal(verdictOn('reference', [sample('vendor', {ok: false})], [proven['a late key on a held row']]), 'worse');
+  // A late key with no cause, or with a declaration, is read first too (r5 item 5): worse beside the vendor's same failure.
+  for (const extra of [{}, {declared: {kind: 'vendor-defect', cause: 'declared'}}])
+    assert.equal(verdictOn('reference', [sample('vendor', {ok: false, ...sameEffect})], [sample('cua', {ok: false, lateKeys: LATE, ...sameEffect, ...extra})]), 'worse', JSON.stringify(extra));
   // The controls: a validity miss, a skipped act and a failure under an alert (ruling 1141) keep their cause; so does a
   // vendor sample's failure.
   const underAlert = judgeCell('own', [], [sample('cua', {ok: false, hosted: true, frontKey: alertReadings})]);

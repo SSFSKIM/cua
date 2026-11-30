@@ -166,11 +166,10 @@ export function judgeCell(mode, vendorRows, cuaRows, {departure = null, required
   // verdict or the cause back.
   const proven = [];
   for (const c of cuaRows) {
-    const own = causeOf(c);
-    if (!own) { outcomes.set(c, judged(c)); continue; }
-    if (!provenFailure(c)) { outcomes.set(c, own); continue; }
-    const late = Array.isArray(c.lateKeys) && c.lateKeys.length > 0;
-    proven.push({run: runOf(c), sample: sampleOf(c), cause: own, compared: late ? 'late key' : judged(c)});
+    const own = causeOf(c), late = Array.isArray(c.lateKeys) && c.lateKeys.length > 0;
+    // A late key is read first, a cause or not (r5 item 5); any other proven failure only where a cause would drop it.
+    if (!(late || own) || !provenFailure(c)) { outcomes.set(c, own ?? judged(c)); continue; }
+    proven.push({run: runOf(c), sample: sampleOf(c), cause: own, compared: judged(c)});
     outcomes.set(c, 'worse');
   }
   const unreferenced = cuaRows.filter(c => outcomes.get(c) === 'reference').map(c => ({run: runOf(c), reason: unfitOf.get(c)}));

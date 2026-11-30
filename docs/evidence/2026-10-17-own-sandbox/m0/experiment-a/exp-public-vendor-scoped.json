@@ -2,7 +2,7 @@
   "label": "public-vendor-scoped",
   "host": "vendor",
   "mode": "scoped",
-  "cli": "/Users/new/cua-115/upstream/codex-rs/target/release/codex",
+  "cli": "/Users/owner/cua-115/upstream/codex-rs/target/release/codex",
   "appServer": "forward",
   "native": true,
   "started": "2026-10-17T08:04:35.380Z",
@@ -91,7 +91,7 @@
     "version": "1.5.0"
   },
   "helperCodexCliPath": [
-    "/Users/new/cua-115/scratch/public-vendor-scoped-hRf66K/codex"
+    "/Users/owner/cua-115/scratch/public-vendor-scoped-hRf66K/codex"
   ],
   "serveExit": {
     "code": 0,
@@ -466,6 +466,6 @@
       }
     }
   ],
-  "rawLogDir": "/Users/new/cua-115/scratch/public-vendor-scoped-hRf66K/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/public-vendor-scoped-hRf66K/slot",
   "finished": "2026-10-17T08:04:37.713Z"
 }

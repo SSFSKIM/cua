@@ -9,9 +9,9 @@
 #   k1-<n>, k2-<n>    the gate's canary steps K1 (installed Chrome 156) and K2 (current stable, 158) in gate form:
 #                     gate.mjs run, --dev, idle, private display, the engine sandboxed by the run-owned home's helper
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task118
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/t116-measure042
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t116-measure042
 NODE=$D/node24/bin/node
 VENDOR=$D/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64
 NEWEST=$D/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64

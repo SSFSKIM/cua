@@ -1,5 +1,5 @@
 # m4-gate-V3: chrome-input's declared unconfirmed cells, checked row by row (rulings 688, 691)
-label: release gate; candidate f7c12e9bc2ca415050c9dd0f955012aedc3f5d0e1fbcd8661daea7bee0b83937 (cua-engine 0.4.0 (514f5c62dd6c)); /Users/new/.local/share/cua-171/gate/out/V3.release-gate/run/results.jsonl
+label: release gate; candidate f7c12e9bc2ca415050c9dd0f955012aedc3f5d0e1fbcd8661daea7bee0b83937 (cua-engine 0.4.0 (514f5c62dd6c)); /Users/owner/.local/share/cua-171/gate/out/V3.release-gate/run/results.jsonl
 
 | cell | samples (timed) | 1. menuUnconfirmed | 2. context rose | 3. witness unchanged | all three | audit | stored verdict | holds |
 |---|---|---|---|---|---|---|---|---|

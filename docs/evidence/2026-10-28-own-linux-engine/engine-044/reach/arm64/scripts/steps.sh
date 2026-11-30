@@ -7,9 +7,9 @@
 # first step that exits nonzero: nothing is rerun.
 # usage: steps.sh <step>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-h9
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-h9
 ACC=$D/m5/home-arm64-044
 OUT=$D/m5/out-arm64-h9
 L="$D/locked.sh h9-arm64"

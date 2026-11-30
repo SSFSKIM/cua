@@ -10,13 +10,13 @@
     "commit": "bd53bd08a8a5db6549663e178eed8148220cab16",
     "dirty": false
   },
-  "runDir": "/Users/new/Library/Caches/cua-harness/native-live",
+  "runDir": "/Users/owner/Library/Caches/cua-harness/native-live",
   "checkout": {
     "commit": "bd53bd08a8a5db6549663e178eed8148220cab16",
     "dirty": false
   },
   "engine": {
-    "bundlePath": "/Users/new/Library/Application Support/cua/engine/cua Engine.app",
+    "bundlePath": "/Users/owner/Library/Application Support/cua/engine/cua Engine.app",
     "build": "b74949b3c7f985c05495d95485a1fb210cf8ab02a575abd7213bba88d96a4875",
     "engineVersion": "0.1.0",
     "approvedAt": "2026-10-21T20:28:58.005Z",

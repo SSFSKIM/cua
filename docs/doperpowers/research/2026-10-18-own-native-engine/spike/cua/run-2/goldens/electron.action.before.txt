@@ -6,7 +6,7 @@ Window: "cua Electron fixture", App: cua Electron Fixture.
 				4 container (settable)
 					5 container (settable)
 						6 container (settable)
-							7 HTML 콘텐츠 (collapsed) cua Electron fixture, URL: file:///Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-3a9e238ede15/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html
+							7 HTML 콘텐츠 (collapsed) cua Electron fixture, URL: file:///Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-3a9e238ede15/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html
 								8 container (collapsed)
 									9 텍스트 엔트리 영역 (collapsed, settable) Fixture text
 									10 목록 상자 (collapsed, settable) Fixture list

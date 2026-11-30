@@ -14,7 +14,7 @@ import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { relative } from 'node:path';
 
-const H = '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
+const H = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
 const { Desktop } = await import(`${H}/scenes.mjs`);
 const { Engine } = await import(`${H}/engine.mjs`);
 const { Oracle } = await import(`${H}/oracle.mjs`);
@@ -63,7 +63,7 @@ const desktop = new Desktop({ cua: bin, run: 'task20b-track' });
 const oracle = new Oracle();
 try {
   await desktop.openFront('visible');
-  const page = relative(`${H}/pages`, '/Users/new/.local/share/cua-171/task20b/pages/track.html');
+  const page = relative(`${H}/pages`, '/Users/owner/.local/share/cua-171/task20b/pages/track.html');
   const chrome = await openFamily(desktop, oracle, 'chrome', 'track', { page, geometry: FAMILIES.chrome.geometry });
   chrome.kindOf = 'page';
   const at = await locate({ desktop, oracle }, chrome, []);

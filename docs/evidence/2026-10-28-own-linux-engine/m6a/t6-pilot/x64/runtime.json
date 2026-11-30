@@ -5,17 +5,17 @@
  "node": "v24.22.1",
  "head": "496a0ce218e4ab1e44de4eccc8424f9f03e801e0",
  "release": "cua-linux-x64-e0.4.4-n24.22.0-s0.163.0-mb71dc1f8185d",
- "installer": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install",
+ "installer": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install",
  "older": {
-  "path": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6-older",
+  "path": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6-older",
   "commit": "0d19fdfadce47fc6ba88db180fb4845346c9be26"
  },
  "phases": [
   "E",
   "U"
  ],
- "out": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/artifact",
- "scratch": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch",
+ "out": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/artifact",
+ "scratch": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch",
  "startedAt": "2026-11-23T17:40:26.628Z",
  "cells": [
   {
@@ -193,7 +193,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/02-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/02-smoke.out",
      "watch": {
       "samples": 3354,
       "maxSkyLinux": 0,
@@ -270,7 +270,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/03-smoke-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/03-smoke-traced.out",
      "watch": {
       "samples": 3584,
       "maxSkyLinux": 0,
@@ -283,7 +283,7 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/03-smoke-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/03-smoke-traced.strace",
       "processes": 162,
       "serve": 2974141,
       "workers": [
@@ -353,7 +353,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/04-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/04-witness.out",
      "watch": {
       "samples": 455,
       "maxSkyLinux": 0,
@@ -406,7 +406,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/05-witness-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/05-witness-traced.out",
      "watch": {
       "samples": 1096,
       "maxSkyLinux": 0,
@@ -419,7 +419,7 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/05-witness-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/05-witness-traced.strace",
       "processes": 1042,
       "serve": 2977801,
       "workers": [
@@ -500,7 +500,7 @@
      "pass": true,
      "problems": [],
      "detail": {
-      "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/08-loader.out"
+      "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/08-loader.out"
      }
     }
    ],
@@ -553,7 +553,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/06-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/06-browser.out",
      "watch": {
       "samples": 331,
       "maxSkyLinux": 0,
@@ -614,7 +614,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/07-browser-traced.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/07-browser-traced.out",
      "watch": {
       "samples": 409,
       "maxSkyLinux": 0,
@@ -628,7 +628,7 @@
       ]
      },
      "trace": {
-      "file": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/07-browser-traced.strace",
+      "file": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/07-browser-traced.strace",
       "processes": 84,
       "serve": 2979811,
       "workers": [
@@ -784,7 +784,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/09-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/09-smoke.out",
      "watch": {
       "samples": 3351,
       "maxSkyLinux": 0,
@@ -837,7 +837,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/10-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/10-witness.out",
      "watch": {
       "samples": 451,
       "maxSkyLinux": 0,
@@ -898,7 +898,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/11-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/11-browser.out",
      "watch": {
       "samples": 329,
       "maxSkyLinux": 0,
@@ -978,7 +978,7 @@
      "label": "open with CUA_NATIVE_ENGINE=vendor",
      "exit": 1,
      "initialized": false,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/12-open-vendor-env.err",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/12-open-vendor-env.err",
      "watch": {
       "samples": 7,
       "replHost": 0
@@ -988,7 +988,7 @@
      "label": "open with \"engine\": \"vendor\" in engine.json",
      "exit": 1,
      "initialized": false,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/13-open-vendor-settings.err",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/13-open-vendor-settings.err",
      "watch": {
       "samples": 7,
       "replHost": 0
@@ -1042,7 +1042,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/14-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/14-browser.out",
      "watch": {
       "samples": 331,
       "maxSkyLinux": 0,
@@ -1124,7 +1124,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/15-rollback.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/15-rollback.out",
      "watch": {
       "samples": 340,
       "maxSkyLinux": 1,
@@ -1176,7 +1176,7 @@
      "label": "open at the head",
      "exit": 1,
      "initialized": false,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/17-open-upgraded.err"
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/17-open-upgraded.err"
     }
    ],
    "verdict": {
@@ -1212,7 +1212,7 @@
      "label": "open at the head",
      "exit": 1,
      "initialized": false,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/19-open-upgraded-again.err"
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/19-open-upgraded-again.err"
     }
    ],
    "verdict": {
@@ -1241,9 +1241,9 @@
    "runs": [
     {
      "label": "the printed command, --json",
-     "command": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install --json",
+     "command": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t6/bin/cua.mjs install --json",
      "exit": 0,
-     "out": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/20-printed-install.out",
+     "out": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/20-printed-install.out",
      "expectChanged": {
       "sandboxHelper": false,
       "node": false,
@@ -1368,7 +1368,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/21-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/21-smoke.out",
      "watch": {
       "samples": 3355,
       "maxSkyLinux": 0,
@@ -1421,7 +1421,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/22-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/22-witness.out",
      "watch": {
       "samples": 442,
       "maxSkyLinux": 0,
@@ -1482,7 +1482,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/23-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/23-browser.out",
      "watch": {
       "samples": 329,
       "maxSkyLinux": 0,
@@ -1562,7 +1562,7 @@
      "label": "open with CUA_NATIVE_ENGINE=vendor",
      "exit": 1,
      "initialized": false,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/24-open-vendor-env.err",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/24-open-vendor-env.err",
      "watch": {
       "samples": 7,
       "replHost": 0
@@ -1572,7 +1572,7 @@
      "label": "open with \"engine\": \"vendor\" in engine.json",
      "exit": 1,
      "initialized": false,
-     "err": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/25-open-vendor-settings.err",
+     "err": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/25-open-vendor-settings.err",
      "watch": {
       "samples": 7,
       "replHost": 0
@@ -1626,7 +1626,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/26-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/26-browser.out",
      "watch": {
       "samples": 329,
       "maxSkyLinux": 0,
@@ -1761,7 +1761,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/27-smoke.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/27-smoke.out",
      "watch": {
       "samples": 3355,
       "maxSkyLinux": 0,
@@ -1814,7 +1814,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/28-witness.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/28-witness.out",
      "watch": {
       "samples": 449,
       "maxSkyLinux": 0,
@@ -1875,7 +1875,7 @@
        "status": "PASS"
       }
      ],
-     "report": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/29-browser.out",
+     "report": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/29-browser.out",
      "watch": {
       "samples": 328,
       "maxSkyLinux": 0,
@@ -2016,11 +2016,11 @@
   }
  },
  "upgradedHome": {
-  "home": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/upgraded/cua",
+  "home": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/upgraded/cua",
   "olderInstall": {
    "exit": 0,
    "seconds": 30.2,
-   "out": "/Users/new/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/16-older-install.out"
+   "out": "/Users/owner/.local/share/cua-171/m6a-t6/runs/pilot-x64/scratch/16-older-install.out"
   },
   "vendorRelease": "26.928.40906-linux-x64"
  },

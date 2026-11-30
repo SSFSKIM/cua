@@ -7,9 +7,9 @@
 # than 20G free) checked first, and the engine's sha256 against the pin. A development measurement, never counted.
 # usage: handle.sh <name> <family> <plan> <rounds> <trials|-> <load factor|0> <label>=<engine>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task148
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64
 ACC=$D/m5/home-x64-044
 E=$ACC/engine/linux/cua-engine
 PIN=eff8befcf591b937c3b019f32a2b9e36b47d126ffb12b1c187dc18519e4d67ca

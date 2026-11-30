@@ -4,11 +4,11 @@
 # the engines' --stats lines, gzipped. The VM's own copy stays in place.
 # usage: collect-arm.sh <set>:<judge plan>...
 set -u
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-measure-043/docs/evidence/2026-10-28-own-linux-engine/m5/engine-043/measure/arm64
-R=/Users/new/.local/share/cua-171/task132/out
-N=/Users/new/.local/share/cua-171/node24/bin/node
-S=/Users/new/.local/share/cua-171/task132/scripts/t132-tables.mjs
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t132-h71
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-measure-043/docs/evidence/2026-10-28-own-linux-engine/m5/engine-043/measure/arm64
+R=/Users/owner/.local/share/cua-171/task132/out
+N=/Users/owner/.local/share/cua-171/node24/bin/node
+S=/Users/owner/.local/share/cua-171/task132/scripts/t132-tables.mjs
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t132-h71
 mkdir -p "$E"
 scp -q "cua-171-arm64:$R/t132.log" "$E/t132.log"
 for arg in "$@"; do

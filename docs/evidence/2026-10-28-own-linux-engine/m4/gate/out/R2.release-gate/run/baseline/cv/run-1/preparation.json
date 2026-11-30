@@ -1,7 +1,7 @@
 {
   "device": "cua-171",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-pITarw",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-pITarw.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-pITarw",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-pITarw.home",
   "token": "392f7305-5b75-4cc7-a5f6-c6e123fece36",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-pITarw/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-pITarw/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

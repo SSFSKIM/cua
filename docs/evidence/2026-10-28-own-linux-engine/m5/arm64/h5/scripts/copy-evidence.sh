@@ -7,9 +7,9 @@
 # h5/scripts/, and the host lock's task109-arm64 lines.
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task109
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/h5
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/h5
 TR=$D/m5/arm64-h5-traces
 STAGE=$T/vm-copy
 rm -rf "$STAGE"; mkdir -p "$STAGE" "$TR"

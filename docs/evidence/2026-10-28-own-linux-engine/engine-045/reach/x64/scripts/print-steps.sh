@@ -5,9 +5,9 @@
 # <out root>/print/ (kept as the print's record) before its step runs. Display-free.
 # usage: print-steps.sh <out root> <step>...
 set -u
-T=/Users/new/.local/share/cua-171/task162
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t162-x64
-ACC=/Users/new/.local/share/cua-171/m5/home-x64-045
+T=/Users/owner/.local/share/cua-171/task162
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t162-x64
+ACC=/Users/owner/.local/share/cua-171/m5/home-x64-045
 OUT=$1; shift
 f=$T/commands.txt
 : > "$f"

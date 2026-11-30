@@ -3,7 +3,7 @@
 Spec: `docs/doperpowers/specs/2026-10-06-remote-and-linux-design.md`, Phase E acceptance item 6 (and item 1 through the
 relay), re-run against a standing relay instead of Phase E's ngrok tunnel
 (`docs/evidence/2026-10-06-phase-e-remote-acceptance.md`). Branch `feat/hosted-relay` (worktree
-`/Users/new/Developer/GitHub/cua-wt-53`); the relay and the mini both ran `main` at `a1870fb`, because the branch
+`/Users/owner/Developer/GitHub/cua-wt-53`); the relay and the mini both ran `main` at `a1870fb`, because the branch
 changes only deployment files and docs. Date: 2026-10-06, times UTC (PDT + 7).
 
 **Verdict: PASS.** The relay runs at `https://178-104-102-73.sslip.io` with a Let's Encrypt certificate; the Mac mini's
@@ -61,7 +61,7 @@ Before the mini dialled: client credential `503 cua-relay: device offline`, no b
 
 ```
 installed the launchd job com.ssfskim.cua.agent …
-  runs    /Users/new/.nvm/versions/node/v24.18.0/bin/node /Users/new/Developer/GitHub/cua/bin/cua.mjs agent run --relay
+  runs    /Users/owner/.nvm/versions/node/v24.18.0/bin/node /Users/owner/Developer/GitHub/cua/bin/cua.mjs agent run --relay
   status  running, pid 34137
 pass agent.installed …; pass agent.running pid 34137, launchd job gui/501/com.ssfskim.cua.agent
 pass agent.enrolled device nuadM-MUKSbSN4L59EffLQ, relay wss://178-104-102-73.sslip.io/ws

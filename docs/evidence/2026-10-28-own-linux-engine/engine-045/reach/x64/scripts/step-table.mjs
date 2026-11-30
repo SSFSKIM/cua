@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 const [out, wt, label = 'pinned-release', only] = process.argv.slice(2);
 const { STEPS } = await import(join(wt, 'scripts/linux-engine-gate/steps.mjs'));
-const lock = readFileSync('/Users/new/.local/share/cua-171/host-lock.log', 'utf8').split('\n').filter((l) => / h10-x64 /.test(l));
+const lock = readFileSync('/Users/owner/.local/share/cua-171/host-lock.log', 'utf8').split('\n').filter((l) => / h10-x64 /.test(l));
 const zero = existsSync(join(out, 'zero.log')) ? readFileSync(join(out, 'zero.log'), 'utf8').split('\n') : [];
 const loadOf = (line) => (/load=([\d.]+ [\d.]+ [\d.]+)/.exec(line ?? '') ?? [])[1] ?? '-';
 

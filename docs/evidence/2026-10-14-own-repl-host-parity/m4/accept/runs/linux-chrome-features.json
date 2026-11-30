@@ -5,18 +5,18 @@
   "CUA_REPL_HOST": "cua",
   "CUA_BROWSER_SERVICE": "cua",
   "CUA_SHIM_SURFACES": "browser",
-  "CUA_HOME": "/home/admin/.local/share/cua-h4",
-  "CUA_NODE": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node"
+  "CUA_HOME": "/home/user/.local/share/cua-h4",
+  "CUA_NODE": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node"
  },
  "device": "cua-linux",
- "checkout": "/home/admin/Developer/GitHub/cua-parity",
+ "checkout": "/home/user/Developer/GitHub/cua-parity",
  "commit": "a5ccc1b40b85fd688cd4f47d52a70ee3a09ec09b",
  "harnessCommit": "60e5b8672326385b74ff8f34637b07940bf752c6",
  "started": "2026-10-15T18:39:38.429Z",
  "finished": "2026-10-15T18:39:59.038Z",
  "exitCode": 0,
  "report": {
-  "home": "/home/admin/.local/share/cua-h4",
+  "home": "/home/user/.local/share/cua-h4",
   "key": "me",
   "route": "cua",
   "steps": [
@@ -43,10 +43,10 @@
     "name": "me's cua host serves at its pre-listed socket",
     "status": "PASS",
     "detail": {
-     "socket": "/home/admin/.local/share/cua-h4/chrome/b/97bcc14e4aaa.sock",
+     "socket": "/home/user/.local/share/cua-h4/chrome/b/97bcc14e4aaa.sock",
      "pid": 186879,
      "extensionVersion": "0.3.0",
-     "process": "186879 /usr/local/bin/node /home/admin/cua/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
+     "process": "186879 /usr/local/bin/node /home/user/cua/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
     }
    },
    {

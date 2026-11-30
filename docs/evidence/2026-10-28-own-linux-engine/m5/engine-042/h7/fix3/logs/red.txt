@@ -18,23 +18,23 @@
 
 test at test/linux-engine-diff/launch-plan.test.mjs:85:1
 ✖ the review of cf1ef10f, finding 5: each architecture's full plan through --arch, every drop-signals step's contents its printed launch's own (627.25735ms)
-  AssertionError [ERR_ASSERTION]: file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/gate.mjs:115
+  AssertionError [ERR_ASSERTION]: file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/gate.mjs:115
     if (!dir || !existsSync(join(dir, 'google-chrome'))) throw new GateRefused(`no current stable Chrome at ${root} (its \`current\` and \`<version>/bin/google-chrome\`): the canary on it does not start`);
                                                                ^
   
   GateRefused: no current stable Chrome at /tmp/cua171-t-DdBKjc/cua171-launch-plan-Y0z7MK/.local/share/cua-171/chrome-stable (its `current` and `<version>/bin/google-chrome`): the canary on it does not start
-      at currentStableChrome (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/gate.mjs:115:62)
-      at runStep (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/gate.mjs:442:56)
-      at dryLaunch (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/launch-plan.mjs:62:9)
-      at launchPlan (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/launch-plan.mjs:94:37)
-      at async file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/launch-plan.mjs:117:24
+      at currentStableChrome (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/gate.mjs:115:62)
+      at runStep (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/gate.mjs:442:56)
+      at dryLaunch (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/launch-plan.mjs:62:9)
+      at launchPlan (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/launch-plan.mjs:94:37)
+      at async file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-gate/launch-plan.mjs:117:24
   
   Node.js v24.22.1
   
   
   1 !== 0
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:90:12)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/launch-plan.test.mjs:90:12)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)

@@ -1,6 +1,6 @@
 {
-  "checkout": "/home/admin/Developer/GitHub/cua-parity",
-  "home": "/home/admin/.local/share/cua",
+  "checkout": "/home/user/Developer/GitHub/cua-parity",
+  "home": "/home/user/.local/share/cua",
   "commit": "88970a0ab707a382eec09f7108ed7668020753ea",
   "dirty": false,
   "release": "26.928.40906-linux-arm64",
@@ -13,7 +13,7 @@
   "display": ":0",
   "xSession": {
     "DISPLAY": ":0",
-    "XAUTHORITY": "/home/admin/.Xauthority",
+    "XAUTHORITY": "/home/user/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
     "XDG_RUNTIME_DIR": "/run/user/1000",
     "XDG_DATA_DIRS": "/usr/share/openbox:/usr/local/share:/usr/share:/var/lib/snapd/desktop"

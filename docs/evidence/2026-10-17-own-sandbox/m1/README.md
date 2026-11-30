@@ -152,7 +152,7 @@ The report is `accept-native/acceptance.json`. Overall: FAIL.
 **Before side (90cbfe0).** Cells 150/150 and services 41/41, both complete with assertions PASS.
 
 **After side (5d9bf70).** Both suites failed at connect with "MCP exited (1)". The ssh stderr, kept outside the evidence for diagnosis, shows the serve refusing:
-- `sandbox_conflict`: "what JavaScript cells may not read overlaps: `<CUA_HOME>/home/.config/<store>` and `<CUA_HOME>`; `<CUA_HOME>/home/.config/cua` and `<CUA_HOME>`";
+- `sandbox_conflict`: "what JavaScript cells may not read overlaps: `<CUA_HOME>/home/user/<store>` and `<CUA_HOME>`; `<CUA_HOME>/home/user/cua` and `<CUA_HOME>`";
 - raised from `assertDenyListShape`, called by `assertSandboxFits`, called by `openConnection`.
 
 Why it refuses:
@@ -258,7 +258,7 @@ On the controller (macOS, a branch checkout), all eight pass: 32 of 32 across th
 
 **Items 6 and 7, the live probe-secrets failure.** It is the step "error: fail-closed store unreadable: initialize failed". In that phase, scripts/probe-secrets.mjs:353-356 serves with a HOME whose store directory is mode 0000 and expects the call to fail with `secret_unreadable`. Under M1, the launch itself is refused, so `initialize` fails. The reason is src/sandbox/policy.mjs:30-41: when the store's tiers cannot be listed (EACCES), the launch is refused with `sandbox_state_invalid`, because the kernel's deny list would otherwise miss a hidden tier. Both behaviours fail closed. The probe's expectation predates M1's launch-time refusal.
 
-**Item 10, the files that match.** Every match is the home-path rule (`/Users/new/`), never a credential pattern:
+**Item 10, the files that match.** Every match is the home-path rule (`/Users/owner/`), never a credential pattern:
 - scripts/accept/linux-chrome-features.mjs:8
 - scripts/mini-rules.mjs:29
 - test/fixtures/sandbox/seatbelt/tmpdir-relative.json:156, 157, 172, 173

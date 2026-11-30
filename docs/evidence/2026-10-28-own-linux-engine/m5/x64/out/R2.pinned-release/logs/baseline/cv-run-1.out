@@ -1,6 +1,6 @@
 installing 26.928.40906-linux-x64 from https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.928.40906_amd64.deb
 installing Node 24.22.0 for cua's own REPL host from https://nodejs.org/dist/v24.22.0/node-v24.22.0-linux-x64.tar.gz
-device cua-171 (linux): vServer, x64, 8 CPUs Ubuntu 24.04.4 LTS, runtime 26.928.40906-linux-x64, clone fefe306c28, host cua, engine vendor (/Users/new/.local/share/cua-native-baseline/run-19Mt8F/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64), computer surface
+device cua-171 (linux): vServer, x64, 8 CPUs Ubuntu 24.04.4 LTS, runtime 26.928.40906-linux-x64, clone fefe306c28, host cua, engine vendor (/Users/owner/.local/share/cua-native-baseline/run-19Mt8F/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64), computer surface
 cold 1: handshake miss (planned miss)
 cold 2: handshake hit (planned hit)
 cold 3: handshake miss (planned miss)

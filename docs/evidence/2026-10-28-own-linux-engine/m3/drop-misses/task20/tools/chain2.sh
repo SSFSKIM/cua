@@ -1,8 +1,8 @@
 #!/bin/bash
 # chain2.sh: the parked-pointer runs, then the cost run again with paths that keep every effect measurable.
-T=/Users/new/.local/share/cua-171/task20
+T=/Users/owner/.local/share/cua-171/task20
 "$T/park.sh"
-export DISPLAY=:0 XAUTHORITY=/Users/new/.Xauthority
+export DISPLAY=:0 XAUTHORITY=/Users/owner/.Xauthority
 rm -f "$T/runs/cost2.jsonl"
 CUA_BIN=$T/cua-engine-proto node "$T/cost.mjs" "$T/runs/cost2.jsonl" "${COST_TRIALS:-12}" \
   "base=" \

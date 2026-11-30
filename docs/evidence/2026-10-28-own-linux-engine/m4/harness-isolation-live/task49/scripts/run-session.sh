@@ -11,9 +11,9 @@ cp "$phases" "$out/phases.json"
 "$here/owner-check.sh" before > "$out/owner-before.txt" 2>&1
 pid=$(awk '/^owner chrome pid/ {print $4; exit}' "$out/owner-before.txt")
 start=$(awk '/^owner chrome pid/ {print $6; exit}' "$out/owner-before.txt")
-ids=$(DISPLAY=:0 XAUTHORITY=/Users/new/.Xauthority timeout 5 xprop -root _NET_CLIENT_LIST | grep -o '0x[0-9a-f]*')
+ids=$(DISPLAY=:0 XAUTHORITY=/Users/owner/.Xauthority timeout 5 xprop -root _NET_CLIENT_LIST | grep -o '0x[0-9a-f]*')
 count=$(echo "$ids" | grep -c .)
-digest=$(for id in $ids; do DISPLAY=:0 XAUTHORITY=/Users/new/.Xauthority timeout 5 xprop -id "$id" WM_CLASS 2>&1; done | sort | md5sum | cut -c1-12)
+digest=$(for id in $ids; do DISPLAY=:0 XAUTHORITY=/Users/owner/.Xauthority timeout 5 xprop -id "$id" WM_CLASS 2>&1; done | sort | md5sum | cut -c1-12)
 echo "owner pid=$pid start=$start :0 count=$count digest=$digest" | tee "$out/owner-baseline.txt"
 [ -n "$pid" ] || { echo "no owner Chrome found: stopping before anything runs"; exit 3; }
 tmproot=$(mktemp -d /tmp/cua171-task49-XXXXXX)

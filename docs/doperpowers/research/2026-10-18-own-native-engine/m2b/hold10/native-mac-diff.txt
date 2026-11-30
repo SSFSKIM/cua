@@ -1,7 +1,7 @@
 {
   "suite": "native-mac",
   "vendor": {
-    "dir": "/Users/new/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/native-mac/vendor",
+    "dir": "/Users/owner/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/native-mac/vendor",
     "host": "vendor",
     "engine": "vendor",
     "commit": "2f71911eadc693a3ba089631639913a4b16b9348",
@@ -9,7 +9,7 @@
     "runtimeRelease": "26.928.40906-darwin-arm64"
   },
   "cua": {
-    "dir": "/Users/new/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/native-mac/cua",
+    "dir": "/Users/owner/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/native-mac/cua",
     "host": "cua",
     "engine": "cua",
     "commit": "2f71911eadc693a3ba089631639913a4b16b9348",

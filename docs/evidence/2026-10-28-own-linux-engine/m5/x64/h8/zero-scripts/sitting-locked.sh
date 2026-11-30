@@ -4,4 +4,4 @@
 # usage: sitting-locked.sh <cap, e.g. 250m> <hard stop, epoch s> <sitting.sh arguments>
 set -u
 cap=$1; export HARD_STOP=$2; shift 2
-CUA_LOCK_MAX=$cap exec /Users/new/.local/share/cua-171/locked.sh h8-x64 /Users/new/.local/share/cua-171/v5h8/sitting.sh "$@"
+CUA_LOCK_MAX=$cap exec /Users/owner/.local/share/cua-171/locked.sh h8-x64 /Users/owner/.local/share/cua-171/v5h8/sitting.sh "$@"

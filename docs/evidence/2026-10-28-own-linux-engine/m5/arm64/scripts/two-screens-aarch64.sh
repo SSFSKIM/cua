@@ -13,7 +13,7 @@
 #
 #   cd native/linux-engine && tests/two-screens.sh
 set -u
-cd /Users/new/Developer/GitHub/cua/.claude/worktrees/t7-arm64/native/linux-engine
+cd /Users/owner/Developer/GitHub/cua/.claude/worktrees/t7-arm64/native/linux-engine
 dir=$(mktemp -d "${TMPDIR:-/tmp}/cua-two-screens.XXXXXX")
 servers=()
 displays=()

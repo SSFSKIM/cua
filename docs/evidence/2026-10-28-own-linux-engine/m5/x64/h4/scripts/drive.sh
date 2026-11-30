@@ -9,7 +9,7 @@
 # since every later step would refuse on it too; so does exit 5 (the hold appeared).
 # usage: [OUT=<dir>] [FLAGS="..."] drive.sh <step>...   (log: <outroot>/driver.log)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task105
 OUT=${OUT:-$D/m5/out-x64-h4}
 read -ra flags <<<"${FLAGS:-}"

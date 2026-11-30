@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 589360,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "cua",
      "pid": 590068,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-041/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"

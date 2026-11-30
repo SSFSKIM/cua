@@ -1,8 +1,8 @@
 {
- "home": "/Users/new/.local/share/cua-171/t8/reg/logs/fallback/home/cua",
+ "home": "/Users/owner/.local/share/cua-171/t8/reg/logs/fallback/home/cua",
  "kind": "none",
  "reason": "engine_not_installed",
- "remedy": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine",
+ "remedy": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine",
  "steps": [
   {
    "name": "preconditions",
@@ -17,7 +17,7 @@
    "status": "PASS"
   },
   {
-   "name": "the default refuses cua's engine for engine_not_installed, its engine row a failure naming the reason and node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine (cua doctor --json)",
+   "name": "the default refuses cua's engine for engine_not_installed, its engine row a failure naming the reason and node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine (cua doctor --json)",
    "status": "PASS",
    "detail": {
     "mode": "default",
@@ -28,7 +28,7 @@
    }
   },
   {
-   "name": "cua serve refuses the open for engine_not_installed: it exits 1 unanswered, naming the reason and node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine, with no engine below it",
+   "name": "cua serve refuses the open for engine_not_installed: it exits 1 unanswered, naming the reason and node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine, with no engine below it",
    "status": "PASS",
    "detail": {
     "exit": {
@@ -39,7 +39,7 @@
     "samples": 3,
     "observed": [],
     "uninspectable": [],
-    "stderr": "cua: the default engine (cua) selects cua's own engine, and none is installed in this cua home (/Users/new/.local/share/cua-171/t8/reg/logs/fallback/home/cua/engine/linux/cua-engine): install this cua's engine with `node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine` (or a local build with `cua engine build`), or set CUA_NATIVE_ENGINE=vendor for the vendor engine [engine_not_installed]\n  run `node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install`; a `cua` from another checkout installs that checkout's runtime, not this one's\n"
+    "stderr": "cua: the default engine (cua) selects cua's own engine, and none is installed in this cua home (/Users/owner/.local/share/cua-171/t8/reg/logs/fallback/home/cua/engine/linux/cua-engine): install this cua's engine with `node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install --engine` (or a local build with `cua engine build`), or set CUA_NATIVE_ENGINE=vendor for the vendor engine [engine_not_installed]\n  run `node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6a-t8/bin/cua.mjs install`; a `cua` from another checkout installs that checkout's runtime, not this one's\n"
    }
   }
  ],

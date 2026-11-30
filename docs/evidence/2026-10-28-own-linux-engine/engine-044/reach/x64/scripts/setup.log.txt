@@ -20,9 +20,9 @@ electron 44.9.0
    Compiling gethostname v1.1.0
    Compiling image v0.25.10
    Compiling x11rb v0.13.2
-   Compiling linux-engine-diff-xprobe v0.0.0 (/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64/scripts/linux-engine-diff/xprobe)
+   Compiling linux-engine-diff-xprobe v0.0.0 (/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64/scripts/linux-engine-diff/xprobe)
     Finished `release` profile [optimized] target(s) in 28.93s
--rwx------ 2 new new 1749584 Nov 23 02:09 /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64/scripts/linux-engine-diff/xprobe/target/release/xprobe
+-rwx------ 2 new new 1749584 Nov 23 02:09 /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64/scripts/linux-engine-diff/xprobe/target/release/xprobe
 Google Chrome 156.0.8078.73 
 changes after: 0
 == 2026-11-23T10:09:54Z setup done

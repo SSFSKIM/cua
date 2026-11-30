@@ -9,7 +9,7 @@
   "node": "v24.22.1",
   "runtimeRelease": "26.928.40906-linux-x64",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "nodeMode": "managed",
@@ -525,11 +525,11 @@
     {
       "case": "native/cua/computer",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-gXldJl/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-gXldJl/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-gXldJl/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-gXldJl/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -538,11 +538,11 @@
     {
       "case": "native/cua/computer.target",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-YEGjuN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-YEGjuN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-YEGjuN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-YEGjuN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -551,11 +551,11 @@
     {
       "case": "native/cua/computer.launch-app",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-cJNlFb/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-cJNlFb/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-cJNlFb/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-cJNlFb/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -564,11 +564,11 @@
     {
       "case": "native/cua/getapp",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-8NPI1r/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-8NPI1r/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-8NPI1r/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-8NPI1r/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -577,11 +577,11 @@
     {
       "case": "native/cua/listapps",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-eNnXe2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-eNnXe2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-eNnXe2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-eNnXe2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -590,11 +590,11 @@
     {
       "case": "native/cua/listwindows",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-a2KwrI/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-a2KwrI/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-a2KwrI/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-a2KwrI/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -603,11 +603,11 @@
     {
       "case": "native/target-app-decorated-tab/getaxstate",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-o9T0J2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-o9T0J2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-o9T0J2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-o9T0J2/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -616,11 +616,11 @@
     {
       "case": "native/target-app-decorated-tab/getscreenshot",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-z7TS3f/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-z7TS3f/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-z7TS3f/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-z7TS3f/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -629,11 +629,11 @@
     {
       "case": "native/target-app-decorated-tab/getaxstateandscreenshot",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-PdJoya/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-PdJoya/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-PdJoya/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-PdJoya/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -642,11 +642,11 @@
     {
       "case": "native/target-app-decorated-tab/click",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-NsWGLv/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-NsWGLv/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-NsWGLv/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-NsWGLv/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -655,11 +655,11 @@
     {
       "case": "native/target-app-decorated-tab/drag",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-WP4Mbt/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-WP4Mbt/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-WP4Mbt/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-WP4Mbt/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -668,11 +668,11 @@
     {
       "case": "native/app/scroll",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-cZMVC6/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-cZMVC6/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-cZMVC6/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-cZMVC6/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -681,11 +681,11 @@
     {
       "case": "native/target-app-decorated-tab/scroll",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-5I6KcH/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-5I6KcH/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-5I6KcH/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-5I6KcH/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -694,11 +694,11 @@
     {
       "case": "native/target-app-decorated-tab/selecttext",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-cJc4vN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-cJc4vN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-cJc4vN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-cJc4vN/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -707,11 +707,11 @@
     {
       "case": "native/target-app-decorated-tab/setvalue",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-MVusfr/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-MVusfr/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-MVusfr/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-MVusfr/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -720,11 +720,11 @@
     {
       "case": "native/target-app-decorated-tab/performsecondaryaction",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-uT5klo/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-uT5klo/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-uT5klo/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-uT5klo/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -733,11 +733,11 @@
     {
       "case": "native/app/presskey",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-79Kn55/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-79Kn55/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-79Kn55/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-79Kn55/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -746,11 +746,11 @@
     {
       "case": "native/app/typetext",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-dgU7u5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-dgU7u5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-dgU7u5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-dgU7u5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -759,11 +759,11 @@
     {
       "case": "native/app/paste",
       "requested": "vendor",
-      "expected": "/Users/new/.cp/cua-m4t1-cap-oQviT5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+      "expected": "/Users/owner/.cp/cua-m4t1-cap-oQviT5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
       "error": null,
       "observed": [
         {
-          "exe": "/Users/new/.cp/cua-m4t1-cap-oQviT5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+          "exe": "/Users/owner/.cp/cua-m4t1-cap-oQviT5/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
           "kind": "vendor",
           "parent": "trusted-worker.mjs"
         }
@@ -816,8 +816,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -825,19 +825,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-SyV8TA",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-SyV8TA",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-SyV8TA/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-SyV8TA/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -859,8 +859,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -868,19 +868,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-4Fuof2",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-4Fuof2",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-4Fuof2/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-4Fuof2/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -902,8 +902,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -911,19 +911,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-j4RMqz",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-j4RMqz",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-j4RMqz/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-j4RMqz/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -945,8 +945,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -954,19 +954,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-h8l242",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-h8l242",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-h8l242/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-h8l242/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -988,8 +988,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -997,19 +997,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-gNroHm",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-gNroHm",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-gNroHm/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-gNroHm/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1031,8 +1031,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1040,19 +1040,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-toJTca",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-toJTca",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-toJTca/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-toJTca/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1074,8 +1074,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1083,19 +1083,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-6IN8NT",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-6IN8NT",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-6IN8NT/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-6IN8NT/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1117,8 +1117,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1126,19 +1126,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-sTBXPQ",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-sTBXPQ",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-sTBXPQ/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-sTBXPQ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1160,8 +1160,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1169,19 +1169,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-g96ibJ",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-g96ibJ",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-g96ibJ/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-g96ibJ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1203,8 +1203,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1212,19 +1212,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-pK1rpI",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-pK1rpI",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-pK1rpI/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-pK1rpI/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1246,8 +1246,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1255,19 +1255,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-IisRXO",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-IisRXO",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-IisRXO/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-IisRXO/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1289,8 +1289,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1298,19 +1298,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-5m1bfa",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-5m1bfa",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-5m1bfa/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-5m1bfa/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1332,8 +1332,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1341,19 +1341,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-ypktSu",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-ypktSu",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-ypktSu/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-ypktSu/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1375,8 +1375,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1384,19 +1384,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-UES0XC",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-UES0XC",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-UES0XC/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-UES0XC/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1418,8 +1418,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1427,19 +1427,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-ODc7kv",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-ODc7kv",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-ODc7kv/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-ODc7kv/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1461,8 +1461,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1470,19 +1470,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-gXldJl",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-gXldJl",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-gXldJl/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-gXldJl/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1505,8 +1505,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1514,19 +1514,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-YEGjuN",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-YEGjuN",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-YEGjuN/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-YEGjuN/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1549,8 +1549,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1558,19 +1558,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-cJNlFb",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-cJNlFb",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-cJNlFb/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-cJNlFb/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1593,8 +1593,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1602,19 +1602,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-8NPI1r",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-8NPI1r",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-8NPI1r/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-8NPI1r/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1637,8 +1637,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1646,19 +1646,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-eNnXe2",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-eNnXe2",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-eNnXe2/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-eNnXe2/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1681,8 +1681,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1690,19 +1690,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-a2KwrI",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-a2KwrI",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-a2KwrI/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-a2KwrI/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1725,8 +1725,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1734,19 +1734,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-o9T0J2",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-o9T0J2",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-o9T0J2/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-o9T0J2/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1769,8 +1769,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1778,19 +1778,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-z7TS3f",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-z7TS3f",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-z7TS3f/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-z7TS3f/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1813,8 +1813,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1822,19 +1822,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-PdJoya",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-PdJoya",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-PdJoya/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-PdJoya/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1857,8 +1857,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1866,19 +1866,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-NsWGLv",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-NsWGLv",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-NsWGLv/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-NsWGLv/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1901,8 +1901,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1910,19 +1910,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-WP4Mbt",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-WP4Mbt",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-WP4Mbt/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-WP4Mbt/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1945,8 +1945,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1954,19 +1954,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-cZMVC6",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-cZMVC6",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-cZMVC6/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-cZMVC6/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1989,8 +1989,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -1998,19 +1998,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-5I6KcH",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-5I6KcH",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-5I6KcH/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-5I6KcH/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2033,8 +2033,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -2042,19 +2042,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-cJc4vN",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-cJc4vN",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-cJc4vN/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-cJc4vN/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2077,8 +2077,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -2086,19 +2086,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-MVusfr",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-MVusfr",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-MVusfr/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-MVusfr/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2121,8 +2121,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -2130,19 +2130,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-uT5klo",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-uT5klo",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-uT5klo/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-uT5klo/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2165,8 +2165,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -2174,19 +2174,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-79Kn55",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-79Kn55",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-79Kn55/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-79Kn55/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2209,8 +2209,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -2218,19 +2218,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-dgU7u5",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-dgU7u5",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-dgU7u5/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-dgU7u5/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2253,8 +2253,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9",
         "commit": "4afae3e5185150d1448274dc311c03f4b47db076",
         "dirty": false,
         "release": "26.928.40906-linux-x64",
@@ -2262,19 +2262,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-XM2ha9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-m4t1-cap-oQviT5",
+          "home": "/Users/owner/.cp/cua-m4t1-cap-oQviT5",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-m4t1-cap-oQviT5/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-m4t1-cap-oQviT5/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"

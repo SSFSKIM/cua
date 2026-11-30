@@ -31,7 +31,7 @@ packer's input) and published on the relay; two Linux machines then ran the cua 
 ## Tart VM `cua-linux` (aarch64, Chrome 154), 2026-10-07 12:57–13:03 UTC
 
 The checkout `~/cua` was moved to the branch from a git bundle (`a1870fb..wip/h4-linux`, no push). A dedicated home,
-`CUA_HOME=/home/admin/.local/share/cua-h4`, so the negative control is clean and the default home (bound on the vendor
+`CUA_HOME=/home/user/.local/share/cua-h4`, so the negative control is clean and the default home (bound on the vendor
 route, used by the VM's relay agent from `~/cua-58`) is untouched. Both routes now coexist on the VM: OpenAI's
 extension still talks to the default home's vendor host, cua's to this home's launcher.
 
@@ -49,7 +49,7 @@ extension still talks to the default home's vendor host, cua's to this home's la
   default home and this home is not enrolled (an artifact of the dedicated home, not of the route; every other row pass).
 - `CUA_SHIM_SURFACES=browser node verify.mjs` → exit 0, `problems: []`.
 - `node scripts/accept/linux-chrome.mjs` → **PASS**, route `cua`: profiles_list `me` ready; "me's cua host serves at its
-  pre-listed socket" (`chrome/b/97bcc14e4aaa.sock`, pid 112081 `node /home/admin/cua/src/chrome/host.mjs`, extension
+  pre-listed socket" (`chrome/b/97bcc14e4aaa.sock`, pid 112081 `node /home/user/cua/src/chrome/host.mjs`, extension
   0.1.0); `Example Domain` read; tab closed; `end_task`; the host owns no tab after it; `cua serve` exited cleanly; no
   `run/` entry left. One elicitation: origin access for `https://example.com`, accepted for the session.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-source /Users/new/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/env.sh
+source /Users/owner/.claude/jobs/1ea561bc/tmp/117/hold10-20261023-184-188/env.sh
 label=${1:?phase label}
 run=${2:-$R}
 case "$label" in *[!A-Za-z0-9_-]*) exit 2;; esac

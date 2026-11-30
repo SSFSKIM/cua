@@ -135,7 +135,7 @@ The run refuses to start while any gedit runs, so every gedit window it saw was 
   - The serve runs on the VM's own Node v22.23.3.
   - It uses the default cua home (`~/.local/share/cua`).
   - It runs in the X session (`DISPLAY=:0`, `~/.Xauthority`, the session bus).
-- One deliberate difference: cua's host runs on Node v24.18.0 (`/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node`). The new `--node` passes it as `CUA_NODE` in the serve's command environment, recorded in `meta.environment.CUA_NODE` and `meta.ownNode`. The vendor host runs on its pinned v24.21.0.
+- One deliberate difference: cua's host runs on Node v24.18.0 (`/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node`). The new `--node` passes it as `CUA_NODE` in the serve's command environment, recorded in `meta.environment.CUA_NODE` and `meta.ownNode`. The vendor host runs on its pinned v24.21.0.
 - These runs used the clone at `a5ccc1b`. M5 re-measures at its own head, on a quiet machine, with a fresh vendor control in the same sitting.
 - Command: `node scripts/native-baseline.mjs run --device cua-linux --host cua --node <own Node> --out <dir>/cua/run-<n>` for n = 1..3, then `summary <dir>/cua` and `compare <dir>/vendor <dir>/cua`.
 

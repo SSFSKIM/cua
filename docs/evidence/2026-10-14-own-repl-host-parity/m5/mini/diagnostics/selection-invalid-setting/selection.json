@@ -32,14 +32,14 @@
           "cua/taskId": "e98bbc46-89d0-4046-b926-09cda8c88089"
         },
         "launchNode": {
-          "path": "/Users/new/.local/share/cua-parity-selection/m5-M9HpQP/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-selection/m5-M9HpQP/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "host": "vendor",
         "executionFacts": {
           "commit": "8a134abb538def03605bc1a52a26d48a5f4cb23c",
           "dirty": false,
-          "home": "/Users/new/.local/share/cua-parity-selection/m5-M9HpQP",
+          "home": "/Users/owner/.local/share/cua-parity-selection/m5-M9HpQP",
           "ownNode": null
         }
       }
@@ -91,14 +91,14 @@
           "cua/taskId": "b739f2c4-7ee2-4998-b22a-2fe481a75da8"
         },
         "launchNode": {
-          "path": "/Users/new/.local/share/cua-parity-selection/m5-M9HpQP/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-selection/m5-M9HpQP/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "host": "vendor",
         "executionFacts": {
           "commit": "8a134abb538def03605bc1a52a26d48a5f4cb23c",
           "dirty": false,
-          "home": "/Users/new/.local/share/cua-parity-selection/m5-M9HpQP",
+          "home": "/Users/owner/.local/share/cua-parity-selection/m5-M9HpQP",
           "ownNode": null
         }
       }
@@ -126,9 +126,9 @@
   ],
   "installation": {
     "method": "cua install",
-    "home": "/Users/new/.local/share/cua-parity-selection/m5-M9HpQP",
+    "home": "/Users/owner/.local/share/cua-parity-selection/m5-M9HpQP",
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-parity-selection/m5-M9HpQP/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-parity-selection/m5-M9HpQP/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },

@@ -4,7 +4,7 @@
 {"item":"13-legacyLayers","at":1793464384621,"step":3,"kind":"task","task":"activate","args":["textedit"],"result":{"scene":"textedit","ok":true,"frontmost":{"pid":30406,"bundleId":"com.apple.TextEdit"}}}
 {"item":"13-legacyLayers","at":1793464384995,"step":4,"kind":"task","task":"select-source","args":["latin","textedit"],"result":{"ok":true,"which":"latin","switched":true,"requested":"com.apple.keylayout.ABC","current":{"id":"com.apple.keylayout.ABC","name":"ABC"}}}
 {"item":"13-legacyLayers","at":1793464385210,"step":5,"kind":"task","task":"input-source","args":["latin"],"result":{"ok":true,"mode":"latin","reading":{"id":"com.apple.keylayout.ABC","name":"ABC","keyboardLayout":true,"asciiCapable":true,"layout":"com.apple.keylayout.ABC","perContextInput":false}}}
-{"item":"13-legacyLayers","at":1793464385211,"step":6,"kind":"task","task":"engine-json-arm","args":["legacyLayers"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"arm":"legacyLayers"}}
+{"item":"13-legacyLayers","at":1793464385211,"step":6,"kind":"task","task":"engine-json-arm","args":["legacyLayers"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"arm":"legacyLayers"}}
 {"item":"13-legacyLayers","at":1793464385364,"step":7,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"13-legacyLayers","at":1793464389559,"step":8,"kind":"open","session":"on","env":{},"engine":"cua"}
 {"item":"13-legacyLayers","at":1793464390923,"step":9,"kind":"open","session":"off","env":{"CUA_CURSOR":"0"},"engine":"cua"}

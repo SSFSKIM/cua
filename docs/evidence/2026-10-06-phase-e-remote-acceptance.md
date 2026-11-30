@@ -1,7 +1,7 @@
 # Phase E evidence: remote control acceptance (items 1–7)
 
 Spec: `docs/doperpowers/specs/2026-10-06-remote-and-linux-design.md`, milestones E1–E4, acceptance items 1–7. Branch
-`feat/phase-e` (worktree `/Users/new/Developer/GitHub/cua-wt-phase-e` on both Macs; their main checkouts stayed on
+`feat/phase-e` (worktree `/Users/owner/Developer/GitHub/cua-wt-phase-e` on both Macs; their main checkouts stayed on
 `main`). Date: 2026-10-06, times PDT. Pinned runtime `26.928.40906-darwin-arm64` (serverInfo `rmcp 1.5.0`), the Mac's
 real `CUA_HOME` (installed runtime, `school` profile bound).
 

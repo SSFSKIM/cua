@@ -7,8 +7,8 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-171-arm64",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK.home",
     "token": "28a2c96f-4659-411d-9094-cd1a08926bbe",
     "xSession": {
       "DISPLAY": ":1",
@@ -20,7 +20,7 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -35,7 +35,7 @@
       "count": 8
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK.home",
   "xSession": {
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-60024-7865d2adbfb7",
@@ -86,7 +86,7 @@
         },
         "cua/taskId": "da10c371-87e8-45e3-a1fd-5b3a68dc3064",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         },
         "cua/taskId": "557b0c9e-bc9d-4a31-ad49-418305f3816b",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -132,7 +132,7 @@
         },
         "cua/taskId": "e5842b06-b0c3-4b4d-9d02-cdbf2bdbf042",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -155,7 +155,7 @@
         },
         "cua/taskId": "845aa2cd-ad19-4a2b-97a8-5a1f58b1292b",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -178,7 +178,7 @@
         },
         "cua/taskId": "eaeca049-61ef-409a-98be-3f3c08d733be",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "985fada7-b358-473e-8a03-9c2ff4566e51",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -251,11 +251,11 @@
   "nativeEngine": {
     "requested": "cua",
     "bin": null,
-    "expected": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/cua-engine",
+    "expected": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/cua-engine",
     "error": null,
     "observed": [
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/cua-engine",
         "kind": "cua",
         "parent": "supervisor.mjs",
         "service": "cua",
@@ -263,7 +263,7 @@
         "namesItsParent": true
       },
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/cua-engine",
         "kind": "cua",
         "parent": "trusted-worker.mjs",
         "service": "cua"
@@ -330,7 +330,7 @@
         "sha256": "0cbde8f06ca2f70a1ea962fd49452591a2ca16961c746f5d90bfccf53e890d42"
       },
       "installed": {
-        "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/install.json",
+        "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/engine/linux/install.json",
         "build": "pinned",
         "release": "linux-engine-v0.4.0",
         "version": "0.4.0",
@@ -344,11 +344,11 @@
     }
   },
   "commit": "da306cc6319e7e9da282812402308c074b872dee",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK",
   "node": "v26.13.1",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -456,7 +456,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-BUDNbK/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

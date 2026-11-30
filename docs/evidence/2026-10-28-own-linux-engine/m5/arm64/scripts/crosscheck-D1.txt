@@ -1,4 +1,4 @@
-# the drag cross-check: /Users/new/.local/share/cua-171/m5/out-arm64/D1.pinned-release/run/summary.md against /Users/new/.local/share/cua-171/m5/out-arm64-h4/D1.pinned-release/run/summary.md
+# the drag cross-check: /Users/owner/.local/share/cua-171/m5/out-arm64/D1.pinned-release/run/summary.md against /Users/owner/.local/share/cua-171/m5/out-arm64-h4/D1.pinned-release/run/summary.md
 
 | family | kind | cua took | witness | verdict | differs |
 |---|---|---|---|---|---|

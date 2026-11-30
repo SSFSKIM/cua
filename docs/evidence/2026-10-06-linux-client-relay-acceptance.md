@@ -3,7 +3,7 @@
 Spec: `docs/doperpowers/specs/2026-10-06-remote-and-linux-design.md`, Phase E (items 1 and 6, plus the clean-up of
 item 7), re-run with a Linux client against the standing relay of issue #53
 (`docs/evidence/2026-10-06-hosted-relay-acceptance.md`, whose items this run reproduces one for one). Branch
-`feat/linux-client-acceptance` (worktree `/Users/new/Developer/GitHub/cua-wt-54`), docs only; the mini ran `main` at
+`feat/linux-client-acceptance` (worktree `/Users/owner/Developer/GitHub/cua-wt-54`), docs only; the mini ran `main` at
 `eeef390`, the relay `a1870fb` (the commits between change no relay code). Date: 2026-10-06, times UTC (PDT + 7).
 
 **Verdict: PASS.** A headless `claude -p` in an arm64 Ubuntu VM, with only the relayed `cua_repl` server configured,

@@ -1,4 +1,4 @@
-# drag-judge.mjs's load judge, its stored verdicts read row by row (ruling 699): /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4/gate
+# drag-judge.mjs's load judge, its stored verdicts read row by row (ruling 699): /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4/gate
 records read: 61 (out, out-rerun1, c2-f9692898/out, c3-c55c8e08/out); LOAD_P 0.05
 
 | step | cell | lane | lane runs (took) | pinned runs (took) | judged | stored verdict | sides equal | recounted from drag-run rows | by Fisher alone |

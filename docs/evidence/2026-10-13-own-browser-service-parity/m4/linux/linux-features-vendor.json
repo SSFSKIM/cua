@@ -1,5 +1,5 @@
 {
- "home": "/home/admin/.local/share/cua-h4",
+ "home": "/home/user/.local/share/cua-h4",
  "key": "me",
  "route": "cua",
  "steps": [
@@ -26,10 +26,10 @@
    "name": "me's cua host serves at its pre-listed socket",
    "status": "PASS",
    "detail": {
-    "socket": "/home/admin/.local/share/cua-h4/chrome/b/97bcc14e4aaa.sock",
+    "socket": "/home/user/.local/share/cua-h4/chrome/b/97bcc14e4aaa.sock",
     "pid": 5645,
     "extensionVersion": "0.3.0",
-    "process": "5645 /usr/local/bin/node /home/admin/cua-m4/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
+    "process": "5645 /usr/local/bin/node /home/user/cua-m4/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
    }
   },
   {

@@ -7,8 +7,8 @@
 # Fix wave 1: xprobe joined the default sequence and the exit status. The counted run (chain.log.txt) ran the earlier
 # version, whose default lacked xprobe; its rerun named xprobe in STEPS.
 set -u
-T=/Users/new/.local/share/cua-171/t173
-LOCK=/Users/new/.local/share/cua-171/locked.sh
+T=/Users/owner/.local/share/cua-171/t173
+LOCK=/Users/owner/.local/share/cua-171/locked.sh
 log() { echo "$(date -u +%FT%TZ) $*" >> "$T/chain.log"; }
 failed=()
 step() {

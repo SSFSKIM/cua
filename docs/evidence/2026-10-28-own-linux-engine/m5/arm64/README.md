@@ -3,7 +3,7 @@
 **Acceptance on the pinned release, counted.** This first part ran at the frozen head **H‴ = `f6275fb6`**, on the
 acceptance home's own `cua install` of **linux-engine-v0.4.0**: `cua-engine` sha256 `0cbde8f0…`, `cua-engine 0.4.0
 (c55c8e08d9cb)`, the pin's arm64 asset. The pinned rule takes it inside each step. The machine is the GCE arm64 VM
-`dc-linux171arm-996d` (c4a-standard-8, aarch64, uid 501, home /Users/new).
+`dc-linux171arm-996d` (c4a-standard-8, aarch64, uid 501, home /Users/owner).
 
 **Status: complete.** Six parts.
 - **At H‴ on 0.4.0:** setup, H‴'s local proof (passed, by the controller's two rulings below), item 9 (passes), and the
@@ -112,7 +112,7 @@ pinned rule keeps native/linux-engine as released, so the copy was made outside 
 16c16
 < cd "$(dirname "$0")/.."
 ---
-> cd /Users/new/Developer/GitHub/cua/.claude/worktrees/t7-arm64/native/linux-engine
+> cd /Users/owner/Developer/GitHub/cua/.claude/worktrees/t7-arm64/native/linux-engine
 78c78
 <   cargo test --release --locked --target x86_64-unknown-linux-musl --features live --test live_device -- \
 ---

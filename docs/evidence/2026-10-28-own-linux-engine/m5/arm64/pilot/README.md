@@ -66,7 +66,7 @@ here: the fixes go to T4's arm64 part under the pre-flight's §8.1 on both archi
 
 ## The checks before the pilot (`scripts/checks.sh`, `checks.log`)
 
-- `uname -m` gives **aarch64**. The user is uid **501** (`new`), home **/Users/new**, the same in passwd.
+- `uname -m` gives **aarch64**. The user is uid **501** (`new`), home **/Users/owner**, the same in passwd.
 - `:0` is lightdm's autologin session `c1` (x11, seat0). Xorg runs the **dummy** driver (`LoadModule: "dummy"`,
   `/etc/X11/xorg.conf.d/10-cua-dummy.conf`) at **1280x800**, 24 planes, 96 dpi. Openbox is the window manager.
 - **The x64 VM's `:0` is also 1280x800**, on modesetting with `card0`. So no scene meets a different screen size, and

@@ -7,8 +7,8 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-171",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh.home",
     "token": "a060cb20-77e2-4b45-a6b1-b3fbeed64c4a",
     "xSession": {
       "DISPLAY": ":1",
@@ -20,7 +20,7 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -35,7 +35,7 @@
       "count": 8
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh.home",
   "xSession": {
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-335420-223132c7a21c",
@@ -86,7 +86,7 @@
         },
         "cua/taskId": "f3226f7d-ca42-4a8c-88f5-bcba5902a2ac",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         },
         "cua/taskId": "1d8b9989-7e0e-42ec-9f99-2c7f7b132b2f",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -132,7 +132,7 @@
         },
         "cua/taskId": "cf0a44a0-6990-4c78-966d-454a7b5f2799",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -155,7 +155,7 @@
         },
         "cua/taskId": "ae937ae6-4008-47a2-83d6-6a7288b4b544",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -178,7 +178,7 @@
         },
         "cua/taskId": "1721bfbc-ba60-4ac7-a9a0-f51597ae606f",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "a2984531-2b49-4196-b3f3-bc8f0e520b9f",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -273,11 +273,11 @@
   },
   "engineStop": {},
   "commit": "514f5c62dd6c74b1ed24c48f112ca9c35a70eece",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh",
   "node": "v24.22.1",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -385,7 +385,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-2tsLdh/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

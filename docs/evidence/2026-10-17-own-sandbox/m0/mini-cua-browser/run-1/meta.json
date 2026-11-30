@@ -7,15 +7,15 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "mini",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/home",
     "token": "dbcf3d8b-51fd-4cbe-83a7-fda02fe7a2c7",
     "xSession": {},
-    "tmpdir": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/harness-tmp",
+    "tmpdir": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/harness-tmp",
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -30,7 +30,7 @@
       "count": 10
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/home",
   "xSession": {},
   "deviceIdentity": {
     "alias": "mini",
@@ -75,7 +75,7 @@
         },
         "cua/taskId": "2102915f-aa2b-48f2-82c7-424a4aa032bb",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -98,7 +98,7 @@
         },
         "cua/taskId": "0b3e2868-9532-4f39-9bf3-854ecd24b7f2",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -121,7 +121,7 @@
         },
         "cua/taskId": "f7c7edae-50b2-460a-9258-0a16fca4b565",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -144,7 +144,7 @@
         },
         "cua/taskId": "27a40ede-0bfe-44d0-8238-e0e0a42e3ac2",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -167,7 +167,7 @@
         },
         "cua/taskId": "788b0ae6-f704-4552-9fc7-52d3a00d4ddd",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -202,11 +202,11 @@
   "elicitations": [],
   "complete": true,
   "commit": "90cbfe0bd6f21cbde9b656392ee1f2b8dccbc754",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc",
   "node": "v24.18.0",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -240,7 +240,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-uhSXjc/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

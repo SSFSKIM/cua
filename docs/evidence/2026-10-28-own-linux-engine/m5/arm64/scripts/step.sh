@@ -6,7 +6,7 @@
 # Its own lines start with "step.sh " so the driver can lift them into its log.
 # usage: step.sh <step> <out root>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 ACC=$D/m5/home-arm64
 step=$1; OUT=$2

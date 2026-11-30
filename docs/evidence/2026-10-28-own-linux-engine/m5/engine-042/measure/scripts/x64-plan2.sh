@@ -8,7 +8,7 @@
 #   load (2 runs of 26 blocks, the default lane), D1's plain cells and D2 at twice the load (2 runs each, the default lane).
 # usage: x64-plan2.sh <fdaff715 engine> <pid to wait for>
 set -u
-T=/Users/new/.local/share/cua-171/task116
+T=/Users/owner/.local/share/cua-171/task116
 S=$T/scripts
 C=$1
 while kill -0 "$2" 2>/dev/null; do sleep 20; done

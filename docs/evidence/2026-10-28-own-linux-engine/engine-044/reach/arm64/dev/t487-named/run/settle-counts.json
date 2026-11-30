@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 1410764,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "cua:named-gtk4",
      "pid": 1411211,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--desktop",
@@ -64,7 +64,7 @@
      "lane": "cua:named-gtk4",
      "pid": 1411411,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--desktop",
@@ -95,7 +95,7 @@
      "lane": "cua:named-gtk4",
      "pid": 1411632,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--desktop",

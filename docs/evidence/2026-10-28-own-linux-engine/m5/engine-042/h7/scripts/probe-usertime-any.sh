@@ -7,7 +7,7 @@
 # Every process the probe starts is stopped on any exit. Each click is bracketed by this machine's monotonic clock in
 # ms (the clock drop-signals.mjs `serverNow` reads), so the mark's value shows the X server's clock against it.
 set -u
-T=${T:-/Users/new/.local/share/cua-171/task128/probe}
+T=${T:-/Users/owner/.local/share/cua-171/task128/probe}
 mkdir -p "$T"
 prof=$(mktemp -d "$T/prof.XXXXXX")
 fd=$(mktemp "$T/displayfd.XXXXXX")

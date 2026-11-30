@@ -1,4 +1,4 @@
-# m4-gate-P6's dnd cases re-judged: an allowed case's honest misses by one-sided Fisher against the pinned build (p >= 0.05, the pinned build's valid runs at least 30), ok with no effect hard (/Users/new/.local/share/cua-171/gate/out/P6.release-gate/run/results.jsonl)
+# m4-gate-P6's dnd cases re-judged: an allowed case's honest misses by one-sided Fisher against the pinned build (p >= 0.05, the pinned build's valid runs at least 30), ok with no effect hard (/Users/owner/.local/share/cua-171/gate/out/P6.release-gate/run/results.jsonl)
 label: release gate; candidate f7c12e9bc2ca415050c9dd0f955012aedc3f5d0e1fbcd8661daea7bee0b83937 (cua-engine 0.4.0 (514f5c62dd6c))
 
 | case | expect | n | took | honest misses | ok with no effect | error yet took | pinned took | p | verdict | why |

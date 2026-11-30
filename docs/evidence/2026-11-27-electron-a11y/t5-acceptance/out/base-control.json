@@ -1,12 +1,12 @@
 {
  "driver": "linux-electron-a11y",
- "cli": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-t5-base/bin/cua.mjs",
- "home": "/Users/new/.local/share/cua-171/t183/run5/base-home",
+ "cli": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-t5-base/bin/cua.mjs",
+ "home": "/Users/owner/.local/share/cua-171/t183/run5/base-home",
  "baseCli": null,
  "baseHome": null,
  "override": null,
  "display": ":99",
- "electron": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/node_modules/electron/dist/electron",
+ "electron": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/node_modules/electron/dist/electron",
  "scenarios": [
   {
    "scenario": "live1",
@@ -329,7 +329,7 @@
   }
  ],
  "preconditions": [],
- "a11yBus": "unix:path=/Users/new/.local/share/cua-171/t183/run5/xdg-runtime/at-spi/bus_99,guid=b6b4c59a154c687e72d67caf6b0b5994",
+ "a11yBus": "unix:path=/Users/owner/.local/share/cua-171/t183/run5/xdg-runtime/at-spi/bus_99,guid=b6b4c59a154c687e72d67caf6b0b5994",
  "switches": {
   "found": {
    "IsEnabled": true,

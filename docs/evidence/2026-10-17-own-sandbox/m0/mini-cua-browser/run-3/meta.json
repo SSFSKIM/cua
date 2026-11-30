@@ -7,15 +7,15 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "mini",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/home",
     "token": "8d74ef56-8531-4bd9-b41c-77b444443c91",
     "xSession": {},
-    "tmpdir": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/harness-tmp",
+    "tmpdir": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/harness-tmp",
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -30,7 +30,7 @@
       "count": 10
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/home",
   "xSession": {},
   "deviceIdentity": {
     "alias": "mini",
@@ -75,7 +75,7 @@
         },
         "cua/taskId": "157d4cce-1ab3-4947-b019-2d0ddc69cd5a",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -98,7 +98,7 @@
         },
         "cua/taskId": "92188920-6e94-4732-8d07-e9fad78c3c2b",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -121,7 +121,7 @@
         },
         "cua/taskId": "56fae5df-e121-4864-ac62-6905f7cbf107",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -144,7 +144,7 @@
         },
         "cua/taskId": "62959f70-b5c5-4416-bd84-6204d22c1eee",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -167,7 +167,7 @@
         },
         "cua/taskId": "f7665cba-7a79-4f3f-9ed0-adcbdee62c1e",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -202,11 +202,11 @@
   "elicitations": [],
   "complete": true,
   "commit": "90cbfe0bd6f21cbde9b656392ee1f2b8dccbc754",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq",
   "node": "v24.18.0",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -240,7 +240,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-Y6Bmeq/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

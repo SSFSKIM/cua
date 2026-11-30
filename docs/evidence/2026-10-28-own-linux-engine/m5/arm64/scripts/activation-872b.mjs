@@ -45,7 +45,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { performance } from 'node:perf_hooks';
 
-const H = '/Users/new/Developer/GitHub/cua/.claude/worktrees/t7-h4/scripts/linux-engine-diff';
+const H = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/t7-h4/scripts/linux-engine-diff';
 const { parseArgs } = await import(`${H}/cli.mjs`);
 const { runExperiment } = await import(`${H}/experiments.mjs`);
 const { Engine } = await import(`${H}/engine.mjs`);

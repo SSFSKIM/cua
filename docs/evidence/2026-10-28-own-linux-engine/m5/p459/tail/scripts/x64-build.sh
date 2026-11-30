@@ -2,9 +2,9 @@
 # Task 130 on x64: the prototype's static musl release binary from the m5-p459 checkout, as linux-engine.yml builds it,
 # cargo under the host lock (holder task130-x64), stripped, copied out by its commit. Development build, never released.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task130
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459
 sha=$(git -C "$W" rev-parse --short=8 HEAD)
 cd "$W/native/linux-engine" || exit 2
 export CARGO_TARGET_DIR=$T/target-release

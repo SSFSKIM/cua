@@ -41,7 +41,7 @@ outside peers {
 "xtrace -> unnamed (peer ended or pid not shown)": 1
 }
 home paths {}
-browser nss {"<run scratch>/home/.local/share/pki/nssdb/cert9.db": ["chrome (fd/cwd)"], "<run scratch>/home/.local/share/pki/nssdb/key4.db": ["chrome (fd/cwd)"]} {"/tmp/c50-C9Jqie/cua171-run-Z2z6rX/home/.local/share/pki/nssdb": {"first": 4.297, "entries": ["cert9.db", "key4.db", "pkcs11.txt"]}}
+browser nss {"<run scratch>/home/user/share/pki/nssdb/cert9.db": ["chrome (fd/cwd)"], "<run scratch>/home/user/share/pki/nssdb/key4.db": ["chrome (fd/cwd)"]} {"/tmp/c50-C9Jqie/cua171-run-Z2z6rX/home/.local/share/pki/nssdb": {"first": 4.297, "entries": ["cert9.db", "key4.db", "pkcs11.txt"]}}
 browser kinds ["('chrome', 'gpu-process', False, True)", "('chrome', 'renderer', False, True)", "('chrome', 'utility', False, True)", "('chrome', 'zygote', False, True)", "('chrome', None, False, False)", "('chrome', None, True, True)"]
 browser homes (readable) ['/tmp/c50-C9Jqie/cua171-run-Z2z6rX/home']
 meta {"run": "task54-run-bus", "kind": "meta", "experiment": "matrix", "commit": "1525e2beee2bcd81864ef951bf73487cfde4562a", "cua_version": "cua-engine 0.3.0 (7ad6f03d2966)", "families": ["gnome-text-editor", "firefox", "gedit", "gnome-terminal"], "load": false, "audit": true, "occlusion": "covered", "started": "2026-11-03T19:21:40.084Z"}

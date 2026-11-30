@@ -9,9 +9,9 @@
 # the disk (ruling 937) checked before each.
 # usage: a953.sh <plan>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6
 ACC=$D/m5/home-arm64-042
 OUT=$D/m5/a953-arm64-h6
 mkdir -p "$OUT"
@@ -23,7 +23,7 @@ for plan in "$@"; do
   [ -e "$OUT/$plan" ] && { log "$OUT/$plan exists: not started"; exit 2; }
   log "start $plan df ${f}G load=$(cut -d' ' -f1-3 /proc/loadavg)"
   cd "$G" || exit 2
-  CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$ACC" PATH="$D/task59/bin:$D/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$ACC" PATH="$D/task59/bin:$D/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     timeout -s TERM -k 120 45m node "$G/docs/evidence/2026-10-28-own-linux-engine/m5/engine-042/h6/scripts/private-run.mjs" "$G" "$OUT/$plan" \
     "development run, not a release gate (task 122, ruling 953, plan $plan)" -- \
     --experiment drop-signals --family chrome --plan "$plan" --load-factor 2 --cua "$ACC/engine/linux/cua-engine" --run "dev-a953-$plan"

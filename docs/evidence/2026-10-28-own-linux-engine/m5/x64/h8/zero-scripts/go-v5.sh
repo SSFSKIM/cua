@@ -16,7 +16,7 @@
 # It reads only the new run's flags.jsonl, writes only into m5/capture-x64-h8[-<kept name>]/ outside the repository, and
 # is stopped by its stop file once the sitting has ended. SIDECAR=0 leaves it out, and nothing else changes.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/v5h8
 OUT=$D/m5/zero-x64-h8
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/go-v5.log"; }

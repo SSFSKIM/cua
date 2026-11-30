@@ -174,7 +174,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -207,7 +207,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -257,7 +257,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -290,7 +290,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -340,7 +340,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -373,7 +373,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -423,7 +423,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -456,7 +456,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -506,7 +506,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -539,7 +539,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -589,7 +589,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -622,7 +622,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -672,7 +672,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -705,7 +705,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -755,7 +755,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -788,7 +788,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -838,7 +838,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -871,7 +871,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -921,7 +921,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -954,7 +954,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1004,7 +1004,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1037,7 +1037,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1087,7 +1087,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1120,7 +1120,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1170,7 +1170,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1203,7 +1203,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1253,7 +1253,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1286,7 +1286,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1336,7 +1336,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1369,7 +1369,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1419,7 +1419,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1452,7 +1452,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1502,7 +1502,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1535,7 +1535,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1585,7 +1585,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1618,7 +1618,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1668,7 +1668,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1701,7 +1701,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1751,7 +1751,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1784,7 +1784,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1834,7 +1834,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1867,7 +1867,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1917,7 +1917,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -1950,7 +1950,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -2000,7 +2000,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -2033,7 +2033,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -2083,7 +2083,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -2116,7 +2116,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -2166,7 +2166,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,
@@ -2199,7 +2199,7 @@
         "content": [
           {
             "type": "text",
-            "text": "js sandbox unavailable: the deny target /home/cua/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
+            "text": "js sandbox unavailable: the deny target /home/user/.cp/cua-m4t1-cap-PIfiTW.home/.config/claude-secrets does not exist and a missing parent directory lies outside your HOME, so the kernel cannot be denied it; this confined launch is refused; JavaScript never runs unconfined in its place, and nothing was run"
           }
         ],
         "isError": true,

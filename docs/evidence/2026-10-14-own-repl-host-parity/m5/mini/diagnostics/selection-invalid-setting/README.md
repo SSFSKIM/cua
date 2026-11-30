@@ -1,7 +1,7 @@
 # Diagnostic: selection lane stops at row 4 (invalid override), recordings at e24a1cd/d49e6da
 
 ```sh
-node scripts/repl-parity/selection.mjs --device mini --node22 /Users/new/.nvm/versions/node/v22.18.0/bin/node --out <this dir>
+node scripts/repl-parity/selection.mjs --device mini --node22 /Users/owner/.nvm/versions/node/v22.18.0/bin/node --out <this dir>
 ```
 
 Run 2026-10-16 16:48–16:49 UTC from the repl-parity preparation at 8a134ab (mini; selection homes created and removed by

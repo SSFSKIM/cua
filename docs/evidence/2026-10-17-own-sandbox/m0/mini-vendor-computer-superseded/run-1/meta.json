@@ -5,28 +5,28 @@
     "freshInstall": false
   },
   "runtimeReuse": {
-    "approvedHome": "/Users/new/cua-115/home",
+    "approvedHome": "/Users/owner/cua-115/home",
     "release": "26.928.40906-darwin-arm64",
-    "runtimeRoot": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64",
-    "helper": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+    "runtimeRoot": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64",
+    "helper": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
     "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
   },
   "nodeMode": "managed",
   "preparation": {
     "device": "mini",
-    "home": "/Users/new/cua-115/home",
-    "userHome": "/Users/new",
-    "configHome": "/Users/new/.local/share/cua-native-baseline/run-vVenV7/config",
-    "scratch": "/Users/new/.local/share/cua-native-baseline/run-vVenV7",
+    "home": "/Users/owner/cua-115/home",
+    "userHome": "/Users/owner",
+    "configHome": "/Users/owner/.local/share/cua-native-baseline/run-vVenV7/config",
+    "scratch": "/Users/owner/.local/share/cua-native-baseline/run-vVenV7",
     "token": "7ea09a75-49c3-406f-98db-336705ba530d",
     "xSession": {},
     "nodeMode": "managed",
     "nodeOverride": null,
     "runtimeReuse": {
-      "approvedHome": "/Users/new/cua-115/home",
+      "approvedHome": "/Users/owner/cua-115/home",
       "release": "26.928.40906-darwin-arm64",
-      "runtimeRoot": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64",
-      "helper": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+      "runtimeRoot": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64",
+      "helper": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
       "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
     },
     "stashed": [
@@ -34,7 +34,7 @@
       "run"
     ],
     "ownNode": {
-      "path": "/Users/new/cua-115/home/node/24.22.0/bin/node",
+      "path": "/Users/owner/cua-115/home/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -49,7 +49,7 @@
       "count": 10
     }
   },
-  "userHome": "/Users/new",
+  "userHome": "/Users/owner",
   "xSession": {},
   "deviceIdentity": {
     "alias": "mini",
@@ -90,7 +90,7 @@
         "codex/nodeReplExecutionDurationMs": 154,
         "cua/taskId": "131d96ad-7b23-450b-a960-3790024b16b7",
         "cua/nativeExecution": {
-          "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         "codex/nodeReplExecutionDurationMs": 110,
         "cua/taskId": "816c271d-1235-4b5c-b5ec-db32b587c793",
         "cua/nativeExecution": {
-          "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -128,7 +128,7 @@
         "codex/nodeReplExecutionDurationMs": 109,
         "cua/taskId": "34115aba-a69f-46e3-b6a5-961a9eac1b6f",
         "cua/nativeExecution": {
-          "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -147,7 +147,7 @@
         "codex/nodeReplExecutionDurationMs": 104,
         "cua/taskId": "61457013-37ce-4de5-9636-d88e1d54c602",
         "cua/nativeExecution": {
-          "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -166,7 +166,7 @@
         "codex/nodeReplExecutionDurationMs": 104,
         "cua/taskId": "b043c714-aa12-44d2-8231-269fb13efdea",
         "cua/nativeExecution": {
-          "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -185,7 +185,7 @@
         "codex/nodeReplExecutionDurationMs": 105,
         "cua/taskId": "5d89554d-02a4-47e4-9900-0800f066a268",
         "cua/nativeExecution": {
-          "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -227,11 +227,11 @@
   ],
   "complete": true,
   "commit": "8afd143a378bc683c83e5a6b62cfafdc48b50c02",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/cua-115/home",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/cua-115/home",
   "node": "v24.18.0",
   "ownNode": {
-    "path": "/Users/new/cua-115/home/node/24.22.0/bin/node",
+    "path": "/Users/owner/cua-115/home/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -267,7 +267,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+    "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
     "version": "v24.21.0"
   },
   "sandboxLaunch": {

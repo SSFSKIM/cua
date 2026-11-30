@@ -1,4 +1,4 @@
-/Users/new/.local/share/cua-171/task99/proof-h4/npm-test.log: 50 failing
+/Users/owner/.local/share/cua-171/task99/proof-h4/npm-test.log: 50 failing
   test/accept-linux-chrome-features.test.mjs :: a click RPC failure after a completed download remains FAIL and preserves evidence for safe deletion
   test/accept-maws-features.test.mjs :: the download step passes for the fixture's bytes under the Downloads folder and removes the file it proved it made
   test/mcp-http.test.mjs :: over real connections, a session lists no device tools, and DELETE answers only after its run entries are released
@@ -49,7 +49,7 @@
   test/serve-lazy.test.mjs :: the first connection launches at its handshake and records it; a later one answers it and tools/list with no launch, launches once at its first js and never again
   test/serve-lazy.test.mjs :: the record is the runtime's raw answers; a MAWS session and a plain one replaying it each get their own descriptions
   test/serve-lazy.test.mjs :: with a MAWS backend the handshake does not wait for its hello; profiles_list and the first launch do, and prefer its instance
-/Users/new/.local/share/cua-171/task99/proof-h4/npm-test-compare.log: 50 failing
+/Users/owner/.local/share/cua-171/task99/proof-h4/npm-test-compare.log: 50 failing
   test/accept-linux-chrome-features.test.mjs :: a click RPC failure after a completed download remains FAIL and preserves evidence for safe deletion
   test/accept-maws-features.test.mjs :: the download step passes for the fixture's bytes under the Downloads folder and removes the file it proved it made
   test/mcp-http.test.mjs :: over real connections, a session lists no device tools, and DELETE answers only after its run entries are released

@@ -1,4 +1,4 @@
-== /Users/new/.local/share/cua-171/m5/out-x64-h7/L4c.pinned-release/run/results.jsonl: 40 drags, load load2, lanes cua
+== /Users/owner/.local/share/cua-171/m5/out-x64-h7/L4c.pinned-release/run/results.jsonl: 40 drags, load load2, lanes cua
 verdict: pass true; failed []
 findings: ["3 late takes, 3 reported","17 drags whose drag and drop never took, answered as plain drags","T14's share, reported and not a fail: 0 of 20 landed drops answered unconfirmed, within 5%"]
 counts: false_ok 0, unjudged 0, missing_landing 0, false_alarms 0, harness_escapes 0, late 3, late_reported 3, untaken 17, landed 20, unconfirmed_landed 0

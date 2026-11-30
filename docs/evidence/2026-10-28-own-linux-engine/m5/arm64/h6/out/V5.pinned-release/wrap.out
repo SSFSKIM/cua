@@ -4,5 +4,5 @@ negative check: the witness failed the activating stub (stacking, active, focus)
 foreground checks: held (another raised and the top raised back: stacking; the same under one server grab: stacking; the target raised: clean; the focus and the active window switched away and back under one server grab: focus, active; the target activated: clean; another client's override-redirect window mapped: stacking; order restored)
 in-front checks: held (the target activated again: clean; another window activated and the target again: stacking, active, focus; another raised and the target raised back under one server grab: stacking; another client's override-redirect window raised across the target's frame and back under one server grab: stacking)
 run valid; acceptance on the pinned release: every verdict PASS; text restores (the first word put back before a sample): pinned 0, newest 0, cua 0
-results: /Users/new/.local/share/cua-171/m5/out-arm64-h6/V5.pinned-release/run/results.jsonl
+results: /Users/owner/.local/share/cua-171/m5/out-arm64-h6/V5.pinned-release/run/results.jsonl
 {"exit": 0, "samples": 16890, "maps_samples": 5631, "flags": 0, "decoy_connections": 0, "leftovers": [], "processes": 8289, "browsers": 85}

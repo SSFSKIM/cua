@@ -2,7 +2,7 @@
   "label": "signed-cua-scoped",
   "host": "cua",
   "mode": "scoped",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "forward",
   "native": false,
   "started": "2026-10-17T08:11:03.627Z",
@@ -159,6 +159,6 @@
     ]
   },
   "appServers": [],
-  "rawLogDir": "/Users/new/cua-115/scratch/signed-cua-scoped-zlQ2GU/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/signed-cua-scoped-zlQ2GU/slot",
   "finished": "2026-10-17T08:11:04.572Z"
 }

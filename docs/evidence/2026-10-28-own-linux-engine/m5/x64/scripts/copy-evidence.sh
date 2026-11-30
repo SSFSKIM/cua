@@ -4,9 +4,9 @@
 # 13); each file over 1 MB gzipped as the m4 evidence keeps its traces; sockets, the guard's decoy directories and
 # pidfiles left out. Task 89's launchers and records beside them in scripts/ (no secret is read or held by any).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task89
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64
 copy() {  # <src out root> <dst subdir>
   [ -d "$1" ] || return 0
   rm -rf "$DST/$2"; mkdir -p "$DST/$2"

@@ -5,7 +5,7 @@
 # block at twice the load (L1, L2b, L3b, L4a; the gate gives each its load). A driver's exit 2 or 5 (a refused start,
 # or hold-sittings) stops everything after it.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task105
 log() { echo "$(date -u +%FT%TZ) $*" >> "$T/run-private.log"; }
 phase() {  # <name> <env...> -- <steps...>

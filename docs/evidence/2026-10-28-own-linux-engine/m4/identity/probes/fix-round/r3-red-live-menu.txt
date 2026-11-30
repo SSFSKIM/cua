@@ -1,11 +1,11 @@
-   Compiling cua-linux-engine v0.3.0 (/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine)
+   Compiling cua-linux-engine v0.3.0 (/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine)
     Finished `release` profile [optimized] target(s) in 49.73s
      Running unittests src/main.rs (target/release/deps/cua_engine-70057b6b8a99fa9b)
 
 running 1 test
 test engine::identity_faults::a_context_menu_copy_on_a_window_told_apart_by_position_opens_no_menu_and_copies_nothing ... dbus-daemon[1967756]: [session uid=501 pid=1967756] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=501 pid=1968223 comm="python3 -c import gi; gi.require_version('Gtk', '3" label="unconfined")
 dbus-daemon[1967756]: [session uid=501 pid=1967756] Successfully activated service 'org.a11y.Bus'
-dbus-daemon[1968231]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=501 pid=1968232 comm="python3 /Users/new/Developer/GitHub/cua/.claude/wo" label="unconfined")
+dbus-daemon[1968231]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=501 pid=1968232 comm="python3 /Users/owner/Developer/GitHub/cua/.claude/wo" label="unconfined")
 dbus-daemon[1968231]: Successfully activated service 'org.a11y.atspi.Registry'
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 FAILED

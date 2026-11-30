@@ -1,4 +1,4 @@
-# m4-gate-S1 re-judged with #302 encoded (/Users/new/.local/share/cua-171/gate/out-c3/S1.release-gate/run/results.jsonl)
+# m4-gate-S1 re-judged with #302 encoded (/Users/owner/.local/share/cua-171/gate/out-c3/S1.release-gate/run/results.jsonl)
 label: release gate; candidate 751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca (cua-engine 0.4.0 (c55c8e08d9cb)); load factor none
 
 ## electron-input press_key background (shipped, load 0)

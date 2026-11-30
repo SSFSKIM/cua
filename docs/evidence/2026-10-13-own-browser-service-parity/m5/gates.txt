@@ -26,15 +26,15 @@ Ran 32 tests across 1 file. [0.37s]
 exit 0
 
 $ claude plugin validate .
-Validating marketplace manifest: /Users/new/Developer/GitHub/cua-wt-browser-service/.claude-plugin/marketplace.json
+Validating marketplace manifest: /Users/owner/Developer/GitHub/cua-wt-browser-service/.claude-plugin/marketplace.json
 
-Validating plugin: /Users/new/Developer/GitHub/cua-wt-browser-service/CLAUDE.md
+Validating plugin: /Users/owner/Developer/GitHub/cua-wt-browser-service/CLAUDE.md
 
 ⚠ Found 1 warning:
 
   ❯ root: CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.
 
-Validating hooks: /Users/new/Developer/GitHub/cua-wt-browser-service/hooks/hooks.json
+Validating hooks: /Users/owner/Developer/GitHub/cua-wt-browser-service/hooks/hooks.json
 
   ❯ ./mods/register.tsx hooks: session.start{isInteractive=true}, session.start{isInteractive=false}, prompt.edit, command.run{command=secret}, ui.render{component=Pane, requestId=secret}, ui.input{element=secret-value}, ui.close{id=secret}, tool.call, session.append, prompt.compose
   ❯ ./mods/register.tsx hooks on prompt.compose do not run in a plugin a person installs where an organization manages Claude Code: there, these events pass over the plugins you install, and only a plugin the organization lists in managed settings runs them

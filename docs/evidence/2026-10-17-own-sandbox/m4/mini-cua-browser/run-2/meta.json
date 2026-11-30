@@ -7,15 +7,15 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "mini",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk.home",
     "token": "3e5210b4-1cb5-445e-aea1-b8ffbaa1e4bd",
     "xSession": {},
-    "tmpdir": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/harness-tmp",
+    "tmpdir": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/harness-tmp",
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -30,7 +30,7 @@
       "count": 10
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk.home",
   "xSession": {},
   "deviceIdentity": {
     "alias": "mini",
@@ -75,7 +75,7 @@
         },
         "cua/taskId": "647c6bcd-4d18-4958-a732-764aa0e3ff2f",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -98,7 +98,7 @@
         },
         "cua/taskId": "61adc78f-81ff-480c-864a-6c5f28fd2fcc",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -121,7 +121,7 @@
         },
         "cua/taskId": "94ec96e0-3ab5-40da-b220-10933bb3d59a",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -144,7 +144,7 @@
         },
         "cua/taskId": "a8188f79-b58e-4dd9-9ade-ea38438a9d6b",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -167,7 +167,7 @@
         },
         "cua/taskId": "193670dd-87a9-4255-b738-c906f49dcdc1",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -202,11 +202,11 @@
   "elicitations": [],
   "complete": true,
   "commit": "8782604260f3e3dd90a507ea15ecaf887a8c88ab",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk",
   "node": "v24.18.0",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -240,7 +240,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-UTZOwk/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

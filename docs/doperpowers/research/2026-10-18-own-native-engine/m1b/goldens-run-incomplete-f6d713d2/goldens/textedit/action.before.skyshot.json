@@ -1,6 +1,6 @@
 {
  "screenshot": {
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-47339-1-DD45803D.jpg",
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-47339-1-DD45803D.jpg",
   "scale": 2,
   "height": 1720,
   "width": 1220
@@ -31,7 +31,7 @@
    "title": "cua-scene.rtf",
    "value": null,
    "valueMarkdown": null,
-   "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
    "role": "AXWindow",
    "subrole": "AXStandardWindow",
    "roleDescription": "standard window",

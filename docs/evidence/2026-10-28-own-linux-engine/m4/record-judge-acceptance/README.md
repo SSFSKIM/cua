@@ -142,7 +142,7 @@ Both sessions showed the same as part 1:
 - no run process held a path under the person's Chrome profile or NSS databases, or connected to their buses or `:0`
   (attempt 2: 22,889 samples over 2,025 processes);
 - the decoys took no connection;
-- the run's Chrome held `<run scratch>/home/.local/share/pki/nssdb`;
+- the run's Chrome held `<run scratch>/home/user/share/pki/nssdb`;
 - the only mtime that moved is `~/.config/google-chrome`, the owner's live Chrome's own writes.
 
 Each session's TMPDIR held, afterwards, only what part 1's finding 2 describes: the vendor builds' jpgs, plus attempt

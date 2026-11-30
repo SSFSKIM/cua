@@ -19,17 +19,17 @@ $ node -e const p=require("./runtime/releases/26.928.40906-linux-"+process.argv[
 pin 26.928.40906-linux-arm64 length 453477698 sha256 ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd
 (exit 0)
 
-$ stat -c %s %n /Users/new/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
-453477698 /Users/new/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
+$ stat -c %s %n /Users/owner/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
+453477698 /Users/owner/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
 (exit 0)
 
-$ sha256sum /Users/new/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
-ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd  /Users/new/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
+$ sha256sum /Users/owner/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
+ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd  /Users/owner/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb
 (exit 0)
 
 ## 2. Each fixture's own checksums
 
-$ bash -c cd '/Users/new/.local/share/cua-171/vendor-x64-pinned' && sha256sum -c SHA256SUMS && ls -l && wc -l tree-sha256.txt && sha256sum tree-sha256.txt
+$ bash -c cd '/Users/owner/.local/share/cua-171/vendor-x64-pinned' && sha256sum -c SHA256SUMS && ls -l && wc -l tree-sha256.txt && sha256sum tree-sha256.txt
 26.928.40906-linux-x64.tar: OK
 total 209760
 -rw------- 1 new new 214425600 Nov 24 02:04 26.928.40906-linux-x64.tar
@@ -39,7 +39,7 @@ total 209760
 7886c5dc6c39e7985043ba0718fd4bbb60c6f7efef7962f88a1c2492da7bb54f  tree-sha256.txt
 (exit 0)
 
-$ bash -c cd '/Users/new/.local/share/cua-171/vendor-arm64-pinned' && sha256sum -c SHA256SUMS && ls -l && wc -l tree-sha256.txt && sha256sum tree-sha256.txt
+$ bash -c cd '/Users/owner/.local/share/cua-171/vendor-arm64-pinned' && sha256sum -c SHA256SUMS && ls -l && wc -l tree-sha256.txt && sha256sum tree-sha256.txt
 26.928.40906-linux-arm64.tar: OK
 total 203972
 -rw------- 1 new new 208496640 Nov 24 01:53 26.928.40906-linux-arm64.tar
@@ -51,24 +51,24 @@ total 203972
 
 ## 3. The identity check, then the manifest entry (vendor-fixture-pin.mjs)
 
-$ node scripts/linux-engine-gate/vendor-fixture-pin.mjs /var/cache/cua/chatgpt_26.928.40906_amd64.deb /Users/new/.local/share/cua-171/vendor-x64-pinned
+$ node scripts/linux-engine-gate/vendor-fixture-pin.mjs /var/cache/cua/chatgpt_26.928.40906_amd64.deb /Users/owner/.local/share/cua-171/vendor-x64-pinned
 deb /var/cache/cua/chatgpt_26.928.40906_amd64.deb: 474898954 bytes, SHA-256 8094004f1cbccf35deefded15961aa42b4db889121a5d952c5f30cf82bd8ad30: the pinned 26.928.40906-linux-x64 (https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.928.40906_amd64.deb)
-fixture tar /Users/new/.local/share/cua-171/vendor-x64-pinned/26.928.40906-linux-x64.tar: 214425600 bytes, SHA-256 2e6209866473328aa832fcb7b0e1f19b2a435fe803512c2bf578706f83505914
+fixture tar /Users/owner/.local/share/cua-171/vendor-x64-pinned/26.928.40906-linux-x64.tar: 214425600 bytes, SHA-256 2e6209866473328aa832fcb7b0e1f19b2a435fe803512c2bf578706f83505914
 fixture SHA256SUMS names that hash
 compared: the deb's cua_node 2344 files, 326 directories, 0 links; the fixture's 2344 files, 326 directories, 0 links, beside install.json, set aside
 identity: the same names, types, link targets and bytes on both sides, install.json alone set aside
-tree list /Users/new/.local/share/cua-171/vendor-x64-pinned/tree-sha256.txt: 2345 files, SHA-256 7886c5dc6c39e7985043ba0718fd4bbb60c6f7efef7962f88a1c2492da7bb54f, every one the tar's
-wrote the x64 entry of /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-t3/scripts/linux-engine-gate/vendor-fixture.json
+tree list /Users/owner/.local/share/cua-171/vendor-x64-pinned/tree-sha256.txt: 2345 files, SHA-256 7886c5dc6c39e7985043ba0718fd4bbb60c6f7efef7962f88a1c2492da7bb54f, every one the tar's
+wrote the x64 entry of /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-t3/scripts/linux-engine-gate/vendor-fixture.json
 (exit 0)
 
-$ node scripts/linux-engine-gate/vendor-fixture-pin.mjs /Users/new/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb /Users/new/.local/share/cua-171/vendor-arm64-pinned
-deb /Users/new/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb: 453477698 bytes, SHA-256 ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd: the pinned 26.928.40906-linux-arm64 (https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.928.40906_arm64.deb)
-fixture tar /Users/new/.local/share/cua-171/vendor-arm64-pinned/26.928.40906-linux-arm64.tar: 208496640 bytes, SHA-256 fab959715d4087d7bc72805ecd8ab165a8b909609ea1ac272d3987a8497e0d69
+$ node scripts/linux-engine-gate/vendor-fixture-pin.mjs /Users/owner/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb /Users/owner/.local/share/cua-171/vendor-arm64-pinned
+deb /Users/owner/.local/share/cua-171/task144/arm64-deb/chatgpt_26.928.40906_arm64.deb: 453477698 bytes, SHA-256 ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd: the pinned 26.928.40906-linux-arm64 (https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.928.40906_arm64.deb)
+fixture tar /Users/owner/.local/share/cua-171/vendor-arm64-pinned/26.928.40906-linux-arm64.tar: 208496640 bytes, SHA-256 fab959715d4087d7bc72805ecd8ab165a8b909609ea1ac272d3987a8497e0d69
 fixture SHA256SUMS names that hash
 compared: the deb's cua_node 2344 files, 326 directories, 0 links; the fixture's 2344 files, 326 directories, 0 links, beside install.json, set aside
 identity: the same names, types, link targets and bytes on both sides, install.json alone set aside
-tree list /Users/new/.local/share/cua-171/vendor-arm64-pinned/tree-sha256.txt: 2345 files, SHA-256 24340a6e732d56d54f88717efe21ccc522278ca143939f612e50cb5482cfaf45, every one the tar's
-wrote the arm64 entry of /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-t3/scripts/linux-engine-gate/vendor-fixture.json
+tree list /Users/owner/.local/share/cua-171/vendor-arm64-pinned/tree-sha256.txt: 2345 files, SHA-256 24340a6e732d56d54f88717efe21ccc522278ca143939f612e50cb5482cfaf45, every one the tar's
+wrote the arm64 entry of /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-t3/scripts/linux-engine-gate/vendor-fixture.json
 (exit 0)
 
 ## 4. The manifest written

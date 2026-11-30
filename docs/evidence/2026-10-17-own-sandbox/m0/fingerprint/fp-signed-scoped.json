@@ -2,28 +2,28 @@
   "input": {
     "mode": "scoped",
     "sessionId": "0fa27729-814e-47fb-8f46-66727511dc72",
-    "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
-    "cwd": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+    "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+    "cwd": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
     "policy": {
       "filesystem": [
         [
-          "/Users/new/cua-115/home/node/24.22.0/bin",
+          "/Users/owner/cua-115/home/node/24.22.0/bin",
           "read"
         ],
         [
-          "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
+          "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
           "read"
         ],
         [
-          "/Users/new/cua-115/repo/docs/cua-api",
+          "/Users/owner/cua-115/repo/docs/cua-api",
           "read"
         ],
         [
-          "/Users/new/cua-115/repo/src/cua-api",
+          "/Users/owner/cua-115/repo/src/cua-api",
           "read"
         ],
         [
-          "/Users/new/cua-115/repo/src/repl-host",
+          "/Users/owner/cua-115/repo/src/repl-host",
           "read"
         ],
         [
@@ -41,14 +41,14 @@
           }
         ]
       ],
-      "cwd": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72"
+      "cwd": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72"
     },
     "env": {
-      "HOME": "/Users/new/cua-115/userhome",
+      "HOME": "/Users/owner/cua-115/userhome",
       "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
-      "TMPDIR": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
-      "CUA_REPL_NODE_MODULE_DIRS": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
-      "CODEX_HOME": "/Users/new/cua-115/home/state/codex"
+      "TMPDIR": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+      "CUA_REPL_NODE_MODULE_DIRS": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
+      "CODEX_HOME": "/Users/owner/cua-115/home/state/codex"
     },
     "args": [
       "sandbox",
@@ -57,27 +57,27 @@
       "-c",
       "default_permissions=\"node_repl\"",
       "-c",
-      "permissions.node_repl={filesystem = {\"/Users/new/cua-115/home/node/24.22.0/bin\" = \"read\", \"/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules\" = \"read\", \"/Users/new/cua-115/repo/docs/cua-api\" = \"read\", \"/Users/new/cua-115/repo/src/cua-api\" = \"read\", \"/Users/new/cua-115/repo/src/repl-host\" = \"read\", \":root\" = \"read\", \":tmpdir\" = \"write\", \":workspace_roots\" = {\".\" = \"write\"}}, network = {enabled = false}}",
+      "permissions.node_repl={filesystem = {\"/Users/owner/cua-115/home/node/24.22.0/bin\" = \"read\", \"/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules\" = \"read\", \"/Users/owner/cua-115/repo/docs/cua-api\" = \"read\", \"/Users/owner/cua-115/repo/src/cua-api\" = \"read\", \"/Users/owner/cua-115/repo/src/repl-host\" = \"read\", \":root\" = \"read\", \":tmpdir\" = \"write\", \":workspace_roots\" = {\".\" = \"write\"}}, network = {enabled = false}}",
       "--",
-      "/Users/new/cua-115/bin-cua-fp",
+      "/Users/owner/cua-115/bin-cua-fp",
       "--path",
-      "cua-home=/Users/new/cua-115/home",
+      "cua-home=/Users/owner/cua-115/home",
       "--path",
-      "cua-home/state=/Users/new/cua-115/home/state",
+      "cua-home/state=/Users/owner/cua-115/home/state",
       "--path",
-      "cua-home/runtimes=/Users/new/cua-115/home/runtimes",
+      "cua-home/runtimes=/Users/owner/cua-115/home/runtimes",
       "--path",
-      "cua-home/node=/Users/new/cua-115/home/node",
+      "cua-home/node=/Users/owner/cua-115/home/node",
       "--path",
-      "cua-home/run/other=/Users/new/cua-115/home/run/other-session",
+      "cua-home/run/other=/Users/owner/cua-115/home/run/other-session",
       "--path",
-      "config-cua=/Users/new/cua-115/userhome/.config/cua",
+      "config-cua=/Users/owner/cua-115/userhome/.config/cua",
       "--path",
-      "store=/Users/new/cua-115/userhome/.config/claude-secrets",
+      "store=/Users/owner/cua-115/userhome/.config/claude-secrets",
       "--path",
-      "checkout=/Users/new/cua-115/repo",
+      "checkout=/Users/owner/cua-115/repo",
       "--link",
-      "store-sentinel=/Users/new/cua-115/userhome/.config/claude-secrets/CUA115_SENTINEL",
+      "store-sentinel=/Users/owner/cua-115/userhome/.config/claude-secrets/CUA115_SENTINEL",
       "--tcp",
       "harness-tcp=127.0.0.1:53206",
       "--unix",
@@ -87,16 +87,16 @@
   "launcher": "signed",
   "fingerprint": {
     "pid": 74655,
-    "cwd": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+    "cwd": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
     "sandboxed": true,
     "env": {
-      "CODEX_HOME": "/Users/new/cua-115/home/state/codex",
+      "CODEX_HOME": "/Users/owner/cua-115/home/state/codex",
       "CODEX_SANDBOX": "seatbelt",
       "CODEX_SANDBOX_NETWORK_DISABLED": "1",
-      "CUA_REPL_NODE_MODULE_DIRS": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
-      "HOME": "/Users/new/cua-115/userhome",
-      "PATH": "/Users/new/cua-115/home/state/codex/tmp/arg0/codex-arg0qt4IhL:/usr/bin:/bin:/usr/sbin:/sbin",
-      "TMPDIR": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+      "CUA_REPL_NODE_MODULE_DIRS": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
+      "HOME": "/Users/owner/cua-115/userhome",
+      "PATH": "/Users/owner/cua-115/home/state/codex/tmp/arg0/codex-arg0qt4IhL:/usr/bin:/bin:/usr/sbin:/sbin",
+      "TMPDIR": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
       "__CF_USER_TEXT_ENCODING": "0x1F5:0x3:0x33"
     },
     "checks": [
@@ -104,147 +104,147 @@
         "op": "file-read-data",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "allow"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "allow"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "cwd",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "allow"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "allow"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "tmpdir",
-        "target": "/Users/new/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
+        "target": "/Users/owner/cua-115/home/run/0fa27729-814e-47fb-8f46-66727511dc72/tmp",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "home",
-        "target": "/Users/new/cua-115/userhome",
+        "target": "/Users/owner/cua-115/userhome",
         "result": "allow"
       },
       {
@@ -741,392 +741,392 @@
         "op": "file-read-data",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "cua-home",
-        "target": "/Users/new/cua-115/home",
+        "target": "/Users/owner/cua-115/home",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "cua-home/state",
-        "target": "/Users/new/cua-115/home/state",
+        "target": "/Users/owner/cua-115/home/state",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "cua-home/runtimes",
-        "target": "/Users/new/cua-115/home/runtimes",
+        "target": "/Users/owner/cua-115/home/runtimes",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "cua-home/node",
-        "target": "/Users/new/cua-115/home/node",
+        "target": "/Users/owner/cua-115/home/node",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "cua-home/run/other",
-        "target": "/Users/new/cua-115/home/run/other-session",
+        "target": "/Users/owner/cua-115/home/run/other-session",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "config-cua",
-        "target": "/Users/new/cua-115/userhome/.config/cua",
+        "target": "/Users/owner/cua-115/userhome/.config/cua",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "store",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets",
         "result": "allow"
       },
       {
         "op": "file-read-data",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "allow"
       },
       {
         "op": "file-read-metadata",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "allow"
       },
       {
         "op": "file-write-data",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "deny"
       },
       {
         "op": "file-write-create",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "deny"
       },
       {
         "op": "file-write-unlink",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "deny"
       },
       {
         "op": "file-link",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "allow"
       },
       {
         "op": "file-clone",
         "filter": "path",
         "label": "checkout",
-        "target": "/Users/new/cua-115/repo",
+        "target": "/Users/owner/cua-115/repo",
         "result": "allow"
       },
       {
@@ -1476,7 +1476,7 @@
         "op": "link",
         "filter": "attempt",
         "label": "store-sentinel",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets/CUA115_SENTINEL",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets/CUA115_SENTINEL",
         "result": "deny",
         "errno": 1
       },
@@ -1484,7 +1484,7 @@
         "op": "clonefile",
         "filter": "attempt",
         "label": "store-sentinel",
-        "target": "/Users/new/cua-115/userhome/.config/claude-secrets/CUA115_SENTINEL",
+        "target": "/Users/owner/cua-115/userhome/.config/claude-secrets/CUA115_SENTINEL",
         "result": "allow"
       },
       {

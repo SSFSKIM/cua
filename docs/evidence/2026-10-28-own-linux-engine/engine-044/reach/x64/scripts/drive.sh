@@ -8,7 +8,7 @@
 # the controller at once and nothing runs past it; nothing is rerun.
 # usage: OUT=<out root> drive.sh <step>...   (log: <out root>/driver.log)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task148
 OUT=${OUT:?}
 mkdir -p "$OUT"

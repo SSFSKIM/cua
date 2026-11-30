@@ -3,7 +3,7 @@
 # FENCE when given (before V5's sitting: 02:15Z). The steps not yet run are given as arguments.
 # usage: [FENCE=<epoch>] run-load2.sh <step>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task123
 echo "$(date -u +%FT%TZ) load2 start: $* fence ${FENCE:-none}" >> "$T/run-load2.log"
 OUT=$D/m5/out-x64-h6 "$T/drive.sh" "$@"

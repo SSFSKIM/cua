@@ -5,9 +5,9 @@
 # its --version, `file`, the install record and the pinned rule (gate.mjs check --pinned, whose engine_tree must be
 # 77ed101d4's). Under the host lock.
 set -euo pipefail
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t163-h10
-D=/Users/new/.local/share/cua-171/m5
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t163-h10
+D=/Users/owner/.local/share/cua-171/m5
 ACC=$D/home-arm64-045
 R=$D/install-home-arm64-045
 [ -e "$ACC" ] && { echo "$ACC exists: the acceptance home is installed once"; exit 2; }

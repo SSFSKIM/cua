@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 2196161,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -40,7 +40,7 @@
      "lane": "cua:handle",
      "pid": 2197128,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -69,7 +69,7 @@
      "lane": "cua:handle",
      "pid": 2197773,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -98,7 +98,7 @@
      "lane": "cua:handle",
      "pid": 2198249,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-044/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"

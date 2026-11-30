@@ -4,9 +4,9 @@
 # lock's task122-arm64 lines from H7's start.
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/h7
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/h7
 X='--exclude decoy/ --exclude *.sock --exclude STOP --exclude *.pid'
 rm -rf "$DST"; mkdir -p "$DST/scripts"
 rsync -a --no-specials --no-devices $X --exclude 'run/audit-traces/' "$VM:$D/m5/out-arm64-h7/" "$DST/out/"

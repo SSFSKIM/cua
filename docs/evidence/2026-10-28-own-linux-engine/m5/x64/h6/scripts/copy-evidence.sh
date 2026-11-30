@@ -5,9 +5,9 @@
 # ignores *.log, so every .log is kept as .log.txt (task 121's discovery). Task 123's launchers and records beside them
 # in scripts/.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task123
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h6
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h6
 # EXCLUDE names steps still running (their directories are left out until they end), e.g. EXCLUDE="L3a"
 ex=(); for s in ${EXCLUDE:-}; do ex+=(--exclude "$s.pinned-release/" --exclude "$s.driver.out"); done
 copy() {  # <src out root> <dst subdir>

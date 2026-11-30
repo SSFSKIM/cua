@@ -2,7 +2,7 @@
   "label": "signed-vendor-scoped",
   "host": "vendor",
   "mode": "scoped",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "forward",
   "native": true,
   "started": "2026-10-17T08:11:00.902Z",
@@ -91,7 +91,7 @@
     "version": "1.5.0"
   },
   "helperCodexCliPath": [
-    "/Users/new/cua-115/scratch/signed-vendor-scoped-LmHcSl/codex"
+    "/Users/owner/cua-115/scratch/signed-vendor-scoped-LmHcSl/codex"
   ],
   "serveExit": {
     "code": 0,
@@ -542,6 +542,6 @@
       }
     }
   ],
-  "rawLogDir": "/Users/new/cua-115/scratch/signed-vendor-scoped-LmHcSl/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/signed-vendor-scoped-LmHcSl/slot",
   "finished": "2026-10-17T08:11:03.576Z"
 }

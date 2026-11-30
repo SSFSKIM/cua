@@ -5,9 +5,9 @@
 - what: the settle's observations: kate, Qt Creator, Writer, gnome-terminal
 - display: own; load: load2; estimated 32 min
 - run: `m5-pinned-dev-L3d-pilot`; the harness's output in `run/`
-- checkout: /Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64/ at da306cc6319e7e9da282812402308c074b872dee, clean
-- candidate: /Users/new/.local/share/cua-171/m5/pilot-arm64/home/engine/linux/cua-engine (sha256 0cbde8f06ca2f70a1ea962fd49452591a2ca16961c746f5d90bfccf53e890d42 as given)
-- command: `/Users/new/.local/share/cua-171/locked.sh t96-arm64 /Users/new/.local/share/cua-171/node24/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64/scripts/linux-engine-gate/gate.mjs run L3d --pinned /Users/new/.local/share/cua-171/m5/pilot-arm64/home --out /Users/new/.local/share/cua-171/m5/pilot-arm64/out --pilot 2`
+- checkout: /Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64/ at da306cc6319e7e9da282812402308c074b872dee, clean
+- candidate: /Users/owner/.local/share/cua-171/m5/pilot-arm64/home/engine/linux/cua-engine (sha256 0cbde8f06ca2f70a1ea962fd49452591a2ca16961c746f5d90bfccf53e890d42 as given)
+- command: `/Users/owner/.local/share/cua-171/locked.sh t96-arm64 /Users/owner/.local/share/cua-171/node24/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64/scripts/linux-engine-gate/gate.mjs run L3d --pinned /Users/owner/.local/share/cua-171/m5/pilot-arm64/home --out /Users/owner/.local/share/cua-171/m5/pilot-arm64/out --pilot 2`
 - started 2026-11-18T06:08:28.727Z
 - finished 2026-11-18T06:18:23.384Z; exit 0
 - unjudged (a pilot takes no top-up; not passes): 31

@@ -4,21 +4,21 @@
  "environment": {
   "CUA_REPL_HOST": "cua",
   "CUA_SHIM_SURFACES": "computer",
-  "CUA_HOME": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6",
-  "HOME": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/home",
-  "CHROME_CONFIG_HOME": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/home/.config",
-  "XDG_CONFIG_HOME": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/home/.config",
+  "CUA_HOME": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6",
+  "HOME": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/home",
+  "CHROME_CONFIG_HOME": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/home/.config",
+  "XDG_CONFIG_HOME": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/home/.config",
   "CUA_NODE": "(unset)"
  },
  "device": "cua-linux",
- "checkout": "/home/admin/Developer/GitHub/cua-parity",
+ "checkout": "/home/user/Developer/GitHub/cua-parity",
  "commit": "b3cb6dbfde346a7e1e90bd2bc065052853aec056",
  "harnessCommit": "2f837fa527d11fda2f88d10ba3eac04a6bb80865",
  "started": "2026-10-16T21:29:41.232Z",
  "finished": "2026-10-16T21:30:05.010Z",
  "exitCode": 0,
  "report": {
-  "home": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6",
+  "home": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6",
   "sandbox": "(unset: the platform default)",
   "steps": [
    {

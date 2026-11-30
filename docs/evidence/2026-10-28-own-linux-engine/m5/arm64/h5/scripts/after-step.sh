@@ -6,8 +6,8 @@
 # settle counter (`settle-check.mjs`). Counts and the scripts' own lines only.
 # usage: after-step.sh <step dir> <out file>
 set -u
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t109-h5
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t109-h5
 S=$1; F=$2
 {
   echo "== after-step $(date -u +%FT%TZ) $S"

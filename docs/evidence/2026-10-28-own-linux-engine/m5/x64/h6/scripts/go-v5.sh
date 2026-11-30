@@ -4,7 +4,7 @@
 # 10 min for the 1-minute load below 1.0, then launch run-sitting.sh for V5 alone. Any refused precondition exits 3
 # with the reason, and nothing starts on :0.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task123
 OUT=$D/m5/zero-x64-h6
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/go-v5.log"; }

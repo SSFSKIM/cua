@@ -59,7 +59,7 @@
 2026-11-21T04:00:22Z end L3a exit 1 load=16.86 17.05 16.17 
     step.sh 2026-11-21T03:28:17Z start L3a  after 201 s quiet wait: load=0.88 8.51 9.33 stress-ng=none
     step.sh 2026-11-21T04:00:22Z end L3a exit 1 load=16.86 17.05 16.17
-2026-11-21T04:00:22Z FAILED L3a (exit 1): driver stopped; read /Users/new/.local/share/cua-171/m5/out-x64-h6/L3a.driver.out
+2026-11-21T04:00:22Z FAILED L3a (exit 1): driver stopped; read /Users/owner/.local/share/cua-171/m5/out-x64-h6/L3a.driver.out
 2026-11-21T04:02:24Z driver start: L3b L4a L4b L4c fence:  df avail 50G
 2026-11-21T04:02:24Z wait L3b load=2.78 11.54 14.25 df avail 50G
 2026-11-21T04:21:57Z end L3b exit 0 load=16.74 16.72 15.79 

@@ -37,7 +37,7 @@ import { createHash } from 'node:crypto';
 import { createConnection } from 'node:net';
 import { performance } from 'node:perf_hooks';
 
-const H = '/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64/scripts/linux-engine-diff';
+const H = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64/scripts/linux-engine-diff';
 const { parseArgs } = await import(`${H}/cli.mjs`);
 const { runExperiment } = await import(`${H}/experiments.mjs`);
 const { Engine } = await import(`${H}/engine.mjs`);

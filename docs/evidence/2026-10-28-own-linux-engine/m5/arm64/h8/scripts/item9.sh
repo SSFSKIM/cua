@@ -7,15 +7,15 @@
 # usage (under locked.sh): item9.sh            the outer part
 #                          item9.sh inner       inside the private desktop
 set -u
-T=/Users/new/.local/share/cua-171/task136
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8
+T=/Users/owner/.local/share/cua-171/task136
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8
 HERE=$WT/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts
 OUT=$T/item9
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
 pin() { node -e 'const p=require(process.argv[1]);console.log(p.assets.arm64[process.argv[2]] ?? p[process.argv[2]])' "$WT/runtime/engine/linux-engine.json" "$1"; }
 cd "$WT" || exit 2
 if [ "${1:-}" != inner ]; then
-  [ -e /Users/new/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings exists: not started"; exit 3; }
+  [ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings exists: not started"; exit 3; }
   [ -z "$(git status --porcelain)" ] || { echo "the checkout is not clean: not started"; exit 2; }
   rm -rf "$OUT"; mkdir -p "$OUT"
   echo "== item 9 head $(git rev-parse HEAD) pin $(pin release) $(pin sha256) start $(date -u +%FT%TZ) node $(node --version)"
@@ -52,7 +52,7 @@ echo "== cua-engine processes of this home left: $(pgrep -f -c "^$CUA_HOME/engin
 } 2>&1 | sed "s#$FRESH#<fresh>#g" | tee "$T/item9/transcript.txt"
 rm -rf -- "$FRESH"; [ -e "$FRESH" ] && echo "fresh home NOT removed" || echo "fresh home removed"
 # task 136: the doctor on the pinned acceptance home too (home-arm64-043, its run-owned HOME), in the same private session
-P=/Users/new/.local/share/cua-171/m5
+P=/Users/owner/.local/share/cua-171/m5
 PR=$P/install-home-arm64-043
 {
 echo "== CUA_NATIVE_ENGINE=cua cua doctor on the pinned home (CUA_HOME=<home-arm64-043>)"

@@ -129,8 +129,8 @@ Each session:
   `26.928.40906-darwin-arm64`, home the scratch CUA_HOME, `CUA_NODE` unset.
 
 **The answering Node is the managed executable under the scratch home.** In every session, the witnessed supervisor is
-`/Users/new/.local/share/cua-parity-maws/cua-home-KKa48r/node/24.22.0/bin/node --disable-sigusr1
-/Users/new/Developer/GitHub/cua-parity/src/repl-host/supervisor.mjs`. That Node reports v24.22.0, and its real path lies
+`/Users/owner/.local/share/cua-parity-maws/cua-home-KKa48r/node/24.22.0/bin/node --disable-sigusr1
+/Users/owner/Developer/GitHub/cua-parity/src/repl-host/supervisor.mjs`. That Node reports v24.22.0, and its real path lies
 under the home's `node/` (`underHomeNode: true`). It is not the mini's nvm Node v24.18.0 that ran the probe and `cua serve`.
 
 **Electron quit cleanly** (maws-fe's condition). In each attempt the probe sent SIGTERM once and never SIGKILL, and

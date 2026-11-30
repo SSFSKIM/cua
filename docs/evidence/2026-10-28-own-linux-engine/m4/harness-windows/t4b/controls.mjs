@@ -3,7 +3,7 @@
 // run closed; each run's end as the harness records it (scenes.mjs `desktopEnding`). The clean run must pass; every
 // negative control must fail, through the run's own trace, the whole run's record, or both, as each says.
 // argv: the cua engine, the person's window, the window titled as the pre-created control's recorder.
-const WT = '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
+const WT = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
 const { Desktop, desktopEnding } = await import(`${WT}/scenes.mjs`);
 const { Engine } = await import(`${WT}/engine.mjs`);
 const { xdotool } = await import(`${WT}/xtools.mjs`);

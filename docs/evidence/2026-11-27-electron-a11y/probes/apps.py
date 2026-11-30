@@ -152,7 +152,7 @@ def documents(tree):
 
 
 def run(name, argv, session, out, net, flag, variable=False):
-    row = {'probe': 'apps', 'sample': name, 'flag': flag, 'variable': variable, 'network': net, 'argv0': argv[0].replace('/Users/new/.local/share/cua-171/t177/apps/', '')}
+    row = {'probe': 'apps', 'sample': name, 'flag': flag, 'variable': variable, 'network': net, 'argv0': argv[0].replace('/Users/owner/.local/share/cua-171/t177/apps/', '')}
     session.set_status('ScreenReaderEnabled', False)
     session.set_status('IsEnabled', True)
     session.a11y()
@@ -209,7 +209,7 @@ def run(name, argv, session, out, net, flag, variable=False):
         exe = os.readlink(f'/proc/{pid}/exe')
     except OSError:
         exe = None
-    row['exe'] = exe.replace('/Users/new/.local/share/cua-171/t177/apps/', '') if exe else None
+    row['exe'] = exe.replace('/Users/owner/.local/share/cua-171/t177/apps/', '') if exe else None
     row['children'] = child_types(pid)
     row['bridge_library_mapped'] = maps_bridge(pid)
     row['environment'] = environment(pid)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # T8's (task 173) evidence, copied from the run's scratch into the branch's m6b/ directory.
 set -e
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 W=$(cd "$T/wt" && pwd -P)
 D=$W/docs/evidence/2026-10-28-own-linux-engine/m6b
 S=$T/evidence/m6b

@@ -5,9 +5,9 @@
 # home-arm64-045-main (its own `cua install --engine` from the pin, the engine's sha256 against the pin, `check --pinned`).
 # Item 9 and the doctor are not in the reach list (ruling 1102). It stops at the first part that fails.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task165
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t165-main
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t165-main
 MAIN=854103aa58b56521ba85afb4b392e1f3c5a8287d
 L="$D/locked.sh t165-arm64"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/setup-all.log"; }

@@ -1,6 +1,6 @@
 # Codex dependency research
 
-(Research subagent report, 2026-10-13, persisted by the session; read-only investigation. Citation prefixes: C = /Users/new/Developer/GitHub/cua; R = the installed runtime 26.928.40906-darwin-arm64; O = R/cua_node/lib/node_modules/@oai; U = the shallow clone of openai/codex at rust-v0.159.2 (ff6aec96948b70d94983af2641a6b67c94faeff5) under this tmp dir as codex-src; T = this tmp dir (static extraction artifacts: node_repl.strings, codex.strings, sandbox-disassembly.txt, sandbox-config-disassembly.txt, app-server-spawn-disassembly.txt, app-server-request-disassembly.txt, auth-request-disassembly.txt); H = $CUA_HOME/state/codex.)
+(Research subagent report, 2026-10-13, persisted by the session; read-only investigation. Citation prefixes: C = /Users/owner/Developer/GitHub/cua; R = the installed runtime 26.928.40906-darwin-arm64; O = R/cua_node/lib/node_modules/@oai; U = the shallow clone of openai/codex at rust-v0.159.2 (ff6aec96948b70d94983af2641a6b67c94faeff5) under this tmp dir as codex-src; T = this tmp dir (static extraction artifacts: node_repl.strings, codex.strings, sandbox-disassembly.txt, sandbox-config-disassembly.txt, app-server-spawn-disassembly.txt, app-server-request-disassembly.txt, auth-request-disassembly.txt); H = $CUA_HOME/state/codex.)
 
 ## Evidence and revision
 

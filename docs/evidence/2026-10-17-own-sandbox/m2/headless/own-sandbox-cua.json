@@ -1,7 +1,7 @@
 {
   "probe": "own-sandbox",
   "host": "cua",
-  "home": "/Users/new/cua-115/home",
+  "home": "/Users/owner/cua-115/home",
   "packageName": "@img/colour",
   "modes": {
     "scoped": {

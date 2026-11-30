@@ -10,7 +10,7 @@ every native request; nothing of it was stopped, read or modified. Paths: `$CUA_
 
 ```sh
 export CUA_HOME="$(mktemp -d /tmp/cua-accept.XXXXXX)"
-node bin/cua.mjs install --archive /Users/new/codex-app-src/_dist/ChatGPT-darwin-arm64-26.928.40906.zip   # 9 s
+node bin/cua.mjs install --archive /Users/owner/codex-app-src/_dist/ChatGPT-darwin-arm64-26.928.40906.zip   # 9 s
 node bin/cua.mjs doctor --json        # exit 0
 node verify.mjs                       # exit 0
 node scripts/accept-native.mjs --report "$CUA_HOME/acceptance.json"                                  # 1 min 51 s

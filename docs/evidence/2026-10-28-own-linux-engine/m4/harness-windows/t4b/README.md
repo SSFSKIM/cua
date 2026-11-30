@@ -13,7 +13,7 @@ This round fixed them (`scripts/linux-engine-diff/README.md`, "Windows the harne
   the engines' clients is judged, sampled by an audit pass or not.
 
 These are development runs (`--dev`), not a release gate. The candidate is a musl build made as the release workflow
-makes it (`/Users/new/.local/share/cua-171/task36/musl-build.sh`): `cua-engine 0.3.0 (ac4a5367cac9)`, sha256
+makes it (`/Users/owner/.local/share/cua-171/task36/musl-build.sh`): `cua-engine 0.3.0 (ac4a5367cac9)`, sha256
 `8a7f2af94eda5cdacd51ebc2bbbb8517f2bf9d40e0882f105878084264cf2e1f`, static-pie. The engine's sources are those of
 e6ed649f and of every later head of this round. The vendor builds are the pinned and the newest build, as in T4's runs.
 Window ids only; no title of a window the harness did not open is recorded.

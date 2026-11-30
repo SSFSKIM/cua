@@ -8,11 +8,11 @@
 # 2. the two npm test failures at H''' only (test/native-baseline/run.test.mjs), checked for a flake as T5 checked
 #    paste.test.mjs (ruling 743): the file alone, run alternately at H''' (t7-arm64) and main (t7-main), N times each.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees
 N=${N:-10}
-export PATH=$D/node24/bin:$D/bin:/Users/new/.cargo/bin:$PATH
+export PATH=$D/node24/bin:$D/bin:/Users/owner/.cargo/bin:$PATH
 L="$D/locked.sh t7-arm64"
 src=$W/t7-arm64/native/linux-engine/tests/two-screens.sh
 cp=$T/two-screens-aarch64.sh

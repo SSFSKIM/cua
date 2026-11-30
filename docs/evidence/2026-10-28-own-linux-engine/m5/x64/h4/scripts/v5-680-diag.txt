@@ -1,6 +1,6 @@
 == rejudge-late-take-window.mjs
 # pinned-V5 re-judged with the witness span's limit on a late take's drop (the design session, 2026-11-14 (sminos 680))
-label: release gate; candidate c432c8c2bc4f905b32a171f439bd5e500724b8ff7f8f961f64a34437d9241626 (cua-engine 0.4.1 (7522dcb8fb8c)); /Users/new/.local/share/cua-171/m5/zero-x64-h4/V5.pinned-release/run/results.jsonl
+label: release gate; candidate c432c8c2bc4f905b32a171f439bd5e500724b8ff7f8f961f64a34437d9241626 (cua-engine 0.4.1 (7522dcb8fb8c)); /Users/owner/.local/share/cua-171/m5/zero-x64-h4/V5.pinned-release/run/results.jsonl
 
 | verdict row | stored | re-judged | why |
 |---|---|---|---|

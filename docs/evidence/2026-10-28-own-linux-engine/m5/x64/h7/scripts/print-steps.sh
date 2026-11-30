@@ -6,9 +6,9 @@
 # CMDS names the commands file (default commands.txt; L4d at H7.1: commands-l4d.txt).
 # usage: [CMDS=<file name>] print-steps.sh <out root> <step>...
 set -u
-T=/Users/new/.local/share/cua-171/task129
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
-ACC=/Users/new/.local/share/cua-171/m5/home-x64-042
+T=/Users/owner/.local/share/cua-171/task129
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+ACC=/Users/owner/.local/share/cua-171/m5/home-x64-042
 OUT=$1; shift
 f=$T/${CMDS:-commands.txt}
 : > "$f"

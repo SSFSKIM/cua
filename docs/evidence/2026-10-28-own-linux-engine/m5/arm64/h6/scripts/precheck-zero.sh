@@ -4,8 +4,8 @@
 # :0's pointer, leftovers, Firefox and Chrome on PATH (the PATH chain as the sitting gets it), and the run's Node.
 # CHROME_BIN, when set, is the directory put first on PATH for google-chrome (F2's Chrome 158).
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6
 P=$D/task59/bin:$D/node24/bin:$PATH
 [ -n "${CHROME_BIN:-}" ] && P=$CHROME_BIN:$P
 echo "time $(date -u +%FT%TZ)"

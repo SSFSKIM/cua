@@ -8,7 +8,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(realpath -m "$1"); shift
-LIVE=/Users/new/.local/share/cua-171/live-43
+LIVE=/Users/owner/.local/share/cua-171/live-43
 mkdir -p "$out"
 [ -e "$out/run" ] && { echo "$out/run exists: refusing"; exit 2; }
 "$here/owner-check.sh" before > "$out/owner-before.txt" 2>&1

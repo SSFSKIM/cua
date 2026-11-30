@@ -293,7 +293,7 @@ session's to add on `docs/117-progress`).
     when the window list, the focused window or the frontmost application is unread; when a system prompt is the
     focused or frontmost application, or a window above layer 0 belongs to either; or when the focused window is not
     the named one. A prompt merely on screen, neither key nor front (C's two held UserNotificationCenter alerts), is
-    no refusal. Before, it checked only the first layer-0 window. C's probe rows stand (its record says why).
+    no refusal (ruling 1347). Before, it checked only the first layer-0 window. C's probe rows stand (its record says why).
   - Also fixed:
     - the alert guard keeps an Open panel with unread bounds as an unread target;
     - the split judge refuses a PASS step backed only by an incomplete record;

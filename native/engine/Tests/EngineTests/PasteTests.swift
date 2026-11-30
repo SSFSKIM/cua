@@ -533,15 +533,17 @@ final class PasteOperationTests: XCTestCase {
     }
     XCTAssertNil(timedOut.wire["beforeInput"])
 
-    // The second line's check stops it after the first line's ⌘V and Return.
+    // The second line's check stops it after the first line's ⌘V and Return (each event checked twice: after its write
+    // and at its post, scalpel-5#1).
     var characters = 0
     var checks = 0
     var later = meta()
     XCTAssertThrowsError(try run(pasteParts(typing: "a\nb"), pasteboard, effect: effect { EffectReading(range: [characters, 0], characters: characters) },
-                                 checkInFlight: { checks += 1; if checks == 3 { throw userChanged("x") } },
+                                 checkInFlight: { checks += 1; if checks == 5 { throw userChanged("x") } },
                                  postPaste: { _ = pasteboard.appReads(); characters += 1; return true },
                                  postReturn: { characters += 1; return true }, entered: &entered, meta: &later))
-    XCTAssertEqual(checks, 3)
+    XCTAssertEqual(checks, 5)
+    XCTAssertEqual(characters, 2, "the first line's ⌘V and its Return went")
     XCTAssertNil(later.wire["beforeInput"])
   }
 
@@ -746,6 +748,7 @@ final class PasteOperationTests: XCTestCase {
     clock = 0
     let outcome = try run([.content(representations, units: 1)], pasteboard, effect: effect(reading: { EffectReading() }),
                           checkInFlight: { [unowned self] in
+                            guard clock == 0 else { return }  // the first of ⌘V's two checks (the second is at its post)
                             _ = pasteboard.appReads(.string)  // a clipboard manager, 10 ms before ⌘V
                             clock += 10
                           }, postPaste: { [unowned self] in
@@ -770,6 +773,7 @@ final class PasteOperationTests: XCTestCase {
     clock = 0
     XCTAssertThrowsError(try run([.content(plain("x"), units: 1)], pasteboard, effect: effect(reading: { EffectReading() }),
                                  checkInFlight: { [unowned self] in
+                                   guard clock == 0 else { return }  // the first of ⌘V's two checks (the second is at its post)
                                    _ = pasteboard.appReads()  // a clipboard manager, before ⌘V
                                    clock += 5
                                  }, postPaste: { _ = pasteboard.appReads(); return true }, entered: &entered, meta: &meta)) {
@@ -1201,7 +1205,8 @@ final class PasteOperationTests: XCTestCase {
     XCTAssertEqual(pasteParts(typing: ""), [])
   }
 
-  /// A stop midway counts only what landed: the first line and its Return.
+  /// A stop midway counts only what landed: the first line and its Return. Each event is checked twice, after its write
+  /// and at its post (the whole-branch review's scalpel-5#1), so the fifth check is the second ⌘V's first.
   func testAStopMidwayCountsWhatLanded() {
     let pasteboard = TestPasteboard()
     var checks = 0
@@ -1211,7 +1216,7 @@ final class PasteOperationTests: XCTestCase {
     XCTAssertThrowsError(try run(pasteParts(typing: "ab\ncd"), pasteboard, effect: effect { EffectReading(range: nil, characters: characters) },
                                  checkInFlight: {
       checks += 1
-      if checks == 3 { throw userChanged("TextEdit") }
+      if checks == 5 { throw userChanged("TextEdit") }
     }, postPaste: { _ = pasteboard.appReads(); characters += 2; return true }, postReturn: { characters += 1; return true },
        entered: &entered, meta: &meta))
     XCTAssertEqual(entered, 3)
@@ -2642,6 +2647,39 @@ extension PasteActivationTests {
         XCTAssertEqual(Set(seam.posts.filter { $0.kind == .other }.map(\.pid)), [service])
       }
       XCTAssertEqual(pasteboard.strings(), ["the owner's"], "restored or untouched")
+    }
+  }
+
+  /// The whole-branch review's scalpel-5#1: a person's event on the app after the in-flight check that follows the
+  /// pasteboard write, during the reads that come before ⌘V (the key-focus reading at ⌘V here), stops the paste before
+  /// its ⌘V: the check runs again as the last step before the post. On paste and on type_text's paste route, the route a
+  /// Chromium app's text outside the BMP takes on a reliable layout (#420).
+  func testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste() throws {
+    for typed in [false, true] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      let monitor = InterventionMonitor(listenGranted: { true }, createsTap: false)
+      let pasteboard = TestPasteboard()
+      pasteboard.userCopies("the owner's")
+      let owners = pasteboard.board.changeCount
+      var recorded = false
+      // The first frontmost read once the engine took the pasteboard is the key-focus reading at ⌘V: the write and the
+      // check after it come with no read between them, so the event lands after that check.
+      seam.onFrontmostRead = {
+        guard !recorded, pasteboard.board.changeCount != owners else { return }
+        recorded = true
+        monitor.ledger.record(self.target, at: unixMilliseconds())
+      }
+      var keys = 0
+      XCTAssertThrowsError(try pasteToItsEnd(typed ? "😀" : "x", typed: typed, seam: seam, connection: ConnectionState(id: 1, fd: -1),
+                                             pasteboard: pasteboard, onKeyDown: { _ in keys += 1 }, intervention: monitor) { engine, app, context in
+        (engine.interventionGuard(app: app, pid: self.target, requestApp: nil, connection: context.connection), self.target)
+      }) {
+        XCTAssertEqual(($0 as? EngineError)?.errorName, "userIntervened", "typed \(typed)")
+      }
+      XCTAssertTrue(recorded, "typed \(typed): the event landed after the check that follows the write")
+      XCTAssertEqual(keys, 0, "typed \(typed): no ⌘V")
+      XCTAssertEqual(pasteboard.strings(), ["the owner's"], "typed \(typed): restored")
     }
   }
 

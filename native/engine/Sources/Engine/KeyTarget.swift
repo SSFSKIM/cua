@@ -195,11 +195,17 @@ func keyInputResult(_ meta: InputMeta, note: String?, appPid: pid_t, appName: St
 }
 
 /// A key input's error, with its meta (`withMeta`) and, when its keys were posted after a cut-off final read, the notice
-/// after its own sentence (ruling 1210: a typeUnconfirmed after typed text, a ⌘V that timed out).
+/// after its own sentence (ruling 1210: a typeUnconfirmed after typed text, a ⌘V that timed out). An intervention's
+/// answer keeps its account, the notice in it, so the request's own restatement (`execute`'s ended activations) still
+/// runs and keeps the notice (the whole-branch review's scalpel-5#3).
 func keyInputError(_ error: EngineError, _ meta: InputMeta, appPid: pid_t, appName: String,
                    running: ((pid_t) -> (name: String?, bundleIdentifier: String?))? = nil) -> EngineError {
   let carried = withMeta(error, meta)
   guard let notice = keyTargetCutOffNotice(meta, appPid: appPid, appName: appName, running: running) else { return carried }
+  if var account = carried.interruption {
+    account.notice = notice
+    return account.restating(carried, adding: [])
+  }
   return EngineError(code: carried.code, errorName: carried.errorName, message: carried.message + " " + notice, extra: carried.extra)
 }
 

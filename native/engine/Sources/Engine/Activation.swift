@@ -458,13 +458,16 @@ private struct OpenHold {
   }
 }
 
-/// The fake activations' own posts made on the calling thread (#212): subtype 1, and the activation's clicks (at the
-/// window's activation point, or the inert one outside its frame, early, on a join or as a hold unwinds). A request runs
-/// on its connection's thread, so the change across a request is what that request posted, whichever holder's
-/// activation it ran, joined or released; a joiner that shares an activation and consumes no arm posts nothing.
+/// The fake activations' own posts made on the calling thread (#212): subtype 1, the activation's clicks (at the
+/// window's activation point, or the inert one outside its frame, early, on a join or as a hold unwinds), and subtype 2
+/// as an activation ends (a per-action lease's as it unwinds included, which no span's release count sees: the
+/// whole-branch review's scalpel-5#2). A request runs on its connection's thread, so the change across a request is what
+/// that request posted, whichever holder's activation it ran, joined or released; a joiner that shares an activation and
+/// consumes no arm posts nothing, and a release another holder outlives posts no deactivation.
 final class ActivationPosts {
   var activations = 0
   var clicks = 0
+  var deactivations = 0
 
   static var current: ActivationPosts {
     let key = "cua.activationPosts"
@@ -475,12 +478,13 @@ final class ActivationPosts {
   }
 
   /// This thread's counts now, to read the effects since.
-  static var reading: (activations: Int, clicks: Int) { (current.activations, current.clicks) }
+  static var reading: (activations: Int, clicks: Int, deactivations: Int) { (current.activations, current.clicks, current.deactivations) }
 
   /// The effects posted on this thread since `since` (a `reading`).
-  static func effects(since: (activations: Int, clicks: Int)) -> [InputEffect] {
+  static func effects(since: (activations: Int, clicks: Int, deactivations: Int)) -> [InputEffect] {
     let now = current
     return (now.activations > since.activations ? [.activation] : []) + (now.clicks > since.clicks ? [.activationClick] : [])
+      + (now.deactivations > since.deactivations ? [.activationRelease] : [])
   }
 }
 
@@ -847,6 +851,7 @@ final class FakeActivation {
     guard activated, system.frontmost() != pid else { return true }
     consumeArm(.release)
     guard post(subtype: NSEvent.EventSubtype.applicationDeactivated.rawValue) else { return false }
+    ActivationPosts.current.deactivations += 1
     activated = false
     return true
   }

@@ -90,7 +90,7 @@ export function approvalRequest({toolName, target, callId, risk = riskOf(target.
 // remembered answer carries the mark, the connection's and the vendor host's own store's alike. The mark keeps the
 // meaning it had before #216 for the vendor's own code, which reads it from the unaltered reply.
 const PERSISTED_STATE_SOURCE = 'computer-use-persisted-state';
-const APPROVAL_META = 'cua/approval';
+export const APPROVAL_META = 'cua/approval';
 const ANSWERED_BY = ['memory', 'client'];
 const plainRecord = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 // Whether the policy runs under cua's own host: its trusted worker is configured by cua's own setting

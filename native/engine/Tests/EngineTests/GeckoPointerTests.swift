@@ -337,8 +337,8 @@ final class GeckoPointerTests: XCTestCase {
   private func fallbackRoute(_ engine: PageEngine, _ ax: FakeAX, focuses: Bool = true) -> ((inout InputMeta) throws -> Void)? {
     guard refusedPointerCarrier(focusingFallback: true, engine: engine) == .focusPress else { return nil }
     let field = Engine.element(1)
-    return { _ in
-      try focusFallbackByPress(role: ax.roles[1] ?? "", actions: ax.actions[1], app: "Firefox", press: { action in
+    return { meta in
+      try focusFallbackByPress(role: ax.roles[1] ?? "", actions: ax.actions[1], app: "Firefox", effects: meta.effects, press: { action in
         _ = ax.ops.perform(field, action)
         if focuses { ax.values[1]?[kAXFocusedAttribute] = kCFBooleanTrue }
       }, focused: { bool(ax.ops.read(field, kAXFocusedAttribute)) }, now: { ax.clock }, sleep: { ax.clock += $0 })

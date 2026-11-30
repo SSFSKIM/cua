@@ -61,7 +61,7 @@ import {isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseReference} from '../secrets/reference.mjs';
 import {errorNameOf} from './engine/error-names.mjs';
-import {createLinuxPolicy} from './engine/policy.mjs';
+import {APPROVAL_META, createLinuxPolicy} from './engine/policy.mjs';
 import {readInterruption} from './engine/interruption.mjs';
 import {
   SecretInputError, NOTHING_ENTERED, isPlainObject, propertyKey, matchesShape, refuseUnusable, unavailable, readFailure, inputFailed, inputFailedUnentered, concealedInputUnavailable,
@@ -190,7 +190,8 @@ function launchAppId(request) {
 // worker's: createElicitation, requestMeta).
 // On macOS every request's time through handleRpc, success or failure, is set as `cua/serviceMs` through
 // `setResponseMeta` (the trusted worker's nodeRepl.setResponseMeta, on either host) read with `now`, and beside it
-// `cua/errorName`: the engine's name for the error the request threw (./engine/error-names.mjs), else null. `cuaEngine`
+// `cua/errorName`: the engine's name for the error the request threw (./engine/error-names.mjs), else null. On either
+// platform a substituted request clears `cua/approval` through it before its own checks. `cuaEngine`
 // says the selected backend's record that nothing was posted is one a failure's diagnostic may rest on
 // (engineRecordTrusted: cua's macOS engine, or cua's Linux service on the engine the launch verified); with any other
 // backend every failure after substitution may have entered the secret.
@@ -252,6 +253,10 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     }
 
     const {method, rule, field, input, reference} = plan;
+    // The checks below can refuse before the policy's own reset (the service's on macOS, `approved` on Linux), and
+    // response meta merges by key across a cell's calls: cleared here first, so a refused call never carries an earlier
+    // call's approval as its own (the whole-branch review's scalpel-3#4).
+    setResponseMeta({[APPROVAL_META]: null});
     refuseUnusable(reference);
     checkShape(plan);
     if (secretsUnavailable) throw unavailable(secretsUnavailable);

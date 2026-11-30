@@ -53,7 +53,7 @@
 // would. Every remedy names this cua's own installer by its absolute path, `node <this cua>/bin/cua.mjs install
 // --engine` (ruling 1110).
 import {realpathSync} from 'node:fs';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {homedir} from 'node:os';
 import {CuaError} from './errors.mjs';
 import {BUNDLE_ID, engineBuild} from './engine-bundle.mjs';
@@ -382,7 +382,7 @@ function notInUseRow(selection, facts, settings, builds) {
     : code === 'own_host_node_unavailable' || code === 'repl_host_node' ? `cua's own host finds no Node 24 or later (see repl.host)` : `repl.host refuses it (see repl.host)`;
   const parts = [facts.approved === true
     ? `the approved cua Engine.app at ${facts.bundlePath} (version ${facts.engineVersion}, build ${shortBuild(facts.build)}) is installed, and doctor does not launch it while no session would use it`
-    : installState(facts)];
+    : installState(facts, builds)];
   // Below the minimum the remedy speaks for the pending build and the source; otherwise the builds are named as in use.
   if (outdated) parts.push(outdatedRemedy(builds.pending, builds.minimum));
   else if (facts.approved === true) parts.push(...buildWords(facts.build, builds, (_, text) => text));
@@ -392,10 +392,20 @@ function notInUseRow(selection, facts, settings, builds) {
 }
 
 // Why the bundle at the approved location is not the approved engine, and what to run. A build pending beside it is
-// what approve takes first.
-function installState(facts) {
+// what approve takes first, so one older than the minimum (`builds.pending`'s version, when read) is not recommended
+// (the whole-branch review's scalpel-3#5): install builds this plugin's engine pending in its place, unless the bundle
+// at the approved path already is this plugin's engine source, which install leaves as it is, pending build and all.
+function installState(facts, {pending, source, minimum}) {
   const at = facts.bundlePath;
-  if (facts.pending) return `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(facts.pending.build)} is pending beside it (${facts.pending.bundlePath}): cua engine approve, with the owner at the console, puts it in place and approves it`;
+  if (facts.pending) {
+    const state = `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(facts.pending.build)} is pending beside it (${facts.pending.bundlePath})`;
+    if (!pending?.bundlePath || pendingMeetsMinimum(pending, minimum)) return `${state}: cua engine approve, with the owner at the console, puts it in place and approves it`;
+    const stale = `${state}, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
+    if (!(facts.exists && source && facts.build === source)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
+    const slot = dirname(facts.pending.bundlePath);
+    return `${stale}, and the bundle at ${at} already is this plugin's engine source, which cua install --engine leaves as it is: `
+      + `remove ${slot} and ${join(dirname(slot), 'pending.json')}, then cua engine approve (the owner at the console) approves that bundle`;
+  }
   if (!facts.exists) return `no bundle at ${at}: build it with cua install --engine, then approve it with cua engine approve (the owner at the console)`;
   if (facts.approved === null) return `the signature of the bundle at ${at} could not be read (${facts.signature?.reason ?? 'unknown'}), so it is not taken as approved; codesign may be waiting behind a prompt at the console`;
   if (facts.approvedBuild && facts.approvedBuild !== facts.build) return `the bundle at ${at} is build ${shortBuild(facts.build)}, but approved.json approves build ${shortBuild(facts.approvedBuild)}: run cua engine approve with the owner at the console`;
@@ -434,8 +444,14 @@ function buildWords(approvedBuild, {pending, source, minimum}, say) {
   const words = [];
   if (pending && pendingMeetsMinimum(pending, minimum))
     words.push(`a new build is pending; cua engine approve to use it (pending build ${shortBuild(pending.build)}, version ${pending.engineVersion}, built ${pending.builtAt ?? 'at an unknown time'})`);
-  else if (pending?.bundlePath)
-    words.push(`build ${shortBuild(pending.build)} is pending beside it, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used: cua install --engine builds this plugin's engine pending in its place`);
+  else if (pending?.bundlePath) {
+    // Install replaces it only when the approved build is not this plugin's source already; where it is, install is a
+    // no-op that keeps the pending build (engine.mjs buildEngine), and there is nothing to approve (scalpel-3#6).
+    const stale = `build ${shortBuild(pending.build)} is pending beside it, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
+    words.push(source && approvedBuild === source
+      ? `${stale}; the approved build already is this plugin's engine source, so nothing needs approving (cua install --engine leaves this pending build as it is)`
+      : `${stale}: cua install --engine builds this plugin's engine pending in its place`);
+  }
   else if (pending)
     words.push(`pending.json names build ${shortBuild(pending.build)}, which no bundle here holds: cua install --engine builds this plugin's engine pending`);
   const approvable = pending && pendingMeetsMinimum(pending, minimum) && pending.build === source;

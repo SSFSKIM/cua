@@ -184,3 +184,22 @@ test('the schema: unknown keys dropped at every level, a path key dropped, a tim
   for (const leaked of [PASTED, '/Volumes', '/Users/runner', 'Owner Mail', 'owner-thread']) assert.ok(!text.includes(leaked), leaked);
   assert.equal(projectCapture('not an object', {}), null);
 });
+
+// HIGH re-review F: a field with its own grammar (a crash's exception type and signal, its termination namespace, a
+// step's signal) is gated too at the publication boundary: an uppercase code can have a serial number's shape, which
+// the grammar alone admits. Each refusal is counted; a real code still publishes. Made-up values.
+test('a code field shaped like a serial number is refused at the boundary, counted; a real code publishes', () => {
+  const serial = 'C02ZK1ABMD6T', counts = {};
+  const out = projectCapture({steps: [{name: 'sample', signal: 'SIGC02ZK1AB'}, {name: 'spindump', signal: 'SIGKILL'}],
+    reports: [{where: 'user', kind: 'crash', exception: {type: serial, signal: serial}, termination: {namespace: serial, code: 9}, frames: []},
+      {where: 'user', kind: 'crash', exception: {type: 'EXC_BAD_ACCESS', signal: 'SIGSEGV'}, termination: {namespace: 'SIGNAL', code: 11}, frames: []}]}, counts);
+  assert.deepEqual(out.reports.map(r => [r.exception, r.termination]), [[{type: null, signal: null}, {namespace: null, code: 9}],
+    [{type: 'EXC_BAD_ACCESS', signal: 'SIGSEGV'}, {namespace: 'SIGNAL', code: 11}]]);
+  assert.deepEqual(out.steps.map(s => s.signal), [null, 'SIGKILL']);
+  assert.ok(!JSON.stringify(out).includes('C02ZK1AB'));
+  assert.equal(counts['gate: refused'], 4);
+  // The device's parse holds the same rule: a crash report's namespace of that shape is not read either.
+  const text = `${JSON.stringify({app_name: 'cua-engine', bug_type: '309'})}\n${JSON.stringify({procName: 'cua-engine', exception: {type: serial, signal: 'SIGSEGV'}, termination: {namespace: serial, code: 9}, threads: []})}`;
+  const parsed = parseReport('cua-engine-2026-11-28-211504.ips', text, {});
+  assert.deepEqual([parsed.exception, parsed.termination], [{type: null, signal: 'SIGSEGV'}, {namespace: null, code: 9}]);
+});

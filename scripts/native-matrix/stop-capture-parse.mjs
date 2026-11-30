@@ -137,8 +137,9 @@ export function reportName(name, counts) {
 }
 // The one .ips body read: an ordinary JSON crash report's.
 const IPS_CRASH = 309;
+// A code of the report's grammar that also passes the gate: the grammar alone admits a serial number's shape.
 const CODE = /^[A-Z][A-Z0-9_ ()]{0,63}$/;
-const codeOf = s => (typeof s === 'string' && CODE.test(s) ? s : null);
+const codeOf = (s, counts) => (typeof s === 'string' && CODE.test(s) ? gate(s, counts) : null);
 const numberOf = v => (Number.isSafeInteger(v) ? v : typeof v === 'string' && /^(0x[0-9a-f]+|\d+)$/i.test(v) ? Number(v) : null);
 export function parseReport(name, text, counts) {
   const ext = REPORT_NAME.exec(name)?.[1] ?? null;
@@ -154,8 +155,8 @@ export function parseReport(name, text, counts) {
     const images = Array.isArray(body?.usedImages) ? body.usedImages : [];
     const thread = Array.isArray(body?.threads) ? body.threads.find(t => t?.triggered) ?? body.threads[0] : null;
     return {kind: 'crash', bugType, process: gate(body?.procName ?? header?.app_name ?? '', counts),
-      exception: body?.exception ? {type: codeOf(body.exception.type), signal: codeOf(body.exception.signal)} : null,
-      termination: body?.termination ? {namespace: codeOf(body.termination.namespace), code: numberOf(body.termination.code)} : null,
+      exception: body?.exception ? {type: codeOf(body.exception.type, counts), signal: codeOf(body.exception.signal, counts)} : null,
+      termination: body?.termination ? {namespace: codeOf(body.termination.namespace, counts), code: numberOf(body.termination.code)} : null,
       frames: (thread?.frames ?? []).slice(0, STACK_FRAMES).map(f => frameOf(f?.symbol ?? '???', images[f?.imageIndex]?.name ?? '???', f?.symbolLocation ?? null, counts))};
   }
   if (!ext) return failed('unknown');
@@ -166,8 +167,9 @@ export function parseReport(name, text, counts) {
   const frames = crashed ? crashed.split('\n').map(l => /^\d+\s+(\S+)\s+0x[0-9a-f]+\s+(.+?)(?: \+ (\d+))?$/.exec(l)).filter(Boolean).slice(0, STACK_FRAMES).map(m => frameOf(m[2], m[1], m[3] === undefined ? null : Number(m[3]), counts))
     : parseSpindump(text, {})?.threads[0]?.frames ?? [];
   if (!process && !frames.length) return failed(ext);
-  return {kind: ext, process: process ? gate(process, counts) : null, exception: codeOf(field('Exception Type')?.split(' ')[0]) ? {type: codeOf(field('Exception Type').split(' ')[0]), signal: null} : null,
-    termination: termination ? {namespace: codeOf(termination[1]), code: numberOf(termination[2])} : null, frames};
+  const exceptionType = codeOf(field('Exception Type')?.split(' ')[0], counts);
+  return {kind: ext, process: process ? gate(process, counts) : null, exception: exceptionType ? {type: exceptionType, signal: null} : null,
+    termination: termination ? {namespace: codeOf(termination[1], counts), code: numberOf(termination[2])} : null, frames};
 }
 
 // ---- the publication schema ---------------------------------------------------------------------------------------
@@ -187,6 +189,9 @@ const int = v => (Number.isSafeInteger(v) ? v : null);
 const bool = v => (typeof v === 'boolean' ? v : null);
 const oneOf = (v, list) => (list.includes(v) ? v : null);
 const matching = (v, re) => (typeof v === 'string' && re.test(v) ? v : null);
+// A string of its field's grammar that also passes the gate (its refusal counted): a grammar can admit an identifier's
+// shape (an uppercase code a serial number's).
+const gated = (v, re, counts) => (matching(v, re) === null ? null : gate(v, counts));
 const timeOf = v => (typeof v === 'string' && ISO_TIME.test(v) ? v : Number.isSafeInteger(v) && v > 0 ? v : null);
 const textOf = (v, counts) => (typeof v === 'string' ? gate(v, counts) : null);
 const isObject = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -204,7 +209,7 @@ function mapOf(v, f, counts, keys = null) {
   return out;
 }
 const STATE = /^[A-Za-z<>+]{1,8}$/;
-const codeOrNull = v => matching(v, /^[A-Z][A-Z0-9_ ()]{0,63}$/);
+const codeOrNull = (v, counts) => gated(v, CODE, counts);
 const frameOut = (f, counts) => ({symbol: textOf(f.symbol, counts), binary: textOf(f.binary, counts), offset: int(f.offset)});
 const threadOut = (t, counts) => ({samples: int(t.samples), main: bool(t.main), frames: listOf(t.frames, f => frameOut(f, counts), STACK_FRAMES)});
 const skippedOf = v => oneOf(v, Object.values(SKIPPED));
@@ -217,7 +222,7 @@ export function projectCapture(a, counts) {
   const out = {
     hosted: a.hosted === true, at: timeOf(a.at), boundMs: int(a.boundMs), spentMs: int(a.spentMs),
     steps: listOf(a.steps, s => ({name: textOf(s.name, counts), ms: int(s.ms), timedOut: bool(s.timedOut), exit: int(s.exit), groupGone: bool(s.groupGone),
-      signal: matching(s.signal, /^SIG[A-Z0-9]{1,10}$/), error: matching(s.error, /^(?:E[A-Z]{2,15}|spawn|unread)$/), skipped: skippedOf(s.skipped), truncated: bool(s.truncated)}), 256),
+      signal: gated(s.signal, /^SIG[A-Z0-9]{1,10}$/, counts), error: matching(s.error, /^(?:E[A-Z]{2,15}|spawn|unread)$/), skipped: skippedOf(s.skipped), truncated: bool(s.truncated)}), 256),
     processes: listOf(a.processes, p => ({role: oneOf(p.role, ROLES), pid: int(p.pid), name: textOf(p.name, counts), state: matching(p.state, STATE),
       evidence: oneOf(p.evidence, Object.values(EVIDENCE))})),
     stacks: listOf(a.stacks, k => ({role: oneOf(k.role, ROLES), pid: int(k.pid), name: textOf(k.name, counts), tool: oneOf(k.tool, TOOLS), state: matching(k.state, STATE),
@@ -226,8 +231,8 @@ export function projectCapture(a, counts) {
       processes: mapOf(log.processes, p => (isObject(p) ? {count: int(p.count), first: timeOf(p.first), last: timeOf(p.last), levels: mapOf(p.levels, int, counts, [...LOG_LEVELS, 'other'])} : null), counts),
       subsystems: mapOf(log.subsystems, int, counts), engine: mapOf(log.engine, int, counts, [...ENGINE_LOG_CATEGORIES, 'other']), unparsed: int(log.unparsed)},
     reports: listOf(a.reports, r => ({where: oneOf(r.where, WHERE), name: textOf(r.name, counts), kind: oneOf(r.kind, KINDS), bugType: int(r.bugType), process: textOf(r.process, counts),
-      exception: isObject(r.exception) ? {type: codeOrNull(r.exception.type), signal: codeOrNull(r.exception.signal)} : null,
-      termination: isObject(r.termination) ? {namespace: codeOrNull(r.termination.namespace), code: int(r.termination.code)} : null,
+      exception: isObject(r.exception) ? {type: codeOrNull(r.exception.type, counts), signal: codeOrNull(r.exception.signal, counts)} : null,
+      termination: isObject(r.termination) ? {namespace: codeOrNull(r.termination.namespace, counts), code: int(r.termination.code)} : null,
       frames: listOf(r.frames, f => frameOut(f, counts), STACK_FRAMES), skipped: skippedOf(r.skipped), unread: bool(r.unread), unparsed: bool(r.unparsed), body: oneOf(r.body, ['unsupported'])}), 20),
     apps: {front: matching(textOf(apps.front, counts), /^[\w.-]{1,200}$/), running: mapOf(apps.running, bool, counts)},
   };

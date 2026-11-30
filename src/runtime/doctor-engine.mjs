@@ -394,14 +394,16 @@ function notInUseRow(selection, facts, settings, builds) {
 // Why the bundle at the approved location is not the approved engine, and what to run. A build pending beside it is
 // what approve takes first, so one older than the minimum (`builds.pending`'s version, when read) is not recommended
 // (the whole-branch review's scalpel-3#5): install builds this plugin's engine pending in its place, unless the bundle
-// at the approved path already is this plugin's engine source, which install leaves as it is, pending build and all.
+// at the approved path already is this plugin's engine source signed by the configured identity, which install leaves as
+// it is, pending build and all (engine.mjs buildEngine: the same build signed as asked); one unsigned, unreadably signed
+// or signed otherwise install rebuilds pending, and approve would refuse it, so then nothing is advised removed.
 function installState(facts, {pending, source, minimum}) {
   const at = facts.bundlePath;
   if (facts.pending) {
     const state = `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(facts.pending.build)} is pending beside it (${facts.pending.bundlePath})`;
     if (!pending?.bundlePath || pendingMeetsMinimum(pending, minimum)) return `${state}: cua engine approve, with the owner at the console, puts it in place and approves it`;
     const stale = `${state}, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
-    if (!(facts.exists && source && facts.build === source)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
+    if (!(facts.exists && source && facts.build === source && facts.signature?.identityMatches === true)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
     const slot = dirname(facts.pending.bundlePath);
     return `${stale}, and the bundle at ${at} already is this plugin's engine source, which cua install --engine leaves as it is: `
       + `remove ${slot} and ${join(dirname(slot), 'pending.json')}, then cua engine approve (the owner at the console) approves that bundle`;

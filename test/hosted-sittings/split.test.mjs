@@ -158,7 +158,7 @@ test('ruling 1248 C: the report-level facts of a judgment, and the moves between
 // A job's record as the judge reads it: its results (each with the runner, commit and lanes) and its hardware.
 const job = (dir, {run = 1, commit = 'h1', vendor = '26.924.1001281', cua = '0.3.0', build = 'b1', id = '50', attempt = '1', planId = 'full', hardware = {model: 'VirtualMac2,1', cpus: 3},
   cells = ['matrix'], sheetCommit = commit, report = {steps: []}} = {}) => ({dir, hardware, report,
-  results: cells.flatMap(cell => ['vendor', 'cua'].map(engine => ({result: {cell, lanes: [{engine, version: engine === 'vendor' ? vendor : cua, ...(engine === 'cua' ? {build} : {})}],
+  results: cells.flatMap(cell => ['vendor', 'cua'].map(engine => ({result: {cell, complete: true, lanes: [{engine, version: engine === 'vendor' ? vendor : cua, ...(engine === 'cua' ? {build} : {})}],
     meta: {run, commit: cell === 'matrix' ? commit : sheetCommit, ...(cell === 'matrix' ? {planId, plan: {scenes: run === 1 ? ['textedit', 'electron'] : ['textedit']}} : {}),
       runner: {image: {name: 'macos27', version: '20261104'}, run: {id, attempt}, vm: {id: `vm-${dir}`}, engine: {engineVersion: cua}}}}})))});
 // A recorded plan's scenes, as ../native-matrix/run.mjs scenesOf reads them (here the fixture names them).
@@ -533,7 +533,9 @@ test('a stopped run job is refused by name, and a save-sheet-only rerun whose ru
 // Whole-branch review (scalpel-4#6): a run job's artifact is judged only on every record it scheduled. A record that
 // could not be read (the artifact reader's problems), or a scheduled lane whose step did not stop and that has no record
 // at all, refuses the job by name: a save-sheet-only split runs no matrix comparison, so a lost record would otherwise
-// leave its step's PASS to grade the sitting. An incomplete record is the judge's to read, never refused here.
+// leave its step's PASS to grade the sitting. An incomplete record is the judge's to read when its step reported it as
+// no verdict (or a failure); a PASS resting on an incomplete record alone is refused (HIGH re-review D): a save-sheet-only
+// split has no matrix judge to re-read it, so the step's PASS would grade the sitting on a record that proves nothing.
 test('a run job with an unreadable record, or a scheduled lane that ran and has no record, is refused by name', () => {
   const passed = {steps: [{id: 'save-sheet-vendor-1', status: 'PASS'}, {id: 'save-sheet-cua-1', status: 'PASS'}]};
   const sheetOnly = o => job('/j/1', {run: 1, cells: ['intervention-save-sheet'], planId: 'filtered', report: passed, ...o});
@@ -543,10 +545,17 @@ test('a run job with an unreadable record, or a scheduled lane that ran and has 
   assert.deepEqual(jobsCheck([lost]).refused, ['/j/1 holds no record of save-sheet-cua-1, whose step PASS: its artifact is not the run\'s whole record']);
   const unread = {...sheetOnly(), problems: ['/j/1/save-sheet/cua/run-1/result.json: rows: not an array']};
   assert.deepEqual(jobsCheck([unread]).refused, ['/j/1 holds records that could not be read (/j/1/save-sheet/cua/run-1/result.json: rows: not an array)']);
-  // An incomplete record is a record: the judge reads it.
+  // An incomplete record whose step said PASS is refused by name; one its step reported as NO VERDICT is the judge's.
   const incomplete = sheetOnly();
   incomplete.results[0].result.complete = false;
-  assert.deepEqual(jobsCheck([incomplete]).refused, []);
+  assert.deepEqual(jobsCheck([incomplete]).refused, ['/j/1 holds only an incomplete record of save-sheet-vendor-1, whose step PASS: a verdict needs a complete record']);
+  const unread2 = sheetOnly();
+  delete unread2.results[0].result.complete;
+  assert.deepEqual(jobsCheck([unread2]).refused, ['/j/1 holds only an incomplete record of save-sheet-vendor-1, whose step PASS: a verdict needs a complete record'], 'a record not marked complete is no complete one');
+  const honest = sheetOnly({report: {steps: [{id: 'save-sheet-vendor-1', status: 'NO VERDICT', reason: 'alert: stopped'}, passed.steps[1]]}});
+  honest.results[0].result.complete = false;
+  assert.deepEqual(jobsCheck([honest]).refused, []);
+  assert.equal(saveSheetVerdict(jobsCheck([honest]), {runs: [1]}).verdict, 'NO VERDICT');
   // A step that stopped is refused as a stop, once.
   const stopped = sheetOnly({report: {steps: [passed.steps[0], {id: 'save-sheet-cua-1', status: 'FAIL', reason: 'runtime error: no record at /x (exit 1)'}]}});
   stopped.results = stopped.results.filter(r => r.result.lanes[0].engine !== 'cua');

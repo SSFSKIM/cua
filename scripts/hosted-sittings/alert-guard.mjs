@@ -56,8 +56,9 @@ export const overlaps = (a, b) => isRect(a) && isRect(b) && a.x < b.x + b.width 
 // A point [x, y] inside a rectangle, its edges included.
 export const contains = (r, [x, y]) => isRect(r) && x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 const rectText = r => `${r.x},${r.y} ${r.width}x${r.height}`;
-// A document-size window (a panel's, not one of its helper slivers).
-const documentSize = w => isRect(w?.bounds) && w.bounds.width >= 100 && w.bounds.height >= 100;
+// One of a panel's helper slivers: a window whose size was read and is under document size. A panel window whose bounds
+// were not read is not known to be one, so it stays the guard's to check (unread under a visible alert).
+const helperSliver = w => isRect(w?.bounds) && (w.bounds.width < 100 || w.bounds.height < 100);
 
 // The guard's reading from one window list (./guard-device.mjs; scripts/native-matrix/system-windows.swift `windows`
 // and `displays`): the alert windows' bounds (every system prompt's, isSystemPromptWindow: a permission prompt is kept
@@ -65,7 +66,7 @@ const documentSize = w => isRect(w?.bounds) && w.bounds.width >= 100 && w.bounds
 // [{scene, pid, number?, only?}]: every on-screen window of `pid` (the run launched the process: a document or sheet a
 // cell opened among them), or with `only`, the one numbered `number` (a shared process, Finder's, that also shows the
 // owner's windows); `number` marks the recorded window, kept with null bounds when it is not on screen. The Open panel's
-// document-size windows are added as `openPanel`. A list the window server did not answer is unread (null), never an
+// windows are added as `openPanel`, all but its helper slivers (one with unread bounds is kept, with null bounds). A list the window server did not answer is unread (null), never an
 // empty screen. Only the target windows' and the alerts' numbers and bounds leave, never a title.
 // -> {alerts: [{number, layer, bounds}], windows: [{scene, number, recorded, bounds}], displays?} | null.
 export function guardReading(windows, targets = [], displays) {
@@ -76,7 +77,7 @@ export function guardReading(windows, targets = [], displays) {
       .map(w => ({scene, number: w.number ?? null, recorded: number !== null && w.number === number, bounds: w.bounds ?? null}));
     return number !== null && !shown.some(w => w.recorded) ? [{scene, number, recorded: true, bounds: null}, ...shown] : shown;
   });
-  const panels = windows.filter(w => isPanelWindow(w) && documentSize(w)).map(w => ({scene: 'openPanel', number: w.number ?? null, recorded: false, bounds: w.bounds}));
+  const panels = windows.filter(w => isPanelWindow(w) && !helperSliver(w)).map(w => ({scene: 'openPanel', number: w.number ?? null, recorded: false, bounds: w.bounds ?? null}));
   return {alerts, windows: [...mine, ...panels], ...(Array.isArray(displays) ? {displays} : {})};
 }
 

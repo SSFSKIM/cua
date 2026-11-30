@@ -5,8 +5,8 @@
 // secret-bearing test's (secretBearing) stay withheld.
 import {readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
-import {basename, dirname, join, resolve, sep} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {basename, dirname, join, sep} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {inspect, types} from 'node:util';
 import {projectSlug} from '../../src/secrets/store.mjs';
 import {hasPrivateKey, redactRules, ruleHits, RULES, scrubHomePaths} from './privacy.mjs';
@@ -139,10 +139,26 @@ function ownMessage(error) {
 // test file is secret-bearing by what it exercises (scalpel-1#2): its name says secret, or it writes a secret reference
 // (`{{secret:…}}`, what substitution resolves against a store) or imports a module whose specifier says secret
 // (src/secrets/, src/services/secret-input.mjs, a secrets fixture), itself or through a helper it imports from the test tree (`<root>/test/`, or the file's own directory outside it). A product module it imports is not
-// followed: the test exercises that module, not the store beneath it. A test file that cannot be read is secret-bearing.
+// followed: the test exercises that module, not the store beneath it. A helper is the file Node resolves its specifier
+// to (a relative or absolute path or a file: URL, read as a URL against its importer: a query or hash is no part of the
+// file). A test file, or a helper of the tree, that cannot be read or resolved (removed; a path computed at run time)
+// cannot be shown free of the store, so the test is secret-bearing.
 const SECRET = /secret/i;
 const SECRET_REFERENCE = /\{\{\s*secret:/;
 const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*(['"`])([^'"`\r\n]+)\1/g;
+// What a specifier of `importer` names: {file} for a path or a file: URL (`computed` when a template interpolates into
+// its path: the file is then the static prefix's, a directory), null for anything else (a package, a node: builtin), or
+// {file: null} when it cannot be resolved.
+function specifierTarget(specifier, importer) {
+  const interpolated = specifier.indexOf('${'), query = specifier.search(/[?#]/);
+  const computed = interpolated >= 0 && (query < 0 || interpolated < query);
+  const path = computed ? specifier.slice(0, interpolated) : query >= 0 ? specifier.slice(0, query) : specifier;
+  if (!/^(?:\.{0,2}\/|file:)/.test(path)) return null;
+  try {
+    const url = new URL(path, pathToFileURL(importer));
+    return url.protocol === 'file:' ? {file: fileURLToPath(url), computed} : null;
+  } catch { return {file: null, computed}; }
+}
 const secretBearingFiles = new Map();
 function secretBearing(file, root) {
   if (typeof file !== 'string') return true;
@@ -153,12 +169,14 @@ function secretBearing(file, root) {
     while (!found && queue.length) {
       const current = queue.shift();
       let text;
-      try { text = readFileSync(current, 'utf8'); } catch { found = current === file; continue; }
+      try { text = readFileSync(current, 'utf8'); } catch { found = true; break; }
       if (SECRET_REFERENCE.test(text)) { found = true; break; }
       for (const [, , specifier] of text.matchAll(SPECIFIER)) {
         if (SECRET.test(specifier)) { found = true; break; }
-        const target = specifier.startsWith('.') ? resolve(dirname(current), specifier) : null;
-        if (target?.startsWith(tree) && !seen.has(target)) { seen.add(target); queue.push(target); }
+        const target = specifierTarget(specifier, current);
+        if (!target) continue;
+        if (target.file === null || (target.computed && target.file.startsWith(tree))) { found = true; break; }
+        if (target.file.startsWith(tree) && !seen.has(target.file)) { seen.add(target.file); queue.push(target.file); }
       }
     }
     secretBearingFiles.set(file, found);

@@ -202,6 +202,23 @@ session's to add on `docs/117-progress`).
     Onboarding was NO VERDICT again after stage none. The prompt's key window read
     com.apple.accessibility.universalAccessAuthWarn (window 196, 729,229 461x181, clear of TextEdit's 213,41 435x439),
     not the com.apple.universalAccessAuthWarn the exception matched, so it never applied. Corrected in 65397ac96.
+- [x] After D (2026-11-30, rulings 1326–1329):
+  - (a): a failing test's message and operands are recorded in acceptance.json. Each is scrubbed first:
+    - with privacy.mjs's token rules, the longest match withheld whole;
+    - a private key withholds the field;
+    - the reporter's home and its store slug become ~.
+    Then each is cut at 4 KB. Node's generated messages and appended diffs are not kept, and secrets test files stay
+    withheld. Commits efe74846e..167f5a418, review medium, three rounds.
+  - (b): supervisor.test.mjs:100 asserts that each call answered a path. Its suspected cause, a kernel exit, is spike
+    #634.
+  - Test helpers that list processes throw code-only errors.
+  - Main 4edf7b623 (#632) is merged in 8b57a20b8. The privacy scan of docs/evidence, docs/doperpowers/research and
+    test/native-goldens reads 0 on every rule. recorded-hashes finds 0 stale against both 7284da191 and the merge base
+    027482109.
+  - #560 is 6aa455aff and d39a67fb3, review high, two rounds:
+    - every venue read goes through boundVenue/deviceRecord, which checks github-hosted, the runner record's problems,
+      and the VM's platform UUID and boot time;
+    -  checks that binding before it touches the GUI.
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 

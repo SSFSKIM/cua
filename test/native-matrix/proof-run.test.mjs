@@ -81,3 +81,18 @@ test('an unmarked historical proof run reads as it was printed, unmarked speed-e
     assert.equal(code, 0);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
+
+// Whole-branch review (scalpel-4#12): the background oracle's proof is owed only where the proof holds a cell it judges.
+// #587's proof run re-judged with its frontmost cells alone: no background row is in the proof, so none is missing, and
+// the cells that qualified decide; with a background cell among them, a run that judged none still misses it.
+test('a frontmost-only proof owes no background row; a proof holding a background cell still does', () => {
+  const P = 'docs/evidence/2026-11-28-m5-sitting-c-proof-587';
+  const {results, problems} = readResults(['1-1', '2-2', '3-1'].map(n => join(process.cwd(), `${P}/jobs/m5-sitting-c-run-${n}/sitting`)));
+  const front = judge(results, problems, {proof: ['finder/frontmost/typeText.typeSelect', 'textedit/latin/typeText.latin']});
+  assert.deepEqual(front.missing, []);
+  assert.equal(front.interference.cua.rows, 0);
+  assert.equal(front.verdict, 'PASS');
+  const withBackground = judge(results.map(r => ({...r, result: {...r.result, rows: r.result.rows.filter(row => !row.id.includes('/background/'))}})), problems,
+    {proof: ['finder/frontmost/typeText.typeSelect', 'openPanel/background/click.cancel@finder']});
+  assert.ok(withBackground.missing.includes('not interfering: no background row was judged on cua'), withBackground.missing.join('\n'));
+});

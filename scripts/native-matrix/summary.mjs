@@ -651,12 +651,16 @@ export function judge(results, problems = [], {departures: entries = readDepartu
       : only('venue') ? 'has no cua sample from a run pair that stood on one frame (ruling 1169) with the input sources it selects enabled on the runner (ruling 1189)' : 'has no valid cua sample'}${knownDefect(c.section, c.id, rows)}`;
   });
   const unqualified = cells.filter(c => !c.qualifies);
+  // The oracle's proof is owed where the plan holds a row it judges: always in the full matrix, in a proof run only when
+  // one of its cells is one (a frontmost-only proof holds none).
+  const oracleOwed = !proof || manifestOf({run: 1, samples: 1}, plan).filter(inPlan)
+    .some(r => oracleJudges({...r, ...(r.section === 'method' ? {regime: r.id.split('/')[1]} : {})}));
   const missing = [
     ...missingProof,
     ...unproven,
     ...(unqualified.length ? [`${unqualified.length} cell(s) do not qualify: fewer than ${RUNS_PER_SIDE} complete run pairs (NO VERDICT by cell)`] : []),
     ...(findingVerdict === 'no-verdict' ? ['finding elements: a scene has no measure on one engine, or a finding row does not qualify'] : []),
-    ...(interference.cua.rows === 0 ? ['not interfering: no background row was judged on cua'] : []),
+    ...(interference.cua.rows === 0 && oracleOwed ? ['not interfering: no background row was judged on cua'] : []),
     ...speed.filter(s => !s.partial.vendor || !s.partial.cua).map(s => `speed: ${s.id} has no measure on one engine`),
     ...others.filter(o => o.engine === 'cua' && o.verdict !== 'pass' && o.verdict !== 'fail').map(o => `${o.cell}: ${o.verdict} on cua`),
     ...sharedInterference.filter(s => !sharedEntryFor.get(s)).map(s => `not interfering: ${s.id} failed on both engines (${s.kind}), NO VERDICT on cua: ticket to be registered`),

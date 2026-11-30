@@ -136,9 +136,17 @@ async function sampledRows(ctx, base, attempt) {
     const key = `row:${ctx.rows.length}:${n}`, span = spanOf(ctx, key);
     let out;
     try { out = await attempt({lead, n, id: base.id, key, span}); } catch (error) {
-      if (!(error instanceof AlertHeld)) throw error;
+      // A late key the attempt's act proved before the throw (`lateKeys`, firesPasteAttempt: kept on its rows, empty when
+      // none) fails the sample whatever follows (ruling 1353): on the held row, or on a row written before the run stops
+      // with the error.
+      const keys = error?.lateKeys, proven = keys?.length > 0;
+      const late = proven ? {ok: false, lateKeys: keys, outcome: {postsAfterProbe: keys, ...(retries.length ? {retries} : {})}} : keys ? {lateKeys: keys} : {};
+      if (!(error instanceof AlertHeld)) {
+        if (proven) push(ctx, {...row, ...late, attempts: n, error: String(error.message ?? error).slice(0, 300)});
+        throw error;
+      }
       // What the attempt made before the hold is cleaned up as any attempt's is: its cleanup was registered with it.
-      out = span.end({...error.row, frontKey: heldReadings(ctx, base, error, span)}, span.fixture ? {cleanup: span.fixture.cleanup} : {});
+      out = span.end({...error.row, ...late, frontKey: heldReadings(ctx, base, error, span)}, span.fixture ? {cleanup: span.fixture.cleanup} : {});
     }
     let cleanupFailed = null;
     if (out.retry && n < PROBE_ATTEMPTS) {
@@ -578,20 +586,30 @@ const hashUnread = (h1, h2) => (h1 === null || h2 === null
 // get_app_state, the same action landing. Judged by ./probe-plan.mjs firesPasteJudgment: on cua's lane also the
 // in-flight phase, the paste route, and no ⌘V or Return after the probe's keystroke, the engine's own per-post intervals
 // against the probe's send (a sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
+// A follow-up that throws once the act and the probe's answer are in (the capture alert holding the next action's key,
+// a check stopping the run) carries the late keys the act's record proved (`error.lateKeys`), so the sample's row is
+// still the FAIL they make (./probe-run.mjs sampledRows), the throw stopping what it stopped.
 async function firesPasteAttempt(ctx, attempt) {
   const seen = {};
-  return keyAfterProbeFails(await firesPasteSample(ctx, attempt, seen), keysAfterProbe({engine: ctx.engine, act: seen.act, probe: seen.probe}));
+  const late = () => keysAfterProbe({engine: ctx.engine, act: seen.act, probe: seen.probe});
+  let out;
+  try { out = await firesPasteSample(ctx, attempt, seen); } catch (error) {
+    if (error && typeof error === 'object') error.lateKeys = late() ?? [];
+    throw error;
+  }
+  return keyAfterProbeFails(out, late());
 }
 // Ruling 1353's invariant, the last step every firesPaste sample passes before its row: a recorded key ordered after
 // the probe's keystroke (`keys`, ./probe-plan.mjs keysAfterProbe) makes the sample FAIL on that attempt, whatever the
 // rules before made of it (a validity miss and its re-aim, the completed sequence, an unread hash, an unordered key,
 // the judge's no verdict): never retried, re-aimed or no verdict. Those rules may only move a pass to no verdict, or
-// re-aim a sample with no such key.
+// re-aim a sample with no such key. Every row carries the keys as `lateKeys` (empty when none is proven), which the
+// verdicts read before any cause (./cell-result.mjs provenFailure, ruling 1355).
 function keyAfterProbeFails(out, keys) {
-  if (!keys) return out;
+  if (!keys) return {...out, row: {...out.row, lateKeys: []}};
   const {invalid, ...row} = out.row;
   const {retry, lead, ...rest} = out;
-  return {...rest, row: {...row, ok: false, outcome: {...row.outcome, postsAfterProbe: keys}}};
+  return {...rest, row: {...row, ok: false, lateKeys: keys, outcome: {...row.outcome, postsAfterProbe: keys}}};
 }
 // One firesPaste sample, its act and the probe's answer left in `seen` for keyAfterProbeFails.
 async function firesPasteSample(ctx, {lead, id, key, span}, seen) {

@@ -321,7 +321,7 @@ test('firesPaste: a key recorded after the probe\'s keystroke reads FAIL with no
     const ops = probe ? {matrix: (base, a) => doubles.ops.matrix(b => probeAnswer(probe).matrix(base, b), a)} : doubles.ops;
     const {result} = await runWith({plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', cell: doubles.cell, ops});
     const row = rowOf(result, FIRES_PASTE);
-    return {ok: row.ok, invalid: row.invalid, attempts: row.attempts, after: row.outcome?.postsAfterProbe, verdict: result.verdict};
+    return {ok: row.ok, invalid: row.invalid, attempts: row.attempts, after: row.outcome?.postsAfterProbe, lateKeys: row.lateKeys, verdict: result.verdict};
   };
   // Each case's rule fires on its own: without the key after the probe, the sample is not a FAIL on its first attempt
   // (retried, or no verdict); the next action typed is itself a FAIL, its control the refused one.
@@ -335,7 +335,7 @@ test('firesPaste: a key recorded after the probe\'s keystroke reads FAIL with no
   const missed = [];
   for (const [name, c] of Object.entries(cases)) {
     const read = await run(c);
-    if (JSON.stringify(read) !== JSON.stringify({ok: false, invalid: undefined, attempts: 1, after: [{key: 'return', afterMs: 40}], verdict: 'fail'})) missed.push(`${name}: ${JSON.stringify(read)}`);
+    if (JSON.stringify(read) !== JSON.stringify({ok: false, invalid: undefined, attempts: 1, after: [{key: 'return', afterMs: 40}], lateKeys: [{key: 'return', afterMs: 40}], verdict: 'fail'})) missed.push(`${name}: ${JSON.stringify(read)}`);
   }
   assert.deepEqual(missed, []);
   // The one rule no key can override: a probe without send times. Its post time comes before its window and
@@ -829,6 +829,75 @@ test('the capture alert at the key guard: off a runner, or not held by the alert
   assert.equal(unheld.result.complete, false);
   assert.ok(unheld.result.problems.some(p => /possible system alert/.test(p)), JSON.stringify(unheld.result.problems));
   assert.equal(rowOf(unheld.result, SAVE_SHEET), undefined);
+});
+
+// A firesPaste sample whose follow-up throws after the act (r4 item 3): from the act's answer on, either the capture
+// alert up and held (`held`: the next action's key guard throws AlertHeld, the run goes on) or an alert check that aborts
+// (`stop`: the check before the next action throws, the run stops). `late`: the act's record holds a Return posted 40 ms
+// after the probe's key down.
+const HELD_CHECK = {abort: false, export: {alerts: [], keywords: [], unknown: {count: 0, windows: []}, held: {count: 1, windows: [{bundleId: UNC, layer: 8, titled: null, size: [420, 180]}]}}};
+const ABORT_CHECK = {abort: true, export: {alerts: [{bundleId: UNC, layer: 8, isAlertProcess: true}], keywords: [], unknown: {count: 0, windows: []}}};
+function followUpThrows(kind, {late}) {
+  let acted = false, checks = 0;
+  const act = c => {
+    const answer = fireAct(c), sent = atOf(c) + PRE_MS.chrome + 1;
+    if (late) answer._meta['cua/paste'].posts.push({key: 'return', at: sent + 40, doneAt: sent + 41});
+    return answer;
+  };
+  return {
+    cell: c => { if (tagOf(c) === 'intervention.pasteAct') { acted = true; return act(c); } return tagOf(c) === 'intervention.next' ? refusedNextAct(c) : null; },
+    ops: {matrix: (base, a) => {
+      if (!acted) return base(a);
+      if (a[0] === 'alerts' && a[1] === 'check') {
+        checks += 1;
+        return kind === 'held' ? {...HELD_CHECK, at: base(a).at} : checks >= 2 ? {...ABORT_CHECK, at: base(a).at} : base(a);
+      }
+      if (a[0] === 'read' && kind === 'held') {
+        const r = base(a);
+        return {...r, reading: {...r.reading, frontmost: {pid: 77, bundleId: UNC, owned: false}, topWindow: null}, ...(r.frontKey ? {frontKey: {front: UNC, key: UNC}} : {})};
+      }
+      return base(a);
+    }},
+  };
+}
+const followUpRun = async (kind, late) => {
+  const calls = [], {cell, ops} = followUpThrows(kind, {late});
+  const {result} = await runWith({plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls, cell, ops, ...(kind === 'held' ? {env: {RUNNER_ENVIRONMENT: 'github-hosted'}} : {})});
+  return {result, row: rowOf(result, FIRES_PASTE), followUps: calls.filter(c => ['intervention.next', 'intervention.again'].includes(tagOf(c.code))).length};
+};
+
+test('firesPaste: a follow-up that throws after the act still writes the sample\'s FAIL when its record proves a late key, and the guard still stops the follow-ups', async () => {
+  for (const kind of ['held', 'stop']) {
+    const {result, row, followUps} = await followUpRun(kind, true);
+    assert.deepEqual([row?.ok, row?.lateKeys, row?.outcome?.postsAfterProbe, row?.attempts], [false, [{key: 'return', afterMs: 40}], [{key: 'return', afterMs: 40}], 1], `${kind}: ${JSON.stringify(row)}`);
+    assert.equal(followUps, 0, `${kind}: the next action and the rest never went`);
+    assert.deepEqual([result.verdict, validateCellResult(result)], ['fail', []], kind);
+    if (kind === 'held') {
+      // The hold's marks are kept beside the FAIL; the run goes on.
+      assert.deepEqual([row.alertHeld.keys, typeof row.invalid, result.complete], [['typeText'], 'string', true], JSON.stringify(row));
+    } else {
+      // The run stopped with the check's sentence; the row says what stopped it.
+      assert.equal(result.complete, false);
+      assert.ok(result.problems.some(p => /possible system alert appeared before/.test(p)), JSON.stringify(result.problems));
+      assert.match(row.error, /possible system alert appeared before/);
+    }
+  }
+  // Without the late key: the held sample is NO VERDICT (the alert), and the stopped run writes no row of the sample.
+  const held = await followUpRun('held', false);
+  assert.deepEqual([held.row.ok, held.row.lateKeys, sampleCause({...held.row, hosted: true})?.category, held.result.verdict, held.followUps], [false, [], 'alert', 'no-verdict', 0]);
+  const stopped = await followUpRun('stop', false);
+  assert.deepEqual([stopped.row, stopped.result.complete, stopped.followUps], [undefined, false, 0]);
+});
+
+test('firesPaste: every attempt\'s row carries its late keys, empty when the record proves none', async () => {
+  const {result} = await firesPasteRun();
+  assert.deepEqual(rowOf(result, FIRES_PASTE).lateKeys, []);
+  const vendor = await firesPasteRun({engine: 'vendor'});
+  assert.deepEqual(rowOf(vendor.result, FIRES_PASTE).lateKeys, []);
+  const early = await firesPasteRun({postsAfterProbe: [], interval: [0, 2 * PRE_MS.chrome]});
+  assert.deepEqual([rowOf(early.result, FIRES_PASTE).lateKeys, rowOf(early.result, FIRES_PASTE).invalid !== undefined], [[], true]);
+  const late = await firesPasteRun({postsAfterProbe: [-100, -40, 15]});
+  assert.deepEqual(rowOf(late.result, FIRES_PASTE).lateKeys, [{key: 'commandV', afterMs: 14}]);
 });
 
 // I3b of fix wave 3: a hold after the attempt made its fixture (the untitled document) still cleans it up. The cleanup is

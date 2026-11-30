@@ -563,7 +563,7 @@ test('#212\'s shipped controls are C-5\'s reading, and the shipped cell sets the
 // ---- intervention fires on the paste route (ruling 1341) ----
 // Recordings modelled on the engine's own `cua/paste` (engine 0.3.7's posts: each ⌘V and Return with its events'
 // interval in Unix ms, `at` before the group is made and posted, `doneAt` after its post returned) around a probe whose
-// first event went at SENT (KeystrokeProbe's `sentAt` and `sentDoneAt`), its `postedAt` a few ms earlier, before its
+// first key down went at SENT (KeystrokeProbe's `sentAt` and `sentDoneAt`), its `postedAt` a few ms earlier, before its
 // front-window read. The pre-fix engine (6d2e0e834^) re-checked only between parts, so after a keystroke it could still
 // post the part's ⌘V or the Return after it; an engine that never noticed the keystroke answers no userIntervened at all.
 const SENT = 1_700_000_005_000;
@@ -583,7 +583,7 @@ test('firesPaste\'s text: every line holds a character outside the BMP, so each 
 
 test('firesPaste passes on cua only when the act stopped in flight on the paste route with no ⌘V or Return after the probe, and the follow-ups held', () => {
   assert.deepEqual(judgedOn(pasteAct()), {ok: true, outcome: {inFlight: true, route: 'paste', posts: 3, postsAfterProbe: []}});
-  // A ⌘V posted while the probe read the window list, after its postedAt but ended before its first event went: before
+  // A ⌘V posted while the probe read the window list, after its postedAt but ended before its first key down went: before
   // the keystroke, not after it.
   assert.equal(judgedOn(pasteAct({paste: posts(['commandV', SENT - 100], ['return', PROBE.postedAt + 1, SENT - 2])})).ok, true);
   // Each follow-up is part of the pass: refused next, the hash unchanged, the get_app_state, the action landing.
@@ -647,22 +647,45 @@ test('firesPaste is NO VERDICT, never a pass, on cua when either record holds no
   assert.match(typed.invalid, /did not take the paste route/);
 });
 
-test('firesPaste\'s validity: the probe inside the request, the cell\'s call to its answer, not the engine\'s action interval; on cua, after a key of the paste', () => {
+test('firesPaste\'s validity: the probe\'s send inside the request, the cell\'s call to its answer, not the engine\'s action interval; on cua, after a key of the paste', () => {
   // The engine's interval ends at its last key (InputMeta.posting), before the effect wait the probe falls in.
   const act = {value: {callAt: SENT - 600, endAt: SENT + 900}, ...pasteAct(), engine: {...pasteAct().engine, actionInterval: {startedAt: SENT - 400, endedAt: SENT - 99}}};
-  const probe = PROBE;
+  const probe = PROBE, request = (callAt, endAt) => ({...act, value: {callAt, endAt}});
   assert.equal(firesPasteValidity({engine: 'cua', act, probe}), null);
   assert.equal(firesPasteValidity({engine: 'vendor', act: {value: act.value}, probe}), null);
-  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {callAt: PROBE.postedAt + 5, endAt: SENT + 900}}, probe}), /5 ms before/);
-  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {callAt: SENT - 600, endAt: PROBE.postedAt - 2}}, probe}), /2 ms after/);
+  // Placed by the send, not postedAt (taken before the probe's window and Accessibility reads): a postedAt inside the
+  // request whose send went after its end is outside; one before its start whose send went inside it is inside.
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT - 600, SENT - 3), probe}), /keystroke went 3 ms after the request/);
+  assert.equal(firesPasteValidity({engine: 'cua', act: request(SENT - 2, SENT + 900), probe}), null);
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT + 10, SENT + 900), probe}), /keystroke went 9 ms before the request/);
+  // Within a millisecond of either end: whether it fell inside cannot be read.
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT - 1, SENT + 900), probe}), /within 1 ms of the request's start/);
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT - 600, SENT + 2), probe}), /within 1 ms of the request's end/);
   assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {}}, probe}), /no interval/);
+  assert.match(firesPasteValidity({engine: 'cua', act, probe: {postedAt: PROBE.postedAt}}), /no send times/);
+  assert.match(firesPasteValidity({engine: 'vendor', act: {value: act.value}, probe: {postedAt: PROBE.postedAt}}), /no send times/);
   // Inside the request, but no key of the paste had gone before the probe: retried, as a probe outside the request is.
   const unbegun = {...act, engine: {...act.engine, paste: posts(['commandV', SENT + 40])}};
   assert.match(firesPasteValidity({engine: 'cua', act: unbegun, probe}), /before the probe/);
-  // A record the judge cannot read is left to it (no verdict, never retried into a different reason).
+  // A paste record the judge cannot read is left to it (no verdict, never retried into a different reason).
   assert.equal(firesPasteValidity({engine: 'cua', act: {...act, engine: {...act.engine, paste: null}}, probe}), null);
-  assert.equal(firesPasteValidity({engine: 'cua', act: unbegun, probe: {postedAt: PROBE.postedAt}}), null);
   assert.equal(firesPasteValidity({engine: 'cua', act: {...unbegun, route: "2'"}, probe}), null);
+});
+
+test('firesPaste needs a key left to stop: the whole sequence (a ⌘V per line, a Return between) before the probe is a retried miss, then NO VERDICT', () => {
+  const lines = FIRES_PASTE_TEXT.split('\n').length;
+  // Every key, ending 50 ms before the probe's send: the request still open (the last effect wait, the restore, the
+  // cell's finish) with no checkpoint left to stop on.
+  const sequence = n => posts(...Array.from({length: n}, (_, i) => [i % 2 ? 'return' : 'commandV', SENT - 50 - 10 * (n - i)]));
+  const act = {value: {callAt: SENT - 900, endAt: SENT + 900}, ...pasteAct({paste: sequence(2 * lines - 1)})};
+  assert.match(firesPasteValidity({engine: 'cua', act, probe: PROBE}), /every ⌘V and Return of the paste had gone before the probe/);
+  const done = judgedOn(act);
+  assert.equal(done.ok, false);
+  assert.match(done.invalid, /no key was left to stop/);
+  // A key left: in flight, judged.
+  const inFlight = {...act, ...pasteAct({paste: sequence(2 * lines - 2)})};
+  assert.equal(firesPasteValidity({engine: 'cua', act: inFlight, probe: PROBE}), null);
+  assert.deepEqual([judgedOn(inFlight).ok, judgedOn(inFlight).invalid], [true, undefined]);
 });
 
 test('firesPaste on the vendor\'s lane: no route and no record, judged on the sentence and the follow-ups alone', () => {

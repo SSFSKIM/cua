@@ -109,6 +109,10 @@ test('the probe cells wait out the debounce the probe started before the run dri
 });
 
 const FIRES_PASTE = 'chrome/intervention.firesPaste';
+// Either fires act's answer: userIntervened in flight, on the paste route with its keys before the probe's send (the
+// doubles' probe posts PRE_MS.chrome after the act's call, its key down a millisecond later).
+const fireAct = c => acted(c, {threw: `${REFUSED}${USER_CHANGED}/x'. Re-query`, errorName: 'Error', meta: {'cua/entered': 12, 'cua/inputRoute': 'paste',
+  'cua/interruption': {phase: 'inFlight'}, 'cua/paste': {stage: 'commandV', posts: [-300, -200, -100].map((d, i) => ({key: i % 2 ? 'return' : 'commandV', at: atOf(c) + PRE_MS.chrome + d, doneAt: atOf(c) + PRE_MS.chrome + d + 1}))}}});
 
 test('a probe that refused at its post boundary (the named window not shown to hold the keyboard) makes every probe row NO VERDICT with its reason', async () => {
   const why = 'the named window does not hold the keyboard: pid 77\'s focused window does';
@@ -150,7 +154,7 @@ test('intervention fires: userIntervened with the user-changed sentence, the nex
 // Ruling 1341: intervention fires on cua's paste route, Chrome in front. The act's answer as the engine gives it on the
 // paste route: userIntervened in flight, `cua/paste`'s per-post intervals (`posts`, each group's `at` relative to the
 // probe's post, which the doubles place PRE_MS.chrome after the act's call, its `doneAt` a millisecond later; the dry
-// probe's first event goes a millisecond after its post). The drive is doubles throughout: it touches no engine.
+// probe's first key down goes a millisecond after its post). The drive is doubles throughout: it touches no engine.
 async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', interval, calls = []} = {}) {
   return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls,
     cell: c => {
@@ -211,6 +215,29 @@ test('intervention fires on the paste route fails on the pre-fix engine\'s behav
   const quiet = await firesPasteRun({phase: null, postsAfterProbe: [-30, 40, 80]});
   assert.deepEqual([rowOf(quiet.result, FIRES_PASTE).ok, rowOf(quiet.result, FIRES_PASTE).invalid], [false, undefined]);
   assert.equal(quiet.result.verdict, 'fail');
+});
+
+test('intervention fires, on either route: a follow-up field hash the focus probe did not read is NO VERDICT, naming the read, never a FAIL', async () => {
+  // The focus probe names the window but reads no focused value (Chrome can): from the act on, its `nth` read and after.
+  const unreadFrom = (act, nth) => {
+    let acted = false, reads = 0;
+    return {cell: c => {
+      if (tagOf(c) === act) acted = true;
+      return tagOf(c) === act ? acted && fireAct(c) : tagOf(c) === 'intervention.next' ? {...fireAct(c), threw: true, errorName: 'Error', message: `${REFUSED}${USER_CHANGED}/x'.`} : null;
+    }, ops: {matrix: (base, a) => {
+      const out = base(a);
+      return acted && a[0] === 'read' && a.includes('--focus') && ++reads >= nth ? {...out, focus: {...out.focus, valueHash: null}} : out;
+    }}};
+  };
+  for (const [cellName, act, id] of [['intervention-fires', 'intervention.act', 'textedit/intervention.fires'], ['intervention-fires-paste', 'intervention.pasteAct', FIRES_PASTE]]) {
+    for (const [nth, when] of [[1, 'before'], [2, 'after']]) {
+      const {result} = await runWith({plan: planOf(cellName), cellName, ...unreadFrom(act, nth)});
+      const row = rowOf(result, id);
+      assert.deepEqual([row.ok, row.invalid], [false, `the focus probe read no field hash ${when} the next action: whether it posted anything cannot be read`], `${id} ${when}: ${JSON.stringify(row)}`);
+      assert.equal(row.outcome.nothingPosted, null);
+      assert.equal(result.verdict, 'no-verdict', `${id} ${when}`);
+    }
+  }
 });
 
 test('intervention fires on the paste route is NO VERDICT on cua when the record holds no per-post times or the act took another route', async () => {

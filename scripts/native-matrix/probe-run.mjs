@@ -20,7 +20,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
-  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
+  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
   NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
@@ -559,10 +559,16 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
   delete ctx.posted[scene];
   const again = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.again'}), {key, when: `${id} again`});
   const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
+  const unread = hashUnread(h1, h2);
   const outcome = {...base.outcome, refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
-    nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
-  return span.end({...base, ok: fired && outcome.refusedNext && outcome.nothingPosted && outcome.requeried && outcome.againLanded, outcome, frontKey: readingsAfter(ctx, driven.readings)});
+    nothingPosted: unread ? null : h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
+  return span.end({...base, ok: !unread && fired && outcome.refusedNext && outcome.nothingPosted && outcome.requeried && outcome.againLanded, ...(unread ? {invalid: unread} : {}), outcome,
+    frontKey: readingsAfter(ctx, driven.readings)});
 }
+// The next action's witness, the field's hash read by the focus probe before and after it: unread (the probe named the
+// window but read no focused value, as Chrome's can) says nothing of what the action posted. -> null, or why not.
+const hashUnread = (h1, h2) => (h1 === null || h2 === null
+  ? `the focus probe read no field hash ${h1 === null ? 'before' : 'after'} the next action: whether it posted anything cannot be read` : null);
 
 // Ruling 1341: intervention fires on cua's paste route. Chrome in front, its notes field emptied and focused, the probe
 // typing into Chrome's window during a typeText of FIRES_PASTE_TEXT, which cua's engine pastes line by line; then, as
@@ -585,11 +591,12 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const fired = refusedWith(act.value, USER_CHANGED);
   const base = {inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
     outcome: {fired, errorName: errorNameOf(act), message: act.value.message ?? null, entered: act.engine?.entered ?? null, ...timing(interval, postedAt, act)}};
-  // Placed by the request, not the engine's action interval, which ends at the last posted key (./probe-plan.mjs
-  // firesPasteValidity); re-aimed at that interval, the span the paste posts in.
+  // The probe's send placed by the request, not the engine's action interval, which ends at the last posted key
+  // (./probe-plan.mjs firesPasteValidity); re-aimed at that interval, the span the paste posts in, from when the
+  // probe's key went (its send, else its post time).
   const why = probeProblem(probe.answer) ?? detectionOff(act) ?? firesPasteValidity({engine: ctx.engine, act, probe: probe.answer});
   if (why) return span.end({...base, ok: false, invalid: why, frontKey: readingsAfter(ctx, driven.readings)},
-    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt, scheduled: probe.scheduled, preMs})});
+    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt: probeSendOf(probe.answer)?.from ?? postedAt, scheduled: probe.scheduled, preMs})});
   await waitQuiet(ctx, scene);
   const h1 = read(ctx, focusOf(window)).focus?.valueHash ?? null;
   const next = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.next'}), {key, when: `${id} next`});
@@ -598,10 +605,12 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   delete ctx.posted[scene];
   const again = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.again'}), {key, when: `${id} again`});
   const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
+  const unread = hashUnread(h1, h2);
   const followUps = {refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
-    nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
+    nothingPosted: unread ? null : h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
   const judged = firesPasteJudgment({engine: ctx.engine, act, probe: probe.answer, fired, ...followUps});
-  return span.end({...base, ok: judged.ok, ...(judged.invalid ? {invalid: judged.invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
+  const invalid = judged.invalid ?? unread;
+  return span.end({...base, ok: !invalid && judged.ok, ...(invalid ? {invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
     frontKey: readingsAfter(ctx, driven.readings)});
 }
 

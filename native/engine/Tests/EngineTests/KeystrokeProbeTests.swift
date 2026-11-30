@@ -316,18 +316,22 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertTrue(refusal(gate(session, frontmost: 96, bundles: [96: "com.apple.SecurityAgent"])).contains("com.apple.SecurityAgent"))
   }
 
-  /// Any other application's window above layer 0 whose owner is focused or frontmost refuses too: the keys may be its.
-  func testAWindowAboveLayer0OfTheFocusedOrFrontmostApplicationRefusesThePost() {
+  /// The frontmost application receives the keys: any other one refuses, though Accessibility names the named window as
+  /// focused, whether it owns a window above layer 0, only windows behind the named one, or none listed at all.
+  func testAnyOtherFrontmostApplicationRefusesThePost() {
     let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
-    XCTAssertTrue(refusal(gate([floating] + session, frontmost: 610)).contains("layer 3"))
+    XCTAssertTrue(refusal(gate([floating] + session, frontmost: 610)).contains("Helper"))
     XCTAssertEqual(gate([floating] + session), .open, "neither key nor front")
+    XCTAssertTrue(refusal(gate(session + [listed(611, layer: 0, elsewhere, owner: "Notes")], frontmost: 611)).contains("frontmost"),
+                  "a newly active ordinary app, its window behind")
+    XCTAssertTrue(refusal(gate(session, frontmost: 612)).contains("pid 612"), "an unidentified frontmost app with no window listed")
   }
 
   /// The key held by any other window, whatever its layer or owner, refuses: another app's, or another of the named app's.
   func testAKeyWindowThatIsNotTheNamedOneRefusesThePost() {
     let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
     let other = FocusReading(appPid: 610, bundleIdentifier: nil, windowPid: 610, windowFrame: elsewhere)
-    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("(Helper, layer 3) belongs to the focused"))
+    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("does not hold the keyboard"))
     XCTAssertTrue(refusal(gate(session + [listed(610, layer: 0, elsewhere)], focus: other)).contains("does not hold the keyboard"))
     let panel = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere)
     XCTAssertTrue(refusal(gate(session, focus: panel)).contains("does not hold the keyboard"))
@@ -366,5 +370,46 @@ final class KeystrokeProbeTests: XCTestCase {
     let (done, doneStatus) = keystrokeAnswer(KeystrokeSend(outcome: .posted, sentAt: 7, sentDoneAt: 8), report: [:], postedAt: 5, units: 2, size: ["chars": 2])
     XCTAssertEqual(done as NSDictionary, ["postedAt": 5, "units": 2, "chars": 2, "sentAt": 7, "sentDoneAt": 8])
     XCTAssertEqual(doneStatus, 0)
+  }
+
+  // MARK: The frontmost application read fresh at each boundary (HIGH round 2, P1-2)
+
+  /// The main run loop is serviced before either reading, so every activation delivered by then is applied; the reading
+  /// counts only when the last activation notification and NSWorkspace's property agree. Disagreement is the window in
+  /// which the property still names the previous app (CursorSystem's FrontmostApp: 1-17 ms): unread, so the gate refuses.
+  func testTheFrontmostApplicationCountsOnlyWhenTheNotificationAndTheWorkspaceAgreeAfterTheRunLoopIsServiced() {
+    var steps: [String] = []
+    var notified: pid_t? = 600
+    var property: pid_t? = 600
+    let read = { freshFrontmost(service: { steps.append("service") }, notified: { steps.append("notified"); return notified },
+                                property: { steps.append("property"); return property }) }
+    XCTAssertEqual(read(), 600)
+    XCTAssertEqual(steps.first, "service", "the run loop serviced before anything is read")
+    // An alert took the front: the notification names it, the property still the previous app.
+    notified = 95
+    XCTAssertNil(read())
+    property = 95
+    XCTAssertEqual(read(), 95, "caught up: the alert, which the gate then refuses as frontmost")
+    notified = nil
+    XCTAssertNil(read())
+    notified = 600
+    property = nil
+    XCTAssertNil(read())
+  }
+
+  // MARK: The send stamped around the key down (HIGH round 2, P1-3)
+
+  /// A typed unit opens with a flags-changed event (keyPressEvents: flags, down, up, restore), which the engine's
+  /// intervention monitor does not see (interventionEventMask). The send is stamped around the first key down, so a
+  /// scheduling gap after the flags post leaves the paste's keys in it before the person's key, as the monitor sees it.
+  func testTheSendIsStampedAroundTheFirstKeyDownNotTheFlagsBeforeIt() {
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71]), keyPressEvents(KeyPress(keyCode: 6, modifiers: []), text: [0x7A])]
+    XCTAssertEqual(typed[0].map(\.kind), [.flags, .down, .up, .restore], "the unit as typed")
+    var unix: Int64 = 1_700_000_000_000
+    let send = postKeystrokeUnits(typed, gate: { .open }, post: { event in
+      unix += event.kind == .flags ? 40 : 2  // descheduled for 40 ms after the flags post
+      return true
+    }, pause: {}, unixNow: { unix += 1; return unix })
+    XCTAssertEqual(send, KeystrokeSend(outcome: .posted, sentAt: 1_700_000_000_041, sentDoneAt: 1_700_000_000_044))
   }
 }

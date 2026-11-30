@@ -8,7 +8,7 @@ import Foundation
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
 // types `text` from an HID-state event source at the HID event tap, checking before every unit that the named window is
 // in front and holds the keyboard (`keystrokeGate`), and
-// prints the post time, when its first event went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
+// prints the post time, when its first key down went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
 //
 // By default each typed unit is what type_text's keyed route posts: the layout's key press, its key down and up
 // carrying the character (CGEventKeyboardSetUnicodeString), a character the layout cannot key sent as a string run.
@@ -198,14 +198,14 @@ let systemPromptOwners: [String: String] = [
   "com.apple.LocalAuthenticationRemoteService": "LocalAuthenticationRemoteService",
 ]
 
-/// The probe's gate at its post boundary (rulings 1342 and 1344): its keys go to the global HID tap, so the key holder
-/// receives them, and the frontmost layer-0 window alone does not say who that is. `frontLost` when that window, the
-/// engine's own passed over (the agent cursor's panels, never key), is not the named one. Refused when the on-screen
-/// window list (`windows`, front to back at every layer), the focused application and its focused window (`focus`, by
-/// Accessibility) or the frontmost application (`frontmost`) cannot be read; when a system prompt is the focused or the
-/// frontmost application (by bundle id), or a window above layer 0 belongs to either (a prompt's by its process name
-/// where no bundle id was read); or when the focused window is not the named one. A prompt or alert merely on screen,
-/// neither key nor frontmost (a venue's held alerts, clear of the scenes), is no refusal. Else open.
+/// The probe's gate at its post boundary (rulings 1342, 1344 and 1347): its keys go to the global HID tap, so the
+/// application receiving key events gets them, and the frontmost layer-0 window alone does not say which that is.
+/// `frontLost` when that window, the engine's own passed over (the agent cursor's panels, never key), is not the named
+/// one. Refused when the on-screen window list (`windows`, front to back at every layer), the focused application and
+/// its focused window (`focus`, by Accessibility) or the frontmost application (`frontmost`) cannot be read, and on any
+/// disagreement: open only when the frontmost application is the named window's and Accessibility names that
+/// application and the named window as focused. A prompt or alert merely on screen, neither key nor frontmost (a
+/// venue's held alerts, clear of the scenes), is no refusal; one that is frontmost or focused is named as a prompt.
 func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid_t) -> Bool, bundleId: (pid_t) -> String?,
                    focus: FocusReading, frontmost: pid_t?) -> KeystrokeGate {
   guard let windows else { return .refused("the window list could not be read") }
@@ -214,27 +214,43 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
   guard let appPid = focus.appPid, let windowPid = focus.windowPid, focus.windowFrame != nil else {
     return .refused("which window holds the keyboard could not be read")
   }
-  guard let frontmost else { return .refused("the frontmost application could not be read") }
-  for (pid, role) in [(appPid, "focused"), (frontmost, "frontmost")] where pid != named.pid {
-    if let bundle = bundleId(pid), systemPromptOwners[bundle] != nil {
-      return .refused("a system prompt is the \(role) application (\(bundle)): the keyboard may be its")
-    }
+  guard let frontmost else { return .refused("the frontmost application could not be read fresh") }
+  /// An application as a refusal names it: a system prompt as one, by its bundle id or its windows' process name.
+  func described(_ pid: pid_t) -> String {
+    let bundle = bundleId(pid)
+    let name = windows.first { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid }?[kCGWindowOwnerName as String] as? String
+    let prompt = bundle.map { systemPromptOwners[$0] != nil } ?? name.map { systemPromptOwners.values.contains($0) } ?? false
+    return "\(prompt ? "a system prompt, " : "")\(bundle ?? name ?? "pid \(pid)")"
   }
-  let holders = Set([appPid, windowPid, frontmost]).subtracting([named.pid])
-  for entry in windows {
-    guard let layer = (entry[kCGWindowLayer as String] as? NSNumber)?.intValue, layer > 0,
-          let owner = (entry[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, holders.contains(owner), !isEngine(owner) else { continue }
-    let name = bundleId(owner) ?? entry[kCGWindowOwnerName as String] as? String ?? "pid \(owner)"
-    return .refused("a window above layer 0 (\(name), layer \(layer)) belongs to the focused or frontmost application: the keyboard may be its")
+  guard frontmost == named.pid else {
+    return .refused("the frontmost application is not the named window's: \(described(frontmost)) receives the keys")
   }
   guard appPid == named.pid, named.matches(pid: windowPid, frame: focus.windowFrame) else {
-    return .refused("the named window does not hold the keyboard: pid \(appPid)'s focused window does")
+    return .refused("the named window does not hold the keyboard: \(described(appPid))'s focused window does")
   }
   return .open
 }
 
+/// The frontmost application read fresh at a post boundary (HIGH round 2, P1-2). NSWorkspace's `frontmostApplication`
+/// is updated only as the main run loop runs, which the probe does not otherwise do, and lags the activation
+/// notification (CursorSystem's FrontmostApp: 1-17 ms). `service` runs the main run loop's pending sources first, so
+/// every activation delivered by then is applied; the reading counts only when the last activation notification
+/// (`notified`) and NSWorkspace's property (`property`) agree. Disagreement is that lag window: nil, unread, so the gate
+/// refuses. An activation not yet delivered at all is caught by the gate's Accessibility read of the focused
+/// application, a synchronous query made after this one, which must name the same application.
+func freshFrontmost(service: () -> Void, notified: () -> pid_t?, property: () -> pid_t?) -> pid_t? {
+  service()
+  guard let notified = notified(), let property = property(), notified == property else { return nil }
+  return property
+}
+
+/// Runs the main run loop's pending sources, and no more: bounded, it never waits.
+func serviceMainRunLoop() {
+  for _ in 0..<100 where CFRunLoopRunInMode(.defaultMode, 0, true) == .handledSource {}
+}
+
 /// What posting a keystroke's units did, and when the person's key went out: `sentAt`, the Unix ms read immediately
-/// before the first event's post, and `sentDoneAt`, immediately after that post returned (nil while nothing went).
+/// before the first key down's post, and `sentDoneAt`, immediately after that post returned (nil while none went).
 /// `postedAt`, read before the front-window check ahead of the first unit, keeps its meaning for the rows that place the
 /// probe by it; a reader ordering another process's events against the person's own reads these (ruling 1341's review).
 struct KeystrokeSend: Equatable {
@@ -251,7 +267,7 @@ struct KeystrokeSend: Equatable {
 
 /// Posts `units` in order through `post`, `gate` checked before each unit and `pause` after each event: aborted when the
 /// gate finds the front lost, refused with its reason when it refuses, nothing posted from that boundary on; eventFailed
-/// when an event could not be made; the first event's post stamped on `unixNow`.
+/// when an event could not be made; the first key down's post stamped on `unixNow`.
 func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
                         unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
   var send = KeystrokeSend(outcome: .posted)
@@ -262,7 +278,9 @@ func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, post: 
     case .refused(let why): send.outcome = .refused(why); return send
     }
     for spec in unit {
-      let first = send.sentAt == nil
+      // The first key down: the event the engine's intervention monitor sees (interventionEventMask has no
+      // flags-changed, which a typed unit opens with).
+      let first = send.sentAt == nil && spec.kind == .down
       let at = first ? unixNow() : 0
       guard post(spec) else { send.outcome = .eventFailed; return send }
       if first { send.sentAt = at; send.sentDoneAt = unixNow() }
@@ -300,6 +318,8 @@ extension Probe {
         return emit(["error": "\(why); nothing was sent", "mode": request.mode.rawValue], status: 5)
       }
     }
+    // Activations from here on are applied as the gate services the main run loop (freshFrontmost).
+    let activated = FrontmostApp(center: NSWorkspace.shared.notificationCenter, initial: NSWorkspace.shared.frontmostApplication?.processIdentifier)
     if let at = request.at { while unixMilliseconds() < at { usleep(1_000) } }
     guard frontWindowIs(pid: request.pid, bounds: request.bounds) else {
       return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
@@ -319,9 +339,13 @@ extension Probe {
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
     let focus = liveFocusSource()
     let send = postKeystrokeUnits(units, gate: {
-      keystrokeGate(named: named, windows: CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
-                    isEngine: engine, bundleId: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }, focus: focus.reading(),
-                    frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+      // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
+      // agree with it (freshFrontmost).
+      let frontmost = freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
+      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+      return keystrokeGate(named: named, windows: windows, isEngine: engine, bundleId: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
+                           focus: focus.reading(), frontmost: frontmost)
     }, post: poster.post)
     let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
     let (answer, status) = keystrokeAnswer(send, report: report, postedAt: postedAt, units: units.count, size: size)

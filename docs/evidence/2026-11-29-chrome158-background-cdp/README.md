@@ -617,7 +617,8 @@ load stood at 8 to 13 through the passes. Every pass on a fresh profile, one bur
 Chrome for Testing 158.0.8127.36 unless it says 157, started with `--use-mock-keychain` and a DevTools port. Rows
 and each pass's summary are in `macos/run-46362740359-fr1/`; `tables.md` there is `fr-table.py`'s output and holds
 every number below. After its rounds a pass tells its cells' renderers apart (the tab spins for 400 ms; the renderer
-whose CPU time grew is its own) and reads each one's `ps` priority and `taskinfo`'s requested role. Two passes, both
+whose CPU time grew is its own) and reads each one's `ps` priority and `taskinfo`'s requested role (through
+`sudo -n`; asked plainly it gave nothing). Two passes, both
 without the testing config, were cut at their 300 s caps with half their rounds done, and the two
 `/Library/Managed Preferences` passes did not run (below).
 
@@ -725,7 +726,8 @@ without `hang`; ms.
   others.
 - **The managed route was not measured.** Writing the same key under `/Library/Managed Preferences` with the
   runner's `sudo -n` failed for both policies (the error stayed in the withheld stderr, one line), so those two
-  passes did not run. By the source such a value is forced and so mandatory
+  passes did not run. `sudo -n` itself worked in the same job (`taskinfo` answered only through it), so it was
+  the write that macOS refused. By the source such a value is forced and so mandatory
   (`components/policy/core/common/policy_loader_mac.mm:118-141`).
 - The policies were in place before Chrome started. That a running Chrome picks the list up within 15 minutes is by
   the source only (`components/policy/core/common/async_policy_loader.cc:30`).

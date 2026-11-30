@@ -644,7 +644,8 @@ templates/policy_definitions/Miscellaneous/`; `components/performance_manager/pr
   async_policy_loader.cc:30`), and the all-tabs policy is read at start only.
 - **The managed form was not measured.** A configuration profile or a file under `/Library/Managed Preferences`
   makes the value forced and the policy mandatory, and needs an administrator (S). On the runner the write there
-  with `sudo -n` failed for both policies, so those passes did not run.
+  with `sudo -n` failed for both policies, though `sudo -n` worked for other commands of the same job, so those
+  passes did not run. A file placed there by hand may simply not be accepted on this macOS (U).
 - **What it costs.** Every background tab of a listed site, the person's own included, runs at foreground priority
   at all times, whether an agent is driving it or not; with the all-tabs policy every background tab does, and the
   policy's own text says that this "may slightly impact the responsiveness of the active tab". And Chrome then

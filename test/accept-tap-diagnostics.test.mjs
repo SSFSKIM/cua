@@ -261,3 +261,12 @@ test('Node\'s generated message is a summary from the operator; a caller\'s mess
   const unbounded = actualFailure(t, `throw new assert.AssertionError({message: 'no heading here ${token}', actual: 1, expected: 2, operator: 'deepStrictEqual'});`).diagnostics.failures[0];
   assert.deepEqual([unbounded.error.withheld, unbounded.error.why], [true, 'the diff Node appends could not be told from the message']);
 });
+
+// A colour reset right after a token is its word boundary; stripping escapes first would join it to the next word and
+// hide the token from its shape. Redacted on the raw text as well, it is withheld either way.
+test('a token whose boundary is an ANSI escape is withheld, not joined to the next word', t => {
+  const key = 'AKIA' + 'ABCDEFGHIJKLMNOP';
+  const [failure] = actualFailure(t, `assert.equal(1, 2, ${JSON.stringify(`key ${key}\u001b[0mword`)});`).diagnostics.failures;
+  assert.ok(!failure.error.includes(key), failure.error);
+  assert.match(failure.error, /<withheld>/);
+});

@@ -67,7 +67,9 @@ const DIFF_HEADING = /\n(?:\+ )?actual - expected\n/;
 const APPENDS_DIFF = new Set(['strictEqual', 'deepStrictEqual', 'partialDeepStrictEqual']);
 function ownMessage(error) {
   if (error.generatedMessage === true) return `assertion failed${ENUMS.operator.has(error.operator) ? ` (${error.operator})` : ''}`;
-  const text = error.message.replace(ANSI, '');
+  // Tokens redacted before the escapes go too: stripping one can join a token to the word after it, which erases the
+  // boundary its shape needs (the scrub redacts again after, for a token the escapes split).
+  const text = redactTokens(error.message).replace(ANSI, '');
   const heading = DIFF_HEADING.exec(text);
   if (heading) return text.slice(0, heading.index);
   if (!APPENDS_DIFF.has(error.operator)) return text;

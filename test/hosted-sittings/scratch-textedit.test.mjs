@@ -79,3 +79,27 @@ test('the scratch command refuses off a GitHub-hosted runner before anything, re
     await assert.rejects(scratchTextEdit(action, {file: m.file, record: m.record}, {...m.io, env: {}}), /refused: it runs only on a GitHub-hosted runner/);
   assert.deepEqual(m.calls, []);
 });
+
+// Down is a hosted-only write too (it signals TextEdit), bound as up is: a record of another VM or boot, an unread
+// identity or no record at all ends no TextEdit; the record of this machine and this boot ends them.
+for (const [name, vm] of [['another platform UUID', () => ({...MACHINE, platformUuid: 'another'})], ['another boot time', () => ({...MACHINE, bootedAt: '2026-11-24T00:00:00.000Z'})], ['the machine\'s identity unread', () => null]]) {
+  test(`#560: textedit down with a runner record of ${name} ends no TextEdit`, async t => {
+    const m = machine(t, vm);
+    assert.equal(await scratchTextEdit('down', {}, m.io), 1);
+    assert.deepEqual(m.calls, [], 'no TextEdit ended');
+    assert.match(m.err.join(''), /^hosted-sittings: the runner record is not this machine's and this boot's \(#560\): .*: no TextEdit ended\n$/);
+  });
+}
+
+test('#560: textedit down with no runner record on the machine ends no TextEdit', async t => {
+  const m = machine(t, () => ({...MACHINE}));
+  rmSync(runnerRecordPath(m.home));
+  assert.equal(await scratchTextEdit('down', {}, m.io), 1);
+  assert.deepEqual(m.calls, []);
+});
+
+test('#560: textedit down with the record of this machine and this boot ends TextEdit by its identity-checked end', async t => {
+  const m = machine(t, () => ({...MACHINE}));
+  assert.equal(await scratchTextEdit('down', {}, m.io), 0);
+  assert.deepEqual(m.calls, ['endTextEdits']);
+});

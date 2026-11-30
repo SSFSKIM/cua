@@ -8,10 +8,10 @@
 // around each cell and its capture cell under the shared capture rule (./onboarding.mjs captureRefusal). accept-native's
 // own fixture document is placed and guarded by accept-native (scripts/accept/textedit.mjs).
 //
-// Both run only on a GitHub-hosted runner (checked first, at the point of use). `up` changes the screen only on the
-// machine and in the boot its runner record names (#560, ./runner.mjs deviceRecord): a record from another VM or boot, or
-// a machine whose identity cannot be read, ends no TextEdit, opens and writes no document and places no window; the
-// refusal is recorded. Only sitting D runs it, a setup sitting, so its record is always there on a sound run.
+// Both run only on a GitHub-hosted runner (checked first, at the point of use), and change anything only on the machine
+// and in the boot its runner record names (#560, ./runner.mjs deviceRecord): a record from another VM or boot, none, or
+// a machine whose identity cannot be read, ends no TextEdit (up's or down's), opens and writes no document and places no
+// window; up's refusal is recorded. Only sitting D runs it, a setup sitting, so its record is always there on a sound run.
 import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {dirname} from 'node:path';
@@ -32,6 +32,13 @@ export const scratchTextEditIo = () => ({
 // `action`: 'up' or 'down'; `values`: {file, record} (up's --file and --record). -> the exit code; null for a usage error.
 export async function scratchTextEdit(action, values, io = scratchTextEditIo()) {
   assertGithubHosted(io.env, io.platform, 'the scratch TextEdit document');
+  if (action !== 'up' && action !== 'down') return null;
+  if (action === 'up' && !values.file) return null;
+  const {record, why} = io.binding();
+  if (!record && action === 'down') {
+    io.stderr(`hosted-sittings: the runner record is not this machine's and this boot's (#560): ${why}: no TextEdit ended\n`);
+    return 1;
+  }
   if (action === 'down') {
     // The same identity-checked end as up's (./textedit-guard.mjs endTextEdits): only pids that are TextEdit by bundle
     // id, rechecked before each signal; never by name alone.
@@ -39,8 +46,6 @@ export async function scratchTextEdit(action, values, io = scratchTextEditIo()) 
     io.stdout(json({ended}));
     return ended.gone ? 0 : 1;
   }
-  if (action !== 'up' || !values.file) return null;
-  const {record, why} = io.binding();
   if (!record) {
     const refused = `the runner record is not this machine's and this boot's (#560): ${why}: nothing opened, nothing placed`;
     if (values.record) writeJson(values.record, {ended: null, placement: null, venue: null, refused});

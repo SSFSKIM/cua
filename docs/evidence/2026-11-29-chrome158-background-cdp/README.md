@@ -681,10 +681,14 @@ votes for it at all. ms; the last column is the cell's renderer after the rounds
 - **The new tab's grace on macOS is the loading voter's.** With the voter's first form 158's new tabs are fast again
   (0 of 192 at 250 ms or more, as on 157), and with 158's own form they are starved (57 of 192).
 - **158's form of the voter cast no vote for the `hang` tab here,** though on Linux through the DevTools port it did
-  for such a page. The harness navigates through `chrome.debugger`, which Chromium treats as initiated by the
-  extension's origin and not by the browser (`chrome/browser/extensions/api/debugger/debugger_api.cc:1132-1138`),
-  and 158's voter votes only for loads the user or the browser started; whether that is the whole reason was not
-  established.
+  for such a page, and though 157 did here. Why was not established. The harness navigates through
+  `chrome.debugger`, which Chromium treats as initiated by the extension's origin and not by the browser
+  (`chrome/browser/extensions/api/debugger/debugger_api.cc:1132-1138`), and the voter in this form votes only for
+  loads the user or the browser started. That cannot be all of it: 157 has the same rule
+  (157: `components/performance_manager/execution_context_priority/loading_page_voter.cc:143-157`), ran under the
+  same config and the same harness, and voted. What 158 adds is that a background page gets no vote while a load in
+  an active tab is under 30 s old (`components/performance_manager/priority/loading_page_voter.cc:214-218`,
+  `loading_page_voter.h:50`); whether that decided it was not isolated.
 
 #### Without the field-trial testing config, the extension itself is in the background band
 

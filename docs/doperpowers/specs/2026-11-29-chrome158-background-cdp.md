@@ -597,9 +597,14 @@ the code or in the testing config (S: `content/browser/renderer_host/render_proc
 `:6112-6117`). So the middle level itself, a background role without suppression, was in use nowhere and is not
 measured (U). The same run confirms the grace on macOS as the loading voter's: its first form gives 158's new tabs
 back what 157's have. Why 158's own form cast no vote for the never-loading tab here, as it did on Linux through
-the DevTools port, was not established (U); the harness navigates through `chrome.debugger`, which Chromium counts
-as started by the extension and not by the browser (S: `chrome/browser/extensions/api/debugger/
-debugger_api.cc:1132-1138`).
+the DevTools port and as 157's did in this run, was not established (U). The harness navigates through
+`chrome.debugger`, which Chromium counts as started by the extension and not by the browser (S:
+`chrome/browser/extensions/api/debugger/debugger_api.cc:1132-1138`), and the voter in this form wants the load
+started by the user or the browser; but 157 has that rule too (S: 157,
+`components/performance_manager/execution_context_priority/loading_page_voter.cc:143-157`) and voted, under the
+same config and harness. What 158 adds is that a background page gets no vote while a load in an active tab is
+under 30 s old (S: `components/performance_manager/priority/loading_page_voter.cc:214-218`,
+`loading_page_voter.h:50`).
 
 **With Chromium's own defaults the extension itself is starved (M, and new for #610).** Started with
 `--disable-field-trial-config`, the process that hosts cua's extension's service worker, through which every

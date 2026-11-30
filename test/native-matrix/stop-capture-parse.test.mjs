@@ -8,7 +8,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import {join} from 'node:path';
-import {ENGINE_LOG_CATEGORIES, gate, logCounts, parseReport, parseSample, parseSpindump, projectCapture, REPORT_NAME, STACK_FRAMES} from '../../scripts/native-matrix/stop-capture-parse.mjs';
+import {hostname} from 'node:os';
+import {ENGINE_LOG_CATEGORIES, gate, logCounts, parseReport, parseSample, parseSpindump, projectCapture, REPORT_NAME, reportName, STACK_FRAMES} from '../../scripts/native-matrix/stop-capture-parse.mjs';
 import {PASTED} from '../../scripts/native-matrix/plan.mjs';
 
 const SAMPLE = `Analysis of sampling cua-engine (pid 200) every 1 millisecond
@@ -105,6 +106,35 @@ test('the gate: only short printable text with nothing personal or the matrix\'s
   assert.equal(gate('__psynch_cvwait', counts), '__psynch_cvwait');
   for (const bad of ['/Users/owner/x', 'someone@example.com', PASTED, `ghp_${'a1B2'.repeat(9)}`, '10.1.2.3', 'x'.repeat(400), '가']) assert.equal(gate(bad, counts), null, bad);
   assert.equal(counts['gate: refused'], 7);
+});
+
+// Whole-branch review scalpel-1#5 (ruling 1335): the gate refuses a machine's identifiers, which short printable text
+// can be: a .local or a hosted runner's hostname, a routable IPv6 address, a UUID (a platform UUID's shape), a serial
+// number's shape, a MAC address, this machine's own host name, and whatever else the evidence privacy rules report
+// (privacy.mjs). A log subsystem or a report name holding one is never a key or a name of the capture, on either side.
+// A report name keeps its process, date and kind without the host part it carried. Made-up values.
+test('the gate refuses machine identifiers; a subsystem holding one is no key, a report name drops its host part', () => {
+  const runnerHost = ['zz00', 'qq111', '0123abcd', '4567', '89ab', 'cdef', '0123456789ab', 'ba9876543210'].join('-');
+  const counts = {};
+  for (const bad of ['janes-mini.local', 'io.x.janes-mini.local', '2606:4700::1111', runnerHost, 'uuid 0123ABCD-4567-89AB-CDEF-0123456789AB',
+    'serial C02ZK1ABMD6T', 'en0 a4:83:e7:12:34:56', 'box.tail1234.ts.net', '100.101.102.103']) assert.equal(gate(bad, counts), null, bad);
+  assert.equal(counts['gate: refused'], 9);
+  // This machine's own host name, whatever its shape (its value never printed).
+  const own = hostname().split('.')[0];
+  if (own.length >= 3 && own !== 'localhost') assert.ok(gate(`io.x.${own}.agent`, {}) === null, 'this machine\'s host name is refused');
+  for (const fine of ['__CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__', 'com.apple.TextEdit', 'cua-engine', 'EXC_BAD_ACCESS', 'mds_stores', 'fe80::1'])
+    assert.equal(gate(fine, {}), fine, fine);
+  const log = [{timestamp: '2026-11-29 00:49:45.000000+0000', processImagePath: '/usr/libexec/x', subsystem: 'io.x.janes-mini.local', messageType: 'Default'},
+    {timestamp: '2026-11-29 00:49:46.000000+0000', processImagePath: '/usr/libexec/x', subsystem: `com.apple.${runnerHost}`, messageType: 'Default'}].map(e => JSON.stringify(e)).join('\n');
+  const parsed = logCounts(log, {});
+  assert.deepEqual(parsed.subsystems, {unparsed: 2});
+  const projected = projectCapture({log: {subsystems: {'io.x.janes-mini.local': 1, [`com.apple.${runnerHost}`]: 1, 'com.apple.ok': 3}}}, {});
+  assert.deepEqual(projected.log.subsystems, {'com.apple.ok': 3});
+  const name = `mds_stores_mds_stores_2026-11-29-004945_${runnerHost}.diag`;
+  assert.equal(reportName(name, {}), 'mds_stores_mds_stores_2026-11-29-004945.diag');
+  assert.equal(reportName('cua-engine-2026-11-28-211504.ips', {}), 'cua-engine-2026-11-28-211504.ips');
+  assert.equal(reportName('cua-engine-2026-11-28-211504.cpu_resource.diag', {}), 'cua-engine-2026-11-28-211504.cpu_resource.diag');
+  assert.equal(reportName('notes.txt', {}), null);
 });
 
 // The review's last round, item 6: only an ordinary JSON crash (309) has its body read; a stackshot (288), a watchdog

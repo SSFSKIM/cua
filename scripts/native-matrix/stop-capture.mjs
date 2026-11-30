@@ -33,7 +33,7 @@ import {tmpdir} from 'node:os';
 import {basename, join} from 'node:path';
 import {isGithubHosted, runnerProblems} from '../hosted-sittings/runner.mjs';
 import {JOURNAL_FILE, parseJournal} from './live-checks.mjs';
-import {ENGINE_SUBSYSTEM, EVIDENCE, REPORT_NAME, SKIPPED, gate, logCounts, parseReport, parseSample, parseSpindump, projectCapture} from './stop-capture-parse.mjs';
+import {ENGINE_SUBSYSTEM, EVIDENCE, REPORT_NAME, SKIPPED, gate, logCounts, parseReport, parseSample, parseSpindump, projectCapture, reportName} from './stop-capture-parse.mjs';
 
 export const CAPTURE_BOUND_MS = 90_000;
 export const STEP_BOUNDS = Object.freeze({ps: 5_000, sample: 15_000, log: 30_000, apps: 5_000, fs: 5_000});
@@ -289,7 +289,7 @@ async function crashReports(since, io, file, unparsed) {
   }
   const out = [];
   for (const r of found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_REPORTS)) {
-    const head = {where: r.where, name: gate(r.name, unparsed) ?? 'unparsed'};
+    const head = {where: r.where, name: reportName(r.name, unparsed) ?? 'unparsed'};
     if (r.size > MAX_BYTES.report) { out.push({...head, kind: REPORT_NAME.exec(r.name)[1], skipped: SKIPPED.cap}); continue; }
     const text = await file(`read ${r.where} report`, ms => io.files.read(r.path, MAX_BYTES.report, ms));
     out.push(text === null ? {...head, kind: REPORT_NAME.exec(r.name)[1], unread: true} : {...head, ...parseReport(r.name, text, unparsed)});

@@ -73,9 +73,16 @@ const emailSpans = (text) => {
 
 // Tailnet: a `.ts.net` host. The words tailscale and tailnet name a product and a concept, not a network.
 const TAILNET = /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net\b/gi;
-// Machine name: a `.local` hostname (mDNS). `host.local` is the placeholder; the words MacBook and Mac mini are allowed.
+// Machine name: a `.local` hostname (mDNS), or a hosted runner's (HOSTED_HOST, below). `host.local` is the placeholder; the
+// words MacBook and Mac mini are allowed.
 export const LOCAL_HOST = /(?<![A-Za-z0-9.-])(?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]+\.local\b/g;
-const machineSpans = (text) => spansOf(LOCAL_HOST, text, (m) => m[0] !== 'host.local');
+// A GitHub-hosted runner's hostname, which has no `.local` where a macOS diagnostic report's name carries it: two short
+// alphanumeric groups, then a UUID and, as the runners name themselves, a group of 12 hex digits. `runner-host` is the
+// placeholder committed evidence carries in its place (its identifiers x's).
+const HEX = (n) => `[0-9A-Fa-f]{${n}}`;
+export const HOSTED_HOST = new RegExp(`(?<![A-Za-z0-9.-])[A-Za-z0-9]{1,16}-[A-Za-z0-9]{1,16}-${HEX(8)}-${HEX(4)}-${HEX(4)}-${HEX(4)}-${HEX(12)}(?:-${HEX(12)})?(?![A-Za-z0-9-])`, 'g');
+const machineSpans = (text) => [...spansOf(LOCAL_HOST, text, (m) => m[0] !== 'host.local'),
+  ...spansOf(HOSTED_HOST, text, (m) => !m[0].startsWith('runner-host-'))];
 
 // IPv4 addresses with valid octets. Allowed: loopback (127.x), 0.0.0.0, the limited broadcast, the documentation ranges
 // (192.0.2, 198.51.100, 203.0.113), private (RFC 1918) and link-local (169.254) addresses, the reserved 240.0.0.0/4,

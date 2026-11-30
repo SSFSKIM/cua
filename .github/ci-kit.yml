@@ -334,7 +334,8 @@ gates:
   # T10b′'s hosted approval (scripts/hosted-sittings.mjs approve: the engine's TCC rows, the relaunch, two passes; exit 3
   # when it could not approve, never the judge's FAIL), which needs M4's hosted bundle build: run after M4 merges. The
   # same lane runs in sitting E's job of .github/workflows/m5-sittings.yml. The TCC writer reads the owner's O0 entry
-  # only from the design spec pinned first (`pin-decision`: the entry's own commit, fetched here). Dispatch only:
+  # only from the design spec pinned first (`pin-decision`: the entry's own commit, fetched here; its env file read as
+  # data, never sourced as shell). Dispatch only:
   # `ci-gate <sha> --gates default-selection-approved`.
   - name: default-selection-approved
     on: [dispatch]
@@ -345,6 +346,11 @@ gates:
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --env-file "$RUNNER_TEMP/decision.env"
-      set -a; . "$RUNNER_TEMP/decision.env"; set +a
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "default-selection-approved: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
       sh scripts/accept/macos-default-selection-hosted.sh
     artifacts: ["default-selection-approved-out/**"]

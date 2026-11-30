@@ -493,7 +493,8 @@ test('a screenshot whose 20 s end with its screencast running answers at once; t
 // The fill's own evaluation (not the engine's install, whose fake source fills too) on a page of one date field.
 const isDateFill = request => request.method === 'Runtime.evaluate' && request.commandParams.expression.includes('injected.fill(element')
   && request.commandParams.expression.includes('#date') && !request.commandParams.expression.includes('PlaywrightInjected.InjectedScript');
-function dateFillSession(answer) {
+// `answer(n)` is the failure the n-th fill evaluation gets instead of its reply, after it ran in the page when `ran`.
+function dateFillSession(answer, {ran = false} = {}) {
   const {api, browser} = pageWorld();
   browser.tab(TAB, {elements: [el('input', {id: 'date', type: 'date', value: ''})]});
   const execute = api.executeCdp;
@@ -502,7 +503,10 @@ function dateFillSession(answer) {
     if (isDateFill(request)) {
       fills.push(request);
       const failure = answer(fills.length);
-      if (failure != null) throw new Error(failure);
+      if (failure != null) {
+        if (ran) await execute(request, options);
+        throw new Error(failure);
+      }
     }
     return await execute(request, options);
   };
@@ -553,7 +557,13 @@ test('a marked evaluation: a context lost while the engine installs, or the guar
   assert.equal(marked().length, 2);
 
   // Chrome looks the context up again after the expression and its microtasks ran: "not found" proves nothing either.
-  for (const lost of ['Execution context was destroyed.', 'Cannot find context with specified id']) {
+  // A context or navigation lost: evaluate_interrupted, in Chrome's words (the extension's JSON-wrapped form unwrapped).
+  for (const [lost, said] of [
+    ['Execution context was destroyed.', 'Execution context was destroyed.'],
+    ['Cannot find context with specified id', 'Cannot find context with specified id.'],
+    ['Inspected target navigated or closed', 'Inspected target navigated or closed.'],
+    ['{"code":-32000,"message":"Inspected target navigated or closed"}', 'Inspected target navigated or closed.'],
+  ]) {
     await evaluate({});                                  // the world made again and the engine installed
     browser.calls.length = 0;
     browser.fail('Runtime.evaluate', lost, 1);
@@ -562,8 +572,56 @@ test('a marked evaluation: a context lost while the engine installs, or the guar
     assert.equal(marked().length, 1, `not sent again after "${lost}"`);
     assert.equal(error.code, 'evaluate_interrupted');
     assert.equal(error.sentEffect, effect);
-    assert.equal(error.message, lost);
+    assert.equal(error.message, said);
   }
+
+  // Any other failure after the dispatch: its own wording, marked, never tried again.
+  await evaluate({});
+  browser.calls.length = 0;
+  browser.fail('Runtime.evaluate', 'Something no one has seen before', 1);
+  const effect = {};
+  const unknown = await rejection(evaluate(effect));
+  assert.equal(marked().length, 1);
+  assert.equal(unknown.message, 'Something no one has seen before');
+  assert.equal(unknown.sentEffect, effect);
+
+  // A refusal by the budget's last check, before the write: not sent, so not marked.
+  browser.calls.length = 0;
+  browser.fail('Runtime.evaluate', DEADLINE_EXCEEDED, 1);
+  const refused = await rejection(evaluate({}));
+  assert.equal(refused.sentEffect, undefined);
+});
+
+test('a fill whose reply is lost to a navigation after it ran is not sent again, nor one lost to an unknown error', async t => {
+  await onControlledClock(t, async () => {
+    for (const [failure, code, said] of [
+      ['Inspected target navigated or closed', 'evaluate_interrupted', 'Inspected target navigated or closed.'],
+      ['Something no one has seen before', undefined, 'Something no one has seen before.'],
+    ]) {
+      const {fills, fill} = dateFillSession(n => (n === 1 ? failure : null), {ran: true});
+      const error = await fill();
+      assert.equal(fills.length, 1, `the fill was sent once (${failure})`);
+      assert.equal(error.code, code);
+      assert.equal(error.message, `${said} The fill was sent to the page once and may have taken effect there; it was not sent again.`);
+    }
+  });
+});
+
+test('a drag whose press the backend refused before writing it sends no release', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend();
+    const request = backend.request.bind(backend);
+    let refused = false;
+    backend.request = (method, params, options) => (!refused && params?.commandParams?.type === 'mousePressed'
+      ? (refused = true, Promise.reject(new BrowserServiceError('timeout', DEADLINE_EXCEEDED)))
+      : request(method, params, options));
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+    const error = await rejection(input.dragPath({modifiers: 0, path: [{x: 1, y: 1}, {x: 9, y: 9}], tabId: TAB}));
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    assert.deepEqual(sent(backend, p => p.method === 'Input.dispatchMouseEvent').map(p => p.commandParams.type), ['mouseMoved']);
+  });
 });
 
 test('a caller\'s budget past the timer\'s range does not fire the cap at once, nor spend a deadline early', async () => {

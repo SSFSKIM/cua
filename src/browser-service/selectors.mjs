@@ -424,9 +424,9 @@ export class SelectorEngine {
       } catch (error) {
         const final = finalError(error);
         if (final != null) throw final;
-        const sent = error instanceof BrowserServiceError ? error.sentEffect : undefined;
+        const sent = error instanceof Error ? error.sentEffect : undefined;
         // An effect sent and lost ends the polling: a timeout in the selector's sentence, any other loss as it is.
-        if (sent != null && error.code !== 'timeout') throw error;
+        if (sent != null && !(error instanceof BrowserServiceError && error.code === 'timeout')) throw error;
         if (!retry && sent == null) throw error;
         if (sent != null || Date.now() - startedAt >= deadline.ms) {
           const timedOut = new BrowserServiceError('timeout', `Timed out after ${deadline.ms}ms waiting for selector ${selector}: ${messageOf(error)}`, {cause: error});

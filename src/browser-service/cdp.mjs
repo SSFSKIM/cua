@@ -54,6 +54,10 @@ const isNotAttached = error => isUnattached(error) || messageOf(error).includes(
 const PRE_DISPATCH = /^Debugger is not attached to the (?:tab|target) with id: [^ ]+\.$/;
 const DETACHED_WHILE_HANDLING = 'Detached while handling command.';
 const provenUnsent = error => isUnattached(error) || PRE_DISPATCH.test(messageOf(error));
+// A dispatch's failure that proves the command was never written (#623): one of those refusals, or its budget's last
+// check (DEADLINE_EXCEEDED, "before command dispatch"; once written, a spent budget answers in the host's words,
+// BackendApi.executeCdp). Anything else may have reached the page.
+export const refusedBeforeWrite = error => provenUnsent(error) || messageOf(error) === DEADLINE_EXCEEDED;
 // The commands that act on the page whatever their caller: input and navigation. A call carrying `effect` is one too.
 const EFFECT_METHODS = new Set(['Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText', 'Input.dispatchDragEvent',
   'Input.dispatchTouchEvent', 'Page.navigate', 'Page.navigateToHistoryEntry', 'Page.reload']);

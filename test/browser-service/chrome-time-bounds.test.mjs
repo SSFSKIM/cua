@@ -4,6 +4,7 @@
 // host double of chrome-time.test.mjs, or recording doubles where a command's shape is the point.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import {ACTION_HANDLERS} from '../../src/browser-service/actions.mjs';
 import {BackendApi} from '../../src/browser-service/backend.mjs';
 import {ACTION_CAP_MS, CLEANUP_MS, Deadline, READY_MS, currentAction, readyingDeadline, withinAction} from '../../src/browser-service/budgets.mjs';
@@ -12,7 +13,7 @@ import {Clipboard} from '../../src/browser-service/clipboard.mjs';
 import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {BrowserServiceError, DEADLINE_EXCEEDED} from '../../src/browser-service/errors.mjs';
 import {COMMAND_HANDLERS} from '../../src/browser-service/index.mjs';
-import {InjectedScripts} from '../../src/browser-service/injected.mjs';
+import {INJECTED_GLOBAL, InjectedScripts, WORLD_NAME} from '../../src/browser-service/injected.mjs';
 import {CuaInput, INPUT_HANDLERS} from '../../src/browser-service/input.mjs';
 import {NAVIGATION_HANDLERS} from '../../src/browser-service/navigation.mjs';
 import {performClipboardShortcut} from '../../src/browser-service/paste.mjs';
@@ -535,7 +536,7 @@ test('a fill lost with its tab keeps the detach\'s code and wording, polling no 
   });
 });
 
-test('a marked evaluation: a context lost while the engine installs, or not found before it ran, is tried again; destroyed after its dispatch, it is not', async () => {
+test('a marked evaluation: a context lost while the engine installs, or the guard\'s missing helper, is tried again; any context lost after its dispatch is not', async () => {
   const {api, browser} = pageWorld();
   browser.tab(TAB, {elements: [el('p', {id: 'hello', text: 'Hello'})]});
   const injected = new InjectedScripts(new CdpController(api), {source: FAKE_INJECTED_SOURCE});
@@ -547,18 +548,22 @@ test('a marked evaluation: a context lost while the engine installs, or not foun
   assert.equal(marked().length, 1, 'the install was retried, the evaluation sent once');
 
   browser.calls.length = 0;
-  browser.fail('Runtime.evaluate', 'Cannot find context with specified id', 1);  // refused before it ran
+  vm.runInContext(`delete window.${INJECTED_GLOBAL}`, browser.world(`MAIN-${TAB}`, WORLD_NAME).context);   // the guard refuses before the expression
   assert.equal((await evaluate({})).result.value, 'marked');
   assert.equal(marked().length, 2);
 
-  browser.calls.length = 0;
-  browser.fail('Runtime.evaluate', 'Execution context was destroyed.', 1);
-  const effect = {};
-  const error = await rejection(evaluate(effect));
-  assert.equal(marked().length, 1, 'not sent again');
-  assert.equal(error.code, 'evaluate_interrupted');
-  assert.equal(error.sentEffect, effect);
-  assert.equal(error.message, 'Execution context was destroyed.');
+  // Chrome looks the context up again after the expression and its microtasks ran: "not found" proves nothing either.
+  for (const lost of ['Execution context was destroyed.', 'Cannot find context with specified id']) {
+    await evaluate({});                                  // the world made again and the engine installed
+    browser.calls.length = 0;
+    browser.fail('Runtime.evaluate', lost, 1);
+    const effect = {};
+    const error = await rejection(evaluate(effect));
+    assert.equal(marked().length, 1, `not sent again after "${lost}"`);
+    assert.equal(error.code, 'evaluate_interrupted');
+    assert.equal(error.sentEffect, effect);
+    assert.equal(error.message, lost);
+  }
 });
 
 test('a caller\'s budget past the timer\'s range does not fire the cap at once, nor spend a deadline early', async () => {
@@ -637,6 +642,27 @@ test('a drag releases the button once when a press may have landed and no releas
   assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'refused' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'cleanup mouseReleased']);
   assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'lost' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
   assert.deepEqual(await drag(() => 'ok'), ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
+});
+
+test('a drag whose release the backend refused before writing it (its deadline spent) is released by the tidy-up', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend();
+    const request = backend.request.bind(backend);
+    let refused = false;
+    // The backend's last check before the write: the cap ran out between the controller's dispatch hook and the write.
+    backend.request = (method, params, options) => (!refused && params?.commandParams?.type === 'mouseReleased'
+      ? (refused = true, Promise.reject(new BrowserServiceError('timeout', DEADLINE_EXCEEDED)))
+      : request(method, params, options));
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+    const error = await rejection(input.dragPath({modifiers: 0, path: [{x: 1, y: 1}, {x: 9, y: 9}], tabId: TAB}));
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    assert.deepEqual(sent(backend, p => p.method === 'Input.dispatchMouseEvent').map(p => p.commandParams.type),
+      ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
+    const [release] = sent(backend, p => p.commandParams?.type === 'mouseReleased');
+    assert.ok(release.timeoutMs > 0 && release.timeoutMs <= CLEANUP_MS, `the tidy-up's own ${CLEANUP_MS} ms (${release.timeoutMs})`);
+  });
 });
 
 test('a screenshot\'s frames stay out of the raw queue while its stop holds the lock, a frame of an unrecorded session included', async t => {

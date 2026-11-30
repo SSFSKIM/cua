@@ -90,9 +90,6 @@ const isHelperMissing = error => messageOf(error).includes(HELPER_MISSING)
   || /Cannot read properties of (?:undefined|null) \(reading ['"]incrementalAriaSnapshot['"]\)/.test(messageOf(error));
 const isContextLost = error => /Cannot find context|Execution context was destroyed|context.*destroyed|context.*not found/i.test(messageOf(error));
 const isWorldLost = error => isHelperMissing(error) || isContextLost(error);
-// A world lost under an evaluation that may have run in it: the context was destroyed, where one not found refused
-// the evaluation before it ran (and the missing helper is the guard's own refusal, thrown before the expression).
-const isContextDestroyed = error => isContextLost(error) && !/Cannot find context|context.*not found/i.test(messageOf(error));
 
 // The remote objects a Runtime result holds: its value's and its exception's.
 export const remoteObjects = result => [result?.result?.objectId, result?.exceptionDetails?.exception?.objectId];
@@ -156,9 +153,11 @@ export class InjectedScripts {
   // Runtime.evaluate of `params` in the frame's world, the script installed, guarded against its absence -> the
   // Runtime result with the world's executionContextId and the frame id it ran in. A world found gone or without the
   // script, while installing or evaluating, is made again and the whole tried once more (the selector expressions are
-  // ours). An evaluation with an `effect` (a fill's, errors.mjs sentOnce) whose context was destroyed once it was sent
-  // may have changed the page (a date field's change handler navigating, say): it is not tried again, and fails
-  // evaluate_interrupted carrying the effect (#623).
+  // ours). An evaluation with an `effect` (a fill's, errors.mjs sentOnce) whose context is lost once it was sent may
+  // have changed the page (a date field's change handler navigating, say), "Cannot find context" included (V8 looks
+  // the context up again after the expression and its microtasks ran): it is not tried again, and fails
+  // evaluate_interrupted carrying the effect (#623). The guard's missing helper, thrown before the expression, is
+  // tried again as before.
   async evaluate(target, frameId, params, options = {}) {
     checkSelectorDeadline(options.deadline);
     const frame = frameId ?? await this.mainFrameId(target, options);
@@ -187,14 +186,14 @@ export class InjectedScripts {
       } catch (error) {
         if (!isWorldLost(error)) throw error;
         this.forgetWorld(target, frame);
-        if (sent && isContextDestroyed(error)) throw interrupted(error);
+        if (sent && isContextLost(error)) throw interrupted(error);
         if (attempt > 1) throw error;
         checkSelectorDeadline(options.deadline);
         continue;
       }
       const error = pageError(result);
       if (error == null || !isWorldLost(error)) return result;
-      if (sent && isContextDestroyed(error)) {
+      if (sent && isContextLost(error)) {
         this.forgetWorld(target, frame);
         await this.release(target, remoteObjects(result));
         throw interrupted(error);

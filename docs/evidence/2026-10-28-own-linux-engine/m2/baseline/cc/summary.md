@@ -7,7 +7,7 @@ Runs: run-1 (2026-10-30T15:50:28.063Z to 2026-10-30T15:52:40.735Z); run-2 (2026-
 | Device | cua-171 |
 | Host commit | 426e25f2cf3d44bef8d6db65ce6bba31f90781bd |
 | REPL host | cua (initialize: cua-repl-host 0.5.0) |
-| Engine | cua (answered: cua-engine named by --engine-bin /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine/target/release/cua-engine) |
+| Engine | cua (answered: cua-engine named by --engine-bin /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine/target/release/cua-engine) |
 | Approved engine | – |
 | Runtime release | 26.928.40906-linux-x64 |
 | Hardware | vServer, x64, 8 CPUs, 15 GiB |

@@ -1,8 +1,8 @@
-/Users/new/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/new/Developer/GitHub/cua-parity/src/repl-host/kernel.mjs --session-id 701245469
+/Users/owner/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/owner/Developer/GitHub/cua-parity/src/repl-host/kernel.mjs --session-id 701245469
 
 Analysis of sampling node (pid 29222) every 1 millisecond
 Process:         node [29222]
-Path:            /Users/USER/*/node
+Path:            /Users/owner/*/node
 Load Address:    0x104654000
 Identifier:      node
 Version:         0

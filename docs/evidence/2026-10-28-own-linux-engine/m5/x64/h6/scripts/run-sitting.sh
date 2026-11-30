@@ -5,7 +5,7 @@
 # sitting.sh), so it cannot start past 07:05Z; the brief's latest start is 07:00Z, checked here too.
 # usage: run-sitting.sh <suffix> <out root> <step>...   (here: "" .../zero-x64-h6 V5)
 set -u
-T=/Users/new/.local/share/cua-171/task123
+T=/Users/owner/.local/share/cua-171/task123
 suffix=$1; out=$2; shift 2
 hard=$(date -u -d '2026-11-21T08:00:00Z' +%s)
 open=$(date -u -d '2026-11-21T02:30:00Z' +%s)

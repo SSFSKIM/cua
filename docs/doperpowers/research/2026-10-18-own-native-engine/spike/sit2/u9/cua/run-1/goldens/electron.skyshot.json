@@ -1,6 +1,6 @@
 {
  "app": {
-  "appPath": "/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-012125d3c853/cua Electron Fixture.app",
+  "appPath": "/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-012125d3c853/cua Electron Fixture.app",
   "bundleIdentifier": "io.github.ssfskim.cua.fixture.electron",
   "displayName": "cua Electron Fixture",
   "pid": 53791
@@ -549,7 +549,7 @@
    "roleDescription": "HTML 콘텐츠",
    "subrole": null,
    "title": "cua Electron fixture",
-   "url": "file:///Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-012125d3c853/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-012125d3c853/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html",
    "value": "",
    "valueMarkdown": null,
    "valueType": "string"
@@ -1204,7 +1204,7 @@
  "revision": 1,
  "screenshot": {
   "height": 1120,
-  "url": "file:///Users/new/Library/Application%20Support/cua-spike-vendor/run/e9998317-4455-46f5-95ca-d72da735cb81/tmp/cua-engine-screenshots/cua-engine-53398-1-C45894FE.jpg",
+  "url": "file:///Users/owner/Library/Application%20Support/cua-spike-vendor/run/e9998317-4455-46f5-95ca-d72da735cb81/tmp/cua-engine-screenshots/cua-engine-53398-1-C45894FE.jpg",
   "width": 1440
  },
  "selectedElements": [],

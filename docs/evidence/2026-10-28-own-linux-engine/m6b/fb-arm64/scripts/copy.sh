@@ -5,9 +5,9 @@
 # gzipped files.
 set -u
 VM=dc-linux171arm-996d
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task165
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-fb-arm64/docs/evidence/2026-10-28-own-linux-engine/m6b/fb-arm64-main
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m6b-fb-arm64/docs/evidence/2026-10-28-own-linux-engine/m6b/fb-arm64-main
 rm -rf "$DST"; mkdir -p "$DST"
 rsync -a --no-specials --no-devices --exclude decoy/ --exclude '*.sock' --exclude '*.pid' "$VM:$D/m6b/out-arm64-fb/" "$DST/out/"
 rsync -a --no-specials --no-devices "$VM:$T/" "$DST/scripts/"

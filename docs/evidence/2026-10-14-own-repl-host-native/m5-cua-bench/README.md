@@ -51,7 +51,7 @@ Samples per side: 15 ssh, 6 cold misses, 9 cold hits, 90 of each warm operation,
 
 ## The box
 
-GCE project ytdownload-505811, instance `cua-native-bench`, zone europe-west4-a, ssh alias `cua-bench` (user admin, 34.178.36.236). The instance is a t2a-standard-4 spot instance with stop-on-preemption. No preemption happened during this sitting.
+GCE project ytdownload-505811, instance `cua-native-bench`, zone europe-west4-a, ssh alias `cua-bench` (user admin, 192.0.2.6). The instance is a t2a-standard-4 spot instance with stop-on-preemption. No preemption happened during this sitting.
 
 | Fact | Value |
 |---|---|
@@ -78,7 +78,7 @@ GCE project ytdownload-505811, instance `cua-native-bench`, zone europe-west4-a,
 
 ## Commands and heads
 
-The worktree `/Users/new/Developer/GitHub/cua-wt-repl-host` is on `feat/own-repl-host-m5` at `b3cb6db`. Its product code is at `e24a1cd`; later commits change evidence and the oracle only. The box's parity clone was detached at that same `b3cb6db`, clean, after `npm ci` (every `meta.json` records the commit).
+The worktree `/Users/owner/Developer/GitHub/cua-wt-repl-host` is on `feat/own-repl-host-m5` at `b3cb6db`. Its product code is at `e24a1cd`; later commits change evidence and the oracle only. The box's parity clone was detached at that same `b3cb6db`, clean, after `npm ci` (every `meta.json` records the commit).
 
 ```sh
 node scripts/native-baseline.mjs prepare --device cua-bench --commit b3cb6dbfde346a7e1e90bd2bc065052853aec056

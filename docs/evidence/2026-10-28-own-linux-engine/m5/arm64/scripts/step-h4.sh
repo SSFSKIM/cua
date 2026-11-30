@@ -6,7 +6,7 @@
 # --engine-stats); without them the step is counted. Its own lines start with "step.sh ".
 # usage: step-h4.sh <step> <out root>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 ACC=$D/m5/home-arm64-041
 step=$1; OUT=$2

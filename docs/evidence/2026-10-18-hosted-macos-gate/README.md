@@ -88,7 +88,7 @@ The dispatching session ruled (2026-10-18): don't widen the M0 pairs' deviations
     is never moved twice.
   - A root with no regex-lite metacharacter spells both ways alike, so an occurrence cannot say which spelling of the
     destination it needs: when the destination's two spellings differ, the relocation is refused. The mini's root
-    (`/Users/new/cua-115`) has one, so M0's captures relocate.
+    (`/Users/owner/cua-115`) has one, so M0's captures relocate.
   - Relocated locally, both modes give `equalButDeviations`.
 - **`oracle.mjs fingerprint`** creates the cua home's `state/`. A fresh install has none, and `sandbox_check` reports a
   missing path as denied. The first hosted run read `cua-home/state` as denied for exactly that reason; the mini's home

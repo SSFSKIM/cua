@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 743398,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "cua",
      "pid": 744084,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -62,7 +62,7 @@
      "lane": "cua",
      "pid": 744426,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -91,7 +91,7 @@
      "lane": "cua",
      "pid": 744635,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -120,7 +120,7 @@
      "lane": "cua",
      "pid": 744962,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -149,7 +149,7 @@
      "lane": "cua",
      "pid": 745237,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -178,7 +178,7 @@
      "lane": "cua",
      "pid": 745494,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"

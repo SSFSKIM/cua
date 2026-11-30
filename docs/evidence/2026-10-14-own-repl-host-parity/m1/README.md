@@ -41,7 +41,7 @@ own side (`scripts/repl-parity/compare.mjs validateExpected`); any other differe
 
 ## Environment
 
-- Mini: proxy and own host on the PATH Node v24.18.0 (`/Users/new/.nvm/versions/node/v24.18.0/bin/node`, recorded as
+- Mini: proxy and own host on the PATH Node v24.18.0 (`/Users/owner/.nvm/versions/node/v24.18.0/bin/node`, recorded as
   `ownNode`).
 - cua-linux: the proxy stays on the VM's Node v22.23.3, as M0's control did; the own host runs on a harness-owned Node
   v24.18.0 (checksum-verified from nodejs.org) at `~/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node`.
@@ -56,5 +56,5 @@ node scripts/repl-parity.mjs run --host cua --device mini --suite cells --throug
 node scripts/repl-parity.mjs diff docs/evidence/2026-10-14-own-repl-host-parity/m0/vendor-1 /tmp/repl-m1-mini --through M1 --expected test/repl-parity/expected-differences.json
 ```
 
-Repeat with `--device cua-linux --profile me --node /home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node`
+Repeat with `--device cua-linux --profile me --node /home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node`
 against `m0/linux-vendor-1`.

@@ -9,7 +9,7 @@
   "node": "v24.18.0",
   "runtimeRelease": "26.928.40906-darwin-arm64",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "nodeMode": "managed",
@@ -7113,8 +7113,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7122,19 +7122,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-po57wo",
+          "home": "/Users/owner/.cp/cua-cap-po57wo",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-po57wo/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-po57wo/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7156,8 +7156,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7165,19 +7165,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-d1OH0f",
+          "home": "/Users/owner/.cp/cua-cap-d1OH0f",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-d1OH0f/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-d1OH0f/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7204,8 +7204,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7213,19 +7213,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-jxsE3E",
+          "home": "/Users/owner/.cp/cua-cap-jxsE3E",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-jxsE3E/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-jxsE3E/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7253,8 +7253,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7262,19 +7262,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-n8BzzO",
+          "home": "/Users/owner/.cp/cua-cap-n8BzzO",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-n8BzzO/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-n8BzzO/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7302,8 +7302,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7311,19 +7311,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-wh65Xg",
+          "home": "/Users/owner/.cp/cua-cap-wh65Xg",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-wh65Xg/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-wh65Xg/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7351,8 +7351,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7360,19 +7360,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-ioZRPm",
+          "home": "/Users/owner/.cp/cua-cap-ioZRPm",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-ioZRPm/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-ioZRPm/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7400,8 +7400,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7409,19 +7409,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-ffHCR3",
+          "home": "/Users/owner/.cp/cua-cap-ffHCR3",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-ffHCR3/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-ffHCR3/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7449,8 +7449,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7458,19 +7458,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-Oh6wIq",
+          "home": "/Users/owner/.cp/cua-cap-Oh6wIq",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-Oh6wIq/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-Oh6wIq/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7498,8 +7498,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7507,19 +7507,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-fzh4ij",
+          "home": "/Users/owner/.cp/cua-cap-fzh4ij",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-fzh4ij/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-fzh4ij/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7547,8 +7547,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7556,19 +7556,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-AXdWd7",
+          "home": "/Users/owner/.cp/cua-cap-AXdWd7",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-AXdWd7/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-AXdWd7/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7596,8 +7596,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7605,19 +7605,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-iNMOdF",
+          "home": "/Users/owner/.cp/cua-cap-iNMOdF",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-iNMOdF/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-iNMOdF/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7645,8 +7645,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7654,19 +7654,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-gJg2zD",
+          "home": "/Users/owner/.cp/cua-cap-gJg2zD",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-gJg2zD/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-gJg2zD/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7693,8 +7693,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7702,19 +7702,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-ErKyPM",
+          "home": "/Users/owner/.cp/cua-cap-ErKyPM",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-ErKyPM/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-ErKyPM/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7736,8 +7736,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7745,19 +7745,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-jlguLI",
+          "home": "/Users/owner/.cp/cua-cap-jlguLI",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-jlguLI/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-jlguLI/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7779,8 +7779,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7788,19 +7788,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-EpqdyM",
+          "home": "/Users/owner/.cp/cua-cap-EpqdyM",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-EpqdyM/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-EpqdyM/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7822,8 +7822,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7831,19 +7831,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-7IZbJC",
+          "home": "/Users/owner/.cp/cua-cap-7IZbJC",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-7IZbJC/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-7IZbJC/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7865,8 +7865,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7874,19 +7874,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-scei2U",
+          "home": "/Users/owner/.cp/cua-cap-scei2U",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-scei2U/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-scei2U/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7908,8 +7908,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7917,19 +7917,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-0mfMsC",
+          "home": "/Users/owner/.cp/cua-cap-0mfMsC",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-0mfMsC/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-0mfMsC/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7951,8 +7951,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -7960,19 +7960,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-T8Co1d",
+          "home": "/Users/owner/.cp/cua-cap-T8Co1d",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-T8Co1d/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-T8Co1d/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7994,8 +7994,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8003,19 +8003,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-0IGeUJ",
+          "home": "/Users/owner/.cp/cua-cap-0IGeUJ",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-0IGeUJ/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-0IGeUJ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8037,8 +8037,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8046,19 +8046,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-QhFOJH",
+          "home": "/Users/owner/.cp/cua-cap-QhFOJH",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-QhFOJH/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-QhFOJH/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8080,8 +8080,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8089,19 +8089,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-KEpfFO",
+          "home": "/Users/owner/.cp/cua-cap-KEpfFO",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-KEpfFO/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-KEpfFO/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8123,8 +8123,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8132,19 +8132,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-dpCiUT",
+          "home": "/Users/owner/.cp/cua-cap-dpCiUT",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-dpCiUT/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-dpCiUT/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8166,8 +8166,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8175,19 +8175,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-UwXQXm",
+          "home": "/Users/owner/.cp/cua-cap-UwXQXm",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-UwXQXm/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-UwXQXm/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8209,8 +8209,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8218,19 +8218,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-DS4F7Y",
+          "home": "/Users/owner/.cp/cua-cap-DS4F7Y",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-DS4F7Y/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-DS4F7Y/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8252,8 +8252,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8261,19 +8261,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-ARI6Tx",
+          "home": "/Users/owner/.cp/cua-cap-ARI6Tx",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-ARI6Tx/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-ARI6Tx/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8295,8 +8295,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8304,19 +8304,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-KtFQ3c",
+          "home": "/Users/owner/.cp/cua-cap-KtFQ3c",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-KtFQ3c/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-KtFQ3c/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8338,8 +8338,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8347,19 +8347,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-kwJTKV",
+          "home": "/Users/owner/.cp/cua-cap-kwJTKV",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-kwJTKV/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-kwJTKV/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8381,8 +8381,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8390,19 +8390,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-CmuKfe",
+          "home": "/Users/owner/.cp/cua-cap-CmuKfe",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-CmuKfe/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-CmuKfe/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8424,8 +8424,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8433,19 +8433,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-gtTbzS",
+          "home": "/Users/owner/.cp/cua-cap-gtTbzS",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-gtTbzS/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-gtTbzS/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8467,8 +8467,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8476,19 +8476,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-Ki1lMC",
+          "home": "/Users/owner/.cp/cua-cap-Ki1lMC",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-Ki1lMC/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-Ki1lMC/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8510,8 +8510,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8519,19 +8519,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-r5yxTq",
+          "home": "/Users/owner/.cp/cua-cap-r5yxTq",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-r5yxTq/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-r5yxTq/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8553,8 +8553,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8562,19 +8562,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-fhLn68",
+          "home": "/Users/owner/.cp/cua-cap-fhLn68",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-fhLn68/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-fhLn68/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8596,8 +8596,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8605,19 +8605,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-bfzgIp",
+          "home": "/Users/owner/.cp/cua-cap-bfzgIp",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-bfzgIp/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-bfzgIp/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8639,8 +8639,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8648,19 +8648,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-XlSDri",
+          "home": "/Users/owner/.cp/cua-cap-XlSDri",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-XlSDri/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-XlSDri/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8682,8 +8682,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8691,19 +8691,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-kyUFnf",
+          "home": "/Users/owner/.cp/cua-cap-kyUFnf",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-kyUFnf/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-kyUFnf/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8725,8 +8725,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8734,19 +8734,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-w5fPCH",
+          "home": "/Users/owner/.cp/cua-cap-w5fPCH",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-w5fPCH/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-w5fPCH/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8768,8 +8768,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8777,19 +8777,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-gi8iWd",
+          "home": "/Users/owner/.cp/cua-cap-gi8iWd",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-gi8iWd/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-gi8iWd/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8811,8 +8811,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8820,19 +8820,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-c97bPf",
+          "home": "/Users/owner/.cp/cua-cap-c97bPf",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-c97bPf/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-c97bPf/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8854,8 +8854,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8863,19 +8863,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-59olLm",
+          "home": "/Users/owner/.cp/cua-cap-59olLm",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-59olLm/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-59olLm/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8897,8 +8897,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8906,19 +8906,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-5PtJpW",
+          "home": "/Users/owner/.cp/cua-cap-5PtJpW",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-5PtJpW/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-5PtJpW/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8940,8 +8940,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8949,19 +8949,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-18B0N6",
+          "home": "/Users/owner/.cp/cua-cap-18B0N6",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-18B0N6/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-18B0N6/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -8983,8 +8983,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -8992,19 +8992,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-9kmPS4",
+          "home": "/Users/owner/.cp/cua-cap-9kmPS4",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-9kmPS4/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-9kmPS4/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9026,8 +9026,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9035,19 +9035,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-7ey77Y",
+          "home": "/Users/owner/.cp/cua-cap-7ey77Y",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-7ey77Y/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-7ey77Y/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9069,8 +9069,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9078,19 +9078,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-vpIJan",
+          "home": "/Users/owner/.cp/cua-cap-vpIJan",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-vpIJan/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-vpIJan/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9112,8 +9112,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9121,19 +9121,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-jZxOXL",
+          "home": "/Users/owner/.cp/cua-cap-jZxOXL",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-jZxOXL/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-jZxOXL/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9155,8 +9155,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9164,19 +9164,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-tntqJQ",
+          "home": "/Users/owner/.cp/cua-cap-tntqJQ",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-tntqJQ/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-tntqJQ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9198,8 +9198,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9207,19 +9207,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-QANVCo",
+          "home": "/Users/owner/.cp/cua-cap-QANVCo",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-QANVCo/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-QANVCo/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9241,8 +9241,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9250,19 +9250,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-oVkcAz",
+          "home": "/Users/owner/.cp/cua-cap-oVkcAz",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-oVkcAz/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-oVkcAz/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9284,8 +9284,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9293,19 +9293,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-tYFLcF",
+          "home": "/Users/owner/.cp/cua-cap-tYFLcF",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-tYFLcF/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-tYFLcF/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9327,8 +9327,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9336,19 +9336,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-YZiu92",
+          "home": "/Users/owner/.cp/cua-cap-YZiu92",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-YZiu92/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-YZiu92/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9370,8 +9370,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9379,19 +9379,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-g1Xcao",
+          "home": "/Users/owner/.cp/cua-cap-g1Xcao",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-g1Xcao/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-g1Xcao/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9413,8 +9413,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9422,19 +9422,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-RnRK5V",
+          "home": "/Users/owner/.cp/cua-cap-RnRK5V",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-RnRK5V/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-RnRK5V/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9456,8 +9456,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9465,19 +9465,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+          "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
           "ownNode": {
-            "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+            "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9499,8 +9499,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9508,19 +9508,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-heBEuv",
+          "home": "/Users/owner/.cp/cua-cap-heBEuv",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-heBEuv/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-heBEuv/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9542,8 +9542,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9551,19 +9551,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+          "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
           "ownNode": {
-            "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+            "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9592,8 +9592,8 @@
         }
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9601,19 +9601,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+          "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
           "ownNode": {
-            "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+            "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9628,8 +9628,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9637,19 +9637,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-REz7YN",
+          "home": "/Users/owner/.cp/cua-cap-REz7YN",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-REz7YN/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-REz7YN/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -9671,8 +9671,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE",
         "commit": "249a2a90713ffea67884d2ef5e4181d34519b0b4",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -9680,19 +9680,19 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/Users/new/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/.local/share/cua-parity-remote/parity-dWDryE/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
         "answeringHost": {
-          "home": "/Users/new/.cp/cua-cap-Qc3M0k",
+          "home": "/Users/owner/.cp/cua-cap-Qc3M0k",
           "ownNode": {
-            "path": "/Users/new/.cp/cua-cap-Qc3M0k/node/24.22.0/bin/node",
+            "path": "/Users/owner/.cp/cua-cap-Qc3M0k/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"

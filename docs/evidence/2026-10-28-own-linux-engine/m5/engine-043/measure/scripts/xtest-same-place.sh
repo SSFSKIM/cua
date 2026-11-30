@@ -4,11 +4,11 @@
 # :0) and once on a private Xvfb (the first free display from :100) for comparison, under the host lock (holder task132-arm64). No Chrome.
 # Only the servers this script started are stopped. usage: xtest-same-place.sh [core|xi2] (the follow-up: xi2, XI_Motion)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task132
 OUT=$T/out/xtest-1029; MODE=${1:-core}; SFX=$([ "$MODE" = xi2 ] && echo -xi2)
 mkdir -p "$OUT"
-cd /Users/new/Developer/GitHub/cua/.claude/worktrees/t132-h71/native/linux-engine || exit 2
+cd /Users/owner/Developer/GitHub/cua/.claude/worktrees/t132-h71/native/linux-engine || exit 2
 exec "$D/locked.sh" task132-arm64 bash -c '
   OUT='"$OUT"'; T='"$T"'; MODE='"$MODE"'; SFX='"$SFX"'
   for candidate in $(seq 100 163); do

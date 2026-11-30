@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The release build's resolved features (x86_64 and aarch64 musl, no dev edges), before (380b132b) and after (HEAD).
 set -eu
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171
 OUT="$HOME/.local/share/cua-171/task27/feature-graph"
 mkdir -p "$OUT"
 for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do

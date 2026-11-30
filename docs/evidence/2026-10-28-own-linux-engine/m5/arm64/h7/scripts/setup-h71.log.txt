@@ -1,7 +1,7 @@
 == 2026-11-21T09:20:35Z setup t122-h71 at 96fa1fd3, load 11.38 15.66 13.19
 == HEAD 96fa1fd3b6a30c15eed4de232bc252d41655831e (wanted 96fa1fd3)
 changes before: 0
-node /Users/new/.local/share/cua-171/node24/bin/node v24.22.1, npm 11.19.1, aarch64
+node /Users/owner/.local/share/cua-171/node24/bin/node v24.22.1, npm 11.19.1, aarch64
 
 added 25 packages in 517ms
 v44.9.0
@@ -21,9 +21,9 @@ ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked
    Compiling gethostname v1.1.0
    Compiling image v0.25.10
    Compiling x11rb v0.13.2
-   Compiling linux-engine-diff-xprobe v0.0.0 (/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h71/scripts/linux-engine-diff/xprobe)
+   Compiling linux-engine-diff-xprobe v0.0.0 (/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h71/scripts/linux-engine-diff/xprobe)
     Finished `release` profile [optimized] target(s) in 22.95s
--rwxrwxr-x 2 new new 1631976 Nov 21 01:21 /Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h71/scripts/linux-engine-diff/xprobe/target/release/xprobe
+-rwxrwxr-x 2 new new 1631976 Nov 21 01:21 /Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h71/scripts/linux-engine-diff/xprobe/target/release/xprobe
 ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/l
 changes after: 0
 == 2026-11-21T09:21:03Z setup done

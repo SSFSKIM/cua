@@ -97,8 +97,8 @@
   "elicitations": [],
   "complete": true,
   "commit": "1d34683496332c702016bf41683633663d56aa60",
-  "checkout": "/home/admin/Developer/GitHub/cua-parity",
-  "home": "/home/admin/.local/share/cua",
+  "checkout": "/home/user/Developer/GitHub/cua-parity",
+  "home": "/home/user/.local/share/cua",
   "node": "v22.23.3",
   "runtime": {
     "release": "26.928.40906-linux-arm64"

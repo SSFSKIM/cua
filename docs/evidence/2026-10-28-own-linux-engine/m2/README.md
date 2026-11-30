@@ -231,7 +231,7 @@ On the #171 VM (x86-64), on the pinned asset:
   `release/accept-linux-native-cua.json`.
   - All 11 steps passed, the marker typed with `typeText` and read back exactly once.
   - The most `sky_linux` processes seen at once was 0.
-  - The one engine process was `/Users/new/.local/share/cua/engine/linux/cua-engine`, the child of the trusted
+  - The one engine process was `/Users/owner/.local/share/cua/engine/linux/cua-engine`, the child of the trusted
     worker (`src/repl-host/trusted-worker.mjs`).
 - **Not run here:** the arm64 install, which is M5's on the arm64 VM. The release run tested the arm64 asset natively
   on GitHub's `ubuntu-24.04-arm` runner.

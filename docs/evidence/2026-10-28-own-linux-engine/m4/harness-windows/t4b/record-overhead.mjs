@@ -5,7 +5,7 @@
 // The Desktop's own record is left out so "off" is off; each "on" block runs a whole-run record of its own, audited at
 // the end (the windows found before it began taken as found). argv: the cua engine, the blocks a side (default 4),
 // the timed samples a block (default 10).
-const WT = '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
+const WT = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
 const { Desktop, desktopEnding } = await import(`${WT}/scenes.mjs`);
 const { Engine } = await import(`${WT}/engine.mjs`);
 const { foreignLine, judgeForeign, recordElements } = await import(`${WT}/foreign.mjs`);

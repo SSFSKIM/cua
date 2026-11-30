@@ -5648,7 +5648,7 @@
       "commit": "75286950f0fc8275939c6f2fed3114724e7f4346",
       "dirty": false
     },
-    "runDir": "/Users/new/Library/Caches/cua-harness/native-matrix",
+    "runDir": "/Users/owner/Library/Caches/cua-harness/native-matrix",
     "load": {
       "before": {
         "loadavg": [
@@ -5680,7 +5680,7 @@
     "nativeEngine": {
       "requested": "cua",
       "approved": {
-        "bundlePath": "/Users/new/Library/Application Support/cua/engine/cua Engine.app",
+        "bundlePath": "/Users/owner/Library/Application Support/cua/engine/cua Engine.app",
         "engineVersion": "0.1.0",
         "build": "1abea7b0eea810db35f0d42ad28bf12cde8820ed004fa9bca29be8a19b0b987a",
         "signature": {
@@ -5720,12 +5720,12 @@
     },
     "fixtures": {
       "chrome": {
-        "appPath": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+        "appPath": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
         "version": "155.0.8059.84",
         "reused": true
       },
       "electron": {
-        "appPath": "/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app",
+        "appPath": "/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app",
         "bundleId": "io.github.ssfskim.cua.fixture.electron",
         "electronVersion": "44.9.0",
         "sourceHash": "faee60a202d5",
@@ -5755,7 +5755,7 @@
         },
         "cua/taskId": "a64b5d3a-d8f2-4c50-9dd5-bf7bbf755531",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/node/24.22.0/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {

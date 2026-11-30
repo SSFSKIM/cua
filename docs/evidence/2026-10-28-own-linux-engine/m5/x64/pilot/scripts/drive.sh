@@ -8,7 +8,7 @@
 # usage: drive.sh <out> <step>...   (log: <out>/driver.log)
 set -u
 OUT=$1; shift
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task87/x64
 ACC=$D/m5/pilot-x64/home
 HOLD=$D/hold-sittings

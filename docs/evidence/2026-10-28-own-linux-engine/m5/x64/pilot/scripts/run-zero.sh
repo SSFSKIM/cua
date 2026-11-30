@@ -5,7 +5,7 @@
 # unless PATH resolves firefox to task 59's, before anything runs. Prints the step's outcome and its guard records.
 # usage: run-zero.sh <V1..V5|Z0>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 step=$1
 OUTROOT=$D/m5/pilot-x64/out
 CMDS=$D/task87/x64/zero-commands.txt

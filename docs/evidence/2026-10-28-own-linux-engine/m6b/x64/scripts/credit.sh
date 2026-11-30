@@ -1,7 +1,7 @@
 #!/bin/bash
 # T8's (task 173) credit check (the M6b pre-flight §5.3) and N8's empty diff (§5.2), at H, each command with its output.
 set -u
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 cd "$(cd "$T/wt" && pwd -P)" || exit 2
 H=3722f2826ca8a8ff3c7a6e28e00ba765d10b077b
 PATHS=(src/services/engine/linux src/services/engine/policy.mjs src/services/sky.mjs src/cua-api src/repl-host docs/cua-api)

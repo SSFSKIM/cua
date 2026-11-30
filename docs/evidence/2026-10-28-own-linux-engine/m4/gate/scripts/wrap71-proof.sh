@@ -5,9 +5,9 @@
 # the guard, then one block of the desktop's list_apps. usage: wrap71-proof.sh <candidate> <out>
 set -u
 CAND=$1; P=$2
-GATE=/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate
+GATE=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate
 S=$GATE/docs/evidence/2026-10-28-own-linux-engine/m4/pointer-route/scripts
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 [ -e "$D/hold-sittings" ] && { echo "hold-sittings present: refusing"; exit 5; }
 pgrep -x stress-ng > /dev/null && { echo "a load is running: refusing"; exit 4; }
 [ -e "$P" ] && { echo "$P exists: refusing"; exit 2; }

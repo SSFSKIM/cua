@@ -35,9 +35,9 @@ JSON key, every string value and every text line in all 103 files.
 - **Nothing else is owner content.** There are no names, emails, profile names or ids, tokens or secret-looking
   values. The posture files carry MAWS's tart VM image names, which are CI images, plus the mini's hardware model
   and its ssh alias `mini`.
-- **The home path `/Users/new/…` appears in 37 files and is not owner content.** The design session ruled this on
-  2026-11-23: the bare account path `/Users/new/` names no person and is already in 4,045 public files on main,
-  3,494 of them under `docs/evidence/`. Ruling 1124 is the precedent: it kept a `/Users/new/…` socket path in #493's
+- **The home path `/Users/owner/…` appears in 37 files and is not owner content.** The design session ruled this on
+  2026-11-23: the bare account path `/Users/owner/` names no person and is already in 4,045 public files on main,
+  3,494 of them under `docs/evidence/`. Ruling 1124 is the precedent: it kept a `/Users/owner/…` socket path in #493's
   public evidence. The ruling covers only that path. The check stays as it was for names, emails, tokens, profile
   names or ids, non-fixture windows and images.
 - **Logs are force-added.** The repository ignores `*.log`, so the 9 logs here were added with `git add -f`.

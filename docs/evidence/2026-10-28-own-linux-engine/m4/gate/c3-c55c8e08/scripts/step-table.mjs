@@ -1,7 +1,7 @@
 // Task 79 (from task 76; any out root): every gate step's window, minutes, exit and lock lines (acquire/release load and render host), from
 // host-lock.log's t18-gate lines and the steps' step.json, as a Markdown table. usage: node step-table.mjs
 import { readFileSync, existsSync } from 'node:fs';
-const D = '/Users/new/.local/share/cua-171';
+const D = '/Users/owner/.local/share/cua-171';
 const lock = readFileSync(`${D}/host-lock.log`, 'utf8').split('\n').filter((l) => / (acquire|release) t18-gate /.test(l) && / run (\S+) |run71\.sh/.test(l));
 const stepOf = (l) => (l.match(/gate\.mjs run (\S+) .*--out (\S+)/) || l.match(/gate\/(out(?:-[a-z0-9]+)?)\/(\w+)\.release-gate/));
 const rows = [];

@@ -1,4 +1,4 @@
-# the settle cross-check: /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/out/S2.pinned-release/run/summary.md against /Users/new/.local/share/cua-171/m5/out-x64-h6/S2.pinned-release/run/summary.md
+# the settle cross-check: /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/out/S2.pinned-release/run/summary.md against /Users/owner/.local/share/cua-171/m5/out-x64-h6/S2.pinned-release/run/summary.md
 
 | cell | lane | runs | misses | verdict | differs |
 |---|---|---|---|---|---|

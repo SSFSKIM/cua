@@ -2,7 +2,7 @@
 
 Read-only reading, 2026-10-30. Sources:
 
-- **main** = `origin/main` at `fc15e1b8` in the cua repo (worktree `/Users/new/Developer/GitHub/cua-171`, nothing checked out or changed). Unless marked otherwise, a path below is relative to the repo root at that commit, e.g. `native/engine/Sources/Engine/Input.swift:164`.
+- **main** = `origin/main` at `fc15e1b8` in the cua repo (worktree `/Users/owner/Developer/GitHub/cua-171`, nothing checked out or changed). Unless marked otherwise, a path below is relative to the repo root at that commit, e.g. `native/engine/Sources/Engine/Input.swift:164`.
 - **#211** = PR #211 head `a8c3bc1c` (`feat/117-m4`, base `9c57bfa7`). The engine Swift files, `src/services/engine/` and the engine runtime files are byte-identical between #211's base and main (`git diff --stat 9c57bfa7 origin/main` on those paths is empty).
 - **spec** = `docs/doperpowers/specs/2026-10-18-own-native-engine-design.md` on main.
 

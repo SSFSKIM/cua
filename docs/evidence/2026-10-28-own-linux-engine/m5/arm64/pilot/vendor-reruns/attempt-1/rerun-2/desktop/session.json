@@ -1,10 +1,10 @@
 {
   "mode": "session",
-  "harness": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64",
+  "harness": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64",
   "command": [
-    "/Users/new/.local/share/cua-171/task96/vendor-reruns.sh",
+    "/Users/owner/.local/share/cua-171/task96/vendor-reruns.sh",
     "inner",
-    "/Users/new/.local/share/cua-171/m5/pilot-arm64/vendor-reruns/rerun-2"
+    "/Users/owner/.local/share/cua-171/m5/pilot-arm64/vendor-reruns/rerun-2"
   ],
   "started": "2026-11-18T03:46:14.167Z",
   "display": ":1",

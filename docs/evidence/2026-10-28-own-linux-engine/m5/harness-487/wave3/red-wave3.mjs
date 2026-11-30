@@ -1,7 +1,7 @@
 // Task 142 fix wave 3: each of the six findings as a constructed row (or fixture), judged by 4e0ba0a9's judge
 // (argv[2], whose t17-fix3 check takes `cuaVersion`) and by the working copy (argv[3], which takes `meta`).
 import { pathToFileURL } from 'node:url';
-import { dropRow } from '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/harness-487/test/linux-engine-diff/drop-rows.mjs';
+import { dropRow } from '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/harness-487/test/linux-engine-diff/drop-rows.mjs';
 
 const [oldJ, newJ] = await Promise.all(process.argv.slice(2, 4).map((p) => import(pathToFileURL(p).href)));
 const V043 = 'cua-engine 0.4.3 (ba5b043834ce)';

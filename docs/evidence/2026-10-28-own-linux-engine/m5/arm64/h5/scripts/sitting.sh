@@ -16,7 +16,7 @@
 # CUA171_DIR names another root than ~/.local/share/cua-171 (the launcher's own test, task 115's sitting-test.sh).
 # usage: sitting.sh <suffix> <out root> <label dir suffix> <step:minutes>...
 set -u
-D=${CUA171_DIR:-/Users/new/.local/share/cua-171}
+D=${CUA171_DIR:-/Users/owner/.local/share/cua-171}
 T=$D/task109
 suffix=$1; OUTROOT=$2; LABEL=$3; shift 3
 CMDS=$T/zero-commands$suffix.txt

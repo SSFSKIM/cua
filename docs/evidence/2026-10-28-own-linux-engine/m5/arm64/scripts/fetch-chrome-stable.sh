@@ -6,7 +6,7 @@
 # InRelease; the deb's sha256 must be in Packages. Extraction is extract-chrome-stable.sh's, under the lock.
 set -euo pipefail
 B=https://dl.google.com/linux/chrome/deb
-W=/Users/new/.local/share/cua-171/chrome-stable
+W=/Users/owner/.local/share/cua-171/chrome-stable
 mkdir -p "$W/index"
 cd "$W/index"
 G=$(mktemp -d)

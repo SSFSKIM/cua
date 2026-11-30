@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 1401936,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/task147/bin/off-044",
+     "bin": "/Users/owner/.local/share/cua-171/task147/bin/off-044",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "cua:handle",
      "pid": 1402619,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task147/bin/off-044",
+     "bin": "/Users/owner/.local/share/cua-171/task147/bin/off-044",
      "argv": [
       "server",
       "--stats"

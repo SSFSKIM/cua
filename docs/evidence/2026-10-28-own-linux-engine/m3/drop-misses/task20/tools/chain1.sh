@@ -1,9 +1,9 @@
 #!/bin/bash
 # chain1.sh: the candidates against the nudge (the raw-motion watch included) and the popup, then what each costs.
-T=/Users/new/.local/share/cua-171/task20
+T=/Users/owner/.local/share/cua-171/task20
 STRAY=nudge:1 "$T/cand-stray.sh" nudge1-raw
 STRAY=popup:1 "$T/cand-stray.sh" popup1
-export DISPLAY=:0 XAUTHORITY=/Users/new/.Xauthority
+export DISPLAY=:0 XAUTHORITY=/Users/owner/.Xauthority
 rm -f "$T/runs/cost.jsonl"
 CUA_BIN=$T/cua-engine-proto node "$T/cost.mjs" "$T/runs/cost.jsonl" "${COST_TRIALS:-12}" \
   "base=" \

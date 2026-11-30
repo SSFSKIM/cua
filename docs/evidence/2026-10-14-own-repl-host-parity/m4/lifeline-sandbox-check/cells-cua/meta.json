@@ -9,7 +9,7 @@
   "node": "v24.18.0",
   "runtimeRelease": "26.928.40906-darwin-arm64",
   "ownNode": {
-    "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+    "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
     "version": "v24.18.0"
   },
   "hostVersion": "0.4.0",
@@ -1471,8 +1471,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1480,7 +1480,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -1494,59 +1494,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -1570,8 +1570,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1579,7 +1579,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -1593,59 +1593,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -1674,8 +1674,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1683,7 +1683,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -1697,59 +1697,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -1779,8 +1779,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1788,7 +1788,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -1802,59 +1802,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -1884,8 +1884,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1893,7 +1893,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -1907,59 +1907,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -1989,8 +1989,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1998,7 +1998,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2012,59 +2012,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -2094,8 +2094,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2103,7 +2103,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2117,59 +2117,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -2199,8 +2199,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2208,7 +2208,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2222,59 +2222,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -2304,8 +2304,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2313,7 +2313,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2327,59 +2327,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -2409,8 +2409,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2418,7 +2418,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2432,59 +2432,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -2514,8 +2514,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2523,7 +2523,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2537,59 +2537,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
@@ -2619,8 +2619,8 @@
         "version": "0.4.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "6f7cf58b948cb7b98d6188fb8441ba43efdd2c27",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2628,7 +2628,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         },
         "browserRoute": {
@@ -2642,59 +2642,59 @@
               "at": 1791904712778.319
             }
           },
-          "recordPath": "/Users/new/Library/Application Support/cua/chrome/cua-registration.json",
+          "recordPath": "/Users/owner/Library/Application Support/cua/chrome/cua-registration.json",
           "manifests": [
             {
               "browser": "chrome",
-              "path": "/Users/new/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Google/Chrome/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "edge",
-              "path": "/Users/new/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Microsoft Edge/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "brave",
-              "path": "/Users/new/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "opera",
-              "path": "/Users/new/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/com.operasoftware.Opera/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]
             },
             {
               "browser": "vivaldi",
-              "path": "/Users/new/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
+              "path": "/Users/owner/Library/Application Support/Vivaldi/NativeMessagingHosts/io.github.ssfskim.cua.json",
               "sha256": "f9f1bc68488cb9e65c051471c9dc89263f4a2fa6be89d46e5f996f94d3857f5f",
               "name": "io.github.ssfskim.cua",
               "type": "stdio",
-              "launcher": "/Users/new/Library/Application Support/cua/chrome/host",
+              "launcher": "/Users/owner/Library/Application Support/cua/chrome/host",
               "allowedOrigins": [
                 "chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
               ]

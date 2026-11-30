@@ -3,8 +3,8 @@
 # long", the private desktop's out directory too deep); that attempt is kept as vendor-reruns/attempt-1. Waits for
 # repeats.sh (the E1 repeats) to finish first.
 set -u
-T=/Users/new/.local/share/cua-171/task96
-V=/Users/new/.local/share/cua-171/m5/pilot-arm64/vendor-reruns
+T=/Users/owner/.local/share/cua-171/task96
+V=/Users/owner/.local/share/cua-171/m5/pilot-arm64/vendor-reruns
 while pgrep -f task96/repeats.sh > /dev/null; do sleep 20; done
 mkdir -p "$V/attempt-1"
 for x in "$V"/rerun-* "$V"/reruns.log; do [ -e "$x" ] && mv "$x" "$V/attempt-1/"; done

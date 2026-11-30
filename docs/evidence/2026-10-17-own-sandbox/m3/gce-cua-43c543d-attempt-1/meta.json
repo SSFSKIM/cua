@@ -9,7 +9,7 @@
   "node": "v22.23.3",
   "runtimeRelease": "26.928.40906-linux-arm64",
   "ownNode": {
-    "path": "/home/cua/.local/share/cua-parity-remote/parity-IugwL9/node/24.22.0/bin/node",
+    "path": "/home/user/.local/share/cua-parity-remote/parity-IugwL9/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "nodeMode": "managed",
@@ -7295,8 +7295,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/cua/Developer/GitHub/cua-parity",
-        "home": "/home/cua/.local/share/cua-parity-remote/parity-IugwL9",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-IugwL9",
         "commit": "43c543de95ba08911d03bdfb5338e5fe434a2b23",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -7304,12 +7304,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/cua/.local/share/cua-parity-remote/parity-IugwL9/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-IugwL9/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/cua/.local/share/cua-parity-remote/parity-IugwL9/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-IugwL9/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -7324,7 +7324,7 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/cua/.local/share/cua-parity-remote/parity-IugwL9",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-IugwL9",
             "unrecordedFlagNames": [
               "--force-renderer-accessibility",
               "--password-store"
@@ -7333,9 +7333,9 @@
           }
         ],
         "answeringHost": {
-          "home": "/home/cua/.cp/cua-m4t1-cap-n1bGoL",
+          "home": "/home/user/.cp/cua-m4t1-cap-n1bGoL",
           "ownNode": {
-            "path": "/home/cua/.cp/cua-m4t1-cap-n1bGoL/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-n1bGoL/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -7350,5 +7350,5 @@
       }
     }
   ],
-  "error": "cua: the runtime could not be started (sandbox_conflict): CUA_SHIM_SANDBOX=scoped lets JavaScript cells write the run directory (/home/cua/.cp/cua-m4t1-cap-PhiHNa/run/8cf582ca-d392-455e-bfb7-8a983aeefb72), which contains the XDG applications directory launch_app starts entries from /home/cua/.cp/cua-m4t1-cap-PhiHNa/run/8cf582ca-d392-455e-bfb7-8a983aeefb72/home/.local/share/applications. Under scoped, cua's trusted code and the runtime's configuration must stay outside every writable directory (node_repl refuses to start a kernel over writable trusted code)"
+  "error": "cua: the runtime could not be started (sandbox_conflict): CUA_SHIM_SANDBOX=scoped lets JavaScript cells write the run directory (/home/user/.cp/cua-m4t1-cap-PhiHNa/run/8cf582ca-d392-455e-bfb7-8a983aeefb72), which contains the XDG applications directory launch_app starts entries from /home/user/.cp/cua-m4t1-cap-PhiHNa/run/8cf582ca-d392-455e-bfb7-8a983aeefb72/home/.local/share/applications. Under scoped, cua's trusted code and the runtime's configuration must stay outside every writable directory (node_repl refuses to start a kernel over writable trusted code)"
 }

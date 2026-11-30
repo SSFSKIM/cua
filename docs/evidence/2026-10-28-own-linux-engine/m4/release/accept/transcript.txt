@@ -1,4 +1,4 @@
-== head ed5bf1bc1384859cb19fd4d3b910da241ebad2e1; home <home>; DISPLAY=:1; bus unix:path=/Users/new/.local/share/cua-171/task80/logs/accept/desktop/session/bus/dbus-Z2yzYcGR5b,guid=b4592fab9a13fa9cc0e257e96af8c5fa
+== head ed5bf1bc1384859cb19fd4d3b910da241ebad2e1; home <home>; DISPLAY=:1; bus unix:path=/Users/owner/.local/share/cua-171/task80/logs/accept/desktop/session/bus/dbus-Z2yzYcGR5b,guid=b4592fab9a13fa9cc0e257e96af8c5fa
 install exit 0
 -rwxr-xr-x 1 new new 2134880 Nov 14 12:35 <home>/cua/engine/linux/cua-engine
 <home>/cua/engine/linux/cua-engine: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), static-pie linked, BuildID[sha1]=291b1b029197dd9d4a1738faf2594dbdf6bdd495, stripped

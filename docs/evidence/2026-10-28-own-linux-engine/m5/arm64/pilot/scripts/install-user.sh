@@ -7,7 +7,7 @@
 #      which devcloud does not rewrite), and the parity clone ~/Developer/GitHub/cua-parity with the tag
 #      linux-engine-v0.4.0. gh is already signed in (checked, not printed).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 log() { echo "== $(date -u +%FT%TZ) $*"; }
 
 log "6. Firefox 159.0~build1 arm64 (Mozilla's deb)"
@@ -50,8 +50,8 @@ cat > "$D/bin/cargo" <<'WRAP'
 # cargo under the host-wide lock (the design session, 2026-11-11; copied to the arm64 VM by task 96): every cargo
 # invocation waits for the lock. The holder is CUA_LOCK_HOLDER when set, otherwise "cargo".
 # inside a locked step already (locked.sh sets CUA_LOCK_HELD), run cargo directly: a second lock would deadlock
-[ -n "${CUA_LOCK_HELD:-}" ] && exec /Users/new/.cargo/bin/cargo "$@"
-exec /Users/new/.local/share/cua-171/locked.sh "${CUA_LOCK_HOLDER:-cargo}" /Users/new/.cargo/bin/cargo "$@"
+[ -n "${CUA_LOCK_HELD:-}" ] && exec /Users/owner/.cargo/bin/cargo "$@"
+exec /Users/owner/.local/share/cua-171/locked.sh "${CUA_LOCK_HOLDER:-cargo}" /Users/owner/.cargo/bin/cargo "$@"
 WRAP
 chmod +x "$D/bin/cargo"
 

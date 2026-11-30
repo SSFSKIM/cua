@@ -5,7 +5,7 @@
 # engines start through engine.mjs. Each through drive-h4.sh, each step its own hold. The pilot starts only when the
 # load block's driver finished ("driver done").
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 [ -e "$D/hold-sittings" ] && { echo "hold-sittings present"; exit 5; }
 T7_OUT=$D/m5/out-arm64-h4 "$T/drive-h4.sh" L1 L2a L2b L2c L3a L3b L3c L3d L3e L4a L4b L4c L5 F3a F3b F4

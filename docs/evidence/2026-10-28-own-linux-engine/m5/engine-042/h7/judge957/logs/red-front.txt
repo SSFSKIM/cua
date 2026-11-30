@@ -24,12 +24,12 @@ test at test/linux-engine-diff/l4d.test.mjs:110:1
       at wrappedFn (node:internal/errors:540:14)
       at checkExecSyncError (node:child_process:943:11)
       at execFileSync (node:child_process:979:15)
-      at file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/xspawn.mjs:160:12
-      at a11yBusAddress (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/scenes.mjs:100:16)
-      at new Oracle (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/oracle.mjs:18:20)
-      at sitDropSignals (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/drop-signals.mjs:871:18)
-      at runDropSignals (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/drop-signals.mjs:863:49)
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/l4d.test.mjs:119:24) {
+      at file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/xspawn.mjs:160:12
+      at a11yBusAddress (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/scenes.mjs:100:16)
+      at new Oracle (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/oracle.mjs:18:20)
+      at sitDropSignals (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/drop-signals.mjs:871:18)
+      at runDropSignals (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/scripts/linux-engine-diff/drop-signals.mjs:863:49)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/l4d.test.mjs:119:24) {
     status: 1,
     signal: null,
     output: [ null, '', "xprop:  unable to open display ':cua171-tests-reach-no-display'\n" ],

@@ -4,8 +4,8 @@
 # counted. Refused while hold-sittings exists or stress-ng runs; under the host lock, capped at 45 minutes.
 # usage: pilot.sh <step> [extra gate.mjs args]
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
 P=$D/m5-t4r2
 ACC=$P/home
 OUT=$P/out

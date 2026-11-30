@@ -8,9 +8,9 @@
 #     and --version checked. CUA_HOME stays the pinned home-arm64-044, as task 147's x100 ran it.
 # It stops at the first part that fails.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task160
-R=/Users/new/Developer/GitHub/cua
+R=/Users/owner/Developer/GitHub/cua
 G=$R/.claude/worktrees/t160-e045
 HEAD=e85ebd3798ea45f5f6d475b13c52bd72c5820078
 SUM=c04ffe7eb1d28b1e38f88bdcb5854c214b39c60a55f6474b34d4c49ff40130fa

@@ -5,9 +5,9 @@
 # comparison. The run's Node 24.22.1 first on PATH; cargo through the VM's wrapper (it runs cargo directly inside a held
 # lock), rustup from ~/.cargo/bin.
 set -u
-D=/Users/new/.local/share/cua-171
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees
-export PATH=$D/node24/bin:$D/bin:/Users/new/.cargo/bin:$PATH
+D=/Users/owner/.local/share/cua-171
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees
+export PATH=$D/node24/bin:$D/bin:/Users/owner/.cargo/bin:$PATH
 export PROOF_LOCK="$D/locked.sh t7-arm64"
 export PROOF_HOLD=$D/hold-sittings
 echo "$(date -u +%FT%TZ) node $(command -v node) $(node --version); cargo $(command -v cargo); rustup $(command -v rustup)"

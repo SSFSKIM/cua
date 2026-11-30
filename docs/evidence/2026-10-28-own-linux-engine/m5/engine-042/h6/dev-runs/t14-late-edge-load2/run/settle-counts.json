@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 940136,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "cua",
      "pid": 941109,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -62,7 +62,7 @@
      "lane": "cua",
      "pid": 941726,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -91,7 +91,7 @@
      "lane": "cua",
      "pid": 942332,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -120,7 +120,7 @@
      "lane": "cua",
      "pid": 943084,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"

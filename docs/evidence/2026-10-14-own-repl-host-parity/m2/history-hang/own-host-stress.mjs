@@ -6,7 +6,7 @@ import {mkdirSync, mkdtempSync, writeFileSync, rmSync, appendFileSync} from 'nod
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createInterface} from 'node:readline';
-const REPO = '/Users/new/Developer/GitHub/cua-parity';
+const REPO = '/Users/owner/Developer/GitHub/cua-parity';
 const CODEX = `${process.env.HOME}/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex`;
 const N = Number(process.argv[2] ?? 50), OUT = process.argv[3] ?? '/tmp/cua-own-stress';
 mkdirSync(OUT, {recursive: true});

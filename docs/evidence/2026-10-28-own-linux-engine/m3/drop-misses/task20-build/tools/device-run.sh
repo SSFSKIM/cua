@@ -4,12 +4,12 @@
 # Output under task20b/runs/<name>/; writes <name>/exit when done.
 set -u
 name=$1
-T=/Users/new/.local/share/cua-171/task20b
+T=/Users/owner/.local/share/cua-171/task20b
 OUT=$T/runs/$name
 mkdir -p "$OUT"
 date -u +%FT%TZ > "$OUT/started"
-CUA_BIN=${ENGINE:-/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine/target/release/cua-engine} \
-  /Users/new/.local/share/cua-171/task16/diff.sh --scene "${SCENES:-device-chrome,device-chrome-dnd}" --ops all \
+CUA_BIN=${ENGINE:-/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine/target/release/cua-engine} \
+  /Users/owner/.local/share/cua-171/task16/diff.sh --scene "${SCENES:-device-chrome,device-chrome-dnd}" --ops all \
   --blocks "${BLOCKS:-2}" --out "$OUT/diff" --run "$name" > "$OUT/run.log" 2>&1
 code=$?
 date -u +%FT%TZ > "$OUT/ended"

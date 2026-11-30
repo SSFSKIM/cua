@@ -6,8 +6,8 @@
 set -euo pipefail
 SHA=$1
 NAME=${2:-t101-041}
-D=/Users/new/.local/share/cua-171
-R=/Users/new/Developer/GitHub/cua
+D=/Users/owner/.local/share/cua-171
+R=/Users/owner/Developer/GitHub/cua
 G=${T101_CHECKOUT:-$R/.claude/worktrees/$NAME}
 [ -x "$D/node24/bin/node" ] && export PATH=$D/node24/bin:$PATH
 if [ -z "${T101_CHECKOUT:-}" ]; then

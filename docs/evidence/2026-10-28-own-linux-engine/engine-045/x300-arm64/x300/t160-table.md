@@ -1,4 +1,4 @@
-# 0.4.5 t14-floor left: /Users/new/.local/share/cua-171/task160/out/x300
+# 0.4.5 t14-floor left: /Users/owner/.local/share/cua-171/task160/out/x300
 
 **Fields check:** 300 rows; 300 carry a top-level release_sync with overran, last_step_after_take_ms, unconfirmed; 0 do not.
 
@@ -24,7 +24,7 @@ The engine's overran against the row's own path end more than 1 ms past floor_un
 |---|---:|---:|---:|
 | honest | 0 | 177 | 123 |
 
-**Latency against task 147's 0.4.4 x100** (/Users/new/.local/share/cua-171/task147/out/floor-left; its overran derived from the row: the path's last step after the take more than 1 ms past floor_until, since an in-floor path's keepalive ends 0.0–0.5 ms past it). The answer is the drag's reply time (`ms`); the release is after the press. p50 / p95 ms:
+**Latency against task 147's 0.4.4 x100** (/Users/owner/.local/share/cua-171/task147/out/floor-left; its overran derived from the row: the path's last step after the take more than 1 ms past floor_until, since an in-floor path's keepalive ends 0.0–0.5 ms past it). The answer is the drag's reply time (`ms`); the release is after the press. p50 / p95 ms:
 
 | rows | 0.4.5 n | 0.4.5 answer | 0.4.5 release | 0.4.4 n | 0.4.4 answer | 0.4.4 release |
 |---|---:|---|---|---:|---|---|

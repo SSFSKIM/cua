@@ -5,9 +5,9 @@
 # 148's launchers, records and extracts, with its lock lines). Each file over 1 MB gzipped; sockets, decoy directories
 # and pidfiles left out. The repository ignores *.log, so every .log is kept as .log.txt.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task148
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/x64
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t148-x64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/x64
 mkdir -p "$DST"
 rm -rf "${DST:?}/out" "${DST:?}/handle" "${DST:?}/scripts"; mkdir -p "$DST/out" "$DST/handle" "$DST/scripts"
 rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' --exclude 'STOP' --exclude '*.pid' "$D/m5/out-x64-h9/" "$DST/out/"

@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 967130,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "stub-activating",
      "pid": 969042,
      "build": "unidentified",
-     "bin": "/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80/scripts/linux-engine-diff/stub-activating.mjs",
+     "bin": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80/scripts/linux-engine-diff/stub-activating.mjs",
      "argv": [
       "server"
      ],
@@ -53,7 +53,7 @@
      "lane": "cua",
      "pid": 969079,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -82,7 +82,7 @@
      "lane": "cua",
      "pid": 969770,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -109,7 +109,7 @@
      "lane": "cua",
      "pid": 970531,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -138,7 +138,7 @@
      "lane": "cua",
      "pid": 971368,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -165,7 +165,7 @@
      "lane": "cua",
      "pid": 972039,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -194,7 +194,7 @@
      "lane": "cua",
      "pid": 972857,
      "build": "cua",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server",
       "--stats"
@@ -221,7 +221,7 @@
      "lane": "cua",
      "pid": 973641,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -243,7 +243,7 @@
      "lane": "cua",
      "pid": 974137,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/task121/home/.local/share/cua/engine/linux/cua-engine",
      "argv": [
       "server"
      ],

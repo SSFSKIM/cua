@@ -21,6 +21,6 @@ CI-opt's hold was meant to cover the whole sitting, but CI-opt released it at 07
 | 7 substitution | FAIL | FAIL | FAIL | as main | "exact reference expansion per method …" and "the store reads only a regular, owned, 0600 file …" (cascade from item 1). M1's live failure is gone here too. |
 | 8 lifecycle | FAIL | FAIL | FAIL | yes | "lifecycle state machine, races, deadlines, EOF, elicitation routing, …" (cascade from item 1). |
 | 9 release gates | BLOCKED | BLOCKED | BLOCKED | yes | clean VM, cold start, fresh TCC onboarding. |
-| 10 packaging | FAIL | FAIL | FAIL | same checks, one more file | "clean clone tests" fails identically: the scratch clone is a detached checkout. The home-path check flags `scripts/sandbox-probe/m2-mini.sh` (lines 140 and 144, the home-path rule `/Users/new/`, no credential pattern) in addition to M1's files. |
+| 10 packaging | FAIL | FAIL | FAIL | same checks, one more file | "clean clone tests" fails identically: the scratch clone is a detached checkout. The home-path check flags `scripts/sandbox-probe/m2-mini.sh` (lines 140 and 144, the home-path rule `/Users/owner/`, no credential pattern) in addition to M1's files. |
 
 No item fails in a way that is new to M2, other than item 10's added file. That file is M2's own: `m2-mini.sh` names the approved home's absolute path.

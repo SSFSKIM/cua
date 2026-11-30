@@ -6,9 +6,9 @@
 # no second npm ci or cargo build. The `off` control: the pinned 0.4.4 engine with `--drag-dnd-release-sync off`, as
 # task 132's off-<head> wrappers. The counted checkout t147-h9 is never touched.
 set -euo pipefail
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-R=/Users/new/Developer/GitHub/cua
+R=/Users/owner/Developer/GitHub/cua
 H=$R/.claude/worktrees/t147-h9
 G=$R/.claude/worktrees/t147-dev
 H9=cd03a47bde2a484e1c3ecbf07cc97aada720fda7

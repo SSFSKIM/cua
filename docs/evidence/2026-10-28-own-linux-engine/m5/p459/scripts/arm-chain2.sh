@@ -8,10 +8,10 @@
 # whose runs failed their own verdict (a false ok: the measurement) goes on.
 # usage: arm-chain2.sh <sha> <set>...
 set -u
-T=/Users/new/.local/share/cua-171/task126
+T=/Users/owner/.local/share/cua-171/task126
 sha=$1; shift
 B=$T/bin
-E042=/Users/new/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine
+E042=/Users/owner/.local/share/cua-171/m5/home-arm64-042/engine/linux/cua-engine
 w=$B/ping30-outlasted-arm64-$sha
 [ -x "$w" ] || { printf '#!/bin/sh\n# task 126: the prototype %s with the dwell form, gated (a development lane, never released)\nexec %s --drag-dnd-release-sync ping --drag-dnd-release-sync-dwell-ms 30 --drag-dnd-release-sync-when outlasted "$@"\n' "$sha" "$B/cua-engine-p459-arm64-$sha" "$B/cua-engine-p459-arm64-$sha" > "$w"; chmod +x "$w"; }
 lanes=(e042="$E042" keep="$B/keepalive-outlasted-arm64-$sha" ping="$B/ping-outlasted-arm64-$sha" ping30="$B/ping30-outlasted-arm64-$sha")

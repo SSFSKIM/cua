@@ -5,11 +5,11 @@
   "gate": "pinned-dev",
   "argv": [
     "--vendor",
-    "/Users/new/.local/share/cua-171/m5-t4r2/home/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+    "/Users/owner/.local/share/cua-171/m5-t4r2/home/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
     "--newest",
-    "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+    "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
     "--cua",
-    "/Users/new/.local/share/cua-171/m5-t4r2/home/engine/linux/cua-engine",
+    "/Users/owner/.local/share/cua-171/m5-t4r2/home/engine/linux/cua-engine",
     "--scene",
     "chrome-input,retention,minimized,minimized-xterm,minimized-recorder",
     "--ops",
@@ -21,7 +21,7 @@
     "--pinned",
     "--pilot",
     "--out",
-    "/Users/new/.local/share/cua-171/m5-t4r2/out/V3.private-display.development-run.pinned.pilot/run"
+    "/Users/owner/.local/share/cua-171/m5-t4r2/out/V3.private-display.development-run.pinned.pilot/run"
   ],
   "started": "2026-11-15T11:11:29.777Z",
   "finished": "2026-11-15T11:20:12.896Z",

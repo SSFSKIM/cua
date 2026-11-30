@@ -7,7 +7,7 @@ import {spawn, execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {writeFileSync, appendFileSync} from 'node:fs';
 
-const S = '/Users/new/cua-115-spike';
+const S = '/Users/owner/cua-115-spike';
 const phase = process.argv[2];
 if (!['forward', 'refuse', 'unset'].includes(phase)) throw new Error('phase: forward | refuse | unset');
 const sleep = ms => new Promise(r => setTimeout(r, ms));

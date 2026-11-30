@@ -6,9 +6,9 @@
 # measurement the controller reads.
 # usage: chain-1140.sh <item 3's pid>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-dev
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-dev
 E=$D/m5/home-arm64-044/engine/linux/cua-engine
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/out/chain-1140.log"; }
 mkdir -p "$T/out"

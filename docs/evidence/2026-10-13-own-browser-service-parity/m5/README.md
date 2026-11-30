@@ -45,14 +45,14 @@ task 1's route-aware default was uncommitted there; it is superseded by the run 
 ## Linux (acceptance 9): PASS on the default (cua), vendor control PASS
 
 The cua-linux VM as in M4: `~/cua-m4` at 237f91e (`git checkout --detach`, `npm ci`), its launcher registered from
-`~/cua-m4` for the runs (`node bin/cua.mjs chrome register`, CUA_HOME=/home/admin/.local/share/cua-h4, a home with
+`~/cua-m4` for the runs (`node bin/cua.mjs chrome register`, CUA_HOME=/home/user/.local/share/cua-h4, a home with
 cua's registration record and no vendor record; `cua doctor`'s new row reads "browser.service: cua ... CUA_BROWSER_SERVICE
 is unset and this home has cua's Chrome registration"), Chrome started with `--profile-directory=Default
 --disable-extensions-file-access-check about:blank` in the X session, then stopped, and the launcher registered back to
 `~/cua` afterwards.
 
 ```
-cd ~/cua-m4 && export DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority CUA_HOME=/home/admin/.local/share/cua-h4 CUA_SHIM_SURFACES=browser
+cd ~/cua-m4 && export DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority CUA_HOME=/home/user/.local/share/cua-h4 CUA_SHIM_SURFACES=browser
 unset CUA_BROWSER_SERVICE
 node scripts/accept/linux-chrome.mjs me                                   # exit 0, PASS
 node scripts/accept/linux-chrome-features.mjs                             # exit 0, PASS

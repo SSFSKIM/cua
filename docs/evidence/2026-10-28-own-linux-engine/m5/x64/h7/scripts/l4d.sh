@@ -3,7 +3,7 @@
 # at H7.1 (its own hold of the lock), then `gate.mjs print L4d` (display-free) into commands-l4d.txt, then the printed
 # line once, through drive.sh (one hold, released when it ends). Stops on any failure before the step.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task129
 OUT=$D/m5/out-x64-h7
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/l4d.log"; }

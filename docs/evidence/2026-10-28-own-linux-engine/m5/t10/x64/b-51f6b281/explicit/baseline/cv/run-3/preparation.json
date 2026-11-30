@@ -1,7 +1,7 @@
 {
   "device": "cua-171",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-lucO4q",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-lucO4q.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-lucO4q",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-lucO4q.home",
   "token": "6f7f16d1-bb13-4c31-b053-9e5e6009cbef",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-lucO4q/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-lucO4q/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

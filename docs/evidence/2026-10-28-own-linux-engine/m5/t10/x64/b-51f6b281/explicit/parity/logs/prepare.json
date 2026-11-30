@@ -1,6 +1,6 @@
 {
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY",
   "commit": "51f6b281692c47060a47399b72da363748aad7db",
   "dirty": false,
   "release": "26.928.40906-linux-x64",
@@ -8,7 +8,7 @@
   "runtimeNode": "v24.21.0",
   "platform": "linux",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "browserRoute": {
@@ -24,12 +24,12 @@
   "extensionInstanceId": null,
   "nodeMode": "managed",
   "nodeOverride": null,
-  "discoveryHome": "/Users/new/.local/share/cua",
+  "discoveryHome": "/Users/owner/.local/share/cua",
   "fixturePort": 48732,
-  "userHome": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY.home",
+  "userHome": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY.home",
   "ownedPreparation": {
     "device": "cua-171",
-    "home": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY",
+    "home": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY",
     "experiment": "parity",
     "token": "951613bf-601d-46f1-a6ff-cee9d516a358"
   },
@@ -42,14 +42,14 @@
     "XDG_DATA_DIRS": "/usr/local/share/:/usr/share/:/var/lib/snapd/desktop"
   },
   "environment": {
-    "PATH": "/Users/new/.nvm/versions/node/v24.18.0/bin:/opt/homebrew/bin:/Users/new/.cargo/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "PATH": "/Users/owner/.nvm/versions/node/v24.18.0/bin:/opt/homebrew/bin:/Users/owner/.cargo/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     "LANG": "C.UTF-8",
     "USER": "new",
     "LOGNAME": "new",
-    "HOME": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY.home",
-    "CUA_HOME": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY",
-    "CHROME_CONFIG_HOME": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY.home/.config",
-    "XDG_CONFIG_HOME": "/Users/new/.local/share/cua-parity-remote/parity-QzFseY.home/.config",
+    "HOME": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY.home",
+    "CUA_HOME": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY",
+    "CHROME_CONFIG_HOME": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY.home/.config",
+    "XDG_CONFIG_HOME": "/Users/owner/.local/share/cua-parity-remote/parity-QzFseY.home/.config",
     "CUA_PARITY_NODE_MODE": "managed",
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-4064956-313e3b27261a",

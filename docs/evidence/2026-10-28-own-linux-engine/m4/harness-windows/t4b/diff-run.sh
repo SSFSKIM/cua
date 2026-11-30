@@ -5,7 +5,7 @@
 # the grab watch, on the musl build made the workflow's way. $1: the cua engine; $2: the run name; $3: the out
 # directory under m4/harness-windows/t4b/.
 set -uo pipefail
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171
 cd "$WT"
 export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority"
 SKY="$HOME/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky"

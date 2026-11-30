@@ -1,5 +1,5 @@
 cua-engine 0.4.0 (7c600386ced5)
-cfc60ad11338637f3c5071c58250fd6c91de98f2393c32e0e9d116ebdeeea3ef  /Users/new/.local/share/cua-171/t78/candidate/cua-engine
+cfc60ad11338637f3c5071c58250fd6c91de98f2393c32e0e9d116ebdeeea3ef  /Users/owner/.local/share/cua-171/t78/candidate/cua-engine
 7c600386ced51252c3ee98d4e45a45fe48be3965
  M docs/doperpowers/research/2026-10-28-own-linux-engine/sky-linux-behaviour.md
  M native/linux-engine/README.md

@@ -1,6 +1,6 @@
-   Compiling cua-linux-engine v0.4.2 (/Users/new/.local/share/cua-171/task121/mutation/src-copy)
+   Compiling cua-linux-engine v0.4.2 (/Users/owner/.local/share/cua-171/task121/mutation/src-copy)
     Finished `release` profile [optimized] target(s) in 37.34s
-     Running tests/live_device.rs (/Users/new/.local/share/cua-171/task121/mutation/target/release/deps/live_device-aab2470e93f7790f)
+     Running tests/live_device.rs (/Users/owner/.local/share/cua-171/task121/mutation/target/release/deps/live_device-aab2470e93f7790f)
 
 running 1 test
 test a_take_up_to_700_ms_after_a_plain_drag_s_release_is_reported_and_one_later_is_not ... FAILED

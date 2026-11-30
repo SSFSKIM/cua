@@ -7,7 +7,7 @@
 #                         crossing and motion events on the target window during the drag (synthetic events reach
 #                         only the window's owner, so it sees only events that are not the drag's), polled every step;
 #                         `--stats` `stray` {events: [[kind, ms after the press, mode]], before_take}
-root = '/Users/new/.local/share/cua-171/task20/proto/linux-engine/src/'
+root = '/Users/owner/.local/share/cua-171/task20/proto/linux-engine/src/'
 
 def sub(path, old, new, count=1):
     s = open(root + path).read()

@@ -20,7 +20,7 @@ import {parseArgs} from 'node:util';
 
 const {values: args} = parseArgs({options: {
   out: {type: 'string'},
-  repo: {type: 'string', default: '/Users/new/Developer/GitHub/cua/.claude/worktrees/fix-237'},
+  repo: {type: 'string', default: '/Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-237'},
   label: {type: 'string', default: 'live-237'},
   'within-ms': {type: 'string', default: '1000'},
   'try-build': {type: 'boolean', default: false},

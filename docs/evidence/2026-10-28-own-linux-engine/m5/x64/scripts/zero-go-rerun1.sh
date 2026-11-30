@@ -4,7 +4,7 @@
 # root (run71.sh refuses a step directory whose run/ exists; the first V5 stays as the stopped attempt). The hard stop is
 # $2 (epoch s).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task89
 OUT=$D/m5/out-x64-rerun1
 until [ "$(date -u +%s)" -ge "$1" ]; do sleep 10; done

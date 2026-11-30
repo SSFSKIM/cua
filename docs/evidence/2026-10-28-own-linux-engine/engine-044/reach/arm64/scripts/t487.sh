@@ -6,9 +6,9 @@
 # (holder h9-arm64); hold-sittings and the disk (more than 20G free) checked first, and the engine's sha256 against
 # H9's pin. A development measurement, never counted.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-h9
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-h9
 ACC=$D/m5/home-arm64-044
 E=$ACC/engine/linux/cua-engine
 PIN=f54b2aeb8e00676a9f521410156c9bdd1b578e2308724013eef2eb6145c7da3e
@@ -26,7 +26,7 @@ log "t487-named: queued at $(git -C "$G" rev-parse HEAD) ($(git -C "$G" status -
 cd "$G" || exit 2
 CUA_LOCK_MAX=50m "$D/locked.sh" h9-arm64 bash -c '
   [ -e "'"$D"'/hold-sittings" ] && { echo "hold-sittings present at the hold: not started"; exit 5; }
-  exec env CUA_HOME="'"$ACC"'" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  exec env CUA_HOME="'"$ACC"'" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     timeout -s TERM -k 60 45m node "'"$P"'" "'"$OUT"'" "'"$LABEL"'" --experiment drop-signals --family electron --plan t487-named \
       --trials 30 --load-factor 2 --cua "'"$E"'" --run "'"$LABEL"'"' > "$T/out/t487-named.driver.out" 2>&1
 code=$?

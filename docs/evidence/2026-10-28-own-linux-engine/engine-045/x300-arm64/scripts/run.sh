@@ -5,9 +5,9 @@
 # :0. Under the VM's lock as `locked.sh t160 timeout -s TERM -k 60 90m …`; hold-sittings, the disk (more than 20G
 # free) and the candidate's sha256 checked first. CUA_HOME is the pinned home-arm64-044, as task 147 ran it.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task160
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t160-e045
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t160-e045
 ACC=$D/m5/home-arm64-044
 E=$T/home-arm64-045c/engine/linux/cua-engine
 SUM=c04ffe7eb1d28b1e38f88bdcb5854c214b39c60a55f6474b34d4c49ff40130fa
@@ -22,7 +22,7 @@ f=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
 log "x300: queued at harness $(git -C "$G" rev-parse HEAD) ($(git -C "$G" status --porcelain --untracked-files=no | wc -l) changes), $("$E" --version), df ${f}G load=$(cut -d' ' -f1-3 /proc/loadavg)"
 cd "$G" || exit 2
 CUA_LOCK_MAX=95m "$D/locked.sh" t160 timeout -s TERM -k 60 90m env CUA_HOME="$ACC" \
-  PATH="$D/task59/bin:$D/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  PATH="$D/task59/bin:$D/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
   bash -c '[ -e "'"$D"'/hold-sittings" ] && { echo "hold-sittings present at the hold: not started"; exit 5; }; exec node "'"$T"'/t132-run.mjs" "$@"' _ \
   "$G" "$OUT" chrome t147-left 12 25 2 e045="$E"
 code=$?

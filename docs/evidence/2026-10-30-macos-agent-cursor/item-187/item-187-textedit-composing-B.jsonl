@@ -7,7 +7,7 @@
 {"item":"187-textedit-composing-B","at":1793558102259,"step":6,"kind":"task","task":"187-order-start","args":["187-textedit-composing-B","textedit-composing"],"result":{"ok":true,"pid":60336,"state":"front-above"}}
 {"item":"187-textedit-composing-B","at":1793558102415,"step":7,"kind":"task","task":"187-activations-start","args":["187-textedit-composing-B"],"result":{"ok":true,"item":"187-textedit-composing-B"}}
 {"item":"187-textedit-composing-B","at":1793558102415,"step":8,"kind":"say","text":"187-textedit-composing-B#0: textedit/composing@electron, arm B (engine.json pasteFocusEnforcement true), 18 rows"}
-{"item":"187-textedit-composing-B","at":1793558102415,"step":9,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
+{"item":"187-textedit-composing-B","at":1793558102415,"step":9,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
 {"item":"187-textedit-composing-B","at":1793558102508,"step":10,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"187-textedit-composing-B","at":1793558104877,"step":11,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-textedit-composing-B","at":1793558105004,"step":12,"kind":"task","task":"187-arm","args":["187-textedit-composing-B#0","B"],"result":{"ok":true,"tag":"187-textedit-composing-B#0","expected":"B","reading":"B","value":true,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}

@@ -8,9 +8,9 @@
 # it. One hold of the host lock (holder task122-arm64); hold-sittings and the disk (ruling 937) checked first. A
 # development run, never counted.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6
 OUT=$D/m5/a957-arm64-h6
 E041=$D/m5/home-arm64-041/engine/linux/cua-engine
 E042=$D/m5/home-arm64-042/engine/linux/cua-engine
@@ -24,7 +24,7 @@ f=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
 [ "$(sha256sum "$E042" | cut -d' ' -f1)" = 25035ca1b4c8f2c4dd42568e570f54f5994da0f894a84c036d59eedc58f1092f ] || { log "0.4.2's sha256 differs: not started"; exit 2; }
 log "start at $(git -C "$G" rev-parse HEAD) ($(git -C "$G" status --porcelain | wc -l) changes), 0.4.1 $("$E041" --version), 0.4.2 $("$E042" --version), df ${f}G load=$(cut -d' ' -f1-3 /proc/loadavg)"
 cd "$G" || exit 2
-CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$D/m5/home-arm64-042" PATH="$D/task59/bin:$D/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$D/m5/home-arm64-042" PATH="$D/task59/bin:$D/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
   timeout -s TERM -k 120 45m node "$T/a957-run.mjs" "$G" "$OUT/run" 10 "e041=$E041" "e042=$E042"
 code=$?
 log "end exit $code load=$(cut -d' ' -f1-3 /proc/loadavg)"

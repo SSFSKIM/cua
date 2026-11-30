@@ -6,7 +6,7 @@ Static reading only, 2026-10-16. No helper, runtime or `cua serve` was launched 
 
 | alias | path |
 |---|---|
-| `C` | `/Users/new/Developer/GitHub/cua` (main checkout, `76c3b84`) |
+| `C` | `/Users/owner/Developer/GitHub/cua` (main checkout, `76c3b84`) |
 | `P` | `$HOME/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky` (the pinned `@oai/sky` 0.7.5; its `dist/**/*.js` are one-line minified files) |
 | `S` | `~/codex-app-src/readable/chatgpt-26.928.40906/cua_node/@oai/sky/dist/project/cua/sky_js/src` (the same 0.7.5 release, prettified; all JS line numbers below are here) |
 | `H` | line numbers in `strings -a -n 4 "P/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService"` (53,615 lines) |

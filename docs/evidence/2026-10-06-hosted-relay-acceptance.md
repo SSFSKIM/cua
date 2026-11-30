@@ -3,7 +3,7 @@
 Spec: `docs/doperpowers/specs/2026-10-06-remote-and-linux-design.md`, Phase E acceptance item 6 (and item 1 through the
 relay), re-run against a standing relay instead of Phase E's ngrok tunnel
 (`docs/evidence/2026-10-06-phase-e-remote-acceptance.md`). Branch `feat/hosted-relay` (worktree
-`/Users/new/Developer/GitHub/cua-wt-53`); the relay and the mini both ran `main` at `a1870fb`, because the branch
+`/Users/owner/Developer/GitHub/cua-wt-53`); the relay and the mini both ran `main` at `a1870fb`, because the branch
 changes only deployment files and docs. Date: 2026-10-06, times UTC (PDT + 7).
 
 **Verdict: PASS.** The relay runs at `https://178-104-102-73.sslip.io` with a Let's Encrypt certificate; the Mac mini's
@@ -16,7 +16,7 @@ middle of a 45 s `js` call delivered that call's result. This is the standing se
 |---|---|
 | Hetzner project / hcloud context | `cua` |
 | Server | `cua-relay`, id **169121500**, `cx23` (2 shared vCPU, 4 GB, 40 GB), `nbg1`, `ubuntu-24.04`, created 23:30:10 |
-| Address | primary IPv4 `cua-relay` (id 153903401) **178.104.102.73**, `auto_delete` off so the host name survives a rebuild; IPv6 `2a01:4f8:1c1a:81d3::/64` |
+| Address | primary IPv4 `cua-relay` (id 153903401) **192.0.2.1**, `auto_delete` off so the host name survives a rebuild; IPv6 `2001:db8:0:1::/64` |
 | Host | **`178-104-102-73.sslip.io`**; certificate `CN=178-104-102-73.sslip.io`, issuer Let's Encrypt `YE1`, expires 2027-01-04 (Caddy renews it) |
 | Firewall | Hetzner firewall `cua-relay` (id 11749368): TCP 22, 80, 443 in, nothing else. The relay listens on `127.0.0.1:7800` only |
 | Software | Caddy 2.11.7 (official apt repo), Node 22.23.3 (NodeSource), relay at `/opt/cua` `a1870fb`, unit `cua-relay.service` (user `cua-relay`), both units enabled |
@@ -26,9 +26,9 @@ Created with `relay/deploy/create-server.sh` (16:30:01 to 16:31:59 PDT, 1 min 58
 output abridged; the review fold-back later made the script also require the relay's `401` behind Caddy):
 
 ```
-creating cua-relay (cx23, nbg1) at 178.104.102.73, ref main
+creating cua-relay (cx23, nbg1) at 192.0.2.1, ref main
 server id 169121500
-waiting for cloud-init on root@178.104.102.73
+waiting for cloud-init on root@192.0.2.1
 status: done … errors: []                         # cloud-init finished 84 s after boot
 waiting for https://178-104-102-73.sslip.io/ (Caddy obtains its certificate)
 relay up: agents enrol with  cua remote enroll --relay wss://178-104-102-73.sslip.io/ws
@@ -61,7 +61,7 @@ Before the mini dialled: client credential `503 cua-relay: device offline`, no b
 
 ```
 installed the launchd job com.ssfskim.cua.agent …
-  runs    /Users/new/.nvm/versions/node/v24.18.0/bin/node /Users/new/Developer/GitHub/cua/bin/cua.mjs agent run --relay
+  runs    /Users/owner/.nvm/versions/node/v24.18.0/bin/node /Users/owner/Developer/GitHub/cua/bin/cua.mjs agent run --relay
   status  running, pid 34137
 pass agent.installed …; pass agent.running pid 34137, launchd job gui/501/com.ssfskim.cua.agent
 pass agent.enrolled device nuadM-MUKSbSN4L59EffLQ, relay wss://178-104-102-73.sslip.io/ws

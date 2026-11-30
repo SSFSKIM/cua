@@ -2,7 +2,7 @@
   "label": "m2-helper-tmp",
   "host": "vendor",
   "mode": "scoped",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "forward",
   "native": true,
   "envProbe": false,
@@ -105,31 +105,31 @@
     "seen": [
       {
         "label": "listApps#1",
-        "sessionTmp": "/Users/new/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
+        "sessionTmp": "/Users/owner/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
         "entries": [],
         "helperOpen": []
       },
       {
         "label": "Finder getApp+getAXState#1",
-        "sessionTmp": "/Users/new/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
+        "sessionTmp": "/Users/owner/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
         "entries": [],
         "helperOpen": []
       },
       {
         "label": "listApps#2",
-        "sessionTmp": "/Users/new/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
+        "sessionTmp": "/Users/owner/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
         "entries": [],
         "helperOpen": []
       },
       {
         "label": "Finder getAXState#2",
-        "sessionTmp": "/Users/new/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
+        "sessionTmp": "/Users/owner/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
         "entries": [],
         "helperOpen": []
       },
       {
         "label": "Finder getScreenshot",
-        "sessionTmp": "/Users/new/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
+        "sessionTmp": "/Users/owner/cua-115/home/run/0f435291-dd34-4311-afbc-cee32befdb4e/tmp",
         "entries": [],
         "helperOpen": []
       }
@@ -567,7 +567,7 @@
             "method": "remoteControl/status/changed",
             "params": {
               "status": "disabled",
-              "serverName": "Mac-mini.local",
+              "serverName": "host.local",
               "installationId": "<withheld>",
               "environmentId": null
             }
@@ -601,6 +601,6 @@
       }
     }
   ],
-  "rawLogDir": "/Users/new/cua-115/scratch/m2-helper-tmp-RZMHNZ/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/m2-helper-tmp-RZMHNZ/slot",
   "finished": "2026-10-18T05:27:36.685Z"
 }

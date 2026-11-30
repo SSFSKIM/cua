@@ -105,5 +105,5 @@ case paste-target unreadable 0: PASS
 case gedit caret_placed 0: PASS
 case gnome-text-editor restore_refused 0: PASS
 run valid; development run, not a release gate: FAIL: device-gtk4 gtk4_click_dedicated cua, device-gtk4 gtk4_key_dedicated cua, device-gtk4 gtk4_move_dedicated cua, device-chrome-dnd chrome_dnd_shared cua, device-chrome-dnd chrome_dnd_short_in_front_shared cua, a window the harness did not open was changed: cua on device-gtk4 gtk4_key_dedicated: XTEST KeyRelease on 0x03a00005, a window the harness did not open was changed: cua on device-gtk4 gtk4_key_dedicated: XTEST KeyRelease on 0x03a00005, a window the harness did not open was changed: cua on device-gtk4 gtk4_move_dedicated: XTEST MotionNotify on 0x005a6d2f; declared refusal (a loss, not a pass): chrome-input drag cua; text restores (the first word put back before a sample): pinned 43, newest 0, cua 0
-results: /Users/new/.local/share/cua-171/task50/runs/t4c-full/run/results.jsonl
+results: /Users/owner/.local/share/cua-171/task50/runs/t4c-full/run/results.jsonl
 {"exit": 1, "samples": 66867, "maps_samples": 22290, "flags": 0, "decoy_connections": 0, "leftovers": [], "processes": 11849, "browsers": 198}

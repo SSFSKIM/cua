@@ -1,6 +1,6 @@
 ## `codex sandbox` on macOS at rust-v0.159.2: what a port has to reproduce
 
-All paths below are relative to `/Users/new/.claude/jobs/1ea561bc/tmp/codex-src/codex-rs`. **[V]** means I read it in the code; **[I]** means it is inferred.
+All paths below are relative to `/Users/owner/.claude/jobs/1ea561bc/tmp/codex-src/codex-rs`. **[V]** means I read it in the code; **[I]** means it is inferred.
 
 **Bottom line.** Under cua's two policies the generated profile is mostly constant text. What changes from run to run comes from: the full TOML config stack, the CLI's `TMPDIR`/cwd/HOME/euid, whether `.git`, `.agents`, `.codex` and `.aws` exist under each write root, and symlink state. There is no flag, debug subcommand or log that prints the generated `sandbox-exec` argv. A byte-level oracle against the signed binary needs `eslogger` (root plus Full Disk Access) or a racy argv capture. A golden generator built from the tag's crates is the practical fixture source.
 

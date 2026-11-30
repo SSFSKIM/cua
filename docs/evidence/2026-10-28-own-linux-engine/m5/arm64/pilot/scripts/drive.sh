@@ -11,7 +11,7 @@
 # step with more samples (L4a's rate: --pilot 100 caps no cell of its plan, so its whole series runs, still a pilot).
 # usage: drive.sh <step>...   (log: <outroot>/driver.log)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task96
 ACC=$D/m5/pilot-arm64/home
 OUT=${PILOT_OUT:-$D/m5/pilot-arm64/out}   # another out root (PILOT_OUT) for a step's repeat

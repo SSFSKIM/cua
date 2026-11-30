@@ -3,9 +3,9 @@
 # (holder task130-x64). Every engine's X connections go through xtrace with timestamps.
 # usage: trace-x64.sh <name> <trials> <load factor|0> [extra harness args]
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task130
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t130-a959
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t130-a959
 name=$1; trials=$2; load=$3; shift 3
 OUT=$T/x64/$name
 [ -e "$D/hold-sittings" ] && { echo "hold-sittings present"; exit 5; }

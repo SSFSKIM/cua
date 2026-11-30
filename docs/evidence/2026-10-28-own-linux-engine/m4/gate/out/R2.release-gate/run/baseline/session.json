@@ -1,8 +1,8 @@
 {
   "mode": "session",
-  "harness": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate",
+  "harness": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate",
   "command": [
-    "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts/facade.sh",
+    "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts/facade.sh",
     "inner-baseline"
   ],
   "started": "2026-11-13T12:13:29.983Z",

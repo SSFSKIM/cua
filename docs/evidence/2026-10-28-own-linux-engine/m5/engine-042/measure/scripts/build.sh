@@ -4,7 +4,7 @@
 # m5-measure042, 45 min cap), copied out by its commit with its sha256 and --version.
 # usage: build.sh <checkout> <x64|arm64>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task116
 W=$1; arch=$2
 case $arch in x64) target=x86_64-unknown-linux-musl ;; arm64) target=aarch64-unknown-linux-musl ;; *) exit 2 ;; esac

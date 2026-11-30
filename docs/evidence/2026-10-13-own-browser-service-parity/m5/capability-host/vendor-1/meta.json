@@ -1,7 +1,7 @@
 {
   "device": "local",
   "profile": "capability-host",
-  "checkout": "/Users/new/Developer/GitHub/cua-wt-browser-service/",
+  "checkout": "/Users/owner/Developer/GitHub/cua-wt-browser-service/",
   "home": "/private/tmp/cua-cap-WjQleF",
   "commit": "fc59fb1ddc6de8b486df0b5e1ad756c2e1f125fc",
   "runtime": "26.928.40906-darwin-arm64",

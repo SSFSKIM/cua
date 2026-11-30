@@ -3,7 +3,7 @@
 # ended <n> steps, or stopped, or finished, up to <seconds>; then print that run's end lines.
 # usage: wait-drive.sh <n ends in the current run> [seconds] [log]
 N=$1; SECS=${2:-580}
-L=${3:-/Users/new/.local/share/cua-171/m5/pilot-arm64/out/driver.log}
+L=${3:-/Users/owner/.local/share/cua-171/m5/pilot-arm64/out/driver.log}
 cur() { ssh cua-171-arm64 "awk '/driver start/{buf=\"\"} {buf=buf \$0 \"\n\"} END{printf \"%s\", buf}' $L"; }
 stop=$(( $(date +%s) + SECS ))
 while [ "$(date +%s)" -lt "$stop" ]; do

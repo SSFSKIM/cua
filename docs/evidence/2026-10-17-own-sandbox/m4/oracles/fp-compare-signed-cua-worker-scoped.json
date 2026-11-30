@@ -4,7 +4,7 @@
     "launcher": "signed"
   },
   "right": {
-    "file": "/Users/new/cua-115/m1-oracles/fp-cua-worker-scoped.json",
+    "file": "/Users/owner/cua-115/m1-oracles/fp-cua-worker-scoped.json",
     "launcher": "cua-worker"
   },
   "equal": false,
@@ -99,7 +99,7 @@
     "differing": [
       {
         "name": "PATH",
-        "left": "/Users/new/cua-115/home/state/codex/tmp/arg0/codex-arg0*:/usr/bin:/bin:/usr/sbin:/sbin",
+        "left": "/Users/owner/cua-115/home/state/codex/tmp/arg0/codex-arg0*:/usr/bin:/bin:/usr/sbin:/sbin",
         "right": "/usr/bin:/bin:/usr/sbin:/sbin"
       }
     ]

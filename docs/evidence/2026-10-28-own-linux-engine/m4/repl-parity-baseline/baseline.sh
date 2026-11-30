@@ -3,7 +3,7 @@
 # (4d6b33a7) and at T4's final fix head (b8b79a25), each on a detached checkout that borrows the worktree's node_modules
 # and is removed afterwards. Writes base.log and head.log beside this script.
 set -u
-WT="${WT:-/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171}"
+WT="${WT:-/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171}"
 OUT="$(cd "$(dirname "$0")" && pwd)"
 BASE_COMMIT=4d6b33a7
 HEAD_COMMIT=b8b79a25

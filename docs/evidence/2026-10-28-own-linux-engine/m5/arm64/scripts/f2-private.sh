@@ -5,7 +5,7 @@
 # CHROME_COMMAND resolve to it. Then F2's private Chrome steps, D1 and S1 (S1 runs whole: Chrome's cells and
 # Electron's), as development runs on the pinned release (--dev; never counted) into m5/f2-arm64.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 W=$D/chrome-stable
 V=$(cat "$W/current")

@@ -11,7 +11,7 @@
 set -u
 FPR=3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4
 BASE=https://persistent.oaistatic.com/codex-app-prod/linux/deb
-VD=/Users/new/.local/share/cua-171/vendor
+VD=/Users/owner/.local/share/cua-171/vendor
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 export GNUPGHOME=$W/gnupg; mkdir -m 700 "$GNUPGHOME"
 echo "== $(date -u +%FT%TZ) vendor-arm64.sh on $(hostname) ($(uname -m))"
@@ -57,7 +57,7 @@ fetch "$BASE/pool/main/c/chatgpt/chatgpt_26.1023.51421_arm64.deb" "$D/chatgpt_26
 DEB=$D/chatgpt_26.1023.51421_arm64.deb
 echo "   deb sha256 $(sha256sum "$DEB" | cut -d' ' -f1), $(stat -c %s "$DEB") bytes (pre-flight §0: 494,741,274)"
 echo "== the 2026-10-27 InRelease (kept from the x64 fetch, vendor/index/InRelease)"
-cp /Users/new/.local/share/cua-171/task96/vendor-index-2026-10-27-InRelease "$D/index/InRelease.2026-10-27" 2>/dev/null
+cp /Users/owner/.local/share/cua-171/task96/vendor-index-2026-10-27-InRelease "$D/index/InRelease.2026-10-27" 2>/dev/null
 r0=1; [ -s "$D/index/InRelease.2026-10-27" ] && { inrelease "$D/index/InRelease.2026-10-27"; r0=$?; }
 P64=$(awk '/^SHA256:/{s=1;next} /^[A-Z]/{s=0} s && $3=="main/binary-arm64/Packages"{print $1}' "$D/index/InRelease.2026-10-27" 2>/dev/null)
 echo "   its arm64 Packages sha256: ${P64:-none}"

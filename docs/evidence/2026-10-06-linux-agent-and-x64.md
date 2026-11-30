@@ -33,15 +33,15 @@ worktree `~/cua-58` of the VM's repository, followed by `npm ci`. `~/cua` was le
 
 ```sh
 sudo -n loginctl enable-linger admin            # Linger=yes (passwordless sudo on this VM)
-cd ~/cua-58 && DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority node bin/cua.mjs agent install
+cd ~/cua-58 && DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority node bin/cua.mjs agent install
 ```
 
 This ran at 00:05:29 UTC and took 0.25 s:
 
 ```
-installed and enabled the systemd user unit cua-agent.service (/home/admin/.config/systemd/user/cua-agent.service)
-  runs    /usr/local/bin/node /home/admin/cua-58/bin/cua.mjs agent run --relay
-  env     DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority CUA_SHIM_SURFACES=computer,browser
+installed and enabled the systemd user unit cua-agent.service (/home/user/.config/systemd/user/cua-agent.service)
+  runs    /usr/local/bin/node /home/user/cua-58/bin/cua.mjs agent run --relay
+  env     DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority CUA_SHIM_SURFACES=computer,browser
   status  running, pid 54607 (enabled)
 ```
 
@@ -52,7 +52,7 @@ logout`.
 **Doctor over SSH** ran with no `DISPLAY` in its own environment, once the relay knew the device (part B). `doctor
 --json` gave these rows:
 
-- `agent.installed` **pass**: "…/cua-agent.service: node /usr/local/bin/node, runs /home/admin/cua-58/bin/cua.mjs
+- `agent.installed` **pass**: "…/cua-agent.service: node /usr/local/bin/node, runs /home/user/cua-58/bin/cua.mjs
   agent run --relay, display :0"
 - `agent.running` **pass**: "pid 54607, systemd user unit cua-agent.service (enabled; linger on: it runs from boot and
   survives logout)"
@@ -72,7 +72,7 @@ In the same report, doctor's own `display` row read `fail` ("DISPLAY is not set"
 - **SIGTERM to the agent** (a deliberate stop). The log showed `SIGTERM: closing every session`, then `Result=success
   ExecMainStatus=0 ActiveState=inactive`. After 13 s `NRestarts` was still 1, so the unit was not restarted.
 - **`agent uninstall`** (00:16:58, 0.44 s) printed "stopped and disabled systemd user unit cua-agent.service and
-  removed /home/admin/.config/systemd/user/cua-agent.service". After it, `LoadState=not-found`, `agent status` read
+  removed /home/user/.config/systemd/user/cua-agent.service". After it, `LoadState=not-found`, `agent status` read
   "not installed", `agent.installed` read `blocked` (enrolled, no unit), `run/` was empty and no agent or runtime
   process remained.
 

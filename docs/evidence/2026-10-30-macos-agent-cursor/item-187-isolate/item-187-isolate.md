@@ -18,7 +18,7 @@
 
 ## The halves: the preparation's pair, each block's swap and its attestation
 
-The pair recorded at the start: shipping 375d42a25333, control 9ef3c2598aff, from /Users/new/Developer/GitHub/cua/.claude/worktrees/fix-187b/native/engine. The owner's end choice: keep-merged.
+The pair recorded at the start: shipping 375d42a25333, control 9ef3c2598aff, from /Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-187b/native/engine. The owner's end choice: keep-merged.
 
 AFTER's build 375d42a25333; BEFORE's 9ef3c2598aff.
 

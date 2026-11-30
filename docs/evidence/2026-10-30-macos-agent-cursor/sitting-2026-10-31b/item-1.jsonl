@@ -1,9 +1,9 @@
 {"item":"1","at":1793477171620,"kind":"start","steps":16,"dryRun":false}
 {"item":"1","at":1793477171621,"step":1,"kind":"say","text":"Acceptance 1, without a clip: TextEdit and Chrome for Testing both in the background, the order from the engine's numbers"}
-{"item":"1","at":1793477173168,"step":2,"kind":"task","task":"window-list-ready","args":[],"result":{"ok":true,"probe":"/Users/new/Library/Caches/cua-harness/cursor-sitting/bin/window-list-1a42e7cadeb9"}}
+{"item":"1","at":1793477173168,"step":2,"kind":"task","task":"window-list-ready","args":[],"result":{"ok":true,"probe":"/Users/owner/Library/Caches/cua-harness/cursor-sitting/bin/window-list-1a42e7cadeb9"}}
 {"item":"1","at":1793477209687,"kind":"start","steps":16,"dryRun":false}
 {"item":"1","at":1793477209692,"step":1,"kind":"say","text":"Acceptance 1, without a clip: TextEdit and Chrome for Testing both in the background, the order from the engine's numbers"}
-{"item":"1","at":1793477209692,"step":2,"kind":"task","task":"window-list-ready","args":[],"result":{"ok":true,"probe":"/Users/new/Library/Caches/cua-harness/cursor-sitting/bin/window-list-1a42e7cadeb9"}}
+{"item":"1","at":1793477209692,"step":2,"kind":"task","task":"window-list-ready","args":[],"result":{"ok":true,"probe":"/Users/owner/Library/Caches/cua-harness/cursor-sitting/bin/window-list-1a42e7cadeb9"}}
 {"item":"1","at":1793477213828,"step":3,"kind":"open","session":"a","env":{},"engine":"cua"}
 {"item":"1","at":1793477214305,"step":4,"kind":"cell","session":"a","label":"TextEdit: the format bar's alignment","startedAt":1793477213829,"orderTarget":"first-target","ok":true,"value":{"ms":146.73812499999985,"clicked":"align center","before":"0"},"inCellMs":423.281125,"route":3,"engine":"cua","meta":{"engineMs":145.274,"serviceMs":146.225,"activationGuardMs":41.474,"activationClick":"posted","actionInterval":{"endedAt":1793477214303,"startedAt":1793477214292},"receivedAt":1793477214159}}
 {"item":"1","at":1793477214776,"step":5,"kind":"cell","session":"a","label":"TextEdit: the alignment read back","startedAt":1793477214305,"ok":true,"value":{"center":"1","left":"0"},"inCellMs":401.5885419999995,"route":null,"engine":"cua","meta":{"engineMs":396.656,"serviceMs":399.404}}

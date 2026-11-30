@@ -1,10 +1,10 @@
 #!/bin/bash
 # Task 96 (pre-flight §7.2's checks before the pilot, as amended for GCE): each read recorded, nothing changed.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 ACC=$D/m5/pilot-arm64/home
 R=$D/m5/pilot-arm64/install-home
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64
 X() { DISPLAY=:0 XAUTHORITY=$HOME/.Xauthority timeout 10 "$@"; }
 echo "== $(date -u +%FT%TZ) checks on $(hostname)"
 echo "-- uname -m: $(uname -m); kernel $(uname -r); $(lsb_release -ds); cores $(nproc); mem $(free -g | awk '/^Mem/{print $2" GB"}'); TZ $(timedatectl show -p Timezone --value 2>/dev/null)"

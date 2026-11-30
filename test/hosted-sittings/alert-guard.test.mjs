@@ -49,6 +49,19 @@ test('a pointer event: refused under an overlapping alert, with the alert in fro
   assert.equal(guardCause(null).category, 'unread');
 });
 
+// Whole-branch review (scalpel-4#3): a target window whose bounds were not read cannot be shown clear of an alert, so
+// with an alert on screen the event is refused as unread, as an alert's unread bounds are; with none there is nothing to
+// overlap, and a window outside the event's scenes is not its target.
+test('a pointer event: a target window with no readable bounds under a visible alert is unread, never cleared', () => {
+  const missing = guardReading([alertAt(CUA_ALERT)], [{scene: 'finder', pid: 410, number: 21, only: true}], [DISPLAY]);
+  assert.deepEqual(missing.windows, [{scene: 'finder', number: 21, recorded: true, bounds: null}]);
+  const cause = guardCause(missing, {front: 'com.apple.finder', key: 'com.apple.finder'}, {scenes: ['finder']});
+  assert.equal(cause?.category, 'unread');
+  assert.match(cause.detail, /finder window 21 has no readable bounds/);
+  assert.equal(guardCause(guardReading([], [{scene: 'finder', pid: 410, number: 21, only: true}]), {}, {scenes: ['finder']}), null, 'no alert: nothing to overlap');
+  assert.equal(guardCause(missing, {}, {scenes: ['textedit']}), null, 'not the event\'s target');
+});
+
 test('a key: refused only when the alert holds the key; an unread key is no refusal of its own', () => {
   assert.deepEqual(keyCause({front: 'com.apple.TextEdit', key: UNC}), {category: 'alert', detail: `${UNC} holds the key`});
   assert.equal(keyCause({front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'}), null);

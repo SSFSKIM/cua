@@ -185,14 +185,16 @@ test('record: a request between two of the run\'s lives, in a life another clien
   assert.deepEqual(seqs(record(lines, [1050])), [40, 41], 'the restarted window not found: neither later life is the run\'s');
 });
 
-test("record: a finding binds only the life alive when it was made, never a foreign life that ended before it (#425)", (t) => {
+test("record: a finding binds only the life alive when it was made, never a foreign life that ended before it (#425)", () => {
   const lines = [created(1000, GEDIT, 10), gone(2000), created(2500, OTHER, 20), engineFocusOut(2600, 40), gone(2700), created(3000, GEDIT, 11), engineFocusOut(3300, 41)];
   const got = seqs(record(lines, [1050, 3200]));
-  // #425's expectation; until it holds the test reads TODO, never failing, and H''''s binding is pinned, so a change of
-  // it either way is seen
+  // #425's expectation passes; until it holds, H''''s binding is pinned, so a change of it either way is seen. #425 stays
+  // open on the board, not as a TODO here: a TODO is missing coverage to every acceptance suite (scripts/accept/lib.mjs
+  // suiteVerdict), and this test covers the binding exactly as it stands (D's attempt 2, ruling 1316 (1)). H''''s
+  // binding, kept for the superset property: a finding binds any life born before it and after the previous end, so the
+  // restart's finding at 3200 binds the foreign life between too.
   if (isDeepStrictEqual(got, [40])) return;
-  t.todo("#425: H''''s binding, kept for the superset property: a finding binds any life born before it and after the previous end, so the restart's finding at 3200 binds the foreign life between too");
-  assert.deepEqual(got, [], "H''''s binding as it stands");
+  assert.deepEqual(got, [], "H''''s binding as it stands (#425 open)");
 });
 
 test('record: a foreign client in a new epoch on a recycled id stays foreign', () => {

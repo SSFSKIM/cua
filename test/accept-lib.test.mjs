@@ -409,6 +409,54 @@ test('the prompting Accessibility skip is accepted off hosted runners, never whe
   }
 });
 
+// D's attempt 2 (46329433396), ruling 1316 (1): every skip npm test showed on the hosted macOS runner, declared by its
+// exact reason where it cannot run on macOS, each gated by what keeps it from running there.
+const oneSkip = (reason, opts) => suiteVerdict({code: 0, totals: {tests: 2, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0},
+  skips: judgeSkips(skipReasons(`ok 1 - a\nok 2 - b # SKIP ${reason}\n`), opts)}).status;
+test('Linux-only skips are declared on every other host, by their exact reason; on Linux each is missing coverage', () => {
+  const reasons = ['Linux only: the real installers refuse any other host (unsupported_platform)', 'Linux only: setpriv and /proc', 'no /proc here',
+    'needs Linux, Xvfb, xprop and a built xprobe', 'Linux only: /proc', 'Linux only', 'needs an unprivileged user namespace',
+    'Linux only (/proc, the subreaper)', 'the engine\'s drain is Linux only', 'reads /proc', 'cua serve takes its Linux branch only on Linux', 'Linux only (/proc)'];
+  for (const reason of reasons) {
+    assert.equal(oneSkip(reason, {env: {}, platform: 'darwin'}), 'PASS', reason);
+    assert.equal(oneSkip(reason, {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'}), 'PASS', reason);
+    assert.equal(oneSkip(reason, {env: {}, platform: 'linux'}), 'BLOCKED', reason);
+  }
+  for (const near of ['Linux only: /proc.', 'linux only', 'the real installers run here', '']) assert.equal(oneSkip(near, {env: {}, platform: 'darwin'}), 'BLOCKED', JSON.stringify(near));
+});
+
+test('a skip for a missing tool is declared only while a tool it needs is off PATH; with every tool there it is missing coverage', () => {
+  const on = (...present) => path => present.includes(path);
+  const ffmpeg = 'needs ffmpeg and ffprobe';
+  assert.equal(oneSkip(ffmpeg, {env: {PATH: '/a:/b'}, platform: 'darwin', exists: on()}), 'PASS');
+  assert.equal(oneSkip(ffmpeg, {env: {PATH: '/a:/b'}, platform: 'darwin', exists: on('/a/ffmpeg')}), 'PASS', 'ffprobe missing: the test needs both');
+  assert.equal(oneSkip(ffmpeg, {env: {PATH: '/a:/b'}, platform: 'darwin', exists: on('/a/ffmpeg', '/b/ffprobe')}), 'BLOCKED');
+  assert.equal(oneSkip(ffmpeg, {env: {}, platform: 'darwin', exists: () => true}), 'PASS', 'no PATH: no tool is found');
+  const bus = 'no dbus-daemon, busctl, dbus-send, dbus-monitor here (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)';
+  assert.equal(oneSkip(bus, {env: {PATH: '/usr/bin'}, platform: 'darwin', exists: on('/usr/bin/dbus-daemon', '/usr/bin/dbus-send', '/usr/bin/dbus-monitor')}), 'PASS', 'no busctl (systemd\'s)');
+  assert.equal(oneSkip(bus, {env: {PATH: '/usr/bin'}, platform: 'linux', exists: on('/usr/bin/dbus-daemon', '/usr/bin/busctl', '/usr/bin/dbus-send', '/usr/bin/dbus-monitor')}), 'BLOCKED');
+  const busPair = 'no dbus-daemon or busctl here';
+  assert.equal(oneSkip(busPair, {env: {PATH: '/usr/bin'}, platform: 'darwin', exists: on()}), 'PASS');
+  assert.equal(oneSkip(busPair, {env: {PATH: '/usr/bin'}, platform: 'linux', exists: on('/usr/bin/dbus-daemon', '/usr/bin/busctl')}), 'BLOCKED');
+});
+
+test('a skip whose test probes the host is declared only while the same probe fails here, run with the suite\'s environment', () => {
+  const proof = 'needs bash 4.4 or later and timeout on PATH';
+  const calls = [];
+  const probe = ok => (command, args, env) => { calls.push([command, args, env.PATH]); return ok; };
+  assert.equal(oneSkip(proof, {env: {PATH: '/bin:/usr/bin'}, platform: 'darwin', succeeds: probe(false)}), 'PASS', 'macOS\'s bash 3.2 first on PATH');
+  assert.deepEqual(calls, [['bash', ['-c', 'set -u; a=(); : "${a[@]}"; command -v timeout >/dev/null'], '/bin:/usr/bin']]);
+  assert.equal(oneSkip(proof, {env: {PATH: '/opt/homebrew/bin:/usr/bin'}, platform: 'darwin', succeeds: probe(true)}), 'BLOCKED', 'a bash 5 and a timeout here: missing coverage');
+  // The default probe, for real: macOS's own bash 3.2 refuses the empty array, as the test's probe sees it.
+  if (process.platform === 'darwin') assert.equal(oneSkip(proof, {env: {PATH: '/bin:/usr/bin'}, platform: 'darwin'}), 'PASS');
+});
+
+test('the untrusted engine\'s skip is declared only on a GitHub-hosted runner, whose grants make that path unreachable; anywhere else it is missing coverage', () => {
+  const granted = 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here';
+  assert.equal(oneSkip(granted, {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'}), 'PASS');
+  for (const env of [{}, {RUNNER_ENVIRONMENT: 'self-hosted'}]) assert.equal(oneSkip(granted, {env, platform: 'darwin'}), 'BLOCKED', JSON.stringify(env));
+});
+
 test('declared skips (#157): exact reasons, only while their gate is absent, listed with counts; any other skip blocks', () => {
   const tap = [
     'ok 1 - a', 'ok 2 - vendor differential: x # SKIP set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor facade',
@@ -437,7 +485,7 @@ test('declared skips (#157): exact reasons, only while their gate is absent, lis
   assert.match(blocked.reason, /not declared: 1 × "the own kernel needs Node 24/);
   assert.equal(suiteVerdict({code: 0, totals: {...totals, skipped: 4, pass: 1}, skips: onMac}).status, 'BLOCKED');
   assert.equal(suiteVerdict({code: 0, totals: {...totals, todo: 1, pass: 1}, skips: onMac}).status, 'BLOCKED');
-  assert.ok(DECLARED_SKIPS.every(d => [d.researchTree, d.onlyOn, d.dependency, d.onlyRunnerEnvironment].filter(Boolean).length === 1));
+  assert.ok(DECLARED_SKIPS.every(d => [d.researchTree, d.onlyOn, d.dependency, d.onlyRunnerEnvironment, d.toolsAbsent, d.hostCheckFails, d.unreachableOnRunnerEnvironment].filter(Boolean).length === 1));
   // A package-gated skip: accepted only in a checkout without that package.
   const ws = skipReasons('ok 1 - relay # SKIP needs the ws package: run npm ci');
   const wsTotals = {tests: 2, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0};

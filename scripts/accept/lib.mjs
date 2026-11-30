@@ -1,7 +1,7 @@
 // Pure, testable pieces of the acceptance runner (scripts/accept-native.mjs): how sub-check statuses roll up, how the
 // suites' summaries are read, the narrow TextEdit approval rule of the live fixture, the installed-tree snapshot that
 // proves a reinstall mutated nothing, and the packaging/tracking policies of acceptance 10.
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, lstatSync, readdirSync, readlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {SANDBOX_DISABLED_STEP, SANDBOX_SCOPED_STEP} from '../probe/trusted-roots.mjs';
@@ -93,6 +93,14 @@ export function doctorHealth({code, doctor, informational = DOCTOR_INFORMATIONAL
 // node_modules, README). The prompting Accessibility test is restricted to GitHub-hosted runners so it cannot prompt
 // on an owner's console, including a self-hosted runner. A declared skip whose gate is present, and any other skip,
 // is missing coverage.
+//
+// Ruling 1316 (1), after D's attempt 2 (46329433396): each skip npm test showed on the hosted macOS runner is declared
+// by its exact reason only where it cannot run on macOS, gated by what keeps it from running: the platform (`onlyOn`:
+// Linux's /proc, setpriv, user namespaces, X11 and the Linux engine and installers); a tool the test needs that is not
+// on PATH (`toolsAbsent`: legitimate while any of them is missing, so with all of them there the skip is missing
+// coverage); the test's own probe of the host failing here too (`hostCheckFails`: a command and its arguments, run
+// with the suite's environment); or a runner whose own grants make the tested path unreachable
+// (`unreachableOnRunnerEnvironment`). A skip that could run on macOS was made to run instead of being declared.
 export const DECLARED_SKIPS = [
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor facade', researchTree: 'CUA_VENDOR_CUA'},
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor Sky facade', researchTree: 'CUA_VENDOR_CUA'},
@@ -106,18 +114,49 @@ export const DECLARED_SKIPS = [
   {reason: 'markdown-it not installed (npm ci): the drift check needs the pinned package', dependency: 'markdown-it'},
   {reason: 'meriyah not installed (npm ci): the drift check needs the pinned package', dependency: 'meriyah'},
   {reason: 'zod is not installed (npm ci)', dependency: 'zod'},
+  // The Linux harness (#171) and the Linux engine's host side, which read /proc, the subreaper, setpriv or a session's
+  // runtime directory, or drive Linux binaries.
+  {reason: 'Linux only: the real installers refuse any other host (unsupported_platform)', onlyOn: 'linux'},
+  {reason: 'Linux only: setpriv and /proc', onlyOn: 'linux'},
+  {reason: 'no /proc here', onlyOn: 'linux'},
+  {reason: 'needs Linux, Xvfb, xprop and a built xprobe', onlyOn: 'linux'},
+  {reason: 'Linux only: /proc', onlyOn: 'linux'},
+  {reason: 'Linux only', onlyOn: 'linux'},
+  {reason: 'needs an unprivileged user namespace', onlyOn: 'linux'},
+  {reason: 'Linux only (/proc, the subreaper)', onlyOn: 'linux'},
+  {reason: 'the engine\'s drain is Linux only', onlyOn: 'linux'},
+  {reason: 'reads /proc', onlyOn: 'linux'},
+  {reason: 'cua serve takes its Linux branch only on Linux', onlyOn: 'linux'},
+  {reason: 'Linux only (/proc)', onlyOn: 'linux'},
+  // A tool the test needs, off PATH: busctl is systemd's, so the bus tests cannot run on macOS at all; the clip test
+  // runs wherever ffmpeg is installed.
+  {reason: 'no dbus-daemon, busctl, dbus-send, dbus-monitor here (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)', toolsAbsent: ['dbus-daemon', 'busctl', 'dbus-send', 'dbus-monitor']},
+  {reason: 'no dbus-daemon or busctl here', toolsAbsent: ['dbus-daemon', 'busctl']},
+  {reason: 'needs ffmpeg and ffprobe', toolsAbsent: ['ffmpeg', 'ffprobe']},
+  // The Linux gate's local proof needs the bash on PATH at 4.4 or later (macOS's /bin/bash is 3.2) and a timeout:
+  // test/linux-engine-diff/local-proof.test.mjs's probe, verbatim.
+  {reason: 'needs bash 4.4 or later and timeout on PATH', hostCheckFails: ['bash', ['-c', 'set -u; a=(); : "${a[@]}"; command -v timeout >/dev/null']]},
+  // GitHub's hosted macOS image grants Accessibility to what the runner launches, so the engine the test starts is
+  // trusted there; the test runs only on such a runner (above). T3b's staged onboarding proves the untrusted path live.
+  {reason: 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here', unreachableOnRunnerEnvironment: 'github-hosted'},
 ];
+// Whether `tool` is a file in one of PATH's directories.
+const onPath = (tool, env, exists) => String(env.PATH ?? '').split(':').some(dir => dir && exists(join(dir, tool)));
 // Each skipped test's reason in TAP output (`ok N - name # SKIP reason`, nested subtests too) -> Map reason -> count.
 export function skipReasons(text) {
   const tally = new Map();
   for (const [, reason = ''] of text.replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*ok \d+ - .*? # SKIP(?: (.*?))?\s*$/gm)) tally.set(reason, (tally.get(reason) ?? 0) + 1);
   return tally;
 }
-// -> {accepted: [{reason, count}], other: [{reason, count}]} for this host (`env`, `platform`, `exists`) and the
-// checkout the suite ran in (`root`, whose node_modules a dependency entry looks in).
-export function judgeSkips(tally, {env = process.env, platform = process.platform, root, exists = existsSync, declared = DECLARED_SKIPS} = {}) {
+// -> {accepted: [{reason, count}], other: [{reason, count}]} for this host (`env`, `platform`, `exists`, `succeeds`: whether
+// a command exits 0 here) and the checkout the suite ran in (`root`, whose node_modules a dependency entry looks in).
+const exitsZero = (command, args, env) => spawnSync(command, args, {env, stdio: 'ignore', timeout: 10_000}).status === 0;
+export function judgeSkips(tally, {env = process.env, platform = process.platform, root, exists = existsSync, succeeds = exitsZero, declared = DECLARED_SKIPS} = {}) {
   const applies = d => d.researchTree ? !env[d.researchTree] || !exists(env[d.researchTree])
     : d.dependency ? Boolean(root) && !exists(join(root, 'node_modules', d.dependency, 'package.json'))
+    : d.toolsAbsent ? d.toolsAbsent.some(tool => !onPath(tool, env, exists))
+    : d.hostCheckFails ? !succeeds(d.hostCheckFails[0], d.hostCheckFails[1], env)
+    : d.unreachableOnRunnerEnvironment ? env.RUNNER_ENVIRONMENT === d.unreachableOnRunnerEnvironment
     : d.onlyRunnerEnvironment ? env.RUNNER_ENVIRONMENT !== d.onlyRunnerEnvironment : d.onlyOn !== platform;
   const accepted = [], other = [];
   for (const [reason, count] of tally) (declared.some(d => d.reason === reason && applies(d)) ? accepted : other).push({reason, count});

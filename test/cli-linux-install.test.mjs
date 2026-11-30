@@ -394,7 +394,7 @@ test('cua install over a recorded release, twice: its line and `retired` both ti
 // §5.1: an empty home's install asks for this machine's pinned assets and nothing else, looks up no `ar` or `xz`, and
 // makes no runtimes/. The real installers run, every download answered 404, so each lane asks for its first asset and
 // stops there.
-test('cua install in an empty home: no runtimes/ made, only this machine\'s pinned assets asked for, no ar or xz looked up, nothing retired', {skip: process.platform !== 'linux' && 'the real installers run here'}, async t => {
+test('cua install in an empty home: no runtimes/ made, only this machine\'s pinned assets asked for, no ar or xz looked up, nothing retired', {skip: process.platform !== 'linux' && 'Linux only: the real installers refuse any other host (unsupported_platform)'}, async t => {
   const home = scratchHome(t);
   const host = {platform: 'linux', arch: process.arch};
   const pinned = new Set([

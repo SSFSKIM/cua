@@ -116,7 +116,7 @@ function childNode(args) {
   }
 }
 
-test('a gate CLI a test starts inherits NODE_TEST_CONTEXT and still reads the real /proc and roots: a live holder is found', { skip: process.platform !== 'linux' }, async () => {
+test('a gate CLI a test starts inherits NODE_TEST_CONTEXT and still reads the real /proc and roots: a live holder is found', { skip: process.platform !== 'linux' && 'Linux only: /proc' }, async () => {
   assert.ok(process.env.NODE_TEST_CONTEXT, 'under node --test, so its children inherit the marker');
   const base = mkdtempSync(join(tmpdir(), 'cua171-wave4-cli-'));
   const held = marked(base, 'CliHld');

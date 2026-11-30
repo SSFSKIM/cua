@@ -8,7 +8,7 @@ import {gzipSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {homePathHits, PLACEHOLDER_HOMES, RULES, ruleHits, scrubHomePaths} from '../scripts/accept/privacy.mjs';
+import {homePathHits, LOCAL_HOST, PLACEHOLDER_HOMES, RULES, ruleHits, scrubHomePaths} from '../scripts/accept/privacy.mjs';
 
 const CLI = fileURLToPath(new URL('../scripts/accept/privacy.mjs', import.meta.url));
 
@@ -65,6 +65,16 @@ test('the placeholder homes are allowed as whole components, and a placeholder s
   assert.equal(scrubHomePaths(out, {placeholders: true}), out);
 });
 
+test('an all-x home is allowed as a whole component, and a same-length scrub keeps the name length', () => {
+  assert.equal(homePathHits('/Users/xxx/a /home/xxxxxx/b "/Users/x"'), 0);
+  assert.equal(homePathHits('/Users/xxy/a /home/xx-x/b /Users/xxx+1/c /Users/Xxx/d'), 4);
+  assert.equal(scrubHomePaths('/Users/alice/a /home/bob/b /Users/xxx/c /Users/runner/d', {sameLength: true}), '/Users/xxxxx/a /home/xxx/b /Users/xxx/c /Users/runner/d');
+  assert.equal(scrubHomePaths('/Users/\u{C8FC}\u{C5F0}/a', {sameLength: true}), '/Users/xx/a');
+  const out = scrubHomePaths('/Users/alice/a /home/bob/b', {sameLength: true});
+  assert.equal(homePathHits(out), 0);
+  assert.equal(scrubHomePaths(out, {sameLength: true}), out);
+});
+
 test('the scrub replaces each non-runner prefix with ~, keeps the suffix, and leaves runner homes alone', () => {
   assert.equal(scrubHomePaths('/Users/alice/x/y'), '~/x/y');
   assert.equal(scrubHomePaths('a=/home/bob/z b=/Users/alice'), 'a=~/z b=~');
@@ -94,29 +104,36 @@ test('the CLI exits 1 and names a planted file without its text, and 0 on clean 
 
 // Rules beyond the home path (ruling 1312 follow-up). Values are made up; credential shapes are built at run time.
 const hit = (id, text) => ruleHits(text, [id])[id] ?? 0;
+const scrubLocalHosts = (text) => text.replace(LOCAL_HOST, 'host.local');
 
-test('email: an address hits, placeholders, noreply addresses and version strings do not', () => {
+test('email: an address hits; placeholders, noreply addresses, version strings, file and unit names, and package role lines do not', () => {
   assert.equal(hit('email', 'mail alice@corp.test-co.io now'), 1);
   assert.equal(hit('email', 'a@mail.alice-co.dev, b@alice-co.dev'), 2);
   assert.equal(hit('email', 'x@example.com y@sub.example.org noreply@github.com 12345+bob@users.noreply.github.com noreply@anthropic.com'), 0);
   assert.equal(hit('email', 'pkg@1.2.3 @types/node name@1.0.0-beta.1'), 0);
+  assert.equal(hit('email', 'user@1000.service and schema@2025-06-18.json and cua@host.sock'), 1);
+  assert.equal(hit('email', 'Package: x\nMaintainer: Some Team <team@vendor-co.org>\nUploaders: A <a@vendor-co.org>\nDepends: y\n'), 0);
+  assert.equal(hit('email', 'Contact: Some Team <team@vendor-co.org>'), 1);
 });
 
-test('tailnet: a tailnet name or word hits, plain text does not', () => {
+test('tailnet: a .ts.net host hits; the words tailscale and tailnet do not', () => {
   assert.equal(hit('tailnet', 'host.tail1234.ts.net'), 1);
-  assert.equal(hit('tailnet', 'Tailscale up; my tailnet'), 2);
-  assert.equal(hit('tailnet', 'a network tailored to taste'), 0);
+  assert.equal(hit('tailnet', 'ssh a.b.TS.NET and c-d.ts.net:22'), 2);
+  assert.equal(hit('tailnet', 'Tailscale up; my tailnet; a network tailored to taste; ts.net'), 0);
 });
 
-test('machine name: MacBook, Mac mini and a .local host hit, a bare word does not', () => {
-  assert.equal(hit('machine', "Alice's MacBook Pro and a Mac mini"), 2);
-  assert.equal(hit('machine', 'ping alice-laptop.local'), 1);
-  assert.equal(hit('machine', 'macbook is lowercase, a local file, localhost, a Mac Studio'), 0);
+test('machine name: a .local hostname hits except host.local; the words MacBook and Mac mini, and ~/.local, do not', () => {
+  assert.equal(hit('machine', 'ping alice-laptop.local and bob.lan.local'), 2);
+  assert.equal(hit('machine', 'ping host.local'), 0);
+  assert.equal(hit('machine', "Alice's MacBook Pro, a Mac mini, ~/.local/share, settings.local.json, a local file, localhost"), 1);
+  assert.equal(scrubLocalHosts('x alice-laptop.local, a.b.local:80 host.local'), 'x host.local, host.local:80 host.local');
 });
 
-test('ipv4: a public or private address hits; loopback, 0.0.0.0, documentation ranges, versions and bad octets do not', () => {
-  assert.equal(hit('ipv4', 'to 8.8.4.4 and 10.1.2.3 and 192.168.0.7 and 169.254.1.1'), 4);
-  assert.equal(hit('ipv4', '127.0.0.1 127.1.2.3 0.0.0.0 255.255.255.255 192.0.2.5 198.51.100.9 203.0.113.1'), 0);
+test('ipv4: a public or Tailscale-range address hits; loopback, private, link-local, documentation, reserved, resolvers, versions and bad octets do not', () => {
+  assert.equal(hit('ipv4', 'to 8.8.1.4 and 100.64.0.1 and 100.127.255.254 and 34.1.2.3'), 4);
+  assert.equal(hit('ipv4', '127.0.0.1 0.0.0.0 255.255.255.255 192.0.2.5 198.51.100.9 203.0.113.1'), 0);
+  assert.equal(hit('ipv4', '10.1.2.3 172.16.0.1 172.31.9.9 192.168.0.7 169.254.1.1 250.0.0.3 1.1.1.1 8.8.8.8 24.2.7.2'), 0);
+  assert.equal(hit('ipv4', '172.32.0.1 172.15.0.1'), 2);
   assert.equal(hit('ipv4', 'chrome 130.0.6723.92, 1.2.3, 300.1.1.1, 1.2.3.4.5'), 0);
 });
 
@@ -158,7 +175,7 @@ test('the CLI reads inside .gz files, where a compressed home path hides', () =>
 test('the CLI names the rules in a file and keeps the matched text out of its output; --rules and --counts narrow it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'privacy-'));
   try {
-    writeFileSync(join(dir, 'a.log'), 'mail alice@corp.test-co.io on /home/alice and 10.9.8.7\n');
+    writeFileSync(join(dir, 'a.log'), 'mail alice@corp.test-co.io on /home/alice and 34.9.8.7\n');
     writeFileSync(join(dir, 'b.log'), 'clean\n');
     const all = spawnSync(process.execPath, [CLI, dir], {encoding: 'utf8'});
     assert.equal(all.status, 1);

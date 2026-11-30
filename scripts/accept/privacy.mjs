@@ -25,12 +25,15 @@ export const RUNNER_HOMES = new Set(['/Users/runner', '/home/runner']);
 // absolute so the validators that require an absolute path (scripts/repl-parity/node-provenance.mjs) pass unchanged.
 export const PLACEHOLDER_HOMES = {'/Users': '/Users/owner', '/home': '/home/user'};
 const ALLOWED_HOMES = new Set([...RUNNER_HOMES, ...Object.values(PLACEHOLDER_HOMES)]);
+// An all-`x` home (`/Users/xxx`) is allowed too (ruling 1318): the scrub of the native goldens, whose rendering depends on
+// the length of the path, keeps each name's length and replaces its letters with `x`.
+const X_HOME = /^\/(?:Users|home)\/x+$/;
 
 // An allowed home (a runner's or a placeholder) is exempt only when the whole path component is that name: the match ends the text or is followed by `/`,
 // whitespace, a quote (" ' `), a closer () ] } >), a backslash, or one of , ; : | * ? ! < [ {  (`*` ends a name in markdown emphasis). Anything else after `runner` (`+x`,
 // `@x`, `=x`; and `-x`, `.x`, `_x`, which the pattern already takes into the match) names another component: a hit.
 const COMPONENT_END = /^(?:$|[\/\s"'`)\]}>\\,;:|*?!<[{])/;
-const exempt = (m, text, end) => ALLOWED_HOMES.has(m) && COMPONENT_END.test(text.slice(end, end + 1));
+const exempt = (m, text, end) => (ALLOWED_HOMES.has(m) || X_HOME.test(m)) && COMPONENT_END.test(text.slice(end, end + 1));
 
 export function homePathHits(text) {
   let n = 0;
@@ -38,12 +41,15 @@ export function homePathHits(text) {
   return n;
 }
 
-// Each home prefix that is not allowed becomes `~`, or with `{placeholders: true}` the fixed placeholder for its system
-// (`/Users/owner`, `/home/user`); everything after it stays. Allowed homes are left as they are.
-export function scrubHomePaths(text, {placeholders = false} = {}) {
+// Each home prefix that is not allowed becomes `~`; with `{placeholders: true}` the fixed placeholder for its system
+// (`/Users/owner`, `/home/user`); with `{sameLength: true}` the same system's prefix and a run of `x` as long as the name.
+// Everything after the prefix stays. Allowed homes are left as they are.
+export function scrubHomePaths(text, {placeholders = false, sameLength = false} = {}) {
   return text.replace(HOME_PATH, (m, offset) => {
     if (exempt(m, text, offset + m.length)) return m;
-    return placeholders ? PLACEHOLDER_HOMES[m.slice(0, m.indexOf('/', 1))] : '~';
+    const system = m.slice(0, m.indexOf('/', 1));
+    if (sameLength) return `${system}/${'x'.repeat(m.length - system.length - 1)}`;
+    return placeholders ? PLACEHOLDER_HOMES[system] : '~';
   });
 }
 
@@ -55,20 +61,34 @@ export const EMAIL_ALLOWED = [
   /^(?:[0-9]+\+[^@]+|noreply)@(?:users\.noreply\.)?github\.com$/i,
   /^noreply@anthropic\.com$/i,
 ];
+// Not addresses: `name@file.json`, `unit@instance.service` and the like end in a file or unit extension; and a package
+// index's Maintainer, Original-Maintainer and Uploaders lines name a project's role address, not a person using the repo.
+const NOT_A_TLD = /^(?:json|jsonl|service|socket|timer|target|mount|path|slice|scope|txt|md|mjs|cjs|js|ts|yaml|yml|toml|sh|py|rs|xml|html|css|log|conf|deb|gz|tgz|zip|pem|key|lock|swift|plist|rtf)$/i;
+const PACKAGE_ROLE_LINE = /^[ \t]*(?:Maintainer|Original-Maintainer|Uploaders):.*$/gim;
 const emailHits = (text) => {
   let n = 0;
-  for (const m of text.matchAll(EMAIL)) if (!EMAIL_ALLOWED.some((re) => re.test(m[0]) || re.test(m[1]))) n++;
+  for (const m of text.replace(PACKAGE_ROLE_LINE, '').matchAll(EMAIL)) {
+    if (NOT_A_TLD.test(m[1].split('.').pop()) || EMAIL_ALLOWED.some((re) => re.test(m[0]) || re.test(m[1]))) continue;
+    n++;
+  }
   return n;
 };
 
-const TAILNET = /\.ts\.net|tailscale|tailnet/gi;
-const MACHINE = /MacBook|Mac mini|[A-Za-z0-9-]+\.local\b/g;
+// Tailnet: a `.ts.net` host. The words tailscale and tailnet name a product and a concept, not a network.
+const TAILNET = /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net\b/gi;
+// Machine name: a `.local` hostname (mDNS). `host.local` is the placeholder; the words MacBook and Mac mini are allowed.
+export const LOCAL_HOST = /(?<![A-Za-z0-9.-])(?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]+\.local\b/g;
+const machineHits = (text) => [...text.matchAll(LOCAL_HOST)].filter((m) => m[0] !== 'host.local').length;
 
-// IPv4 addresses with valid octets. Allowed: loopback (127.x), 0.0.0.0, the limited broadcast and the documentation
-// ranges (192.0.2, 198.51.100, 203.0.113). RFC 1918 and link-local addresses are reported, not allowed.
-const IPV4 = /(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\w]|\.\d)/g;
-const IPV4_ALLOWED = /^(?:127\.|0\.0\.0\.0$|255\.255\.255\.255$|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/;
-const ipv4Hits = (text) => [...text.matchAll(IPV4)].filter((m) => !IPV4_ALLOWED.test(m[0])).length;
+// IPv4 addresses with valid octets. Allowed: loopback (127.x), 0.0.0.0, the limited broadcast, the documentation ranges
+// (192.0.2, 198.51.100, 203.0.113), private (RFC 1918) and link-local (169.254) addresses, the reserved 240.0.0.0/4,
+// four well-known public resolvers, and five version strings that have an address's shape. Public addresses and the
+// 100.64.0.0/10 range (Tailscale's) are reported.
+export const IPV4 = /(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\w]|\.\d)/g;
+const IPV4_ALLOWED = /^(?:127\.|0\.0\.0\.0$|255\.255\.255\.255$|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|2(?:4\d|5[0-5])\.)/;
+const IPV4_KNOWN = new Set(['1.1.1.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '21.0.12.1', '24.2.7.2', '1.21.1.11', '1.4.99.1']);
+export const ipv4Reportable = (ip) => !IPV4_ALLOWED.test(ip) && !IPV4_KNOWN.has(ip);
+const ipv4Hits = (text) => [...text.matchAll(IPV4)].filter((m) => ipv4Reportable(m[0])).length;
 
 // Token prefixes: lib.mjs's credential patterns minus the private-key header (its own rule), plus GitHub fine-grained
 // tokens, a wider Slack prefix and JWT-shaped strings.
@@ -86,7 +106,7 @@ export const RULES = [
   {id: 'home', label: 'home path', count: homePathHits},
   {id: 'email', label: 'email', count: emailHits},
   {id: 'tailnet', label: 'tailnet', count: (t) => countAll(TAILNET, t)},
-  {id: 'machine', label: 'machine name', count: (t) => countAll(MACHINE, t)},
+  {id: 'machine', label: 'machine name', count: machineHits},
   {id: 'ipv4', label: 'ipv4', count: ipv4Hits},
   {id: 'token', label: 'token', count: (t) => new Set(TOKENS.flatMap((re) => [...t.matchAll(re)].map((m) => m.index))).size},
   {id: 'private-key', label: 'private key', count: (t) => countAll(KEY_HEADER, t)},

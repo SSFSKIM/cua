@@ -83,6 +83,8 @@ import {noteLine, readCapabilityNotes} from './capability-notes.mjs';
 import {composingRetriesOf, renderComposingRetries} from './composing-retries.mjs';
 import {renderWarmUp, warmUpOf} from './warm-up.mjs';
 import {probeReadingsOf, renderProbeReadings} from './probe-readings.mjs';
+import {FIRES_PASTE_SCOPE} from './probe-plan.mjs';
+import {PROBE_ROWS} from './probe-run.mjs';
 import {renderWitnessControl, witnessControlOf} from './witness-control.mjs';
 import {acceptanceReasked, acceptedMissProblems, departureProblems, heldAcceptedMisses, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -1094,6 +1096,8 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
       '| row | verdict | vendor ok | cua ok |', '|---|---|---|---|');
     for (const r of j.probe) out.push(`| ${r.id} | ${MARK[r.verdict]} | ${verdictCounts(r.vendor)} | ${verdictCounts(r.cua)} |`);
     out.push('');
+    // Ruling 1341: what the paste route's live cell proves, and what only the engine's Swift test does.
+    if (j.probe.some(r => r.id === PROBE_ROWS.firesPaste.id)) out.push(FIRES_PASTE_SCOPE, '');
   }
   if (j.unicode.length) {
     out.push('## Korean and Unicode', '', 'Each field\'s cell: cua ok/valid, then the vendor\'s; a cua row that failed is marked. Read back by SHA-256 against the text expected: the string sent, and for pressKey r k, rk under Latin and 가 under Korean 2-Set (ruling 1119).', '');

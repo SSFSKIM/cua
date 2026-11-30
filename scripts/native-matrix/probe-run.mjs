@@ -1,7 +1,8 @@
 // The probe cells of a matrix run (docs/doperpowers/specs/2026-10-18-own-native-engine-design.md, Verification system
 // part 5; the rules and cells in ./probe-plan.mjs): concurrent use on Finder and Chrome for Testing with TextEdit's
 // document as the user window, its sheet variant on TextEdit with the Electron fixture's field as the user window,
-// intervention fires and the pre-action refusal on TextEdit in front, and #212's save sheet there (a cell of its own,
+// intervention fires and the pre-action refusal on TextEdit in front, intervention fires on cua's paste route on Chrome in
+// front (ruling 1341), and #212's save sheet there (a cell of its own,
 // outside the full matrix). Each is one row per run (section `concurrent` or
 // `intervention`, the run's number its sample), from up to PROBE_ATTEMPTS attempts: an attempt whose probe fell outside
 // the window that makes it valid is retried, aimed from its own times, and only the last is kept (its predecessors'
@@ -19,7 +20,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
-  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
+  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
   NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
@@ -39,6 +40,8 @@ export const PROBE_ROWS = Object.freeze({
   concurrent: driven => ({section: 'concurrent', id: `${driven}/concurrent@textedit`, scene: driven, user: 'textedit', regime: 'background', method: 'typeText', case: 'concurrent'}),
   sheet: {section: 'concurrent', id: 'textedit/concurrent.sheet@electron', scene: 'textedit', user: 'electron', regime: 'background', method: 'pressKey', case: 'sheet'},
   fires: {section: 'intervention', id: 'textedit/intervention.fires', scene: 'textedit', regime: 'frontmost', method: 'typeText', case: 'fires'},
+  // Ruling 1341: intervention fires on cua's paste route (Chrome, a text outside the BMP; ./probe-plan.mjs FIRES_PASTE_TEXT).
+  firesPaste: {section: 'intervention', id: 'chrome/intervention.firesPaste', scene: 'chrome', regime: 'frontmost', method: 'typeText', case: 'firesPaste'},
   preAction: {section: 'intervention', id: 'textedit/intervention.preAction', scene: 'textedit', regime: 'frontmost', method: 'typeText', case: 'preAction'},
   saveSheet: {section: 'intervention', id: 'textedit/intervention.saveSheet', scene: 'textedit', regime: 'frontmost', method: 'setValue', case: 'saveSheet'},
 });
@@ -51,6 +54,7 @@ export async function probeCells(ctx, plan) {
   for (const driven of plan.concurrent ?? []) await sampled(ctx, PROBE_ROWS.concurrent(driven), a => concurrentAttempt(ctx, driven, a));
   if (plan.sheet) await sampled(ctx, PROBE_ROWS.sheet, a => sheetAttempt(ctx, a));
   if (plan.intervention?.includes('fires')) await sampled(ctx, PROBE_ROWS.fires, a => firesAttempt(ctx, a));
+  if (plan.intervention?.includes('firesPaste')) await sampled(ctx, PROBE_ROWS.firesPaste, a => firesPasteAttempt(ctx, a));
   if (plan.intervention?.includes('preAction')) await sampled(ctx, PROBE_ROWS.preAction, a => preActionAttempt(ctx, a));
   if (plan.intervention?.includes('saveSheet')) await sampled(ctx, PROBE_ROWS.saveSheet, a => saveSheetAttempt(ctx, a));
   await resetHeldFixture(ctx);
@@ -558,6 +562,45 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
   const outcome = {...base.outcome, refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
     nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
   return span.end({...base, ok: fired && outcome.refusedNext && outcome.nothingPosted && outcome.requeried && outcome.againLanded, outcome, frontKey: readingsAfter(ctx, driven.readings)});
+}
+
+// Ruling 1341: intervention fires on cua's paste route. Chrome in front, its notes field emptied and focused, the probe
+// typing into Chrome's window during a typeText of FIRES_PASTE_TEXT, which cua's engine pastes line by line; then, as
+// fires does, the debounce out, the next action refused with nothing posted (the field's hash by the focus probe), a
+// get_app_state, the same action landing. Judged by ./probe-plan.mjs firesPasteJudgment: on cua's lane also the
+// in-flight phase, the paste route, and no ⌘V or Return after the probe's post by the engine's own per-post times (a
+// sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
+async function firesPasteAttempt(ctx, {lead, id, key, span}) {
+  const scene = 'chrome', preMs = lead ?? PRE_MS.chrome;
+  await quiet(ctx, scene);
+  const driven = await drivenInFront(ctx, span, scene);
+  if (driven.skipped) return span.end(driven.skipped);
+  if (driven.invalid) return span.end(precondition(driven));
+  const {window} = driven;
+  const probe = await withKeystroke(ctx, {window, scene},
+    scheduled => typing(ctx, span, scene, scheduledActCell(scene, {at: scheduled - preMs, act: `await __app.typeText(${j(FIRES_PASTE_TEXT)});`, tag: 'intervention.pasteAct'}), {key, when: id}));
+  const act = probe.result;
+  if (!act?.ok) return span.end({invalid: act ? 'the act cell failed' : 'the key guard did not send the action', ...(act?.error ? {error: act.error} : {})});
+  const interval = intervalOf(ctx.engine, act), postedAt = probe.answer?.postedAt;
+  const fired = refusedWith(act.value, USER_CHANGED);
+  const base = {inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
+    outcome: {fired, errorName: errorNameOf(act), message: act.value.message ?? null, entered: act.engine?.entered ?? null, ...timing(interval, postedAt, act)}};
+  const why = probeProblem(probe.answer) ?? detectionOff(act) ?? postValidity(postedAt, interval);
+  if (why) return span.end({...base, ok: false, invalid: why, frontKey: readingsAfter(ctx, driven.readings)},
+    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt, scheduled: probe.scheduled, preMs})});
+  await waitQuiet(ctx, scene);
+  const h1 = read(ctx, focusOf(window)).focus?.valueHash ?? null;
+  const next = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.next'}), {key, when: `${id} next`});
+  const h2 = read(ctx, focusOf(window)).focus?.valueHash ?? null;
+  const requeried = span.add(await js(ctx, 'row', key, requeryCell(scene)));
+  delete ctx.posted[scene];
+  const again = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.again'}), {key, when: `${id} again`});
+  const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
+  const followUps = {refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
+    nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
+  const judged = firesPasteJudgment({engine: ctx.engine, act, postedAt, fired, ...followUps});
+  return span.end({...base, ok: judged.ok, ...(judged.invalid ? {invalid: judged.invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
+    frontKey: readingsAfter(ctx, driven.readings)});
 }
 
 // ---- the pre-action refusal -----------------------------------------------------------------------------------------

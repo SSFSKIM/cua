@@ -12,7 +12,7 @@ import {parseCell} from '../../scripts/native-baseline/cells.mjs';
 import {TEXT_FIELDS} from '../../scripts/native-matrix/plan.mjs';
 import {EMPTY_HASH, emptyField, emptyFieldCell, fieldCheck, fieldCheckCell, intervalOf, nextPreMs, postValidity, probeProblem, receiptValidity, PROBE_LEAD_MS,
   SAVE_PANEL_CONTROLS, SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_DESTINATION_CELL, controlIndexOf, savePanelReading, savePanelStructure, saveSheetDestinationCell, WITNESS_FILES, WITNESS_PREPARE_CELL, witnessCheckCell,
-  KEYSTROKE_GATE_CLOSED, keystrokeGate} from '../../scripts/native-matrix/probe-plan.mjs';
+  KEYSTROKE_GATE_CLOSED, keystrokeGate, FIRES_PASTE_TEXT, firesPasteJudgment, pastePostsAfter} from '../../scripts/native-matrix/probe-plan.mjs';
 import {rowIndexOfName, valueOfIndex, indexOfId} from '../../scripts/native-matrix/matrix-text.mjs';
 import {advanceNumbering, NOTE, render} from '../../src/services/engine/render.mjs';
 import {node as axNode, skyshot as axSkyshot} from '../native-goldens/builder.mjs';
@@ -551,4 +551,72 @@ test('#212\'s shipped controls are C-5\'s reading, and the shipped cell sets the
   const {result, made} = await runDestination(app, SAVE_SHEET_DESTINATION_CELL);
   assertReady(result?.value);
   assert.deepEqual([state.keys, state.saved, state.location], [['super+shift+g', 'Return'], false, basename(made)]);
+});
+
+// ---- intervention fires on the paste route (ruling 1341) ----
+// Recordings modelled on the engine's own `cua/paste` (posts: each ⌘V and Return with its Unix ms) around a probe post at
+// POSTED. The pre-fix engine (6d2e0e834^) re-checked only between parts, so after a keystroke it could still post the
+// part's ⌘V or the Return after it; an engine that never noticed the keystroke answers no userIntervened at all.
+const POSTED = 1_700_000_005_000;
+const posts = (...pairs) => ({stage: 'commandV', posts: pairs.map(([key, at]) => ({key, at}))});
+const pasteAct = ({route = 'paste', phase = 'inFlight', paste = posts(['commandV', POSTED - 300], ['return', POSTED - 200], ['commandV', POSTED - 100])} = {}) =>
+  ({route, engine: {interruption: phase ? {phase} : null, paste}});
+const followUps = {fired: true, refusedNext: true, nothingPosted: true, requeried: true, againLanded: true};
+const judgedOn = (a, over = {}) => firesPasteJudgment({engine: 'cua', act: a, postedAt: POSTED, ...followUps, ...over});
+
+test('firesPaste\'s text: every line holds a character outside the BMP, so each line takes the paste route, over many lines', () => {
+  const lines = FIRES_PASTE_TEXT.split('\n');
+  assert.ok(lines.length >= 8, `${lines.length} lines`);
+  assert.ok(lines.every(l => [...l].some(ch => ch.codePointAt(0) > 0xFFFF)), 'an emoji on every line');
+});
+
+test('firesPaste passes on cua only when the act stopped in flight on the paste route with no ⌘V or Return after the probe, and the follow-ups held', () => {
+  assert.deepEqual(judgedOn(pasteAct()), {ok: true, outcome: {inFlight: true, route: 'paste', posts: 3, postsAfterProbe: []}});
+  // A key in the probe's own millisecond is before it: the engine cannot have seen that keystroke yet.
+  assert.equal(judgedOn(pasteAct({paste: posts(['commandV', POSTED])})).ok, true);
+  // Each follow-up is part of the pass: refused next, the hash unchanged, the get_app_state, the action landing.
+  for (const k of Object.keys(followUps)) assert.equal(judgedOn(pasteAct(), {[k]: false}).ok, false, k);
+});
+
+test('firesPaste reads FAIL on recordings of the pre-fix engine: a ⌘V or a Return posted after the probe\'s keystroke, or no userIntervened', () => {
+  // The pre-fix window: userIntervened in flight, yet the part's ⌘V went out after the keystroke.
+  const lateV = judgedOn(pasteAct({paste: posts(['commandV', POSTED - 100], ['return', POSTED - 40], ['commandV', POSTED + 12])}));
+  assert.deepEqual([lateV.ok, lateV.invalid, lateV.outcome.postsAfterProbe], [false, undefined, [{key: 'commandV', afterMs: 12}]]);
+  // The same for the Return between lines.
+  const lateReturn = judgedOn(pasteAct({paste: posts(['commandV', POSTED - 30], ['return', POSTED + 7])}));
+  assert.deepEqual([lateReturn.ok, lateReturn.invalid, lateReturn.outcome.postsAfterProbe], [false, undefined, [{key: 'return', afterMs: 7}]]);
+  // No userIntervened: the action ran through, keys posted after the probe, the next action not refused.
+  const ranThrough = judgedOn(pasteAct({phase: null, paste: posts(['commandV', POSTED - 30], ['return', POSTED + 40], ['commandV', POSTED + 80])}), {fired: false, refusedNext: false});
+  assert.deepEqual([ranThrough.ok, ranThrough.invalid, ranThrough.outcome.inFlight], [false, undefined, false]);
+  // No userIntervened even with nothing posted after the probe: still a fail.
+  assert.equal(judgedOn(pasteAct({phase: null}), {fired: false, refusedNext: false}).ok, false);
+  // userIntervened before the action is not the in-flight stop this cell proves.
+  assert.equal(judgedOn(pasteAct({phase: 'beforeAction'})).ok, false);
+});
+
+test('firesPaste is NO VERDICT, never a pass, on cua when the record holds no per-post times or the act left the paste route', () => {
+  // The engine's `cua/paste` before 0.3.6 held no posts.
+  const noPosts = judgedOn(pasteAct({paste: {stage: 'commandV', perLine: []}}));
+  assert.equal(noPosts.ok, false);
+  assert.match(noPosts.invalid, /no per-post times/);
+  assert.match(judgedOn(pasteAct({paste: null})).invalid, /no per-post times/);
+  assert.match(judgedOn(pasteAct({paste: posts(['commandV', 'soon'])})).invalid, /no per-post times/, 'a post without a Unix time');
+  assert.match(judgedOn(pasteAct({paste: posts(['shift', POSTED - 5])})).invalid, /no per-post times/, 'a key the route does not post');
+  assert.match(firesPasteJudgment({engine: 'cua', act: pasteAct(), postedAt: undefined, ...followUps}).invalid, /no per-post times/);
+  const typed = judgedOn(pasteAct({route: "2'"}));
+  assert.deepEqual([typed.ok, typed.outcome.route], [false, "2'"]);
+  assert.match(typed.invalid, /did not take the paste route/);
+});
+
+test('firesPaste on the vendor\'s lane: no route and no record, judged on the sentence and the follow-ups alone', () => {
+  const vendor = over => firesPasteJudgment({engine: 'vendor', act: {route: null, engine: null}, postedAt: POSTED, ...followUps, ...over});
+  assert.deepEqual(vendor(), {ok: true, outcome: {inFlight: null, route: null, posts: null, postsAfterProbe: null}});
+  assert.equal(vendor({fired: false}).ok, false);
+  assert.equal(vendor({nothingPosted: false}).invalid, undefined);
+});
+
+test('pastePostsAfter: the route\'s keys after the probe\'s post, each with how long after', () => {
+  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 21], ['commandV', 30]), 20), {posts: 3, after: [{key: 'return', afterMs: 1}, {key: 'commandV', afterMs: 10}]});
+  assert.deepEqual(pastePostsAfter(posts(), 20), {posts: 0, after: []});
+  assert.equal(pastePostsAfter({}, 20), null);
 });

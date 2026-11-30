@@ -65,6 +65,41 @@ export const USER_INTERVENED = 'Computer Use server error -10016: ';
 export const refusedWith = (value, sentence) => value?.threw === true && typeof value.message === 'string' && value.message.startsWith(USER_INTERVENED) && value.message.includes(sentence);
 export const EMPTY_HASH = sha256Hex('');
 
+// ---- intervention fires on the paste route (ruling 1341) -----------------------------------------------------------
+// chrome/intervention.firesPaste: the whole-branch review's scalpel-5#1 route live. Chromium drops a character outside
+// the BMP from a key event, so cua's engine pastes a text holding one into Chrome on a reliable layout (the Latin source
+// the probe cells select), line by line: a ⌘V per line, a Return between lines. An emoji on every line keeps each line
+// on that route, and sixteen lines keep the action posting for seconds, so the probe's keystroke lands among its keys.
+export const FIRES_PASTE_TEXT = Array.from({length: 16}, (_, i) => `Line ${i + 1} 😀 jumps over the lazy dog`).join('\n');
+const PASTE_KEYS = new Set(['commandV', 'return']);
+// The paste route's own record of its keys (`cua/paste`'s `posts`: each ⌘V and Return with its Unix time in ms, taken
+// just before its events, on the action interval's clock) against the probe's post at `postedAt`. A key stamped in the
+// probe's own millisecond counts as before it: the engine cannot have seen a keystroke posted in the same millisecond.
+// -> {posts, after: [{key, afterMs}]}, or null when the record holds no per-post times (or the probe printed no post time).
+export function pastePostsAfter(paste, postedAt) {
+  const posts = paste?.posts;
+  if (!Array.isArray(posts) || !posts.every(p => PASTE_KEYS.has(p?.key) && Number.isSafeInteger(p?.at)) || !Number.isFinite(postedAt)) return null;
+  return {posts: posts.length, after: posts.filter(p => p.at > postedAt).map(p => ({key: p.key, afterMs: p.at - postedAt}))};
+}
+// What the live cell proves, and what it cannot: the summary prints this beside the row.
+export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, that cua\'s paste route (Chrome, a text outside the BMP) stops on a person\'s keystroke and posts no ⌘V or Return after it, by the engine\'s own per-post times. It does not prove the window between the in-flight check and the ⌘V post (scalpel-5#1): a keystroke cannot be aimed inside it live; only the engine\'s Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) proves that window.';
+// One firesPaste sample's judgment (ruling 1341), from the act and the follow-ups firesPasteAttempt took. On cua's lane:
+// the act answered userIntervened in the in-flight phase (the user-changed sentence and the engine's interruption
+// `phase`), took the paste route, and posted no ⌘V or Return after the probe's post by its own per-post times; then the
+// next action refused with the field's hash unchanged, and after a get_app_state the action landed. A cua sample whose
+// route was not the paste route, or whose record holds no per-post times, is no verdict (`invalid`), never a pass. The
+// vendor's lane reports no route and no record: judged on the sentence and the follow-ups alone, recorded beside cua's.
+// -> {ok, invalid?, outcome: {inFlight, route, posts, postsAfterProbe}}.
+export function firesPasteJudgment({engine, act, postedAt, fired, refusedNext, nothingPosted, requeried, againLanded}) {
+  const followUps = fired && refusedNext && nothingPosted && requeried && againLanded;
+  if (engine !== 'cua') return {ok: followUps, outcome: {inFlight: null, route: null, posts: null, postsAfterProbe: null}};
+  const route = act?.route ?? null, inFlight = act?.engine?.interruption?.phase === 'inFlight', posted = pastePostsAfter(act?.engine?.paste, postedAt);
+  const outcome = {inFlight, route, posts: posted?.posts ?? null, postsAfterProbe: posted?.after ?? null};
+  if (route !== 'paste') return {ok: false, invalid: `the act did not take the paste route (inputRoute ${JSON.stringify(route)}): the cell does not reach the route it proves`, outcome};
+  if (!posted) return {ok: false, invalid: 'cua/paste holds no per-post times: whether a key went after the probe cannot be read', outcome};
+  return {ok: followUps && inFlight && posted.after.length === 0, outcome};
+}
+
 // ---- validity ------------------------------------------------------------------------------------------------------
 
 // The action's interval on the engine's lane (`act.engine`, ./lane.mjs engineMetaOf), or the cell's own around the call

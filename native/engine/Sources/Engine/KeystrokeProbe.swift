@@ -231,22 +231,30 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
   return .open
 }
 
-/// The frontmost application read fresh at a post boundary (HIGH round 2, P1-2). NSWorkspace's `frontmostApplication`
-/// is updated only as the main run loop runs, which the probe does not otherwise do, and lags the activation
-/// notification (CursorSystem's FrontmostApp: 1-17 ms). `service` runs the main run loop's pending sources first, so
-/// every activation delivered by then is applied; the reading counts only when the last activation notification
-/// (`notified`) and NSWorkspace's property (`property`) agree. Disagreement is that lag window: nil, unread, so the gate
-/// refuses. An activation not yet delivered at all is caught by the gate's Accessibility read of the focused
-/// application, a synchronous query made after this one, which must name the same application.
-func freshFrontmost(service: () -> Void, notified: () -> pid_t?, property: () -> pid_t?) -> pid_t? {
-  service()
+/// The frontmost application read fresh at a post boundary (HIGH round 2, P1-2; round 3, S2). NSWorkspace's
+/// `frontmostApplication` is updated only as the main run loop runs, which the probe does not otherwise do, and lags the
+/// activation notification (CursorSystem's FrontmostApp: 1-17 ms). `service` runs the main run loop's pending sources
+/// first, so every activation delivered by then is applied, and answers whether it reached idle; a spent budget may
+/// leave an activation queued behind the sources it handled, so it is unread. The reading counts only when the last
+/// activation notification (`notified`) and NSWorkspace's property (`property`) agree. Disagreement is that lag window:
+/// nil, unread, so the gate refuses. An activation not yet delivered at all is caught by the Accessibility read of the
+/// focused application made after this one, which must name the same application.
+func freshFrontmost(service: () -> Bool, notified: () -> pid_t?, property: () -> pid_t?) -> pid_t? {
+  guard service() else { return nil }
   guard let notified = notified(), let property = property(), notified == property else { return nil }
   return property
 }
 
-/// Runs the main run loop's pending sources, and no more: bounded, it never waits.
-func serviceMainRunLoop() {
-  for _ in 0..<100 where CFRunLoopRunInMode(.defaultMode, 0, true) == .handledSource {}
+/// Runs `pass` (one pending source handled: true) until a pass handles none, at most `budget` times. -> whether it
+/// reached idle; false when every pass of the budget handled a source.
+func serviceRunLoop(budget: Int = 100, pass: () -> Bool) -> Bool {
+  for _ in 0..<budget where !pass() { return true }
+  return false
+}
+
+/// The main run loop's pending sources run, and no more: bounded, it never waits. -> whether it reached idle.
+func serviceMainRunLoop() -> Bool {
+  serviceRunLoop { CFRunLoopRunInMode(.defaultMode, 0, true) == .handledSource }
 }
 
 /// What posting a keystroke's units did, and when the person's key went out: `sentAt`, the Unix ms read immediately

@@ -381,7 +381,8 @@ final class KeystrokeProbeTests: XCTestCase {
     var steps: [String] = []
     var notified: pid_t? = 600
     var property: pid_t? = 600
-    let read = { freshFrontmost(service: { steps.append("service") }, notified: { steps.append("notified"); return notified },
+    var idle = true
+    let read = { freshFrontmost(service: { steps.append("service"); return idle }, notified: { steps.append("notified"); return notified },
                                 property: { steps.append("property"); return property }) }
     XCTAssertEqual(read(), 600)
     XCTAssertEqual(steps.first, "service", "the run loop serviced before anything is read")
@@ -395,6 +396,21 @@ final class KeystrokeProbeTests: XCTestCase {
     notified = 600
     property = nil
     XCTAssertNil(read())
+    // The run loop's budget spent with sources still handled: an activation may be queued behind them, so both readings
+    // agreeing on the previous app proves nothing. Unread.
+    property = 600
+    idle = false
+    XCTAssertNil(read())
+  }
+
+  /// The service reaches idle, or says it did not: every pass handling a source exhausts the budget.
+  func testServicingTheRunLoopReportsWhetherItReachedIdle() {
+    var passes = 0
+    XCTAssertTrue(serviceRunLoop(budget: 5) { passes += 1; return passes < 3 })
+    XCTAssertEqual(passes, 3)
+    passes = 0
+    XCTAssertFalse(serviceRunLoop(budget: 5) { passes += 1; return true })
+    XCTAssertEqual(passes, 5)
   }
 
   // MARK: The send stamped around the key down (HIGH round 2, P1-3)

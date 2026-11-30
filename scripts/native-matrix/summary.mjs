@@ -361,7 +361,8 @@ function speedExtrasOf(results, own, pairable = () => true, {marked = false} = {
     if (row.section !== 'speed' || !(marked || SPEED_EXTRA_IDS.includes(row.id) || SPEED_CONTROL_IDS.includes(row.id))) continue;
     if (!byId.has(row.id)) byId.set(row.id, {vendor: [], cua: [], runs, rule: null});
     const entry = byId.get(row.id);
-    entry[engine].push({...row, run});
+    // The run's hosted mark, as the full runs' rows carry it: a hosted sample needs its front/key readings.
+    entry[engine].push({...row, run, hosted: result.meta?.hosted === true});
     if (result.meta?.speedExtraJudge === SPEED_EXTRA_JUDGE) entry.rule = SPEED_EXTRA_JUDGE;
   }
   return byId;

@@ -170,6 +170,28 @@ test('when cua\'s window is the profile\'s last, its last tab still leaves a New
   assert.notEqual(ext.state.tabs.get(t2.id).windowId, win);
 });
 
+test('when cua\'s window is the profile\'s last, a slow window check and a slow release still leave the New Tab page before the last tab goes (#148)', async () => {
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+  let slow = false;
+  const {ext, client, session, sent} = setup({...personal(), wrap: request => async (method, params) => {
+    const result = await request(method, params);
+    if (slow && method === 'tabs.query') await delay(1350);          // the answers are slow, not the requests
+    if (slow && method === 'windows.release') await delay(850);
+    return result;
+  }});
+  const a = session(client(), 'sA');
+  const t1 = await a.call('createTab', {});
+  const win = ext.state.tabs.get(t1.id).windowId;
+  ext.userCloseTab([...ext.state.tabs.values()].find(t => t.windowId === 1).id);   // the person closed their window
+  slow = true;
+  await a.end();
+  assert.equal(ext.state.tabs.has(t1.id), false);
+  assert.equal(ext.state.windows.has(win), true, 'the window, and with it the profile, stays');
+  assert.deepEqual(sent('tabs.create').filter(p => !p.group), [{windowId: win}]);
+  assert.equal([...ext.state.tabs.values()].filter(t => t.windowId === win).length, 1, 'holding the New Tab page');
+  assert.deepEqual(sent('windows.release'), [{windowId: win}]);
+});
+
 test('a claimed tab and the person\'s windows get no placement request: claimed tabs stay where they are and are never activated', async () => {
   const {ext, client, session, placing} = setup({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}],
     tabs: [{windowId: 1, title: 'Mine', active: true}, {windowId: 1, title: 'Claim me'}, {windowId: 2, title: 'Other', active: true}]});

@@ -555,9 +555,11 @@ export function createHost({extension: port, hello, home = null, now = () => new
       return;
     }
     // The person's from now on, before the New Tab page is asked for: no reuse of it, no activation in it, while that
-    // request is on its way. A session's next tab opens a window of its own.
-    if (cuaWindows.has(windowId)) await releaseWindow(windowId);
-    await extension.request('tabs.create', {windowId});
+    // request is on its way. A session's next tab opens a window of its own. The release is sent first (the extension
+    // handles messages in order) and waited for after the New Tab page is asked for, so its wait does not spend the
+    // close's KEEP_WAIT_MS.
+    const releasing = cuaWindows.has(windowId) ? releaseWindow(windowId) : null;
+    try { await extension.request('tabs.create', {windowId}); } finally { await releasing; }
     log(`window ${windowId} kept open with a New Tab page: tab ${tabId} was its last`);
   }
 

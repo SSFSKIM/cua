@@ -237,21 +237,22 @@ function sittingD(ctx) {
     // Ruling 1141: Finder activated, a neutral app, so the fixture does not start with an alert or TextEdit in front (its
     // hand-back step is BLOCKED by design with an alert in front); no alert window is touched, and a change in them fails
     // this step closed. Finder not taking the front still passes. Chained: it follows textedit up (and so the warm-up's
-    // PASS), and accept-native needs its own, so a step that failed closed stops the work after it.
+    // PASS), and accept-native and every step after it that measures need its own, so a step that failed closed stops
+    // all of them; textedit down needs only textedit up, so the document is always cleaned up.
     {id: 'front-finder', label: 'Finder in front before accept-native, every alert left as it is (ruling 1141)', kind: 'run', needs: ['textedit-up'],
       argv: ['node', 'scripts/hosted-sittings.mjs', 'front-finder', '--out', `${ctx.out}/front-finder.json`]},
     // Its report read by the `acceptance` check: an alert guard's refusal in the TextEdit fixture is NO VERDICT (ruling 1154).
     {id: 'accept-native', label: `accept-native --engine cua, items ${ACCEPT_NATIVE_ITEMS.join(', ')}`, kind: 'run', needs: ['scratch-install', 'front-finder'], env: {CUA_HOME: home, XDG_CONFIG_HOME: acceptConfig(ctx)},
       check: 'acceptance', record: `${ctx.out}/acceptance.json`, report: `${ctx.out}/acceptance.json`,
       argv: ['node', 'scripts/accept-native.mjs', '--engine', 'cua', '--live-textedit', '--live-secrets', '--items', ACCEPT_NATIVE_ITEMS.join(','), '--report', `${ctx.out}/acceptance.json`]},
-    {id: 'verify-cua', label: 'verify --engine cua --bind TextEdit (Acceptance 2)', kind: 'run', needs: ['textedit-up'], argv: verify('cua')},
-    {id: 'verify-vendor', label: 'verify --engine vendor --bind TextEdit (Acceptance 9, attested)', kind: 'run', needs: ['textedit-up'], argv: verify('vendor')},
-    {id: 'approval-cycles', label: `#216's approval cycles (${APPROVAL_CYCLES}) on cua's engine and host`, kind: 'run', needs: ['textedit-up'], env: {CUA_SHIM_SURFACES: 'computer,browser'},
+    {id: 'verify-cua', label: 'verify --engine cua --bind TextEdit (Acceptance 2)', kind: 'run', needs: ['textedit-up', 'front-finder'], argv: verify('cua')},
+    {id: 'verify-vendor', label: 'verify --engine vendor --bind TextEdit (Acceptance 9, attested)', kind: 'run', needs: ['textedit-up', 'front-finder'], argv: verify('vendor')},
+    {id: 'approval-cycles', label: `#216's approval cycles (${APPROVAL_CYCLES}) on cua's engine and host`, kind: 'run', needs: ['textedit-up', 'front-finder'], env: {CUA_SHIM_SURFACES: 'computer,browser'},
       check: 'verdict', argv: ['node', 'scripts/approval-cycles.mjs', '--engine', 'cua', '--approve', 'com.apple.TextEdit', '--decline', 'com.apple.calculator', '--cycles', String(APPROVAL_CYCLES)]},
     // T3b, the last step that measures: it removes cua's engine's rows and adds them back stage by stage (./onboarding.mjs),
     // binding the same scratch document; one pass of the stages in either form.
     {id: 'onboarding', label: 'T3b\'s staged onboarding: cua\'s engine\'s rows none, Accessibility, Screen Recording added, then Input Monitoring and post events, a relaunch at every stage',
-      kind: 'run', needs: ['textedit-up'], check: 'onboarding', engine: 'cua', record: `${ctx.out}/onboarding.json`, report: `${ctx.out}/onboarding.json`,
+      kind: 'run', needs: ['textedit-up', 'front-finder'], check: 'onboarding', engine: 'cua', record: `${ctx.out}/onboarding.json`, report: `${ctx.out}/onboarding.json`,
       argv: ['node', 'scripts/hosted-sittings.mjs', 'onboarding', '--out', `${ctx.out}/onboarding.json`]},
     {id: 'textedit-down', label: 'the scratch TextEdit quit', kind: 'cleanup', needs: ['textedit-up'], argv: ['node', 'scripts/hosted-sittings.mjs', 'textedit', 'down']},
   ];

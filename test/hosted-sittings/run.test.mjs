@@ -286,15 +286,17 @@ test('the projection\'s priors: a matrix lane 60 or 50 min, a save-sheet step 6,
   assert.deepEqual(other.steps[1].projected, {finishMs: 80 * 60000, of: 'job', steps: 1, atPrior: 0, atMean: 1});
 });
 
-// Sitting D's chain: warm-up-scratch -> textedit-up -> front-finder -> accept-native, and everything after textedit-up
-// through its own needs. A Finder step that failed closed (alert windows changed or unread: exit 1) stops accept-native,
-// while the scratch document's steps go on and its cleanup runs; a warm-up that failed stops everything after it.
-test('sitting D: a Finder step that failed closed skips accept-native; a failed warm-up skips every step after it', async () => {
+// Sitting D's chain: warm-up-scratch -> textedit-up -> front-finder -> accept-native and every step that measures. A
+// Finder step that failed closed (alert windows changed or unread: exit 1) stops all of them; only the scratch
+// document's cleanup still runs. A warm-up that failed stops everything after it.
+test('sitting D: a Finder step that failed closed skips every step that measures, the document still cleaned up; a failed warm-up skips every step after it', async () => {
   const d = sittingPlan('d', {out: '/w/out', scratch: '/t/scratch', approvedRuntime: '/h', approvedEngine: '/e', runId: '1-1', commit: 'c'});
   const failedFront = await run(d, {'front-finder': 1});
-  assert.deepEqual(failedFront.ran, ['scratch-install', 'warm-up-scratch', 'textedit-up', 'front-finder', 'verify-cua', 'verify-vendor', 'approval-cycles', 'onboarding', 'textedit-down']);
-  assert.deepEqual(statuses(failedFront.report)['accept-native'], 'SKIP');
-  assert.match(failedFront.report.steps.find(s => s.id === 'accept-native').reason, /needs front-finder, which did not pass/);
+  assert.deepEqual(failedFront.ran, ['scratch-install', 'warm-up-scratch', 'textedit-up', 'front-finder', 'textedit-down']);
+  for (const id of ['accept-native', 'verify-cua', 'verify-vendor', 'approval-cycles', 'onboarding']) {
+    assert.equal(statuses(failedFront.report)[id], 'SKIP', id);
+    assert.match(failedFront.report.steps.find(s => s.id === id).reason, /needs front-finder, which did not pass/, id);
+  }
   const failedWarm = await run(d, {'warm-up-scratch': 1});
   assert.deepEqual(failedWarm.ran, ['scratch-install', 'warm-up-scratch']);
   assert.deepEqual(['textedit-up', 'front-finder', 'accept-native', 'onboarding', 'textedit-down'].map(id => statuses(failedWarm.report)[id]), ['SKIP', 'SKIP', 'SKIP', 'SKIP', 'SKIP']);

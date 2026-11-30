@@ -193,13 +193,15 @@ test('D: accept-native\'s exact selection with both live flags on a scratch home
   assert.equal(step('textedit-down').kind, 'cleanup');
   const cycles = step('approval-cycles');
   assert.deepEqual(cycles.argv, ['node', 'scripts/approval-cycles.mjs', '--engine', 'cua', '--approve', 'com.apple.TextEdit', '--decline', 'com.apple.calculator', '--cycles', '20']);
-  assert.deepEqual(cycles.needs, ['textedit-up'], 'the approved app\'s window is the kit\'s scratch document (approval-cycles.mjs waits for it)');
+  assert.deepEqual(cycles.needs, ['textedit-up', 'front-finder'], 'the approved app\'s window is the kit\'s scratch document (approval-cycles.mjs waits for it); none of it past a Finder step that failed closed');
+  for (const id of ['verify-cua', 'verify-vendor', 'onboarding']) assert.deepEqual(step(id).needs, ['textedit-up', 'front-finder'], id);
+  assert.deepEqual(step('textedit-down').needs, ['textedit-up'], 'the document is always cleaned up');
   assert.deepEqual(cycles.env, {CUA_SHIM_SURFACES: 'computer,browser'});
   // T3b: the last step that measures (it removes and restores cua's engine's rows), on the same scratch document, read
   // by its record; the document's cleanup follows it.
   const onboarding = step('onboarding');
   assert.deepEqual([onboarding.kind, onboarding.check, onboarding.engine, onboarding.record, onboarding.report, onboarding.needs],
-    ['run', 'onboarding', 'cua', '/w/out/onboarding.json', '/w/out/onboarding.json', ['textedit-up']], 'its record removed before it runs, so the one read is its own; the side it measures is cua\'s (ruling 1149)');
+    ['run', 'onboarding', 'cua', '/w/out/onboarding.json', '/w/out/onboarding.json', ['textedit-up', 'front-finder']], 'its record removed before it runs, so the one read is its own; the side it measures is cua\'s (ruling 1149)');
   assert.deepEqual(onboarding.argv, ['node', 'scripts/hosted-sittings.mjs', 'onboarding', '--out', '/w/out/onboarding.json']);
   assert.ok(!onboarding.pilotNoVerdict, 'its verdict counts in the pilot too');
   assert.ok(!p.steps.some(s => s.kind === 'pending'), 'D has nothing left unbuilt');

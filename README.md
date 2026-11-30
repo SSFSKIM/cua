@@ -852,8 +852,9 @@ profile's Chrome directory: open a window in that Chrome profile, open the cua e
 backend (that wakes it and shows whether its host is connected, and if not why), then retry. Chrome unloads a profile,
 and with it the extension and its host, when the profile's last window closes. cua's extension never closes a window's
 last tab: when a task's end, or the agent itself, closes the last tab of a normal window, a New Tab page opens in that
-window first, so the window and the profile stay (issue #148). cua never opens a window or wakes the extension on its
-own; it does not drive Chrome.
+window first, so the window and the profile stay (issue #148); a window of cua's own (on macOS, below) closes with its
+last tab unless it is the profile's last window. cua never wakes the extension on its own, and opens a window only for
+an agent's tabs; it does not drive Chrome.
 
 `cua profiles open <key>` opens that window for you when you ask, which saves a trip to the screen on a Mac whose
 Chrome runs without a window (started with `--no-startup-window`, say). It runs
@@ -890,9 +891,14 @@ and no site is refused by a policy of its own; the permission Claude Code applie
 `end_task` completes the task as for native work, and cua's host then settles the task's tabs as the browser API
 teaches the agent: a tab the agent created and did not mark is closed, a tab marked `deliverable` stays open and is
 let go, and a tab marked `handoff` stays with the same agent session, debugger detached, and is listed again in its
-next task (unless another session claimed it). The agent's tabs open in the background, without taking focus, in a tab
-group named for its session, so you can tell which tabs not to touch; several Claude Code sessions each own their own
-tabs, and one is refused another's. The agent can also list tabs you opened and claim one; a claimed tab is never
+next task (unless another session claimed it). The agent's tabs open without taking focus, in a tab group named for
+its session, so you can tell which tabs not to touch; several Claude Code sessions each own their own tabs, and one is
+refused another's. On macOS, with the extension at 0.4.0 or later, each session's tabs open in a Chrome window of its
+own, opened unfocused at the session's first tab and closed with its last, whose front tab is the one the agent is
+driving (issue #626): Chrome then keeps that tab at full speed while any part of the window shows, where a tab in the
+background of your window answers slowly on a busy Mac. Covered by another window or minimized, it is as slow as a
+background tab. cua never moves, raises or closes your windows, and a tab of yours left in its window keeps the window
+open. Elsewhere, and with an older extension, the agent's tabs open in the background of your focused window. The agent can also list tabs you opened and claim one; a claimed tab is never
 closed, only let go at the end.
 
 ### What the browser service does on the network and on disk

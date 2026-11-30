@@ -179,7 +179,10 @@ export class CuaInput {
   // Clicks at `point` (the top document's) `clickCount` times, the events going to `inputTarget` at `inputPoint` when
   // the element is in an out-of-process frame; then waits for a page load the click started. One deadline, the click's
   // budget (`timeoutMs`, clamped), bounds the whole: the cursor's acknowledgment, every Input call and the load wait
-  // (also when the click fails). A load in `loadTarget` (the frame) is waited for beside the tab's.
+  // (also when the click fails). A load in `loadTarget` (the frame) is waited for beside the tab's. Each event is
+  // answered before the next is sent, so a failed one stops the click. 2026-11-29 (#620's review): sending them back to
+  // back was tried and dropped, because a press and release then took effect after a failed move and a retry could
+  // click twice. The frame wait it was meant to avoid is removed by the target's readying instead (cdp.mjs).
   async clickPoint({button = 'left', clickCount, inputPoint, inputTarget, loadTarget, modifiers, point, tabId, timeoutMs}) {
     const tab = tabIdOf(tabId);
     const budget = clamp(timeoutMs);

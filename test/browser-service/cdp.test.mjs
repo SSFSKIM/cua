@@ -6,6 +6,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CdpController} from '../../src/browser-service/cdp.mjs';
+import {BrowserSession} from '../../src/browser-service/session.mjs';
+import {CuaInput} from '../../src/browser-service/input.mjs';
+import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {BackendApi, connect} from '../../src/browser-service/backend.mjs';
 import {Deadline, DEADLINE_EXCEEDED} from '../../src/browser-service/budgets.mjs';
 import {
@@ -16,6 +19,7 @@ import {nativePipe, startRealHost, waitFor} from './support/real-host.mjs';
 import {onControlledClock} from './support/controlled-clock.mjs';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+const drain = async () => { for (let i = 0; i < 5; i++) await settle(); };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const rejection = async promise => { try { await promise; } catch (error) { return error; } assert.fail('expected a rejection'); };
 const TAB = 7;
@@ -126,6 +130,238 @@ test('a refused focus emulation or filtered auto-attach is tolerated (auto-attac
   const strict = new CdpController(slow);
   assert.match((await rejection(strict.call(TAB, 'DOM.enable'))).message, /Timed out after/);
   assert.equal(strict.isTabAttached(TAB), false, 'a failed attachment is forgotten');
+});
+
+// #620: on Linux a tab the person is not looking at is drawn once a second, and a mouse move or wheel waits for its
+// next frame; the Overlay domain (which needs DOM's) has the renderer dispatch input without waiting.
+const ops = api => api.calls.map(c => (c.op === 'executeCdp' ? `${c.params.method}@${c.params.target.targetId ?? c.params.target.sessionId ?? 'tab'}` : c.op));
+
+test('unbufferedInput: readying a tab sends DOM.enable then Overlay.enable after focus emulation, and again after a reattach (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '1'});
+  assert.deepEqual(ops(api), ['attach', 'Emulation.setFocusEmulationEnabled@tab', 'DOM.enable@tab', 'Overlay.enable@tab', 'Page.enable@tab',
+    'Target.setAutoAttach@tab', 'Runtime.evaluate@tab']);
+  assert.deepEqual(api.calls.find(c => c.params?.method === 'Overlay.enable').params.commandParams, {});
+  api.calls.length = 0;
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '2'});
+  assert.deepEqual(ops(api), ['Runtime.evaluate@tab'], 'once per attachment');
+  api.calls.length = 0;
+  api.detached({tabId: TAB, reason: 'canceled_by_user'});
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '3'});
+  assert.deepEqual(ops(api).slice(0, 4), ['attach', 'Emulation.setFocusEmulationEnabled@tab', 'DOM.enable@tab', 'Overlay.enable@tab'], 'a reattach readies the tab again');
+  api.calls.length = 0;
+  api.fail('Runtime.evaluate', UNATTACHED);
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '4'});
+  assert.deepEqual(ops(api).slice(0, 5), ['Runtime.evaluate@tab', 'attach', 'Emulation.setFocusEmulationEnabled@tab', 'DOM.enable@tab', 'Overlay.enable@tab'],
+    'and so does the retry after "Debugger unattached"');
+});
+
+test('unbufferedInput: an out-of-process frame\'s session is readied the same way when it is initialised (#620)', async () => {
+  const api = scriptedApi({
+    'Target.getTargets': getTargets(TAB, [iframeTarget()]),
+    'Page.getFrameTree': ({target}) => (target.targetId ? getFrameTree(OOPIF_FRAME, 'https://other.test/frame') : getFrameTree()),
+  });
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.calls.length = 0;
+  await cdp.targetForFrameOrAttach(TAB, OOPIF_FRAME);
+  assert.deepEqual(ops(api), ['Target.getTargets@tab', 'attachTarget', `Page.enable@${OOPIF_FRAME}`, `Runtime.enable@${OOPIF_FRAME}`,
+    `DOM.enable@${OOPIF_FRAME}`, `Overlay.enable@${OOPIF_FRAME}`, `Page.getFrameTree@${OOPIF_FRAME}`]);
+  const enables = api.calls.filter(c => ['DOM.enable', 'Overlay.enable'].includes(c.params?.method));
+  assert.deepEqual(enables.map(c => c.params.preserveDebuggerOnTimeout), [true, true],
+    'a frame\'s enable that stalls must not cost the tab its debugger (#620\'s re-review)');
+});
+
+// #620, fix wave 4: an out-of-process frame is readied inside the action that sends input, never in the background.
+// Readying sent outside an action had to be kept from changing which turn owns the tab (three reviews found three ways
+// it did), so nothing is sent until an action sends Input to the tab, which owns the tab already.
+const S2 = '2C4E6A8B0D1F3A5C7E9B1D3F5A7C9E0B';
+const T2 = '7F5D3B1A9E8C6A4F2D0B8E6C4A2F0D9B';
+const inputTo = (cdp, tab = TAB, options) => cdp.call(tab, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2, button: 'none', buttons: 0}, options);
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return {promise, resolve}; };
+
+test('unbufferedInput: an auto-attached frame is readied before the tab\'s first Input, once per session, kept on timeout; nothing before (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.calls.length = 0;
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget({sessionId: S2, targetId: T2}));
+  await drain();
+  assert.deepEqual(api.calls, [], 'nothing is sent as a frame attaches');
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '1'});
+  assert.deepEqual(ops(api), ['Runtime.evaluate@tab'], 'nor before a command that is not input');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.equal(ops(api).at(-1), 'Input.dispatchMouseEvent@tab');
+  assert.deepEqual(ops(api).slice(0, -1).sort(), [`DOM.enable@${OOPIF_SESSION}`, `DOM.enable@${S2}`, `Overlay.enable@${OOPIF_SESSION}`, `Overlay.enable@${S2}`].sort());
+  assert.deepEqual(ops(api).slice(0, 2).sort(), [`DOM.enable@${OOPIF_SESSION}`, `DOM.enable@${S2}`].sort(), 'the sessions in parallel');
+  assert.ok(api.calls.slice(0, -1).every(c => c.params.preserveDebuggerOnTimeout === true));
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'later input pays nothing');
+});
+
+test('unbufferedInput: a detached frame session is dropped from the readying; a frameDetached swap keeps it (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget({sessionId: S2, targetId: T2}));
+  api.event({tabId: TAB}, 'Target.detachedFromTarget', {sessionId: S2, targetId: T2});
+  // Chrome's swap as the frame moves out of process: the frame-session maps forget the session, the target lives on.
+  api.event({tabId: TAB}, 'Page.frameDetached', {frameId: OOPIF_FRAME, reason: 'swap'});
+  await drain();
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab']);
+});
+
+test('unbufferedInput: a frame\'s refused enable fails nothing and is not asked again; a timed-out one is, once its cool-down is over (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  api.fail('DOM.enable', 'DOM agent is not available');
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab'], 'refused: the input goes on, Overlay is not asked for');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'a refusing target is not asked again');
+  const slow = scriptedApi();
+  const again = new CdpController(slow, {unbufferedInput: true});
+  await again.attach(TAB);
+  slow.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  slow.calls.length = 0;
+  slow.fail('Overlay.enable', HOST_TIMEOUT(10000, 'Overlay.enable'));
+  await inputTo(again);
+  assert.equal(ops(slow).at(-1), 'Input.dispatchMouseEvent@tab', 'a frame that timed out does not fail the input');
+  slow.calls.length = 0;
+  await inputTo(again);
+  assert.deepEqual(ops(slow), ['Input.dispatchMouseEvent@tab'], 'within its cool-down it is not asked again');
+  const cooled = scriptedApi();
+  const later = new CdpController(cooled, {unbufferedInput: true});
+  later.frameReadyRetryMs = 0;
+  await later.attach(TAB);
+  cooled.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  cooled.fail('Overlay.enable', HOST_TIMEOUT(10000, 'Overlay.enable'));
+  await inputTo(later);
+  cooled.calls.length = 0;
+  await inputTo(later);
+  assert.deepEqual(ops(cooled), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab'], 'after it, it is asked again');
+});
+
+// #620's fifth review: readying a frame is optional, so it has a small budget of its own that always leaves the input
+// its time, and a frame that stalls never holds up the rest of a gesture or a caller with a shorter budget.
+test('unbufferedInput: a frame that stalls holds the input at most the readying\'s own small budget, and none of the gesture\'s later events (#620)', async () => {
+  const api = scriptedApi({}, {});
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  const hold = deferred();
+  api.answers['Overlay.enable'] = () => hold.promise;    // the frame's Overlay.enable never answers
+  const gesture = new Deadline(3000);
+  const timedMove = async () => { const started = Date.now(); await inputTo(cdp, TAB, {deadline: gesture}); return Date.now() - started; };
+  const first = await timedMove();
+  assert.ok(first >= 150 && first < 600, `the first event waited the readying's budget, at most 200 ms (${first} ms)`);
+  const later = [await timedMove(), await timedMove()];
+  assert.ok(later.every(ms => ms < 100), `the gesture's later events do not wait on the frame's 200 ms (${later} ms)`);
+  assert.deepEqual(ops(api).filter(o => o.includes(OOPIF_SESSION)), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`], 'nor ask it again');
+  assert.equal(ops(api).filter(o => o === 'Input.dispatchMouseEvent@tab').length, 3);
+  const short = Date.now();
+  await inputTo(cdp, TAB, {deadline: new Deadline(80)});
+  assert.ok(Date.now() - short < 100, 'a later action within the cool-down does not wait either');
+  hold.resolve({});
+});
+
+test('unbufferedInput: a short input that joins a frame\'s readying waits no longer than its own share; the readying goes on for the other (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  const hold = deferred();
+  api.answers['Overlay.enable'] = () => hold.promise;
+  const long = inputTo(cdp, TAB, {deadline: new Deadline(3000)});
+  await drain();
+  const started = Date.now();
+  await inputTo(cdp, TAB, {deadline: new Deadline(30)});
+  const waited = Date.now() - started;
+  assert.ok(waited < 100, `the 30 ms caller waited its own share (7 ms), not the 3 s caller's 200 ms (${waited} ms)`);
+  setTimeout(() => hold.resolve({}), 20);
+  await long;
+  assert.equal(ops(api).filter(o => o === `Overlay.enable@${OOPIF_SESSION}`).length, 1, 'one readying, shared');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'the readying finished for the long caller, and the frame is readied');
+});
+
+test('unbufferedInput: a tab attached again forgets its frames; they are readied again as they attach again (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  await inputTo(cdp);
+  api.detached({tabId: TAB, reason: 'target_closed'});
+  await cdp.attach(TAB);
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'the old session is gone with the tab\'s attachment');
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab']);
+});
+
+test('without unbufferedInput (macOS) a frame is not readied before input (#620)', async () => {
+  const {api, cdp} = await attached();
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab']);
+});
+
+test('without unbufferedInput (macOS) readying sends neither enable (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api);
+  await cdp.call(TAB, 'Runtime.evaluate', {expression: '1'});
+  assert.equal(api.cdpCalls().some(m => m === 'DOM.enable' || m === 'Overlay.enable'), false);
+});
+
+test('unbufferedInput is best effort: a refused enable fails nothing, and Overlay.enable is not sent without DOM; a timeout fails the attach (#620)', async () => {
+  const refusedDom = scriptedApi();
+  refusedDom.fail('DOM.enable', 'DOM agent is not available');
+  const first = new CdpController(refusedDom, {unbufferedInput: true});
+  assert.deepEqual(await first.call(TAB, 'Runtime.evaluate', {expression: '1'}), {});
+  assert.equal(refusedDom.cdpCalls().includes('Overlay.enable'), false, 'Overlay needs DOM enabled first');
+  assert.equal(first.isTabAttached(TAB), true);
+  const refusedOverlay = scriptedApi();
+  refusedOverlay.fail('Overlay.enable', '\'Overlay.enable\' wasn\'t found');
+  const second = new CdpController(refusedOverlay, {unbufferedInput: true});
+  assert.deepEqual(await second.call(TAB, 'Runtime.evaluate', {expression: '1'}), {});
+  assert.equal(second.isTabAttached(TAB), true);
+  const slow = scriptedApi();
+  slow.fail('Overlay.enable', HOST_TIMEOUT(10000, 'Overlay.enable'));
+  const strict = new CdpController(slow, {unbufferedInput: true});
+  assert.match((await rejection(strict.call(TAB, 'Runtime.evaluate', {expression: '1'}))).message, /Timed out after/,
+    'as focus emulation: a budget that ran out is the attachment\'s');
+  assert.equal(strict.isTabAttached(TAB), false);
+});
+
+test('the browser session readies input on Linux only (#620)', () => {
+  const api = {...scriptedApi(), addEventListener: () => () => {}, addCloseListener: () => () => {}};
+  assert.equal(new BrowserSession(api, 'b1', {type: 'extension'}, {platform: 'linux'}).cdp.unbufferedInput, true);
+  assert.equal(new BrowserSession(api, 'b1', {type: 'extension'}, {platform: 'darwin'}).cdp.unbufferedInput, false);
 });
 
 test('"Debugger unattached" from the backend forgets the tab, attaches it again and retries the command once', async () => {
@@ -702,4 +938,104 @@ test('real host: a command the host timed out (detaching the tab) leaves "Debugg
   await rejection(cdp.call(tabId, 'Runtime.evaluate', {expression: 'slow'}, {timeoutMs: 50, preserveOnTimeout: true}));
   host.ext.releaseCdp('Runtime.evaluate', evaluated('late'));
   assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'preserveOnTimeout keeps the debugger');
+});
+
+test('real host: on Linux a tab is readied with DOM.enable and Overlay.enable, and readied again on the first command after the host detached it (#620)', async t => {
+  const host = await startRealHost(t);
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => ({session_id: 'cdp-unbuffered', turn_id: 't1'})});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  const sent = () => host.ext.calls.filter(c => c.method === 'debugger.sendCommand').map(c => c.params.method);
+  const readied = ['Emulation.setFocusEmulationEnabled', 'DOM.enable', 'Overlay.enable', 'Page.enable', 'Target.setAutoAttach', 'Runtime.evaluate'];
+  await cdp.call(tabId, 'Runtime.evaluate', {expression: '1'});
+  assert.deepEqual(sent(), readied);
+  host.ext.holdCdp('DOM.describeNode');
+  assert.equal((await rejection(cdp.call(tabId, 'DOM.describeNode', {}, {timeoutMs: 50}))).code, 'timeout');
+  host.ext.releaseCdp('DOM.describeNode');
+  await waitFor(() => !host.ext.state.held.has(`tab:${tabId}`), 'the host to detach the timed-out tab');
+  host.ext.calls.length = 0;
+  await cdp.call(tabId, 'Runtime.evaluate', {expression: '2'});
+  assert.deepEqual(sent(), readied, 'the host refused the command ("Debugger unattached"); the controller readied the tab again and sent it');
+});
+
+// #620's re-review: the host detaches the tab's debugger when a command to any of its targets passes its limit, so a
+// frame's enable that stalls must be sent with the debugger kept, or a read that resolves the frame costs the tab.
+test('real host: a frame\'s enable that stalls past its limit times out alone; the tab keeps its debugger (#620)', async t => {
+  const host = await startRealHost(t);
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => ({session_id: 'cdp-frame-stall', turn_id: 't1'})});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  await cdp.attach(tabId);
+  const attaches = () => host.ext.calls.filter(c => c.method === 'debugger.attach').length;
+  const before = attaches();
+  host.ext.holdCdp('Overlay.enable');
+  t.after(() => host.ext.releaseCdp('Overlay.enable'));
+  host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
+  const frameOverlay = () => host.ext.calls.filter(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION).length;
+  await waitFor(() => cdp.frameSessionsBySessionId.has(OOPIF_SESSION), 'the frame to be known');
+  // A caller resolving the frame with a short budget: its setup's Overlay.enable stalls, and the host times it out.
+  await cdp.targetForFrameOrAttach(tabId, OOPIF_FRAME, {timeoutMs: 100});
+  await waitFor(() => frameOverlay() === 1, 'the frame\'s setup to ask for Overlay');
+  // An input with a short budget: the frame's readying stalls the same way, and the input still goes out.
+  assert.deepEqual(await cdp.call(tabId, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2}, {timeoutMs: 100}), {});
+  assert.equal(frameOverlay(), 2, 'the input readied the frame');
+  await sleep(300);
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'the tab\'s debugger is kept');
+  assert.equal(cdp.isTabAttached(tabId), true);
+  assert.deepEqual(await cdp.call(tabId, 'Runtime.evaluate', {expression: '1'}), {result: {type: 'string', value: 'fake-evaluated:1'}});
+  assert.equal(attaches(), before, 'no re-attach');
+});
+
+// #620's third review, and the route fix wave 4 took: readying sent as a frame auto-attaches is no use of the tab, and
+// any request it makes can change which turn owns the tab (the host's touch, the turn the host begins, the turn the
+// service tracks for its end). So nothing is sent until an action sends input to the tab.
+test('real host: nothing reaches the host as a frame attaches; an earlier turn\'s late cleanup still closes its tab; the next input readies a frame (#620)', async t => {
+  const host = await startRealHost(t);
+  let meta = {session_id: 'cdp-turns', turn_id: 'task-1'};
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => meta});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  await cdp.attach(tabId);
+  meta = {session_id: 'cdp-turns', turn_id: 'task-2'};
+  await api.getTabs();                                  // task-2 has used the browser; task-1's end is late
+  const requests = host.ext.calls.length;
+  host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
+  await waitFor(() => cdp.frameSessionsBySessionId.has(OOPIF_SESSION), 'the service to hear of the frame');
+  await sleep(100);
+  assert.deepEqual(host.ext.calls.slice(requests), [], 'no command outside an action');
+  await api.turnEnded({session_id: 'cdp-turns', turn_id: 'task-1'});
+  assert.equal(host.ext.state.tabs.has(tabId), false, 'task-1\'s unmarked tab closes with task-1');
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), false);
+
+  const {id: next} = await api.createTab();
+  await cdp.attach(next);
+  host.ext.cdpEvent({tabId: next}, 'Target.attachedToTarget', attachedToTarget({sessionId: S2, targetId: T2}));
+  await waitFor(() => cdp.frameSessionsBySessionId.has(S2), 'the service to hear of the frame');
+  await cdp.call(next, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2});
+  assert.deepEqual(host.ext.calls.filter(c => c.params?.sessionId === S2).map(c => c.params.method), ['DOM.enable', 'Overlay.enable'],
+    'readied by the input, in task-2\'s own action');
+});
+
+// #620's fifth review: an unrelated frame that stops answering (an ad) must not cost a click on the page its events.
+test('real host: a 150 ms click on the page sends all three events though a frame of the tab never answers its readying (#620)', async t => {
+  const host = await startRealHost(t);
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => ({session_id: 'cdp-ad-frame', turn_id: 't1'})});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  await cdp.attach(tabId);
+  host.ext.holdCdp('Overlay.enable');
+  t.after(() => host.ext.releaseCdp('Overlay.enable'));
+  host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
+  await waitFor(() => cdp.frameSessionsBySessionId.has(OOPIF_SESSION), 'the service to hear of the frame');
+  const input = new CuaInput(cdp, new Cursor(api), null, {platform: 'linux'});
+  await input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId, timeoutMs: 150});
+  const sent = host.ext.calls.filter(c => c.params?.method === 'Input.dispatchMouseEvent').map(c => c.params.params.type);
+  assert.deepEqual(sent, ['mouseMoved', 'mousePressed', 'mouseReleased']);
+  assert.equal(host.ext.calls.filter(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION).length, 1,
+    'asked once, not again for the press and release');
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'the tab keeps its debugger');
 });

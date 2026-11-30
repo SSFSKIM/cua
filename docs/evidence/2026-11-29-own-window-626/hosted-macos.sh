@@ -21,6 +21,8 @@ MODE=probe
 [ "$ROUNDS" != front ] || { MODE=front; ROUNDS=0; }
 # `corner` (probe branch only, ruling 1337): corner.mjs, the limits of a mostly off-screen window and its speed.
 [ "$ROUNDS" != corner ] || { MODE=corner; ROUNDS=0; }
+# `back` (probe branch only): back.mjs, whether a window opened with explicit bounds opens at the back and stays fast.
+[ "$ROUNDS" != back ] || { MODE=back; ROUNDS=0; }
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-626: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -112,6 +114,10 @@ if true; then
 PLIST
   if [ "$MODE" = corner ]; then
     perl -e 'alarm shift; exec @ARGV' 900 node "$HERE/corner.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
+      --winlist-bin "$S/mac-windows" --screen-bin "$S/mac-screen" --app "$APPB" --out "$S/rows.jsonl" --shots "$S/shot" 2> "$ERR/probe" || code=$?
+    pack_shots
+  elif [ "$MODE" = back ]; then
+    perl -e 'alarm shift; exec @ARGV' 2400 node "$HERE/back.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
       --winlist-bin "$S/mac-windows" --screen-bin "$S/mac-screen" --app "$APPB" --out "$S/rows.jsonl" --shots "$S/shot" 2> "$ERR/probe" || code=$?
     pack_shots
   elif [ "$MODE" = front ]; then

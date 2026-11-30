@@ -951,7 +951,9 @@ No new npm dependencies.
   (rulings 1340, 1345): Chrome refuses bounds less than half on a display (`windows_api.cc`
   `WindowBoundsIntersectDisplays`), keeps the window it creates on screen, makes its smallest browser window 500x375,
   and at that size the agent's viewport broke parity's drag cells; bounds asked for did not decide where the window
-  landed in the stacking order either (hosted runs 46399440730, 46402846688, 46410016977). In a narrow race (the driven tab dragged out
+  landed in the stacking order either (hosted runs 46399440730, 46402846688, 46410016977). On a real Mac (ruling 1349,
+  docs/evidence/2026-11-29-own-window-626/) a window opened so by a Chrome that is not the front application opened
+  behind all of the person's windows; opened by the front Chrome itself, it is unmeasured. In a narrow race (the driven tab dragged out
   between `tabs.activate`'s read and its selection) a tab the person placed in cua's window can become that window's
   active tab; the person's own windows are never touched (accepted, review P1-1).
   Claimed tabs and the person's windows get no placement request; `preferredWindowId`, which names one of the person's

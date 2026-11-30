@@ -42,6 +42,8 @@ Right after the window opened, and 1.5 s later, nothing else had changed:
 
 **cua's window opens in front of the person's windows, unfocused** (4 of 4 runs). The window server lists it first, at Chrome's cascade position (0,31 980x630 on the runner's display, 768 points high), over B (44,75 980x630). B stays the key window, and the other windows keep their order behind it. Chrome opens a `focused: false` window ordered front without making it key, and the extension API has no way to open a window behind another or to lower one. So until the person clicks their own window, cua's window covers most of it.
 
+That is the window server's list. Screenshots taken in a later run (46410016977) never showed cua's window over the front one, and on a real Mac the window opened behind the person's (Real-Mac look, below). So which of the two a person sees is not settled by these runs.
+
 Runs 1 to 4 had Chrome as the frontmost application, the person's Chrome window key, and no other application's window on screen.
 
 ### Where it lands while another application is in front (run 46388949499, the fix wave's code)
@@ -105,6 +107,42 @@ There were four switches between the session's two tabs. Each made the tab cua's
 
 - The turn's end closed both tabs and cua's window with them. The host's log reads "window … of cua's closes with its last tab", and no New Tab page was added. The person's windows were unchanged, and the claimed tab was released open in B.
 - A second session's window also got a tab of the person's, opened there with `chrome.tabs.create` in the extension's worker through the DevTools port, standing in for Cmd-T. When the session's tab closed, that window stayed open holding the person's tab alone (4 of 4 runs).
+
+## Real-Mac look (2026-11-30)
+
+The hosted runs above left one question open: whether a person sees cua's window come up over their work. On the runner the window server's list put cua's new window first, but in a later run on the probe branch (46410016977, evidence on `626-macos-probe`), the screenshots never showed it over the front window, though the list put it first at 7 of 9 moments. So the owner ran a look on their own MacBook (ruling 1349, 12:37 to 12:39 UTC).
+
+The kit is commit 28ddbd73d on branch `626-look-kit`, in `docs/evidence/2026-11-30-real-mac-look-626/` there, and is not merged.
+- `look.sh` starts Chrome for Testing 158.0.8127.88 in the background with no window, on a profile of its own, with the kit's extension loaded (`open -g -n … --no-startup-window`). It activates nothing.
+- The extension opens a stand-in for the person's window at +5 s and cua's window at +15 s. Both are opened with `chrome.windows.create {focused: false, url}` and no bounds, as #626 opens its window.
+- At four moments (before, stand-in +1 s, cua +1 s, cua +5 s) the kit recorded:
+  - the frontmost application;
+  - the window list, front to back;
+  - each page's last `document.visibilityState`;
+  - a screenshot.
+
+The owner's own Chrome and profiles were not touched.
+
+**The result:**
+- **Focus:** the person's Google Chrome was the frontmost application throughout, at 0,33 1512x898, and nothing took the focus from it.
+- **Where both windows opened:** the stand-in and cua's window opened at the very back, at positions 11 and 12. That put them behind all 11 of the person's on-screen windows, and they stayed there at +1 s and +5 s.
+- **Size and position:** 22,55 and 44,77, 1200x855 each. That is Chrome's cascade when no bounds are given.
+- **Screen and list agree:** the screenshots show the person's Chrome unchanged and no Chrome for Testing window, only its Dock icon. The screenshots stay on the owner's Mac and are not in this repository.
+- **Visibility:** Chrome reported `visible` for both pages the whole time, though both windows were fully covered. A window born at the back is not marked occluded.
+
+The record at cua +5 s, with the person's other windows summarized (redacted by the coordinator):
+
+```
+  0. Google Chrome (person, frontmost) | layer 0 | 0,33 1512x898
+  1-10. person app windows | layer 0
+  11. Chrome for Testing | VS=visible person | 22,55 1200x855
+  12. Chrome for Testing | VS=visible cua | 44,77 1200x855
+```
+
+**What this does not cover:**
+- **The window's source app.** The windows here came from a background application, Chrome for Testing, other than the front one. In #626, cua's window comes from the person's own Chrome, which may itself be the front application, as it was here. That case is unmeasured, and there the window may come up in front.
+- **Speed.** It was not measured on the real Mac. Chrome counted the covered windows as visible, but whether the tab then runs at full speed there is unknown.
+- **cua itself.** Neither cua's host nor its extension ran; the kit's extension opened the windows the same way #626's does.
 
 ## Beside the question
 

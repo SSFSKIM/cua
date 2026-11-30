@@ -896,14 +896,15 @@ its session, so you can tell which tabs not to touch; several Claude Code sessio
 refused another's. On macOS, with the extension at 0.4.0 or later, each session's tabs open in a Chrome window of its
 own (issue #626), whose front tab is the one the agent is driving:
 - **When:** it appears once per session, at the session's first tab, and closes with the session's last.
-- **Where:** Chrome places and sizes it as any new window. Whether it shows over the window you are working in is
-  not settled yet (issue #626).
+- **Where:** Chrome places and sizes it as any new window, at normal size. On a Mac, a window Chrome opens while
+  another app is in front opened behind your windows. With your Chrome itself in front, where it opens is not
+  measured yet, and it may come up in front of your window (issue #626).
 - **Focus:** it never takes the focus; your typing stays in your app.
-- **Speed:** Chrome keeps the agent's tab at full speed while any part of the panel shows, where a tab in the
-  background of your window answers slowly on a busy Mac. Fully covered (by a full-screen or zoomed app, say) or
-  minimized, it is as slow as a background tab.
+- **Speed:** Chrome keeps the agent's tab at full speed while any part of the window shows, where a tab in the
+  background of your window answers slowly on a busy Mac. Once it has shown and is then fully covered (by a
+  full-screen or zoomed app, say) or minimized, it is as slow as a background tab.
 
-cua never moves, raises or closes your windows, and a tab of yours left in its window keeps the window open. Elsewhere, and with an older extension, the agent's tabs open in the background of your focused window. The agent can also list tabs you opened and claim one; a claimed tab is never
+cua never moves, raises, resizes or closes your windows, and a tab of yours left in its window keeps the window open. Elsewhere, and with an older extension, the agent's tabs open in the background of your focused window. The agent can also list tabs you opened and claim one; a claimed tab is never
 closed, only let go at the end.
 
 ### What the browser service does on the network and on disk

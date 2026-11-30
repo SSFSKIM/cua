@@ -155,7 +155,8 @@ session's to add on `docs/117-progress`).
     accepted-miss → missed change there.
 - [x] The owner's answer on the five near-parity speed rows: all five accepted under #614 (ruling 1315). The record
   rejudged reads PASS, so sitting C passes.
-- [ ] Sitting D. Attempt 1 ran as 46308221812 at 7d7dddf97 and read FAIL.
+- [x] Sitting D (2026-11-30T07:00Z): PASS on attempt 5, run 46363838921 at 0b3517151, closed by ruling 1328; the record is
+  docs/evidence/2026-11-30-m5-sitting-d/ (321716b1a). Attempt 1 ran as 46308221812 at 7d7dddf97 and read FAIL.
   - Passed: verify-cua, verify-vendor attested, the 20 approval cycles, and accept-native items 4 and 11–13.
   - Harness faults, fixed under 1227 and reviewed in three rounds (fabbe7fe9..22c5a4286):
     - accept-native read only the first 1 MiB of `git ls-files`;
@@ -1701,10 +1702,11 @@ spec; until then this section is the wave's account.
   nothing failed. #612 ran clean and can close.
 
 **What is not done.**
-- Sitting D: attempt 1 (46308221812) failed on harness faults, since fixed; attempt 2 is 46329433396.
+- (D is done: PASS on attempt 5, 46363838921, ruling 1328. Its first four attempts each stopped on a harness fault or,
+  in attempt 4, a one-off unit test failure now spike #634; every fault is listed in the record's README.)
 - A and B on the frozen head; E on the flip commit; F (T12 is not built); the flip shown live.
 - #560, before the owner's sitting.
-- The whole-branch review is held until the owner answers and D is planned (1308).
+- The whole-branch review of feat, which the main session runs itself (1329).
 
 **What went well.**
 - Fixing the judging rules before the data, every time (1278, 1280, 1288, 1303), kept each verdict from being argued

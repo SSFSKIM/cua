@@ -20,6 +20,7 @@ import {sittingPlan} from '../../scripts/hosted-sittings/plan.mjs';
 import {runSitting} from '../../scripts/hosted-sittings/run.mjs';
 import {CLIENTS, DIAGNOSTIC_CLIENT, engineRows, grantDiagnosticListen, O0_COMMIT, rowsChanged, SERVICES, SYSTEM_DB, TCC_BOOKKEEPING_COLUMNS} from '../../scripts/hosted-sittings/tcc.mjs';
 import {TAP_APP, TAP_BUNDLE_ID} from '../../scripts/native-matrix/key-route-device.mjs';
+import {recordBindings} from './record-bindings.mjs';
 
 const CTX = {commit: 'c'.repeat(40), out: '/w/out', approvedRuntime: '/Users/runner/Library/Application Support/cua',
   approvedEngine: '/Users/runner/Library/Application Support/cua/engine/cua Engine.app', runId: '45144483807-1', olderNode: null, scratch: '/t/scratch', flipped: false};
@@ -98,11 +99,11 @@ const laneResult = (engine, over = {}) => ({complete: true, problems: [], verdic
   ...over, meta: {preparationCleanup: {removed: true}, keyRoute: {engine, closed: true, cleanup: []}, ...over.meta}});
 // The job started at 0 (its limit far off) unless `jobStartedMs` says otherwise; the clock starts at `startMs`.
 function hostedIo({rowsBefore = ['a'], rowsAfter = rowsBefore, keptBefore = '(1)', keptAfter = keptBefore, leftovers = [{tap: [], textedit: [], panels: 0}], results = {}, buildTap, grantTap, startMs = 0,
-  jobStartedMs = 0, inventory = () => {}} = {}) {
+  jobStartedMs = 0, inventory = () => {}, binding = () => ({record: {kind: 'github-hosted'}, why: null, present: true})} = {}) {
   const calls = [], written = {}, bounds = {};
   let rowReads = 0, leftoverReads = 0, clock = startMs;
   const io = {
-    env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', log: () => {}, now: () => clock, jobStartedMs,
+    env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', log: () => {}, now: () => clock, jobStartedMs, binding,
     prepareInventory: () => { calls.push(['prepareInventory']); inventory(); },
     engineRows: () => {
       calls.push(['engineRows']);
@@ -412,4 +413,20 @@ test('the section and the summary tell a tap that failed from one that saw nothi
   assert.match(mdLater, /^\| cua \| yes \| - \| - \| none \| no \(the reading after it unread; still up at the AX cancel, which closed it: cancelButton\) \|/m);
   assert.match(keyRouteSummary(later), /vendor: Escape sent, seen by no tap in its window, the panel unread after it, gone at a later reading \(no cancel made\); /);
   assert.match(keyRouteSummary(later), /cua: Escape sent, seen by no tap in its window, the panel not closed by it \(still up at the AX cancel\)$/);
+});
+
+// Ruling 1342 (#560 extended): the tap's Input Monitoring grant is a TCC write, made only on the machine and in the boot
+// the device's record names, whatever the build answered; refused, nothing is granted and the tap records why.
+test('#560: with the runner record not this machine\'s and this boot\'s, the tap is not granted', async t => {
+  const {bound, unbound} = recordBindings(t);
+  for (const [name, binding] of unbound) {
+    const {io, calls, written} = hostedIo({binding});
+    await runKeyRoute(OPTIONS, io);
+    assert.equal(calls.some(c => c[0] === 'grantTap'), false, name);
+    const report = JSON.parse(written['/w/out/key-route/key-route.json']);
+    assert.match(report.tap.error, /the tap's Input Monitoring grant: refused: .*#560/, name);
+  }
+  const {io, calls} = hostedIo({binding: bound});
+  await runKeyRoute(OPTIONS, io);
+  assert.ok(calls.some(c => c[0] === 'grantTap'), 'bound: granted');
 });

@@ -41,7 +41,7 @@ import {PANEL_SERVICE} from './alert-guard.mjs';
 import {KEY_ROUTE_ENGINES, renderKeyRoute} from './key-route-report.mjs';
 import {DEVICE} from './plan.mjs';
 import {JOB_LIMIT_MINUTES, jobStartedOf} from './run.mjs';
-import {assertGithubHosted} from './runner.mjs';
+import {assertGithubHosted, deviceRecord, moveRefusal} from './runner.mjs';
 import {engineRows, grantDiagnosticListen, rowsChanged} from './tcc.mjs';
 
 export {keyRouteSummary, renderKeyRoute} from './key-route-report.mjs';
@@ -109,6 +109,9 @@ export async function runKeyRoute({approvedRuntime, approvedEngine, sitting, out
     try { before = io.engineRows(); } catch (error) { failures.push(`the engines' TCC rows could not be read before the diagnostic (${message(error)}): unchanged is unproven`); }
     try {
       report.tap = io.buildTap();
+      // The grant is a TCC write: only on the machine and in the boot the device's record names (#560, ruling 1342).
+      const unbound = moveRefusal({env: io.env, platform: io.platform, binding: io.binding}, null);
+      if (unbound) throw new Error(`the tap's Input Monitoring grant: refused: ${unbound.refused}`);
       report.tap.grant = io.grantTap(report.tap.app);
     } catch (error) { report.tap = {...(report.tap ?? {}), error: message(error)}; }
     // The final inventory's reader compiled before any hold, so the cleanup's reserve need not hold a cold compile.
@@ -192,6 +195,7 @@ export function keyRouteIo({approvedRuntime, approvedEngine, sitting, log = line
   const inventoryReader = () => { fs.mkdirSync(cache, {recursive: true, mode: 0o700}); return compiled(SYSTEM_WINDOWS_SCRIPT, cache); };
   return {
     env: process.env, platform: process.platform, log, now: Date.now, jobStartedMs: jobStartedOf(process.env),
+    binding: () => deviceRecord(),
     prepareInventory: () => { inventoryReader(); },
     engineRows: () => engineRows(),
     buildTap: () => buildTapApp(),

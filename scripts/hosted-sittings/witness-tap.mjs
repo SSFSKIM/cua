@@ -2,20 +2,31 @@
 // run, the key-route tap app built and ad-hoc signed (../native-matrix/key-route-device.mjs buildTapApp) and Input
 // Monitoring granted to it alone through the hosted kit's one TCC writer under O0 (./tcc.mjs grantDiagnosticListen,
 // ruling 1198's path widened from the key-route step); neither engine gets a grant, and the engines' rows are read
-// before and after. On a GitHub-hosted runner only, refused before anything is read, built or granted.
+// before and after. On a GitHub-hosted runner only, refused before anything is read, built or granted; and only on the
+// machine and in the boot the device's runner record names (#560, ruling 1342; io.binding, ./runner.mjs moveRefusal),
+// else nothing is read, built or granted, the refusal recorded and the step failed.
 // The record (`out`): {ruling, tap: {app, bundleId, grant} | {error}, tcc: {engines}, cleanup: {ok, failures}}. A tap not
 // built or granted is recorded and the matrix still runs: its witness then never starts, and its R3 cells stay NO
-// VERDICT. Exit 1 only when the engines' rows changed or could not be read; unread before, nothing is built or granted.
+// VERDICT. Exit 1 only when the record is not bound (above), or the engines' rows changed or could not be read; unread
+// before, nothing is built or granted.
 import {buildTapApp} from '../native-matrix/key-route-device.mjs';
-import {assertGithubHosted} from './runner.mjs';
+import {assertGithubHosted, deviceRecord, moveRefusal} from './runner.mjs';
 import {engineRows, grantDiagnosticListen, rowsChanged} from './tcc.mjs';
 
 const message = error => String(error?.message ?? error).split('\n')[0].slice(0, 300);
 
-// options: {out}. io: {env, platform, engineRows(), buildTap(), grantTap(app), write(path, text)}. -> exit code.
+// options: {out}. io: {env, platform, binding() (deviceRecord's answer), engineRows(), buildTap(), grantTap(app), write(path,
+// text)}. -> exit code.
 export function runWitnessTap({out}, io) {
   assertGithubHosted(io.env, io.platform, 'R3\'s witness tap');
   const report = {ruling: 1225, tap: null, tcc: {engines: null}, cleanup: null};
+  const unbound = moveRefusal(io, null);
+  if (unbound) {
+    const refused = `R3's witness tap: refused: ${unbound.refused}`;
+    Object.assign(report, {tap: {error: `not built or granted: ${refused}`}, cleanup: {ok: false, failures: [refused]}});
+    io.write(out, `${JSON.stringify(report, null, 2)}\n`);
+    return 1;
+  }
   const failures = [];
   let before = null;
   try { before = io.engineRows(); } catch (error) { failures.push(`the engines' TCC rows could not be read before the grant (${message(error)}): unchanged is unproven`); }
@@ -50,5 +61,5 @@ export function witnessTapSummary(report) {
 }
 
 // The default io: this runner's TCC store, the tap built here.
-export const witnessTapIo = ({write}) => ({env: process.env, platform: process.platform, engineRows: () => engineRows(), buildTap: () => buildTapApp(),
+export const witnessTapIo = ({write}) => ({env: process.env, platform: process.platform, binding: () => deviceRecord(), engineRows: () => engineRows(), buildTap: () => buildTapApp(),
   grantTap: app => grantDiagnosticListen({bundle: app}), write});

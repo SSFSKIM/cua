@@ -342,9 +342,13 @@ export async function sendKeys(ctx, code, keys, {scene, front, userWindow, kind 
   // span's key (meta.keyUnread; a row's `row:<index>`, which the hosted counts map to the row's cell).
   if (seenKey.key === null) recordKeyUnread(ctx.meta, key);
   const target = guardOf(scene, ctx.records[scene]);
-  const out = await sendIfFrontmost({target, keys, frontmost: () => frontmostFromProbe((elementGuard ? r : front ?? read(ctx)).reading),
-    send: () => js(ctx, kind, key, code, {apps: [SCENES[scene].bundleId]}),
-    ...(userWindow ? {userWindow} : {})});
+  // The front judged on the newest reading, `r`, the one the key was judged on; and where the caller's own reading is an
+  // older one beside it, on that one first: an alert either saw in front holds the keys (fix wave 3's I3a: the guard's
+  // own observation decides), never only the older one's TextEdit beside a newer reading's alert. Under ruling 1203's
+  // fallback every check reads afresh, so `r` alone.
+  const judged = reading => ({target, keys, frontmost: () => frontmostFromProbe(reading?.reading), ...(userWindow ? {userWindow} : {})});
+  const earlier = !elementGuard && front && front !== r ? await sendIfFrontmost({...judged(front), send: async () => null}) : null;
+  const out = earlier && !earlier.sent ? earlier : await sendIfFrontmost({...judged(r), send: () => js(ctx, kind, key, code, {apps: [SCENES[scene].bundleId]})});
   if (out.sent) { sheetSent(ctx, exempt); return out.result; }
   const seen = out.skipped.frontmost;
   const skip = {...(keysAs ? {kind: keysAs, keyCount: keys.length} : {keys}), scene, front: seen === 'unreadable' ? 'unreadable' : {bundleId: seen.bundleId ?? null, owned: seen.owned === true}};

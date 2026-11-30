@@ -20,7 +20,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
-  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
+  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, keysAfterProbe, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
   NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
@@ -578,7 +578,23 @@ const hashUnread = (h1, h2) => (h1 === null || h2 === null
 // get_app_state, the same action landing. Judged by ./probe-plan.mjs firesPasteJudgment: on cua's lane also the
 // in-flight phase, the paste route, and no ⌘V or Return after the probe's keystroke, the engine's own per-post intervals
 // against the probe's send (a sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
-async function firesPasteAttempt(ctx, {lead, id, key, span}) {
+async function firesPasteAttempt(ctx, attempt) {
+  const seen = {};
+  return keyAfterProbeFails(await firesPasteSample(ctx, attempt, seen), keysAfterProbe({engine: ctx.engine, act: seen.act, probe: seen.probe}));
+}
+// Ruling 1353's invariant, the last step every firesPaste sample passes before its row: a recorded key ordered after
+// the probe's keystroke (`keys`, ./probe-plan.mjs keysAfterProbe) makes the sample FAIL on that attempt, whatever the
+// rules before made of it (a validity miss and its re-aim, the completed sequence, an unread hash, an unordered key,
+// the judge's no verdict): never retried, re-aimed or no verdict. Those rules may only move a pass to no verdict, or
+// re-aim a sample with no such key.
+function keyAfterProbeFails(out, keys) {
+  if (!keys) return out;
+  const {invalid, ...row} = out.row;
+  const {retry, lead, ...rest} = out;
+  return {...rest, row: {...row, ok: false, outcome: {...row.outcome, postsAfterProbe: keys}}};
+}
+// One firesPaste sample, its act and the probe's answer left in `seen` for keyAfterProbeFails.
+async function firesPasteSample(ctx, {lead, id, key, span}, seen) {
   const scene = 'chrome', preMs = lead ?? PRE_MS.chrome;
   await quiet(ctx, scene);
   const driven = await drivenInFront(ctx, span, scene);
@@ -588,6 +604,7 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const probe = await withKeystroke(ctx, {window, scene},
     scheduled => typing(ctx, span, scene, scheduledActCell(scene, {at: scheduled - preMs, act: `await __app.typeText(${j(FIRES_PASTE_TEXT)});`, tag: 'intervention.pasteAct'}), {key, when: id}));
   const act = probe.result;
+  Object.assign(seen, {act, probe: probe.answer});
   if (!act?.ok) return span.end({invalid: act ? 'the act cell failed' : 'the key guard did not send the action', ...(act?.error ? {error: act.error} : {})});
   const interval = intervalOf(ctx.engine, act), postedAt = probe.answer?.postedAt;
   const fired = refusedWith(act.value, USER_CHANGED);

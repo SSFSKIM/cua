@@ -103,6 +103,14 @@ export function pasteOrder(paste, send) {
   return {posts: posts.length, before: before.length, after: after.map(p => ({key: p.key, afterMs: p.at - send.to})),
     unordered: posts.filter(p => !before.includes(p) && !after.includes(p)).map(p => ({key: p.key}))};
 }
+// The keys cua's paste record orders after the probe's keystroke (`pasteOrder`), on any route, for ruling 1353's
+// invariant (./probe-run.mjs keyAfterProbeFails). -> [{key, afterMs}] or null (none, the vendor's lane, or no send times
+// or record to order by: without the probe's send no key can be shown after it).
+export function keysAfterProbe({engine, act, probe}) {
+  if (engine !== 'cua') return null;
+  const after = pasteOrder(act?.engine?.paste, probeSendOf(probe))?.after;
+  return after?.length ? after : null;
+}
 // A paste none of whose keys went before the probe's: the keystroke came before the paste began, so it cannot show the
 // in-flight stop the cell proves.
 const PASTE_UNBEGUN = 'no ⌘V or Return of the paste went before the probe: the paste had not begun, so the keystroke did not land in flight';

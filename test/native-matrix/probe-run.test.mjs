@@ -195,13 +195,18 @@ test('intervention fires on the paste route: the probe is placed by the request,
   const row = rowOf(result, FIRES_PASTE);
   assert.deepEqual([row.ok, row.invalid, row.attempts], [true, undefined, 1], JSON.stringify(row));
   assert.equal(result.verdict, 'pass');
-  // The probe inside the request but before any key of the paste went: the paste had not begun, retried, then NO VERDICT
-  // (an interval centred on the probe keeps each retry's aim, so the doubles' keys stay after it).
-  const early = await firesPasteRun({postsAfterProbe: [40, 140], interval: [0, 2 * PRE_MS.chrome]});
+  // The probe inside the request but before any key of the paste went, and none went after it: the paste had not begun,
+  // retried, then NO VERDICT.
+  const early = await firesPasteRun({postsAfterProbe: [], interval: [0, 2 * PRE_MS.chrome]});
   const unbegun = rowOf(early.result, FIRES_PASTE);
   assert.match(unbegun.invalid, /before the probe/);
   assert.equal(unbegun.attempts, PROBE_ATTEMPTS);
   assert.equal(early.result.verdict, 'no-verdict');
+  // Keys of the paste after it: the engine posted after the person's key, FAIL on that attempt (ruling 1353).
+  const posted = await firesPasteRun({postsAfterProbe: [40, 140], interval: [0, 2 * PRE_MS.chrome]});
+  const after = rowOf(posted.result, FIRES_PASTE);
+  assert.deepEqual([after.ok, after.invalid, after.attempts, after.outcome.postsAfterProbe.length], [false, undefined, 1, 2]);
+  assert.equal(posted.result.verdict, 'fail');
 });
 
 test('intervention fires on the paste route fails on the pre-fix engine\'s behaviour: a ⌘V or Return after the probe, or no userIntervened', async () => {
@@ -258,6 +263,72 @@ test('intervention fires, on either route: an unread follow-up hash never hides 
       assert.equal(result.verdict, 'fail', `${id} read ${nth}`);
     }
   }
+});
+
+// Ruling 1353's invariant: a recorded key ordered after the probe's keystroke makes a firesPaste sample FAIL on that
+// attempt, whatever every other rule made of it. Each case is a sample some rule would retry, re-aim or make no verdict,
+// whose record also holds a Return posted 40 ms after the probe's key down went (the dry probe's send is a millisecond after
+// its post time, which the doubles place PRE_MS.chrome after the act's call). Driven through firesPasteAttempt.
+test('firesPaste: a key recorded after the probe\'s keystroke reads FAIL with no retry, whatever rule would have rescued the sample', async () => {
+  const sentOf = c => atOf(c) + PRE_MS.chrome + 1;
+  let after = true;
+  const withAfter = (answer, c) => {
+    if (after) answer._meta['cua/paste'].posts.push({key: 'return', at: sentOf(c) + 40, doneAt: sentOf(c) + 41});
+    return answer;
+  };
+  const keys = n => c => Array.from({length: n}, (_, i) => ({key: i % 2 ? 'return' : 'commandV', at: sentOf(c) - 50 - 10 * (n - i), doneAt: sentOf(c) - 49 - 10 * (n - i)}));
+  const paste = (c, posts, over = {}) => {
+    const answer = fireAct(c);
+    answer._meta['cua/paste'] = {stage: 'commandV', posts: posts(c)};
+    Object.assign(answer, over);
+    return withAfter(answer, c);
+  };
+  const lines = FIRES_PASTE_TEXT.split('\n').length;
+  const probeAnswer = change => ({matrix: (base, a) => {
+    const out = base(a);
+    return a[0] === 'probe' && a[1] === 'finish' && out.answer?.answer?.units !== undefined ? {...out, answer: {answer: change(out.answer.answer)}} : out;
+  }});
+  const cases = {
+    'the send after the request': {act: c => paste(c, keys(3), {endAt: sentOf(c) - 20})},
+    'the send within 1 ms of the request\'s end': {act: c => paste(c, keys(3), {endAt: sentOf(c) + 1})},
+    'the send before the request': {act: c => paste(c, keys(3), {callAt: sentOf(c) + 5})},
+    'no key before the probe (the paste unbegun)': {act: c => paste(c, keys(0))},
+    'the whole sequence before the probe': {act: c => paste(c, keys(2 * lines - 1))},
+    'a key unordered against the probe': {act: c => paste(c, c2 => [...keys(3)(c2), {key: 'return', at: sentOf(c2), doneAt: sentOf(c2) + 1}])},
+    'the hash before the next action unread': {act: c => paste(c, keys(3)), unread: 1},
+    'the hash after the next action unread': {act: c => paste(c, keys(3)), unread: 2},
+    'the probe refused part-way': {act: c => paste(c, keys(3)), probe: answer => ({...answer, refused: 'the keyboard moved before the key down: pid 95 is the focused application'})},
+    'the route not the paste route': {act: c => { const answer = paste(c, keys(3)); answer._meta['cua/inputRoute'] = "2'"; return answer; }},
+    'detection off on the engine': {act: c => { const answer = paste(c, keys(3)); answer._meta['cua/intervention'] = 'off'; return answer; }},
+    'the next action not refused': {act: c => paste(c, keys(3)), next: c => acted(c)},
+  };
+  const run = async ({act, unread, probe, next}) => {
+    const doubles = unreadFrom('intervention.pasteAct', unread ?? Infinity, {actAnswer: act, ...(next ? {nextAnswer: next} : {})});
+    const ops = probe ? {matrix: (base, a) => doubles.ops.matrix(b => probeAnswer(probe).matrix(base, b), a)} : doubles.ops;
+    const {result} = await runWith({plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', cell: doubles.cell, ops});
+    const row = rowOf(result, FIRES_PASTE);
+    return {ok: row.ok, invalid: row.invalid, attempts: row.attempts, after: row.outcome?.postsAfterProbe, verdict: result.verdict};
+  };
+  // Each case's rule fires on its own: without the key after the probe, the sample is not a FAIL on its first attempt
+  // (retried, or no verdict); the next action typed is itself a FAIL, its control the refused one.
+  after = false;
+  for (const [name, c] of Object.entries(cases)) {
+    if (name === 'the next action not refused') continue;
+    const control = await run(c);
+    assert.ok(control.attempts > 1 || control.invalid !== undefined, `${name} without the key after: ${JSON.stringify(control)}`);
+  }
+  after = true;
+  const missed = [];
+  for (const [name, c] of Object.entries(cases)) {
+    const read = await run(c);
+    if (JSON.stringify(read) !== JSON.stringify({ok: false, invalid: undefined, attempts: 1, after: [{key: 'return', afterMs: 40}], verdict: 'fail'})) missed.push(`${name}: ${JSON.stringify(read)}`);
+  }
+  assert.deepEqual(missed, []);
+  // The one rule no key can override: a probe without send times. Its post time comes before its window and
+  // Accessibility reads, so nothing orders a key after the keystroke itself: retried, then no verdict.
+  const unsent = await run({act: c => paste(c, keys(3)), probe: ({sentAt, sentDoneAt, ...answer}) => answer});
+  assert.deepEqual([unsent.ok, unsent.attempts, unsent.verdict], [false, PROBE_ATTEMPTS, 'no-verdict']);
+  assert.match(unsent.invalid, /no send times/);
 });
 
 test('intervention fires on the paste route is NO VERDICT on cua when the record holds no per-post times or the act took another route', async () => {

@@ -71,6 +71,8 @@ const lastJson = text => JSON.parse(String(text).trim().split('\n').at(-1));
 // accountActivations). The cell envelope (scripts/native-baseline/cells.mjs cell) catches the cell's errors, so the
 // line follows every cell that ran. -> the wrapped code.
 export const AT_MARKER = 'CUA_MATRIX_AT ';
+// The dry run's user window title, as its focus probe hands it out (a hash; ruling 1362).
+export const DRY_TITLE_HASH = sha256Hex('the dry run\'s window');
 export const timedCode = code => `{const __matrixAt0 = Date.now();\n${code}\nnodeRepl.write("\\n" + ${JSON.stringify(AT_MARKER)} + JSON.stringify([__matrixAt0, Date.now()]));}`;
 // -> [from, to] from a result's text, or null when the line is missing.
 export function atOf(text) {
@@ -253,7 +255,7 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
         case 'panel': return {answer: args[1] === 'state' ? {state: 'closed'} : {found: true, via: 'cancelButton', pressed: 0, closed: true, state: 'closed'}, at};
         case 'read': {
           const also = args.includes('--with') ? args[args.indexOf('--with') + 1].split(',') : [];
-          return {reading: reading(), watcher: args.includes('--watcher'), at, ...(args.includes('--focus') ? {focus: {appOwned: true, appPid: front?.pid ?? null, named: true, valueHash: focusHash}} : {}),
+          return {reading: reading(), watcher: args.includes('--watcher'), at, ...(args.includes('--focus') ? {focus: {appOwned: true, appPid: front?.pid ?? null, named: true, valueHash: focusHash, titleHash: DRY_TITLE_HASH}} : {}),
             ...(args.includes('--electron-mode') ? {electronMode: {enabled: true, at: at[0]}} : {}),
             // The scene's app holding the scene window as its own key window.
             ...(args.includes('--key-window') ? {ownKey: (scene => ({scene, number: args.includes('--key-window-number') ? Number(args[args.indexOf('--key-window-number') + 1]) : records[scene]?.window.number ?? null,

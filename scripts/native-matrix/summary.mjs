@@ -84,7 +84,8 @@ import {composingRetriesOf, renderComposingRetries} from './composing-retries.mj
 import {renderWarmUp, warmUpOf} from './warm-up.mjs';
 import {probeReadingsOf, renderProbeReadings} from './probe-readings.mjs';
 import {FIRES_PASTE_SCOPE} from './probe-plan.mjs';
-import {isObservationRow, PROBE_ROWS} from './probe-run.mjs';
+import {OBSERVATION_CELLS} from './observations.mjs';
+import {isObservationRow, isOverlapRow, PROBE_ROWS} from './probe-run.mjs';
 import {renderWitnessControl, witnessControlOf} from './witness-control.mjs';
 import {acceptanceReasked, acceptedMissProblems, departureProblems, heldAcceptedMisses, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -92,7 +93,7 @@ import {NO_VERDICT_CAUSES, sampleCause} from './front-key.mjs';
 import {cellsOf, manifestOf, SPEED_OPS} from './manifest.mjs';
 import {caseId, casesOf, ENGINE_METHOD, isCaretRow, isPointerdownRow, METHODS, methodTimingId, NOT_APPLICABLE, OWN_EFFECT_IDS, OWNER_OPTIONS, pointerdownReference, SPEED_EXTRA_JUDGE, TARGETS} from './plan.mjs';
 import {MATRIX_CELLS} from './registry.mjs';
-import {filteredPlan, FULL_PLAN, SPEED_CONTROL_IDS, SPEED_EXTRA_IDS} from './run.mjs';
+import {filteredPlan, FULL_PLAN, proofCoverage, SPEED_CONTROL_IDS, SPEED_EXTRA_IDS} from './run.mjs';
 import {exclusionOf, NOT_JUDGED_RULES, notJudgedRefusal, notJudgedRuleOf} from './not-judged.mjs';
 import {CONDITIONS, isAcceptanceRow, isMidSwitchRow, isPressKeyRow, NOT_JUDGED, PRESS_KEY, UNICODE_FIELDS, unicodeRowsOf} from './unicode-plan.mjs';
 import {runnerKey, runnerProblems} from '../hosted-sittings/runner.mjs';
@@ -380,6 +381,11 @@ function speedExtrasOf(results, own, pairable = () => true, {marked = false} = {
 // the runs judged, pairwise and alone, never over a base: the manifest, the coverage and the missing proof are the proof
 // cells' (./run.mjs filteredPlan), a row of another cell those runs hold is not counted, and every other record (a full
 // run, the save sheet's, the speed extras') is listed, never counted.
+// A proof run's coverage (ruling 1362): its judged cells' count, and the observations its filter ran beside them by id.
+const proofOf = plan => {
+  const {judged, observed} = proofCoverage(plan);
+  return {cells: judged.length, ...(observed.length ? {observations: observed.map(key => key.slice(key.indexOf(' ') + 1))} : {})};
+};
 export function judge(results, problems = [], {departures: entries = readDepartures(), acceptedMisses: acceptances = readAcceptedMisses(), knownDefects = KNOWN_DEFECTS, notJudgedRules = NOT_JUDGED_RULES, proof = null} = {}) {
   const plan = proof ? filteredPlan(proof) : FULL_PLAN, inPlan = row => !proof || plan.only.has(`${row.section} ${row.id}`);
   const own = ({result}) => Boolean(MATRIX_CELLS[result.cell]);
@@ -415,6 +421,9 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // row no ruling puts out (the row is judged as it read), a declaration on a full run's row (judged on its raw outcome).
   const misMarked = all.filter(r => r.excluded !== undefined && !exclusionOf(r, notJudgedRules)).length;
   if (misMarked) missingProof.push(`${misMarked} row(s) of the full runs are marked excluded, which only ruling 1119's per-context rows may be: they are judged as they read`);
+  // Ruling 1362: an observation is its cell; the mark on another row takes nothing out of a verdict.
+  const misObserved = all.filter(r => r.observation !== undefined && !isObservationRow(r)).length;
+  if (misObserved) missingProof.push(`${misObserved} row(s) of the full runs carry an observation mark on a cell that is no observation (rulings 1355 and 1358: only ${OBSERVATION_CELLS.map(c => c.id).join(', ')} is one): they are judged as they read`);
   for (const r of rows.filter(x => x.declared !== undefined)) {
     missingProof.push(r.section === 'unicode' && isPressKeyRow(r.id)
       ? `unicode: ${r.id} on ${r.engine} (sample ${r.sample ?? 1}) carries a declaration, which no pressKey row may (ruling 1119): its raw outcome is judged`
@@ -534,7 +543,11 @@ export function judge(results, problems = [], {departures: entries = readDepartu
     for (const [id, list] of groupBy(rows.filter(r => sections.includes(r.section)), r => r.id)) {
       const section = list[0].section;
       const {mode, options: own} = cellMode(section, id);
-      out.push({id, section, ...judgeCell(mode, ...sides(list), {...options(section)(id), ...own})});
+      // Ruling 1362: an overlap row recorded before engine 0.3.7 printed the probe's key-down times was qualified by its
+      // post time; it keeps that reading, counted here so the report marks it.
+      const byPost = engine => list.filter(r => r.engine === engine && !r.invalid && r.outcome?.qualifiedBy !== 'send').length;
+      const postedAt = isOverlapRow({section, id}) && (byPost('vendor') || byPost('cua')) ? {postedAtQualified: {vendor: byPost('vendor'), cua: byPost('cua')}} : {};
+      out.push({id, section, ...judgeCell(mode, ...sides(list), {...options(section)(id), ...own}), ...postedAt});
     }
     return out.sort((a, b) => a.id.localeCompare(b.id));
   };
@@ -679,7 +692,7 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   const verdict = blocking.length ? 'FAIL' : missing.length ? 'NO VERDICT' : owner.length ? 'OWNER' : 'PASS';
   return {problems: missingProof, runs, narrowed, methods, launch, speed, speedControls, acceptedMisses, finding, findingVerdict, interference, interferencePass, probe, observations, unicode, notJudged, departures: applied, honest, oracleDepartures, shared, sharedInterference, cells, others, owner,
     blocking, missing, options: OWNER_OPTIONS.filter(inPlan).map(o => ({...o})), desktop, thrownButLanded: thrownButLandedOf(rows), toTop: toTopOf(rows), witness: witnessOf(full),
-    firstLane: firstLaneSplitOf(full), composingRetries: composingRetriesOf(full), warmUp: warmUpOf(full, results.filter(r => own(r) && r.result.cell === 'speed-extra')), probeReadings: probeReadingsOf(full, results.filter(r => own(r) && r.result.cell === 'speed-extra')), witnessControl: witnessControlOf(full), evidence, runners: splitJobRunners(full), ...(proof ? {proof: {cells: plan.only.size}} : {}), verdict};
+    firstLane: firstLaneSplitOf(full), composingRetries: composingRetriesOf(full), warmUp: warmUpOf(full, results.filter(r => own(r) && r.result.cell === 'speed-extra')), probeReadings: probeReadingsOf(full, results.filter(r => own(r) && r.result.cell === 'speed-extra')), witnessControl: witnessControlOf(full), evidence, runners: splitJobRunners(full), ...(proof ? {proof: proofOf(plan)} : {}), verdict};
 }
 
 // Ruling 1228 (E): the jobs each run's evidence came from, the full runs combined with filtered reruns (./combine.mjs):
@@ -928,8 +941,10 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
     j.shared.length && `${j.shared.length} shared limit${j.shared.length === 1 ? '' : 's'}: Shared limits (vendor has them too)`].filter(Boolean);
   const departures = apart.length ? ` (${apart.join('; ')})` : '';
   const note = {PASS: departures, OWNER: ` (nothing failed; the owner's calls below remain)${departures}`, 'NO VERDICT': ' (nothing failed, but the proof below is missing: it blocks M5 as a failure does)'};
-  const out = [`# ${title}${j.proof ? ` (proof run: ${j.proof.cells} cells, no base)` : ''}`, '', `Verdict: **${j.verdict}**${note[j.verdict] ?? ''}`, '',
-    `${j.proof ? 'Proof runs (filtered, judged alone, ruling 1248)' : 'Full matrix runs'}: ${j.runs.vendor} vendor, ${j.runs.cua} cua (${RUNS_PER_SIDE} per side are the rule)${j.proof ? `; the verdict is about these ${j.proof.cells} cells alone` : ''}.`, desktopLine(j.desktop), ''];
+  const cells = j.proof ? `${j.proof.cells} cell${j.proof.cells === 1 ? '' : 's'}` : '';
+  const observed = j.proof?.observations ? `; ${j.proof.observations.join(', ')} ran as ${j.proof.observations.length === 1 ? 'an observation' : 'observations'}, never judged` : '';
+  const out = [`# ${title}${j.proof ? ` (proof run: ${cells}, no base)` : ''}`, '', `Verdict: **${j.verdict}**${note[j.verdict] ?? ''}`, '',
+    `${j.proof ? 'Proof runs (filtered, judged alone, ruling 1248)' : 'Full matrix runs'}: ${j.runs.vendor} vendor, ${j.runs.cua} cua (${RUNS_PER_SIDE} per side are the rule)${j.proof ? `; the verdict is about ${j.proof.cells === 1 ? 'this' : 'these'} ${cells} alone${observed}` : ''}.`, desktopLine(j.desktop), ''];
   if (j.blocking.length) out.push('## Blocking', '', ...j.blocking.map(b => `- ${b}`), '');
   if (j.missing.length) out.push('## Missing proof (no verdict)', '', ...j.missing.map(b => `- ${b}`), '');
   if (j.options.length) out.push('## Owner options (not run; not part of the verdict)', '', ...j.options.map(o => `- ${o.option} (${o.section} ${o.id}): ${o.reason}`), '');
@@ -1102,6 +1117,8 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
       '| row | verdict | vendor ok | cua ok |', '|---|---|---|---|');
     for (const r of j.probe) out.push(`| ${r.id} | ${MARK[r.verdict]} | ${verdictCounts(r.vendor)} | ${verdictCounts(r.cua)} |`);
     out.push('');
+    const byPost = j.probe.filter(r => r.postedAtQualified);
+    if (byPost.length) out.push(...byPost.map(r => `- ${r.id}: ${r.postedAtQualified.cua} cua and ${r.postedAtQualified.vendor} vendor valid sample(s) qualified by the probe's post time alone, recorded before engine 0.3.7 printed its key-down times (ruling 1362 keeps them as recorded)`), '');
   }
   // Rulings 1355 and 1358: the paste route's live cell is an observation; its samples as they read, never judged.
   if (j.observations?.length) {

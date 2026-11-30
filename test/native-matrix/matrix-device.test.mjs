@@ -37,6 +37,10 @@ test('read: the run\'s own pids and bounds, another app by bundle id only, the w
   // The value's hash leaves only for the named window, which read() allows only when it is the run's own.
   assert.deepEqual(ownedFocus({focusedApp: {pid: 7}, named: true, valueHash: 'ab'.repeat(32)}, [7]).valueHash, 'ab'.repeat(32));
   assert.equal(ownedFocus({focusedApp: {pid: 7}, named: false, valueHash: 'ab'.repeat(32)}, [7]).valueHash, null, 'never another window\'s');
+  // Ruling 1362 (r6 item 4): the named window's title leaves as its hash, the identity the keystroke probe is handed.
+  assert.equal(ownedFocus({focusedApp: {pid: 7}, named: true, titleHash: 'cd'.repeat(32)}, [7]).titleHash, 'cd'.repeat(32));
+  assert.equal(ownedFocus({focusedApp: {pid: 7}, named: false, titleHash: 'cd'.repeat(32)}, [7]).titleHash, undefined, 'never another window\'s');
+  assert.equal(ownedFocus({focusedApp: {pid: 7}, named: true, titleHash: 'not a hash'}, [7]).titleHash, undefined);
   assert.equal(isWatcher([{pid: 5, command: '/A/cua Engine.app/Contents/MacOS/cua-engine --probe watch-activations'}], 5), true);
 });
 
@@ -312,6 +316,7 @@ test('a Swift reader is compiled once per source and reused', () => {
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
+const TITLE = 'cd'.repeat(32);
 test('probe start and finish: a scheduled keystroke or switch launched on the run\'s own window and awaited in a second command; one at a time', () => {
   const dir = tmp();
   try {
@@ -319,32 +324,35 @@ test('probe start and finish: a scheduled keystroke or switch launched on the ru
     const io = {dir, state: () => state, launched: () => [], now: () => 1_000_000, ...HOSTED,
       probeLaunch: args => { launched.push(args); return {command: args[0], label: 'x', pid: 901, start: 'T', scratch: '/tmp/s', out: '/tmp/s/out.json', launchedAt: 1_000_000}; },
       probeAwait: handle => { awaited.push(handle.pid); return {pid: 901, postedAt: 1_003_001, units: 2, chars: 2, mode: 'typed', layout: 'com.apple.keylayout.ABC', presses: []}; }};
-    const started = probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io);
+    // Ruling 1362 (r6 item 4): the window's title as the harness read it when it selected the window (its hash), or no probe.
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io), /--title-hash needs the SHA-256 of the window's title read when it was selected/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: 'x', text: 'qz', lead: 3000}, io), /--title-hash/);
+    const started = probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io);
     assert.equal(started.scheduled, 1_003_000);
-    assert.deepEqual(launched[0], ['keystroke', '--user-pid', '11', '--user-bounds', '0,25,900,700', '--at', '1003000', 'qz']);
+    assert.deepEqual(launched[0], ['keystroke', '--user-pid', '11', '--user-bounds', '0,25,900,700', '--user-title-hash', TITLE, '--at', '1003000', 'qz']);
     assert.ok(fs.existsSync(join(dir, PROBE_FILE)));
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io), /a probe is already pending/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io), /a probe is already pending/);
     // A handle past the probe's bound (a run that died before its finish) is dropped, not a refusal.
     const later = {...io, now: () => 1_000_000 + 61_000};
-    assert.equal(probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, later).scheduled, 1_064_000);
+    assert.equal(probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, later).scheduled, 1_064_000);
     assert.deepEqual(probeFinish(io).answer.postedAt, 1_003_001);
     assert.deepEqual(awaited, [901]);
     assert.ok(!fs.existsSync(join(dir, PROBE_FILE)), 'the handle goes once awaited');
     assert.throws(() => probeFinish(io), /no probe is pending/);
-    probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'r', lead: 3000, mode: 'ansiKeys'}, io);
+    probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'r', lead: 3000, mode: 'ansiKeys'}, io);
     assert.deepEqual(launched[2].slice(0, 2), ['keystroke', '--ansi-keys']);
     probeFinish(io);
     probeStart({kind: 'input-source', id: 'com.apple.inputmethod.Korean.2SetKorean', lead: 1500}, io);
     assert.deepEqual(launched[3], ['input-source', 'com.apple.inputmethod.Korean.2SetKorean', '--at', '1001500']);
     probeFinish(io);
-    assert.throws(() => probeStart({kind: 'keystroke', window: '99,0,25,900,700', text: 'qz', lead: 3000}, io), /does not own/, 'a keystroke is gated only on the run\'s own window');
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 90_000}, io), /--lead/);
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'q z', lead: 3000}, io), /text/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '99,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io), /does not own/, 'a keystroke is gated only on the run\'s own window');
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 90_000}, io), /--lead/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'q z', lead: 3000}, io), /text/);
     // Acceptance 3's witness types a run-owned file's name (dashes inside it), never something the probe could read as a flag.
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: '--at', lead: 3000}, io), /text/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: '--at', lead: 3000}, io), /text/);
     assert.throws(() => probeStart({kind: 'focus', lead: 3000}, io), /keystroke or input-source/);
     assert.equal(launched.length, 4, 'nothing launched on a refusal');
-    probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'scene-file-007', lead: 1500}, io);
+    probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'scene-file-007', lead: 1500}, io);
     assert.equal(launched[4].at(-1), 'scene-file-007');
     probeFinish(io);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
@@ -408,10 +416,10 @@ test('a probe whose await is stuck keeps its handle, marked; nothing starts whil
     assert.throws(() => probeFinish(io), /did not exit after SIGKILL/);
     const kept = JSON.parse(fs.readFileSync(join(dir, PROBE_FILE), 'utf8'));
     assert.match(kept.stuck, /did not exit after SIGKILL/, 'the stuck handle stays on the device for the next command');
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io), /may still act: the probe input-source#a/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io), /may still act: the probe input-source#a/);
     assert.equal(launched.length, 1);
     running = null;
-    probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io);
+    probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io);
     assert.equal(launched.length, 2, 'once the journal shows it exited, the stuck handle is dropped');
     // An await that failed otherwise (the probe stopped): the handle goes.
     const plain = {...io, probeAwait: () => { throw new Error('the keystroke probe did not finish within 60 s; its process was stopped'); }};

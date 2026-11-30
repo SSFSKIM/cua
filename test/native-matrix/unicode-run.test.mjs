@@ -56,6 +56,8 @@ test('cell korean --scene textedit: every row in run order under its source, Acc
   // The composition: the probe's ANSI r into the user window (the Electron fixture's field), read back as ㄱ.
   const composing = matrixSteps(steps, 'probe').find(a => a[1] === 'keystroke');
   assert.deepEqual([composing[composing.indexOf('--text') + 1], composing[composing.indexOf('--mode') + 1]], ['r', 'ansiKeys']);
+  // Ruling 1362: the title hash the focus probe read when the user window was selected.
+  assert.equal(composing[composing.indexOf('--title-hash') + 1], (await import('../../scripts/native-matrix/lane.mjs')).DRY_TITLE_HASH);
   assert.ok(result.rows.filter(r => r.condition === 'composing').every(r => r.user === 'electron' && r.outcome.userKept === true && r.interference?.ok === true));
   assert.equal(result.meta.unicode.unusedDeclarations, undefined, 'the run applies no declaration: the judge applies the departures file');
 });

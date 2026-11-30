@@ -128,13 +128,15 @@ final class FocusProbeTests: XCTestCase {
     var windows: [(pid: pid_t, frame: CGRect)?]
     var elementWindows: [(pid: pid_t, frame: CGRect)?]
     var value: String?
+    var title: String?
     var valueReads = 0
     private var readings = 0, polls = 0
 
-    init(windows: [(pid: pid_t, frame: CGRect)?], elementWindows: [(pid: pid_t, frame: CGRect)?], value: String?) {
+    init(windows: [(pid: pid_t, frame: CGRect)?], elementWindows: [(pid: pid_t, frame: CGRect)?], value: String?, title: String? = nil) {
       self.windows = windows
       self.elementWindows = elementWindows
       self.value = value
+      self.title = title
     }
 
     var source: FocusSource {
@@ -142,7 +144,8 @@ final class FocusProbeTests: XCTestCase {
         reading: {
           let window = self.windows[min(self.readings, self.windows.count - 1)]
           self.readings += 1
-          return FocusReading(appPid: window?.pid, bundleIdentifier: "io.github.ssfskim.cua.fixture.electron", windowPid: window?.pid, windowFrame: window?.frame)
+          return FocusReading(appPid: window?.pid, bundleIdentifier: "io.github.ssfskim.cua.fixture.electron", windowPid: window?.pid, windowFrame: window?.frame,
+                              windowTitle: self.title)
         },
         focusedElement: {
           let window = self.elementWindows[min(self.polls, self.elementWindows.count - 1)]
@@ -181,6 +184,17 @@ final class FocusProbeTests: XCTestCase {
     let unnamed = ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "x")
     XCTAssertTrue(report(unnamed, named: nil)["valueHash"] is NSNull)
     XCTAssertEqual(unnamed.valueReads, 0, "with no window named, no value is read")
+  }
+
+  /// Ruling 1362 (r6 item 4): the named window's title leaves as its SHA-256 alone (`titleHash`), the identity the harness
+  /// hands the keystroke probe; only for the named window, never printed itself, null when unread.
+  func testTheNamedWindowsTitleLeavesAsItsHashAlone() {
+    let found = report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "v", title: "notes"), named: named)
+    XCTAssertEqual(found["titleHash"] as? String, valueHash("notes"))
+    XCTAssertFalse(found.values.contains { ($0 as? String) == "notes" }, "the title itself is never printed")
+    XCTAssertTrue(report(ScriptedFocus(windows: [otherWindow], elementWindows: [otherWindow], value: "v", title: "other"), named: named)["titleHash"] is NSNull)
+    XCTAssertTrue(report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "v", title: nil), named: named)["titleHash"] is NSNull)
+    XCTAssertTrue(report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "v", title: "notes"), named: nil)["titleHash"] is NSNull)
   }
 
   /// The focus moves to another window during the wait: the check before each read stops it, and no hash is reported

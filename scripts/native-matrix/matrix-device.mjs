@@ -215,7 +215,9 @@ export function ownedFocus(report, owned, window = null) {
   const pid = report?.focusedApp?.pid ?? null;
   const mine = Number.isInteger(pid) && owned.includes(pid), named = report?.named === true;
   const hash = named && /^[0-9a-f]{64}$/.test(report?.valueHash ?? '') ? report.valueHash : null;
-  const out = {appOwned: mine, appPid: mine ? pid : null, named, valueHash: hash};
+  // The named window's title as its hash (ruling 1362): the identity a keystroke probe on it is handed (probeStart).
+  const title = named && /^[0-9a-f]{64}$/.test(report?.titleHash ?? '') ? {titleHash: report.titleHash} : {};
+  const out = {appOwned: mine, appPid: mine ? pid : null, named, valueHash: hash, ...title};
   if (named || !window) return out;
   const focused = report?.focusedWindow ?? null, windowNamed = Number.isInteger(focused?.pid) && focused.pid === window.pid;
   const frame = focused?.bounds, axes = ['x', 'y', 'width', 'height'];
@@ -740,10 +742,12 @@ export const PROBE_FILE = 'matrix-probe.json';
 const WINDOW_ARG = /^\d+,-?\d+(\.\d+)?,-?\d+(\.\d+)?,\d+(\.\d+)?,\d+(\.\d+)?$/;
 const MAX_LEAD_MS = 30_000;
 
-// A scheduled probe launched now, its handle kept; none while an earlier one may still act (probeStuck). io: {dir, state(),
-// launched(), now(), probeLaunch(args), probeStuck()}.
+// A scheduled probe launched now, its handle kept; none while an earlier one may still act (probeStuck). A keystroke is
+// handed the window's title as the harness read it when it selected the window (`titleHash`, the focus probe's; ruling
+// 1362), which its gate and every key down check, or it is not launched. io: {dir, state(), launched(), now(),
+// probeLaunch(args), probeStuck()}.
 // -> {scheduled (the device time it acts at), pid}.
-export function probeStart({kind, window, text, mode, id, lead}, io) {
+export function probeStart({kind, window, titleHash, text, mode, id, lead}, io) {
   const file = join(io.dir, PROBE_FILE);
   const busy = io.probeStuck?.();
   if (busy) throw new Error(`an earlier probe may still act: ${busy}`);
@@ -764,7 +768,8 @@ export function probeStart({kind, window, text, mode, id, lead}, io) {
     // Letters and digits, dashes inside (Acceptance 3's witness types a run-owned file's name), never a leading one.
     if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,15}$/.test(text ?? '')) throw new Error('--text is a few letters or digits, dashes inside');
     if (mode !== undefined && mode !== 'ansiKeys') throw new Error('--mode is ansiKeys or absent');
-    args = ['keystroke', ...(mode === 'ansiKeys' ? ['--ansi-keys'] : []), '--user-pid', pid, '--user-bounds', bounds.join(',')];
+    if (!/^[0-9a-f]{64}$/.test(titleHash ?? '')) throw new Error('--title-hash needs the SHA-256 of the window\'s title read when it was selected');
+    args = ['keystroke', ...(mode === 'ansiKeys' ? ['--ansi-keys'] : []), '--user-pid', pid, '--user-bounds', bounds.join(','), '--user-title-hash', titleHash];
   } else if (kind === 'input-source') {
     if (!/^[A-Za-z0-9._-]+$/.test(id ?? '')) throw new Error('--source needs an input source id');
     const refused = inputRefusal(io);
@@ -1115,7 +1120,7 @@ export async function main(argv, {io: given = {}} = {}) {
       throw new Error(USAGE);
     case 'probe':
       if (positional[0] === 'finish') return timed(() => probeFinish(io));
-      return timed(() => probeStart({kind: positional[0], window: flags.window, text: flags.text, mode: flags.mode, id: flags.source, lead: Number(flags.lead)}, io));
+      return timed(() => probeStart({kind: positional[0], window: flags.window, titleHash: flags['title-hash'], text: flags.text, mode: flags.mode, id: flags.source, lead: Number(flags.lead)}, io));
     case 'source': return timed(() => source(positional[0], {id: flags.source, value: flags.value}, io));
     case 'load': return timed(() => deviceLoad());
     case 'document': return timed(() => documentState({scene: flags.scene, window: flags.window}, io));

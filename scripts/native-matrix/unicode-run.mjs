@@ -21,7 +21,7 @@ import {emptyFieldCell, fieldCheckCell, intervalOf, nextPreMs, postValidity, PRE
 import {exclusionOf} from './not-judged.mjs';
 import {ownerInputCause, ownerInputNow, readOnlyMarks, venueInputCause, venueInputMarks} from './owner-input.mjs';
 import {INPUT_WRITES_HOSTED_ONLY} from './hitoolbox.mjs';
-import {activate, activationOf, AlertGuarded, AlertHeld, alertCheck, caseRow, device, errorNameOf, focusOf, js, keyReading, keyWindowScene, mark, notActivated, push, quiet, read, readKey, sendKeys, Stop, userWindowSeen} from './steps.mjs';
+import {activate, activationOf, AlertGuarded, AlertHeld, alertCheck, caseRow, device, errorNameOf, focusOf, js, keyReading, keyWindowScene, mark, notActivated, probeWindowArgs, push, quiet, read, readKey, selectedWindow, sendKeys, Stop, userWindowSeen} from './steps.mjs';
 import {ABC, COMPOSITION, CONDITIONS, INPUT_SOURCE_CHANGED, KOREAN_2SET, midSwitchAnswer, PRESS_KEY, UNICODE_USERS, unicodeCase, unicodeRowsOf} from './unicode-plan.mjs';
 import {COMPOSITION_VENUES, neutral, recordWarmUp, warmUpAct, warmUpComposeCell, warmUpStep} from './warm-up-run.mjs';
 
@@ -270,7 +270,10 @@ async function behindUserPrepared(ctx, field, user, at) {
   if (!userWindow) return {invalid: `the user window (${user}) was not in front`, userWindowSeen: userWindowSeen(ctx, user, front, r0)};
   const f0 = read(ctx, focusOf(userWindow));
   if (f0.focus?.named !== true || f0.focus.valueHash !== EMPTY_HASH) return {invalid: 'the focus probe did not read the user window\'s field focused and empty', focus: f0.focus ?? null};
-  return {userWindow};
+  // The window's title bound at its selection (ruling 1362): the keystroke probe checks it at its gate and every key down.
+  const selected = selectedWindow(userWindow, f0);
+  if (!selected) return {invalid: 'the focus probe did not read the user window\'s title at its selection'};
+  return {userWindow: selected};
 }
 
 // What the user window's field read after the composition's key, told by its hash (pilot C-2's composing@textedit rows
@@ -332,7 +335,7 @@ async function composingAttempt(ctx, field, user, attempt) {
     ...(at.harnessEmpty ? {emptiedBy: at.emptiedBy ?? null, fallback: at.fallback ?? null, harnessEmpty: at.harnessEmpty} : {})};
   if (setup.skipped || setup.held || setup.invalid) return {...setup, record: {...record, setup: setup.invalid ?? (setup.held ? 'the alert guard held the setup' : 'the user window did not take front and key')}};
   const {userWindow} = setup;
-  const started = device(ctx, ['probe', 'keystroke', '--window', focusOf(userWindow), '--text', COMPOSITION.key, '--mode', 'ansiKeys', '--lead', '1500']);
+  const started = device(ctx, ['probe', 'keystroke', ...probeWindowArgs(userWindow), '--text', COMPOSITION.key, '--mode', 'ansiKeys', '--lead', '1500']);
   const finished = device(ctx, ['probe', 'finish']);
   ctx.posted[user] = ctx.now();
   // Read until the field shows the jamo, a few times: a web view's accessibility value follows its DOM asynchronously.

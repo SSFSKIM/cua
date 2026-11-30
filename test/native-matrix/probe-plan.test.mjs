@@ -10,7 +10,7 @@ import {basename, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseCell} from '../../scripts/native-baseline/cells.mjs';
 import {TEXT_FIELDS} from '../../scripts/native-matrix/plan.mjs';
-import {EMPTY_HASH, emptyField, emptyFieldCell, fieldCheck, fieldCheckCell, intervalOf, nextPreMs, postValidity, probeProblem, receiptValidity, PROBE_LEAD_MS,
+import {EMPTY_HASH, emptyField, emptyFieldCell, fieldCheck, fieldCheckCell, intervalOf, nextPreMs, overlapValidity, postValidity, probeProblem, receiptValidity, PROBE_LEAD_MS,
   SAVE_PANEL_CONTROLS, SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_DESTINATION_CELL, controlIndexOf, savePanelReading, savePanelStructure, saveSheetDestinationCell, WITNESS_FILES, WITNESS_PREPARE_CELL, witnessCheckCell,
   KEYSTROKE_GATE_CLOSED, keystrokeGate, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, keysAfterProbe, pasteOrder, probeSendOf} from '../../scripts/native-matrix/probe-plan.mjs';
 import {rowIndexOfName, valueOfIndex, indexOfId} from '../../scripts/native-matrix/matrix-text.mjs';
@@ -27,7 +27,7 @@ test('the interval: cua\'s from the engine (cua/actionInterval), the vendor\'s f
   assert.equal(intervalOf('vendor', act('vendor', {}, {})), null);
 });
 
-test('a post outside the interval, or no interval, makes the sample invalid, never a verdict', () => {
+test('a switch outside the interval, or no interval, makes the sample invalid, never a verdict', () => {
   const interval = {from: 1_000, to: 2_000, source: 'engine'};
   assert.equal(postValidity(1_000, interval), null);
   assert.equal(postValidity(2_000, interval), null);
@@ -35,6 +35,22 @@ test('a post outside the interval, or no interval, makes the sample invalid, nev
   assert.match(postValidity(2_250, interval), /250 ms after the action's interval/);
   assert.match(postValidity(1_500, null), /no interval/);
   assert.match(postValidity(null, interval), /no post time/);
+});
+
+// Ruling 1362 (r6 item 5): the overlap is the probe's key down (sentAt..sentDoneAt) inside the engine's action interval,
+// not its post time, which comes before the gate's reads: a probe delayed past the action is no concurrent sample.
+test('the probe\'s send outside the interval, within a millisecond of its ends, or unrecorded, makes the sample invalid, never a verdict', () => {
+  const interval = {from: 1_000, to: 2_000, source: 'engine'};
+  const sent = (sentAt, sentDoneAt = sentAt, postedAt = 1_500) => ({postedAt, sentAt, sentDoneAt});
+  assert.equal(overlapValidity(sent(1_500, 1_502), interval), null);
+  assert.equal(overlapValidity(sent(1_002, 1_998), interval), null);
+  // Posted inside, sent after the action: the case the post time hid.
+  assert.match(overlapValidity(sent(2_250), interval), /keystroke went 250 ms after the action's interval/);
+  assert.match(overlapValidity(sent(990, 995), interval), /keystroke went 5 ms before the action's interval/);
+  for (const ambiguous of [sent(1_001, 1_010), sent(1_000, 1_010), sent(1_990, 1_999), sent(1_990, 2_001), sent(999, 1_500)])
+    assert.match(overlapValidity(ambiguous, interval), /within 1 ms of the action's interval's (start|end): whether it fell inside cannot be read/, JSON.stringify(ambiguous));
+  assert.match(overlapValidity({postedAt: 1_500}, interval), /no send times \(sentAt, sentDoneAt\)/);
+  assert.match(overlapValidity(sent(1_500), null), /no interval/);
 });
 
 test('the pre-action refusal\'s receipt: after the post and within the debounce (cua\'s cua/receivedAt; the vendor\'s cell call time)', () => {

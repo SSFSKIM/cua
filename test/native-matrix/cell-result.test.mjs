@@ -91,6 +91,29 @@ test('an observation row (firesPaste, rulings 1355 and 1358) moves the run\'s ve
   assert.ok(rowProblems(observed({observation: ''})).some(p => /observation/.test(p)));
 });
 
+// Ruling 1362 (r6 item 3): an observation is known by its cell (section and id, ./observations.mjs), never by the row's
+// own mark. An unmarked firesPaste row (written before ruling 1358) is read by no verdict; the mark on any other row is
+// malformed and takes nothing out: that row is judged as it read.
+test('an observation is its cell, not its mark: an unmarked firesPaste row moves no verdict; a marked other row stays judged', () => {
+  const paste = extra => row({section: 'intervention', id: 'chrome/intervention.firesPaste', ...extra});
+  assert.equal(verdictOf({complete: true, rows: [paste()]}), 'no-verdict', 'an unmarked success is no pass');
+  assert.equal(verdictOf({complete: true, rows: [row(), paste({ok: false})]}), 'pass', 'an unmarked failure is no fail');
+  assert.equal(provenFailure(paste({ok: false, lateKeys: LATE})), false);
+  // A record stored before ruling 1358 conforms with the verdict it stored (its observation then read as a judged row);
+  // whoever judges it reads the verdict from its rows today.
+  const pastePass = {...base({rows: [paste()]}), verdict: 'pass'};
+  assert.deepEqual([validateCellResult(pastePass), recordedVerdict(pastePass)], [[], 'no-verdict']);
+  const pasteFail = {...base({rows: [row(), paste({ok: false})]}), verdict: 'fail'};
+  assert.deepEqual([validateCellResult(pasteFail), recordedVerdict(pasteFail)], [[], 'pass']);
+  assert.ok(validateCellResult({...base({rows: [row({ok: false}), paste()]}), verdict: 'pass'}).some(p => /does not follow/.test(p)), 'nothing else is excused');
+  // The mark on another row is malformed: never dropped, judged as it read (a late Return fails it).
+  const marked = row({observation: 'never judged', ok: false, lateKeys: LATE});
+  assert.equal(provenFailure(marked), true);
+  assert.equal(verdictOf({complete: true, rows: [row(), marked]}), 'fail');
+  assert.equal(verdictOf({complete: false, rows: [marked]}), 'fail');
+  assert.equal(verdictOf({complete: true, rows: [row({observation: 'never judged'})]}), 'pass');
+});
+
 test('a check that ends after a row\'s judgment leaves it invalid, a failure it proved kept as the row\'s (invalidateJudged)', () => {
   const failed = row({ok: false});
   invalidateJudged(failed, 'the activation watcher\'s coverage was not proven');

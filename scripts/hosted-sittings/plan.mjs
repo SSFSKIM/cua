@@ -24,6 +24,7 @@
 // `needs`: the steps that must have passed first (else this one is skipped). `keep`: files a step writes elsewhere,
 // copied into the sitting's output after it. `missing`: why a step cannot run here (a failure, not run).
 import {SAVE_SHEET_CELL} from './split.mjs';
+import {filteredPlan, proofCoverage} from '../native-matrix/run.mjs';
 import {KEY_ROUTE_ENGINES} from './key-route-report.mjs';
 
 export const DEVICE = 'hosted-macos';
@@ -284,8 +285,13 @@ export function sittingPlan(sitting, ctx) {
   if (!build) throw new Error(`no sitting ${sitting}: the sittings are ${SITTINGS.join(', ')}`);
   const [named, proves] = TITLES[sitting];
   const proof = sitting === 'c' && ctx.split?.judge ? proofCellsOf(ctx.split) : null;
-  const title = proof?.length ? `${named} (proof run: ${proof.length} cells, no base)` : named;
-  const claims = proof?.length ? `the proof run's ${proof.length} cells alone, judged pairwise on this build's runs (ruling 1248); none of the sitting's acceptance` : proves;
+  // Ruling 1362: the proof's coverage is its judged cells; an observation in its filter is named beside them, and a filter
+  // of observations alone is refused (../native-matrix/run.mjs filteredPlan throws).
+  const coverage = proof?.length ? proofCoverage(filteredPlan(proof)) : null;
+  const cells = coverage ? `${coverage.judged.length} cell${coverage.judged.length === 1 ? '' : 's'}` : '';
+  const observed = coverage?.observed.length ? `, ${coverage.observed.map(key => key.slice(key.indexOf(' ') + 1)).join(', ')} beside ${coverage.judged.length === 1 ? 'it' : 'them'} ${coverage.observed.length === 1 ? 'an observation' : 'observations'}, never judged` : '';
+  const title = coverage ? `${named} (proof run: ${cells}, no base)` : named;
+  const claims = coverage ? `the proof run's ${cells} alone, judged pairwise on this build's runs (ruling 1248)${observed}; none of the sitting's acceptance` : proves;
   return {sitting, title, proves: claims, form: ctx.pilot ? 'pilot' : 'full', setup: SETUP.has(sitting), steps: build(ctx), ...(sitting === 'c' && ctx.split ? {split: ctx.split} : {}),
     counts: sitting !== 'c' || (ctx.split && !ctx.split.judge) ? [] : proof ? ctx.split.jobs.flatMap(d => ['vendor', 'cua', 'save-sheet'].map(x => `${d}/${x}`))
       : ctx.split?.judge ? [`${ctx.out}/combined/vendor`, `${ctx.out}/combined/cua`, ...ctx.split.jobs.map(d => `${d}/save-sheet`)]

@@ -8,7 +8,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combineReruns} from '../../scripts/native-matrix/combine.mjs';
 import {manifestOf} from '../../scripts/native-matrix/manifest.mjs';
-import {filteredPlan} from '../../scripts/native-matrix/run.mjs';
+import {filteredPlan, proofCoverage} from '../../scripts/native-matrix/run.mjs';
 import {parseCommand} from '../../scripts/native-matrix.mjs';
 import {runWith} from './run-doubles.mjs';
 
@@ -34,6 +34,17 @@ test('a filter names judged cells of the matrix only: not the scenes\' speed ops
   assert.throws(() => filteredPlan(['speed']), /no judged cell/);
   assert.throws(() => filteredPlan(['nothing/here']), /no judged cell/);
   assert.throws(() => filteredPlan([]), /names no cell/);
+});
+
+// Ruling 1362 (r6 item 1): an observation (firesPaste, rulings 1355 and 1358) is no judged cell, so a filter of
+// observations alone proves nothing and is refused; beside a judged cell it still runs, and its rows are kept.
+test('a filter of observation cells alone is refused; beside a judged cell the observation runs and only the judged cells count', () => {
+  const PASTE = 'chrome/intervention.firesPaste', FIRES = 'textedit/intervention.fires';
+  assert.throws(() => filteredPlan([PASTE]), /names only observation cells \(intervention chrome\/intervention\.firesPaste\): a proof needs a judged cell/);
+  assert.throws(() => filteredPlan([`intervention ${PASTE}`]), /names only observation cells/);
+  const mixed = filteredPlan([PASTE, FIRES]);
+  assert.deepEqual([[...mixed.only].sort(), mixed.intervention], [[`intervention ${PASTE}`, `intervention ${FIRES}`], ['fires', 'firesPaste']]);
+  assert.deepEqual(proofCoverage(mixed), {judged: [`intervention ${FIRES}`], observed: [`intervention ${PASTE}`]});
 });
 
 test('a filtered run records only its cells, its filter on the meta, as a filtered plan', async () => {

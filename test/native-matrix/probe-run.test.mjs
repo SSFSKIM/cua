@@ -7,6 +7,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {recordedVerdict, validateCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {sha256Hex} from '../../scripts/native-matrix/matrix-text.mjs';
+import {DRY_TITLE_HASH as USER_TITLE_HASH} from '../../scripts/native-matrix/lane.mjs';
 import {FIRES_PASTE_OBSERVATION, FIRES_PASTE_TEXT, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, SAVE_NAME, SAVE_PANEL_CONTROLS, SAVE_SHEET_PROBE_BEFORE_MS, SHEET_EXPECTED, SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, STILL_INTERACTING,
   USER_CHANGED} from '../../scripts/native-matrix/probe-plan.mjs';
 import {planOf} from '../../scripts/native-matrix/run.mjs';
@@ -68,11 +69,44 @@ test('concurrent use: the owner\'s source saved and Latin set, the keystroke sch
   const probe = matrixSteps(steps, 'probe')[0];
   assert.deepEqual(probe.slice(0, 2), ['probe', 'keystroke']);
   assert.match(probe[probe.indexOf('--window') + 1], /^\d+,100,100,800,600$/);
+  // Ruling 1362 (r6 item 4): the title the focus probe read when the harness selected the window, as its hash.
+  assert.equal(probe[probe.indexOf('--title-hash') + 1], USER_TITLE_HASH);
   assert.equal(probe[probe.indexOf('--text') + 1], 'qz');
   assert.deepEqual(probeSteps(steps), ['probe keystroke', 'probe finish']);
   const act = calls.find(c => tagOf(c.code) === 'concurrent.act');
   assert.match(act.code, /__app\.typeText\("The quick brown fox/);
   assert.equal(result.meta.inputSource.latin, true);
+});
+
+// Ruling 1362 (r6 item 4): the user window's title is bound when the harness selects it; a focus read that gives no
+// title leaves the attempt without a verdict and no probe is started.
+test('concurrent use: a user window whose title the selection could not read is no verdict, and no keystroke is sent', async () => {
+  const {result, steps} = await runWith({plan: planOf('concurrent-use', {scene: 'chrome'}), cellName: 'concurrent-use',
+    ops: {matrix: (base, a) => { const answer = base(a); return a[0] === 'read' && a.includes('--focus') ? {...answer, focus: {...answer.focus, titleHash: undefined}} : answer; }},
+    cell: c => (tagOf(c) === 'concurrent.act' ? acted(c) : null)});
+  const row = rowOf(result, 'chrome/concurrent@textedit');
+  assert.equal(row.invalid, 'the focus probe did not read the user window\'s title at its selection');
+  assert.deepEqual(matrixSteps(steps, 'probe'), []);
+});
+
+// Ruling 1362 (r6 item 5): a probe that posted inside the interval but whose key down went after it (its gate's reads
+// took the time) is no concurrent sample: invalid and retried; the row says its overlap was read from the send.
+test('concurrent use and intervention fires: the overlap is the probe\'s key down inside the action, not its post time', async () => {
+  const late = (base, a) => {
+    const answer = base(a);
+    const probe = answer?.answer?.answer;
+    if (a[0] !== 'probe' || a[1] !== 'finish' || !Number.isFinite(probe?.postedAt)) return answer;
+    return {...answer, answer: {...answer.answer, answer: {...probe, sentAt: probe.postedAt + 5_000, sentDoneAt: probe.postedAt + 5_001}}};
+  };
+  const concurrent = await runWith({plan: planOf('concurrent-use', {scene: 'chrome'}), cellName: 'concurrent-use', ops: {matrix: late},
+    cell: c => (tagOf(c) === 'concurrent.act' ? acted(c) : null)});
+  const row = rowOf(concurrent.result, 'chrome/concurrent@textedit');
+  assert.equal(row.ok, false);
+  assert.match(row.invalid, /keystroke went \d+ ms after the action's interval/);
+  assert.ok(row.attempts > 1, 'retried');
+  const good = rowOf((await runWith({plan: planOf('concurrent-use', {scene: 'chrome'}), cellName: 'concurrent-use',
+    cell: c => (tagOf(c) === 'concurrent.act' ? acted(c) : null)})).result, 'chrome/concurrent@textedit');
+  assert.deepEqual([good.ok, good.outcome.qualifiedBy, good.outcome.sendOffsetMs], [true, 'send', good.outcome.postOffsetMs + 1]);
 });
 
 test('concurrent use: a post outside the interval is retried, aimed at the middle of the interval it measured; all attempts invalid is no verdict', async () => {
@@ -83,8 +117,9 @@ test('concurrent use: a post outside the interval is retried, aimed at the middl
   const row = rowOf(result, 'finder/concurrent@textedit');
   assert.match(acts[0], /__app\.typeText\("scene-file-150-/, 'Finder type-selects its typing target');
   assert.deepEqual([acts.length, row.attempts, row.ok, row.invalid], [2, 2, true, undefined]);
-  assert.match(row.outcome.retries[0], /posted 280 ms before the action's interval/);
-  assert.equal(row.outcome.postOffsetMs, 120, 'the second post at the interval\'s middle');
+  // Read by the probe's key down, a millisecond after its post in the doubles (ruling 1362).
+  assert.match(row.outcome.retries[0], /keystroke went 279 ms before the action's interval/);
+  assert.deepEqual([row.outcome.sendOffsetMs, row.outcome.postOffsetMs], [120, 119], 'the second key down at the interval\'s middle');
   // Nothing reported (no interval) on every attempt: invalid, the cell no verdict.
   const none = await runWith({plan: planOf('concurrent-use', {scene: 'finder'}), cellName: 'concurrent-use',
     cell: c => (tagOf(c) === 'concurrent.act' ? acted(c, {interval: null}) : null)});

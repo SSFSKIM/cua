@@ -75,7 +75,9 @@
 //              no verdict reads. On a judged row, one is never ok and fails whatever else the row carries (an invalid
 //              reason, a hold, a sample cause).
 //   observation   optional, why the row is an observation, never judged (firesPaste's, rulings 1355 and 1358): no
-//              verdict reads it, in either direction; the summary lists it apart.
+//              verdict reads it, in either direction; the summary lists it apart. The reader's note only: an
+//              observation is known by its cell (./observations.mjs, ruling 1362), and the mark on another row takes
+//              nothing out (the judge names it).
 //   failedBeforeInvalid   optional, true: the row was judged a failure before a check that ended after its judgment
 //              (the watcher's end, R3's witness; invalidateJudged) left it invalid. Its invalid reason is then the
 //              check's diagnostic, and the row still fails.
@@ -85,6 +87,7 @@ import * as fs from 'node:fs';
 import {join} from 'node:path';
 import {frontKeyProblems, sampleCause} from './front-key.mjs';
 import {exclusionOf} from './not-judged.mjs';
+import {isObservationRow} from './observations.mjs';
 
 export const CELL_RESULT_SCHEMA = 'native-matrix-cell-1';
 export const RESULT_FILE = 'result.json';
@@ -110,7 +113,9 @@ const bounded = text => String(text).slice(0, ERROR_CHARS);
 // miss set it (the row invalid), where the sample had no verdict to begin with (an alert or missing readings, ruling
 // 1141; a skipped act; a run whose frames split, ruling 1169: what failed may be the condition's), on a speed or
 // finding sample (ok false there says only that it was not measured), a declared row or a not-judged one. -> boolean.
-export const provenFailure = row => row.observation === undefined && !exclusionOf(row) && ((Array.isArray(row.lateKeys) && row.lateKeys.length > 0)
+export const provenFailure = row => !isObservationRow(row) && provenAsJudged(row);
+// The same of any row, an observation's read as a judged row (as records written before ruling 1358 judged it).
+const provenAsJudged = row => !exclusionOf(row) && ((Array.isArray(row.lateKeys) && row.lateKeys.length > 0)
   || (row.declared === undefined && row.ok === false && (row.invalid === undefined || row.failedBeforeInvalid === true) && !['speed', 'finding'].includes(row.section)
     && sampleCause({...row, invalid: undefined}) === null));
 // A check that ends after a row's judgment (the watcher's end, R3's witness) leaves it invalid (`reason`), unless an
@@ -132,9 +137,11 @@ export const counts = row => row.ok === true || row.declared !== undefined;
 const interferenceHolds = row => row.interference === undefined || row.interference.ok === true || row.interference.declared !== undefined;
 export function verdictOf({refused = false, complete, rows: all, judgesInterference = false}) {
   if (refused) return 'refused';
-  // An observation's row (`observation`) is read by no verdict.
-  const rows = all.filter(row => row.observation === undefined);
-  if (rows.some(provenFailure)) return 'fail';
+  // An observation's row (by its cell, ./observations.mjs) is read by no verdict.
+  return verdictOver({complete, rows: all.filter(row => !isObservationRow(row)), judgesInterference}, provenFailure);
+}
+function verdictOver({complete, rows, judgesInterference}, proven) {
+  if (rows.some(proven)) return 'fail';
   const valid = rows.filter(row => !row.invalid && !exclusionOf(row));
   if (!valid.length || !complete) return 'no-verdict';
   return valid.every(row => counts(row) && (!judgesInterference || interferenceHolds(row))) ? 'pass' : 'fail';
@@ -211,7 +218,10 @@ export function validateCellResult(result) {
     // A record written before ruling 1355 stored an incomplete result's no-verdict over a failure it proved: it still
     // conforms, and whoever judges it reads the verdict from its rows (recordedVerdict), never the one it stored.
     const before1355 = result.complete === false && result.verdict === 'no-verdict' && expected === 'fail';
-    if (expected !== result.verdict && !before1355) out.push(`verdict ${result.verdict} does not follow from the rows and complete (${expected})`);
+    // A record written before ruling 1358 stored the verdict its observation's rows moved, read then as judged rows.
+    const before1358 = result.rows.some(row => row && typeof row === 'object' && isObservationRow(row) && row.observation === undefined)
+      && verdictOver({complete: result.complete === true, rows: result.rows, judgesInterference: result.judgesInterference === true}, provenAsJudged) === result.verdict;
+    if (expected !== result.verdict && !before1355 && !before1358) out.push(`verdict ${result.verdict} does not follow from the rows and complete (${expected})`);
   }
   const seen = new Set();
   for (const row of result.rows) {

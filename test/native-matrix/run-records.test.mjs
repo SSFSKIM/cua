@@ -205,6 +205,8 @@ test('Acceptance 3: after TextEdit\'s background click, a probe keystroke into F
   assert.deepEqual(probes[0].slice(0, 2), ['probe', 'keystroke']);
   assert.match(probes[0][probes[0].indexOf('--window') + 1], /^\d+,100,100,800,600$/);
   assert.equal(probes[0][probes[0].indexOf('--text') + 1], 'scene-file-007');
+  // Ruling 1362: the window's title hash as the oracle's after-read last read it named.
+  assert.equal(probes[0][probes[0].indexOf('--title-hash') + 1], (await import('../../scripts/native-matrix/lane.mjs')).DRY_TITLE_HASH);
   assert.equal(probes[1][1], 'finish');
   const order = calls.map(c => (c.code.includes(click.check) ? 'check' : c.code.includes('witness.prepare') ? 'witness.prepare' : c.code.includes('witness.check') ? 'witness.check' : null)).filter(Boolean);
   assert.deepEqual(order, ['check', 'witness.prepare', 'witness.check']);

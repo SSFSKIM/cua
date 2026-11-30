@@ -128,17 +128,24 @@ const PASTE_DONE = 'every ⌘V and Return of the paste had gone before the probe
 // judge's FAIL, an unordered one its no verdict. -> null or why not.
 const pasteInFlight = order => (order.before === 0 ? PASTE_UNBEGUN
   : order.before >= FIRES_PASTE_KEYS && order.after.length === 0 && order.unordered.length === 0 ? PASTE_DONE : null);
-// Where the probe's send (`probeSendOf`) fell against the request (`requestIntervalOf`): inside only with both ends more
-// than ORDER_GAP_MS within it; within a millisecond of either end, whether it fell inside cannot be read. -> null or why.
-export function sendInRequest(send, request) {
+// Where the probe's send (`probeSendOf`) fell against a span (`name` in the reason): inside only with both ends more than
+// ORDER_GAP_MS within it; within a millisecond of either end, whether it fell inside cannot be read. -> null or why.
+function sendWithin(send, span, name) {
   if (!send) return 'the probe printed no send times (sentAt, sentDoneAt): where its keystroke fell cannot be read';
-  if (!request) return 'the action reported no interval (nothing was posted, or the engine reported none)';
-  if (request.from - send.to > ORDER_GAP_MS) return `the probe's keystroke went ${request.from - send.to} ms before the request`;
-  if (send.from - request.to > ORDER_GAP_MS) return `the probe's keystroke went ${send.from - request.to} ms after the request`;
-  if (send.from - request.from <= ORDER_GAP_MS) return `the probe's keystroke went within ${ORDER_GAP_MS} ms of the request's start: whether it fell inside cannot be read`;
-  if (request.to - send.to <= ORDER_GAP_MS) return `the probe's keystroke went within ${ORDER_GAP_MS} ms of the request's end: whether it fell inside cannot be read`;
+  if (!span) return 'the action reported no interval (nothing was posted, or the engine reported none)';
+  if (span.from - send.to > ORDER_GAP_MS) return `the probe's keystroke went ${span.from - send.to} ms before ${name}`;
+  if (send.from - span.to > ORDER_GAP_MS) return `the probe's keystroke went ${send.from - span.to} ms after ${name}`;
+  if (send.from - span.from <= ORDER_GAP_MS) return `the probe's keystroke went within ${ORDER_GAP_MS} ms of ${name}'s start: whether it fell inside cannot be read`;
+  if (span.to - send.to <= ORDER_GAP_MS) return `the probe's keystroke went within ${ORDER_GAP_MS} ms of ${name}'s end: whether it fell inside cannot be read`;
   return null;
 }
+// Against the request (`requestIntervalOf`; firesPaste's).
+export const sendInRequest = (send, request) => sendWithin(send, request, 'the request');
+// Whether a probe row that qualifies by overlap (concurrent use, intervention fires) overlapped the action (ruling 1362):
+// the probe's key down (`probeSendOf`) inside the engine's action interval (`intervalOf`). Its post time comes before
+// the gate's reads, so a probe delayed past the action could read as concurrent by it while the typing ran alone. No
+// send times: a miss, retried. -> null or why not.
+export const overlapValidity = (answer, interval) => sendWithin(probeSendOf(answer), interval, 'the action\'s interval');
 // Whether a firesPaste sample's probe fell where the cell can judge it, retried like any probe row's validity when not:
 // its send (the first key down, `probeSendOf`; `postedAt` comes before the probe's window and Accessibility reads)
 // inside the request (the cell's call to its answer, `requestIntervalOf`), not the engine's action interval, which ends
@@ -204,7 +211,8 @@ export function requestIntervalOf(act) {
   return Number.isFinite(callAt) && Number.isFinite(endAt) ? {from: callAt, to: endAt, source: 'cell'} : null;
 }
 
-// Whether a post at `postedAt` makes the sample valid. -> null, or why it is invalid.
+// Whether a time at `postedAt` falls in the interval (the input-source switch's, ./unicode-run.mjs; a keystroke's overlap
+// is overlapValidity's). -> null, or why it is invalid.
 export function postValidity(postedAt, interval) {
   if (!Number.isFinite(postedAt)) return 'the probe printed no post time';
   if (!interval) return 'the action reported no interval (nothing was posted, or the engine reported none)';

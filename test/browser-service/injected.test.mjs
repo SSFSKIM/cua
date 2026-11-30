@@ -8,13 +8,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {CdpController} from '../../src/browser-service/cdp.mjs';
-import {Deadline} from '../../src/browser-service/budgets.mjs';
+import {Deadline, LATE_ANSWER_MS} from '../../src/browser-service/budgets.mjs';
 import {BrowserServiceError} from '../../src/browser-service/errors.mjs';
 import {HELPER_MISSING, INJECTED_GLOBAL, InjectedScripts, WORLD_NAME, installExpression, pageError} from '../../src/browser-service/injected.mjs';
 import {FAKE_INJECTED_SOURCE, el, iframe, pageWorld} from './support/page-world.mjs';
 import {BackendApi, connect} from '../../src/browser-service/backend.mjs';
 import {nativePipe, startRealHost} from './support/real-host.mjs';
 import {defaultCdp} from '../helpers/fake-cua-extension.mjs';
+
+const ATTACH_SETUP = new Set(['Emulation.setFocusEmulationEnabled', 'Page.enable', 'Target.setAutoAttach']);   // an attach's own commands
 
 const TAB = 7;
 const MAIN = `MAIN-${TAB}`;
@@ -111,8 +113,11 @@ test('every call carries the command\'s remaining budget; none is dispatched onc
   const {browser, injected} = setup();
   const deadline = new Deadline(1500);
   await injected.evaluateValue({tabId: TAB}, undefined, '1', {deadline});
+  // A locator's command carries what is left of the budget and the late answer of one already sent (#623); the
+  // attach's setup, what is left of the budget.
   for (const call of browser.calls.filter(c => c.op === 'executeCdp')) {
-    assert.ok(call.timeoutMs > 0 && call.timeoutMs <= 1500, `${call.method} carried ${call.timeoutMs}`);
+    const late = ATTACH_SETUP.has(call.method) ? 0 : LATE_ANSWER_MS;
+    assert.ok(call.timeoutMs > late && call.timeoutMs <= 1500 + late, `${call.method} carried ${call.timeoutMs}`);
   }
   const evaluation = browser.calls.filter(c => c.method === 'Runtime.evaluate').at(-1);
   assert.ok(evaluation.params.timeout > 0 && evaluation.params.timeout <= 1500, 'the in-page run is bounded too');

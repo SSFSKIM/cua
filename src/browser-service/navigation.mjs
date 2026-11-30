@@ -5,13 +5,16 @@
 // The four navigation commands. A navigation is armed before it is sent: the wait accepts the main frame committing a
 // document other than the one it left (or the URL asked for, or a same-document move), then its DOMContentLoaded or
 // load event. Every CDP call of the command shares one Deadline of timeout_ms (10 s by default), so the host's own
-// timeouts never outlast the command. The history commands wait, as the vendor's do, for a load that starts within
+// timeouts never outlast the command; for a navigation to a URL that budget, the page's, starts at Page.navigate and
+// the commands before it (the document's state, Page.enable, the frame tree) are Chrome's, on the action's readying
+// budget, the one its attach spent from (#623); spent there, the goto fails before Page.navigate. A Page.navigate sent and timed out says the navigation may have happened and was not sent again (errors.mjs
+// sentOnce). The history commands wait, as the vendor's do, for a load that starts within
 // 250 ms (cdp.mjs waitForPageLoadEvent). Dropped from ra: site status and the URL policy's authorization and the
 // history restoration after a blocked navigation (no site policy), the extension's Page.navigationBlocked, the
 // download interception of document responses (M2's downloads.mjs registers its own) and the credential observation
 // gate. The URL itself is checked as the vendor's Cz checks it (errors.mjs checkNavigationUrl).
-import {Deadline, LOAD_MS} from './budgets.mjs';
-import {checkNavigationUrl} from './errors.mjs';
+import {Deadline, LOAD_MS, readyingDeadline} from './budgets.mjs';
+import {checkNavigationUrl, sentOnce, sentOnceSentence} from './errors.mjs';
 
 const normalizedUrl = url => {                                                                                       // eo
   if (typeof url !== 'string') return undefined;
@@ -80,15 +83,20 @@ async function navigateUrl(params, session) {
   const url = params.url;
   checkNavigationUrl(url);
   const timeoutMs = timeoutOf(params);
-  const deadline = new Deadline(timeoutMs);
+  // The readying budget the attach already spent from (one for the action): spent, the goto ends here, before
+  // anything with an effect was sent, with the deadline's own sentence.
+  const ready = readyingDeadline();
   const abort = new AbortController();
   const sessionId = session.getCurrentSessionId();
-  const state = await session.cdp.readDocumentState(tabId, {deadline});
+  const state = await session.cdp.readDocumentState(tabId, {deadline: ready});
   const previousUrl = normalizedUrl(state?.href);
   const targetUrl = normalizedUrl(url);
-  await session.cdp.call(tabId, 'Page.enable', {}, {deadline});
-  const frame = await mainFrame(tabId, session, deadline);
+  await session.cdp.call(tabId, 'Page.enable', {}, {deadline: ready});
+  const frame = await mainFrame(tabId, session, ready);
+  ready.check();
   const settled = navigationSettled({mainFrameId: frame?.id, previousUrl, targetUrl});
+  const deadline = new Deadline(timeoutMs);
+  const navigation = {};
   // What the page did before the navigation was sent: it must not have navigated on its own meanwhile.
   let current = frame;
   let started = null;
@@ -108,12 +116,12 @@ async function navigateUrl(params, session) {
   }).then(event => ({event}), error => (abort.signal.aborted ? {event: undefined} : {error}));
   try {
     const result = await session.cdp.call(tabId, 'Page.navigate', {url}, {
-      deadline,
+      deadline, effect: navigation,
       beforeDispatch: () => {
         if (abort.signal.aborted || detached || session.getCurrentSessionId() !== sessionId) throw new Error('The browser session changed before navigation started.');
         if (current !== frame || started != null) throw new Error('The tab changed before navigation started.');
       },
-    });
+    }).catch(error => { throw sentOnce(error, navigation, sentOnceSentence('The navigation')); });
     if (result.errorText) {
       const shown = shownUrl(url) ?? 'this page';
       throw new Error(`Browser Use cannot open ${shown} in tab ${tabId}. Browser reported: ${result.errorText.replaceAll(url, shown)}`);

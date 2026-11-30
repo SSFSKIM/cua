@@ -324,6 +324,16 @@ test('no approved engine and a pending build below the minimum: the row does not
   assert.ok(!inPlace.row.detail.includes(APPROVE), inPlace.row.detail);
   assert.ok(inPlace.row.detail.includes(`${STALE}, and the bundle at ${BUNDLE} already is this plugin's engine source, which cua install --engine leaves as it is: `
     + `remove ${PENDING.replace('/cua Engine.app', '')} and ${BUNDLE.replace('/cua Engine.app', '/pending.json')}, then cua engine approve (the owner at the console) approves that bundle`), inPlace.row.detail);
+  // HIGH re-review G: install leaves the bundle only when it is also signed by the configured identity; a bundle of the
+  // source's build that is unsigned, unreadably signed, ad hoc or another identity's is rebuilt by install, and approve
+  // would refuse an unsigned or unreadable one, so nothing is advised removed.
+  for (const signature of [{kind: null, identityMatches: null}, {kind: 'unreadable', identityMatches: null, reason: 'codesign did not finish within 60 s'},
+    {kind: 'adhoc', identityMatches: false}, {kind: 'identity', identityMatches: false}]) {
+    const read = facts({approved: signature.kind === 'unreadable' ? null : false, approvedBuild: null, pending: slot, running: false, status: null, signature});
+    const unsigned = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: false, read, pending: pendingBuild({engineVersion: '0.1.5'})});
+    assert.ok(!/remove /.test(unsigned.row.detail), `${signature.kind}: ${unsigned.row.detail}`);
+    assert.ok(unsigned.row.detail.includes(`${STALE}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`), unsigned.row.detail);
+  }
   // A pending build that meets the minimum, or one whose version is not read, is still the one to approve.
   for (const pending of [pendingBuild(), null]) {
     const fresh = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: false, read: unapproved, pending});

@@ -25,6 +25,7 @@
 // share of the browser behaviour (the initial snapshot of a created or bound tab, emit options, inventory settlement,
 // the DOM-only Tab's input wrappers) is src/cua-api's facade, not this module.
 import * as z from "./vendor/zod/external.js";
+import { LOCATOR_DIAGNOSTIC_SCRIPT } from "./locator-diagnostic.mjs";
 
 var defineProperty = Object.defineProperty;
 var defineExports = (t, r) => {
@@ -3079,17 +3080,17 @@ var PlaywrightLocator = class e {
       })
     ).value;
   }
-  // cua's: the vendor's client reads the matches with an evaluateAll of its own script (1 s). cua's asks the service
-  // for its locator diagnostic instead: `diagnostic: true` and no script of its own (an empty one), which the service
-  // answers with the read it holds, in the selector engine's world, bounded hard at 1 s (#623: no readying, no late
-  // answer). A caller's evaluateAll can't ask for it: its script is never empty and no option of its sets the flag. A
-  // read that does not answer in time leaves the action's own failure.
+  // cua's: the vendor's client reads the matches with an evaluateAll of its own script (1 s). cua's sends the
+  // locator diagnostic's script (./locator-diagnostic.mjs) marked `diagnostic: true`, which cua's service recognises
+  // and answers with the read it holds, in the selector engine's world, bounded hard at 1 s (#623: no readying, no
+  // late answer). A caller's evaluateAll can't ask for it: no option of its sets the flag, and the service runs a
+  // script it doesn't hold in the main world. A read that does not answer in time leaves the action's own failure.
   async #locatorDiagnostic() {
     return (
       await this.#a.send({
         command: PlaywrightEvaluate.create({
           browser_id: this.#e,
-          script: "",
+          script: LOCATOR_DIAGNOSTIC_SCRIPT,
           selector: this.#r,
           selector_mode: "all",
           tab_id: this.#t,

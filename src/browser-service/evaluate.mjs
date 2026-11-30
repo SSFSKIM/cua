@@ -30,6 +30,7 @@ import {BrowserServiceError} from './errors.mjs';
 import {CREDENTIAL_FIELDS, isProtectedCredentialField, remoteObjects} from './injected.mjs';
 import {SELECTOR_DEADLINE_EXCEEDED, attemptBudget, finalError} from './selectors.mjs';
 import {tabIdOf} from './tabs.mjs';
+import {LOCATOR_DIAGNOSTIC_SCRIPT, locatorDiagnostic} from '../cua-api/locator-diagnostic.mjs';
 
 export const RESULT_LIMITS = Object.freeze({maxDepth: 8, maxArrayLength: 2000, maxObjectKeys: 200, maxStringLength: 200000});   // lZ, cZ, uZ, dZ
 const POLL_MS = 100;                                                                                                   // pZ
@@ -403,37 +404,18 @@ export class PageEvaluator {
   }
 }
 
-// The locator diagnostic (#623, #608): what cua's client appends to a failed locator action's error (browser-client.mjs
-// actionError), asked for as a playwright_evaluate with `selector_mode: 'all'`, `diagnostic: true` and an empty script,
-// which no caller's evaluateAll sends. The service answers it with its own read, `locatorDiagnostic`, never a script
-// the request carries: a request with a script of its own is an ordinary evaluate, in the main world, whatever its
-// flag says. The read runs where the selector engine queried, as one evaluate, the vendor's read-only shape
-// (prepareReadonlyLocatorAll). The main-world route hands each match across worlds by its own round trips (2 per match:
-// about 507 for 251), which a starved hidden tab does not answer within the diagnostic's hard 1 s (index.mjs). The
-// engine's world may run it because the service holds the code and it reads only DOM properties (tag, attributes,
-// text, client rects, disabled), which read the same in any world, and in this one past any getter or override the
-// page defined. A caller's script keeps the main world (the owner's ruling).
-export const isLocatorDiagnostic = params => params.diagnostic === true && params.selector_mode === 'all' && params.script === '';
-
-// Runs in the page, in the selector engine's world: the matches' count, how many are visible, and the first five,
-// each string cut to 120 characters there, so a page's huge attribute does not cross CDP.
-function locatorDiagnostic(elements) {
-  const cut = value => (typeof value === 'string' && value.length > 120 ? value.slice(0, 120) : value);
-  const visible = element => element.getClientRects().length > 0;
-  return {
-    matchCount: elements.length,
-    visibleCount: elements.reduce((count, element) => count + +visible(element), 0),
-    matches: elements.slice(0, 5).map(element => ({
-      tag: cut(element.tagName.toLowerCase()),
-      role: cut(element.getAttribute('role')),
-      type: cut(element.getAttribute('type')),
-      ariaLabel: cut(element.getAttribute('aria-label')),
-      text: element.textContent?.trim().slice(0, 120) ?? '',
-      visible: visible(element),
-      disabled: 'disabled' in element && !!element.disabled,
-    })),
-  };
-}
+// The locator diagnostic (#623, #608, ../cua-api/locator-diagnostic.mjs): cua's client sends its script marked
+// `diagnostic: true` with `selector_mode: 'all'` after a locator action failed. The service answers exactly that request
+// with `locatorDiagnostic`, the code it holds, never a script the request carries: a request whose script is any other
+// is an ordinary evaluate, in the main world, whatever its flag says. The read runs where the selector engine queried,
+// as one evaluate, the vendor's read-only shape (prepareReadonlyLocatorAll). The main-world route hands each match
+// across worlds by its own round trips (2 per match: about 507 for 251), which a starved hidden tab does not answer
+// within the diagnostic's hard 1 s (index.mjs). The engine's world may run it because the service holds the code and
+// it reads only DOM properties (tag, attributes, text, client rects, disabled), which read the same in any world, and
+// in this one past any getter or override the page defined. A caller's script keeps the main world (the owner's
+// ruling).
+export const isLocatorDiagnostic = params => params.diagnostic === true && params.selector_mode === 'all'
+  && params.script === LOCATOR_DIAGNOSTIC_SCRIPT;
 
 export const EVALUATE_HANDLERS = {
   async playwright_evaluate(params, session) {

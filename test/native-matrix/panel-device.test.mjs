@@ -545,3 +545,38 @@ test('the AX helper compiles; off a GitHub-hosted runner close and readings refu
     assert.match(strip.stderr, /^usage: panel-ax /);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
+
+// The whole-branch review's scalpel-2#7 (ruling 1141): the helper itself checks, at the action's boundary, that the pid
+// it is given is a fixture's own process (by its bundle id: a scene app the run drives, or the Open and Save panel
+// service), before any Accessibility call, the trust check included; a system prompt's process, or any other, is
+// refused with exit 3 and nothing on stdout. The caller's own selection is not taken on trust.
+test('the AX helper refuses a pid that is no fixture\'s process before any Accessibility call; system prompts are never fixtures', () => {
+  const source = fs.readFileSync(new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url), 'utf8');
+  const fixtures = /let FIXTURE_BUNDLES: Set<String> = \[([^\]]*)\]/.exec(source)?.[1];
+  assert.ok(fixtures, 'the helper names the fixtures\' bundle ids');
+  assert.deepEqual(fixtures.split(',').map(s => s.trim().replace(/"/g, '')).sort(),
+    ['com.apple.TextEdit', 'com.apple.appkit.xpc.openAndSavePanelService', 'com.apple.finder', 'com.google.chrome.for.testing', 'io.github.ssfskim.cua.fixture.electron'].sort());
+  for (const prompt of ['UserNotificationCenter', 'universalAccessAuthWarn', 'SecurityAgent', 'coreservices.uiagent']) assert.ok(!fixtures.includes(prompt), prompt);
+  const check = source.indexOf('guard let owner, FIXTURE_BUNDLES.contains(owner) else');
+  assert.ok(check > 0, 'the ownership check');
+  assert.ok(check < source.indexOf('AXIsProcessTrusted()') && check < source.indexOf('AXUIElementCreateApplication(pid)'), 'before any Accessibility call');
+  assert.ok(check > source.indexOf('if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted"'), 'after the hosted check');
+});
+
+// Compiled and run as on a hosted runner against this test's own process (no window, no fixture): refused at the
+// ownership check, which comes before any Accessibility call, so nothing of Accessibility is asked here.
+test('the compiled AX helper refuses a pid that is no fixture\'s process, every verb, exit 3', {skip: process.platform !== 'darwin' || !fs.existsSync(swiftc)}, () => {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'panel-ax-'));
+  try {
+    const bin = join(dir, 'panel-ax');
+    execFileSync(swiftc, ['-O', new URL('../../scripts/native-matrix/panel-ax.swift', import.meta.url).pathname, '-o', bin], {stdio: ['ignore', 'pipe', 'pipe'], timeout: 300_000});
+    const pid = String(process.pid);
+    for (const args of [['move', pid, '0,0,10,10', '20,20,10,10'], ['cancel', pid, '0,0,10,10'], ['close', pid, '0,0,10,10'], ['raise', pid, '0,0,10,10'],
+      ['empty', pid, '0,0,10,10', 'AXTextArea', 'x'], ['element', pid, '0,0,10,10', 'focused']]) {
+      const out = spawnSync(bin, args, {env: {...process.env, RUNNER_ENVIRONMENT: 'github-hosted'}, encoding: 'utf8', timeout: 30_000});
+      assert.equal(out.status, 3, `${args[0]}: ${out.stderr}`);
+      assert.match(out.stderr, new RegExp(`^panel-ax ${args[0]}: refused: pid ${pid} is .+, not a fixture's process`));
+      assert.equal(out.stdout, '');
+    }
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});

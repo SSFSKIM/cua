@@ -74,6 +74,11 @@
 // Hosted only (rulings 1188, 1195, 1221, 1229(b), 1278 (b) and 1292): move, cancel, empty, caret, close and raise act on another app's windows, and element and
 // readings serve only hosted runs, so each refuses off a GitHub-hosted runner here, before any Accessibility call, however the binary was run (exit 3). It never asks
 // for a grant: an untrusted process answers {"trusted": false} and touches nothing.
+// Only a fixture's own process (ruling 1141; the whole-branch review's scalpel-2#7): the pid must be one the run's scenes
+// run under or the Open and Save panel service, by its bundle id (FIXTURE_BUNDLES), checked here at the action's
+// boundary, before any Accessibility call, whatever the caller chose; any other pid, a system prompt's above all
+// (UserNotificationCenter, universalAccessAuthWarn, SecurityAgent, CoreServicesUIAgent), is refused (exit 3).
+import AppKit
 import ApplicationServices
 import CryptoKit
 import Foundation
@@ -93,6 +98,24 @@ guard args.count >= 4, ["move", "cancel", "element", "empty", "caret", "close", 
 }
 if ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] != "github-hosted" {
   FileHandle.standardError.write(Data("panel-ax \(args[1]): refused: it runs only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted), never on a Mac of the owner's\n".utf8))
+  exit(3)
+}
+// The scenes' apps (../repl-parity/scenes-mac.mjs SCENES: TextEdit, Finder, Chrome for Testing, the Electron fixture) and
+// the service that serves TextEdit's Open and Save panels out of process.
+let FIXTURE_BUNDLES: Set<String> = ["com.apple.TextEdit", "com.apple.finder", "com.google.chrome.for.testing", "io.github.ssfskim.cua.fixture.electron", "com.apple.appkit.xpc.openAndSavePanelService"]
+// A process's bundle id: NSRunningApplication's, else (an XPC service it does not answer for) its executable's enclosing
+// bundle's (<bundle>/Contents/MacOS/<executable>). nil when neither is read.
+func bundleIdentifier(of pid: pid_t) -> String? {
+  if let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier { return id }
+  var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+  guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+  let executable = URL(fileURLWithPath: String(cString: path))
+  guard executable.deletingLastPathComponent().lastPathComponent == "MacOS" else { return nil }
+  return Bundle(url: executable.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent())?.bundleIdentifier
+}
+let owner = bundleIdentifier(of: pid)
+guard let owner, FIXTURE_BUNDLES.contains(owner) else {
+  FileHandle.standardError.write(Data("panel-ax \(args[1]): refused: pid \(pid) is \(owner ?? "no readable bundle"), not a fixture's process: only the run's scene apps and the Open and Save panel service are acted on or read, never a system prompt\n".utf8))
   exit(3)
 }
 guard AXIsProcessTrusted() else { emit(["trusted": false]); exit(0) }

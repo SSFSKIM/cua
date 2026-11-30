@@ -7,7 +7,7 @@
 # lane and D2 (2 runs each).
 # usage: arm-plan.sh <fdaff715 engine>
 set -u
-T=/Users/new/.local/share/cua-171/task116
+T=/Users/owner/.local/share/cua-171/task116
 S=$T/scripts
 C=$1
 "$S/arm-chain.sh" "$C" zero || exit $?

@@ -98,7 +98,7 @@
   "protocolVersion": "2025-06-18",
   "environment": {
     "CUA_REPL_HOST": "cua",
-    "CUA_NODE": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+    "CUA_NODE": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
     "CUA_SHIM_SURFACES": "computer",
     "CUA_SHIM_PERSIST": "session",
     "CUA_SHIM_SECRETS": "off",
@@ -122,11 +122,11 @@
   "elicitations": [],
   "complete": true,
   "commit": "a5ccc1b40b85fd688cd4f47d52a70ee3a09ec09b",
-  "checkout": "/home/admin/Developer/GitHub/cua-parity",
-  "home": "/home/admin/.local/share/cua",
+  "checkout": "/home/user/Developer/GitHub/cua-parity",
+  "home": "/home/user/.local/share/cua",
   "node": "v22.23.3",
   "ownNode": {
-    "path": "/home/admin/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
+    "path": "/home/user/.local/share/cua-parity-node/node-v24.18.0-linux-arm64/bin/node",
     "version": "v24.18.0"
   },
   "runtime": {

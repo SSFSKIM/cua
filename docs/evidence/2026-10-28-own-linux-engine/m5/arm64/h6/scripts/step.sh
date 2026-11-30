@@ -5,7 +5,7 @@
 # step as the gate gives it, capped at 45 minutes. Its own lines start with "step.sh ".
 # usage: step.sh <step> <out root>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
 ACC=$D/m5/home-arm64-042
 step=$1; OUT=$2

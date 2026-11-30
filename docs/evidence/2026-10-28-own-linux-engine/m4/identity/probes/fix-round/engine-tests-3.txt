@@ -1,4 +1,4 @@
-   Compiling cua-linux-engine v0.3.0 (/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine)
+   Compiling cua-linux-engine v0.3.0 (/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine)
     Finished `release` profile [optimized] target(s) in 49.90s
      Running unittests src/main.rs (target/x86_64-unknown-linux-musl/release/deps/cua_engine-f86da8353d3ee9a4)
 
@@ -121,7 +121,7 @@ test engine::elements::tests::an_empty_or_ambiguous_action_is_refused ... ok
 test engine::elements::tests::the_point_is_the_floored_centre_of_what_the_window_shows ... ok
 test engine::identity_faults::a_context_menu_copy_on_a_window_told_apart_by_position_opens_no_menu_and_copies_nothing ... dbus-daemon[1976096]: [session uid=501 pid=1976096] Activating service name='org.a11y.Bus' requested by ':1.0' (uid=501 pid=1977871 comm="python3 -c import gi; gi.require_version('Gtk', '3" label="unconfined")
 dbus-daemon[1976096]: [session uid=501 pid=1976096] Successfully activated service 'org.a11y.Bus'
-dbus-daemon[1977881]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=501 pid=1977882 comm="python3 /Users/new/Developer/GitHub/cua/.claude/wo" label="unconfined")
+dbus-daemon[1977881]: Activating service name='org.a11y.atspi.Registry' requested by ':1.1' (uid=501 pid=1977882 comm="python3 /Users/owner/Developer/GitHub/cua/.claude/wo" label="unconfined")
 dbus-daemon[1977881]: Successfully activated service 'org.a11y.atspi.Registry'
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
 ok

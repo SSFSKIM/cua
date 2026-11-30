@@ -4,7 +4,7 @@
 # lane: cua (none), atomic (press through the threshold under one server grab), watch (the engine sees the real
 # pointer's events), first4 (the first motion straight to 4 px), b50 (the first step to 4 px, then up to 50 ms for the
 # take, Chromium only). TRIALS a lane (default 10). Output under task20/runs/cand-stray-<name>/.
-T=/Users/new/.local/share/cua-171/task20
+T=/Users/owner/.local/share/cua-171/task20
 ENGINE=$T/cua-engine-proto TRIALS=${TRIALS:-10} LANES=cua,cua:atomic,cua:watch,cua:first4,cua:b50 "$T/run-cold.sh" "cand-stray-${1:-nudge1}" \
   --prelude dedicated --stray "${STRAY:-nudge:1}" \
   --variant "atomic=--drag-atomic-press" \

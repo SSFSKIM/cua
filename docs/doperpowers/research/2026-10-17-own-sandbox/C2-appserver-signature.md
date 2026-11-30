@@ -5,7 +5,7 @@ Everything below is static: I read files, ran `strings`, `nm -u`, `otool -L`/`-t
 Path abbreviations:
 - R = `~/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64`
 - O = `R/cua_node/lib/node_modules/@oai`
-- T = `/Users/new/.claude/jobs/1ea561bc/tmp`
+- T = `/Users/owner/.claude/jobs/1ea561bc/tmp`
 - NR = `T/116-node-repl-embedded` (JavaScript recovered from node_repl's binary)
 - SS = `O/sky/dist/project/cua/sky_js/src`
 - H = `O/sky/Codex Computer Use.app/Contents`

@@ -8,12 +8,12 @@
   "minutes": 5,
   "run_name": null,
   "checkout": {
-    "root": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/",
+    "root": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/",
     "commit": "514f5c62dd6c74b1ed24c48f112ca9c35a70eece",
     "clean": true
   },
   "candidate": {
-    "path": "/Users/new/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64",
+    "path": "/Users/owner/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64",
     "sha256": "f7c12e9bc2ca415050c9dd0f955012aedc3f5d0e1fbcd8661daea7bee0b83937",
     "record": {
       "gate": true,
@@ -49,17 +49,17 @@
       }
     }
   },
-  "command": "/Users/new/.local/share/cua-171/locked.sh t18-gate /usr/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-gate/gate.mjs run FB --candidate /Users/new/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64 --out /Users/new/.local/share/cua-171/gate/out",
+  "command": "/Users/owner/.local/share/cua-171/locked.sh t18-gate /usr/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate/scripts/linux-engine-gate/gate.mjs run FB --candidate /Users/owner/.local/share/cua-171/gate/artifact/cua-engine-0.4.0-linux-x64 --out /Users/owner/.local/share/cua-171/gate/out",
   "argv": [
     "scripts/linux-engine-diff/services.mjs",
     "--vendor-js",
-    "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky",
+    "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky",
     "--engine",
     "/tmp/cua171-candidate-VUjuqS/cua-engine",
     "--scenes",
     "over-budget",
     "--out",
-    "/Users/new/.local/share/cua-171/gate/out/FB.release-gate/run"
+    "/Users/owner/.local/share/cua-171/gate/out/FB.release-gate/run"
   ],
   "started": "2026-11-13T12:40:29.838Z",
   "finished": "2026-11-13T12:40:52.673Z",

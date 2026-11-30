@@ -40,14 +40,14 @@
     {
       "path": "docs/evidence/2026-10-14-own-repl-host-parity/m5/mini/all-vendor-2",
       "files": {
-        "meta.json": "e6a6ff8bb849194d26b819cb8bcea58110ab40dc1be0dd290be6459a40b1868a",
+        "meta.json": "eac13a1d832e5148be3efd4ac3eee6d7e4fd2096d2be11e9a624ba0d4b64d5cb",
         "results.jsonl": "f46cd01a416b4902a45dc503f965460c097e667bcffe0940ea0b4aaebec38560"
       }
     },
     {
       "path": "docs/evidence/2026-10-14-own-repl-host-parity/m5/mini/all-cua",
       "files": {
-        "meta.json": "b6aa05165c5e5b97844597cefb04f4a324d2ac79e4fdd7f40894f0a0d006e9e5",
+        "meta.json": "990b8d25e5194eae6f61835c219ab756ed5fd5f28cb61ade66eed52bb6ed4daa",
         "results.jsonl": "971942b8ae5cd3425e928cca8607377c2b05befe2b13a62b924d55d94b1bc96b"
       }
     }

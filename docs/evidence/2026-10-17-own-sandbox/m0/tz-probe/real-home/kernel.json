@@ -11,10 +11,10 @@
   "platform": "darwin",
   "arch": "arm64",
   "node": {
-    "path": "/Users/new/cua-115/home/node/24.22.0/bin/node",
+    "path": "/Users/owner/cua-115/home/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
-  "codex": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "codex": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "home": {
     "class": "real"
   },
@@ -745,7 +745,7 @@
   ],
   "launcherIdentity": {
     "launcher": "codex",
-    "path": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+    "path": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
     "sha256": "50ac633af64851511f9bbc71032cdae7f1ba20b3234c189687d61ba846c354c5"
   },
   "profile": "the Codex CLI's scoped profile (one profile for both roles)",

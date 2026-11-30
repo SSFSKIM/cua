@@ -5,7 +5,7 @@ Date: 2026-10-06. Read-only research: nothing in the cua repo was changed, and t
 Abbreviations used below:
 - `RT` = `~/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64` (the installed darwin release)
 - `OAI` = `RT/cua_node/lib/node_modules/@oai`
-- `DEB` = OpenAI's official Linux package `chatgpt_26.928.40906_amd64.deb` (see (b)). Excerpts are under `/Users/new/.claude/jobs/1ea561bc/tmp/deb/` (the `x/` tree, `postinst`, `data.list`).
+- `DEB` = OpenAI's official Linux package `chatgpt_26.928.40906_amd64.deb` (see (b)). Excerpts are under `/Users/owner/.claude/jobs/1ea561bc/tmp/deb/` (the `x/` tree, `postinst`, `data.list`).
 
 ## Headline
 
@@ -208,10 +208,10 @@ The manifest body is unchanged: `type: stdio`, `allowed_origins` `chrome-extensi
 - **Host lifetime.** The darwin residue item 10 (the host exits about a minute after the extension wakes) applies here too, and is unexamined on Linux.
 
 ## Sources
-- `/Users/new/Developer/GitHub/cua/runtime/releases/26.928.40906-darwin-arm64.json`
-- `/Users/new/Developer/GitHub/cua/src/runtime/{manifest,checks,install,launch,layout,doctor,sandbox,chrome-component,login}.mjs`
-- `/Users/new/Developer/GitHub/cua/src/chrome/registration.mjs`, `src/profiles/chrome.mjs`, `src/services/sky.mjs`, `src/mcp/surface.mjs`
-- `/Users/new/Developer/GitHub/cua/docs/doperpowers/specs/2026-10-03-phase-c-execution-report.md:105-107`; `2026-10-02-standalone-cua-design.md:550`
+- `/Users/owner/Developer/GitHub/cua/runtime/releases/26.928.40906-darwin-arm64.json`
+- `/Users/owner/Developer/GitHub/cua/src/runtime/{manifest,checks,install,launch,layout,doctor,sandbox,chrome-component,login}.mjs`
+- `/Users/owner/Developer/GitHub/cua/src/chrome/registration.mjs`, `src/profiles/chrome.mjs`, `src/services/sky.mjs`, `src/mcp/surface.mjs`
+- `/Users/owner/Developer/GitHub/cua/docs/doperpowers/specs/2026-10-03-phase-c-execution-report.md:105-107`; `2026-10-02-standalone-cua-design.md:550`
 - `RT/cua_node/{manifest.json,bin/setup.sh,bin/setup.ps1}` and `OAI/{sky,cua,cua-repl,browser-desktop}` (paths as cited above)
 - `~/codex-app-src/readable/cua-node-0.0.24/README.md`
 - https://persistent.oaistatic.com/codex-app-prod/linux/deb/dists/stable/InRelease and `.../pool/main/c/chatgpt/`

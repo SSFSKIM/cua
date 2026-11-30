@@ -3,9 +3,9 @@
 # user-data dir), Chrome for Testing with cua's extension unpacked on a private Xvfb display, profile `harness` added and
 # bound there; then probe.mjs on the gesture tree (old) and the wheel tree (new), idle and with 2 CPU burners per core.
 # Stops only what it started (its Xvfb, its Chrome, its burners). Run under the host lock:
-#   /Users/new/.local/share/cua-171/locked.sh flakes bash run.sh <trials>
+#   /Users/owner/.local/share/cua-171/locked.sh flakes bash run.sh <trials>
 set -u
-D=/Users/new/.local/share/cua-171/flakes/linux-scroll
+D=/Users/owner/.local/share/cua-171/flakes/linux-scroll
 TRIALS=${1:-10}
 S=$D/run-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$S"

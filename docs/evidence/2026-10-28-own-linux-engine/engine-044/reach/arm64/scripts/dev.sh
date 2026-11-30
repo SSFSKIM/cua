@@ -6,9 +6,9 @@
 # pin. CUA_HOME is the acceptance home home-arm64-044. A development measurement, never counted.
 # usage: dev.sh <name> <family> <plan> <rounds> <trials|-> <load factor|0> <label>=<engine>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-dev
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-dev
 ACC=$D/m5/home-arm64-044
 E=$ACC/engine/linux/cua-engine
 PIN=f54b2aeb8e00676a9f521410156c9bdd1b578e2308724013eef2eb6145c7da3e
@@ -25,7 +25,7 @@ log "$name: queued at harness $(git -C "$G" rev-parse HEAD) ($(git -C "$G" statu
 cd "$G" || exit 2
 CUA_LOCK_MAX=50m "$D/locked.sh" h9-arm64 bash -c '
   [ -e "'"$D"'/hold-sittings" ] && { echo "hold-sittings present at the hold: not started"; exit 5; }
-  exec env CUA_HOME="'"$ACC"'" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  exec env CUA_HOME="'"$ACC"'" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     timeout -s TERM -k 60 45m node "'"$T"'/t132-run.mjs" "$@"' _ "$G" "$OUT" "$@"
 code=$?
 log "$name: end exit $code load=$(cut -d' ' -f1-3 /proc/loadavg)"

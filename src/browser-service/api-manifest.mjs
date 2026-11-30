@@ -1990,7 +1990,7 @@ export const API_MANIFEST = {
       ]
     },
     "LocatorPressSequentiallyOptions": {
-      "text": "type LocatorPressSequentiallyOptions = {\n  timeoutMs?: number; // Milliseconds for the whole typing: 5000 by default and at most.\n};",
+      "text": "type LocatorPressSequentiallyOptions = {\n  timeoutMs?: number; // Milliseconds for the field to become ready: 5000 by default and at most; the characters are then typed within the call's 25 s.\n};",
       "references": []
     },
     "SelectOptionInput": {

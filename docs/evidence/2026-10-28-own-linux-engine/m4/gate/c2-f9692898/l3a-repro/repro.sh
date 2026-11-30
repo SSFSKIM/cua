@@ -4,9 +4,9 @@
 # run's Chrome application's AT-SPI children. Runs under locked.sh (holder t77-repro).
 # usage: [TRIALS=n] repro.sh <out>
 set -u
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t77-gate
-A=/Users/new/.local/share/cua-171/gate/artifact-c2/cua-engine-0.4.0-linux-x64
-D=/Users/new/.local/share/cua-171/task77/l3a-repro
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t77-gate
+A=/Users/owner/.local/share/cua-171/gate/artifact-c2/cua-engine-0.4.0-linux-x64
+D=/Users/owner/.local/share/cua-171/task77/l3a-repro
 OUT=$1
 mkdir -p "$OUT"
 node "$D/probe-menus.mjs" "$G" "$OUT" "$OUT/menus.jsonl" > "$OUT/probe.out" 2>&1 &

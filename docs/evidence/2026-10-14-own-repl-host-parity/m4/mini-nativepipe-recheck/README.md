@@ -29,7 +29,7 @@ Its follow-up also gave every kernel and trusted worker a lifeline (`src/repl-ho
 
 Commands (this worktree):
 ```
-node scripts/repl-parity.mjs prepare --device mini --commit cbb64c15d9d96fd9e4f968b393e2463e7b8d572d --profile ssfs --node /Users/new/.nvm/versions/node/v24.18.0/bin/node
+node scripts/repl-parity.mjs prepare --device mini --commit cbb64c15d9d96fd9e4f968b393e2463e7b8d572d --profile ssfs --node /Users/owner/.nvm/versions/node/v24.18.0/bin/node
 node scripts/repl-parity.mjs run --host cua --device mini --suite services --out m4/mini-nativepipe-recheck/cua
 node scripts/repl-parity.mjs run --host vendor --device mini --suite services --out m4/mini-nativepipe-recheck/vendor
 node scripts/repl-parity.mjs diff m4/mini-nativepipe-recheck/vendor m4/mini-nativepipe-recheck/cua --expected test/repl-parity/expected-differences.json

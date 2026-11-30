@@ -79,7 +79,7 @@ The lock's record (`~/.local/share/cua-171/host-lock.log`), with load at acquire
 `scripts/checks.sh` is the procedure, and `scripts/run-part.sh` launches it.
 
 **How this differs from M3's procedure (`../../m3/release/`), and why:**
-- **The home.** M3 ran Acceptance 1 and the device fixture in the VM's default home, `HOME=/Users/new`. That home's
+- **The home.** M3 ran Acceptance 1 and the device fixture in the VM's default home, `HOME=/Users/owner`. That home's
   trusted side can reach the owner's secret store, and its fresh-home doctor set only `CUA_HOME`, so it counted the
   owner's stored secrets.
 - Here, every check runs in a home of the run's: `HOME`, the XDG directories, an empty `claude-secrets` and `CUA_HOME`,

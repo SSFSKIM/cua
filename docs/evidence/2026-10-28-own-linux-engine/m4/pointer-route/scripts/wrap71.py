@@ -22,7 +22,7 @@
 # Task 71's wrap71.py: task 50's wrap50.py with one change, marked `task 71` (a not-yet-accepted connection to the step's
 # own session bus, inside its TMPDIR and the address the connecting process was given, is counted, not flagged).
 # M5's T4: the person is read from the session, never assumed: the account the guard runs as, its uid and the home its
-# passwd entry names (on the #171 x86-64 VM uid 501 and /Users/new, which task 50 wrote in; the arm64 VM's may differ),
+# passwd entry names (on the #171 x86-64 VM uid 501 and /Users/owner, which task 50 wrote in; the arm64 VM's may differ),
 # and the person's runtime directory /run/user/<uid>; wrap-summary.json records them (`person`).
 # usage: wrap71.py <out> <tmproot> private|person <command...>
 import ctypes, json, os, pwd, re, signal, socket, struct, subprocess, sys, threading, time

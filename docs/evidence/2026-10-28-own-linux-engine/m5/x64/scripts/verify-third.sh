@@ -7,7 +7,7 @@
 #   3. a negative control for each: InRelease with one byte changed, and the deb check without debian-binary.
 set -u
 FPR=3BFA0E4AE8B8CC16A2D9BA684A3B4A566C4660E4
-V=/Users/new/.local/share/cua-171/vendor/deb-26.1111
+V=/Users/owner/.local/share/cua-171/vendor/deb-26.1111
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 export GNUPGHOME=$W/gnupg; mkdir -m 700 "$GNUPGHOME"
 curl -fsS "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x$FPR" -o "$W/key.asc" || { echo "key fetch failed"; exit 2; }

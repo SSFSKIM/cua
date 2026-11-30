@@ -7,15 +7,15 @@
 # usage (under locked.sh): item9.sh            the outer part
 #                          item9.sh inner       inside the private desktop
 set -u
-T=/Users/new/.local/share/cua-171/task99
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/t7-arm64
+T=/Users/owner/.local/share/cua-171/task99
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t7-arm64
 HERE=$WT/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts
 OUT=$T/item9
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
 pin() { node -e 'const p=require(process.argv[1]);console.log(p.assets.arm64[process.argv[2]] ?? p[process.argv[2]])' "$WT/runtime/engine/linux-engine.json" "$1"; }
 cd "$WT" || exit 2
 if [ "${1:-}" != inner ]; then
-  [ -e /Users/new/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings exists: not started"; exit 3; }
+  [ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings exists: not started"; exit 3; }
   [ -z "$(git status --porcelain)" ] || { echo "the checkout is not clean: not started"; exit 2; }
   rm -rf "$OUT"; mkdir -p "$OUT"
   echo "== item 9 head $(git rev-parse HEAD) pin $(pin release) $(pin sha256) start $(date -u +%FT%TZ) node $(node --version)"

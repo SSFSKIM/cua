@@ -7,9 +7,9 @@ XGetWindowProperty[_NET_ACTIVE_WINDOW] failed (code=1)
 XGetWindowProperty[_NET_ACTIVE_WINDOW] failed (code=1)
 XGetWindowProperty[_NET_ACTIVE_WINDOW] failed (code=1)
 XGetWindowProperty[_NET_ACTIVE_WINDOW] failed (code=1)
-Error: spawn /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/node_modules/electron/dist/electron ENOENT
+Error: spawn /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/node_modules/electron/dist/electron ENOENT
     at ChildProcess._handle.onexit (node:internal/child_process:316:19)
     at onErrorNT (node:internal/child_process:554:16)
     at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
 the run's end is unclean (its own side, not a verdict failure): a scene's close failed: closing cua171-diff-m5-dev-L4d-edcd8c07-electron-dropsig: The "pid" argument must be of type number. Received type number (NaN)
-cua171 FATAL: spawn /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/node_modules/electron/dist/electron ENOENT; the run's cleanup ran before the exit.
+cua171 FATAL: spawn /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/node_modules/electron/dist/electron ENOENT; the run's cleanup ran before the exit.

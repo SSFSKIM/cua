@@ -7,9 +7,9 @@
 # desktop's session record, and the host lock's t7-arm64 lines.
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64
 STAGE=$T/vm-copy
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 X='--exclude decoy/ --exclude *.sock --exclude STOP --exclude *.pid'

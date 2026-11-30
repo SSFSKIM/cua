@@ -22,7 +22,7 @@
 # usage: wrap50.py <out> <tmproot> private|person <command...>
 import ctypes, json, os, re, signal, socket, struct, subprocess, sys, threading, time
 
-HOME = '/Users/new'
+HOME = '/Users/owner'
 MODE = sys.argv[3]
 assert MODE in ('private', 'person'), MODE
 FORBID = [HOME + '/.config/google-chrome', HOME + '/.pki', HOME + '/.local/share/pki'] + ([HOME + '/.Xauthority'] if MODE == 'private' else [])

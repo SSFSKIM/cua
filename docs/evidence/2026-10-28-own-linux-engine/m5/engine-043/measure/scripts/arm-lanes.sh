@@ -3,7 +3,7 @@
 # install layout), the measurement wrappers of it, and the VM-local development plans committed in t132-h71
 # (never pushed).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task132
 B=$T/bin/cua-engine-043-arm64-f9d1f86b
 H=$T/home-arm64-043/engine/linux
@@ -17,7 +17,7 @@ wrap() {
 }
 wrap c-on "--drag-dnd-unconfirm-outlasted on"
 wrap c-alone "--drag-dnd-release-sync off --drag-dnd-unconfirm-outlasted on"
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t132-h71
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t132-h71
 if ! git -C "$G" log -1 --format=%s | grep -q 'task 132'; then
   python3 -I "$T/scripts/add-plans.py" "$G/scripts/linux-engine-diff/drop-signals.mjs" || exit 1
   git -C "$G" -c user.name=task132 -c user.email=task132@localhost commit -q -am "task 132: development plans t132-floor-q and t132-handle-long (VM-local, never pushed)"

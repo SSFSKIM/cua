@@ -6,7 +6,7 @@
 # - controls.mjs runs one harness Desktop per control: a clean run, and the negative controls, each of which must fail.
 # $1: the cua engine; $2: the evidence directory.
 set -u
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171
 XPROBE="$WT/scripts/linux-engine-diff/xprobe/target/release/xprobe"
 CUA="${1:?engine}"
 OUT="${2:?evidence directory}"

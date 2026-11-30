@@ -8,8 +8,8 @@
 # task122-arm64); hold-sittings and the disk (ruling 937) checked before each. Development runs, never counted.
 # usage: a981.sh smoke|run...
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-a959
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-a959
 SHA=bb4d7c1f0925fb80411fba285b479676d16217ef
 ACC=$D/m5/home-arm64-042
 OUT=$D/m5/a981-arm64-m5a959
@@ -29,7 +29,7 @@ for set in "$@"; do
   [ -e "$OUT/$set" ] && { log "$OUT/$set exists: not started"; exit 2; }
   log "start $set at $(git -C "$G" rev-parse HEAD), df ${f}G load=$(cut -d' ' -f1-3 /proc/loadavg)"
   cd "$G" || exit 2
-  CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$ACC" PATH="$D/task59/bin:$D/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  CUA_LOCK_MAX=50m "$D/locked.sh" task122-arm64 env CUA_HOME="$ACC" PATH="$D/task59/bin:$D/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     timeout -s TERM -k 120 45m node "$G/docs/evidence/2026-10-28-own-linux-engine/m5/engine-042/h6/scripts/private-run.mjs" "$G" "$OUT/$set" \
     "development run, not a release gate (task 122, ruling 981 on m5-a959 bb4d7c1f, set $set)" -- \
     --experiment drop-signals --family chrome --plan t14-long-vendor --load-factor 2 --vendor "$VENDOR" --newest "$NEWEST" \

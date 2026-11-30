@@ -28,7 +28,7 @@ branch after fix wave 1, with a build of main (`10ee501b0e1b`) as §G 7's contro
 - Chrome is the installed binary (not the provisioning wrapper, which adds the flag), on a profile inside the session,
   with `--disable-popup-blocking` so its page opens its own pop-up. No signal was sent to it: it ended with its
   display, and each Chrome row checks that no process of it was left.
-- Under the host lock: `/Users/new/.local/share/cua-171/locked.sh t179 timeout -s TERM -k 60 25m python3 -I rule.py
+- Under the host lock: `/Users/owner/.local/share/cua-171/locked.sh t179 timeout -s TERM -k 60 25m python3 -I rule.py
   <out>` with `ENGINE` (the candidate) and `MAIN` set. The run exited 0.
 
 ## What it found (`out/rule.jsonl`, one row per scenario, all `passed`)

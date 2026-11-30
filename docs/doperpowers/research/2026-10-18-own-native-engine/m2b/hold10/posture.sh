@@ -12,9 +12,9 @@ lsappinfo info -only bundleid "$(lsappinfo front)"
 defaults read com.apple.HIToolbox AppleCurrentKeyboardLayoutInputSourceID
 defaults read com.apple.HIToolbox AppleGlobalTextInputProperties
 for k in ShowSidebar ShowStatusBar ShowPathbar; do printf '%s=' "$k"; defaults read com.apple.finder "$k" 2>/dev/null || echo unset; done
-printf 'engineConfigMtime='; stat -f %m /Users/new/.config/cua/engine.json
-printf 'deviceCommit='; git -C /Users/new/Developer/GitHub/cua-parity rev-parse HEAD
-git -C /Users/new/Developer/GitHub/cua-parity status --porcelain
-for f in live-frontmost.json live-finder.json live-watch.json; do if test -e "/Users/new/Library/Caches/cua-harness/native-matrix/$f"; then echo "retained $f"; else echo "absent $f"; fi; done
-cd /Users/new/Developer/GitHub/cua-parity
-node scripts/repl-parity/scenes-mac.mjs preflight --run /Users/new/Library/Caches/cua-harness/native-matrix
+printf 'engineConfigMtime='; stat -f %m /Users/owner/.config/cua/engine.json
+printf 'deviceCommit='; git -C /Users/owner/Developer/GitHub/cua-parity rev-parse HEAD
+git -C /Users/owner/Developer/GitHub/cua-parity status --porcelain
+for f in live-frontmost.json live-finder.json live-watch.json; do if test -e "/Users/owner/Library/Caches/cua-harness/native-matrix/$f"; then echo "retained $f"; else echo "absent $f"; fi; done
+cd /Users/owner/Developer/GitHub/cua-parity
+node scripts/repl-parity/scenes-mac.mjs preflight --run /Users/owner/Library/Caches/cua-harness/native-matrix

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Before the commit: every new or changed file of m6b/ scanned for raw U+2028/U+2029 bytes and for credential shapes.
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 W=$(cd "$T/wt" && pwd -P)
 cd "$W" || exit 2
 files=$(git status --porcelain --untracked-files=all | awk '{print $2}')

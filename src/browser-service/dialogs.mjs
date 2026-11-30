@@ -6,7 +6,8 @@
 // settles once Chrome reports the dialog closed, within 60 s. An alert is dismissed by accepting it (it has no other
 // answer); accept is refused for an alert and a beforeunload, prompt text for a confirm, and a prompt's accept needs its
 // text. While the dialog is open every other command to the tab fails at once with dialog_open (the controller's).
-// The answer's own call keeps the host's 10 s bound inside the 60 s, as the vendor's unbudgeted call has it.
+// The answer's own call keeps the host's own bound (HOST_CDP_TIMEOUT_MS, 20 s since #623) inside the 60 s, as the
+// vendor's unbudgeted call has it.
 import {HOST_CDP_TIMEOUT_MS} from './backend.mjs';
 import {DIALOG_MS, Deadline} from './budgets.mjs';
 import {tabIdOf} from './tabs.mjs';

@@ -4,8 +4,8 @@
 # (313167a9) for the pings: the predictor and the adaptive tables.
 # usage: make-tables.sh <x64|arm64> <checkout>
 set -u
-[ -d /Users/new/.local/share/cua-171/node24/bin ] && export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
-T=/Users/new/.local/share/cua-171/task116
+[ -d /Users/owner/.local/share/cua-171/node24/bin ] && export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
+T=/Users/owner/.local/share/cua-171/task116
 S=$T/scripts
 H=$1; W=$2
 O=$T/out/$H

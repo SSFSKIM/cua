@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {Clipboard} from '../../src/browser-service/clipboard.mjs';
 import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {CuaInput, INPUT_HANDLERS, pointThroughQuad} from '../../src/browser-service/input.mjs';
+import {onControlledClock} from './support/controlled-clock.mjs';
 
 // The virtual clipboard with its page bridge recorded rather than installed (the bridge has its own tests,
 // clipboard-commands.test.mjs): `bridged` lists each installation asked for, with its options.
@@ -26,6 +27,7 @@ function setup({frames = {}, nodes = {}, points = {}, quads = {}} = {}) {
   const cdp = {
     async callTarget(target, method, params, options = {}) {
       options.deadline?.timeoutMs();            // as the controller: nothing is dispatched once the deadline is spent
+      options.beforeDispatch?.();               // and the dispatch hook runs as the command is handed over
       log.push({target, method, params, deadline: options.deadline});
       if (method === 'DOM.getFrameOwner') return {backendNodeId: `owner-${params.frameId}`};
       if (method === 'DOM.getContentQuads') return {quads: [quads[params.backendNodeId]]};
@@ -70,21 +72,25 @@ test('cua_click aims the cursor, moves, presses and releases at the point, then 
   ]);
   assert.deepEqual(log.map(e => e.method), ['waitForPageLoadEvent', 'moveMouse', 'Input.dispatchMouseEvent', 'Input.dispatchMouseEvent', 'Input.dispatchMouseEvent'],
     'the load wait is armed before the click');
-  assert.deepEqual(loads.map(({target, timeoutMs, deadline}) => [target, timeoutMs, deadline.ms]), [[4, 3000, 3000]], 'the vendor\'s 10 s, cut by its own clamp to 3 s');
-  for (const e of log.filter(e => e.method === 'Input.dispatchMouseEvent')) assert.ok(e.deadline.ms === 3000);
+  assert.deepEqual(loads.map(({target, timeoutMs}) => [target, timeoutMs]), [[4, 3000]], 'the vendor\'s 10 s, cut by its own clamp to 3 s');
+  assert.equal((await loads[0].after).ms, 3000, 'the load wait, begun after the events, on the click\'s own budget');
+  for (const e of log.filter(e => e.method === 'Input.dispatchMouseEvent')) assert.ok(e.deadline.ms === 15000, 'the events on Chrome\'s 15 s (#623)');
 });
 
-test('a click\'s budget bounds the cursor\'s acknowledgment and the load wait: a silent cursor sends nothing after it', async () => {
-  const {session, loads, mouse} = setup();
-  const sent = [];
-  session.input.cursor = new Cursor({moveMouse(params, options) { sent.push(options); return new Promise(() => {}); }});
-  const started = Date.now();
-  const error = await rejection(session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 1, y: 2}, tabId: 4, timeoutMs: 30}));
-  assert.equal(error.code, 'timeout');
-  assert.ok(Date.now() - started < 300, `settled with its budget (${Date.now() - started} ms)`);
-  assert.equal(mouse().length, 0, 'no Input event once the budget is spent');
-  assert.equal(sent[0].deadline.ms, 30, 'the backend request carries the deadline');
-  assert.equal(loads[0].deadline.ms, 30, 'the load wait carries the deadline');
+test('a click\'s events budget bounds the cursor\'s acknowledgment: a silent cursor sends nothing after it, and the load wait ends at once', async t => {
+  await onControlledClock(t, async () => {
+    const {session, loads, mouse} = setup();
+    const sent = [];
+    session.input.cursor = new Cursor({moveMouse(params, options) { sent.push(options); return new Promise(() => {}); }});
+    const started = Date.now();
+    const error = await rejection(session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 1, y: 2}, tabId: 4, timeoutMs: 30}));
+    assert.equal(error.code, 'timeout');
+    const took = Date.now() - started;
+    assert.ok(took >= 15000 && took < 15300, `settled with the events' 15 s, the caller's smaller budget not cutting Chrome's time (${took} ms)`);
+    assert.equal(mouse().length, 0, 'no Input event once the budget is spent');
+    assert.equal(sent[0].deadline.ms, 15000, 'the backend request carries the events\' deadline');
+    assert.equal((await loads[0].after).expired(), true, 'a click that failed waits for no load');
+  });
 });
 
 test('cua_double_click presses twice with rising click counts, left button', async () => {
@@ -93,6 +99,56 @@ test('cua_double_click presses twice with rising click counts, left button', asy
   assert.deepEqual(mouse().map(e => `${e.type} ${e.button} ${e.clickCount ?? ''}`.trim()),
     ['mouseMoved none', 'mousePressed left 1', 'mouseReleased left 1', 'mousePressed left 2', 'mouseReleased left 2']);
 });
+
+// A click's Input events, each held unanswered until the test answers it (`answer(i, error?)`), so what was sent
+// before an answer came back is on record.
+function heldClick() {
+  const {session, mouse} = setup();
+  const send = session.cdp.callTarget.bind(session.cdp);
+  const pending = [];
+  session.cdp.callTarget = async (target, method, params, options) => {
+    if (method !== 'Input.dispatchMouseEvent') return await send(target, method, params, options);
+    await send(target, method, params, options);
+    return await new Promise((resolve, reject) => pending.push({resolve, reject}));
+  };
+  const answer = (i, error) => (error ? pending[i].reject(error) : pending[i].resolve({}));
+  return {session, mouse, pending, answer};
+}
+
+const ticks = () => new Promise(resolve => setImmediate(resolve));
+
+// #620's review: a click whose events went out back to back let a press and release take effect after a move that
+// failed (a timeout, a detach mid-command), so the click answered failure for a click that may have happened, and a
+// retry could submit twice. Each event is answered before the next is sent, as the vendor's click does.
+test('a click sends each of its events only once the one before it has answered', async () => {
+  const {session, mouse, pending, answer} = heldClick();
+  const click = session.input.clickPoint({clickCount: 2, modifiers: 0, point: {x: 7, y: 8}, tabId: 4});
+  const sent = [];
+  for (let i = 0; i < 5; i++) {
+    await ticks();
+    sent.push(mouse().length);
+    answer(i);
+  }
+  await click;
+  assert.deepEqual(sent, [1, 2, 3, 4, 5], 'one event in flight at a time');
+  assert.deepEqual(mouse().map(e => `${e.type} ${e.clickCount ?? ''}`.trim()),
+    ['mouseMoved', 'mousePressed 1', 'mouseReleased 1', 'mousePressed 2', 'mouseReleased 2']);
+});
+
+for (const [failing, name, sent] of [['mouseMoved', 'move', ['mouseMoved']], ['mousePressed', 'press', ['mouseMoved', 'mousePressed']]]) {
+  test(`a failed ${name} fails the click with its error and sends nothing after it (#620's review)`, async () => {
+    const {session, mouse} = setup();
+    const send = session.cdp.callTarget.bind(session.cdp);
+    const error = new Error(`Debugger is not attached to the tab with id: 4. (${name})`);
+    session.cdp.callTarget = async (target, method, params, options) => {
+      const result = await send(target, method, params, options);
+      if (params?.type === failing) throw error;
+      return result;
+    };
+    assert.equal(await rejection(session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId: 4})), error);
+    assert.deepEqual(mouse().map(e => e.type), sent);
+  });
+}
 
 test('the coordinate commands refuse non-finite points and unknown buttons before sending anything', async () => {
   const {log, run} = setup();

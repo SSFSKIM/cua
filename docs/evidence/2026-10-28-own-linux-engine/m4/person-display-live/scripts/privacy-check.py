@@ -7,8 +7,8 @@
 # usage: privacy-check.py <owner chrome pid> <dir>...
 import collections, gzip, os, re, subprocess, sys
 
-H = '/Users/new/'
-OWN = ('/Users/new/.local/share/cua-171', '/Users/new/Developer/GitHub/cua', '/Users/new/.local/share/cua/runtimes')
+H = '/Users/owner/'
+OWN = ('/Users/owner/.local/share/cua-171', '/Users/owner/Developer/GitHub/cua', '/Users/owner/.local/share/cua/runtimes')
 env = {'DISPLAY': ':0', 'XAUTHORITY': H + '.Xauthority', 'PATH': '/usr/bin:/bin'}
 owner = sys.argv[1]
 ids = subprocess.run(['xdotool', 'search', '--pid', owner], capture_output=True, text=True, env=env).stdout.split()
@@ -30,7 +30,7 @@ for d in sys.argv[2:]:
             files += 1
             data = gzip.open(p).read() if p.endswith('.gz') else open(p, 'rb').read()
             text = data.decode('utf8', 'replace')
-            for m in re.findall(r'/Users/new/[^\s"\',)\]}\\]*', text):
+            for m in re.findall(r'/Users/owner/[^\s"\',)\]}\\]*', text):
                 if not m.startswith(OWN):
                     hits[m] += 1
             for t in titles:

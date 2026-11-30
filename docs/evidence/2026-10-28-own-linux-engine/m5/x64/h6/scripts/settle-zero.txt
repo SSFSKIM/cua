@@ -1,4 +1,4 @@
-/Users/new/.local/share/cua-171/m5/zero-x64-h6/V5.pinned-release: unknown: 20 of 218 cua engines (62 unidentified, held to the counter as cua lanes) not recorded; 42 of them with no counter were sent no drag or drag_handle; the recorded: entered 0, second_rest 0, skipped 0, unsettled 0, settle_failed_activation_confirmed 0
+/Users/owner/.local/share/cua-171/m5/zero-x64-h6/V5.pinned-release: unknown: 20 of 218 cua engines (62 unidentified, held to the counter as cua lanes) not recorded; 42 of them with no counter were sent no drag or drag_handle; the recorded: entered 0, second_rest 0, skipped 0, unsettled 0, settle_failed_activation_confirmed 0
   cua 1666350: no stats: not recorded
   cua 1666965: no stats: not recorded
   cua 1667355: no stats: not recorded

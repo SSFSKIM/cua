@@ -13,12 +13,12 @@
 #             MODE=trace runs each under strace -f --seccomp-bpf -e trace=%file
 #   prov      scripts/modules-pin.mjs on both real debs at H, then git diff --exit-code of provenance.json
 set -u
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 WT=$(cd "$T/wt" && pwd -P)
 RUN=$T/run
 SRC=$RUN/src
 REAL_HOME=$HOME
-OLDER=/Users/new/.local/share/cua-171/t170/older
+OLDER=/Users/owner/.local/share/cua-171/t170/older
 FIXTURE=$REAL_HOME/.local/share/cua-171/vendor-x64-pinned
 NEWEST=$REAL_HOME/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 cd "$WT" || exit 2

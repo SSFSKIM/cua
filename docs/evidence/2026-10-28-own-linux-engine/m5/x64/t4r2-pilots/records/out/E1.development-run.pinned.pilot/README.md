@@ -5,9 +5,9 @@
 - what: the events experiment: desktop move's later requests at or below the bar (T9)
 - display: own; load: idle; estimated 8 min
 - run: `m5-pinned-dev-E1-pilot`; the harness's output in `run/`
-- checkout: /Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d/ at 2807b4ee3eedd229a6077784e5f39586396dee0a, clean
-- candidate: /Users/new/.local/share/cua-171/m5-t4r2/home/engine/linux/cua-engine (sha256 751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca as given)
-- command: `/Users/new/.local/share/cua-171/locked.sh m5-t4r2 /usr/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d/scripts/linux-engine-gate/gate.mjs run E1 --pinned /Users/new/.local/share/cua-171/m5-t4r2/home --out /Users/new/.local/share/cua-171/m5-t4r2/out --pilot 1`
+- checkout: /Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d/ at 2807b4ee3eedd229a6077784e5f39586396dee0a, clean
+- candidate: /Users/owner/.local/share/cua-171/m5-t4r2/home/engine/linux/cua-engine (sha256 751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca as given)
+- command: `/Users/owner/.local/share/cua-171/locked.sh m5-t4r2 /usr/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d/scripts/linux-engine-gate/gate.mjs run E1 --pinned /Users/owner/.local/share/cua-171/m5-t4r2/home --out /Users/owner/.local/share/cua-171/m5-t4r2/out --pilot 1`
 - started 2026-11-15T11:09:23.122Z
 - finished 2026-11-15T11:11:29.595Z; exit 0
 - unjudged (a pilot takes no top-up; not passes): 17

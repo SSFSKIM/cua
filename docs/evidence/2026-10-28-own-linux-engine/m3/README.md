@@ -77,14 +77,14 @@ On the #171 VM (x86-64), on the pinned asset, at 9bf9d3a9:
 - **Acceptance 1 and the Linux acceptance fixture, VM default home** (`release/default-home.txt`,
   `release/accept-linux-native-cua.json`).
   - `node bin/cua.mjs install --engine` replaced 0.2.0 (`8b49b6825ae5`): "installed cua's Linux engine 0.3.0
-    (linux-engine-v0.3.0) at /Users/new/.local/share/cua/engine/linux/cua-engine". The installed engine is
+    (linux-engine-v0.3.0) at /Users/owner/.local/share/cua/engine/linux/cua-engine". The installed engine is
     `cua-engine 0.3.0 (cd4c929758ca)` with SHA-256 `5f4a1600…`.
   - The fixture then ran as `CUA_NATIVE_ENGINE=cua node scripts/accept/linux-native.mjs`, with no
     `CUA_LINUX_ENGINE_BIN`, under `release/accept-watch.mjs` (M2's sampler, unchanged), which sampled the process
     table every 50 ms.
   - **PASS**, all 11 steps, over 3,370 samples.
   - The most `sky_linux` processes seen at once was 0.
-  - The one engine process was `/Users/new/.local/share/cua/engine/linux/cua-engine`, the installed one, a child of
+  - The one engine process was `/Users/owner/.local/share/cua/engine/linux/cua-engine`, the installed one, a child of
     the trusted worker (`src/repl-host/trusted-worker.mjs`).
 - **Acceptance 6's gnome-text-editor case and Acceptance 8 through the facade, on the installed engine**
   (`release/device-mode.json`, the fixture's own report; `release/device-mode-watch.json`).
@@ -94,7 +94,7 @@ On the #171 VM (x86-64), on the pinned asset, at 9bf9d3a9:
   - **18 of 18 steps PASS**, both negative controls included, over 570 samples.
   - 0 `sky_linux` processes were seen.
   - The two engine processes, one per device mode's `cua serve`, were both the installed
-    `/Users/new/.local/share/cua/engine/linux/cua-engine`, each a child of the trusted worker.
+    `/Users/owner/.local/share/cua/engine/linux/cua-engine`, each a child of the trusted worker.
   - The fixture closed everything it opened. A stray check afterwards found no harness process and only the owner's
     window on `:0`.
 - **Not run here:** the arm64 install, which is M5's on the arm64 VM. The release run tested the arm64 asset natively

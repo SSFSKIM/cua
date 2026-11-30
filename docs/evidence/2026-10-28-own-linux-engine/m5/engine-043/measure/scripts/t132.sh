@@ -7,9 +7,9 @@
 # never counted.
 # usage: t132.sh <name> <family> <plan> <rounds> <trials|-> <load factor|0> <label>=<engine>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task132
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t132-h71
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t132-h71
 E042=$D/m5/home-arm64-042/engine/linux/cua-engine
 name=$1; shift
 OUT=$T/out/$name
@@ -29,7 +29,7 @@ log "$name: queued at harness $(git -C "$G" rev-parse HEAD) ($(git -C "$G" statu
 cd "$G" || exit 2
 CUA_LOCK_MAX=50m "$D/locked.sh" task132-arm64 bash -c '
   [ -e "'"$D"'/hold-sittings" ] && { echo "hold-sittings present at the hold: not started"; exit 5; }
-  exec env CUA_HOME="'"$D"'/m5/home-arm64-042" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  exec env CUA_HOME="'"$D"'/m5/home-arm64-042" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     timeout -s TERM -k 60 45m node "'"$T"'/scripts/t132-run.mjs" "$@"' _ "$G" "$OUT" "$@"
 code=$?
 log "$name: end exit $code load=$(cut -d' ' -f1-3 /proc/loadavg)"

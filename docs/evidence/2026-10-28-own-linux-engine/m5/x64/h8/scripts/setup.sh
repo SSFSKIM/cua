@@ -4,7 +4,7 @@
 # lockfile are the same at H8, so no npm ci again; Electron's binary and xprobe (its source unchanged since) are
 # checked. Under the host lock (locked.sh h8-x64).
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
 H8=048140a2bde0f6398cc910c1aa14ecf2e7e51004
 cd "$G"
 echo "== $(date -u +%FT%TZ) setup at $(git rev-parse HEAD), load $(cut -d' ' -f1-3 /proc/loadavg)"
@@ -18,6 +18,6 @@ ls -la node_modules/electron/dist/electron
 echo "electron $(cat node_modules/electron/dist/version)"
 ls -la scripts/linux-engine-diff/xprobe/target/release/xprobe
 google-chrome --version
-ls /Users/new/.local/share/cua-171/chrome-stable/
+ls /Users/owner/.local/share/cua-171/chrome-stable/
 echo "changes after: $(git status --porcelain | wc -l)"
 echo "== $(date -u +%FT%TZ) setup done"

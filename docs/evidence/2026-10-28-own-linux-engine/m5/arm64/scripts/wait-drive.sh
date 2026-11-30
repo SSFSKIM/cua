@@ -4,7 +4,7 @@
 # 10 minutes; then prints that run's end lines.
 # usage: wait-drive.sh <n ends in the current run> [seconds] [log]
 N=$1; SECS=${2:-14400}
-L=${3:-/Users/new/.local/share/cua-171/m5/out-arm64/driver.log}
+L=${3:-/Users/owner/.local/share/cua-171/m5/out-arm64/driver.log}
 cur() { ssh -o ConnectTimeout=20 cua-171-arm64 "awk '/driver start/{buf=\"\"} {buf=buf \$0 \"\n\"} END{printf \"%s\", buf}' $L"; }
 stop=$(( $(date +%s) + SECS ))
 while [ "$(date +%s)" -lt "$stop" ]; do

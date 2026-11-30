@@ -15,7 +15,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
-const LIVE = '/Users/new/.local/share/cua-171/live-43';
+const LIVE = '/Users/owner/.local/share/cua-171/live-43';
 const { startPrivateServer, PRIVATE_MARK } = await import(join(LIVE, 'scripts/linux-engine-diff/xtools.mjs'));
 const { declareLiveRun } = await import(join(LIVE, 'scripts/linux-engine-diff/xspawn.mjs'));
 // a live run of the harness's, as its command line declares one (xspawn.mjs): its X tools may reach the display it starts

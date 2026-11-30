@@ -3,8 +3,8 @@
 # runtime and linux-engine-v0.4.0 in CUA_HOME, under a HOME and XDG directories of the run's with an empty secret store,
 # as suites.sh's run_home does. Then the engine's hash against the pin, its --version, `file`, and the install record.
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t87-pilot
-P=/Users/new/.local/share/cua-171/m5/pilot-x64
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t87-pilot
+P=/Users/owner/.local/share/cua-171/m5/pilot-x64
 ACC=$P/home
 R=$P/install-home
 [ -e "$ACC" ] && { echo "$ACC exists: a pilot home is installed once"; exit 2; }

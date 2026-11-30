@@ -3,7 +3,7 @@
 # H'''' out root once the :0 sitting has ended with "sitting done" and no hold-sittings. If the sitting ends any other
 # way, nothing starts and the controller is told.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 OUT=$D/m5/out-arm64-h4
 # the sitting has ended when its launcher (sitting.sh, under the sitting's lock hold) is no longer running

@@ -35,7 +35,7 @@
    "role": "AXWindow",
    "pid": 45092,
    "children": 8,
-   "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
    "description": null,
    "identifier": "_NS:31",
    "valueType": null,
@@ -2199,7 +2199,7 @@
  },
  "truncated": null,
  "screenshot": {
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-44701-2-A1175EEC.jpg",
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-44701-2-A1175EEC.jpg",
   "scale": 2,
   "height": 1720,
   "width": 1220

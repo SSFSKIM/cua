@@ -463,8 +463,8 @@ claude -p --strict-mcp-config --mcp-config /tmp/g70-accept.mcp.json --allowedToo
 # credential count, the value never printed (read from the client config, not from the secret store):
 grep -c -F "$(jq -r '.mcpServers.cua_repl.headers.Authorization' ~/.config/cua-relay/mini.mcp.json | sed 's/^Bearer //')" /tmp/g70-run-<n>.jsonl
 # item 15's relay restart: check first, then once
-ssh root@178.104.102.73 'journalctl -u cua-relay --since "-10 min" --no-pager | tail -20'
-ssh root@178.104.102.73 systemctl restart cua-relay
+ssh root@192.0.2.1 'journalctl -u cua-relay --since "-10 min" --no-pager | tail -20'
+ssh root@192.0.2.1 systemctl restart cua-relay
 
 # mini (ssh mini; PATH with nvm node v24.18.0)
 cd /Users/new/Developer/GitHub/cua && git fetch -q && git worktree add ../cua-wt-70 origin/feat/device-multiplexing   # the main checkout stays on main

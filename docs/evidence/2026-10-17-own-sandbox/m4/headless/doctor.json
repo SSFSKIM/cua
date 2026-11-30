@@ -1,5 +1,5 @@
 {
-  "home": "/Users/new/cua-115/home",
+  "home": "/Users/owner/cua-115/home",
   "ok": true,
   "checks": [
     {
@@ -10,7 +10,7 @@
     {
       "name": "runtime.installed",
       "status": "pass",
-      "detail": "active release 26.928.40906-darwin-arm64 at /Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64"
+      "detail": "active release 26.928.40906-darwin-arm64 at /Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64"
     },
     {
       "name": "runtime.files",
@@ -40,22 +40,22 @@
     {
       "name": "sandbox.launcher",
       "status": "pass",
-      "detail": "cua's own sandbox confines the children: /usr/bin/sandbox-exec for cua's own host, and on the vendor host /Users/new/cua-115/repo/bin/cua-codex-compat on /Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node; no Codex CLI is launched"
+      "detail": "cua's own sandbox confines the children: /usr/bin/sandbox-exec for cua's own host, and on the vendor host /Users/owner/cua-115/repo/bin/cua-codex-compat on /Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node; no Codex CLI is launched"
     },
     {
       "name": "run.stale",
       "status": "pass",
-      "detail": "/Users/new/cua-115/home/run: left alone 1 entry with no owner record (other-session): written by a cua that kept no record, or not cua's; remove them yourself once no cua serve or profile listing is running"
+      "detail": "/Users/owner/cua-115/home/run: left alone 1 entry with no owner record (other-session): written by a cua that kept no record, or not cua's; remove them yourself once no cua serve or profile listing is running"
     },
     {
       "name": "runtime.leftovers",
       "status": "warn",
-      "detail": "the Codex CLI's leftovers, unused by this cua since it runs its own sandbox (#115): /Users/new/cua-115/home/state/codex: installation_id, skills, tmp/arg0, goals_1.sqlite, goals_1.sqlite-shm, goals_1.sqlite-wal, logs_2.sqlite, logs_2.sqlite-shm, logs_2.sqlite-wal, memories_1.sqlite, memories_1.sqlite-shm, memories_1.sqlite-wal, queue_1.sqlite, queue_1.sqlite-shm, queue_1.sqlite-wal, state_5.sqlite, state_5.sqlite-shm, state_5.sqlite-wal; /Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app; once every cua using this home is updated (an older one may still launch the Codex CLI), `cua install --prune-leftovers` removes them (the release's CodexCLI.app once no session runs from this home (now: other-session (no owner record)))"
+      "detail": "the Codex CLI's leftovers, unused by this cua since it runs its own sandbox (#115): /Users/owner/cua-115/home/state/codex: installation_id, skills, tmp/arg0, goals_1.sqlite, goals_1.sqlite-shm, goals_1.sqlite-wal, logs_2.sqlite, logs_2.sqlite-shm, logs_2.sqlite-wal, memories_1.sqlite, memories_1.sqlite-shm, memories_1.sqlite-wal, queue_1.sqlite, queue_1.sqlite-shm, queue_1.sqlite-wal, state_5.sqlite, state_5.sqlite-shm, state_5.sqlite-wal; /Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app; once every cua using this home is updated (an older one may still launch the Codex CLI), `cua install --prune-leftovers` removes them (the release's CodexCLI.app once no session runs from this home (now: other-session (no owner record)))"
     },
     {
       "name": "helper.live",
       "status": "blocked",
-      "detail": "no native helper holds /Users/new/cua-115/userhome/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock; the pinned helper is opened through LaunchServices on first use. Whether it starts, and with which permissions, only a live probe (scripts/probe-runtime.mjs) shows."
+      "detail": "no native helper holds /Users/owner/cua-115/userhome/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock; the pinned helper is opened through LaunchServices on first use. Whether it starts, and with which permissions, only a live probe (scripts/probe-runtime.mjs) shows."
     },
     {
       "name": "helper.permissions",
@@ -65,17 +65,17 @@
     {
       "name": "secrets.store",
       "status": "pass",
-      "detail": "1 secret in /Users/new/cua-115/userhome/.config/<store-dir> (0700, yours, each file 0600)"
+      "detail": "1 secret in /Users/owner/cua-115/userhome/.config/<store-dir> (0700, yours, each file 0600)"
     },
     {
       "name": "secrets.project",
       "status": "skip",
-      "detail": "no project secrets for /Users/new/cua-115/repo (/Users/new/cua-115/userhome/.config/<store-dir>/projects/-Users-new-cua-115-repo); /secret KEY in a Claude Code session there, or cua secrets set KEY --project, stores the first"
+      "detail": "no project secrets for /Users/owner/cua-115/repo (/Users/owner/cua-115/userhome/.config/<store-dir>/projects/-Users-new-cua-115-repo); /secret KEY in a Claude Code session there, or cua secrets set KEY --project, stores the first"
     },
     {
       "name": "repl.host",
       "status": "pass",
-      "detail": "vendor host (macos_native_peer_requires_vendor): the computer surface on macOS, whose helper accepts only the vendor host's node_repl as a peer until #117. The profile listing (browser only): cua host (browser_only) on Node /Users/new/cua-115/home/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default for a browser-only session; CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
+      "detail": "vendor host (macos_native_peer_requires_vendor): the computer surface on macOS, whose helper accepts only the vendor host's node_repl as a peer until #117. The profile listing (browser only): cua host (browser_only) on Node /Users/owner/cua-115/home/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default for a browser-only session; CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
     },
     {
       "name": "chrome.route",
@@ -85,12 +85,12 @@
     {
       "name": "chrome.host.registered",
       "status": "blocked",
-      "detail": "no native-messaging manifest for io.github.ssfskim.cua in /Users/new/cua-115/userhome/Library/Application Support/Google/Chrome: the cua extension cannot reach a host; run cua chrome register"
+      "detail": "no native-messaging manifest for io.github.ssfskim.cua in /Users/owner/cua-115/userhome/Library/Application Support/Google/Chrome: the cua extension cannot reach a host; run cua chrome register"
     },
     {
       "name": "chrome.hosts.live",
       "status": "blocked",
-      "detail": "no cua host is serving in /Users/new/cua-115/home/chrome/b: open Chrome with the cua extension enabled in a profile"
+      "detail": "no cua host is serving in /Users/owner/cua-115/home/chrome/b: open Chrome with the cua extension enabled in a profile"
     },
     {
       "name": "maws.hosts",
@@ -130,17 +130,17 @@
   ],
   "runtime": {
     "release": "26.928.40906-darwin-arm64",
-    "root": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64",
+    "root": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64",
     "paths": {
-      "node": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
-      "nodeRepl": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
-      "moduleDir": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
-      "cuaRepl": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs",
-      "skyServiceApp": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
-      "skyVendorService": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/dist/project/cua/sky_js/src/service.js",
-      "browserVendorService": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/browser-desktop/scripts/browser-service.mjs",
-      "vendorManifest": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/manifest.json",
-      "ipcClient": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/dist/project/cua/sky_js/src/targets/mac/client.js"
+      "node": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+      "nodeRepl": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
+      "moduleDir": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules",
+      "cuaRepl": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs",
+      "skyServiceApp": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+      "skyVendorService": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/dist/project/cua/sky_js/src/service.js",
+      "browserVendorService": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/browser-desktop/scripts/browser-service.mjs",
+      "vendorManifest": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/manifest.json",
+      "ipcClient": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/dist/project/cua/sky_js/src/targets/mac/client.js"
     }
   }
 }

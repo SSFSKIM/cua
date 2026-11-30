@@ -12,7 +12,7 @@
 # past it; a refused start (exit 2) and hold-sittings inside the hold (exit 5) stop it with their own codes.
 # usage: [OUT=<dir>] [FENCE=<epoch>] drive.sh <step>...   (log: <outroot>/driver.log)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task123
 OUT=${OUT:-$D/m5/out-x64-h6}
 HOLD=$D/hold-sittings

@@ -5,7 +5,7 @@
 # usage: wait-sitting.sh <sitting pid> <zero.log> <seconds>
 set -u
 pid=$1; L=$2; secs=$3
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 n=$(grep -c "" "$L")
 end=$(( $(date +%s) + secs ))
 while [ "$(date +%s)" -lt "$end" ]; do

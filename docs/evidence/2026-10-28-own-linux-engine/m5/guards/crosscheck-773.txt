@@ -16,7 +16,7 @@ rule: docs/evidence/2026-10-28-own-linux-engine/m5/guards/own_audit_proxy.py
 == V5 at H, the first attempt (stopped): docs/evidence/2026-10-28-own-linux-engine/m5/x64/out/V5.pinned-release
    guard exit 143, 1340 socket samples, 2763 processes recorded, 1 flag(s), 1 counted row(s) of task 71's
    old flag  outside-peer-connection t=968.282 pids=[465174] peer=/tmp/.X11-unix/X40 peer_pids=[]
-   new       counted: the run's own audit proxy, xtrace pid 398197 (first 5.478, last 973.843, ppid 398109): xtrace -k -m 256 -d :0 -D :40 -c -f /tmp/c71-Ecd7qI/cua171-audit-dbYhzW/Xauthority -F /Users/new/.Xauthority -o /tmp/c71
+   new       counted: the run's own audit proxy, xtrace pid 398197 (first 5.478, last 973.843, ppid 398109): xtrace -k -m 256 -d :0 -D :40 -c -f /tmp/c71-Ecd7qI/cua171-audit-dbYhzW/Xauthority -F /Users/owner/.Xauthority -o /tmp/c71
              its process conditions from the record; the listener at /tmp/.X11-unix/X40: not in the record, assumed held by pid 398197 alone
 == V5 at H, the rerun: docs/evidence/2026-10-28-own-linux-engine/m5/x64/out-rerun1/V5.pinned-release
    guard exit 1, 3011 socket samples, 5980 processes recorded, 0 flag(s), 0 counted row(s) of task 71's
@@ -30,7 +30,7 @@ rule: docs/evidence/2026-10-28-own-linux-engine/m5/guards/own_audit_proxy.py
 == F3's V3 (stopped): docs/evidence/2026-10-28-own-linux-engine/m5/x64/f3-out/V3.development-run
    guard exit 143, 3385 socket samples, 1587 processes recorded, 1 flag(s), 0 counted row(s) of task 71's
    old flag  outside-peer-connection t=2180.356 pids=[1440708] peer=/tmp/.X11-unix/X40 peer_pids=[]
-   new       counted: the run's own audit proxy, xtrace pid 1371679 (first 0.565, last 2182.497, ppid 1371630): xtrace -k -m 256 -d :0 -D :40 -c -f /tmp/c71-TgQBVD/cua171-audit-cL2BIO/Xauthority -F /Users/new/.Xauthority -o /tmp/c71
+   new       counted: the run's own audit proxy, xtrace pid 1371679 (first 0.565, last 2182.497, ppid 1371630): xtrace -k -m 256 -d :0 -D :40 -c -f /tmp/c71-TgQBVD/cua171-audit-cL2BIO/Xauthority -F /Users/owner/.Xauthority -o /tmp/c71
              its process conditions from the record; the listener at /tmp/.X11-unix/X40: not in the record, assumed held by pid 1371679 alone
 
 old flags: 2  new flags: 0  removed: 2  added: 0

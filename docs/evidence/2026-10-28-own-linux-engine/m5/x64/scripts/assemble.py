@@ -3,7 +3,7 @@
 # (table-out.md, table-rerun1.md), with each step's result in the words of its own summary (RESULT below).
 # usage: assemble.py <out README path>
 import re, subprocess, sys
-T = '/Users/new/.local/share/cua-171/task89/'
+T = '/Users/owner/.local/share/cua-171/task89/'
 rd = lambda f: open(T + f).read()
 
 RESULT = {
@@ -79,9 +79,9 @@ for s in order:
 table = '\n'.join(lines)
 
 npm = rd('npm-sets.md')
-guard = subprocess.run(['python3', '-I', T + 'guard-rows.py', 'sitting 1', '/Users/new/.local/share/cua-171/m5/out-x64/V1.pinned-release', '/Users/new/.local/share/cua-171/m5/out-x64/V2.pinned-release', '/Users/new/.local/share/cua-171/m5/out-x64/V3.pinned-release', '/Users/new/.local/share/cua-171/m5/out-x64/V4.pinned-release', '/Users/new/.local/share/cua-171/m5/out-x64/V5.pinned-release'], capture_output=True, text=True).stdout
-guard += subprocess.run(['python3', '-I', T + 'guard-rows.py', 'sitting 2', '/Users/new/.local/share/cua-171/m5/out-x64-rerun1/V5.pinned-release', '/Users/new/.local/share/cua-171/m5/out-x64-rerun1/Z0.pinned-release'], capture_output=True, text=True).stdout
-guard += subprocess.run(['python3', '-I', T + 'guard-rows.py', 'F3', '/Users/new/.local/share/cua-171/m5/f3-out-x64/V2.development-run', '/Users/new/.local/share/cua-171/m5/f3-out-x64/V3.development-run'], capture_output=True, text=True).stdout
+guard = subprocess.run(['python3', '-I', T + 'guard-rows.py', 'sitting 1', '/Users/owner/.local/share/cua-171/m5/out-x64/V1.pinned-release', '/Users/owner/.local/share/cua-171/m5/out-x64/V2.pinned-release', '/Users/owner/.local/share/cua-171/m5/out-x64/V3.pinned-release', '/Users/owner/.local/share/cua-171/m5/out-x64/V4.pinned-release', '/Users/owner/.local/share/cua-171/m5/out-x64/V5.pinned-release'], capture_output=True, text=True).stdout
+guard += subprocess.run(['python3', '-I', T + 'guard-rows.py', 'sitting 2', '/Users/owner/.local/share/cua-171/m5/out-x64-rerun1/V5.pinned-release', '/Users/owner/.local/share/cua-171/m5/out-x64-rerun1/Z0.pinned-release'], capture_output=True, text=True).stdout
+guard += subprocess.run(['python3', '-I', T + 'guard-rows.py', 'F3', '/Users/owner/.local/share/cua-171/m5/f3-out-x64/V2.development-run', '/Users/owner/.local/share/cua-171/m5/f3-out-x64/V3.development-run'], capture_output=True, text=True).stdout
 sit = rd('sec-sittings.md').replace('<GUARD_ROWS>\n', guard)
 for k, v in (('<F3_HOLD>', rd('f3-hold.txt').strip()), ('<F3_HARD>', '12:11:18'), ('<F3_CLEAR>', rd('f3-clear.txt').strip())):
     sit = sit.replace(k, v)

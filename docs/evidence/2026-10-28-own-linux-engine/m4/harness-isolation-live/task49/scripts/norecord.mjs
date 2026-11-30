@@ -6,7 +6,7 @@
 // The record's absence shows in each run's end row as `record: {skipped: …}`.
 // usage: node norecord.mjs <linux-engine-diff.mjs arguments>
 
-const LIVE = '/Users/new/.local/share/cua-171/live-43/scripts';
+const LIVE = '/Users/owner/.local/share/cua-171/live-43/scripts';
 const { Desktop } = await import(`${LIVE}/linux-engine-diff/scenes.mjs`);
 const begin = Desktop.prototype.begin;
 Desktop.prototype.begin = function beginWithoutRecord(options = {}) {

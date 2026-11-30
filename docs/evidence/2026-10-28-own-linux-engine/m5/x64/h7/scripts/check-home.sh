@@ -3,8 +3,8 @@
 # the engine's sha256 against the pin's x64 asset in the t129-x64 checkout, its --version, `file`, install.json, then
 # the pinned rule alone (gate.mjs check --pinned) from the checkout at H7. Under the host lock.
 set -u
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
-ACC=/Users/new/.local/share/cua-171/m5/home-x64-042
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+ACC=/Users/owner/.local/share/cua-171/m5/home-x64-042
 E=$ACC/engine/linux/cua-engine
 cd "$G"
 echo "== $(date -u +%FT%TZ) head $(git rev-parse HEAD), $(uname -m)"

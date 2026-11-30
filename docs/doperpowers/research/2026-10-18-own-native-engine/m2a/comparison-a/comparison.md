@@ -4,7 +4,7 @@
 |---|---|---|
 | REPL host | vendor | vendor |
 | Engine | vendor (attested: vendor 26.924.1001281, build 26.928.40906-darwin-arm64) | cua (attested: cua 0.1.0, build 1ec58faab897) |
-| Approved engine | 1ec58faab897 (cua 0.1.0, /Users/new/Library/Application Support/cua/engine/cua Engine.app) | 1ec58faab897 (cua 0.1.0, /Users/new/Library/Application Support/cua/engine/cua Engine.app) |
+| Approved engine | 1ec58faab897 (cua 0.1.0, /Users/owner/Library/Application Support/cua/engine/cua Engine.app) | 1ec58faab897 (cua 0.1.0, /Users/owner/Library/Application Support/cua/engine/cua Engine.app) |
 | initialize answered by | rmcp 1.5.0 | rmcp 1.5.0 |
 | Commit | e57aa75cfa9f5b8ad2a5b1252e9d27ce096dcfb7 | e57aa75cfa9f5b8ad2a5b1252e9d27ce096dcfb7 |
 | device | mini | mini |

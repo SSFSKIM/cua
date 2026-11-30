@@ -3,12 +3,12 @@
 # feature, Xvfb with a session bus, GTK tests required), clippy and fmt, under one hold of the host lock.
 # usage: full.sh <log dir>
 set -u
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine
 L=$1
 mkdir -p "$L"
 cd "$E" || exit 2
-export CARGO_TARGET_DIR=/Users/new/.local/share/cua-171/task126/target
-export PATH=/Users/new/.cargo/bin:$PATH
+export CARGO_TARGET_DIR=/Users/owner/.local/share/cua-171/task126/target
+export PATH=/Users/owner/.cargo/bin:$PATH
 export CUA171_GTK_TESTS=required
 cargo fmt --check > "$L/fmt.txt" 2>&1; echo "fmt exit $?" >> "$L/fmt.txt"
 cargo test --locked --bin cua-engine release_sync > "$L/unit.txt" 2>&1; echo "unit exit $?" >> "$L/unit.txt"

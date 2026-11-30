@@ -72,6 +72,8 @@ test('wait_for_load_state times out with the vendor\'s sentence at the caller\'s
 
 test('a stalled Page.enable still ends at timeout_ms (the deadline is enforced after dispatch)', async t => {
   const {run, ext, tabId} = await tabOn(t);
+  // The tab attached first: an attach's own Page.enable is readying, on a budget of its own (#623).
+  assert.deepEqual(await run({type: 'playwright_wait_for_load_state'}), {});
   ext.holdCdp('Page.enable');
   const started = Date.now();
   const error = await rejection(run({type: 'playwright_wait_for_load_state', timeout_ms: 150}));

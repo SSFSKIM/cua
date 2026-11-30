@@ -7,11 +7,11 @@
 # disk checked first. Development runs, never counted. Never :0.
 # usage: d1.sh <name> <prototype engine> [<repeat k>]
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task130
 # the harness: task 123's H6 checkout (69bd7993, clean, npm ci and xprobe done), read only, as D1 ran at H6
-CHECKOUT=/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64
-PROTO=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459
+CHECKOUT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64
+PROTO=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459
 RUNNER=$PROTO/docs/evidence/2026-10-28-own-linux-engine/m5/engine-042/measure/scripts/private-run.mjs
 VENDOR=$D/m5/home-x64-042/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 NEWEST=$D/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64

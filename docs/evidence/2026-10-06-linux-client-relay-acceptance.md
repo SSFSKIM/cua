@@ -3,7 +3,7 @@
 Spec: `docs/doperpowers/specs/2026-10-06-remote-and-linux-design.md`, Phase E (items 1 and 6, plus the clean-up of
 item 7), re-run with a Linux client against the standing relay of issue #53
 (`docs/evidence/2026-10-06-hosted-relay-acceptance.md`, whose items this run reproduces one for one). Branch
-`feat/linux-client-acceptance` (worktree `/Users/new/Developer/GitHub/cua-wt-54`), docs only; the mini ran `main` at
+`feat/linux-client-acceptance` (worktree `/Users/owner/Developer/GitHub/cua-wt-54`), docs only; the mini ran `main` at
 `eeef390`, the relay `a1870fb` (the commits between change no relay code). Date: 2026-10-06, times UTC (PDT + 7).
 
 **Verdict: PASS.** A headless `claude -p` in an arm64 Ubuntu VM, with only the relayed `cua_repl` server configured,
@@ -103,7 +103,7 @@ One `claude -p` run (47.1 s, 12 turns, `claude-opus-5-5[1m]`); init `mcp_servers
 `claude -p` made four calls on one session: a quick `js`, a `js` waiting 45 s (`timeout_ms` 120000), another quick
 `js`, `end_task`, each cell writing its timestamps with `nodeRepl.write`. A watcher on the MacBook polled the VM's
 stream-json for the long call's `tool_use` (seen 23:59:23), waited 11 s, then ran
-`ssh root@178.104.102.73 systemctl restart cua-relay` (the SSH round trip put the restart at 23:59:37.49, 14.5 s into
+`ssh root@192.0.2.1 systemctl restart cua-relay` (the SSH round trip put the restart at 23:59:37.49, 14.5 s into
 the call). Relay journal, Caddy's access log (header columns abridged; `Authorization` is `REDACTED` on every line) and
 the cells' own timestamps:
 

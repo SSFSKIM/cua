@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { writeSummary } from '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/report.mjs';
+import { writeSummary } from '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/report.mjs';
 
 for (const dir of process.argv.slice(2)) {
   const path = join(dir, 'results.jsonl');

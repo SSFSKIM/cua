@@ -4,8 +4,8 @@
 # directories of the run's with an empty secret store. Then the engine's hash against the pin, its --version, `file`,
 # the install record, and the pinned rule alone (gate.mjs check --pinned). Under the host lock.
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
-D=/Users/new/.local/share/cua-171/m5
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+D=/Users/owner/.local/share/cua-171/m5
 ACC=$D/home-x64-043
 R=$D/install-home-x64-043
 [ -e "$ACC" ] && { echo "$ACC exists: the acceptance home is installed once"; exit 2; }

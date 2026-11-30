@@ -4,6 +4,6 @@
  %CPU COMM
  46.6 /System/Library/PrivateFrameworks/AppStoreDaemon.framework/Support/appstoreagent
  38.6 /Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python
- 33.9 /Users/new/.local/bin/claude
+ 33.9 /Users/owner/.local/bin/claude
  21.4 claude bg-spare
   9.1 /usr/sbin/mDNSResponder

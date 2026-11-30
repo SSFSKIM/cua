@@ -1,7 +1,7 @@
 #!/bin/bash
 # Appends T8's rerun of the provenance proof at H to m6b/provenance.txt.
 set -e
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 P=$(cd "$T/wt" && pwd -P)/docs/evidence/2026-10-28-own-linux-engine/m6b/provenance.txt
 {
   echo

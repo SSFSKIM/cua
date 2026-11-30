@@ -2,7 +2,7 @@
 # Task 129: setup, each part its own hold of the host lock (holder task129-x64): the t129-x64 checkout's install, then
 # home-x64-042's check at H7. Logs beside this script.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task129
 L="$D/locked.sh task129-x64"
 [ -e "$D/hold-sittings" ] && { echo "hold-sittings present"; exit 5; }

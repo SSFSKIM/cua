@@ -3,9 +3,9 @@
 # (m5/x64/pilot/), each file over 1 MB gzipped as the m4 evidence keeps its traces; sockets and the guard's decoy
 # directories left out; task 87's launchers and records beside them.
 set -u
-SRC=/Users/new/.local/share/cua-171/m5/pilot-x64/out
-T=/Users/new/.local/share/cua-171/task87/x64
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/pilot
+SRC=/Users/owner/.local/share/cua-171/m5/pilot-x64/out
+T=/Users/owner/.local/share/cua-171/task87/x64
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/pilot
 # a fresh copy each time: a second rsync would put the uncompressed files back beside their .gz
 rm -rf "$DST/out"
 mkdir -p "$DST/out" "$DST/scripts"

@@ -208,10 +208,10 @@
   }
  ],
  "browser_run_home_nss": {
-  "<run scratch>/home/.local/share/pki/nssdb/cert9.db": [
+  "<run scratch>/home/user/share/pki/nssdb/cert9.db": [
    "chrome (fd/cwd)"
   ],
-  "<run scratch>/home/.local/share/pki/nssdb/key4.db": [
+  "<run scratch>/home/user/share/pki/nssdb/key4.db": [
    "chrome (fd/cwd)"
   ]
  },
@@ -247,14 +247,14 @@
    "ppid": 1097563,
    "pgid": 1097245,
    "first": 0.004,
-   "argv": "node /Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff.mjs --vendor /Users/new/.local/share/cua-171/m5/home-arm64-043/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64 --newest /Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64 --cua /Users/new/.local/share/cua-171/m5/home-arm64-043/engine/linux/cua-engine --scene device-firefox,device-chrome,device-chrome-dnd,identity,identity-gtk3,identity-gtk4,identity-kate --ops fire",
+   "argv": "node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff.mjs --vendor /Users/owner/.local/share/cua-171/m5/home-arm64-043/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64 --newest /Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64 --cua /Users/owner/.local/share/cua-171/m5/home-arm64-043/engine/linux/cua-engine --scene device-firefox,device-chrome,device-chrome-dnd,identity,identity-gtk3,identity-gtk4,identity-kate --ops fire",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -267,14 +267,14 @@
    "ppid": 1097567,
    "pgid": 1097245,
    "first": 0.118,
-   "argv": "git -C /Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8/ status --porcelain",
+   "argv": "git -C /Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8/ status --porcelain",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -289,12 +289,12 @@
    "first": 0.222,
    "argv": "gh attestation verify /tmp/c71-KGbwif/cua171-candidate-EVVilO/cua-engine --repo SSFSKIM/cua --signer-workflow SSFSKIM/cua/.github/workflows/linux-engine.yml --deny-self-hosted-runners --format json",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -307,14 +307,14 @@
    "ppid": 1097567,
    "pgid": 1097716,
    "first": 4.015,
-   "argv": "/Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :0 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 1097567",
+   "argv": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :0 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 1097567",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -327,14 +327,14 @@
    "ppid": 1097567,
    "pgid": 1097245,
    "first": 4.119,
-   "argv": "/Users/new/.local/share/cua-171/m5/home-arm64-043/engine/linux/cua-engine server",
+   "argv": "/Users/owner/.local/share/cua-171/m5/home-arm64-043/engine/linux/cua-engine server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -352,7 +352,7 @@
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
@@ -376,7 +376,7 @@
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
@@ -395,14 +395,14 @@
    "ppid": 1097567,
    "pgid": 1097245,
    "first": 4.119,
-   "argv": "xtrace -k -m 256 -d :0 -D :40 -c -f /tmp/c71-KGbwif/cua171-audit-3zMWB6/Xauthority -F /Users/new/.Xauthority -o /tmp/c71-KGbwif/cua171-audit-3zMWB6/x11.log",
+   "argv": "xtrace -k -m 256 -d :0 -D :40 -c -f /tmp/c71-KGbwif/cua171-audit-3zMWB6/Xauthority -F /Users/owner/.Xauthority -o /tmp/c71-KGbwif/cua171-audit-3zMWB6/x11.log",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -415,7 +415,7 @@
    "ppid": 1097567,
    "pgid": 1097727,
    "first": 4.12,
-   "argv": "/Users/new/.local/share/cua-171/node24/bin/node /Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff/a11y-stub.mjs --bus unix:path=/tmp/c71-KGbwif/cua171-run-eoEGJr/session/bus/dbus-O2gi1XgHfq,guid=2fd7bf34c360658a07f08f856b02784e --a11y unix:path=/run/user/501/at-spi/bus_0,guid=fd7a0f37c639b21ca14325986afcfb1a",
+   "argv": "/Users/owner/.local/share/cua-171/node24/bin/node /Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff/a11y-stub.mjs --bus unix:path=/tmp/c71-KGbwif/cua171-run-eoEGJr/session/bus/dbus-O2gi1XgHfq,guid=2fd7bf34c360658a07f08f856b02784e --a11y unix:path=/run/user/501/at-spi/bus_0,guid=fd7a0f37c639b21ca14325986afcfb1a",
    "env": {},
    "paths": [],
    "browser": null,
@@ -433,7 +433,7 @@
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
@@ -453,12 +453,12 @@
    "first": 4.442,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -473,12 +473,12 @@
    "first": 4.546,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -493,12 +493,12 @@
    "first": 4.65,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -513,12 +513,12 @@
    "first": 4.754,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -533,12 +533,12 @@
    "first": 4.868,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -553,12 +553,12 @@
    "first": 4.972,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -573,12 +573,12 @@
    "first": 5.076,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -593,12 +593,12 @@
    "first": 5.181,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -613,12 +613,12 @@
    "first": 5.284,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -633,12 +633,12 @@
    "first": 5.398,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -653,12 +653,12 @@
    "first": 5.503,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -673,12 +673,12 @@
    "first": 5.815,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -693,12 +693,12 @@
    "first": 6.033,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -713,12 +713,12 @@
    "first": 6.138,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -733,12 +733,12 @@
    "first": 6.242,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -753,12 +753,12 @@
    "first": 6.346,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -773,12 +773,12 @@
    "first": 6.46,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -793,12 +793,12 @@
    "first": 6.564,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -813,12 +813,12 @@
    "first": 6.668,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -833,12 +833,12 @@
    "first": 6.772,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -853,12 +853,12 @@
    "first": 6.876,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -873,12 +873,12 @@
    "first": 6.99,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -893,12 +893,12 @@
    "first": 7.095,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -913,12 +913,12 @@
    "first": 7.199,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -933,12 +933,12 @@
    "first": 7.303,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/m5/out-arm64-h8/V5.pinned-release/decoy/a11y.sock",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/Users/new/.Xauthority"
+    "XAUTHORITY": "/Users/owner/.Xauthority"
    },
    "paths": [],
    "browser": null,
@@ -951,11 +951,11 @@
    "ppid": 1097567,
    "pgid": 1097897,
    "first": 7.408,
-   "argv": "/usr/bin/google-chrome-stable --force-renderer-accessibility --password-store=basic --no-first-run --no-default-browser-check --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --password-store=basic --force-renderer-accessibility --user-data-dir=/tmp/c71-KGbwif/cua171-run-eoEGJr/chrome-profile --new-window file:///Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff/pages/scene.html#cua171-diff-pinned-V5-4f893daa-scene-ballast0",
+   "argv": "/usr/bin/google-chrome-stable --force-renderer-accessibility --password-store=basic --no-first-run --no-default-browser-check --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --password-store=basic --force-renderer-accessibility --user-data-dir=/tmp/c71-KGbwif/cua171-run-eoEGJr/chrome-profile --new-window file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8/scripts/linux-engine-diff/pages/scene.html#cua171-diff-pinned-V5-4f893daa-scene-ballast0",
    "env": {
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
     "ACCESSIBILITY_ENABLED": "1",
@@ -982,7 +982,7 @@
    "env": {
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
     "ACCESSIBILITY_ENABLED": "1",
@@ -1007,7 +1007,7 @@
    "env": {
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
     "ACCESSIBILITY_ENABLED": "1",
@@ -1032,7 +1032,7 @@
    "env": {
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
     "ACCESSIBILITY_ENABLED": "1",
@@ -1058,7 +1058,7 @@
    "env": {
     "XDG_DATA_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.local/share",
     "XDG_CONFIG_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.config",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home",
     "XDG_CACHE_HOME": "/tmp/c71-KGbwif/cua171-run-eoEGJr/home/.cache",
     "ACCESSIBILITY_ENABLED": "1",
@@ -1246,7 +1246,7 @@
  "mode": "person",
  "person": {
   "uid": 501,
-  "home": "/Users/new",
+  "home": "/Users/owner",
   "runtime_dir": "/run/user/501"
  },
  "outside_peers_allowed": {

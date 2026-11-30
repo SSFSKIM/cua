@@ -2,5 +2,5 @@ release gate; candidate: sha256 f7c12e9bc2ca415050c9dd0f955012aedc3f5d0e1fbcd866
 negative check: the witness failed the activating stub (stacking, focus, active); the audit failed it (_NET_ACTIVE_WINDOW ClientMessage, XTEST FakeInput)
 in-front checks: held (the target activated again: clean; another window activated and the target again: stacking, active, focus; another raised and the target raised back under one server grab: stacking; another client's override-redirect window raised across the target's frame and back under one server grab: stacking)
 run valid; release gate: every verdict PASS; text restores (the first word put back before a sample): pinned 0, newest 0, cua 0
-results: /Users/new/.local/share/cua-171/gate/out/V2.release-gate/run/results.jsonl
+results: /Users/owner/.local/share/cua-171/gate/out/V2.release-gate/run/results.jsonl
 {"exit": 0, "samples": 11299, "maps_samples": 3767, "flags": 0, "decoy_connections": 0, "leftovers": [], "processes": 1060, "browsers": 38}

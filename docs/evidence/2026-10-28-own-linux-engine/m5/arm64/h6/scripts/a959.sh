@@ -10,8 +10,8 @@
 # task122-arm64), so the lock is free between them; hold-sittings and the disk (ruling 937) checked before each.
 # usage: a959.sh <set>...   (sets s1 s2)
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6
 ACC=$D/m5/home-arm64-042
 OUT=$D/m5/a959-arm64-h6
 VENDOR=$ACC/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64
@@ -30,7 +30,7 @@ for set in "$@"; do
     setsid stress-ng --cpu $(( $(nproc) * 2 )) --cpu-method matrixprod --timeout 3h --quiet < /dev/null > /dev/null 2>&1 &
     sp=$!
     echo "$(date -u +%FT%TZ) load started: stress-ng pid $sp, $(( $(nproc) * 2 )) workers" >> "$1/a959.log"
-    env CUA_HOME="$2" PATH="$3/task59/bin:$3/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    env CUA_HOME="$2" PATH="$3/task59/bin:$3/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
       timeout -s TERM -k 120 44m node "$4/docs/evidence/2026-10-28-own-linux-engine/m5/engine-042/h6/scripts/private-run.mjs" "$4" "$1/$5" \
       "development run, not a release gate (task 122, ruling 959, set $5, at twice the load)" -- \
       --vendor "$6" --newest "$7" --cua "$2/engine/linux/cua-engine" --scene device-chrome-dnd --ops chrome_dnd_long_left_in_front_shared \

@@ -8,10 +8,10 @@ import { pathToFileURL } from 'node:url';
 const [root, dir] = process.argv.slice(2);
 const { runOnPrivateDisplay } = await import(pathToFileURL(join(root, 'scripts/linux-engine-gate/display.mjs')).href);
 mkdirSync(join(dir, 'run'), { recursive: true });
-const home = '/Users/new/.local/share/cua-171/m5/home-x64';
+const home = '/Users/owner/.local/share/cua-171/m5/home-x64';
 const args = [
   '--vendor', `${home}/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64`,
-  '--newest', '/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64',
+  '--newest', '/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64',
   '--cua', `${home}/engine/linux/cua-engine`,
   '--scene', 'device-chrome-dnd',
   '--ops', 'chrome_dnd_shared,chrome_dnd_obscured_in_front_shared,chrome_dnd_late_shared,chrome_dnd_obscured_in_front_late_shared,chrome_dnd_late_take_shared',

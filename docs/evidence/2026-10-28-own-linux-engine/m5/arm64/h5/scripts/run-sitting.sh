@@ -7,7 +7,7 @@
 #   run-sitting.sh f3          F3, development runs: V2, V3 with the vendor's third build 26.1111.21308 as --newest,
 #                              into m5/f3-arm64-h5 (zero-commands-f3.txt, printed with --dev --newest)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task109
 case "$1" in
   counted) suffix=""; OUT=$D/m5/out-arm64-h5; LABEL=pinned-release; STEPS=(V1:40 V2:39 V3:35 V4:34 Z0:25 V5:38) ;;

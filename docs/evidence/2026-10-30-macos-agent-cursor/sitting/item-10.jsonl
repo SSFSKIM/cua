@@ -1,6 +1,6 @@
 {"item":"10","at":1793419965628,"kind":"start","steps":20,"dryRun":false}
 {"item":"10","at":1793419965628,"step":1,"kind":"say","text":"Acceptance 10: the off switches"}
-{"item":"10","at":1793419965629,"step":2,"kind":"task","task":"engine-json-off","args":[],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false}}
+{"item":"10","at":1793419965629,"step":2,"kind":"task","task":"engine-json-off","args":[],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false}}
 {"item":"10","at":1793419965734,"step":3,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":13591}}
 {"item":"10","at":1793419967939,"step":4,"kind":"open","session":"a","env":{},"engine":"cua"}
 {"item":"10","at":1793419968624,"step":5,"kind":"cell","session":"a","label":"with \"cursor\": false in engine.json","ok":true,"value":{"ms":105.14212500000008,"clicked":"align center","after":"1","changedWithinMs":570.064666},"inCellMs":625.6466670000002,"route":null,"engine":"cua"}

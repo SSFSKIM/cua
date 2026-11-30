@@ -29,13 +29,13 @@ The directory holds no images. The reading covered every distinct JSON key and s
 
 ### The home path
 
-The home path `/Users/new/…` appears in 10 files. The first commit of this directory left those 10 out under a
+The home path `/Users/owner/…` appears in 10 files. The first commit of this directory left those 10 out under a
 literal reading of the rule. On 2026-11-23 the design session ruled that this path is not owner content, and the 10
 files were then added unchanged:
 
-- The bare account path `/Users/new/` names no person.
+- The bare account path `/Users/owner/` names no person.
 - It already appears in 4,045 public files on main, 3,494 of them under `docs/evidence/`.
-- Ruling 1124 is the precedent: it kept a `/Users/new/…` socket path in #493's public evidence.
+- Ruling 1124 is the precedent: it kept a `/Users/owner/…` socket path in #493's public evidence.
 
 The ruling covers that path only. The check stays as it was for names, emails, tokens, profile names or ids,
 non-fixture windows and images.

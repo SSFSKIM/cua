@@ -2,7 +2,7 @@
   "label": "public-vendor-default",
   "host": "vendor",
   "mode": "default",
-  "cli": "/Users/new/cua-115/upstream/codex-rs/target/release/codex",
+  "cli": "/Users/owner/cua-115/upstream/codex-rs/target/release/codex",
   "appServer": "forward",
   "native": true,
   "started": "2026-10-17T08:04:37.767Z",
@@ -91,7 +91,7 @@
     "version": "1.5.0"
   },
   "helperCodexCliPath": [
-    "/Users/new/cua-115/scratch/public-vendor-default-1czLwz/codex"
+    "/Users/owner/cua-115/scratch/public-vendor-default-1czLwz/codex"
   ],
   "serveExit": {
     "code": 0,
@@ -432,7 +432,7 @@
             "method": "remoteControl/status/changed",
             "params": {
               "status": "disabled",
-              "serverName": "Mac-mini.local",
+              "serverName": "host.local",
               "installationId": "<withheld>",
               "environmentId": null
             }
@@ -466,6 +466,6 @@
       }
     }
   ],
-  "rawLogDir": "/Users/new/cua-115/scratch/public-vendor-default-1czLwz/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/public-vendor-default-1czLwz/slot",
   "finished": "2026-10-17T08:04:39.682Z"
 }

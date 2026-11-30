@@ -1,8 +1,8 @@
 {
  "commit": "b3cb6dbfde346a7e1e90bd2bc065052853aec056",
  "environment": {
-  "CUA_HOME": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6",
-  "HOME": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/home",
+  "CUA_HOME": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6",
+  "HOME": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/home",
   "CUA_PARITY_REMOTE": "1",
   "CUA_PARITY_NODE_MODE": "managed",
   "CUA_NODE": "(unset)"
@@ -41,7 +41,7 @@
      "version": "0.5.0"
     },
     "launch": {
-     "command": "/home/admin/.cp/cua-m5t6-cap-8ihOt0/node/24.22.0/bin/node",
+     "command": "/home/user/.cp/cua-m5t6-cap-8ihOt0/node/24.22.0/bin/node",
      "args": [
       "--disable-sigusr1",
       "supervisor.mjs"
@@ -174,10 +174,10 @@
      }
     ],
     "supervisorNode": [
-     "/home/admin/.cp/cua-m5t6-cap-8ihOt0/node/24.22.0/bin/node"
+     "/home/user/.cp/cua-m5t6-cap-8ihOt0/node/24.22.0/bin/node"
     ],
     "managedNode": {
-     "path": "/home/admin/.cp/cua-m5t6-cap-8ihOt0/node/24.22.0/bin/node",
+     "path": "/home/user/.cp/cua-m5t6-cap-8ihOt0/node/24.22.0/bin/node",
      "version": "v24.22.0"
     },
     "proxy": 74325
@@ -206,7 +206,7 @@
      "version": "0.5.0"
     },
     "launch": {
-     "command": "/home/admin/.cp/cua-m5t6-cap-wAYc4W/node/24.22.0/bin/node",
+     "command": "/home/user/.cp/cua-m5t6-cap-wAYc4W/node/24.22.0/bin/node",
      "args": [
       "--disable-sigusr1",
       "supervisor.mjs"
@@ -339,10 +339,10 @@
      }
     ],
     "supervisorNode": [
-     "/home/admin/.cp/cua-m5t6-cap-wAYc4W/node/24.22.0/bin/node"
+     "/home/user/.cp/cua-m5t6-cap-wAYc4W/node/24.22.0/bin/node"
     ],
     "managedNode": {
-     "path": "/home/admin/.cp/cua-m5t6-cap-wAYc4W/node/24.22.0/bin/node",
+     "path": "/home/user/.cp/cua-m5t6-cap-wAYc4W/node/24.22.0/bin/node",
      "version": "v24.22.0"
     },
     "proxy": 74804

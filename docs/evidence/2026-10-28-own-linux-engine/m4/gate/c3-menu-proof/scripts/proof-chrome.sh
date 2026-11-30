@@ -9,7 +9,7 @@ C=$(git -C "$HERE" rev-parse --show-toplevel)
 CANDIDATE=$1
 OUT=$2
 mkdir -p "$OUT"
-[ -e /Users/new/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings present: not running"; exit 3; }
+[ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings present: not running"; exit 3; }
 PINNED=$HOME/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 cd "$C"
 node "$HERE/menu-proof.mjs" "$C" "$CANDIDATE" "$OUT/cua" chrome > "$OUT/cua.out" 2>&1

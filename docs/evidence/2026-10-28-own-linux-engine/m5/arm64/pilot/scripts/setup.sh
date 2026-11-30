@@ -5,7 +5,7 @@
 # usage: setup.sh <sha>
 set -euo pipefail
 SHA=$1
-R=/Users/new/Developer/GitHub/cua
+R=/Users/owner/Developer/GitHub/cua
 G=$R/.claude/worktrees/t96-arm64
 [ -d "$G" ] || git -C "$R" worktree add -q --detach "$G" "$SHA"
 cd "$G"
@@ -17,7 +17,7 @@ npm ci --no-audit --no-fund
 node node_modules/electron/install.js
 node_modules/electron/dist/electron --version || true
 file -b node_modules/electron/dist/electron | cut -c1-100
-/Users/new/.local/share/cua-171/bin/cargo build --release --manifest-path "$G/scripts/linux-engine-diff/xprobe/Cargo.toml"
+/Users/owner/.local/share/cua-171/bin/cargo build --release --manifest-path "$G/scripts/linux-engine-diff/xprobe/Cargo.toml"
 ls -la "$G/scripts/linux-engine-diff/xprobe/target/release/xprobe"
 file -b "$G/scripts/linux-engine-diff/xprobe/target/release/xprobe" | cut -c1-100
 echo "changes after: $(git status --porcelain | wc -l)"

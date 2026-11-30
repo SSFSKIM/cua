@@ -4,12 +4,12 @@
 # them failing for the reason the step exists; then the sources restored and the tests run as they are (green).
 # usage: tdd.sh red|green <log dir>
 set -u
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine
 L=$2
 mkdir -p "$L"
 cd "$E" || exit 2
-export CARGO_TARGET_DIR=/Users/new/.local/share/cua-171/task126/target
-export PATH=/Users/new/.cargo/bin:$PATH
+export CARGO_TARGET_DIR=/Users/owner/.local/share/cua-171/task126/target
+export PATH=/Users/owner/.cargo/bin:$PATH
 TESTS="the_keepalive_form the_ping_form a_chromium_handle_s_end_gets_the_release_sync_step"
 live() {
   xvfb-run -a dbus-run-session --dbus-daemon="$PWD/tests/dbus-daemon-quiet" -- \

@@ -2,7 +2,7 @@
 # task 80, step 2: both published assets downloaded into a new empty directory, their sha256 against the gated build-only
 # artifact's, file, --version, and the attestation of each (JSON form).
 set -uo pipefail
-T=/Users/new/.local/share/cua-171/task80
+T=/Users/owner/.local/share/cua-171/task80
 D=$T/released-v0.4.0
 GATED_X64=751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca
 BUILD_ONLY_ARM64=0cbde8f06ca2f70a1ea962fd49452591a2ca16961c746f5d90bfccf53e890d42

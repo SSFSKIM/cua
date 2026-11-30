@@ -7,24 +7,24 @@ Static inspection, 2026-10-28. Contract subject: pinned release **26.928.40906**
 
 | Alias | Absolute path |
 |---|---|
-| `C` | `/Users/new/Developer/GitHub/cua`, inspected HEAD `e1aeda21dc0f89c52b251c2985ca4206cc525dfa` |
-| `S` | `/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/dist/project/cua/sky_js/src` |
+| `C` | `/Users/owner/Developer/GitHub/cua`, inspected HEAD `e1aeda21dc0f89c52b251c2985ca4206cc525dfa` |
+| `S` | `/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/dist/project/cua/sky_js/src` |
 | `L` | `S/targets/linux` |
 | `T` | `S/types/full-desktop` |
-| `D64` | `/Users/new/.local/share/cua-171/artifacts/vendor-amd64.CaJGWa` |
-| `DA` | `/Users/new/.local/share/cua-171/artifacts/vendor-arm64.WaJ1FG` |
+| `D64` | `/Users/owner/.local/share/cua-171/artifacts/vendor-amd64.CaJGWa` |
+| `DA` | `/Users/owner/.local/share/cua-171/artifacts/vendor-arm64.WaJ1FG` |
 | `B64` | `D64/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64` |
 | `BA` | `DA/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64` |
-| `DM` | `/Users/new/.local/share/cua-171/artifacts/mid-arm64.1N7FvX` |
+| `DM` | `/Users/owner/.local/share/cua-171/artifacts/mid-arm64.1N7FvX` |
 | `BM` | `DM/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64` (26.1013.31256) |
-| `DN` | `/Users/new/.local/share/cua-171/artifacts/newest-x64.jvF7Zi` |
-| `BN` | `/Users/new/.local/share/cua-171/vendor/linux-26.1023.51421/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64` |
+| `DN` | `/Users/owner/.local/share/cua-171/artifacts/newest-x64.jvF7Zi` |
+| `BN` | `/Users/owner/.local/share/cua-171/vendor/linux-26.1023.51421/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64` |
 | `N` | `C/docs/evidence/2026-10-14-own-repl-host-native` |
 | `P` | `C/docs/evidence/2026-10-17-own-sandbox/m3/gce-cua-bf7739f/results.jsonl` |
 
 `S`’s JS files are minified to one line; citations to `:1` refer to that real source line, not an invented prettification. **Cross-package verification:** after extracting the Linux archives, all 90 extracted files comprising `service.js`, `targets/linux/*` and `types/full-desktop/*` matched the Darwin-shipped counterparts byte-for-byte on each architecture. Thus using `S` for Linux is verified, not assumed. Command: isolated Python read-only byte comparison of each extracted file against `S/<relative-path>`.
 
-The earlier survey `/Users/new/.claude/jobs/1ea561bc/tmp/117/C-linux.md` and macOS contract were orientation, not evidence for binary claims. New inspection consisted of `ar x`, selective `tar xf`, `file`, `shasum`, `xcrun llvm-objdump`, `xcrun llvm-nm`, `strings`, and Python `-I` reading ELF bytes. No helper, GUI app, runtime, REPL host, Ghidra or trace session was started. No implementation code was copied. All runtime results below are explicitly **previously recorded evidence**, not fresh measurements.
+The earlier survey `/Users/owner/.claude/jobs/1ea561bc/tmp/117/C-linux.md` and macOS contract were orientation, not evidence for binary claims. New inspection consisted of `ar x`, selective `tar xf`, `file`, `shasum`, `xcrun llvm-objdump`, `xcrun llvm-nm`, `strings`, and Python `-I` reading ELF bytes. No helper, GUI app, runtime, REPL host, Ghidra or trace session was started. No implementation code was copied. All runtime results below are explicitly **previously recorded evidence**, not fresh measurements.
 
 For each inspected binary, retained evidence files are `objdump-p.txt` (`llvm-objdump -p`), `dynsyms.txt` (`-T`), `comment.txt` (`-s -j .comment`), `nm.txt` (`llvm-nm --demangle --numeric-sort`) and `strings.txt` (`strings -a -t x`). The pinned directories also contain `term-offsets.json` and `rust-string-slices.json`. The latter is a **candidate** inventory recovered from ELF relocation addends plus adjacent lengths; it is not complete reflection metadata and should not be treated as an independently proven schema. Binary offsets below are hexadecimal **file offsets**; function addresses in §5 are ELF virtual addresses before ASLR.
 
@@ -237,7 +237,7 @@ Both `.comment` sections identify **rustc 1.94.1 (e408947bf 2026-03-25)** and **
 
 **ABI qualification:** `gettid@GLIBC_2.30`, `statx@GLIBC_2.28`, and `posix_spawn_file_actions_addchdir_np@GLIBC_2.29` are weak dynamic symbols. The highest non-weak GLIBC-tagged imported symbol in the pin is 2.17 on both architectures. Nevertheless `.gnu.version_r` includes GLIBC_2.30 with flags `0x00`, not a weak version requirement. The appropriate static deployment floor is therefore **glibc 2.30 on both**, not 2.17; a claim that weak symbols let this particular ELF load on older glibc would need an actual loader test. No such test was run. Evidence: `dynsyms.txt` weak `w DF` rows and `objdump-p.txt` version-reference flags.
 
-The mirrored archives themselves hash to x64 `8094004f1cbccf35deefded15961aa42b4db889121a5d952c5f30cf82bd8ad30`, arm64 `ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd`, matching release pins. Command: `shasum -a 256 /Users/new/cua-mirror/chatgpt_26.928.40906_{amd64,arm64}.deb`; pins `C/runtime/releases/26.928.40906-linux-{x64,arm64}.json:7-11`.
+The mirrored archives themselves hash to x64 `8094004f1cbccf35deefded15961aa42b4db889121a5d952c5f30cf82bd8ad30`, arm64 `ab3eea138b767555aecb2b69f4aa553d843e6c5ef3037645e544aafc72d0f5cd`, matching release pins. Command: `shasum -a 256 /Users/owner/cua-mirror/chatgpt_26.928.40906_{amd64,arm64}.deb`; pins `C/runtime/releases/26.928.40906-linux-{x64,arm64}.json:7-11`.
 
 ### 2.2 Rust crate evidence
 
@@ -366,7 +366,7 @@ The pinned contract above remains authoritative for drop-in work.
 | 26.1013.31256 | arm64 `BM` | 3,540,120; `ad9279a6b3d63c41f0bdc88f99c15d22d3d6a969e36f81e644bff9c14dd4588a` | GLIBC max 2.30; no GLIBCXX; same NEEDED; adds strong `pow@GLIBC_2.29` | Same 27 Linux wrapper JS files byte-for-byte; native virtual-cursor subsystem |
 | 26.1023.51421 | x64 `BN` | 3,926,760; `88ce5e0ae64290dd36dbb2942a33ece6a7222f7294fc66410f4e26c29e4b2991` | GLIBC max 2.30; no GLIBCXX; same NEEDED; strong `pow@GLIBC_2.29` | New native `type_characters` command and `follow_focused_modal` field; verified-paste machinery |
 
-Evidence: each directory’s objdump/nm/strings files; `shasum`/file-size commands. Middle helper independently extracted from `/Users/new/codex-app-src/_dist/linux/chatgpt_26.1013.31256_arm64.deb`; its hash agrees with existing `/Users/new/codex-app-src/readable/chatgpt-26.1013.31256/cua-native/linux/sky_linux_arm64/info.txt:1-5`.
+Evidence: each directory’s objdump/nm/strings files; `shasum`/file-size commands. Middle helper independently extracted from `/Users/owner/codex-app-src/_dist/linux/chatgpt_26.1013.31256_arm64.deb`; its hash agrees with existing `/Users/owner/codex-app-src/readable/chatgpt-26.1013.31256/cua-native/linux/sky_linux_arm64/info.txt:1-5`.
 
 **Middle build:** readable `.../chatgpt-26.1013.31256/cua_node/@oai/sky/dist/project/cua/sky_js/src/targets/linux/create_client.js:31-55` advertises the same methods/audio gate. Byte comparison of the 27 unprettified `targets/linux/*.js` files extracted from both debs found no change. Native direct own-crate symbol names, normalized only by removing Rust hash suffixes, grow from 103 to 133 on arm64. Added families include `virtual_cursor::{Worker,VirtualCursor,motion,overlay,render}`, `get_screenshot::virtual_cursor_is_viewable`, `InputTarget::move_to_with_arrival`, `report_desktop_pointer`, and `windows::focused_window`. Cargo path inventory adds `tiny-skia 0.11.4`, `tiny-skia-path 0.11.4`, `arrayvec 0.7.6`. Evidence: `DA/nm.txt` vs `DM/nm.txt`; `DM/strings.txt`. Disappearing symbols can reflect inlining and do not prove functionality was removed.
 
@@ -547,5 +547,5 @@ Suggested first VM traces are narrowly tied to unresolved design facts: a backgr
 
 ## Research friction
 
-`xcrun llvm-readelf` is unavailable in this Xcode toolchain; `llvm-objdump -p/-T`, `llvm-nm`, and static ELF reads covered the required evidence. One failed tool lookup, no blocked research. Recorded at `/Users/new/.claude/friction-tracker/general/conditional/xcode-missing-llvm-readelf.md`.
+`xcrun llvm-readelf` is unavailable in this Xcode toolchain; `llvm-objdump -p/-T`, `llvm-nm`, and static ELF reads covered the required evidence. One failed tool lookup, no blocked research. Recorded at `/Users/owner/.claude/friction-tracker/general/conditional/xcode-missing-llvm-readelf.md`.
 

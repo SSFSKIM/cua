@@ -1,4 +1,4 @@
-2026-11-28T22:45:28Z display :99; CUA_HOME /Users/new/.local/share/cua-171/t183/run5/user/.local/share/cua; HOME /Users/new/.local/share/cua-171/t183/run5/user
+2026-11-28T22:45:28Z display :99; CUA_HOME /Users/owner/.local/share/cua-171/t183/run5/user/.local/share/cua; HOME /Users/owner/.local/share/cua-171/t183/run5/user
 2026-11-28T22:45:28Z install the candidate (head 92d2c29c74bb)
 2026-11-28T22:45:35Z install the base (main a84715092a1c)
 2026-11-28T22:45:40Z direct: the screenshot's request to 0.4.6 and 0.4.7
@@ -7,14 +7,14 @@ PASS live1
 PASS live3
 PASS screenshot
 PASS gedit
-PASS /Users/new/.local/share/cua-171/t183/run5-out/candidate.json
+PASS /Users/owner/.local/share/cua-171/t183/run5-out/candidate.json
 2026-11-28T22:45:55Z base control: live1 live3 screenshot (main, engine 0.4.6)
 FAIL live1: the first observation (getApp's) has Fixture button; the next getAXState has Fixture button; the first observation sent one GetAttributes, to the fixture's application (on the bus by the launch's variable)
 FAIL live3: the first observation (getApp's) ends with the sentence, word for word; the next getAXState ends with the sentence, word for word
 FAIL screenshot: the next getAXState sent one GetAttributes, to the fixture's application; the next getAXState has Fixture button
-FAIL /Users/new/.local/share/cua-171/t183/run5-out/base-control.json
+FAIL /Users/owner/.local/share/cua-171/t183/run5-out/base-control.json
 2026-11-28T22:46:01Z override control: live1 with CUA_LINUX_ENGINE_BIN naming 0.4.6
 FAIL live1: the session opened, its first cell answered
-FAIL /Users/new/.local/share/cua-171/t183/run5-out/override-control.json
+FAIL /Users/owner/.local/share/cua-171/t183/run5-out/override-control.json
 2026-11-28T22:46:02Z verdict
 2026-11-28T22:46:02Z verdict PASS (exit 0)

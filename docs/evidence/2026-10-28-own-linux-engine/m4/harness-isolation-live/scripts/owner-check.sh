@@ -4,7 +4,7 @@
 # usage: owner-check.sh <label> <chrome pid>
 set -u
 label=$1; pid=$2
-export DISPLAY=:0 XAUTHORITY=/Users/new/.Xauthority
+export DISPLAY=:0 XAUTHORITY=/Users/owner/.Xauthority
 echo "== $label $(date -u +%FT%T.%3NZ)"
 if [ -r /proc/$pid/stat ]; then
   echo "chrome pid $pid alive; starttime_ticks $(awk '{print $22}' /proc/$pid/stat); exe $(readlink /proc/$pid/exe)"

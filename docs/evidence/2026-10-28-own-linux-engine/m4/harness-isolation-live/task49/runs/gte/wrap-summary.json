@@ -24,12 +24,12 @@
    "ppid": 2972083,
    "pgid": 2971980,
    "first": 0.208,
-   "argv": "node /Users/new/.local/share/cua-171/task49/scripts/session.mjs /Users/new/.local/share/cua-171/task49/runs/gte /Users/new/.local/share/cua-171/task49/runs/gte/phases.json",
+   "argv": "node /Users/owner/.local/share/cua-171/task49/scripts/session.mjs /Users/owner/.local/share/cua-171/task49/runs/gte /Users/owner/.local/share/cua-171/task49/runs/gte/phases.json",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock"
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock"
    },
    "paths": [],
    "browser": null,
@@ -42,12 +42,12 @@
    "ppid": 2972105,
    "pgid": 2972116,
    "first": 0.326,
-   "argv": "/Users/new/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2972105",
+   "argv": "/Users/owner/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2972105",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock"
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock"
    },
    "paths": [],
    "browser": null,
@@ -62,10 +62,10 @@
    "first": 0.326,
    "argv": "Xvfb -displayfd 3 -noreset -screen 0 1280x800x24 -nolisten tcp",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock"
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock"
    },
    "paths": [],
    "browser": null,
@@ -80,14 +80,14 @@
    "first": 0.434,
    "argv": "openbox",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [
-    "/Users/new/.cache/openbox/openbox.log"
+    "/Users/owner/.cache/openbox/openbox.log"
    ],
    "browser": null,
    "last": 80.049
@@ -101,10 +101,10 @@
    "first": 0.544,
    "argv": "xterm -T person -e sleep 100000",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -120,10 +120,10 @@
    "first": 0.545,
    "argv": "sleep 100000",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -137,12 +137,12 @@
    "ppid": 2972105,
    "pgid": 2971980,
    "first": 0.762,
-   "argv": "/usr/bin/node /Users/new/.local/share/cua-171/task49/scripts/probe.mjs /Users/new/.local/share/cua-171/task49/runs/gte/gte-cold-cache",
+   "argv": "/usr/bin/node /Users/owner/.local/share/cua-171/task49/scripts/probe.mjs /Users/owner/.local/share/cua-171/task49/runs/gte/gte-cold-cache",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -161,7 +161,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -185,7 +185,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -206,7 +206,7 @@
    "first": 0.885,
    "argv": "xtrace -k -m 256 -d :1 -D :40 -n -o /tmp/cua171-task49-EwyZgq/cua171-audit-m4ywrt/x11.log",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -232,7 +232,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "GSETTINGS_BACKEND": "memory"
    },
    "paths": [],
@@ -246,12 +246,12 @@
    "ppid": 2972139,
    "pgid": 2972147,
    "first": 0.886,
-   "argv": "/Users/new/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2972139",
+   "argv": "/Users/owner/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2972139",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -265,9 +265,9 @@
    "ppid": 2972139,
    "pgid": 2971980,
    "first": 0.996,
-   "argv": "/Users/new/.local/share/cua-171/task42/engine/cua-engine server",
+   "argv": "/Users/owner/.local/share/cua-171/task42/engine/cua-engine server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -293,7 +293,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992"
    },
    "paths": [],
@@ -316,7 +316,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992"
    },
    "paths": [],
@@ -332,7 +332,7 @@
    "first": 1.328,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -351,7 +351,7 @@
    "first": 1.562,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -370,7 +370,7 @@
    "first": 1.676,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -389,7 +389,7 @@
    "first": 1.784,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -408,7 +408,7 @@
    "first": 1.893,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -427,7 +427,7 @@
    "first": 2.018,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -446,7 +446,7 @@
    "first": 2.125,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -465,7 +465,7 @@
    "first": 2.233,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -484,7 +484,7 @@
    "first": 2.45,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -503,7 +503,7 @@
    "first": 2.572,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -522,7 +522,7 @@
    "first": 2.682,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -541,7 +541,7 @@
    "first": 2.79,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -560,7 +560,7 @@
    "first": 2.899,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -579,7 +579,7 @@
    "first": 3.01,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -598,7 +598,7 @@
    "first": 3.128,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -617,7 +617,7 @@
    "first": 3.236,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -636,7 +636,7 @@
    "first": 3.564,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -655,7 +655,7 @@
    "first": 3.796,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -674,7 +674,7 @@
    "first": 3.905,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -693,7 +693,7 @@
    "first": 4.015,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -712,7 +712,7 @@
    "first": 4.124,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=f24714805d024914caa25d686ae9a992",
@@ -738,7 +738,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/cua171-diff-task49-appbus-922e3fb2-gnometexteditor-stubgnometexteditor/data",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/cua171-diff-task49-appbus-922e3fb2-gnometexteditor-stubgnometexteditor/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992"
    },
    "paths": [],
@@ -757,7 +757,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/session/bus/dbus-bchDHLhJbQ,guid=c2ade470be947f49ecc42a9d6ae9a992",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-GI4sPA/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -776,12 +776,12 @@
    "ppid": 2972105,
    "pgid": 2971980,
    "first": 27.011,
-   "argv": "/usr/bin/node /Users/new/.local/share/cua-171/task49/scripts/probe.mjs /Users/new/.local/share/cua-171/task49/runs/gte/gte-warm-cache",
+   "argv": "/usr/bin/node /Users/owner/.local/share/cua-171/task49/scripts/probe.mjs /Users/owner/.local/share/cua-171/task49/runs/gte/gte-warm-cache",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -800,7 +800,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -824,7 +824,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -852,7 +852,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "GSETTINGS_BACKEND": "memory"
    },
    "paths": [],
@@ -866,12 +866,12 @@
    "ppid": 2972781,
    "pgid": 2972789,
    "first": 27.12,
-   "argv": "/Users/new/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2972781",
+   "argv": "/Users/owner/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2972781",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -885,9 +885,9 @@
    "ppid": 2972781,
    "pgid": 2971980,
    "first": 27.238,
-   "argv": "/Users/new/.local/share/cua-171/task42/engine/cua-engine server",
+   "argv": "/Users/owner/.local/share/cua-171/task42/engine/cua-engine server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -913,7 +913,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac"
    },
    "paths": [],
@@ -936,7 +936,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac"
    },
    "paths": [],
@@ -952,7 +952,7 @@
    "first": 27.239,
    "argv": "xtrace -k -m 256 -d :1 -D :40 -n -o /tmp/cua171-task49-EwyZgq/cua171-audit-ypjF5r/x11.log",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -971,7 +971,7 @@
    "first": 27.464,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -990,7 +990,7 @@
    "first": 27.575,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1009,7 +1009,7 @@
    "first": 27.682,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1028,7 +1028,7 @@
    "first": 27.801,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1047,7 +1047,7 @@
    "first": 27.911,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1066,7 +1066,7 @@
    "first": 28.019,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1085,7 +1085,7 @@
    "first": 28.128,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1104,7 +1104,7 @@
    "first": 28.239,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1123,7 +1123,7 @@
    "first": 28.358,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1142,7 +1142,7 @@
    "first": 28.467,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1161,7 +1161,7 @@
    "first": 29.149,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1180,7 +1180,7 @@
    "first": 29.261,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1199,7 +1199,7 @@
    "first": 29.368,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1218,7 +1218,7 @@
    "first": 29.492,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1237,7 +1237,7 @@
    "first": 29.604,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1256,7 +1256,7 @@
    "first": 29.713,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1275,7 +1275,7 @@
    "first": 30.273,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1294,7 +1294,7 @@
    "first": 30.381,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1320,7 +1320,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/cua171-diff-task49-appbus-06c39bb0-gnometexteditor-stubgnometexteditor/data",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/cua171-diff-task49-appbus-06c39bb0-gnometexteditor-stubgnometexteditor/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac"
    },
    "paths": [],
@@ -1339,7 +1339,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -1358,9 +1358,9 @@
    "ppid": 2972781,
    "pgid": 2971980,
    "first": 32.28,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-OMPnHF/session/bus/dbus-1zfWFYrThY,guid=3854fe46b76c7356518945426ae9a9ac",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=c6975bf78a4f903c3cb208b86ae9a9ad",
@@ -1377,12 +1377,12 @@
    "ppid": 2972105,
    "pgid": 2971980,
    "first": 53.62,
-   "argv": "/usr/bin/node /Users/new/.local/share/cua-171/task49/scripts/probe.mjs /Users/new/.local/share/cua-171/task49/runs/gte/gte-cairo",
+   "argv": "/usr/bin/node /Users/owner/.local/share/cua-171/task49/scripts/probe.mjs /Users/owner/.local/share/cua-171/task49/runs/gte/gte-cairo",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -1396,12 +1396,12 @@
    "ppid": 2973406,
    "pgid": 2973474,
    "first": 53.62,
-   "argv": "/Users/new/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2973406",
+   "argv": "/Users/owner/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2973406",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
-    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
-    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/session.sock",
+    "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/gte/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [],
@@ -1420,7 +1420,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -1444,7 +1444,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -1463,9 +1463,9 @@
    "ppid": 2973406,
    "pgid": 2971980,
    "first": 53.738,
-   "argv": "/Users/new/.local/share/cua-171/task42/engine/cua-engine server",
+   "argv": "/Users/owner/.local/share/cua-171/task42/engine/cua-engine server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1491,7 +1491,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7"
    },
    "paths": [],
@@ -1507,7 +1507,7 @@
    "first": 53.738,
    "argv": "xtrace -k -m 256 -d :1 -D :40 -n -o /tmp/cua171-task49-EwyZgq/cua171-audit-UdL5b9/x11.log",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1533,7 +1533,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "GSETTINGS_BACKEND": "memory"
    },
    "paths": [],
@@ -1556,7 +1556,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/share",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7"
    },
    "paths": [],
@@ -1572,7 +1572,7 @@
    "first": 54.073,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1591,7 +1591,7 @@
    "first": 54.187,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1610,7 +1610,7 @@
    "first": 54.316,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1629,7 +1629,7 @@
    "first": 54.424,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1648,7 +1648,7 @@
    "first": 54.535,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1667,7 +1667,7 @@
    "first": 54.647,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1686,7 +1686,7 @@
    "first": 54.757,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1705,7 +1705,7 @@
    "first": 54.879,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1724,7 +1724,7 @@
    "first": 54.991,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1743,7 +1743,7 @@
    "first": 55.211,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1762,7 +1762,7 @@
    "first": 55.324,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1781,7 +1781,7 @@
    "first": 55.559,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1800,7 +1800,7 @@
    "first": 55.671,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1819,7 +1819,7 @@
    "first": 55.779,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1838,7 +1838,7 @@
    "first": 55.887,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1857,7 +1857,7 @@
    "first": 56.011,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1876,7 +1876,7 @@
    "first": 56.124,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1895,7 +1895,7 @@
    "first": 56.236,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1914,7 +1914,7 @@
    "first": 56.352,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1933,7 +1933,7 @@
    "first": 56.459,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1952,7 +1952,7 @@
    "first": 56.577,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1971,7 +1971,7 @@
    "first": 56.907,
    "argv": "sleep 0.05",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -1997,7 +1997,7 @@
     "XDG_DATA_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/cua171-diff-task49-appbus-17f4ded1-gnometexteditor-stubgnometexteditor/data",
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/cua171-diff-task49-appbus-17f4ded1-gnometexteditor-stubgnometexteditor/state",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7"
    },
    "paths": [],
@@ -2016,7 +2016,7 @@
     "XDG_CACHE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.cache",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
-    "XAUTHORITY": "/Users/new/.Xauthority",
+    "XAUTHORITY": "/Users/owner/.Xauthority",
     "XDG_STATE_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.local/state",
     "XDG_CONFIG_HOME": "/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/home/.config",
     "GSETTINGS_BACKEND": "memory",
@@ -2035,9 +2035,9 @@
    "ppid": 2973406,
    "pgid": 2971980,
    "first": 58.28,
-   "argv": "/Users/new/.local/share/cua-171/task42/engine/cua-engine server",
+   "argv": "/Users/owner/.local/share/cua-171/task42/engine/cua-engine server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -2054,9 +2054,9 @@
    "ppid": 2973406,
    "pgid": 2971980,
    "first": 58.392,
-   "argv": "/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
+   "argv": "/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64 server",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/cua171-task49-EwyZgq/cua171-diff-task49-appbus-keOdX2/session/bus/dbus-kKnNTowYHA,guid=c8be7888a558b126b16901c96ae9a9c7",
     "AT_SPI_BUS_ADDRESS": "unix:path=/run/user/501/at-spi/bus_1,guid=3c9c94f37ffef5093ed85ab26ae9a9c7",
@@ -2069,7 +2069,7 @@
  ],
  "home_paths_by_comm": {
   "openbox": [
-   "/Users/new/.cache/openbox/openbox.log"
+   "/Users/owner/.cache/openbox/openbox.log"
   ]
  }
 }

@@ -7,7 +7,7 @@ import {SELECT_DEFAULT} from '../../../../scripts/accept/maws-selection.mjs';
 import {openSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const CLI = fileURLToPath(new URL('../../../../bin/cua.mjs', import.meta.url));
-const MAWS = process.env.MAWS_CHECKOUT ?? '/Users/new/Developer/GitHub/MAWS-wt-13';
+const MAWS = process.env.MAWS_CHECKOUT ?? '/Users/owner/Developer/GitHub/MAWS-wt-13';
 const USER_DATA = process.env.MAWS_PROBE_USER_DATA ?? '/tmp/mh13-m5';
 const LAUNCH = fileURLToPath(new URL('./launch.cjs', import.meta.url));
 const LOG = process.env.MAWS_PROBE_DIR ?? '/tmp/maws-probe';

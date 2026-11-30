@@ -1,8 +1,8 @@
 {
   "commit": "b3cb6dbfde346a7e1e90bd2bc065052853aec056",
-  "home": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6",
+  "home": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6",
   "ownNodeAtPrepare": {
-    "path": "/home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node",
+    "path": "/home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "rows": [
@@ -14,7 +14,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: none, no browser surface. The profile listing (browser only): cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: none, no browser surface. The profile listing (browser only): cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -25,7 +25,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: none, no browser surface. The profile listing (browser only): cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: none, no browser surface. The profile listing (browser only): cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -58,7 +58,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -69,7 +69,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -102,7 +102,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -113,7 +113,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -146,7 +146,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -157,7 +157,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: CUA_BROWSER_SERVICE=cua. The profile listing (browser only): cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -190,7 +190,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (linux) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (linux) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST is unset, and cua's own host is the default on Linux (the browser surface, if on, uses cua's browser service); CUA_REPL_HOST=vendor keeps the vendor host. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {
@@ -201,7 +201,7 @@
       "replHost": {
         "name": "repl.host",
         "status": "pass",
-        "detail": "cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (explicit) on Node /home/admin/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
+        "detail": "cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. Browser route: the cua route, by cua's registration (cua chrome register) of 2026-10-16T18:42:03.302Z. The profile listing (browser only): cua host (explicit) on Node /home/user/.local/share/cua-parity-remote/parity-PMhCs6/node/24.22.0/bin/node: CUA_REPL_HOST=cua. CUA_REPL_HOST=cua or vendor chooses"
       }
     },
     {

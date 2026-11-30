@@ -1,6 +1,6 @@
-== rejudge-late-take-window.mjs /Users/new/Developer/GitHub/cua/.claude/worktrees/t5-x64 /Users/new/.local/share/cua-171/m5/out-x64-rerun1/V5.pinned-release/run/results.jsonl
+== rejudge-late-take-window.mjs /Users/owner/Developer/GitHub/cua/.claude/worktrees/t5-x64 /Users/owner/.local/share/cua-171/m5/out-x64-rerun1/V5.pinned-release/run/results.jsonl
 # pinned-V5 re-judged with the witness span's limit on a late take's drop (the design session, 2026-11-14 (sminos 680))
-label: release gate; candidate 751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca (cua-engine 0.4.0 (c55c8e08d9cb)); /Users/new/.local/share/cua-171/m5/out-x64-rerun1/V5.pinned-release/run/results.jsonl
+label: release gate; candidate 751ec9be45e1f5b8e10fc3aa0a4695f785ecb12a44acd5b069374926ba383cca (cua-engine 0.4.0 (c55c8e08d9cb)); /Users/owner/.local/share/cua-171/m5/out-x64-rerun1/V5.pinned-release/run/results.jsonl
 
 | verdict row | stored | re-judged | why |
 |---|---|---|---|

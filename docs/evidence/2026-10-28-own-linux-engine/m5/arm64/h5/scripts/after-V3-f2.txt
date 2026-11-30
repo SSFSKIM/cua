@@ -1,4 +1,4 @@
-== after-step 2026-11-19T12:54:28Z /Users/new/.local/share/cua-171/m5/f2-arm64-h5/V3.development-run
+== after-step 2026-11-19T12:54:28Z /Users/owner/.local/share/cua-171/m5/f2-arm64-h5/V3.development-run
 --- kept traces
 audit rows 69, with kept_traces files 69, files 69, missing 0
 kept-traces exit 0
@@ -8,7 +8,7 @@ run m5-dev-V3: audits 69, moved 0, unkept 0, incomplete no, foreign stored 0, no
 row lines (moved or unkept): 0
 rejudge: reproduces the stored findings
 --- settle-check
-/Users/new/.local/share/cua-171/m5/f2-arm64-h5/V3.development-run: unknown: 2 of 462 cua engines (101 unidentified, held to the counter as cua lanes) not recorded; 99 of them with no counter were sent no drag or drag_handle; the recorded: entered 0, second_rest 0, skipped 0, unsettled 0, settle_failed_activation_confirmed 0
+/Users/owner/.local/share/cua-171/m5/f2-arm64-h5/V3.development-run: unknown: 2 of 462 cua engines (101 unidentified, held to the counter as cua lanes) not recorded; 99 of them with no counter were sent no drag or drag_handle; the recorded: entered 0, second_rest 0, skipped 0, unsettled 0, settle_failed_activation_confirmed 0
   cua 2371695: no stats: not recorded
   cua 2373351: no stats: not recorded
   reader 2334939: no counter; sent no drag or drag_handle (not a measured zero)

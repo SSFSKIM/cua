@@ -9,10 +9,10 @@
 #   d1-<load>-<k> D1 (Chrome) or d2 (Electron), --engine-stats; load 2: the harness's own load, lanes pinned and cua;
 #                 load 0: lanes pinned, newest and cua (the cost cells)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task116
 Z=$D/task109
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/t116-measure042
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t116-measure042
 NODE=$D/node24/bin/node
 VENDOR=$D/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64
 NEWEST=$D/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64

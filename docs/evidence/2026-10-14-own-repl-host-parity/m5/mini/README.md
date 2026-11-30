@@ -43,7 +43,7 @@ Each own connection's `hostAttestations[].answeringHost` records the home and th
 | docs-profiles, own host | `repl-parity.mjs run --host cua --device mini --suite docs-profiles --out docs-profiles-cua` | 12/12 pass, 4 connections `cua-repl-host 0.5.0` |
 | Browser corpus | `browser-parity.mjs run --device mini --service cua --repl-host vendor\|cua --out corpus-*-host` | 59/59 cases ok on every run (3 vendor, 1 own); 61/61 attestations each, `cua-repl-host 0.5.0` on the own run. With the recalibrated tolerance (89496dd), **0 unexpected differences** against each of the three vendor runs (151 cells; 3, 6 and 2 expected trace counts) |
 | Scripted benchmark | `browser-parity.mjs run --device mini --service cua --repl-host <h> --corpus bench --out scripted/<h>/ep-<n>`, n=1..3, alternating vendor then cua; `bench-scripted-summary.mjs scripted --axis host` (`scripted/summary.txt`) | **equal: every scripted episode passes on both hosts**: drag-box vendor 3/3, cua 3/3; drag-items vendor 3/3, cua 3/3; raw reward 1 on all 12, identical drag paths (121,114)->(76,93) and (77,98)->(77,191) |
-| Selection lane | `scripts/repl-parity/selection.mjs --device mini --node22 /Users/new/.nvm/versions/node/v22.18.0/bin/node` | **260/260 rows pass**; cache reuse, stale-version miss and cross-host miss pass; job check passes (`selection/`, at 1d1ed89) |
+| Selection lane | `scripts/repl-parity/selection.mjs --device mini --node22 /Users/owner/.nvm/versions/node/v22.18.0/bin/node` | **260/260 rows pass**; cache reuse, stale-version miss and cross-host miss pass; job check passes (`selection/`, at 1d1ed89) |
 | Doctor matrix | `doctor/run-doctor.mjs` (`doctor/doctor.json`) | agrees with the selection table and the answered runs (below) |
 | Package contents | `package/` (recorded at 5f188d9; no package-affecting change since) | ok |
 
@@ -72,7 +72,7 @@ The pre-recalibration diffs stay beside them as `vendor-<n>-vs-cua.txt`.
 ### Selection lane (closed at 1d1ed89)
 
 ```sh
-node scripts/repl-parity/selection.mjs --device mini --node22 /Users/new/.nvm/versions/node/v22.18.0/bin/node --out selection
+node scripts/repl-parity/selection.mjs --device mini --node22 /Users/owner/.nvm/versions/node/v22.18.0/bin/node --out selection
 ```
 
 Run 2026-10-16 18:23–18:26 UTC with both preparations re-made at `1d1ed89` (product code still `e24a1cd`; selection oracle
@@ -139,6 +139,6 @@ used. (`school` reported `binding_stale` throughout; it is not used.)
 The sitting's preparations at 8a134ab (`parity-pmQfYc`, `parity-3nGo8m`) and a27ea84 (`parity-ZRdeHK`, `parity-ukpsMv`)
 were each cleaned up when both CLIs were re-prepared for the next selection run. No `cleanup-prepared` was run after the last
 one: task 5 reuses these preparations.
-- repl-parity: journal `.doperpowers/sde/repl-parity/mini.json`, owned home `/Users/new/.local/share/cua-parity-remote/parity-014R7C` (1d1ed89, managed Node v24.22.0).
-- browser-parity: journal `.doperpowers/sde/browser-parity/mini.json`, owned home `/Users/new/.local/share/cua-parity-remote/parity-EekeWV` (1d1ed89, managed Node v24.22.0).
+- repl-parity: journal `.doperpowers/sde/repl-parity/mini.json`, owned home `/Users/owner/.local/share/cua-parity-remote/parity-014R7C` (1d1ed89, managed Node v24.22.0).
+- browser-parity: journal `.doperpowers/sde/browser-parity/mini.json`, owned home `/Users/owner/.local/share/cua-parity-remote/parity-EekeWV` (1d1ed89, managed Node v24.22.0).
 The `~/.cp` capability homes, the selection homes and the bench fixture are gone.

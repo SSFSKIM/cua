@@ -5,9 +5,9 @@
 # logs; the launchers re-synced into scripts/.
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-B=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/h9-reach-arm64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/arm64
+B=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/h9-reach-arm64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/arm64
 DST=$B/dev
 X='--exclude decoy/ --exclude *.sock --exclude STOP --exclude *.pid'
 rm -rf "$DST"; mkdir -p "$DST"

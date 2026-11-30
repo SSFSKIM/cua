@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const LIVE = '/Users/new/.local/share/cua-171/live-43';
+const LIVE = '/Users/owner/.local/share/cua-171/live-43';
 const D = `${LIVE}/scripts/linux-engine-diff`;
 const { startPrivateServer } = await import(`${D}/xtools.mjs`);
 const { xSpawn, xExecFileSync, NO_AUTHORITY, declareLiveRun } = await import(`${D}/xspawn.mjs`);
@@ -58,12 +58,12 @@ try {
   x('xdotool', ['windowactivate', '--sync', person]);
   facts.person_window = Number(person);
   facts.mark = x('xprop', ['-root', 'CUA171_PRIVATE_DISPLAY']);
-  const SKY = '/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky';
+  const SKY = '/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky';
   const args = parseArgs([
     '--dev',
     '--vendor', `${SKY}/bin/linux/sky_linux_x64`,
-    '--newest', '/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64',
-    '--cua', '/Users/new/.local/share/cua-171/task42/engine/cua-engine',
+    '--newest', '/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64',
+    '--cua', '/Users/owner/.local/share/cua-171/task42/engine/cua-engine',
     '--scene', 'gedit', '--ops', 'tree,press_key', '--blocks', '1',
     '--run', 'task50-step0-xtools', '--out', join(out, 'run'),
   ]);

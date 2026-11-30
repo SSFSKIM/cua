@@ -6,7 +6,7 @@
 # canary runs, alternating.
 # usage: w6-plan.sh <wave 6's checkout>
 set -u
-T=/Users/new/.local/share/cua-171/task118
+T=/Users/owner/.local/share/cua-171/task118
 W6=$1
 "$T/scripts/build.sh" "$W6" arm64 > "$T/build-arm64-w6.out" 2>&1
 bin=$(awk '/cua-engine 0.4.2/ {print $1}' "$T/build-arm64-w6.out")

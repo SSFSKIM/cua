@@ -1,8 +1,8 @@
 #!/bin/bash
 # Task 49: part 2's sessions into the repository's evidence directory, and smoke-1's person's-side reads into part 1's.
 set -eu
-cd /Users/new/.local/share/cua-171/task49
-R=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4
+cd /Users/owner/.local/share/cua-171/task49
+R=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m4
 python3 -I scripts/analyze.py runs/part2 > runs/part2/analysis.jsonl
 python3 -I scripts/analyze.py runs/part2b > runs/part2b/analysis.jsonl
 python3 -I scripts/evidence.py runs/part2 $R/record-judge-acceptance/runs/attempt-1 > /dev/null

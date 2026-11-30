@@ -1,4 +1,4 @@
-{"appPath":"/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app","bundleId":"io.github.ssfskim.cua.fixture.electron","electronVersion":"44.9.0","sourceH
+{"appPath":"/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app","bundleId":"io.github.ssfskim.cua.fixture.electron","electronVersion":"44.9.0","sourceH
 27.0
 ShowSidebar=1
 ShowStatusBar=Error: Could not find key 'ShowStatusBar' in domain 'com.apple.finder'.
@@ -17,6 +17,6 @@ com.apple.keylayout.ABC
 shim 7096 children: 
 shim 8722 children: 
 shim 93128 children: 
-7096 node --disable-sigusr1 /Users/new/.claude/plugins/cache/cua/cua/0.16.0/cua-
-8722 node --disable-sigusr1 /Users/new/.claude/plugins/cache/cua/cua/0.16.0/cua-
-93128 node --disable-sigusr1 /Users/new/.claude/plugins/cache/cua/cua/0.16.0/cua
+7096 node --disable-sigusr1 /Users/owner/.claude/plugins/cache/cua/cua/0.16.0/cua-
+8722 node --disable-sigusr1 /Users/owner/.claude/plugins/cache/cua/cua/0.16.0/cua-
+93128 node --disable-sigusr1 /Users/owner/.claude/plugins/cache/cua/cua/0.16.0/cua

@@ -4,7 +4,7 @@
 # and every step is admitted with 55 min (its own cap in sitting.sh), so none can start that might run past it.
 # usage: run-sitting.sh <suffix> <out root> <step>...   (e.g. "" .../zero-x64-h4 V1 V2 V3 V4 Z0 V5)
 set -u
-T=/Users/new/.local/share/cua-171/task105
+T=/Users/owner/.local/share/cua-171/task105
 suffix=$1; out=$2; shift 2
 hard=$(date -u -d '2026-11-19T08:00:00Z' +%s)
 left=$(( (hard - $(date +%s)) / 60 ))

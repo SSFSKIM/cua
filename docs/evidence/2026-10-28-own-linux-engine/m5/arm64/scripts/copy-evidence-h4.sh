@@ -6,9 +6,9 @@
 # pidfiles left out. Task 99's part-2 launchers and records go to scripts/ again (copy-evidence.sh's set, refreshed).
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64
 STAGE=$T/vm-copy-h4
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 X='--exclude decoy/ --exclude *.sock --exclude STOP --exclude *.pid'

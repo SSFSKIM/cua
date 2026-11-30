@@ -108,7 +108,7 @@ the fixture's window is seen and the switches are as set. Then each fails on its
 **The 0.4.6 override** (`out/override-control.json`: the head, `CUA_LINUX_ENGINE_BIN` naming a copy of 0.4.6 in the
 run). §G 1 fails because the open is refused. `cua serve` exits 1 before it answers `initialize`, and its stderr reads:
 
-    cua: the default engine (cua) selects cua's own engine, and CUA_LINUX_ENGINE_BIN names /Users/new/.local/share/cua-171/t183/run5/engine-046/cua-engine, which is 0.4.6, older than 0.4.7, which this cua needs: unset CUA_LINUX_ENGINE_BIN, then run `node /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-final-fix/bin/cua.mjs install --engine` [engine_outdated]
+    cua: the default engine (cua) selects cua's own engine, and CUA_LINUX_ENGINE_BIN names /Users/owner/.local/share/cua-171/t183/run5/engine-046/cua-engine, which is 0.4.6, older than 0.4.7, which this cua needs: unset CUA_LINUX_ENGINE_BIN, then run `node /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/228-final-fix/bin/cua.mjs install --engine` [engine_outdated]
       a `cua` from another checkout installs that checkout's engine, not this one's
 
 `judge.mjs` holds the code, the sentence and the hint to `outdatedOverrideMessage` and `ENGINE_HINT_LITERAL`

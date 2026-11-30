@@ -3,9 +3,9 @@
 # candidate's head), as linux-engine.yml builds it, cargo under the host lock (holder task132-x64), stripped, copied
 # out by its commit. Development build, never released.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task132
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-measure-043
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-measure-043
 C=f9d1f86b
 mkdir -p "$T/bin"
 cd "$W/native/linux-engine" || exit 2

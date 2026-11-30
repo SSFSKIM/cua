@@ -265,3 +265,20 @@ test('the key-window rule: a sheet of the scene window focused holds only where 
   assert.equal(keyWindowCause(own('other')).detail, 'the textedit app\'s key window is another of its windows, not the scene window 586');
   assert.equal(keyWindowCause(own('other')).focused, undefined);
 });
+
+// HIGH re-review C: the Open panel's window read with no bounds cannot be shown to be a helper sliver, so it stays a
+// candidate the guard checks: with an alert on screen a pointer event or a window capture is unread, not cleared by a
+// TextEdit window clear of the alert. Only a sliver whose size was read is left out.
+test('an Open panel window with unread bounds is kept as an unread target; a sliver of known size is left out', () => {
+  const panel = (number, bounds, by = {ownerBundleId: PANEL_SERVICE}) => ({ownerPid: 12, ownerName: 'Open and Save Panel Service', ...by, layer: 0, number, name: 'Open', bounds});
+  const windows = [alertAt(CUA_ALERT), own(600, 7, rect(700, 31, 627, 677)), panel(55, null), panel(56, rect(300, 150, 40, 20)),
+    panel(57, null, {ownerBundleId: null})];
+  const read = guardReading(windows, [{scene: 'textedit', pid: 600}], [DISPLAY]);
+  assert.deepEqual(read.windows.map(w => [w.scene, w.number, w.bounds]), [['textedit', 7, rect(700, 31, 627, 677)], ['openPanel', 55, null], ['openPanel', 57, null]]);
+  const pointer = guardCause(read, {front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'}, {scenes: ['textedit']});
+  assert.equal(pointer?.category, 'unread');
+  assert.match(pointer.detail, /openPanel window 55 has no readable bounds/);
+  assert.equal(captureCause(read, {kind: 'window', scenes: ['textedit']})?.category, 'unread');
+  // With no alert on screen an unlocated panel has nothing to overlap.
+  assert.equal(guardCause(guardReading(windows.slice(1), [{scene: 'textedit', pid: 600}], [DISPLAY]), {}, {scenes: ['textedit']}), null);
+});

@@ -14,6 +14,8 @@ import {cellResult, writeCellResult} from '../../scripts/native-matrix/cell-resu
 import {isCaretRow, isPointerdownRow} from '../../scripts/native-matrix/plan.mjs';
 import {FULL_PLAN} from '../../scripts/native-matrix/run.mjs';
 import {FIRES_PASTE_SCOPE} from '../../scripts/native-matrix/probe-plan.mjs';
+import {OBSERVATION_CELLS} from '../../scripts/native-matrix/observations.mjs';
+import {PROBE_ROWS} from '../../scripts/native-matrix/probe-run.mjs';
 import {judgeCell} from '../../scripts/native-matrix/cell-verdict.mjs';
 import {readDepartures} from '../../scripts/native-matrix/departures.mjs';
 import {firstLaneSplitOf, judge, judgeMethod, judgeSpeed, manifestOf, readResults, renderFirstLaneSplit, renderSummary, runVerdict, toTopOf, witnessOf} from '../../scripts/native-matrix/summary.mjs';
@@ -356,6 +358,13 @@ test('firesPaste is an observation: a row with a late key and one without change
     assert.ok(j.observations.some(o => o.id === FIRES_PASTE && o.engine === 'cua'), `${name}: listed`);
   }
   assert.equal(runVerdict('intervention', FIRES_PASTE, [], [{section: 'intervention', id: FIRES_PASTE, engine: 'cua', sample: 1, run: 1, ...late}]), 'observation');
+  // The probe rows that carry the reader's mark are exactly the observation cells the verdicts know (ruling 1362).
+  assert.deepEqual(Object.values(PROBE_ROWS).filter(p => p.observation).map(p => `${p.section} ${p.id}`), OBSERVATION_CELLS.map(c => `${c.section} ${c.id}`));
+  // Ruling 1362 (r6 item 3): the mark on another row is malformed: the row is judged as it read, and the judge names it.
+  const marked = judged({vendor: {axMs: 50, resolved: 9}, cua: {axMs: 40, tweak: set(FIRES, {observation: 'never judged', ...late})}});
+  assert.ok(marked.cells.some(c => c.id === FIRES), 'still a judged cell');
+  assert.ok(marked.blocking.includes(`intervention: ${FIRES} failed on cua`), 'its late key fails it');
+  assert.ok(marked.missing.includes('3 row(s) of the full runs carry an observation mark on a cell that is no observation (rulings 1355 and 1358: only chrome/intervention.firesPaste is one): they are judged as they read'));
 });
 
 // Ruling 1362 (r6 item 1): a proof's coverage is its judged cells alone; an observation in its filter is named as one,

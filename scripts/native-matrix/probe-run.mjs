@@ -46,9 +46,8 @@ export const PROBE_ROWS = Object.freeze({
   preAction: {section: 'intervention', id: 'textedit/intervention.preAction', scene: 'textedit', regime: 'frontmost', method: 'typeText', case: 'preAction'},
   saveSheet: {section: 'intervention', id: 'textedit/intervention.saveSheet', scene: 'textedit', regime: 'frontmost', method: 'setValue', case: 'saveSheet'},
 });
-// Whether a row (by section and id) is an observation's, which no verdict reads (rulings 1355 and 1358): firesPaste's,
-// whether or not the row was recorded with its mark. -> boolean.
-export const isObservationRow = ({section, id}) => Object.values(PROBE_ROWS).some(p => typeof p === 'object' && p.observation && p.section === section && p.id === id);
+// Whether a row (by section and id) is an observation's (./observations.mjs, ruling 1362: its cell, never its mark).
+export {isObservationRow} from './observations.mjs';
 // Every row a plan's probe cells write. -> [{section, id}].
 export const probeRowsOf = plan => [...(plan.concurrent ?? []).map(PROBE_ROWS.concurrent), ...(plan.sheet ? [PROBE_ROWS.sheet] : []),
   ...(plan.intervention ?? []).map(kind => PROBE_ROWS[kind])].map(({section, id}) => ({section, id}));

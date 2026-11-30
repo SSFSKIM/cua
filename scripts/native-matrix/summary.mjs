@@ -84,6 +84,7 @@ import {composingRetriesOf, renderComposingRetries} from './composing-retries.mj
 import {renderWarmUp, warmUpOf} from './warm-up.mjs';
 import {probeReadingsOf, renderProbeReadings} from './probe-readings.mjs';
 import {FIRES_PASTE_SCOPE} from './probe-plan.mjs';
+import {OBSERVATION_CELLS} from './observations.mjs';
 import {isObservationRow, PROBE_ROWS} from './probe-run.mjs';
 import {renderWitnessControl, witnessControlOf} from './witness-control.mjs';
 import {acceptanceReasked, acceptedMissProblems, departureProblems, heldAcceptedMisses, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
@@ -420,6 +421,9 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   // row no ruling puts out (the row is judged as it read), a declaration on a full run's row (judged on its raw outcome).
   const misMarked = all.filter(r => r.excluded !== undefined && !exclusionOf(r, notJudgedRules)).length;
   if (misMarked) missingProof.push(`${misMarked} row(s) of the full runs are marked excluded, which only ruling 1119's per-context rows may be: they are judged as they read`);
+  // Ruling 1362: an observation is its cell; the mark on another row takes nothing out of a verdict.
+  const misObserved = all.filter(r => r.observation !== undefined && !isObservationRow(r)).length;
+  if (misObserved) missingProof.push(`${misObserved} row(s) of the full runs carry an observation mark on a cell that is no observation (rulings 1355 and 1358: only ${OBSERVATION_CELLS.map(c => c.id).join(', ')} is one): they are judged as they read`);
   for (const r of rows.filter(x => x.declared !== undefined)) {
     missingProof.push(r.section === 'unicode' && isPressKeyRow(r.id)
       ? `unicode: ${r.id} on ${r.engine} (sample ${r.sample ?? 1}) carries a declaration, which no pressKey row may (ruling 1119): its raw outcome is judged`

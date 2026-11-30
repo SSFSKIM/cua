@@ -42,6 +42,7 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
     groups: new Map(),          // groupId -> {id, windowId, key, title}
     held: new Set(),            // debuggee keys this extension holds
     guarded: new Set(),         // tabIds the host asked to guard
+    released: new Set(),        // windowIds handed to the person (windows.release): tabs.activate declines there
     foreign: new Map(),         // tabId -> [{extensionId, sticky}] other extensions' frames in the tab
   };
   const calls = [];             // every primitive the host asked for: {method, params}
@@ -99,9 +100,11 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
     'tabs.activate': ({tabId, windowId}) => {
       const tab = tabOr(tabId, `No tab with id: ${tabId}.`);
       if (tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
+      if (state.released.has(windowId)) return {active: false};
       select(tabId);
       return {active: true};
     },
+    'windows.release': ({windowId}) => { state.released.add(windowId); return {}; },
     'tabs.remove': ({tabId}) => {
       tabOr(tabId, `No tab with id: ${tabId}.`);
       removeTab(tabId);

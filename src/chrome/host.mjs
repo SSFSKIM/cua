@@ -65,7 +65,8 @@
 //   nor raises it) when Chrome has not said it is (its tabs.activated, the person's selection included). The window
 //   closes with its last tab while its session lives (no New Tab page holds it open while another window of the
 //   profile has a tab); a tab of the person's in it keeps it open, and a tab of cua's the person drags out stays where
-//   they put it. Claimed tabs and the person's windows get no placement request. Linux keeps the placement below (a
+//   they put it. A window handed to the person is released first (windows.release): an activation of it already sent
+//   then selects nothing. Claimed tabs and the person's windows get no placement request. Linux keeps the placement below (a
 //   CDP press raises the window it lands in there, #622), as do an older extension and a MAWS peer, whose requests are
 //   dispatched as on main.
 // Vendor references (@oai/browser-desktop 0.1.1 in ChatGPT 26.928.40906): the backend client browser-service.mjs
@@ -435,14 +436,30 @@ export function createHost({extension: port, hello, home = null, now = () => new
     return {id: opened.tabId, windowId: opened.id};
   }
   // The session's window stops being cua's: its session has gone (any close it made has run).
-  function giveUpWindow(s) {
-    if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);
+  async function giveUpWindow(s) {
+    if (s.window && cuaWindows.get(s.window.id) === s) await releaseWindow(s.window.id);
+  }
+  // No activation is sent to a window once it is no longer in cuaWindows, but one already sent may still be on its way
+  // to its selection. windows.release tells the extension, whose tabs.activate declines in the step that would select
+  // once its window is released; its answer means no activation of the window can select any more. Waited for at most
+  // ACTIVATE_WAIT_MS: an extension that does not answer is not running the activation's selection either, and the
+  // handback goes ahead.
+  async function releaseWindow(windowId) {
+    cuaWindows.delete(windowId);
+    let timer;
+    const bound = new Promise(resolve => { timer = setTimeout(() => resolve(TIMED_OUT), ACTIVATE_WAIT_MS); });
+    try {
+      const answer = await Promise.race([extension.request('windows.release', {windowId}).catch(error => log(`window ${windowId}: windows.release failed: ${error?.message ?? error}`)), bound]);
+      if (answer === TIMED_OUT) log(`window ${windowId}: windows.release unanswered after ${ACTIVATE_WAIT_MS} ms; handed to the person without it`);
+    } finally { clearTimeout(timer); }
   }
 
   // Chrome's account of each window's active tab (tabs.activated), the person's selections included, with a count of
   // those reports: an activation's reply is believed only if no report for its window came after its request went out
-  // (the reply describes an earlier moment). A window not reported on yet has no known active tab.
+  // (the reply describes an earlier moment). A window not reported on yet has no known active tab. `seq` is the report's
+  // place among all reports, so a window's only grows, across its entry's renewal and its eviction.
   const activations = new Map();        // windowId -> {tabId, seq}
+  let reports = 0;
   const activeIn = windowId => activations.get(windowId)?.tabId ?? null;
   const seqOf = windowId => activations.get(windowId)?.seq ?? 0;
 
@@ -539,7 +556,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
     }
     // The person's from now on, before the New Tab page is asked for: no reuse of it, no activation in it, while that
     // request is on its way. A session's next tab opens a window of its own.
-    cuaWindows.delete(windowId);
+    if (cuaWindows.has(windowId)) await releaseWindow(windowId);
     await extension.request('tabs.create', {windowId});
     log(`window ${windowId} kept open with a New Tab page: tab ${tabId} was its last`);
   }
@@ -594,7 +611,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
         : await extension.request('tabs.create', {url: 'about:blank', windowId, group: {key: s.id, title: s.title}, guard: true});
       if (s.closed || s.ended.has(turn)) {
         await quiet(closeTab(created.id));
-        if (s.closed) giveUpWindow(s);     // its window answered after the session left: no longer cua's
+        if (s.closed) await giveUpWindow(s);   // its window answered after the session left: no longer cua's
         refuse(turnOver(s, turn));
       }
       own(s, newTab(created.id, created.windowId ?? windowId, turn, 'created'));
@@ -831,7 +848,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
     'tabs.activated'({tabId, windowId}) {
       if (!ownWindows || !Number.isInteger(windowId)) return;
       activations.delete(windowId);         // kept in report order; the oldest window's entry goes first
-      activations.set(windowId, {tabId, seq: seqOf(windowId) + 1});
+      activations.set(windowId, {tabId, seq: ++reports});
       if (activations.size > 64) activations.delete(activations.keys().next().value);
     },
     'tabs.removed'({tabId}) {
@@ -874,7 +891,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
         : await extension.request('tabs.create', {url, openerTabId, group: {key: s.id, title: s.title}, guard: true});
       if (!live()) {
         await quiet(closeTab(created.id));
-        if (s.closed) giveUpWindow(s);
+        if (s.closed) await giveUpWindow(s);
         return;
       }
       own(s, newTab(created.id, created.windowId, turn, 'created'));
@@ -936,7 +953,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
         }
         // Its closes done, a window of the session's that survives them is the person's (it holds their tabs or the
         // session's released ones): no later close takes it without the New Tab page.
-        giveUpWindow(s);
+        await giveUpWindow(s);
         changed();
         log(`session ${s.id} closed with its client`);
       }));

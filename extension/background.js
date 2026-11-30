@@ -54,6 +54,7 @@ let instanceIdLoad = null;
 const held = new Map();    // debuggee key -> the debuggee this extension attached
 const groups = new Map();  // windowId + session key -> promise of the Chrome tab group cua made for it
 const guarded = new Set(); // tabIds the host owns and asked to guard
+const released = new Set(); // windowIds the host handed to the user (windows.release): no activation selects there
 
 const keyOf = d => (d.targetId != null ? `target:${d.targetId}` : `tab:${d.tabId}`);
 const debuggeeOf = d => (d?.targetId != null ? {targetId: d.targetId} : {tabId: d?.tabId});
@@ -296,6 +297,8 @@ const primitives = {
   'tabs.activate': async ({tabId, windowId}) => {
     const tab = await chrome.tabs.get(tabId);
     if (tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
+    // Checked in the step that selects (no await between): a release answered before it stops the selection.
+    if (released.has(windowId)) return {active: false};
     // A decided limit (#626 review): no Chrome activation holds both the window and the tab. A drag that lands between
     // the read above and this selection selects whatever now holds the index in `windowId`, which can be a tab the user
     // put in cua's window; the user's own windows are never touched.
@@ -316,6 +319,10 @@ const primitives = {
     if (groupId !== undefined) await chrome.tabGroups.update(groupId, {title}).catch(() => { if (groups.get(k) === known) groups.delete(k); });
     return {};
   },
+
+  // The window is the user's from now on (its session has gone): an activation of it still on its way selects nothing.
+  // Answered once recorded, so the host knows none can (tabs.activate). Window ids are not reused in a browser run.
+  'windows.release': async ({windowId}) => { released.add(windowId); return {}; },
 
   'windows.query': async () => (await chrome.windows.getAll({})).map(({id, focused, type}) => ({id, focused, type})),
 

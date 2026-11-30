@@ -165,6 +165,24 @@ test('tabs.activate selects the tab within the named window only (tabs.highlight
   await assert.rejects(host.request('tabs.activate', {tabId: 999, windowId: 2}), {message: 'No tab with id: 999.'});
 });
 
+test('windows.release: an activation of the window still reading its tab when the release is answered selects nothing', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  stub.addTab({windowId: 2, active: true});
+  const driven = stub.addTab({windowId: 2});
+  const get = stub.chrome.tabs.get;
+  let release = null;
+  stub.chrome.tabs.get = async tabId => { const info = await get(tabId); await new Promise(r => { release = r; }); return info; };
+  const activating = host.request('tabs.activate', {tabId: driven.id, windowId: 2});
+  await waitFor(() => release, 'the read');
+  assert.deepEqual(await host.request('windows.release', {windowId: 2}), {});
+  release();
+  assert.deepEqual(await activating, {active: false});
+  stub.chrome.tabs.get = get;
+  assert.deepEqual(stub.callsOf('tabs.highlight'), []);
+  assert.deepEqual(await host.request('tabs.activate', {tabId: driven.id, windowId: 2}), {active: false}, 'nor does a later one');
+  assert.equal(stub.state.tabs.get(driven.id).active, false);
+});
+
 test('a drag that lands between tabs.activate\'s read and its selection changes nothing in the person\'s window', async () => {
   const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
   const theirs = stub.addTab({windowId: 1, active: true});

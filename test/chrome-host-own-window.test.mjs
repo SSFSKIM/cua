@@ -6,6 +6,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ACTIVATE_WAIT_MS, createHost} from '../src/chrome/host.mjs';
 import {createFakeCuaExtension} from './helpers/fake-cua-extension.mjs';
+import {createChromeStub} from './helpers/chrome-stub.mjs';
 
 const settle = () => new Promise(r => setImmediate(r));
 
@@ -159,6 +160,10 @@ test('when cua\'s window is the profile\'s last, its last tab still leaves a New
   await a.end();
   assert.equal(ext.state.windows.has(win), true);
   assert.deepEqual(sent('tabs.create').filter(p => !p.group), [{windowId: win}]);
+  const order = ext.calls.map(x => x.method);
+  assert.ok(order.indexOf('windows.release') >= 0 && order.indexOf('windows.release') < order.lastIndexOf('tabs.create'),
+    'the window is released before the New Tab page makes it the person\'s');
+  assert.deepEqual(sent('windows.release'), [{windowId: win}]);
   // That window is now the person's: the session's next tab opens a window of its own.
   a.turn = 't2';
   const t2 = await a.call('createTab', {});
@@ -484,4 +489,88 @@ test('a selection in cua\'s new window reported before the window\'s creation an
   const t1 = await a.call('createTab', {});
   await a.call('attach', {tabId: t1.id});
   assert.deepEqual(sent('tabs.activate').map(p => p.tabId), [t1.id], 'the session\'s tab is not taken for the active one');
+});
+
+test('an activation\'s reply never overrides a later selection, whatever Chrome reported before it (the window\'s report count only grows)', async () => {
+  let ext = null, clickAfter = null;
+  const {client, session, sent, ...rest} = setup({...personal(), wrap: request => async (method, params) => {
+    const result = await request(method, params);
+    if (method === 'tabs.activate' && clickAfter) { ext.userSelectTab(clickAfter); clickAfter = null; await settle(); }   // the person clicks before the reply lands
+    return result;
+  }});
+  ext = rest.ext;
+  const a = session(client(), 'sA');
+  const t1 = await a.call('createTab', {});
+  const t2 = await a.call('createTab', {});
+  ext.userSelectTab(t2.id);                            // the window's active tab is already reported: a populated cache
+  await settle();
+  clickAfter = t2.id;
+  await a.call('attach', {tabId: t1.id});              // activates t1; the reply says so, but t2 was selected after
+  const before = sent('tabs.activate').length;
+  assert.equal(before, 1);
+  await a.call('executeCdp', {target: {tabId: t1.id}, method: 'Runtime.evaluate', commandParams: {expression: '1'}});
+  assert.equal(sent('tabs.activate').length, before + 1, 'the newer selection counts: t1 is asked for again');
+});
+
+test('a handback whose windows.release goes unanswered completes after ACTIVATE_WAIT_MS, and says so', async () => {
+  const {ext, host, client, session, logs} = setup(personal());
+  const ca = client();
+  const a = session(ca, 'sA');
+  const t1 = await a.call('createTab', {});
+  const win = ext.state.tabs.get(t1.id).windowId;
+  await a.call('markTab', {tabId: t1.id, status: 'deliverable'});
+  ext.stall('windows.release');
+  const started = Date.now();
+  await host.clientClosed(ca);
+  const took = Date.now() - started;
+  assert.ok(took >= ACTIVATE_WAIT_MS - 50 && took < ACTIVATE_WAIT_MS + 1000, `${took} ms`);
+  assert.ok(logs.some(l => l === `window ${win}: windows.release unanswered after ${ACTIVATE_WAIT_MS} ms; handed to the person without it`), logs.join('\n'));
+  assert.equal(ext.state.tabs.has(t1.id), true, 'the deliverable stays');
+});
+
+// The extension's own tabs.activate (extension/background.js, under the chrome.* stub), the host in this process.
+test('an activation already on its way when the session leaves selects nothing in the window it leaves to the person', async () => {
+  const stub = createChromeStub({nativeHost: 'fake'});
+  stub.load();
+  for (let i = 0; i < 200 && !stub.hostPeers[0]?.hello; i++) await new Promise(r => setTimeout(r, 2));
+  const peer = stub.hostPeers[0];
+  stub.addTab({windowId: 1, active: true});
+  const host = createHost({extension: {request: (m, p) => peer.request(m, p)}, hello: peer.hello, home: null, log: () => {}, platform: 'darwin'});
+  let seen = 0;
+  const pump = async () => {
+    for (let i = 0; i < 5; i++) {
+      await settle();
+      while (seen < peer.received.length) {
+        const m = peer.received[seen++];
+        if (m.method && m.id === undefined) await host.onExtensionNotification({method: m.method, params: m.params});
+      }
+    }
+  };
+  const c = {notify() {}};
+  const call = (method, params = {}) => host.handleBackendRequest(c, {method, params: {...params, session_id: 'sA', turn_id: 't1', session_context: 'live'}});
+  const t1 = await call('createTab', {});
+  const win = stub.state.tabs.get(t1.id).windowId;
+  await call('markTab', {tabId: t1.id, status: 'deliverable'});
+  const theirs = stub.addTab({windowId: win});          // the person opens a tab in cua's window and selects it
+  await stub.chrome.tabs.update(theirs.id, {active: true});
+  await pump();
+  // Chrome's read of the deliverable is slow: the activation an attach sends is held there.
+  const get = stub.chrome.tabs.get;
+  let release = null, reached = null;
+  const reading = new Promise(r => { reached = r; });
+  stub.chrome.tabs.get = async tabId => {
+    const info = await get(tabId);
+    if (tabId === t1.id && !release) { reached(); await new Promise(r => { release = r; }); }
+    return info;
+  };
+  const attaching = call('attach', {tabId: t1.id});
+  await reading;
+  await host.clientClosed(c);                           // the session leaves; its window is the person's now
+  release();
+  await attaching.catch(() => {});
+  await pump();
+  stub.chrome.tabs.get = get;
+  assert.equal(stub.state.tabs.get(theirs.id).active, true, 'the person\'s selected tab is still the one they see');
+  assert.equal(stub.state.tabs.get(t1.id).active, false);
+  assert.deepEqual(stub.callsOf('tabs.highlight'), [], 'nothing selected in the person\'s window');
 });

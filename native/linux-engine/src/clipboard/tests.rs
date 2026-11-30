@@ -17,7 +17,7 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
-use super::serving::Atom;
+use super::serving::{Atom, CURRENT_TIME_REFUSAL};
 use super::*;
 
 /// One clipboard test at a time: they share the display's CLIPBOARD.
@@ -595,9 +595,12 @@ fn only_an_unconfirmed_paste_that_was_sent_opens_the_current_time_refusal() {
     unconfirmed.dispatched(server_time(&conn), 0);
     drop(unconfirmed);
     let left = c.quarantine().unwrap().expect("the refusal runs");
+    // At most the refusal past the cleanup's estimate, which lies no further past the ownership than it was held.
+    let closed = c.last_closed().unwrap();
+    let held = Duration::from_millis(closed.cleaned_at.wrapping_sub(closed.owned_at).into());
     assert!(
-        left > Duration::from_secs(9) && left <= Duration::from_millis(10_100),
-        "{left:?}"
+        left > Duration::from_secs(9) && left <= CURRENT_TIME_REFUSAL + held,
+        "{left:?}, held {held:?}"
     );
     assert_eq!(convert("UTF8_STRING", Asking::default()), Answer::Refused);
 }
@@ -746,12 +749,8 @@ fn a_silent_owner_ends_the_snapshot_at_its_bound_and_the_locks_are_released() {
         "{took:?}"
     );
     let mut other = clipboard();
-    let started = Instant::now();
-    drop(other.lock_within(Duration::from_millis(100)).unwrap());
-    assert!(
-        started.elapsed() < Duration::from_millis(50),
-        "both locks were free again"
-    );
+    // Taken at the first try, with no wait.
+    drop(other.lock_within(Duration::ZERO).expect("both locks were free again"));
 }
 
 #[test]

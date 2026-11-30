@@ -20,6 +20,7 @@
 // page function's own fixed sentences; anything else the page threw is reported as "<command> failed", never in the
 // page's words, because a page can throw with what it was given (the typed text, the clipboard's items).
 import {Deadline} from './budgets.mjs';
+import {sentOnce, sentOnceSentence} from './errors.mjs';
 import {CREDENTIAL_FIELDS} from './injected.mjs';
 import {clipboardShortcut, NATIVE_CLIPBOARD_DISABLED} from './keyboard.mjs';
 import {tabIdOf} from './tabs.mjs';
@@ -286,8 +287,14 @@ const PAGE_SENTENCES = new Set([
 ]);
 const RELEASE_MS = 100;
 
+// What a paste, a cut or a cut's commit that was sent and lost may have done to the page (#623).
+const PASTE_SENT = sentOnceSentence('The paste'), CUT_SENT = sentOnceSentence('The cut');
+
 // Runs `pageFunction(args)` in the page (el): the target's main world, or the execution context given -> its data.
-async function runInPage(session, {args, commandType, deadline, executionContextId, pageFunction, tabId, target}) {
+// With `sentOnce` (the sentence of what it does to the page) its evaluation is an effect: sent and lost, it says it may
+// have landed and was not sent again (errors.mjs sentOnce).
+async function runInPage(session, {args, commandType, deadline, executionContextId, pageFunction, tabId, target, sentOnce: sentence}) {
+  const effect = sentence == null ? undefined : {};
   const where = target ?? {tabId};
   await session.clipboard.ensurePageClipboard(session.cdp, where, {deadline});
   const result = await session.cdp.callTarget(where, 'Runtime.evaluate', {
@@ -312,7 +319,7 @@ async function runInPage(session, {args, commandType, deadline, executionContext
     awaitPromise: true,
     ...(executionContextId == null ? {} : {contextId: executionContextId}),
     returnByValue: true,
-  }, {deadline});
+  }, {deadline, ...(effect == null ? {} : {effect})}).catch(error => { throw sentOnce(error, effect, sentence); });
   if (result.exceptionDetails != null) {
     const objectId = result.exceptionDetails.exception?.objectId;
     if (objectId != null) await session.cdp.callTarget(where, 'Runtime.releaseObject', {objectId}, {deadline: new Deadline(RELEASE_MS)}).catch(() => {});
@@ -412,6 +419,7 @@ export async function typeText(session, params, commandType, {deadline, prepare,
       args: {action: 'paste', clipboardItems: items, replaceInputValue: params.replaceInputValue, ...(richText ? {richTextFallback: true} : {}),
         ...(prepared?.inputTargetToken != null ? {inputTargetToken: prepared.inputTargetToken} : {})},
       commandType, deadline: phase, executionContextId: scope.executionContextId, pageFunction: pageClipboardAction, tabId, target: scope.target,
+      sentOnce: PASTE_SENT,
     });
   });
 }
@@ -479,12 +487,13 @@ async function runClipboardAction({action, commandType, deadline, session, focus
     const data = await runInPage(session, {
       args: {...request, protectedCredentialFieldPolicy: CREDENTIAL_FIELDS, clipboardItems: request.clipboardItems.filter(item => item.entries.length > 0)},
       commandType, deadline, executionContextId: scope.executionContextId, pageFunction: pageClipboardAction, tabId: tab, target: scope.target,
+      ...(request.action === 'paste' ? {sentOnce: PASTE_SENT} : request.action === 'cut' ? {sentOnce: CUT_SENT} : {}),
     });
     if (request.action !== 'paste' && data.items != null) {
       session.clipboard.write(data.items, commandType);
       if (request.action === 'cut' && data.cutToken != null) {
         await runInPage(session, {args: {cutToken: data.cutToken}, commandType, deadline, executionContextId: scope.executionContextId,
-          pageFunction: commitPendingCut, tabId: tab, target: scope.target});
+          pageFunction: commitPendingCut, tabId: tab, target: scope.target, sentOnce: CUT_SENT});
       }
     }
   });

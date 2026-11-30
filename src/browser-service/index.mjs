@@ -36,6 +36,7 @@ import {DEVLOG_HANDLERS} from './devlogs.mjs';
 import {DIALOG_HANDLERS} from './dialogs.mjs';
 import {DOCUMENTATION_HANDLERS, Documentation, documentationAddendum} from './docs.mjs';
 import {DOWNLOAD_HANDLERS} from './downloads.mjs';
+import {actionCapMs, clamp, withinAction} from './budgets.mjs';
 import {serviceError} from './errors.mjs';
 import {EVALUATE_HANDLERS} from './evaluate.mjs';
 import {EXPORT_HANDLERS} from './exports.mjs';
@@ -75,27 +76,50 @@ function blockedByExtensionUi(error, clientInfo) {
 }
 
 // A command addressed to a browser: its backend's session, the tab claimed again when an earlier turn acquired it
-// (extension backends, as the vendor does), then the command.
+// (extension backends, as the vendor does), then the command. An action (ACTION_COMMANDS) runs inside its cap from the
+// reclaim on, its tab readied first. The client's locator diagnostic (`diagnostic: true` on the evaluate it sends
+// after a locator action failed, browser-client.mjs actionError) is bounded hard by its own budget: no readying, no
+// late answer, no cap but that budget.
 function browserCommand(type, run) {
   return async (params, runtime) => {
     if (!('browser_id' in params)) throw new Error('Browser ID must be provided');
     const browser = await runtime.context.get(params.browser_id);
     if (runtime.disposed) throw new Error('Browser runtime is disposed');
     const session = runtime.sessionFor(browser);
-    try {
-      const tabId = Number(params.tab_id);
+    const tabId = Number(params.tab_id);
+    const onTab = Number.isSafeInteger(tabId) && tabId > 0;
+    const diagnostic = type === 'playwright_evaluate' && params.diagnostic === true;
+    const command = async () => {
       const claimsUserTabs = session.clientInfo.apiSupportOverrides?.['Browser.user'] ?? session.clientInfo.type === 'extension';
-      if (claimsUserTabs && !RECLAIM_EXEMPT.has(type) && Number.isSafeInteger(tabId) && tabId > 0 && session.tabs.needsReclaim(tabId)) {
+      if (claimsUserTabs && !RECLAIM_EXEMPT.has(type) && onTab && session.tabs.needsReclaim(tabId)) {
         const tab = await session.tabs.claim(tabId);
         session.tabs.recordAcquired(tab.id);
       }
       runtime.commandSessions.add(session);
+      if (ACTION_COMMANDS.has(type) && !diagnostic && onTab) await session.ready(tabId, {locator: usesLocatorEngine(type, params)});
       return await run(params, session);
+    };
+    try {
+      if (diagnostic) return await withinAction(clamp(params.timeout_ms), command, {lateAnswers: false, settleMs: 0});
+      if (ACTION_COMMANDS.has(type)) return await withinAction(actionCapMs(params), command);
+      return await command();
     } catch (error) {
       throw blockedByExtensionUi(error, session.clientInfo);
     }
   };
 }
+
+// The commands that drive a tab's page through Chrome (#623): each runs as one action, inside its cap, with its tab
+// readied first on a budget of its own. Waits for the person (a dialog, a download, a file chooser), the commands that
+// only manage tabs, and raw CDP (the caller's own commands, on its own budget, behind a capability cua's host does not
+// announce) are not actions; the accessibility commands are refusals.
+const ACTION_COMMANDS = new Set(Object.keys({...ACTION_HANDLERS, ...READ_HANDLERS, ...EVALUATE_HANDLERS, ...SNAPSHOT_HANDLERS,
+  ...VISIBLE_DOM_HANDLERS, ...INPUT_HANDLERS, ...WAIT_HANDLERS, ...SCREENSHOT_HANDLERS, ...NAVIGATION_HANDLERS}));
+for (const type of ['playwright_locator_download_media', 'playwright_wait_for_timeout']) ACTION_COMMANDS.delete(type);
+// The actions whose handlers resolve a locator (the injected script's engine): the locator actions and reads, the DOM
+// snapshot (getAXState() through it), and evaluate when it names a selector.
+const LOCATOR_COMMANDS = new Set(Object.keys({...ACTION_HANDLERS, ...READ_HANDLERS, ...SNAPSHOT_HANDLERS}));
+const usesLocatorEngine = (type, params) => LOCATOR_COMMANDS.has(type) || (type === 'playwright_evaluate' && params.selector != null);
 
 export const COMMAND_HANDLERS = new Map([
   ...Object.entries(SELECTION_HANDLERS),

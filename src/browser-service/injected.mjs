@@ -17,8 +17,9 @@
 // the frame tree each time. Dropped: the readonly evaluate contexts (the spec drops the read-only membrane), MCP-app
 // documents (forDocument), cached CDP expressions and telemetry attributes.
 import {readFileSync} from 'node:fs';
-import {Deadline} from './budgets.mjs';
-import {BrowserServiceError} from './errors.mjs';
+import {Deadline, LATE_ANSWER_MS, lateAnswersAllowed} from './budgets.mjs';
+import {refusedBeforeWrite} from './cdp.mjs';
+import {BrowserServiceError, sentBy} from './errors.mjs';
 
 export const WORLD_NAME = 'cua-browser-injected';
 export const INJECTED_GLOBAL = '__cuaPlaywrightInjected';
@@ -90,6 +91,17 @@ const isHelperMissing = error => messageOf(error).includes(HELPER_MISSING)
   || /Cannot read properties of (?:undefined|null) \(reading ['"]incrementalAriaSnapshot['"]\)/.test(messageOf(error));
 const isContextLost = error => /Cannot find context|Execution context was destroyed|context.*destroyed|context.*not found/i.test(messageOf(error));
 const isWorldLost = error => isHelperMissing(error) || isContextLost(error);
+// Chrome's words for an error, out of the JSON the extension may wrap a CDP error in.
+const cdpWords = error => {
+  const message = messageOf(error);
+  try {
+    const parsed = JSON.parse(message);
+    if (typeof parsed?.message === 'string') return parsed.message;
+  } catch {}
+  return message;
+};
+// The page went away under an evaluation: its context, or the document (a navigation that swapped the renderer).
+const isPageLost = error => isContextLost(error) || /Inspected target navigated or closed/i.test(cdpWords(error));
 
 // The remote objects a Runtime result holds: its value's and its exception's.
 export const remoteObjects = result => [result?.result?.objectId, result?.exceptionDetails?.exception?.objectId];
@@ -127,9 +139,10 @@ export class InjectedScripts {
   mainFrames = new Map();             // targetKey(target) -> the target's main frame id
   epoch = 0;                          // counts invalidations, so a world made or filled across one is not kept
 
-  // A locator's CDP command (SelectorEngine.call): its budget running out keeps the tab's debugger (#168).
+  // A locator's CDP command (SelectorEngine.call): its budget running out keeps the tab's debugger (#168), and a command
+  // already sent then is waited for the deadline's lateAnswerMs more (#623).
   call(target, method, params, options = {}) {
-    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true});
+    return this.cdp.callTarget(target, method, params, {...options, preserveOnTimeout: true, lateAnswerMs: options.deadline?.lateAnswerMs ?? (lateAnswersAllowed() ? LATE_ANSWER_MS : 0)});
   }
 
   // --- evaluation --------------------------------------------------------------------------------------------------
@@ -152,7 +165,12 @@ export class InjectedScripts {
   // Runtime.evaluate of `params` in the frame's world, the script installed, guarded against its absence -> the
   // Runtime result with the world's executionContextId and the frame id it ran in. A world found gone or without the
   // script, while installing or evaluating, is made again and the whole tried once more (the selector expressions are
-  // ours and side-effect free; no user script comes through here).
+  // ours). An evaluation with an `effect` (a fill's, errors.mjs sentOnce) is never tried again once it was sent
+  // (#623): it may have changed the page whatever its failure says (a date field's change handler navigating, say),
+  // short of a refusal proven to come before the write (cdp.mjs refusedBeforeWrite) or the guard's missing helper,
+  // thrown before the expression. Its failure carries the effect: a page or context lost is evaluate_interrupted in
+  // Chrome's words, any other keeps its own. An engine install that loses the world before that dispatch is tried
+  // again as before.
   async evaluate(target, frameId, params, options = {}) {
     checkSelectorDeadline(options.deadline);
     const frame = frameId ?? await this.mainFrameId(target, options);
@@ -162,15 +180,29 @@ export class InjectedScripts {
           }
           return (${params.expression});
         })()`};
+    let sent = false;
+    const evaluating = options.effect == null ? options : {...options, beforeDispatch: () => { sent = true; }};
+    const lostAfterSending = error => {
+      if (sentBy(error, options.effect)) return error;
+      if (isPageLost(error)) {
+        this.forgetWorld(target, frame);
+        const words = cdpWords(error);
+        error = new BrowserServiceError('evaluate_interrupted', /[.!?]$/.test(words) ? words : `${words}.`, {cause: error});
+      }
+      error.sentEffect = options.effect;
+      return error;
+    };
     for (let attempt = 1; ; attempt++) {
       let result;
+      sent = false;                // a try sent before was refused before it ran (or this would not be another)
       try {
-        await this.install(target, frame, options);
+        await this.install(target, frame, callOptions(options));
         delete evaluation.timeout;
         checkSelectorDeadline(options.deadline);
         if (options.deadline != null) evaluation.timeout = options.deadline.timeoutMs();
-        result = {...(await this.evaluateInWorld(target, frame, evaluation, options)), frameId: frame};
+        result = {...(await this.evaluateInWorld(target, frame, evaluation, evaluating)), frameId: frame};
       } catch (error) {
+        if (sent && !refusedBeforeWrite(error)) throw lostAfterSending(error);
         if (!isWorldLost(error)) throw error;
         this.forgetWorld(target, frame);
         if (attempt > 1) throw error;
@@ -178,18 +210,27 @@ export class InjectedScripts {
         continue;
       }
       const error = pageError(result);
-      if (error == null || !isWorldLost(error) || attempt > 1) return result;
+      if (error == null || !isWorldLost(error)) return result;
+      if (sent && isContextLost(error)) {
+        await this.release(target, remoteObjects(result));
+        throw lostAfterSending(error);
+      }
+      if (attempt > 1) return result;
       this.forgetWorld(target, frame);
       await this.release(target, remoteObjects(result));
       checkSelectorDeadline(options.deadline);
     }
   }
 
-  // Runtime.evaluate of `params` in the frame's world, nothing installed (callRuntimeEvaluateInExecutionTarget).
+  // Runtime.evaluate of `params` in the frame's world, nothing installed (callRuntimeEvaluateInExecutionTarget). An
+  // `effect` in `options` (an evaluation that may change the page, errors.mjs sentOnce) rides on that evaluation alone,
+  // as does `beforeDispatch` (cdp.mjs).
   async evaluateInWorld(target, frameId, params, options = {}) {
-    const executionContextId = await this.world(target, frameId, options);
+    const executionContextId = await this.world(target, frameId, callOptions(options));
     checkSelectorDeadline(options.deadline);
-    return {...(await this.call(target, 'Runtime.evaluate', {...params, contextId: executionContextId}, callOptions(options))), executionContextId};
+    return {...(await this.call(target, 'Runtime.evaluate', {...params, contextId: executionContextId}, {...callOptions(options),
+      ...(options.effect == null ? {} : {effect: options.effect}),
+      ...(options.beforeDispatch == null ? {} : {beforeDispatch: options.beforeDispatch})})), executionContextId};
   }
 
   // Installs the script in the frame's world unless it is there (ensurePlaywrightInjectedInTarget). A world found gone
@@ -243,7 +284,7 @@ export class InjectedScripts {
   async release(target, objectIds) {
     for (const objectId of new Set(objectIds)) {
       if (objectId == null) continue;
-      await this.call(target, 'Runtime.releaseObject', {objectId}, {deadline: new Deadline(RELEASE_MS)}).catch(() => {});
+      await this.call(target, 'Runtime.releaseObject', {objectId}, {deadline: new Deadline(RELEASE_MS, {lateAnswerMs: 0})}).catch(() => {});
     }
   }
 

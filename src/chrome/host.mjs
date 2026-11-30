@@ -20,7 +20,7 @@
 //   arrives after that turn began). A turn that has ended takes no new tabs; a Chrome-internal tab is never claimed.
 //   A client disconnect ends every turn of its sessions and releases their handed-off tabs open.
 // - executeCdp passes CDP through unchanged (Target.getTargets is the getTargets primitive, as the vendor extension
-//   intercepts it), enforces timeoutMs (default 10 s) and on timeout detaches the tab unless preserveDebuggerOnTimeout,
+//   intercepts it), enforces timeoutMs (default 20 s) and on timeout detaches the tab unless preserveDebuggerOnTimeout,
 //   answering the vendor extension's timeout wording; the next command then answers "Debugger unattached", the string
 //   the service's single re-attach recovers from (browser-service.mjs 47585-47595). A command still waiting at its
 //   timeout (a close behind its window check) is never sent.
@@ -76,7 +76,9 @@ import {createPeer, frameDecoder, NO_HANDLER} from './protocol.mjs';
 import {sessionTrace, traceSession} from './trace.mjs';
 import {backendDir, clientModeDir, logDir, PROTOCOL_VERSION, socketNameFor} from './extension.mjs';
 
-export const DEFAULT_CDP_TIMEOUT_MS = 10_000;
+// A CDP command's limit when the service names none, the only one that detaches the tab (#623: the service names a
+// limit for every command a caller's budget bounds, and asks to keep the debugger for it).
+export const DEFAULT_CDP_TIMEOUT_MS = 20_000;
 // How long an attach waits for the page guard's sweep before attaching anyway.
 export const GUARD_WAIT_MS = 1500;
 // How long a close waits for the check that keeps its window open (closeTab) before closing anyway.

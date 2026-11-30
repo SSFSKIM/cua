@@ -255,7 +255,8 @@ export const SCENARIOS = [
     check(record) {
       const diagnostics = commands(record).filter(c => c.type === 'playwright_evaluate');
       assert.equal(diagnostics.length, 2);
-      assert.deepEqual({...diagnostics[0], script: undefined}, {type: 'playwright_evaluate', browser_id: 'b1', selector: 'a', selector_mode: 'all', tab_id: 't1', timeout_ms: 1000, client_timeout_ms: 1000, script: undefined});
+      // `diagnostic: true` is cua's (#623): the service bounds the read hard at its 1 s.
+      assert.deepEqual({...diagnostics[0], script: undefined}, {type: 'playwright_evaluate', browser_id: 'b1', selector: 'a', selector_mode: 'all', tab_id: 't1', timeout_ms: 1000, diagnostic: true, client_timeout_ms: 1000, script: undefined});
       assert.match(diagnostics[0].script, /^const arg = undefined;\nconst __playwrightEvaluate = \(\(e\) => \(\{\n {10}matchCount: e\.length,/);
       assert.deepEqual(record.result, [
         {name: 'Error', message: `Timeout 3000ms exceeded\nwaiting on click for selector a\nLocator diagnostics: ${JSON.stringify({kind: 'no_visible_match', action: 'click', locator: 'a', matchCount: 7, visibleCount: 0,

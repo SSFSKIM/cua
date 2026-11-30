@@ -29,10 +29,10 @@
 //   where both sides hold the same samples, as many as planned (`planned(run)`), every one with a verdict. Partial runs'
 //   samples are diagnostics: they never qualify a cell and never enter the official speed. A cell that does not qualify
 //   has no verdict unless a sample proved it worse.
-// - A cua sample that proved a failure (./cell-result.mjs provenFailure, ruling 1355) is judged though its own cause
-//   would leave it without a verdict: a late key (ruling 1353) is worse outright; any other is judged as every sample is
-//   and keeps a worse it reads, its cause otherwise (a failure the vendor shares, an unpaired one: the promotion only
-//   ever adds a worse, never a pass, a pair or an equal). The vendor's samples keep their causes.
+// - A cua sample that proved a failure (./cell-result.mjs provenFailure, ruling 1355) is worse though its own cause
+//   would leave it without a verdict: the failure is absolute (r5 item 4). What it reads against its pair (equal to the
+//   vendor's same failure, unpaired) is a diagnostic beside it (`proven`: {run, sample, cause, compared}), never a pass,
+//   a pair or an equal. The vendor's samples keep their causes.
 // The verdicts: worse (a sample proven worse, or the pressKey row composing otherwise on the vendor), no-verdict (no
 // counted cua sample, or not qualified), declared, shared, better, equal.
 import {stats} from '../native-baseline/summary.mjs';
@@ -161,12 +161,17 @@ export function judgeCell(mode, vendorRows, cuaRows, {departure = null, required
       : mode === 'reading' && !sameEffect(v, c) ? 'worse' : 'equal';
     return failed(c, v);
   };
+  // Ruling 1355 with r5 item 4: a sample that proved a failure is worse, its cause notwithstanding; what it reads against
+  // its pair (equal to the vendor's same failure, unpaired) is kept beside it as a diagnostic (`proven`), never as a
+  // verdict or the cause back.
+  const proven = [];
   for (const c of cuaRows) {
     const own = causeOf(c);
     if (!own) { outcomes.set(c, judged(c)); continue; }
-    // Ruling 1355: a sample that proved a failure keeps the worse it reads; anything else of it keeps its cause.
+    if (!provenFailure(c)) { outcomes.set(c, own); continue; }
     const late = Array.isArray(c.lateKeys) && c.lateKeys.length > 0;
-    outcomes.set(c, provenFailure(c) && (late || judged(c) === 'worse') ? 'worse' : own);
+    proven.push({run: runOf(c), sample: sampleOf(c), cause: own, compared: late ? 'late key' : judged(c)});
+    outcomes.set(c, 'worse');
   }
   const unreferenced = cuaRows.filter(c => outcomes.get(c) === 'reference').map(c => ({run: runOf(c), reason: unfitOf.get(c)}));
   const cuaCause = r => (VERDICTS.includes(outcomes.get(r)) ? null : outcomes.get(r));
@@ -187,7 +192,7 @@ export function judgeCell(mode, vendorRows, cuaRows, {departure = null, required
     shared: of('shared').map(r => ({run: runOf(r), answer: answerOf(r), length: r.outcome?.length ?? null, expectedLength: r.outcome?.expectedLength ?? null})),
     honest: of('honest').map(r => ({run: runOf(r), ...notes.get(r)})), routes, account, ...(differs ? {differs: true} : {}),
     ...(expected !== null ? {oracle: {expected, cuaRight: of('better').length, vendorWrong: vendorCounted.filter(r => !passes(r)).length}} : {}),
-    ...(unreferenced.length ? {unreferenced} : {})};
+    ...(unreferenced.length ? {unreferenced} : {}), ...(proven.length ? {proven} : {})};
 }
 
 // One method row's verdict: frontmost against the vendor's outcome, background against the fixture's ground truth.

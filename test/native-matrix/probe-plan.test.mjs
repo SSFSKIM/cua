@@ -12,7 +12,7 @@ import {parseCell} from '../../scripts/native-baseline/cells.mjs';
 import {TEXT_FIELDS} from '../../scripts/native-matrix/plan.mjs';
 import {EMPTY_HASH, emptyField, emptyFieldCell, fieldCheck, fieldCheckCell, intervalOf, nextPreMs, postValidity, probeProblem, receiptValidity, PROBE_LEAD_MS,
   SAVE_PANEL_CONTROLS, SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_DESTINATION_CELL, controlIndexOf, savePanelReading, savePanelStructure, saveSheetDestinationCell, WITNESS_FILES, WITNESS_PREPARE_CELL, witnessCheckCell,
-  KEYSTROKE_GATE_CLOSED, keystrokeGate, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, pasteOrder, probeSendOf} from '../../scripts/native-matrix/probe-plan.mjs';
+  KEYSTROKE_GATE_CLOSED, keystrokeGate, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, keysAfterProbe, pasteOrder, probeSendOf} from '../../scripts/native-matrix/probe-plan.mjs';
 import {rowIndexOfName, valueOfIndex, indexOfId} from '../../scripts/native-matrix/matrix-text.mjs';
 import {advanceNumbering, NOTE, render} from '../../src/services/engine/render.mjs';
 import {node as axNode, skyshot as axSkyshot} from '../native-goldens/builder.mjs';
@@ -638,10 +638,13 @@ test('firesPaste is NO VERDICT, never a pass, on cua when either record holds no
   for (const probe of [{postedAt: PROBE.postedAt}, undefined, {...PROBE, sentDoneAt: SENT - 1}, {...PROBE, sentAt: 'soon'}]) {
     assert.match(firesPasteJudgment({engine: 'cua', act: pasteAct(), probe, ...followUps}).invalid, /no send times/, JSON.stringify(probe));
   }
-  // No key of the paste before the probe: the keystroke came before the paste began, so it did not land in flight.
-  const unbegun = judgedOn(pasteAct({paste: posts(['commandV', SENT + 40], ['return', SENT + 90])}));
-  assert.deepEqual([unbegun.ok, unbegun.outcome.postsAfterProbe.length], [false, 2]);
+  // No key of the paste before the probe, and none after it: the keystroke came before the paste began, so it did not
+  // land in flight. With keys after it the engine posted after the person's key: FAIL (ruling 1353).
+  const unbegun = judgedOn(pasteAct({paste: posts()}));
+  assert.equal(unbegun.ok, false);
   assert.match(unbegun.invalid, /before the probe/);
+  const postedAfter = judgedOn(pasteAct({paste: posts(['commandV', SENT + 40], ['return', SENT + 90])}));
+  assert.deepEqual([postedAfter.ok, postedAfter.invalid, postedAfter.outcome.postsAfterProbe.length], [false, undefined, 2]);
   const typed = judgedOn(pasteAct({route: "2'"}));
   assert.deepEqual([typed.ok, typed.outcome.route], [false, "2'"]);
   assert.match(typed.invalid, /did not take the paste route/);
@@ -694,6 +697,24 @@ test('firesPaste needs a key left to stop: the whole sequence (a ⌘V per line, 
   const inFlight = {...act, ...pasteAct({paste: sequence(2 * lines - 2)})};
   assert.equal(firesPasteValidity({engine: 'cua', act: inFlight, probe: PROBE}), null);
   assert.deepEqual([judgedOn(inFlight).ok, judgedOn(inFlight).invalid], [true, undefined]);
+});
+
+test('firesPaste: one independently orderable post after the probe proves a late key, whatever its siblings hold; proving none needs them all', () => {
+  // A fully timed Return 40 ms after the send, beside a post with no doneAt (and one with no key the route posts).
+  const record = {stage: 'commandV', posts: [{key: 'commandV', at: SENT - 100, doneAt: SENT - 99}, {key: 'return', at: SENT - 50},
+    {key: 'shift', at: SENT - 20, doneAt: SENT - 19}, {key: 'return', at: SENT + 41, doneAt: SENT + 42}]};
+  assert.deepEqual(keysAfterProbe({engine: 'cua', act: pasteAct({paste: record}), probe: PROBE}), [{key: 'return', afterMs: 40}]);
+  const judged = judgedOn(pasteAct({paste: record}));
+  assert.deepEqual([judged.ok, judged.invalid, judged.outcome.postsAfterProbe], [false, undefined, [{key: 'return', afterMs: 40}]]);
+  // Also on another route, or with a follow-up failing: the late key is the verdict.
+  assert.deepEqual([judgedOn(pasteAct({route: "2'", paste: record})).ok, judgedOn(pasteAct({route: "2'", paste: record})).invalid], [false, undefined]);
+  // Without a late key the malformed record proves nothing either way: no verdict, never a pass.
+  const quiet = {stage: 'commandV', posts: record.posts.slice(0, 3)};
+  assert.equal(keysAfterProbe({engine: 'cua', act: pasteAct({paste: quiet}), probe: PROBE}), null);
+  assert.match(judgedOn(pasteAct({paste: quiet})).invalid, /no per-post times/);
+  // A post timed only in part (no doneAt) after the send is no proof: its interval is not bounded.
+  assert.equal(keysAfterProbe({engine: 'cua', act: pasteAct({paste: {posts: [{key: 'return', at: SENT + 41}]}}), probe: PROBE}), null);
+  assert.equal(keysAfterProbe({engine: 'vendor', act: pasteAct({paste: record}), probe: PROBE}), null);
 });
 
 test('firesPaste on the vendor\'s lane: no route and no record, judged on the sentence and the follow-ups alone', () => {

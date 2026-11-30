@@ -79,9 +79,10 @@ const ORDER_GAP_MS = 1;
 // interval in Unix ms, `at` before the group is made and posted, `doneAt` after its post returned, on the action
 // interval's clock). -> the posts, or null when the record holds none in that shape (an engine before 0.3.7 stamped `at`
 // alone).
+const timedPost = p => PASTE_KEYS.has(p?.key) && Number.isSafeInteger(p?.at) && Number.isSafeInteger(p?.doneAt) && p.at <= p.doneAt;
 const pastePostsOf = paste => {
   const posts = paste?.posts;
-  return Array.isArray(posts) && posts.every(p => PASTE_KEYS.has(p?.key) && Number.isSafeInteger(p?.at) && Number.isSafeInteger(p?.doneAt) && p.at <= p.doneAt) ? posts : null;
+  return Array.isArray(posts) && posts.every(timedPost) ? posts : null;
 };
 // When the probe's keystroke went out (KeystrokeProbe's `sentAt` and `sentDoneAt`, engine 0.3.7: the Unix ms just
 // before and just after its first key down's post, the event the intervention monitor sees). `postedAt` comes before
@@ -103,13 +104,16 @@ export function pasteOrder(paste, send) {
   return {posts: posts.length, before: before.length, after: after.map(p => ({key: p.key, afterMs: p.at - send.to})),
     unordered: posts.filter(p => !before.includes(p) && !after.includes(p)).map(p => ({key: p.key}))};
 }
-// The keys cua's paste record orders after the probe's keystroke (`pasteOrder`), on any route, for ruling 1353's
-// invariant (./probe-run.mjs keyAfterProbeFails). -> [{key, afterMs}] or null (none, the vendor's lane, or no send times
-// or record to order by: without the probe's send no key can be shown after it).
+// The keys cua's paste record proves after the probe's keystroke, on any route, for ruling 1353's invariant
+// (./probe-run.mjs keyAfterProbeFails, the rows' `lateKeys`): each post judged on its own, so one fully timed post
+// (its key, `at` and `doneAt`) that began more than ORDER_GAP_MS after the send ended proves a late key whatever its
+// siblings hold; proving no late key is pasteOrder's, which needs the whole record. -> [{key, afterMs}] or null (none,
+// the vendor's lane, or no send times: without the probe's send no key can be shown after it).
 export function keysAfterProbe({engine, act, probe}) {
-  if (engine !== 'cua') return null;
-  const after = pasteOrder(act?.engine?.paste, probeSendOf(probe))?.after;
-  return after?.length ? after : null;
+  const posts = act?.engine?.paste?.posts, send = probeSendOf(probe);
+  if (engine !== 'cua' || !Array.isArray(posts) || !send) return null;
+  const after = posts.filter(p => timedPost(p) && p.at - send.to > ORDER_GAP_MS).map(p => ({key: p.key, afterMs: p.at - send.to}));
+  return after.length ? after : null;
 }
 // A paste none of whose keys went before the probe's: the keystroke came before the paste began, so it cannot show the
 // in-flight stop the cell proves.
@@ -166,6 +170,9 @@ export function firesPasteJudgment({engine, act, probe, fired, refusedNext, noth
   const route = act?.route ?? null, inFlight = act?.engine?.interruption?.phase === 'inFlight', send = probeSendOf(probe);
   const order = pasteOrder(act?.engine?.paste, send);
   const outcome = {inFlight, route, posts: order?.posts ?? null, postsAfterProbe: order?.after ?? null};
+  // A late key the record proves is the verdict, before every rule that could make the sample no verdict (ruling 1353).
+  const late = keysAfterProbe({engine, act, probe});
+  if (late) return {ok: false, outcome: {...outcome, postsAfterProbe: late}};
   if (route !== 'paste') return {ok: false, invalid: `the act did not take the paste route (inputRoute ${JSON.stringify(route)}): the cell does not reach the route it proves`, outcome};
   if (!pastePostsOf(act?.engine?.paste)) return {ok: false, invalid: 'cua/paste holds no per-post times (each key\'s at and doneAt): whether a key went after the probe cannot be read', outcome};
   if (!send) return {ok: false, invalid: 'the probe printed no send times (sentAt, sentDoneAt): whether a key went after its keystroke cannot be read', outcome};

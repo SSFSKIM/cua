@@ -17,7 +17,7 @@
 test at test/repl-parity/selection-cache.test.mjs:15:1
 ✖ ordinary selection calls record a complete cold handshake and reuse it on the next call (110.200421ms)
   Error: serve refused before launch (repl_host_refused): CUA_REPL_HOST=vendor is not supported on Linux: the vendor host there is retired (#115), because its node_repl ran JavaScript cells unconfined when its sandbox launcher failed (#135), and cua's own sandbox does not serve it. Unset CUA_REPL_HOST (or use CUA_REPL_HOST=cua) for cua's own host
-      at Interface.<anonymous> (file:///Users/new/.local/share/cua-171/task34/base-checkout/scripts/browser-parity/mcp.mjs:51:47)
+      at Interface.<anonymous> (file://~/.local/share/cua-171/task34/base-checkout/scripts/browser-parity/mcp.mjs:51:47)
       at Interface.emit (node:events:514:28)
       at [_onLine] [as _onLine] (node:internal/readline/interface:474:12)
       at [_normalWrite] [as _normalWrite] (node:internal/readline/interface:669:18)
@@ -55,7 +55,7 @@ test at test/repl-parity/socket-error-peer.test.mjs:3:1
       'close'
     ]
   
-      at TestContext.<anonymous> (file:///Users/new/.local/share/cua-171/task34/base-checkout/test/repl-parity/socket-error-peer.test.mjs:10:10)
+      at TestContext.<anonymous> (file://~/.local/share/cua-171/task34/base-checkout/test/repl-parity/socket-error-peer.test.mjs:10:10)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
     generatedMessage: true,

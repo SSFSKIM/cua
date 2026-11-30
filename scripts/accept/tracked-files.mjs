@@ -6,25 +6,15 @@
 // every exempt log passes the evidence privacy scan (privacyRules), the patterns the evidence commits are scanned
 // with, and a hit fails the check, named by file and rule, never by the text it matched.
 import {EVIDENCE_LOG_TREES, forbiddenPaths, isExemptLog, MINI_LAYOUT_FILES, personalText, TOKEN_PATTERNS} from './lib.mjs';
+import {homePathHits, RUNNER_HOMES as RUNNER_HOME_SET} from './privacy.mjs';
 
 export {isExemptLog};
 
-// The GitHub-hosted runners' own homes (macOS and Linux): a path under one names no person.
-export const RUNNER_HOMES = Object.freeze(['/Users/runner', '/home/runner']);
-const HOME_PATH = /\/(?:Users|home)\/[A-Za-z0-9._-]+/g;
-// What ends a path component in text: `/`, the end of the text, or a character a path component does not continue with.
-const COMPONENT_END = /[\s"'`<>()[\]{},;:|]/;
-// Whether `text` names a home other than a runner's. The runner's is exempt only as a whole component (`/Users/runner`
-// then `/`, the end, or COMPONENT_END), so `/Users/runner+x/…` is a hit. Main's scripts/accept/privacy.mjs takes this
-// rule (HOME_PATH as here); at the merge this function is replaced by its import.
-export function namesOtherHome(text) {
-  for (const match of text.matchAll(HOME_PATH)) {
-    const next = text[match.index + match[0].length];
-    const whole = next === undefined || next === '/' || COMPONENT_END.test(next);
-    if (!(whole && RUNNER_HOMES.includes(match[0]))) return true;
-  }
-  return false;
-}
+// The home-path rule is the evidence privacy scan's own (./privacy.mjs, ruling 1311): one definition for item 10 and the
+// evidence check. RUNNER_HOMES as a list, for the account-home comparisons below.
+export const RUNNER_HOMES = Object.freeze([...RUNNER_HOME_SET]);
+// Whether `text` names a home other than a runner's (a runner's is exempt only as a whole path component).
+export const namesOtherHome = text => homePathHits(text) > 0;
 // The evidence privacy scan's rules beside the home rule and the token patterns (./lib.mjs TOKEN_PATTERNS).
 const PRIVACY = [
   ['email', [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/]],

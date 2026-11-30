@@ -2,7 +2,7 @@
 # #610 on GitHub's hosted macOS runner, the lane #606's stalls were seen on: measure.mjs's two cells that need no
 # window arrangement (the first window's own tab, and a tab the host created there, which is the product's default
 # tab), on Chrome for Testing builds pinned in pins/, each pass on a fresh profile.
-#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap
+#   sh docs/evidence/2026-11-29-chrome158-background-cdp/hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap|fr1|fr2
 # One Chrome build per runner (v157: 157.0.8103.78, v158: 158.0.8127.36, v158n: 158.0.8127.88). The first form of this
 # script ran both builds on one runner, and whichever build ran second never finished its first navigation to the
 # fixture (run 46235405800: 5 of 5 and 6 of 6 passes by that rule, in either order). A plan runs, on its build:
@@ -24,7 +24,7 @@
 # ran, never whether a stall was found.
 set -u
 PLAN=${1:-}
-case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap" >&2; exit 2 ;; esac
+case "$PLAN" in v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap|fr1|fr2) ;; *) echo "usage: sh hosted-macos.sh v157|v158|v158n|m157|m158|m158n|ab157|ab158|arr157|arr158|cap|fr1|fr2" >&2; exit 2 ;; esac
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-610: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -57,6 +57,7 @@ stop_chrome() {
 }
 cleanup() {
   stop_burners
+  [ -z "${POLICY_TOUCHED:-}" ] || policy_clear 2> /dev/null
   pkill -KILL -f "$S/mac-cover" 2> /dev/null
   stop_chrome
   case "$S" in */cua610.*) rm -rf "$S" ;; esac
@@ -254,7 +255,123 @@ cap() {
   CAP=240 WIN=second EXT="$S/ext-capture" pass cap-try-v158 "$V158" "$DBG" 0 $cap_try --shot "$S/cap-try-v158"
   CAP=240 WIN=second EXT="$S/ext-capture" pass cap-try-v157 "$V157" "$DBG" 0 $cap_try --shot "$S/cap-try-v157"
 }
+# --- ruling 1314: the feature-request draft's reproduction, the loading voter, and the two force-foreground policies.
+# All on one runner, under one burner per core, every Chrome with --use-mock-keychain and a DevTools port.
+burn() { u_i=0 u_total=$(( $(sysctl -n hw.ncpu) * $1 )); while [ $u_i -lt $u_total ]; do yes > /dev/null & BURNERS="$BURNERS $!"; u_i=$((u_i + 1)); done; }
+# rpass <label> <version> <chrome flags, or -> <burners per core>: the reduced reproduction (repro-ext/: the two files
+# the draft prints) loaded alone into the build, with https://example.org/ in front. repro-run.mjs calls the
+# extension's run() as a click on its button does, and reads which renderer each of its two tabs runs in.
+rpass() {
+  r_label=$1 r_version=$2 r_flags=$3 r_burn=$4
+  r_elapsed=$(( $(date +%s) - START ))
+  if [ "$r_elapsed" -gt "$BUDGET" ]; then say "SKIP $r_label (${r_elapsed}s of the gate's time spent)"; return 0; fi
+  [ "$r_flags" != - ] || r_flags=''
+  bin=$(place "$r_version") && [ -x "$bin" ] || { say "FAIL $r_label: Chrome for Testing $r_version was not placed"; withheld "$ERR/place-$r_version" place; failed=$((failed + 1)); return 1; }
+  find "$UDD" -mindepth 1 -maxdepth 1 ! -name NativeMessagingHosts -exec rm -rf {} + 2> /dev/null
+  # $DBG and $r_flags are unquoted on purpose: split into their flags.
+  "$bin" --user-data-dir="$UDD" --profile-directory=Default --no-first-run --no-default-browser-check \
+    --disable-search-engine-choice-screen $DBG $r_flags --load-extension="$HERE/repro-ext" https://example.org/ > /dev/null 2> "$ERR/chrome-$r_label" &
+  CHROME_PID=$!
+  r_n=0
+  while [ ! -s "$UDD/DevToolsActivePort" ] && [ $r_n -lt 60 ]; do sleep 1; r_n=$((r_n + 1)); done
+  if [ ! -s "$UDD/DevToolsActivePort" ]; then
+    say "FAIL $r_label: no DevTools port after 60 s"; withheld "$ERR/chrome-$r_label" chrome
+    stop_chrome; failed=$((failed + 1)); return 1
+  fi
+  sleep 5
+  [ "$r_burn" -gt 0 ] && burn "$r_burn"
+  r_code=0
+  perl -e 'alarm shift; exec @ARGV' "$CAP" node "$HERE/repro-run.mjs" --udd "$UDD" --pgid "$(ps -o pgid= -p $$ | tr -d ' ')" \
+    --front https://example.org/ --out "$S/$r_label.jsonl" --label "$r_label" > "$S/$r_label.line" 2> "$ERR/repro-$r_label" || r_code=$?
+  stop_burners
+  say "repro $r_label: $("$bin" --version 2> /dev/null), flags '${r_flags:-none}', burners per core $r_burn, exited $r_code (cap ${CAP}s): $(head -c 900 "$S/$r_label.line" 2> /dev/null | tr '\n' ' ')"
+  withheld "$ERR/repro-$r_label" repro
+  [ -s "$S/$r_label.jsonl" ] && python3 -I "$HERE/pack-log.py" pack "$S/$r_label.jsonl" "$r_label" 2> "$ERR/pack-$r_label"
+  stop_chrome
+  ran=$((ran + 1))
+  [ "$r_code" = 0 ] || failed=$((failed + 1))
+}
+repros() {
+  CAP=180 rpass repro-v158 "$V158" - 1
+  CAP=180 rpass repro-v158-noconfig "$V158" --disable-field-trial-config 1
+  CAP=180 rpass repro-v158-v1 "$V158" --enable-features=PMLoadingPageVoter 1
+  CAP=180 rpass repro-v158-norb "$V158" --disable-renderer-backgrounding 1
+}
+# voters: the harness's cells plus a tab whose load never ends (cell hang) and a second plain one (cell other), with
+# the field-trial testing config a Chrome for Testing applies by itself, without it, and with the loading voter's
+# first form; each pass ends by telling the cells' renderers apart and reading their standing (--map-cells).
+FR='--setup product --rounds 30 --quiet 0 --churn 8 --extra hang,other --map-cells 1'
+voters() {
+  CAP=300 pass fr-v158 "$V158" "$DBG" 1 $FR
+  CAP=300 pass fr-v158-noconfig "$V158" "$DBG --disable-field-trial-config" 1 $FR
+  CAP=300 pass fr-v158-v1 "$V158" "$DBG --enable-features=PMLoadingPageVoter" 1 $FR
+  CAP=300 pass fr-v157-noconfig "$V157" "$DBG --disable-field-trial-config" 1 $FR
+  CAP=300 pass fr-v157 "$V157" "$DBG" 1 $FR
+}
+# policies: ForceForegroundPriorityForUrls (for cell inactive's site only: cell other is the tab it leaves out) and
+# ForceForegroundPriorityForAllTabs, each set the two ways a Mac has: a plain `defaults write` by the user, and the
+# same key in /Library/Managed Preferences, which needs an administrator (here the runner's `sudo -n`). The domain is
+# the one a Chrome for Testing reads, com.google.ChromeForTesting; a branded Chrome reads com.google.Chrome
+# (chrome/browser/policy/chrome_browser_policy_connector.cc). policy-probe says what macOS tells Chrome of each key,
+# and each pass ends by reading chrome://policy (--policy-read). Last, the feature the all-tabs policy shares its
+# switch with, by launch flag.
+POLICY_DOMAIN=com.google.ChromeForTesting
+MANAGED="/Library/Managed Preferences/$POLICY_DOMAIN"
+POL='--setup product --rounds 30 --quiet 0 --extra other --map-cells 1 --policy-read 1'
+policy_report() {
+  [ -x "$S/policy-probe" ] || return 0
+  "$S/policy-probe" "$POLICY_DOMAIN" ForceForegroundPriorityForUrls ForceForegroundPriorityForAllTabs 2> "$ERR/probe-$1" | sed "s/^/hosted-610: policy $1: macOS says /"
+}
+policy_clear() {
+  defaults delete "$POLICY_DOMAIN" > /dev/null 2>&1
+  sudo -n rm -f "$MANAGED.plist" 2> /dev/null
+  sudo -n killall cfprefsd 2> /dev/null
+  killall cfprefsd 2> /dev/null
+  sleep 1
+}
+policy_user() {
+  defaults write "$POLICY_DOMAIN" "$@" 2> "$ERR/defaults-user" || { say "FAIL defaults write as the user"; withheld "$ERR/defaults-user" defaults; return 1; }
+  sleep 1
+  killall cfprefsd 2> /dev/null
+  sleep 1
+}
+policy_managed() {
+  sudo -n mkdir -p "/Library/Managed Preferences" 2> "$ERR/managed" && sudo -n defaults write "$MANAGED" "$@" 2>> "$ERR/managed" \
+    && sudo -n chmod 644 "$MANAGED.plist" 2>> "$ERR/managed" || { say "FAIL managed preferences: sudo -n was refused or the write failed"; withheld "$ERR/managed" managed; return 1; }
+  sleep 1
+  sudo -n killall cfprefsd 2> /dev/null
+  killall cfprefsd 2> /dev/null
+  sleep 1
+}
+policies() {
+  POLICY_TOUCHED=1
+  swiftc -O -o "$S/policy-probe" "$HERE/policy-probe.swift" 2> "$ERR/swiftc-policy-probe" || say "policy-probe was not built: $(head -3 "$ERR/swiftc-policy-probe" | tr '\n' ' ' | cut -c1-300)"
+  say "policy domain $POLICY_DOMAIN; this runner's enrollment: $(profiles status -type enrollment 2>&1 | tr '\n' ';' | cut -c1-200)"
+  policy_clear
+  policy_report none
+  CAP=240 pass pol-none "$V158" "$DBG" 1 $POL
+  policy_user ForceForegroundPriorityForUrls -array inactive.localhost && { policy_report urls-user; CAP=240 pass pol-urls-user "$V158" "$DBG" 1 $POL; }
+  policy_clear
+  policy_user ForceForegroundPriorityForAllTabs -bool true && { policy_report all-user; CAP=240 pass pol-all-user "$V158" "$DBG" 1 $POL; }
+  policy_clear
+  policy_managed ForceForegroundPriorityForUrls -array inactive.localhost && { policy_report urls-managed; CAP=240 pass pol-urls-managed "$V158" "$DBG" 1 $POL; }
+  policy_clear
+  policy_managed ForceForegroundPriorityForAllTabs -bool true && { policy_report all-managed; CAP=240 pass pol-all-managed "$V158" "$DBG" 1 $POL; }
+  policy_clear
+  policy_report cleared
+  CAP=240 pass pol-all-feature "$V158" "$DBG --enable-features=ForceForegroundPriorityForAllTabs" 1 $POL
+}
 case "$PLAN" in
+  fr1)
+    BUDGET=${HOSTED_610_BUDGET:-4200}
+    settle
+    CAP=180 rpass repro-v158-idle "$V158" - 0
+    repros; voters; policies ;;
+  fr2)
+    BUDGET=${HOSTED_610_BUDGET:-4200}
+    settle
+    CAP=180 rpass repro-v158-idle "$V158" - 0
+    policies; voters; repros ;;
   cap) cap ;;
   arr157) arr "$V157" v157 "$V158" v158 ;;
   arr158) arr "$V158" v158 "$V157" v157 ;;

@@ -8,6 +8,7 @@
 //        [--arrange none|covered|covered-chrome|minimized --winlist-bin <mac-windows> --cover-bin <mac-cover>]
 //        [--no-press 1] [--press-test 1]
 //        [--capture <cells> [--capture-popup 1] [--capture-required 1] [--shot <path prefix>]]
+//        [--extra hang,other] [--map-cells 1] [--policy-read 1]
 //
 // It is the client of the host's backend socket, where the product has its browser service (src/browser-service):
 // createTab, claimUserTab, attach and executeCdp are the service's own requests (src/chrome/host.mjs), and every CDP
@@ -21,6 +22,11 @@
 //   win2-inactive      a tab the host created in that second window
 //   minimized          a third window's own tab, claimed; the window minimized
 //   minimized-inactive a tab the host created in that third window
+// --extra adds tabs the host created, each on a site of its own and measured in the rounds like the rest:
+//   hang               a page whose load never ends (an image the fixture never answers): Chrome keeps counting it
+//                      as loading, which is the one state in which a background tab can hold a priority vote of its
+//                      own without being seen or heard (LoadingPageVoter, where that feature is on)
+//   other              a second plain one
 // --windows none (no window manager to arrange windows with): the first two only. --windows second (also without a
 // window manager): a second window opened in front of the first; `active` is its own tab, `inactive` a tab the host
 // created, and `win2` the first window's own tab, now the active tab of a window behind the one in use (how far it is
@@ -73,13 +79,16 @@ const ARRANGE = args.arrange ?? null, NO_PRESS = args['no-press'] === '1', PRESS
 if (ARRANGE && !['none', 'covered', 'covered-chrome', 'minimized'].includes(ARRANGE)) throw new Error('--arrange must be none, covered, covered-chrome or minimized');
 const cleanups = [];                               // run at the end, whatever happened
 const CAPTURE = args.capture ? args.capture.split(',') : [];
+const EXTRA = args.extra ? args.extra.split(',') : [];
+if (EXTRA.some(cell => !['hang', 'other'].includes(cell))) throw new Error('--extra takes hang and other');
+const MAP_CELLS = args['map-cells'] === '1', POLICY_READ = args['policy-read'] === '1';
 const GAPS = [0, 50, 250, 1000, 3000];
 const DWELL_WAITS = [1000, 2000, 5000, 10000, 20000];
 const LIMIT_MS = 30_000;
 if (!['product', 'bare'].includes(SETUP)) throw new Error('--setup must be product or bare');
 if (!['x11', 'none', 'second'].includes(WINDOWS)) throw new Error('--windows must be x11, none or second');
 const X11 = WINDOWS === 'x11', SECOND = WINDOWS === 'second';
-const CELLS = X11 ? ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive'] : SECOND ? ['active', 'inactive', 'win2'] : ['active', 'inactive'];
+const CELLS = [...(X11 ? ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive'] : SECOND ? ['active', 'inactive', 'win2'] : ['active', 'inactive']), ...EXTRA];
 
 const {createPeer, frameDecoder} = await import(pathToFileURL(join(TREE, 'src/chrome/protocol.mjs')).href);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -99,9 +108,12 @@ window.__vis = [[Math.round(performance.now()), document.visibilityState]];
 document.addEventListener('visibilitychange', () => window.__vis.push([Math.round(performance.now()), document.visibilityState]));
 window.__life = [];
 for (const type of ['freeze', 'resume']) document.addEventListener(type, () => window.__life.push([Math.round(performance.now()), type]));
-</script>`;
+</script>${cell === 'hang' ? '\n<img src="/never" alt="" width="1" height="1">' : ''}`;
+const hung = [];                                   // responses never given: the image that keeps cell hang loading
 const serve = (req, res) => {
-  const cell = new URL(req.url, 'http://x').searchParams.get('cell') ?? 'none';
+  const asked = new URL(req.url, 'http://x');
+  if (asked.pathname === '/never') { hung.push(res); return; }
+  const cell = asked.searchParams.get('cell') ?? 'none';
   res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
   res.end(page(cell.replace(/[^a-z0-9-]/g, '')));
 };
@@ -201,6 +213,117 @@ function processes() {
   });
 }
 
+// --- (--map-cells 1) which renderer each cell's tab runs in, and what the system says of that process's standing.
+// A renderer is told from the others by CPU time: the tab spins for 400 ms, and the renderer whose CPU time grew most
+// meanwhile is its own. Before any spin every renderer's standing is read: ps's priority and nice value, and on macOS
+// taskinfo's policy lines (the task role, and whether the suppression policy is active: how Chrome sets kBestEffort,
+// kUserVisible and kUserBlocking there, base/process/process_mac.cc), asked plainly and then with `sudo -n` where
+// the plain call gives nothing; a hosted runner has that, and nothing is ever asked of a person.
+function cpuSeconds(pids) {
+  const out = new Map();
+  if (platform() === 'linux') {
+    for (const pid of pids) {
+      try {
+        const stat = readFileSync(`/proc/${pid}/stat`, 'utf8'), f = stat.slice(stat.lastIndexOf(') ') + 2).split(' ');
+        out.set(pid, (Number(f[11]) + Number(f[12])) / 100);
+      } catch {}
+    }
+    return out;
+  }
+  for (const line of spawnSync('ps', ['-axo', 'pid=,time='], {encoding: 'utf8'}).stdout.split('\n')) {
+    const m = /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)\s*$/.exec(line);
+    if (m && pids.includes(Number(m[1]))) out.set(Number(m[1]), (Number(m[2] ?? 0) * 24 + Number(m[3] ?? 0)) * 3600 + Number(m[4]) * 60 + Number(m[5]));
+  }
+  return out;
+}
+function taskPolicy(pid) {
+  if (platform() !== 'darwin') return null;
+  for (const argv of [['taskinfo', String(pid)], ['sudo', '-n', 'taskinfo', String(pid)]]) {
+    const r = spawnSync(argv[0], argv.slice(1), {encoding: 'utf8', timeout: 8000});
+    const lines = (r.stdout ?? '').split('\n').map(l => l.trim().replace(/\s+/g, ' '))
+      .filter(l => /role|qos|darwin|suppress|\bsup\b|\bbg\b|tier|latency|throughput|apptype|lowpri|priority/i.test(l) && !l.includes('/'));
+    if (r.status === 0 && lines.length) return {via: argv[0], lines: lines.slice(0, 60).map(l => l.slice(0, 110))};
+  }
+  return {via: 'none'};
+}
+async function mapCells(list, when) {
+  const renderers = processes().filter(p => p.type === 'renderer');
+  const pids = renderers.map(p => p.pid);
+  const policy = new Map(pids.map(pid => [pid, taskPolicy(pid)]));
+  for (const tab of list) {
+    const before = cpuSeconds(pids);
+    const spun = await evaluate(tab.id, '(() => { const t = performance.now(); while (performance.now() - t < 400) {} return 1; })()');
+    const after = cpuSeconds(pids);
+    let pid = null, most = 0;
+    for (const p of pids) { const used = (after.get(p) ?? 0) - (before.get(p) ?? 0); if (used > most) { most = used; pid = p; } }
+    const was = renderers.find(p => p.pid === pid), now = processes().find(p => p.pid === pid);
+    record({kind: 'cellproc', when, cell: tab.cell, ok: spun.ok, spinMs: Math.round(spun.ms), pid, cpuSeconds: Math.round(most * 100) / 100,
+      pri: was?.pri ?? null, ni: was?.ni ?? null, threadNice: was?.threadNice ?? [], priAfterSpin: now?.pri ?? null, niAfterSpin: now?.ni ?? null,
+      task: policy.get(pid) ?? null, renderers: renderers.length});
+  }
+}
+
+// --- (--policy-read 1) what Chrome itself shows of the two force-foreground policies, read at a pass's end through
+// its DevTools port: chrome://policy's rows for them (value, source, scope, level and status as the page words them),
+// and the profile pref the list maps to as chrome://prefs-internals prints it, with where its value comes from.
+// (The other policy's pref is in the local state, whose page a browser shows only with its debugging pages turned
+// on.) Nothing else of those pages is kept.
+const POLICY_NAMES = ['ForceForegroundPriorityForUrls', 'ForceForegroundPriorityForAllTabs'];
+const POLICY_ROWS = `(() => {
+  const NAMES = ${JSON.stringify(POLICY_NAMES)};
+  const tokensOf = root => {
+    const out = [];
+    const walk = node => {
+      if (node.shadowRoot) walk(node.shadowRoot);
+      for (const c of node.childNodes) {
+        if (c.nodeType === 3) { const t = c.textContent.trim(); if (t) out.push(t.slice(0, 120)); }
+        else if (c.nodeType === 1 && !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(c.tagName)) walk(c);
+      }
+    };
+    walk(root);
+    return out;
+  };
+  const rows = [];
+  let policyRows = 0;
+  const find = node => {
+    if (node.tagName === 'POLICY-ROW') {
+      policyRows++;
+      const t = tokensOf(node);
+      if (NAMES.some(n => t.includes(n))) rows.push(t.slice(0, 24));
+    }
+    if (node.shadowRoot) find(node.shadowRoot);
+    for (const c of node.children ?? []) find(c);
+  };
+  find(document.documentElement);
+  const flat = tokensOf(document.documentElement);
+  return {rows, policyRows, windows: NAMES.map(n => { const i = flat.indexOf(n); return i < 0 ? null : flat.slice(i, i + 14); }), tokens: flat.length};
+})()`;
+const PREF_VALUES = `(() => {
+  const text = document.getElementById('content')?.textContent || document.body.innerText;
+  try {
+    const p = JSON.parse(text).performance_tuning ?? {};
+    return {allTabs: p.force_foreground_priority_for_all_tabs ?? null, urls: p.force_foreground_priority_for_urls ?? null};
+  } catch (error) { return {error: String(error).slice(0, 100), length: text.length}; }
+})()`;
+async function onPage(browser, url, expression, waitMs = 2500) {
+  const {targetId} = await browser('Target.createTarget', {url});
+  try {
+    const {sessionId} = await browser('Target.attachToTarget', {targetId, flatten: true});
+    await sleep(waitMs);
+    const r = await browser('Runtime.evaluate', {expression, returnByValue: true}, sessionId);
+    return r.exceptionDetails ? {error: String(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).slice(0, 200)} : r.result.value;
+  } finally {
+    await browser('Target.closeTarget', {targetId}).catch(() => {});
+  }
+}
+async function policyRead(browser) {
+  const row = {kind: 'policy'};
+  for (const [key, url, expression] of [['policyPage', 'chrome://policy/', POLICY_ROWS], ['profilePrefs', 'chrome://prefs-internals/', PREF_VALUES]]) {
+    try { row[key] = await onPage(browser, url, expression); } catch (error) { row[key] = {error: String(error?.message ?? error).slice(0, 200)}; }
+  }
+  record(row);
+}
+
 // --- what the page itself says of its state: visibility, focus, and whether its timers and frames run
 const STATE = `(async () => { const t0 = performance.now(); let ticks = 0; const frames = []; const iv = setInterval(() => ticks++, 50);
 let id; const f = t => { frames.push(Math.round(performance.now() - t0)); id = requestAnimationFrame(f); }; id = requestAnimationFrame(f);
@@ -250,7 +373,8 @@ const tabs = [];
 async function waitLoaded(tab) {
   for (let i = 0; i < 100; i++) {
     const r = await evaluate(tab.id, `document.readyState + '|' + document.title`);
-    if (r.ok && r.value === `complete|cua610-${tab.cell}`) return;
+    // cell hang never completes: its document is parsed and its image is still awaited
+    if (r.ok && (r.value === `complete|cua610-${tab.cell}` || (tab.cell === 'hang' && r.value === 'interactive|cua610-hang'))) return;
     await sleep(100);
   }
   throw new Error(`cell ${tab.cell} did not load`);
@@ -315,6 +439,7 @@ try {
     await sleep(1000);
   }
   navigate.push(await created('inactive'));                 // ... the first: the product's default tab
+  for (const cell of EXTRA) navigate.push(await created(cell));
   const hunt = args.hunt === '1' ? await created('hunt') : null;
   const fixes = args.fixes === '1' ? await created('fixes') : null;
   if (SECOND) {
@@ -572,6 +697,7 @@ try {
   }
   await checkArrangement('after-rounds');
   record({kind: 'processes', when: 'after-rounds', list: processes()});
+  if (MAP_CELLS) await mapCells(measured, 'after-rounds');
   await statesOf(measured, 'after-rounds');
 
   // --- the dwell
@@ -714,6 +840,10 @@ try {
     // last, because it changes what the person sees: the tab comes to the front of its window
     await trial('bring-to-front', async () => say(await cdp(fixes.id, 'Page.bringToFront', {})));
   }
+  // last, because it opens tabs in front
+  if (POLICY_READ) {
+    try { await policyRead(await devtools()); } catch (error) { record({kind: 'policy', error: String(error?.message ?? error).slice(0, 200)}); }
+  }
   record({kind: 'windows', when: 'after', ...xState()});
 } catch (error) {
   failed = error;
@@ -722,6 +852,7 @@ try {
   await Promise.race([peer.request('turnEnded', SESSION).catch(() => {}), sleep(5000)]);
   for (const cleanup of cleanups) try { cleanup(); } catch {}
   socket.destroy();
+  for (const res of hung) res.destroy();
   server4.close();
   server6?.close();
 }

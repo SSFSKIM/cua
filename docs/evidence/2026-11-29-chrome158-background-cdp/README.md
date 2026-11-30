@@ -546,6 +546,62 @@ counter read afterwards (9 answered late, of which 7 had the click, 1 had not an
 answer in 30 s). The proposal and its tables are in the pre-flight's "Limits (ruling 1305)". What the trials leave
 out: the attach request, a page's load, and the service's own heavier commands, none of which the rows hold.
 
+## Ruling 1314: the loading voter, a DevTools session, the reproduction
+
+Ruling 1314 asked for a Chromium feature request to be drafted from this evidence, and the reading of Chromium's
+source for it found what the measurements above had left open: why a tab created just now was fast on 157 and not on
+158. Chromium's references are at tag 158.0.8127.36 unless they say otherwise.
+
+**What the source says.** A background page can hold a priority vote while it loads: `LoadingPageVoter` votes
+`kUserVisible` for it (`components/performance_manager/priority/loading_page_voter.cc:62-72`). On 157 "loading" took
+in the seconds after the load, until the page has been quiet for a second and a minute at most (`kLoadedBusy`; 157:
+`components/performance_manager/execution_context_priority/loading_page_voter.cc:117-130`); on 158 it ends with the
+load (`loading_page_voter.cc:184-201`). The voter's two features are off in the code's defaults
+(`components/performance_manager/features.cc:195-197`, both tags). `PMLoadingPageVoterV2` is on only through the
+field-trial testing config (`testing/variations/fieldtrial_testing_config.json`, both tags), which a build that is
+not Chrome-branded applies unless it is told not to
+(`components/variations/service/variations_field_trial_creator.cc:143-155`), and a Chrome for Testing cannot be
+Chrome-branded (`build/config/chrome_build.gni:81-82`). No run here passed `--disable-field-trial-config`, so every
+measurement above ran with that config, as the parity gate's Chrome does.
+
+### Read off the process on Linux (`prio-linux.sh`, `prio-linux.mjs`, `prio-table.py`)
+
+On Linux Chrome sets nice 5 for `kBestEffort` and nice 0 for anything higher (`base/process/process_linux.cc:112`,
+`:197-200`), so a renderer's standing can be read from `/proc`. Through Chrome's own DevTools port, with no extension
+and none of cua's code, on an idle VM: a background tab is created (`Target.createTarget {background: true}`), its
+renderer's nice value is read every 50 ms, and after 6 s a session attaches, turns focus emulation on and sends
+five `Runtime.evaluate`. The page's own script ends about 0.43 s after the tab is created. `plain` is a page that
+finishes loading; `hang` has an image the fixture never answers, so its load never ends. Three trials each
+(`linux/prio-<run>.jsonl`, `.run.txt`).
+
+| Chrome and switches | plain page: lowered to nice 5 at | page whose load never ends |
+|---|---|---|
+| 157.0.8103.78, as every run above | 4.31 to 5.03 s | not lowered |
+| 157.0.8103.78, `--disable-field-trial-config` | 0.43 to 0.45 s | 0.43 to 0.44 s |
+| 158.0.8127.36, as every run above | 0.44 s | not lowered |
+| 158.0.8127.36, `--disable-field-trial-config` | 0.43 to 0.44 s | 0.43 to 0.44 s |
+| 158.0.8127.36, `--disable-field-trial-config --enable-features=PMLoadingPageVoterV2` | 0.43 to 0.44 s | not lowered |
+| 158.0.8127.36, `--enable-features=PMLoadingPageVoter` (the voter's first form) | 2.42 to 5.03 s | not lowered |
+
+- **The grace is the loading voter, and the testing config turns it on.** With the config, 157 keeps a new background
+  tab's renderer up for four seconds after its load and 158 lowers it the moment the load ends; without the config
+  both lower it as soon as the page's first script is done, a page that is still loading included; the one feature
+  alone brings the config's behaviour back; the voter's first form on 158 behaves as 157 does.
+- **A DevTools session changes nothing.** In all 24 trials where the renderer was at nice 5 when the session
+  attached, it stayed at 5 through the attach, `Emulation.setFocusEmulationEnabled` and the commands, while the page
+  said `visible` and focused (`prio-table.py`'s last line).
+
+### The reduced reproduction on Linux (`repro-ext/`, `repro-run.mjs`, `repro-linux.sh`)
+
+`repro-ext/` is the two files the feature-request draft prints: an extension that opens `https://example.com/` in a
+background tab, attaches `chrome.debugger` to it and to the tab in front, turns focus emulation on for the
+background one, waits 15 s and times 200 `Runtime.evaluate` on each in turn. `repro-run.mjs` calls its `run()` as a
+click on its button does, and reads which renderer each tab runs in. On the VM, Chrome for Testing 158.0.8127.36,
+one burner per core, a local page in front (`linux/repro-v158-cpu1.jsonl`): the background tab ran in a renderer of
+its own at nice 5 (`ps` priority 14), the front tab's at nice 0 (19); both rows read 0.4 ms at the median, at most
+3.9 and 4.5 ms. The extension works as written and puts its tab in the state in question; Linux is not where the
+stall is.
+
 ## Files
 
 | file | what it is |
@@ -557,6 +613,9 @@ out: the attach request, a page's load, and the service's own heavier commands, 
 | `summarize.py`, `compare.py`, `condense.py`, `stalls.py` | one run's tables; runs side by side; the short tables above; every command per cell, per pass or pooled by version |
 | `pack-log.py`, `collect.sh` | a hosted run's rows out of its log; runs into this directory |
 | `limits.py`, `limits.md` | ruling 1305: the stall distribution of commands to hidden tabs, whole actions under today's limits and the proposed ones; its output |
+| `prio-linux.sh`, `prio-linux.mjs`, `prio-table.py`, `linux/prio-<run>.jsonl`, `.run.txt` | ruling 1314: when Chrome lowers a background tab's renderer on Linux, with and without the field-trial testing config, and through a DevTools session; its table; its rows |
+| `repro-ext/`, `repro-run.mjs`, `repro-linux.sh`, `linux/repro-v158-cpu1.jsonl` | ruling 1314: the reduced reproduction the feature-request draft prints; the driver that calls its `run()` and reads its tabs' renderers; its Linux run |
+| `policy-probe.swift` | ruling 1314: what macOS tells Chrome of a policy key (whether it has a value, and whether that value is forced) |
 | `capture-ext.mjs`, `allow-origin.py` | ruling 1304's run-owned build of the extension that may ask for a tab capture; its id added to a run's own native-messaging manifest |
 | `mac-windows.swift`, `mac-cover.swift` | the follow-up's window tools on macOS: the windows on screen front to back; another application's window over the screen |
 | `focus-linux.sh`, `focus-linux.mjs`, `focus-table.py` | the follow-up's click through Chrome's own DevTools port, with no extension; its table |

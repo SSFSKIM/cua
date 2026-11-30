@@ -8,7 +8,7 @@ import gzip, json, sys
 path = sys.argv[1]
 flags = sys.argv[2:]
 rows = [json.loads(line) for line in (gzip.open(path, 'rt') if path.endswith('.gz') else open(path))]
-CELLS = ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive']
+CELLS = ['active', 'inactive', 'win2', 'win2-inactive', 'minimized', 'minimized-inactive', 'hang', 'other']
 CMDS = ['evaluate', 'dom-query', 'locator-query', 'locator-attr', 'click-move', 'click-press', 'click-release', 'click-verify', 'frames-2', 'wheel', 'screenshot']
 
 
@@ -140,6 +140,24 @@ for r in procs:
         key = (p['type'], p['ni'], p.get('pri'), tuple(p['threadNice']))
         kinds[key] = kinds.get(key, 0) + 1
     print(f"processes {r['when']}: " + '; '.join(f'{k[0]} nice {k[1]} pri {k[2]} threads {list(k[3])} x{v}' for k, v in sorted(kinds.items(), key=str)))
+
+for r in rows:
+    if r['kind'] == 'cellproc':
+        task = r.get('task') or {}
+        print(f"renderer of {r['cell']} ({r['when']}): pid {r['pid']} of {r.get('renderers')} renderers, ps priority {r.get('pri')} nice {r.get('ni')}"
+              f" (after its spin: {r.get('priAfterSpin')}, {r.get('niAfterSpin')}); spin answered in {r.get('spinMs')} ms with {r.get('cpuSeconds')} s of CPU"
+              + (f"; taskinfo via {task.get('via')}: " + ' | '.join(task.get('lines', [])) if task else ''))
+    if r['kind'] == 'policy':
+        if 'error' in r:
+            print(f"policy read failed: {r['error']}")
+            continue
+        page = r.get('policyPage') or {}
+        print(f"chrome://policy: {page.get('policyRows')} rows shown; " + ('; '.join(' / '.join(row) for row in page.get('rows', [])) or 'none of the two policies')
+              + (f"; page error {page['error']}" if 'error' in page else ''))
+        for name, window in zip(('ForceForegroundPriorityForUrls', 'ForceForegroundPriorityForAllTabs'), page.get('windows') or []):
+            if window:
+                print(f"chrome://policy text after {name}: " + ' / '.join(window[1:]))
+        print(f"chrome://prefs-internals, the list's pref: {(r.get('profilePrefs') or {}).get('urls')}")
 
 if '--states' in flags:
     print('\n## States (each page over 2 s: visibility, focus, animation frames, 50 ms timer ticks of 40)\n')

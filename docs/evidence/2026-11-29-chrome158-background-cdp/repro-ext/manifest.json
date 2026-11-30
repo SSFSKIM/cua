@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Background tab CDP latency",
+  "version": "1.0",
+  "description": "Times Runtime.evaluate through chrome.debugger on the tab in front and on a background tab.",
+  "permissions": ["debugger", "tabs"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Time CDP commands: front tab against background tab"}
+}

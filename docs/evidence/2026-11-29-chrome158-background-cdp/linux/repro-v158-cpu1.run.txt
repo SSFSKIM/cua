@@ -1,0 +1,3 @@
+repro v158-driver: display :670; Google Chrome for Testing 158.0.8127.36 ; flags ''; burners per core 1; 8 cores
+front: 0.4 ms median, p95 2.6, max 3.9, 0 of 200 at 250 ms or more, 0 at 1 s or more; background: 0.4 ms median, p95 3, max 4.5, 0 of 200 at 250 ms or more, 0 at 1 s or more; background renderer ps priority 14, front 19
+repro v158-driver: exited 0

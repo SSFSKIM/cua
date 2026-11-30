@@ -559,10 +559,16 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
   delete ctx.posted[scene];
   const again = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.again'}), {key, when: `${id} again`});
   const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
+  const unread = hashUnread(h1, h2);
   const outcome = {...base.outcome, refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
-    nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
-  return span.end({...base, ok: fired && outcome.refusedNext && outcome.nothingPosted && outcome.requeried && outcome.againLanded, outcome, frontKey: readingsAfter(ctx, driven.readings)});
+    nothingPosted: unread ? null : h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
+  return span.end({...base, ok: !unread && fired && outcome.refusedNext && outcome.nothingPosted && outcome.requeried && outcome.againLanded, ...(unread ? {invalid: unread} : {}), outcome,
+    frontKey: readingsAfter(ctx, driven.readings)});
 }
+// The next action's witness, the field's hash read by the focus probe before and after it: unread (the probe named the
+// window but read no focused value, as Chrome's can) says nothing of what the action posted. -> null, or why not.
+const hashUnread = (h1, h2) => (h1 === null || h2 === null
+  ? `the focus probe read no field hash ${h1 === null ? 'before' : 'after'} the next action: whether it posted anything cannot be read` : null);
 
 // Ruling 1341: intervention fires on cua's paste route. Chrome in front, its notes field emptied and focused, the probe
 // typing into Chrome's window during a typeText of FIRES_PASTE_TEXT, which cua's engine pastes line by line; then, as
@@ -599,10 +605,12 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   delete ctx.posted[scene];
   const again = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.again'}), {key, when: `${id} again`});
   const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
+  const unread = hashUnread(h1, h2);
   const followUps = {refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
-    nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
+    nothingPosted: unread ? null : h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
   const judged = firesPasteJudgment({engine: ctx.engine, act, probe: probe.answer, fired, ...followUps});
-  return span.end({...base, ok: judged.ok, ...(judged.invalid ? {invalid: judged.invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
+  const invalid = judged.invalid ?? unread;
+  return span.end({...base, ok: !invalid && judged.ok, ...(invalid ? {invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
     frontKey: readingsAfter(ctx, driven.readings)});
 }
 

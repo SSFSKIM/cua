@@ -90,8 +90,12 @@ export async function runSitting(plan, {out, exec = execStep, keep = (from, to) 
   log = line => process.stderr.write(`${line}\n`), jobStartedMs = null, onStep = () => {}}) {
   // A put-back gate reads a record its previous run wrote in this sitting: an older one at a gated path (an --out used
   // before; a matrix run refuses such a directory and leaves its result there) would release the next run whatever this
-  // sitting's run did, so the sitting refuses it before any step, and deletes nothing.
-  const older = plan.steps.map(s => s.gate?.putBack).filter(path => path && exists(path));
+  // sitting's run did, so the sitting refuses it before any step, and deletes nothing. So for every record a check reads
+  // (`record`, a save-sheet cell's `records`): its producer refuses an --out holding one, exits nonzero and leaves it,
+  // and `record` would pass the older run's complete record whatever the exit. A step's own report is removed before it
+  // runs, so the one read is its own already.
+  const read = plan.steps.flatMap(s => [s.gate?.putBack, s.record, ...(s.records ?? [])].filter(path => path && path !== s.report));
+  const older = [...new Set(read)].filter(path => exists(path));
   if (older.length) throw new Error(`sitting ${plan.sitting} refused: ${older.join(', ')} already ${older.length === 1 ? 'holds' : 'hold'} a result from before this sitting: choose a new --out`);
   const done = new Map(), sittingStarted = now();
   // The wall time so far, after each step: the sitting's own and the job's (from `jobStartedMs`, the workflow's first

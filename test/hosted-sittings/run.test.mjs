@@ -257,9 +257,39 @@ test('C\'s chain: an older record at a gated path refuses the sitting before any
     return true;
   });
   assert.deepEqual(files, {'/w/out/v1.json': older}, 'the older record is kept as it was');
-  // Ungated records (the first run's own, a report) are not the gate's: their steps handle them as before.
-  const first = await run(gated(), {}, {files: {'/w/out/c1.json': older}, writes: {v1: {'/w/out/v1.json': older}}});
-  assert.deepEqual(first.ran, ['v1', 'c1']);
+  // A report is not a record: its step removes it before running (any other step's record is refused, below).
+  const first = await run(plan([...gated().steps, step('summary', 'verdict', {check: 'report', report: '/w/out/summary.md'})]), {},
+    {files: {'/w/out/summary.md': {}}, writes: {v1: {'/w/out/v1.json': older}}});
+  assert.deepEqual(first.ran, ['v1', 'c1', 'summary']);
+});
+
+// Whole-branch review (scalpel-4#1): a measurement's record read by its check (`record`, a save-sheet cell's `records`)
+// must be this sitting's too. A producer that refuses an --out holding its record (native-baseline's meta.json, the
+// matrix's result.json) exits nonzero and leaves the older one there, which `record` would read complete and attested
+// and pass whatever the exit: the sitting refuses it before any step, as it does a gated path. A step's own report
+// (sitting D's acceptance and onboarding records) is removed before it runs, so it is never an older one.
+test('an older record at any step\'s record path refuses the sitting before any step runs, and is left in place', async () => {
+  const older = {complete: true, rows: [], meta: {}};
+  const cases = [
+    plan([step('vendor-1', 'run', {check: 'record', record: '/w/out/vendor/run-1/meta.json'})]),
+    plan([step('save', 'run', {check: 'saveSheet', records: ['/w/out/save-sheet/cua/run-1/result.json'], row: 'r'})]),
+  ];
+  for (const [p, path] of [[cases[0], '/w/out/vendor/run-1/meta.json'], [cases[1], '/w/out/save-sheet/cua/run-1/result.json']]) {
+    const files = {[path]: older}, ran = [];
+    await assert.rejects(runSitting(p, {out: '/w/out', exec: async s => { ran.push(s.id); return {exit: 2}; }, keep: () => {}, readText: () => '',
+      readJson: f => files[f] ?? null, exists: f => Object.hasOwn(files, f), remove: () => {}, now: () => 0, log: () => {}}), error => {
+      assert.match(error.message, /refused/);
+      assert.ok(error.message.includes(path), error.message);
+      return true;
+    });
+    assert.deepEqual(ran, []);
+    assert.deepEqual(files, {[path]: older}, 'the older record is kept as it was');
+  }
+  // A record that is also the step's report is removed before the step runs, so it is not refused.
+  const own = await run(plan([step('accept', 'run', {check: 'acceptance', record: '/w/out/acceptance.json', report: '/w/out/acceptance.json'})]), {},
+    {files: {'/w/out/acceptance.json': {}}});
+  assert.deepEqual(own.ran, ['accept']);
+  assert.deepEqual(own.removed, [['/w/out/acceptance.json', 0]]);
 });
 
 // Ruling 1228: the priors per kind of step, replaced by the family's measured mean as it comes in; a step of no known

@@ -33,6 +33,7 @@ import {defaultIo as liveIo} from '../native-matrix/live-device.mjs';
 import {compiled} from '../native-matrix/matrix-device.mjs';
 import {guardReading, isPanelWindow} from './alert-guard.mjs';
 import {AX_STATE_SCRIPT, axStateReader, ownKeyWindow} from './key-window.mjs';
+import {decodeRawWindows} from './neutral-front.mjs';
 import {moveRefusal} from './runner.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -113,6 +114,7 @@ export function placeWindowByAx({pid, window, frame}, io) {
   if (!shown || shown.ownerPid !== Number(pid)) throw new Error(`--window ${window} is not a window of pid ${pid} on screen`);
   if (shown.ownerBundleId !== AX_PLACED_BUNDLE) throw new Error(`window ${window} is not TextEdit's (pid ${pid} runs ${shown.ownerBundleId ?? 'no bundle'}): only TextEdit's windows are moved by AX`);
   const b = shown.bounds;
+  if (!b) throw new Error(`window ${window} has no readable bounds: the AX helper finds a window by them`);
   const ax = tryRead(() => io.panelAx(['move', String(shown.ownerPid), [b.x, b.y, b.width, b.height].join(','), parts.join(',')]));
   const readBack = (tryRead(io.screen)?.windows ?? []).find(w => w.number === number && w.ownerPid === shown.ownerPid)?.bounds ?? null;
   return {requested, readBack, matched: ['x', 'y', 'width', 'height'].every(k => readBack?.[k] === requested[k]), exitStatus: null, pid: shown.ownerPid,
@@ -120,12 +122,15 @@ export function placeWindowByAx({pid, window, frame}, io) {
 }
 
 // `compile(script)` -> the compiled reader's path, `runTool(path, args)` -> its stdout: the doubles' seams.
-export function defaultGuardIo({cache = GUARD_CACHE, compile = script => compiled(script, cache), runTool = (path, args) => spawnSync(path, args, {encoding: 'utf8', timeout: 30_000}).stdout} = {}) {
+// The window list is read raw (system-windows.swift --raw) and decoded here (./neutral-front.mjs decodeRawWindows), so a
+// window whose bounds cannot be decoded, an alert's above all, reaches the guard with its bounds unread (which it
+// refuses) instead of being dropped from the list as the default reading drops it.
+export function defaultGuardIo({cache = GUARD_CACHE, compile = script => compiled(script, cache), runTool = (path, args, timeout = 30_000) => spawnSync(path, args, {encoding: 'utf8', timeout}).stdout} = {}) {
   const live = liveIo(null);
   const tool = script => { fs.mkdirSync(cache, {recursive: true, mode: 0o700}); return compile(script); };
   const windowsReader = () => tool(SYSTEM_WINDOWS_SCRIPT);
   return {
-    screen: () => JSON.parse(spawnSync(windowsReader(), [], {encoding: 'utf8', timeout: 60_000}).stdout),
+    screen: () => { const read = JSON.parse(runTool(windowsReader(), ['--raw'], 60_000)); return {windows: decodeRawWindows(read), displays: read?.displays ?? null}; },
     frontmost: () => parseFrontmostProcess(spawnSync('/bin/sh', ['-c', FRONTMOST_PROCESS_SCRIPT], {encoding: 'utf8', timeout: 10_000}).stdout ?? ''),
     focus: () => live.probe(['focus']),
     frameProbe: args => live.probe(args),

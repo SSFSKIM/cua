@@ -184,3 +184,27 @@ test('the device adapter forwards the sheet\'s bounds to ax-state window: the ar
     assert.deepEqual(ran, [['/cache/ax-state', 'window', '600', '262,127,603,505', '323,149,480,300'], ['/cache/ax-state', 'window', '600', '262,127,603,505']]);
   } finally { rmSync(cache, {recursive: true, force: true}); }
 });
+
+// The whole-branch review's scalpel-2#4: the device's window list is read raw (system-windows.swift --raw,
+// ./neutral-front.mjs decodeRawWindows), so an alert window whose bounds cannot be decoded reaches the guard with its
+// bounds unread, and the guard refuses as unread; the default reading would drop it, and the guard would see no alert.
+test('the device adapter reads the window list raw: an alert whose bounds did not decode is kept, unread, and the guard refuses', async () => {
+  const {defaultGuardIo} = await import('../../scripts/hosted-sittings/guard-device.mjs');
+  const {mkdtempSync, rmSync} = await import('node:fs');
+  const {tmpdir} = await import('node:os');
+  const {join} = await import('node:path');
+  const cache = mkdtempSync(join(tmpdir(), 'guard-cache-')), ran = [];
+  const raw = (pid, number, bounds, extra = {}) => ({ownerPid: pid, ownerName: 'App', ownerBundleId: null, layer: 0, number, name: null, alpha: 1,
+    rawBounds: bounds ? {X: bounds.x, Y: bounds.y, Width: bounds.width, Height: bounds.height} : {X: null, Y: null, Width: null, Height: null}, ...extra});
+  const reading = {at: 1, raw: true, displays: [rect(0, 0, 1920, 1080)], windows: [
+    raw(77, 90, null, {ownerName: 'UserNotificationCenter', ownerBundleId: UNC, layer: 8}),
+    raw(600, 7, rect(79, 31, 627, 677), {ownerName: 'TextEdit', ownerBundleId: 'com.apple.TextEdit'})]};
+  try {
+    const live = defaultGuardIo({cache, compile: () => '/cache/system-windows', runTool: (path, args) => { ran.push([path, ...args]); return JSON.stringify(reading); }});
+    const out = await main(['read', '--target', 'textedit:600'], {io: {...live, frontmost: () => ({pid: 600, bundleId: 'com.apple.TextEdit'})}});
+    assert.deepEqual(ran, [['/cache/system-windows', '--raw']]);
+    assert.deepEqual(out.bounds.alerts, [{number: 90, layer: 8, bounds: null}]);
+    assert.deepEqual(out.bounds.displays, [rect(0, 0, 1920, 1080)]);
+    assert.deepEqual(guardCause(out.bounds, out, {scenes: ['textedit']}), {category: 'unread', detail: 'alert window 90 has no readable bounds'});
+  } finally { rmSync(cache, {recursive: true, force: true}); }
+});

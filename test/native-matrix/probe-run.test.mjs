@@ -130,15 +130,16 @@ test('intervention fires: userIntervened with the user-changed sentence, the nex
 });
 
 // Ruling 1341: intervention fires on cua's paste route, Chrome in front. The act's answer as the engine gives it on the
-// paste route: userIntervened in flight, `cua/paste`'s per-post times (`posts` relative to the probe's post, which the
-// doubles place PRE_MS.chrome after the act's call). The drive is doubles throughout: it touches no engine.
+// paste route: userIntervened in flight, `cua/paste`'s per-post intervals (`posts`, each group's `at` relative to the
+// probe's post, which the doubles place PRE_MS.chrome after the act's call, its `doneAt` a millisecond later; the dry
+// probe's first event goes a millisecond after its post). The drive is doubles throughout: it touches no engine.
 const FIRES_PASTE = 'chrome/intervention.firesPaste';
 async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', interval, calls = []} = {}) {
   return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls,
     cell: c => {
       if (tagOf(c) === 'intervention.pasteAct') {
         const postedAt = atOf(c) + PRE_MS.chrome;
-        const record = paste !== undefined ? paste : {stage: 'commandV', posts: postsAfterProbe.map((d, i) => ({key: keys[i], at: postedAt + d}))};
+        const record = paste !== undefined ? paste : {stage: 'commandV', posts: postsAfterProbe.map((d, i) => ({key: keys[i], at: postedAt + d, doneAt: postedAt + d + 1}))};
         return acted(c, {...(interval ? {interval} : {}), threw: phase ? `${REFUSED}${USER_CHANGED}/x'. Re-query` : null, errorName: phase ? 'Error' : null,
           meta: engine === 'cua' ? {'cua/inputRoute': route, 'cua/interruption': phase ? {phase} : undefined, 'cua/paste': record} : {'cua/inputRoute': undefined}});
       }
@@ -185,10 +186,10 @@ test('intervention fires on the paste route: the probe is placed by the request,
 test('intervention fires on the paste route fails on the pre-fix engine\'s behaviour: a ⌘V or Return after the probe, or no userIntervened', async () => {
   const lateV = await firesPasteRun({postsAfterProbe: [-100, -40, 15]});
   const row = rowOf(lateV.result, FIRES_PASTE);
-  assert.deepEqual([row.ok, row.invalid, row.outcome.postsAfterProbe], [false, undefined, [{key: 'commandV', afterMs: 15}]]);
+  assert.deepEqual([row.ok, row.invalid, row.outcome.postsAfterProbe], [false, undefined, [{key: 'commandV', afterMs: 14}]]);
   assert.equal(lateV.result.verdict, 'fail');
   const lateReturn = await firesPasteRun({postsAfterProbe: [-30, 6], keys: ['commandV', 'return']});
-  assert.deepEqual(rowOf(lateReturn.result, FIRES_PASTE).outcome.postsAfterProbe, [{key: 'return', afterMs: 6}]);
+  assert.deepEqual(rowOf(lateReturn.result, FIRES_PASTE).outcome.postsAfterProbe, [{key: 'return', afterMs: 5}]);
   assert.equal(lateReturn.result.verdict, 'fail');
   const quiet = await firesPasteRun({phase: null, postsAfterProbe: [-30, 40, 80]});
   assert.deepEqual([rowOf(quiet.result, FIRES_PASTE).ok, rowOf(quiet.result, FIRES_PASTE).invalid], [false, undefined]);
@@ -196,10 +197,12 @@ test('intervention fires on the paste route fails on the pre-fix engine\'s behav
 });
 
 test('intervention fires on the paste route is NO VERDICT on cua when the record holds no per-post times or the act took another route', async () => {
-  // An engine before 0.3.6: `cua/paste` without posts.
+  // An engine before 0.3.6: `cua/paste` without posts; 0.3.6's posts stamped `at` alone.
   const noPosts = await firesPasteRun({paste: {stage: 'commandV', perLine: []}});
   assert.match(rowOf(noPosts.result, FIRES_PASTE).invalid, /no per-post times/);
   assert.equal(noPosts.result.verdict, 'no-verdict');
+  const atOnly = await firesPasteRun({paste: {stage: 'commandV', posts: [{key: 'commandV', at: 1}]}});
+  assert.match(rowOf(atOnly.result, FIRES_PASTE).invalid, /no per-post times/);
   const typed = await firesPasteRun({route: "2'"});
   assert.match(rowOf(typed.result, FIRES_PASTE).invalid, /did not take the paste route/);
   assert.equal(typed.result.verdict, 'no-verdict');

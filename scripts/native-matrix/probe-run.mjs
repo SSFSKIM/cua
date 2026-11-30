@@ -568,8 +568,8 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
 // typing into Chrome's window during a typeText of FIRES_PASTE_TEXT, which cua's engine pastes line by line; then, as
 // fires does, the debounce out, the next action refused with nothing posted (the field's hash by the focus probe), a
 // get_app_state, the same action landing. Judged by ./probe-plan.mjs firesPasteJudgment: on cua's lane also the
-// in-flight phase, the paste route, and no ⌘V or Return after the probe's post by the engine's own per-post times (a
-// sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
+// in-flight phase, the paste route, and no ⌘V or Return after the probe's keystroke, the engine's own per-post intervals
+// against the probe's send (a sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
 async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const scene = 'chrome', preMs = lead ?? PRE_MS.chrome;
   await quiet(ctx, scene);
@@ -600,7 +600,7 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
   const followUps = {refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
     nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
-  const judged = firesPasteJudgment({engine: ctx.engine, act, postedAt, fired, ...followUps});
+  const judged = firesPasteJudgment({engine: ctx.engine, act, probe: probe.answer, fired, ...followUps});
   return span.end({...base, ok: judged.ok, ...(judged.invalid ? {invalid: judged.invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
     frontKey: readingsAfter(ctx, driven.readings)});
 }

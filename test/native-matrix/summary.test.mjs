@@ -358,6 +358,18 @@ test('firesPaste is an observation: a row with a late key and one without change
   assert.equal(runVerdict('intervention', FIRES_PASTE, [], [{section: 'intervention', id: FIRES_PASTE, engine: 'cua', sample: 1, run: 1, ...late}]), 'observation');
 });
 
+// Ruling 1362 (r6 item 1): a proof's coverage is its judged cells alone; an observation in its filter is named as one,
+// and a proof of observations alone is refused before anything is judged.
+test('a proof\'s coverage counts its judged cells alone, its observation named apart; an observation-only proof is refused', () => {
+  const j = judge([], [], {departures: [], acceptedMisses: [], proof: [FIRES_PASTE, FIRES]});
+  assert.deepEqual(j.proof, {cells: 1, observations: [FIRES_PASTE]});
+  assert.equal(j.verdict, 'NO VERDICT');
+  const text = renderSummary(j);
+  assert.match(text, /\(proof run: 1 cell, no base\)/);
+  assert.match(text, /the verdict is about this 1 cell alone; chrome\/intervention\.firesPaste ran as an observation, never judged/);
+  assert.throws(() => judge([], [], {departures: [], acceptedMisses: [], proof: [FIRES_PASTE]}), /names only observation cells/);
+});
+
 test('the probe cells and the Korean matrix are in every full run\'s manifest, judged against their own outcome: a failed or unproven cua row blocks', () => {
   const manifest = manifestOf({run: 2, samples: 2});
   assert.deepEqual(manifest.filter(e => ['concurrent', 'intervention'].includes(e.section)).map(e => `${e.section} ${e.id} ${e.sample}`),

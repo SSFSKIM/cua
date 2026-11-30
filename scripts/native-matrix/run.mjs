@@ -74,7 +74,7 @@ import {accountActivations, judgeInterference, userWindowOf} from './oracle.mjs'
 import {manifestOf} from './manifest.mjs';
 import {caseId, casesOf, FOCUS_REASONS, isPanelTarget, MATRIX_SCENE_ARGS, methodTimingId, OWNER_OPTIONS, SCENE_OF, SPEED_EXTRA, SPEED_EXTRA_JUDGE, speedExtraCases, speedExtraOpIds, speedExtraOps, WINDOWLESS_BUNDLE_ID} from './plan.mjs';
 import {closePanel, closeUntitledDocument, openPanelOf, PanelCloseStopped, panelWindowsIn, PanelStuck, tagOpening, untitledDocument} from './panels.mjs';
-import {finishProbeWitness, PROBE_ROWS, probeCells, ResetBlocked} from './probe-run.mjs';
+import {finishProbeWitness, isObservationRow, PROBE_ROWS, probeCells, ResetBlocked} from './probe-run.mjs';
 import {finishWitness, postControls, rowPosts, startWitness} from './witness.mjs';
 import {keyRouteSection, refuseKeyRouteOffRunner, refuseKeyRouteUnattested} from './key-route-run.mjs';
 import {guardCause, sendsPointer} from './alert-guard.mjs';
@@ -179,12 +179,20 @@ export function filteredPlan(ids) {
     if (!hits.length || (!FILTER_SECTIONS.includes(want) && hits.length > 1)) throw new Error(`--only names ${want}, ${hits.length ? 'in more than one section: name it as <section> <id>' : 'no judged cell of the matrix outside the scenes\' speed ops and finding'}`);
     for (const r of hits) only.add(keyOf(r));
   }
+  // Ruling 1362: an observation (./probe-run.mjs isObservationRow, rulings 1355 and 1358) runs beside a judged cell and is
+  // reported, never judged: a filter of observations alone would be a proof of nothing.
+  if (!proofCoverage({only}).judged.length) throw new Error(`--only names only observation cells (${[...only].join(', ')}): a proof needs a judged cell`);
   const holds = unit => manifestOf({run: 1, samples: 1}, {...EMPTY_PLAN, timings: true, ...unit}).some(r => only.has(keyOf(r)));
   const fields = UNICODE_PLAN.fields.filter(f => holds({unicode: {...UNICODE_PLAN, fields: [f]}}));
   return {...EMPTY_PLAN, frontmost: FULL_PLAN.frontmost.filter(t => holds({frontmost: [t]})), background: FULL_PLAN.background.filter(p => holds({background: [p]})),
     launch: FULL_PLAN.launch.filter(l => holds({launch: [l]})), concurrent: FULL_PLAN.concurrent.filter(d => holds({concurrent: [d]})), sheet: holds({sheet: true}),
     intervention: FULL_PLAN.intervention.filter(k => holds({intervention: [k]})), unicode: fields.length ? {...UNICODE_PLAN, fields} : null,
     timings: [...only].some(cell => cell.startsWith('speed ')), only, id: 'filtered'};
+}
+// A filtered plan's cells (`section id` keys) split into the judged and the observed: its coverage is the judged alone.
+export function proofCoverage({only}) {
+  const observed = [...only].filter(key => isObservationRow({section: key.slice(0, key.indexOf(' ')), id: key.slice(key.indexOf(' ') + 1)}));
+  return {judged: [...only].filter(key => !observed.includes(key)), observed};
 }
 // The scenes a plan brings up.
 export const scenesOf = plan => SCENE_ORDER.filter(id => plan.frontmost.some(t => SCENE_OF[t] === id)

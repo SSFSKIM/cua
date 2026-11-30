@@ -94,4 +94,12 @@ The privacy scan of the committed tree (120 files) found:
 - no tokens and no private keys;
 - `ssfskim` only in the public bundle ids `io.github.ssfskim.cua.{engine,fixture.electron,fixture.windowless,key-route-tap}`.
 
-Nothing was redacted, so the digests are the original artifacts'.
+Nothing was redacted at commit, so the digests are the original artifacts'. One file was scrubbed afterwards
+(ruling 1335, whole-branch review scalpel-1#5). A macOS diagnostic report's name carried the hosted runner's hostname,
+which the scan's machine-name rule then missed because it has no `.local`. The host part is now `runner-host`, the
+identifiers after it are x's of the same length, and the name's prefix, date and `.diag` suffix are kept. The file is
+outside `digests.sha256` (which covers `result.json` files only):
+
+| path | digest as produced | digest as committed | rule that changed it |
+|---|---|---|---|
+| jobs/m5-sitting-c-run-1-1/sitting/vendor/run-1/stop-capture.json | d7ccc736f681c319b5ca120ad00747c56a0f12533e5b4d6af35dd5f932a2c804 | 8a00ccc45328f070c81f57e26ba1985b1c738a911dc07e5f4ff4349c2209b570 | machine name (a hosted runner's hostname without `.local`) |

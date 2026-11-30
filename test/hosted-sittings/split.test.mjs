@@ -377,6 +377,12 @@ test('the CLI: a split option outside a split sitting C refuses, and jobs-check 
   const out = join(root, 'jobs.json'), check = cli('jobs-check', '--jobs', sitting, '--out', out);
   assert.equal(check.status, 0, check.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')).jobs.map(j => [j.dir, j.hardware]), [[sitting, {model: 'VirtualMac2,1'}]]);
+  // A record under the job that cannot be read refuses it (scalpel-4#6).
+  fs.mkdirSync(join(sitting, 'cua', 'run-1'), {recursive: true});
+  fs.writeFileSync(join(sitting, 'cua', 'run-1', 'result.json'), '{not json');
+  const unread = cli('jobs-check', '--jobs', sitting, '--out', out);
+  assert.equal(unread.status, 2, unread.stderr);
+  assert.match(JSON.parse(fs.readFileSync(out, 'utf8')).refused[0], /holds records that could not be read \(.*cua\/run-1: not JSON/);
   fs.rmSync(root, {recursive: true, force: true});
 });
 
@@ -519,6 +525,30 @@ test('a stopped run job is refused by name, and a save-sheet-only rerun whose ru
   const jobs = jobsCheck([sheetOnly('/j/1', 1, passed), sheetOnly('/j/2', 2, stops)]).jobs;
   const v = saveSheetVerdict({jobs}, {runs: [1, 2]});
   assert.equal(v.verdict, 'NO VERDICT', v.lines.join('\n'));
+});
+
+// Whole-branch review (scalpel-4#6): a run job's artifact is judged only on every record it scheduled. A record that
+// could not be read (the artifact reader's problems), or a scheduled lane whose step did not stop and that has no record
+// at all, refuses the job by name: a save-sheet-only split runs no matrix comparison, so a lost record would otherwise
+// leave its step's PASS to grade the sitting. An incomplete record is the judge's to read, never refused here.
+test('a run job with an unreadable record, or a scheduled lane that ran and has no record, is refused by name', () => {
+  const passed = {steps: [{id: 'save-sheet-vendor-1', status: 'PASS'}, {id: 'save-sheet-cua-1', status: 'PASS'}]};
+  const sheetOnly = o => job('/j/1', {run: 1, cells: ['intervention-save-sheet'], planId: 'filtered', report: passed, ...o});
+  assert.deepEqual(jobsCheck([sheetOnly()]).refused, []);
+  const lost = sheetOnly();
+  lost.results = lost.results.filter(r => r.result.lanes[0].engine !== 'cua');
+  assert.deepEqual(jobsCheck([lost]).refused, ['/j/1 holds no record of save-sheet-cua-1, whose step PASS: its artifact is not the run\'s whole record']);
+  const unread = {...sheetOnly(), problems: ['/j/1/save-sheet/cua/run-1/result.json: rows: not an array']};
+  assert.deepEqual(jobsCheck([unread]).refused, ['/j/1 holds records that could not be read (/j/1/save-sheet/cua/run-1/result.json: rows: not an array)']);
+  // An incomplete record is a record: the judge reads it.
+  const incomplete = sheetOnly();
+  incomplete.results[0].result.complete = false;
+  assert.deepEqual(jobsCheck([incomplete]).refused, []);
+  // A step that stopped is refused as a stop, once.
+  const stopped = sheetOnly({report: {steps: [passed.steps[0], {id: 'save-sheet-cua-1', status: 'FAIL', reason: 'runtime error: no record at /x (exit 1)'}]}});
+  stopped.results = stopped.results.filter(r => r.result.lanes[0].engine !== 'cua');
+  assert.deepEqual(jobsCheck([stopped]).refused.length, 1);
+  assert.match(jobsCheck([stopped]).refused[0], /^\/j\/1 stopped/);
 });
 
 // H1: the base read from its committed directory, every result.json checked against digests.sha256 first.
@@ -854,10 +884,10 @@ test('#612\'s clean line is not stated beside a missing lane, a dropped record o
   const refused = renderJobs(jobsCheck([noRecord])).join('\n');
   assert.match(refused, /^Refused to judge:/m);
   assert.deepEqual(lanes(refused), ['#612 (ruling 1284): no clean run stated: the judge refused these jobs.']);
-  // A record the artifact reader dropped (the step passed, its record unread): not refused, still not clean.
+  // A record the artifact reader dropped (the step passed, its record unread): refused (scalpel-4#6, below), not clean.
   const dropped = scheduledJob('/j/1');
   dropped.results = dropped.results.filter(r => r.result.lanes[0].engine !== 'vendor');
-  assert.deepEqual(lanes(renderJobs(jobsCheck([dropped])).join('\n')), ['#612 (ruling 1284): no clean run stated: no admitted, complete record of /j/1 matrix-vendor-1.']);
+  assert.deepEqual(lanes(renderJobs(jobsCheck([dropped])).join('\n')), ['#612 (ruling 1284): no clean run stated: the judge refused these jobs.']);
   // An incomplete record is no complete one.
   const incomplete = scheduledJob('/j/1');
   incomplete.results[0].result.complete = false;

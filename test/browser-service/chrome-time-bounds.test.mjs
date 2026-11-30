@@ -618,6 +618,28 @@ test('a fill whose evaluation was refused before anything ran is sent again once
   });
 });
 
+test('#620\'s frame readying before an effect\'s input is never the effect: it runs before the dispatch hook, and its failure is its own, swallowed', async t => {
+  await onControlledClock(t, async () => {
+    for (const frameFails of [{delay: 600000}, {fail: 'boom'}]) {
+      const frameEnable = params => params.target?.sessionId === 'frame-1' && params.method === 'DOM.enable';
+      const backend = hostBackend({
+        delay: params => (frameEnable(params) ? frameFails.delay ?? 0 : 0),
+        fail: params => (frameEnable(params) ? frameFails.fail ?? null : null),
+      });
+      const cdp = new CdpController(apiOn(backend), {unbufferedInput: true});
+      await cdp.attach(TAB);
+      backend.emit('onCDPEvent', {source: {tabId: TAB}, method: 'Target.attachedToTarget', params: {sessionId: 'frame-1', targetInfo: {targetId: 'F1', type: 'iframe'}}});
+      let hooked;
+      const effect = {};
+      await cdp.callTarget({tabId: TAB}, 'Input.dispatchMouseEvent', {type: 'mousePressed', x: 1, y: 1, button: 'left', buttons: 1, clickCount: 1},
+        {effect, beforeDispatch: () => { hooked = backend.requests.map(r => (r.params?.target?.sessionId ?? '') + r.params?.method); }});
+      assert.ok(hooked.includes('frame-1DOM.enable'), 'the frame was readied before the dispatch hook ran');
+      assert.equal(hooked.filter(m => m === 'Input.dispatchMouseEvent').length, 0, 'and before the press was sent');
+      assert.equal(presses(backend).length, 1, 'the press was sent once');
+    }
+  });
+});
+
 test('a drag whose press the backend refused before writing it sends no release', async t => {
   await onControlledClock(t, async () => {
     const backend = hostBackend();

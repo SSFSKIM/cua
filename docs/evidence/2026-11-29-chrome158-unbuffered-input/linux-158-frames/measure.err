@@ -1,0 +1,12 @@
+2026-11-29T23:24:49.185Z frame-before-1: connecting
+2026-11-29T23:24:49.886Z frame-before-1: tab 1597645019 loaded; out-of-process frame: true
+2026-11-29T23:25:10.127Z frame-before-1: closing
+2026-11-29T23:25:10.193Z frame-after-1: connecting
+2026-11-29T23:25:10.872Z frame-after-1: tab 1597645021 loaded; out-of-process frame: true
+2026-11-29T23:25:27.375Z frame-after-1: closing
+2026-11-29T23:25:27.449Z frame-before-2: connecting
+2026-11-29T23:25:28.134Z frame-before-2: tab 1597645023 loaded; out-of-process frame: true
+2026-11-29T23:25:48.408Z frame-before-2: closing
+2026-11-29T23:25:48.486Z frame-after-2: connecting
+2026-11-29T23:25:49.183Z frame-after-2: tab 1597645025 loaded; out-of-process frame: true
+2026-11-29T23:26:05.676Z frame-after-2: closing

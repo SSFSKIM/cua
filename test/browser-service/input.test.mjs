@@ -100,6 +100,56 @@ test('cua_double_click presses twice with rising click counts, left button', asy
     ['mouseMoved none', 'mousePressed left 1', 'mouseReleased left 1', 'mousePressed left 2', 'mouseReleased left 2']);
 });
 
+// A click's Input events, each held unanswered until the test answers it (`answer(i, error?)`), so what was sent
+// before an answer came back is on record.
+function heldClick() {
+  const {session, mouse} = setup();
+  const send = session.cdp.callTarget.bind(session.cdp);
+  const pending = [];
+  session.cdp.callTarget = async (target, method, params, options) => {
+    if (method !== 'Input.dispatchMouseEvent') return await send(target, method, params, options);
+    await send(target, method, params, options);
+    return await new Promise((resolve, reject) => pending.push({resolve, reject}));
+  };
+  const answer = (i, error) => (error ? pending[i].reject(error) : pending[i].resolve({}));
+  return {session, mouse, pending, answer};
+}
+
+const ticks = () => new Promise(resolve => setImmediate(resolve));
+
+// #620's review: a click whose events went out back to back let a press and release take effect after a move that
+// failed (a timeout, a detach mid-command), so the click answered failure for a click that may have happened, and a
+// retry could submit twice. Each event is answered before the next is sent, as the vendor's click does.
+test('a click sends each of its events only once the one before it has answered', async () => {
+  const {session, mouse, pending, answer} = heldClick();
+  const click = session.input.clickPoint({clickCount: 2, modifiers: 0, point: {x: 7, y: 8}, tabId: 4});
+  const sent = [];
+  for (let i = 0; i < 5; i++) {
+    await ticks();
+    sent.push(mouse().length);
+    answer(i);
+  }
+  await click;
+  assert.deepEqual(sent, [1, 2, 3, 4, 5], 'one event in flight at a time');
+  assert.deepEqual(mouse().map(e => `${e.type} ${e.clickCount ?? ''}`.trim()),
+    ['mouseMoved', 'mousePressed 1', 'mouseReleased 1', 'mousePressed 2', 'mouseReleased 2']);
+});
+
+for (const [failing, name, sent] of [['mouseMoved', 'move', ['mouseMoved']], ['mousePressed', 'press', ['mouseMoved', 'mousePressed']]]) {
+  test(`a failed ${name} fails the click with its error and sends nothing after it (#620's review)`, async () => {
+    const {session, mouse} = setup();
+    const send = session.cdp.callTarget.bind(session.cdp);
+    const error = new Error(`Debugger is not attached to the tab with id: 4. (${name})`);
+    session.cdp.callTarget = async (target, method, params, options) => {
+      const result = await send(target, method, params, options);
+      if (params?.type === failing) throw error;
+      return result;
+    };
+    assert.equal(await rejection(session.input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId: 4})), error);
+    assert.deepEqual(mouse().map(e => e.type), sent);
+  });
+}
+
 test('the coordinate commands refuse non-finite points and unknown buttons before sending anything', async () => {
   const {log, run} = setup();
   assert.equal((await rejection(run('cua_click', {x: Number.NaN, y: 1}))).message, 'cua_click requires finite x and y coordinates');

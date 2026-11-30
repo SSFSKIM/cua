@@ -3,8 +3,10 @@ import Carbon
 import CoreGraphics
 import Foundation
 
-// `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--at <unix ms>] [--key-codes-only|--ansi-keys]
-// <text>` or `… --keys <spec>…`
+// `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>]
+// [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--user-title-hash`: the SHA-256 of the named window's
+// title as the harness read it when it selected the window (the focus probe's `titleHash`; ruling 1362), so the window
+// is bound at its selection and not by whatever holds its bounds once the wait is over.
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
 // types `text` from an HID-state event source at the HID event tap, checking before every unit that the named window is
 // in front and holds the keyboard (`keystrokeGate`), and
@@ -48,6 +50,8 @@ struct KeystrokeRequest: Equatable {
   let mode: KeystrokeMode
   /// The text to type, or (key specs) press_key's key string: the spec arguments joined by spaces.
   let text: String
+  /// The SHA-256 of the named window's title when the harness selected it, or nil when it gave none.
+  var titleHash: String? = nil
 
   /// The flags in any order, one text argument (one or more spec arguments with `--keys`); throws ProbeUsage naming
   /// what is wrong.
@@ -55,6 +59,7 @@ struct KeystrokeRequest: Equatable {
     var pid: pid_t?
     var bounds: CGRect?
     var at: Int64?
+    var titleHash: String?
     var modes: [KeystrokeMode] = []
     var texts: [String] = []
     var index = 0
@@ -70,6 +75,11 @@ struct KeystrokeRequest: Equatable {
       case "--at":
         guard let time = value().flatMap({ Int64($0) }) else { throw ProbeUsage(message: "--at needs a unix ms number") }
         at = time; index += 2
+      case "--user-title-hash":
+        guard let hash = value(), hash.count == 64, hash.allSatisfy({ "0123456789abcdef".contains($0) }) else {
+          throw ProbeUsage(message: "--user-title-hash needs a SHA-256, 64 lowercase hex digits")
+        }
+        titleHash = hash; index += 2
       case "--key-codes-only":
         modes.append(.keyCodesOnly); index += 1
       case "--ansi-keys":
@@ -84,7 +94,7 @@ struct KeystrokeRequest: Equatable {
     guard Set(modes).count <= 1 else { throw ProbeUsage(message: "keystroke takes at most one of --key-codes-only, --ansi-keys and --keys") }
     let mode = modes.first ?? .typed
     guard mode == .keySpecs || texts.count == 1 else { throw ProbeUsage(message: "keystroke takes one text argument") }
-    return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "))
+    return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "), titleHash: titleHash)
   }
 
   private static func parseBounds(_ text: String) -> CGRect? {
@@ -213,6 +223,17 @@ func namedWindowTitle(_ windows: [(frame: CGRect?, title: String?)]?, bounds: CG
   guard there.count == 1 else { return .failure(TitleRefusal(message: "the named window cannot be told from another window of its application at the same bounds")) }
   guard let title = there[0].title else { return .failure(TitleRefusal(message: "the named window's title could not be read")) }
   return .success(title)
+}
+
+/// The named window's title as the window the harness selected (ruling 1362): the one window at the named bounds
+/// (`namedWindowTitle`), whose title must hash to `titleHash`, the title the harness read at its selection. A window of the
+/// same app that took the bounds during the wait has another title: refused, and nothing is sent. With no hash given,
+/// the listing's title.
+func selectedWindowTitle(_ windows: [(frame: CGRect?, title: String?)]?, bounds: CGRect, titleHash: String?) -> Result<String, TitleRefusal> {
+  let listed = namedWindowTitle(windows, bounds: bounds)
+  guard let titleHash, case .success(let title) = listed else { return listed }
+  return valueHash(title) == titleHash ? .success(title)
+    : .failure(TitleRefusal(message: "the window at the named bounds is not the window the harness selected: its title is another"))
 }
 
 /// The probe's gate at its post boundary (rulings 1342, 1344 and 1347): its keys go to the global HID tap, so the
@@ -400,12 +421,13 @@ extension Probe {
     let poster = EventPoster.toHIDTap()
     let postedAt = unixMilliseconds()
     let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
-    // The named window's title, read once from its application's windows before anything is sent (r5 item 1).
+    // The named window's title, read once from its application's windows before anything is sent (r5 item 1), and the
+    // one the harness selected (ruling 1362: its hash, `--user-title-hash`).
     let listed = attribute(prepare(AXUIElementCreateApplication(request.pid)), kAXWindowsAttribute).map {
       elementList($0).map { window -> (frame: CGRect?, title: String?) in (frame(of: window), stringAttribute(window, kAXTitleAttribute)) }
     }
     let title: String
-    switch namedWindowTitle(listed, bounds: request.bounds) {
+    switch selectedWindowTitle(listed, bounds: request.bounds, titleHash: request.titleHash) {
     case .success(let read): title = read
     case .failure(let refusal):
       let (answer, status) = keystrokeAnswer(KeystrokeSend(outcome: .refused(refusal.message)), report: report, postedAt: postedAt, units: units.count, size: size)

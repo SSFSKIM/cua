@@ -31,7 +31,7 @@ import {ownerInputCause, ownerInputNow, readOnlyMarks, venueInputCause, venueInp
 import {typeIntoList} from './plan.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {activate, activateToTop, activated, activationOf, AlertGuarded, AlertHeld, alertCheck, device, errorNameOf, focusOf, js, keyReading, mark, notActivated, push, quiet, read, readKey, sendKeys,
-  ownWindowClosed, ownWindowOpened, readbackOf, sceneWindowNumbers, skippedReadings, Stop, userFront, waitQuiet, frontSeen, userWindowSeen} from './steps.mjs';
+  ownWindowClosed, ownWindowOpened, probeWindowArgs, readbackOf, sceneWindowNumbers, selectedWindow, skippedReadings, Stop, userFront, waitQuiet, frontSeen, userWindowSeen} from './steps.mjs';
 
 const j = JSON.stringify;
 const USER_HASH = sha256Hex(PROBE_TEXT);
@@ -244,13 +244,16 @@ async function userField(ctx, span, user) {
   const f0 = read(ctx, focusOf(userWindow));
   if (f0.watcher !== true) return {invalid: 'the activation watcher was not running before the action'};
   if (f0.focus?.named !== true || f0.focus.valueHash !== EMPTY_HASH) return {invalid: 'the focus probe did not read the user window\'s field focused and empty', focus: f0.focus ?? null};
-  return {userWindow, reading: f0.reading};
+  // The window's title bound at its selection (ruling 1362): the keystroke probe checks it at its gate and every key down.
+  const selected = selectedWindow(userWindow, f0);
+  if (!selected) return {invalid: 'the focus probe did not read the user window\'s title at its selection'};
+  return {userWindow: selected, reading: f0.reading};
 }
 
 // A keystroke probe scheduled on `window` and awaited after `during` ran, whatever it threw; the scene it typed into is
 // recorded for the debounce. -> {scheduled, answer, result: during's}.
 async function withKeystroke(ctx, {window, scene, lead = PROBE_LEAD_MS}, during) {
-  const started = device(ctx, ['probe', 'keystroke', '--window', focusOf(window), '--text', PROBE_TEXT, '--lead', String(lead)]);
+  const started = device(ctx, ['probe', 'keystroke', ...probeWindowArgs(window), '--text', PROBE_TEXT, '--lead', String(lead)]);
   // The simulated person's pid: its posts to the user app are its own, not the engine's (R3's witness, ./witness.mjs).
   noteProbe(ctx, started?.pid);
   let result = null, finished = null;

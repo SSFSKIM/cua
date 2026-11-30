@@ -10,7 +10,9 @@ import Foundation
 // AXManualAccessibility on the named pid and waits up to 1 s for the focused element to carry a value, as the engine
 // waits for an AXWebArea, since a Chromium or Electron window exposes no value until an assistive client asks (the
 // fixture must not enable itself, which would bypass the engine path the scene proves). No title, name or value is ever
-// printed; a value is read only inside the named window and leaves as its hash.
+// printed; a value is read only inside the named window and leaves as its hash. The named window's title leaves as its
+// hash too (`titleHash`, null when the focused window is not the named one or its title is unread): the identity the
+// harness hands the keystroke probe for the window it selected (ruling 1362).
 
 /// The window `--window` names: its owner pid and its bounds in global points; the keystroke probe adds its title, read
 /// once before anything is sent (`namedWindowTitle`), so two windows of one app at the same bounds are told apart.
@@ -110,6 +112,7 @@ func focusReport(named: NamedWindow?, source: FocusSource, timeoutMs: Double = 1
     "focusedWindow": reading.windowPid.map { ["pid": Int($0), "bounds": rectWire(reading.windowFrame)] as [String: Any] } ?? NSNull(),
     "named": isNamed,
     "valueHash": NSNull(),
+    "titleHash": (isNamed ? reading.windowTitle.map(valueHash) : nil) ?? NSNull(),
   ]
   if isNamed, let named, let value = awaitValue(timeoutMs: timeoutMs, now: now, sleep: sleep, read: { pollNamedValue(named, source: source) }) {
     report["valueHash"] = valueHash(value)

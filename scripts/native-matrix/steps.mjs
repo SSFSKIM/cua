@@ -169,6 +169,12 @@ export function ownWindowOpened(ctx, scene, known, {opensSheet = false} = {}) {
 // The case's own window closed (its cleanup ran) or the case over: the window counts for nothing more.
 export const ownWindowClosed = ctx => { ctx.ownWindow = null; };
 export const focusOf = w => `${w.pid},${w.bounds.x},${w.bounds.y},${w.bounds.width},${w.bounds.height}`;
+// A keystroke probe's window arguments (ruling 1362): the window by pid and bounds, and its title's hash as the focus
+// probe read it when the harness selected the window (`titleHash`; selectedWindow).
+export const probeWindowArgs = w => ['--window', focusOf(w), '--title-hash', w.titleHash];
+// The user window selected for a keystroke probe: the focus read that confirmed it named (`f`), its title's hash kept
+// beside its pid and bounds. -> the window with `titleHash`, or null when the read gave none.
+export const selectedWindow = (w, f) => (f?.focus?.named === true && /^[0-9a-f]{64}$/.test(f.focus.titleHash ?? '') ? {...w, titleHash: f.focus.titleHash} : null);
 export const sameWindow = (a, b) => Boolean(a && b) && a.pid === b.pid && ['x', 'y', 'width', 'height'].every(k => a.bounds[k] === b.bounds[k]);
 
 // The paste rows' system-alert watch (./matrix-device.mjs alerts check, the live paste check's): a possible alert stops
@@ -641,7 +647,8 @@ export async function caseRow(ctx, target, regime, c, {user = null, userWindow =
   const caret = c.caret ? caretOutcome(c.caret, row.caret.after) : null;
   if (caret?.invalid) return finish({invalid: caret.invalid});
   if (oracleAfter && oracleAfter.watcher !== true) return finish({invalid: 'the activation watcher was not running after the action'});
-  const witness = isAcceptance3(target, regime, c, user) ? await keystrokeWitness(ctx, span, userWindow) : null;
+  // The witness's window as the oracle's read after the act last read it named (ruling 1362: its title bound there).
+  const witness = isAcceptance3(target, regime, c, user) ? await keystrokeWitness(ctx, span, selectedWindow(userWindow, oracleAfter)) : null;
   if (witness?.invalid) return finish({invalid: witness.invalid});
   // With `userValue`, the user window's field must also have kept that value (the focus probe's hash after the act).
   const kept = userValue === null ? null : oracleAfter?.focus?.named === true && oracleAfter.focus.valueHash === userValue;
@@ -685,7 +692,8 @@ async function keystrokeWitness(ctx, span, userWindow) {
   const chosen = span(await ctx.lane.js(WITNESS_PREPARE_CELL));
   const file = chosen.ok ? chosen.value?.target : null;
   if (!WITNESS_FILES.includes(file)) return {invalid: `the keystroke witness could not choose its file${chosen.ok ? '' : ` (${String(chosen.error ?? '').slice(0, 160)})`}`};
-  device(ctx, ['probe', 'keystroke', '--window', focusOf(userWindow), '--text', file, '--lead', String(WITNESS_LEAD_MS)]);
+  if (!userWindow) return {invalid: 'the keystroke witness\'s window was not read focused with its title after the act'};
+  device(ctx, ['probe', 'keystroke', ...probeWindowArgs(userWindow), '--text', file, '--lead', String(WITNESS_LEAD_MS)]);
   const finished = device(ctx, ['probe', 'finish']);
   ctx.posted[ACCEPTANCE_3.user] = ctx.now();
   const gate = keystrokeGate(finished?.answer);

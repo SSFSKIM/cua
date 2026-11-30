@@ -18,6 +18,9 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(try KeystrokeRequest.parse(base + ["rk", "--key-codes-only"]).mode, .keyCodesOnly, "the flag may come after the text")
     XCTAssertEqual(try KeystrokeRequest.parse(base + ["--ansi-keys", "rk"]).mode, .ansiKeys)
     XCTAssertEqual(try KeystrokeRequest.parse(base + ["\n"]).text, "\n")
+    // Ruling 1362 (r6 item 4): the title the harness read when it selected the window, as its SHA-256.
+    XCTAssertEqual(try KeystrokeRequest.parse(base + ["--user-title-hash", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "rk"]).titleHash, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    XCTAssertNil(plain.titleHash)
   }
 
   func testMalformedArgumentsAreUsageErrors() {
@@ -31,6 +34,8 @@ final class KeystrokeProbeTests: XCTestCase {
       (base + ["--key-codes-only", "--ansi-keys", "rk"], "keystroke takes at most one of --key-codes-only, --ansi-keys and --keys"),
       (base + ["--keys", "--ansi-keys", "r"], "keystroke takes at most one of --key-codes-only, --ansi-keys and --keys"),
       (base + ["--keys"], "keystroke needs --user-pid, --user-bounds and a text"),
+      (base + ["--user-title-hash", "abc", "rk"], "--user-title-hash needs a SHA-256, 64 lowercase hex digits"),
+      (base + ["rk", "--user-title-hash"], "--user-title-hash needs a SHA-256, 64 lowercase hex digits"),
     ]
     for (arguments, message) in cases {
       XCTAssertThrowsError(try KeystrokeRequest.parse(arguments), "\(arguments)") { error in
@@ -474,6 +479,21 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertTrue(why(namedWindowTitle([(frame: at, title: nil)], bounds: at)).contains("title could not be read"))
     XCTAssertTrue(why(namedWindowTitle([(frame: elsewhere, title: "other")], bounds: at)).contains("not among"))
     XCTAssertTrue(why(namedWindowTitle(nil, bounds: at)).contains("could not be read"))
+  }
+
+  /// Ruling 1362 (r6 item 4): the window is bound when the harness selected it, by its title's hash, not when the probe
+  /// wakes: a window of the same app that took the named bounds during the wait (the selected one closed or moved) has
+  /// another title, so nothing is sent; the selected one's title is the one the gate and every key down then check.
+  func testTheTitleIsTheOneTheHarnessSelectedNotWhateverHoldsTheBoundsAfterTheWait() {
+    let at = named.bounds
+    func why(_ result: Result<String, TitleRefusal>) -> String { if case .failure(let r) = result { return r.message }; XCTFail("not refused"); return "" }
+    XCTAssertEqual(selectedWindowTitle([(frame: at, title: "notes")], bounds: at, titleHash: valueHash("notes")), .success("notes"))
+    XCTAssertTrue(why(selectedWindowTitle([(frame: at, title: "notes 2")], bounds: at, titleHash: valueHash("notes"))).contains("not the window the harness selected"))
+    // The listing's own refusals stand (two at the bounds, a title unread).
+    XCTAssertTrue(why(selectedWindowTitle([(frame: at, title: "notes"), (frame: at, title: "notes")], bounds: at, titleHash: valueHash("notes"))).contains("same bounds"))
+    XCTAssertTrue(why(selectedWindowTitle([(frame: at, title: nil)], bounds: at, titleHash: valueHash("notes"))).contains("title could not be read"))
+    // No hash given (a harness that selects no title): the listing's title, as before.
+    XCTAssertEqual(selectedWindowTitle([(frame: at, title: "notes 2")], bounds: at, titleHash: nil), .success("notes 2"))
   }
 
   /// Another window of the named app taking the key between the unit's gate and its key down (a second Chrome window):

@@ -232,6 +232,12 @@ impl Refusals {
         });
     }
 
+    /// The refusal of the paste closed last, while it is kept one by one.
+    #[cfg(test)]
+    pub fn newest(&self) -> Option<Closed> {
+        self.kept.back().copied()
+    }
+
     /// Until when a `CurrentTime` request is refused, if it is now.
     pub fn current_time_until(&self, now: Instant) -> Option<Instant> {
         self.kept

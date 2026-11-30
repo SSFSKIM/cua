@@ -284,6 +284,12 @@ impl Owner {
         shared.owned && !shared.ended
     }
 
+    /// The refusal of the paste whose cleanup ran last.
+    #[cfg(test)]
+    pub fn last_closed(&self) -> Option<Closed> {
+        self.state.locked().refusals.newest()
+    }
+
     /// The owner's window and what it serves, for a snapshot to take without converting: only a settled generation's
     /// content, the snapshot a cleanup restored. None while the engine does not own CLIPBOARD, while a paste is being
     /// served, and while a take is pending or settling, once `wait` has passed without it settling.

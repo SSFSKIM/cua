@@ -296,3 +296,8 @@ gates:
     lane: hosted-macos
     timeout: 50
     run: PARITY_STRESS=cpu:2 sh scripts/repl-parity/hosted/hosted.sh browser
+  - name: own-window-626
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh 40

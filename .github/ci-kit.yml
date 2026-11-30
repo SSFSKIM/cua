@@ -301,3 +301,8 @@ gates:
     lane: hosted-macos
     timeout: 45
     run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh 40
+  - name: own-window-626-front
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 25
+    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh front

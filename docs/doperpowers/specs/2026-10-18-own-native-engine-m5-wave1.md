@@ -195,6 +195,12 @@ session's to add on `docs/117-progress`).
       from the recorded evidence and the shared call definitions.
     - One review finding is not fixed: the key owner is the top visible layer-0 window, #216's witness, on which 1316
       was ruled. It is carried as an unresolved finding.
+  - Attempt 3 ran as 46351431401 at 1b248eda8 and read NO VERDICT. Every other step passed:
+    - accept-native PASS: items 1–8 and 10–13, item 1's npm suite with every skip declared, and item 5's quit step;
+    - verify-cua, verify-vendor attested, and the 20 approval cycles.
+    Onboarding was NO VERDICT again after stage none. The prompt's key window read
+    com.apple.accessibility.universalAccessAuthWarn (window 196, 729,229 461x181, clear of TextEdit's 213,41 435x439),
+    not the com.apple.universalAccessAuthWarn the exception matched, so it never applied. Corrected in 65397ac96.
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 
@@ -253,7 +259,7 @@ session's to add on `docs/117-progress`).
   window, owned by the pid one after the engine's (41459, then 41460; in attempt 1, 19784 and 19785, one stage later).
   It stayed up through every later relaunch and held the key, so no later cell was sent. U7 found the opposite on the
   mini: for the engine launched with -g, universalAccessAuthWarn denied the request within about 40 ms and showed no
-  window. The owner's bundle id is inferred, not read (universalAccessAuthWarn); onboarding's record now carries it.
+  window. Attempt 3 (46351431401) read the owner's bundle id as com.apple.accessibility.universalAccessAuthWarn.
 
 ## Decision Log
 
@@ -266,7 +272,8 @@ session's to add on `docs/117-progress`).
     proof: under #196 it could not pass on any machine, because TextEdit always holds off-screen layer-0 windows of its
     own. Main registered that as its own ticket (relates #196).
   - (3) T3b: a key window held only by a system-prompt app, matched by bundle id (com.apple.universalAccessAuthWarn),
-    does not block a cell when all of these hold:
+    does not block a cell when all of these hold. The id is com.apple.accessibility.universalAccessAuthWarn, as
+    attempt 3 read it; the ruling's shorter form was an inference.
     - TextEdit is frontmost.
     - The prompt's window does not overlap TextEdit's under the alert-guard rule (1154/1160/1164).
     - The cell types nothing.

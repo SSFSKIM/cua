@@ -281,6 +281,36 @@ session's to add on `docs/117-progress`).
 
 ## Decision Log
 
+- 2026-11-30, ruling 1342, the fix stage's closing items:
+  - #560's binding is extended on purpose to four writes that #560's design had left on the hosted marker alone:
+    key-route-device's writes, witness-tap's, onboarding's TCC writes, and endTextEdits outside `textedit down`. Each
+    is bound to the VM the device's record names (boundVenue/deviceRecord), and each keeps its own env check. The reason
+    is the sitting O1 runs on the owner's own Mac, where the hosted marker alone would not keep a write off the wrong
+    machine. #560 had ruled a RUNNER_ENVIRONMENT check at every write, with the binding for venue reads only.
+  - The matrix device's alert-bounds read uses the raw window list, as the guard device's does (scalpel-2#4): an
+    alert whose bounds do not decode reaches the guard unread, never dropped.
+  - judge-fixes.json's firesPaste entry is approved: a new cell with no base rows, so no judged row changed.
+    rejudge-base's "cells that do not qualify" moves from 1/417 to 2/418.
+  - Engine 0.3.6's `posts` record is accepted. A ⌘V or Return stamped in the probe's own millisecond reads NO VERDICT,
+    because whole-millisecond stamps cannot order it against the keystroke.
+- 2026-11-30, ruling 1341, the live cell for scalpel-5#1: chrome/intervention.firesPaste runs in C's harness, in a
+  filtered proof of C on H with C's other intervention rows. It passes when all of these hold:
+  - userIntervened in flight;
+  - the next action is refused with the field's hash unchanged;
+  - get_app_state clears the refusal and the action then lands;
+  - no ⌘V or Return is posted after the probe's postedAt, by cua/paste's per-post times. A sample without them is NO
+    VERDICT.
+  The live cell proves the route stops and posts nothing after a keystroke. Only the Swift test
+  PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste proves the window between the check
+  and the ⌘V. 5#4 is accepted on its unit test alone.
+- 2026-11-30, ruling 1335, on the max whole-branch review's 41 findings: the impact on C's and D's records was checked
+  first, and none changed a verdict. C 1288's stop capture had a hosted hostname; it was scrubbed with a digest row. Of
+  the findings:
+  - Fixed: product (7), privacy (5), fences (9), and the verdict-integrity P1s (4).
+  - Fixed, among the verdict P2s: the two that could move a real record's verdict (3#2, 4#12).
+  - Logged in tech-debt-tracker.md: the other twelve verdict P2s, plus sweep#4 and 5#5 as ship-with.
+  Then a HIGH re-review of the fix range. D does not rerun for the product fixes.
+
 - 2026-11-30, ruling 1324: the prompt's bundle id is corrected to com.apple.accessibility.universalAccessAuthWarn as
   a fact, and 1316's other conditions stay strict. Sitting C's records were checked read-only for that process: no
   window, focus reading or permissionsPending appears in any of them, so no verdict changes. C's record notes it

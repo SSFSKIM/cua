@@ -5,8 +5,8 @@
 // token-like string (./lib.mjs personalText). Being exempt from "no logs" is not being exempt from "nothing private":
 // every exempt log passes the evidence privacy scan (privacyRules), the patterns the evidence commits are scanned
 // with, and a hit fails the check, named by file and rule, never by the text it matched.
-import {EVIDENCE_LOG_TREES, forbiddenPaths, isExemptLog, MINI_LAYOUT_FILES, personalText, TOKEN_PATTERNS} from './lib.mjs';
-import {homePathHits, RUNNER_HOMES as RUNNER_HOME_SET} from './privacy.mjs';
+import {EVIDENCE_LOG_TREES, forbiddenPaths, isExemptLog, MINI_LAYOUT_FILES, personalText} from './lib.mjs';
+import {homePathHits, RULES, ruleHits, RUNNER_HOMES as RUNNER_HOME_SET} from './privacy.mjs';
 
 export {isExemptLog};
 
@@ -15,19 +15,13 @@ export {isExemptLog};
 export const RUNNER_HOMES = Object.freeze([...RUNNER_HOME_SET]);
 // Whether `text` names a home other than a runner's (a runner's is exempt only as a whole path component).
 export const namesOtherHome = text => homePathHits(text) > 0;
-// The evidence privacy scan's rules beside the home rule and the token patterns (./lib.mjs TOKEN_PATTERNS).
-const PRIVACY = [
-  ['email', [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/]],
-  ['hostname', [/MacBook|Mac mini/, /[A-Za-z0-9-]+\.local\b/]],
-  ['tailnet', [/\.ts\.net|tailscale|tailnet/i]],
-  ['token', TOKEN_PATTERNS],
-];
 
-// The rules `text` breaks: 'home path' (a home under /Users or /home other than a runner's, namesOtherHome, or `home`,
-// this account's, wherever it lies, unless it is a runner's), then PRIVACY's in order. -> [rule].
+// The rules `text` breaks, by label: the evidence privacy scan's own (./privacy.mjs RULES, ruleHits: all eight, with
+// their allowances), 'home path' also for `home`, this account's, wherever it lies, unless it is a runner's. -> [rule].
 export function privacyRules(text, home) {
   const own = typeof home === 'string' && home.length > 1 && !RUNNER_HOMES.includes(home) && text.includes(`${home}/`);
-  return [...(own || namesOtherHome(text) ? ['home path'] : []), ...PRIVACY.filter(([, patterns]) => patterns.some(p => p.test(text))).map(([rule]) => rule)];
+  const hits = ruleHits(text);
+  return RULES.filter(r => hits[r.id] || (r.id === 'home' && own)).map(r => r.label);
 }
 
 const check = (name, status, detail) => ({name, status, detail});
@@ -52,6 +46,6 @@ export function trackedFileChecks({tracked, read, exists, home}) {
     check('nothing tracked is an archive, runtime, credential, log or machine-specific token', tracked.length && !badTracked.length && !personal.length ? 'PASS' : 'FAIL',
       `${tracked.length} tracked files; forbidden: ${badTracked.join(', ') || 'none'} (logs under ${EVIDENCE_LOG_TREES.join(' and ')} are evidence, scanned below); code/config naming this user's home or holding token-like strings: ${personal.join(', ') || 'none'} (the mini's own layout is declared: ${MINI_LAYOUT_FILES.length} files, home rule only)`),
     check('every tracked evidence log passes the privacy scan', hits.length ? 'FAIL' : 'PASS',
-      `${logs.length} exempt log${logs.length === 1 ? '' : 's'} scanned for home paths other than a runner's, emails, machine names, tailnet names and token-shaped strings; ${hits.length ? `hits: ${hits.join(', ')}` : 'no hit'}`),
+      `${logs.length} exempt log${logs.length === 1 ? '' : 's'} scanned with the evidence privacy rules (${RULES.map(r => r.label).join(', ')}); ${hits.length ? `hits: ${hits.join(', ')}` : 'no hit'}`),
   ]};
 }

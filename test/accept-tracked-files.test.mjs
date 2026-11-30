@@ -52,14 +52,23 @@ test('an exempt log naming another user\'s home fails; so does one naming the cu
   assert.deepEqual(privacyRules(`at ${homedir()}/x`, homedir()).includes('home path'), homedir() !== '/Users/runner' && homedir() !== '/home/runner');
 });
 
-test('emails, machine names and tailnet names are hits', () => {
-  const at = ['someone', '@', 'example.org'].join('');
+// Whole-branch review sweep#2: an exempt log is scanned with the evidence privacy scan's own rules (privacy.mjs, all
+// eight, its allowances included), reported by its labels: a public or Tailscale-range address is a hit; the words
+// MacBook and Mac mini, tailscale and tailnet, and the reserved example domains are not.
+test('an exempt log is scanned with every evidence privacy rule: emails, machine and tailnet names, addresses, keys', () => {
+  const at = ['someone', '@', 'corp-mail.com'].join('');
   assert.deepEqual(privacyRules(`mail ${at}`, HOME), ['email']);
-  assert.deepEqual(privacyRules('host my-box.local up', HOME), ['hostname']);
-  assert.deepEqual(privacyRules('the MacBook answered', HOME), ['hostname']);
-  assert.deepEqual(privacyRules('the Mac mini answered', HOME), ['hostname']);
-  assert.deepEqual(privacyRules('box.tail1234.ts.net via tailscale', HOME), ['tailnet']);
-  assert.deepEqual(privacyRules('nothing private: 3 cells, 0 failed', HOME), []);
+  assert.deepEqual(privacyRules('host my-box.local up', HOME), ['machine name']);
+  assert.deepEqual(privacyRules('box.tail1234.ts.net', HOME), ['tailnet']);
+  assert.deepEqual(privacyRules('peer 100.101.102.103 answered', HOME), ['ipv4']);
+  assert.deepEqual(privacyRules('peer 2606:4700::1111 answered', HOME), ['ipv6']);
+  assert.deepEqual(privacyRules(['-----BEGIN', 'OPENSSH PRIVATE KEY-----'].join(' '), HOME), ['private key']);
+  for (const clean of ['the MacBook answered', 'the Mac mini answered', 'via tailscale on the tailnet', `mail ${['a', '@', 'example.org'].join('')}`,
+    'nothing private: 3 cells, 0 failed, 127.0.0.1 and 10.0.0.2 and host.local']) assert.deepEqual(privacyRules(clean, HOME), [], clean);
+  const {byName} = run({'docs/evidence/run/logs/step.log': 'peer 100.101.102.103\n'});
+  assert.equal(byName[LOGS].status, 'FAIL');
+  assert.match(byName[LOGS].detail, /step\.log \(ipv4\)/);
+  assert.ok(!byName[LOGS].detail.includes('100.101'));
 });
 
 test('a log outside the allowlist still fails, docs/ included; archives, credentials and tokens fail inside the trees too', () => {

@@ -3074,11 +3074,14 @@ var PlaywrightLocator = class e {
           selector_mode: "all",
           tab_id: this.#t,
           timeout_ms: r?.timeoutMs,
+          ...(r?.diagnostic === true ? {diagnostic: true} : {}),
         }),
         timeoutMs: r?.timeoutMs,
       })
     ).value;
   }
+  // cua's: the diagnostic read is sent with `diagnostic: true`, so the service bounds it hard at its 1 s (#623: no
+  // readying, no late answer of its own); a read that does not answer in time leaves the action's own failure.
   async actionError(e, t, r) {
     try {
       let a = await this.evaluateAll(
@@ -3098,6 +3101,7 @@ var PlaywrightLocator = class e {
         undefined,
         {
           timeoutMs: 1000,
+          diagnostic: true,
         },
       );
       return withErrorContext(

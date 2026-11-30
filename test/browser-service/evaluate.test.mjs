@@ -6,7 +6,7 @@
 // SelectorEngine against the fake Chrome of support/page-world.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Deadline} from '../../src/browser-service/budgets.mjs';
+import {Deadline, LATE_ANSWER_MS} from '../../src/browser-service/budgets.mjs';
 import {CdpController} from '../../src/browser-service/cdp.mjs';
 import {BrowserServiceError} from '../../src/browser-service/errors.mjs';
 import {DEADLINE_SENTENCE, EVALUATE_HANDLERS, PageEvaluator} from '../../src/browser-service/evaluate.mjs';
@@ -186,8 +186,9 @@ test('the budget is the caller\'s up to 120 s; an explicit zero is one attempt b
   assert.equal(missing.code, 'timeout');
   const attempts = browser.calls.slice(before).filter(c => c.method === 'Runtime.evaluate' && !c.params.expression.includes('PlaywrightInjected.InjectedScript'));
   assert.equal(attempts.length, 1, 'one resolution attempt');
+  // The resolution's commands are a locator's: the attempt's 3 s and the late answer of one already sent (#623).
   for (const call of browser.calls.slice(before).filter(c => c.op === 'executeCdp' && !/release/.test(c.method))) {
-    assert.ok(call.timeoutMs > 2000 && call.timeoutMs <= 3000, `${call.method} carried ${call.timeoutMs}`);
+    assert.ok(call.timeoutMs > 2000 + LATE_ANSWER_MS && call.timeoutMs <= 3000 + LATE_ANSWER_MS, `${call.method} carried ${call.timeoutMs}`);
   }
 });
 

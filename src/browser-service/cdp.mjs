@@ -10,7 +10,15 @@
 // and a beforeunload dialog is accepted at once (dialogs.mjs answers the others). Every call carries the command's
 // Deadline (budgets.mjs) as the backend's timeoutMs.
 //
-// Options of a call: {deadline, timeoutMs, preserveOnTimeout, beforeDispatch, prepareDispatch, attach}. `beforeDispatch()`
+// Options of a call: {deadline, timeoutMs, preserveOnTimeout, lateAnswerMs, effect, beforeDispatch, prepareDispatch,
+// attach}. `lateAnswerMs` (a locator's commands, #623) keeps waiting that long for the answer of a command already sent
+// when its deadline runs out; the deadline still decides whether a command is sent. Inside an action (budgets.mjs
+// withinAction) the attach and any re-attach a call needs are bounded by the call's budget or else the action's cap;
+// at the dispatch itself a call with no budget of its own takes the host's own limit (the one that detaches) while the
+// cap has that much left, and the cap once it is tighter; nothing is dispatched past the cap. A command that acts on the
+// page (input, navigation: EFFECT_METHODS; or a call carrying `effect`, a fresh object) is sent again after a refusal
+// only when the refusal proves it never reached the page (PRE_DISPATCH below). A failure of the dispatch of a call
+// carrying `effect` that may have landed carries it as `sentEffect` (errors.mjs sentOnce). `beforeDispatch()`
 // runs immediately before the command is handed to the backend (the no-replay rule marks a user script dispatched
 // there); `prepareDispatch()` is awaited before that, within the deadline. `attach: false` sends the command only to a
 // tab already attached: a detached tab fails it with tab_detached at once, and "Debugger unattached" is not recovered
@@ -21,7 +29,8 @@
 // CDP expressions, telemetry spans and Sentry tags, and the extension's Page.navigationBlocked classification (the
 // browser_navigation_blocked reason is not kept; cua's host never sends the event). Changed: an onCDPDetach naming a
 // frame target drops that frame's session only, where the vendor forgets the whole tab (and with it an open dialog).
-import {Deadline} from './budgets.mjs';
+import {HOST_CDP_TIMEOUT_MS} from './backend.mjs';
+import {Deadline, currentAction} from './budgets.mjs';
 import {BrowserServiceError, DEADLINE_EXCEEDED, isDeadlineError, serviceError} from './errors.mjs';
 
 const UNATTACHED = 'Debugger unattached';
@@ -52,6 +61,24 @@ const messageOf = error => (error instanceof Error ? error.message : typeof erro
 const isNested = target => target.sessionId != null || target.targetId != null;                      // dt
 const isUnattached = error => messageOf(error) === UNATTACHED;
 const isNotAttached = error => isUnattached(error) || messageOf(error).includes('Debugger is not attached');
+// The refusals that prove a command never reached the page, so that one with an effect may be sent again: cua's host
+// refuses with "Debugger unattached" before it hands anything to the extension (src/chrome/host.mjs executeCdp:
+// `if (!tab.attached) refuse(...)` ahead of `send()`; this controller raises it before dispatch too), and Chrome
+// answers "Debugger is not attached to the <tab|target> with id: <id>." only from DebuggerFunction::InitClientHost,
+// before SendMessageToBackend forwards the command (chrome/browser/extensions/api/debugger/debugger_api.cc at
+// 158.0.8127.88: kNotAttachedError, DebuggerSendCommandFunction::Run; the host's "Debugger is not attached to the target
+// with id: <id>." for a frame it does not hold is also raised before `send()`). A debugger lost while Chrome handles a
+// command answers "Detached while handling command." (kDetachedWhileHandlingError), after the command was forwarded.
+const PRE_DISPATCH = /^Debugger is not attached to the (?:tab|target) with id: [^ ]+\.$/;
+const DETACHED_WHILE_HANDLING = 'Detached while handling command.';
+const provenUnsent = error => isUnattached(error) || PRE_DISPATCH.test(messageOf(error));
+// A dispatch's failure that proves the command was never written (#623): one of those refusals, or its budget's last
+// check (DEADLINE_EXCEEDED, "before command dispatch"; once written, a spent budget answers in the host's words,
+// BackendApi.executeCdp). Anything else may have reached the page.
+export const refusedBeforeWrite = error => provenUnsent(error) || messageOf(error) === DEADLINE_EXCEEDED;
+// The commands that act on the page whatever their caller: input and navigation. A call carrying `effect` is one too.
+const EFFECT_METHODS = new Set(['Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText', 'Input.dispatchDragEvent',
+  'Input.dispatchTouchEvent', 'Page.navigate', 'Page.navigateToHistoryEntry', 'Page.reload']);
 // The host's and the extensions' wordings for a CDP command that ran out of time (eJ).
 const isCdpTimeout = error => {
   const m = messageOf(error);
@@ -73,6 +100,13 @@ const callTimeout = options => (options.deadline ? options.deadline.timeoutMs(op
 const dispatchTimeout = options => { options.beforeDispatch?.(); return callTimeout(options); };
 const withinDeadline = (work, options) => (options.deadline ? options.deadline.race(work) : work);
 const afterChecking = async (options, start) => { checkDeadline(options); return await withinDeadline(start(), options); };
+// A call's options at its dispatch inside an action: with no budget of its own, the action's cap once that ends before
+// the host's own limit would (a limit the host enforces, and the only one that detaches the tab); decided from what the
+// cap has left at the dispatch, after any attach.
+const atDispatch = (options, cap) => {
+  if (cap == null || options.deadline != null || (options.timeoutMs === undefined && cap.remaining() >= HOST_CDP_TIMEOUT_MS)) return options;
+  return {...options, deadline: cap};
+};
 // What an attachment made for a command may use of the command's options: its budget, never its dispatch hooks (the
 // no-replay rule's beforeDispatch marks the command's own dispatch, not the setup's).
 const setupOptions = options => ({
@@ -177,6 +211,7 @@ export class CdpController extends Emitter {
   attachedTabIds = new Set();
   tabAttachmentPromises = new Map();
   attachmentBudgets = new WeakMap();            // attachment promise -> the starter's {deadline, timeoutMs}
+  attachmentSettled = new WeakSet();            // attachment promises that have settled
   initializingTabIds = new Set();
   tabAttachHandlers = new Set();
   tabCleanupHandlers = new Set();
@@ -283,38 +318,55 @@ export class CdpController extends Emitter {
   }
 
   async executeTargetCdp(target, method, params, options = {}, retry = true) {
+    const cap = currentAction();
+    // Before the dispatch: the call's budget, or the action's cap.
+    const setup = options.deadline != null || cap == null ? options : {...options, deadline: cap};
     this.throwIfJsDialogBlocksMethod(target.tabId, method);
-    checkDeadline(options);
+    checkDeadline(setup);
     if (options.attach === false && !this.attachedTabIds.has(target.tabId)) throw classified(new Error(UNATTACHED));
     const canRetry = retry && options.attach !== false && !isNested(target) && !this.initializingTabIds.has(target.tabId);
     try {
-      await withinDeadline(this.ensureAttachedTab(target.tabId, setupOptions(options)), options);
+      await withinDeadline(this.ensureAttachedTab(target.tabId, setupOptions(setup)), setup);
     } catch (error) {
       if (isUnattached(error) && canRetry) return await this.executeTargetCdp(target, method, params, options, false);
       throw classified(error);
     }
+    // #620's readying of the tab's frames for input, on the call's budget or the action's cap: it carries none of the
+    // call's dispatch hooks nor its effect, and swallows its own failures, so it is never the effect's dispatch.
     if (this.unbufferedInput && method.startsWith('Input.') && !isNested(target)) {
-      await this.readyInputFrames(target.tabId, options);
+      await this.readyInputFrames(target.tabId, setupOptions(setup));
     }
-    if (options.prepareDispatch != null) await afterChecking(options, options.prepareDispatch);
+    if (options.prepareDispatch != null) await afterChecking(setup, options.prepareDispatch);
     // A dialog may have opened, or the budget run out, while the tab was attached or the dispatch prepared.
     this.throwIfJsDialogBlocksMethod(target.tabId, method);
-    checkDeadline(options);
+    checkDeadline(setup);
+    cap?.check();
+    const dispatching = atDispatch(options, cap);
     const attachment = this.attachedTabIds.has(target.tabId) ? this.tabAttachmentPromises.get(target.tabId) : undefined;
-    const timeoutMs = dispatchTimeout(options);
+    const sendTimeout = dispatchTimeout(dispatching);
+    // A late answer is waited for on a deadline of its own, the action's cap still bounding it.
+    const late = dispatching.deadline != null && options.lateAnswerMs > 0 && sendTimeout !== undefined;
+    const answerBy = late ? new Deadline(sendTimeout + options.lateAnswerMs) : dispatching.deadline;
+    const timeoutMs = late ? answerBy.timeoutMs() : sendTimeout;
     try {
       // The answer is awaited only until the deadline: once dispatched, the command is never sent again.
       return await this.api.executeCdp({
         target, method, commandParams: params ?? {},
         ...(options.preserveOnTimeout === true ? {preserveDebuggerOnTimeout: true} : {}),
         ...(timeoutMs !== undefined ? {timeoutMs} : {}),
-      }, {deadline: options.deadline});
+      }, {deadline: answerBy});
     } catch (error) {
+      const unsent = provenUnsent(error);
       if (isNotAttached(error)) {
         if (attachment != null && this.tabAttachmentPromises.get(target.tabId) === attachment) this.forgetAttachedTab(target.tabId);
-        if (canRetry) return await this.executeTargetCdp(target, method, params, options, false);
+        if (canRetry && (unsent || (options.effect == null && !EFFECT_METHODS.has(method)))) return await this.executeTargetCdp(target, method, params, options, false);
       }
-      throw classified(error);
+      const failure = messageOf(error) === DETACHED_WHILE_HANDLING ? new BrowserServiceError('tab_detached', messageOf(error), {cause: error}) : classified(error);
+      // An effect's own dispatch that may have reached the page: timed out, or lost without proof that it was not sent.
+      const mayHaveLanded = (failure instanceof BrowserServiceError && failure.code === 'timeout' && isCdpTimeout(failure))
+        || (failure instanceof BrowserServiceError && failure.code === 'tab_detached' && !unsent);
+      if (options.effect != null && mayHaveLanded) failure.sentEffect = options.effect;
+      throw failure;
     }
   }
 
@@ -387,7 +439,7 @@ export class CdpController extends Emitter {
     if (typeof this.api.attachTarget !== 'function') return null;
     checkDeadline(options);
     try {
-      await this.api.attachTarget(tabId, targetId);
+      await this.api.attachTarget(tabId, targetId, options.deadline == null ? {} : {deadline: options.deadline});
     } catch {
       checkDeadline(options);
       return null;
@@ -430,14 +482,20 @@ export class CdpController extends Emitter {
   // Resolves when a navigation of `target` (a tab id or a frame target) has loaded: a load that starts within
   // `classificationTimeoutMs` (250 ms) is waited for until its DOMContentLoaded or load event, or `timeoutMs`; a
   // same-document navigation or a back/forward-cache restore ends it at once; nothing starting ends it after the window.
-  // With a `deadline` neither the window nor the wait outlasts it.
+  // With a `deadline` neither the window nor the wait outlasts it. With `after` (a promise of the deadline to use, #623:
+  // a click's events, which take Chrome's time) the events are heard from the start but the window and the wait only
+  // begin once it settles.
   async waitForPageLoadEvent(target, options) {
-    const bounded = ms => (options.deadline == null ? ms : Math.min(ms, options.deadline.remaining()));
+    let deadline = options.after == null ? options.deadline : undefined;
+    const bounded = ms => (deadline == null ? ms : Math.min(ms, deadline.remaining()));
     const t = typeof target === 'object' ? target : {tabId: numericTab(target, 'waitForPageLoadEvent')};
     await new Promise(resolve => {
       let started = false;
+      let armed = options.after == null;
+      let done = false;
       const navigated = new Set();
       const finish = () => {
+        done = true;
         this.removeListener('event', onEvent);
         clearTimeout(timer);
         resolve();
@@ -459,6 +517,7 @@ export class CdpController extends Emitter {
             }
             if (started) return;
             started = true;
+            if (!armed) return;
             clearTimeout(timer);
             timer = setTimeout(finish, bounded(options.timeoutMs));
             return;
@@ -467,8 +526,15 @@ export class CdpController extends Emitter {
             if (started) finish();
         }
       };
-      let timer = setTimeout(finish, bounded(options.classificationTimeoutMs ?? LOAD_CLASSIFICATION_MS));
+      const waitMs = () => bounded(started ? options.timeoutMs : options.classificationTimeoutMs ?? LOAD_CLASSIFICATION_MS);
+      let timer = armed ? setTimeout(finish, waitMs()) : undefined;
       this.addListener('event', onEvent);
+      options.after?.then(given => {
+        if (done) return;
+        deadline = given ?? options.deadline;
+        armed = true;
+        timer = setTimeout(finish, waitMs());
+      });
     });
   }
 
@@ -507,21 +573,28 @@ export class CdpController extends Emitter {
     }
   }
 
-  // Runs `work(isOwnFrame)` with a screencast of the service's own (screenshots); its frames stay out of the raw queue.
-  // Nothing runs while a raw screencast (tab_cdp_call) holds the tab.
-  async withInternalScreencast(tabId, work) {
+  // Runs `work(isOwnFrame, holdUntil)` with a screencast of the service's own (screenshots); its frames stay out of the
+  // raw queue. Nothing runs while a raw screencast (tab_cdp_call) holds the tab. `deadline` bounds the wait for the
+  // tab's screencast lock (#623); `holdUntil(promise)` keeps the lock past `work` until a tidy-up settles, and the
+  // frames out of the raw queue until then (a screencast whose start timed out may send its first frame meanwhile, of
+  // a session never recorded), `work`'s answer not held back.
+  async withInternalScreencast(tabId, work, {deadline} = {}) {
     const n = numericTab(tabId, 'withInternalScreencast');
-    return await this.withScreencastLock(n, async () => {
+    return await this.withScreencastLock(n, async holdUntil => {
       if (this.rawScreencastTabIds.has(n)) return;
       const screencast = {sessionIds: new Set()};
       this.activeInternalScreencastsByTabId.set(n, screencast);
-      try {
-        return await work(event => this.isCurrentInternalScreencastEvent(n, screencast, event));
-      } finally {
+      let tail;
+      const end = () => {
         if (this.activeInternalScreencastsByTabId.get(n) === screencast) this.activeInternalScreencastsByTabId.delete(n);
         this.retireInternalScreencast(n, screencast);
+      };
+      try {
+        return await work(event => this.isCurrentInternalScreencastEvent(n, screencast, event), promise => { tail = promise; holdUntil(promise); });
+      } finally {
+        if (tail != null) tail.then(end, end); else end();
       }
-    });
+    }, {deadline});
   }
 
   async detachAllTabs() {
@@ -618,9 +691,11 @@ export class CdpController extends Emitter {
   // Attaches the tab once for all callers. `options` ({deadline, timeoutMs}) is the budget of the caller that starts
   // the attachment: every setup command (attach, focus emulation, Linux's input readying, the attach handlers'
   // Page.enable and auto-attach) is given what is left of it at its own dispatch, and none is dispatched once it is
-  // spent. A caller that joined an attachment which then timed out because its starter's deadline ran out attaches
-  // again on its own budget; any other failure (a refusal, or a timeout of the starter's own smaller per-call bound) is
-  // everyone's.
+  // spent. A caller that joins an attachment already under way waits for it on its own deadline, never on its
+  // starter's (#623: a starter may have none, or one that outlasts the joiner's); when its own deadline runs out the
+  // attachment goes on for its starter. A joiner whose attachment then timed out because its starter's deadline ran out
+  // attaches again on its own budget; any other failure (a refusal, or a timeout of the starter's own smaller per-call
+  // bound) is everyone's.
   async ensureAttachedTab(tabId, options = {}) {
     if (this.attachedTabIds.has(tabId)) return;
     if (this.initializingTabIds.has(tabId)) throw new Error(UNATTACHED);
@@ -629,7 +704,7 @@ export class CdpController extends Emitter {
     if (attaching == null) {
       attaching = (async () => {
         checkDeadline(options);
-        await this.api.attach(tabId);
+        await this.api.attach(tabId, options.deadline == null ? {} : {deadline: options.deadline});
         await this.enableFocusEmulation(tabId, options);
         await this.enableUnbufferedInput({tabId}, options);
         if (this.tabAttachmentPromises.get(tabId) !== attaching) throw new Error('Debugger detached while attaching');
@@ -646,10 +721,19 @@ export class CdpController extends Emitter {
       })();
       this.tabAttachmentPromises.set(tabId, attaching);
       this.attachmentBudgets.set(attaching, options);
+      const settled = () => { this.attachmentSettled.add(attaching); };
+      attaching.then(settled, settled);
     }
     try {
-      await attaching;
+      if (joined && options.deadline != null) {
+        // The joiner's own deadline running out rejects here, before the attachment is judged: it is still its starter's.
+        const outcome = await options.deadline.race(attaching.then(() => null, error => ({error})));
+        if (outcome != null) throw outcome.error;
+      } else {
+        await attaching;
+      }
     } catch (error) {
+      if (joined && options.deadline?.expired() && !this.attachmentSettled.has(attaching)) throw error;
       if (this.tabAttachmentPromises.get(tabId) === attaching) this.forgetAttachedTab(tabId);
       if (joined && this.failedOnStarterBudget(attaching, error) && !options.deadline?.expired()) return await this.ensureAttachedTab(tabId, options);
       throw error;
@@ -819,18 +903,25 @@ export class CdpController extends Emitter {
 
   // --- screencasts ---------------------------------------------------------------------------------------------------
 
-  async withScreencastLock(tabId, work) {
+  // Runs `work(holdUntil)` once the tab's screencasts before it are done. With a `deadline` the wait is bounded by it,
+  // and a waiter whose deadline ran out never runs (its turn passes at once). `holdUntil(promise)` keeps the lock after
+  // `work` until `promise` settles.
+  async withScreencastLock(tabId, work, {deadline} = {}) {
     const previous = this.screencastQueuesByTabId.get(tabId) ?? Promise.resolve();
     let release = () => {};
     const held = new Promise(resolve => { release = resolve; });
     const queued = previous.then(() => held);
     this.screencastQueuesByTabId.set(tabId, queued);
-    await previous;
+    // The queue is emptied once its last turn is over, a turn given up while waiting included (that one is over once
+    // the holder before it is done).
+    queued.then(() => { if (this.screencastQueuesByTabId.get(tabId) === queued) this.screencastQueuesByTabId.delete(tabId); });
+    let tail;
     try {
-      return await work();
+      if (deadline != null) await deadline.race(previous); else await previous;
+      deadline?.check();
+      return await work(promise => { tail = promise; });
     } finally {
-      release();
-      if (this.screencastQueuesByTabId.get(tabId) === queued) this.screencastQueuesByTabId.delete(tabId);
+      if (tail != null) tail.then(release, release); else release();
     }
   }
 

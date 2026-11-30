@@ -312,17 +312,23 @@ test('actual boundary cross-tab supplemental cell excludes setup/cleanup dispatc
 // model that wire boundary before the selected client spreads the diagnostic value.
 const serviceWire=value=>Array.isArray(value)?value.map(serviceWire):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([key,item])=>[key,serviceWire(item)])):value;
 
-async function exerciseBoundaryDiagnostic({diagnose=true,script='return vendorProjection(elements);'}={}){
+async function exerciseBoundaryDiagnostic({diagnose=true,script='return vendorProjection(elements);',marker}={}){
  const service=createCapabilityOracleService({handleRpc:async()=>{throw Error('No live service');}}),rpc=async(_name,request)=>serviceWire(await service.handleRpc(request));
  const send=async params=>{const value=await rpc('browser',{method:'execute',params});if(value==null)throw Error('transport send returned empty response');return value;};
  const command=(type,extra)=>({type,browser_id:'fixture',tab_id:'7',...extra});
  const tab={id:'7',playwright:{locator:selector=>({click:async({timeoutMs})=>{
   try{await send(command('playwright_locator_click',{selector,timeout_ms:timeoutMs,client_timeout_ms:timeoutMs}));}
-  catch(error){if(!diagnose)throw error;const {value}=await send(command('playwright_evaluate',{selector,selector_mode:'all',script,timeout_ms:1000,client_timeout_ms:1000}));
+  catch(error){if(!diagnose)throw error;const {value}=await send(command('playwright_evaluate',{selector,selector_mode:'all',script,timeout_ms:1000,...(marker===undefined?{}:{diagnostic:marker}),client_timeout_ms:1000}));
    throw Error(error.message+'\nwaiting on click for selector '+selector+'\nLocator diagnostics: '+JSON.stringify({kind:'action_failed',action:'click',locator:selector,...value,truncated:value.matchCount>value.matches.length}));}
  }})}};
  return runCell(boundaryCell('action-diagnostics'),{tab,nodeRepl:{rpc},__boot:()=>rpc('browser',{method:'oracle.configure',params:{mode:'boundary-double'}}),__trace:()=>rpc('browser',{method:'oracle.trace'}),__command:cmd=>Object.fromEntries(Object.entries(cmd).map(([k,v])=>[k,k==='browser_id'?'$browser':k==='tab_id'?'$tab':v]))});
 }
+
+test('the diagnostic cell leaves out cua\'s diagnostic marker (#623), and only that: the observation is the vendor\'s',async()=>{
+ const marked=await exerciseBoundaryDiagnostic({marker:true});assert.deepEqual(marked.parsed,{ok:true,value:diagnosticObservation});
+ const other=await exerciseBoundaryDiagnostic({marker:false});assert.equal(other.parsed.value.commands[1].diagnostic,false);
+ const rows=boundaryResults();rows[3]=other.result;assert.equal((await boundary().assert({results:rows})).ok,false);
+});
 
 test('actual diagnostic supplemental cell drives a transport rejection, then captures diagnostic dispatch and appended source text',async()=>{
  const good=await exerciseBoundaryDiagnostic();assert.deepEqual(good.parsed,{ok:true,value:diagnosticObservation});

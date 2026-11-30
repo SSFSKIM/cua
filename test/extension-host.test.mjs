@@ -380,7 +380,7 @@ test('on macOS the session\'s tabs open in a window of cua\'s own, the driven on
   const c = await backendClient(t, socketPath);
   const s = c.session('sess');
   const one = await s.call('createTab', {}), two = await s.call('createTab', {});
-  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal', url: 'about:blank'}]]);
+  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal', url: 'about:blank', left: 1262, top: 37, width: 500, height: 375}]], 'the panel: half off the display, top right, the Dock being at the bottom');
   const win = stub.state.tabs.get(one.id).windowId;
   assert.notEqual(win, 1);
   assert.deepEqual([...stub.state.tabs.values()].filter(tab => tab.windowId === win).map(tab => [tab.id, tab.active]), [[one.id, true], [two.id, false]]);

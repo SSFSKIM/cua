@@ -60,7 +60,8 @@
 //   open in a window of cua's own (#626, ruling 1314): Chrome keeps a tab's renderer out of the background band only
 //   while it is the active tab of a window part of which shows (docs/doperpowers/specs/2026-11-29-chrome158-background-
 //   cdp.md). The window opens unfocused on the session's first created tab (windows.create answers it: no placeholder,
-//   nothing judged cua's by a later look). The driven tab, the created tab in it that last took attach or executeCdp,
+//   nothing judged cua's by a later look), as a 500x375 panel half off the primary display at the top corner away from
+//   the Dock (panelBounds), never moved after. The driven tab, the created tab in it that last took attach or executeCdp,
 //   is made its active tab (tabs.activate: selected by window and index, so never in another window; neither focuses
 //   nor raises it) when Chrome has not said it is (its tabs.activated, the person's selection included). The window
 //   closes with its last tab while its session lives (no New Tab page holds it open while another window of the
@@ -90,6 +91,8 @@ export const KEEP_WAIT_MS = 2000;
 export const ACTIVATE_WAIT_MS = 1000;
 // The first extension version that offers tabs.activate, which a window of cua's own needs.
 const ACTIVATE_VERSION = [0, 4, 0];
+// The size of a window of cua's own: Chrome's smallest browser window on macOS (a 1x1 request is made 500x375).
+const PANEL = {width: 500, height: 375};
 // A clear's reply can precede the page reading its restored size (Chromium 152); never hold a reset indefinitely.
 export const VIEWPORT_RESET_WAIT_MS = 1000;
 const SIZE_POLL_MS = 10;
@@ -218,7 +221,6 @@ export function createHost({extension: port, hello, home = null, now = () => new
     if (owners.get(tab.tabId)?.tab === tab) owners.delete(tab.tabId);
     for (const targetId of [...tab.targets]) dropTarget(tab, targetId);
     if (s.activeTabId === tab.tabId) s.activeTabId = null;
-    if (s.window?.active === tab.tabId) s.window.active = null;
   }
 
   function ownedTab(s, tabId, method) {
@@ -396,13 +398,32 @@ export function createHost({extension: port, hello, home = null, now = () => new
 
   // --- a window of cua's own (macOS: the header's rule) -------------------------------------------------------------
 
+  // Where the window opens (ruling 1340): a 500x375 panel, half of it off the primary display (Chrome refuses bounds
+  // less than half on a display), at the display's top edge below the menu bar, on the side away from the Dock (the
+  // work area's narrower side), unless another display adjoins that side and would show the hidden half. Placed once,
+  // at creation: a panel the person moves or resizes stays where they put it. Without the displays, where Chrome
+  // places a new window. -> windows.create's bounds, or {}
+  async function panelBounds() {
+    const displays = await extension.request('displays.query', {}).catch(() => null);
+    const d = Array.isArray(displays) ? displays.find(x => x.isPrimary) ?? displays[0] : null;
+    const b = d?.bounds, area = d?.workArea;
+    if (![b?.left, b?.top, b?.width, b?.height, area?.left, area?.top, area?.width].every(Number.isFinite)) return {};
+    const half = PANEL.width / 2;
+    const right = {left: b.left + b.width - half, top: area.top}, left = {left: b.left - half, top: area.top};
+    const hidden = at => ({x: at === right ? b.left + b.width : at.left, y: at.top, w: half, h: PANEL.height});
+    const overlaps = (h, o) => h.x < o.left + o.width && o.left < h.x + h.w && h.y < o.top + o.height && o.top < h.y + h.h;
+    const shows = at => displays.some(o => o !== d && o?.bounds && overlaps(hidden(at), o.bounds));
+    const dockRight = area.left + area.width < b.left + b.width;
+    const order = dockRight ? [left, right] : [right, left];
+    return {...(order.find(at => !shows(at)) ?? order[0]), ...PANEL};
+  }
+
   // A tab the session creates, in its window: the window it has while that window lives and is still cua's, else a new
   // one, opened unfocused on the tab itself (windows.create answers its first tab: no placeholder is made, and no tab is
   // judged cua's by a later look at the window). One at a time per session, so concurrent first tabs open one window.
-  // Reusing the window runs where the window checks of closes do (windowsExclusive), so a teardown that hands the window
-  // to the person is decided either before the reuse looks or after its tab is in; a tab that still lands in a window the
-  // person has just been given (the checks waited out) is closed, being cua's own, and made again in a fresh window.
-  // -> {id, windowId}
+  // Reusing the window runs where the window checks of closes do (windowsExclusive). A tab that still lands in a window
+  // just handed to the person stays there, the session's and inactive (the placement without a window of cua's). -> {id,
+  // windowId}
   function createInWindow(s, url) {
     const run = s.windowing.then(() => createInWindowNow(s, url));
     s.windowing = run.catch(() => {});
@@ -422,36 +443,48 @@ export function createHost({extension: port, hello, home = null, now = () => new
           return null;                      // the window closed meanwhile: a fresh one
         }
       });
-      if (created && cuaWindows.get(w.id) === s) return created;
       if (created) {
-        log(`tab ${created.id} reached window ${w.id} after it became the person's: closed there, made again in a window of cua's`);
-        await quiet(closeTab(created.id));
+        if (cuaWindows.get(w.id) !== s) log(`tab ${created.id} reached window ${w.id} after it became the person's: left there, inactive`);
+        return created;
       }
     }
-    const opened = await extension.request('windows.create', {focused: false, url, group, guard: true});
+    const opened = await extension.request('windows.create', {focused: false, url, group, guard: true, ...(await panelBounds())});
     if (!Number.isInteger(opened?.tabId)) refuse(`the extension opened window ${opened?.id} without answering its first tab`);
+    if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);   // only the current window is cua's
     cuaWindows.set(opened.id, s);
-    // `active`: the tab Chrome last said is its active tab (a window's only tab is); `pending`: an activation in flight
-    s.window = {id: opened.id, active: opened.tabId, pending: null};
+    s.window = {id: opened.id, pending: null};  // `pending`: an activation in flight
     log(`session ${s.id} opened window ${opened.id} for its tabs`);
     return {id: opened.tabId, windowId: opened.id};
   }
+  // The session's window stops being cua's: its session has gone (any close it made has run).
+  function giveUpWindow(s) {
+    if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);
+  }
 
-  // Whether the tab is a created tab in the session's window that Chrome has not said is its active tab. Checked
-  // synchronously, so a request with nothing to activate is dispatched as it is without a window of cua's.
-  const needsDrive = (s, tab) => !!s.window && tab.origin === 'created' && tab.windowId === s.window.id && s.window.active !== tab.tabId;
+  // Chrome's account of each window's active tab (tabs.activated), the person's selections included, with a count of
+  // those reports: an activation's reply is believed only if no report for its window came after its request went out
+  // (the reply describes an earlier moment). A window not reported on yet has no known active tab.
+  const activations = new Map();        // windowId -> {tabId, seq}
+  const activeIn = windowId => activations.get(windowId)?.tabId ?? null;
+  const seqOf = windowId => activations.get(windowId)?.seq ?? 0;
+
+  // Whether the tab is a created tab in the session's window, still cua's, that Chrome has not said is its active tab.
+  // Checked synchronously, so a request with nothing to activate is dispatched as it is without a window of cua's.
+  const needsDrive = (s, tab) => !!s.window && cuaWindows.get(s.window.id) === s && tab.origin === 'created' && tab.windowId === s.window.id
+    && activeIn(s.window.id) !== tab.tabId;
 
   // The driven tab becomes the active tab of the session's window (tabs.activate, confined to that window). An
-  // activation in flight for the tab is joined, not repeated; only Chrome's answer, or its tabs.activated, marks the
-  // tab active, so one that failed or timed out is asked for again by the next request. Waited for at most
-  // ACTIVATE_WAIT_MS; never fails the request it comes before. A tab the person dragged into another window is left
-  // there, and not asked about again.
+  // activation in flight for the tab is joined, not repeated; only Chrome's answer (when no newer report came) or its
+  // tabs.activated marks the tab active, so one that failed or timed out is asked for again by the next request. Waited
+  // for at most ACTIVATE_WAIT_MS; never fails the request it comes before. A tab the person dragged into another window
+  // is left there, and not asked about again.
   async function drive(s, tab) {
     const w = s.window;
     let attempt = w.pending?.tabId === tab.tabId ? w.pending.promise : null;
     if (!attempt) {
+      const seq = seqOf(w.id);
       attempt = extension.request('tabs.activate', {tabId: tab.tabId, windowId: w.id}).then(result => {
-        if (result?.active === true) w.active = tab.tabId;
+        if (result?.active === true && seqOf(w.id) === seq) activations.set(w.id, {tabId: tab.tabId, seq});
         else if (Number.isInteger(result?.windowId) && result.windowId !== w.id) {
           log(`tab ${tab.tabId} is in window ${result.windowId} now, not cua's window ${w.id}: left there`);
           tab.windowId = result.windowId;
@@ -526,8 +559,10 @@ export function createHost({extension: port, hello, home = null, now = () => new
       log(`window ${windowId} of cua's closes with its last tab ${tabId}`);
       return;
     }
+    // The person's from now on, before the New Tab page is asked for: no reuse of it, no activation in it, while that
+    // request is on its way. A session's next tab opens a window of its own.
+    cuaWindows.delete(windowId);
     await extension.request('tabs.create', {windowId});
-    cuaWindows.delete(windowId);            // the person's from now on: a session's next tab opens a window of its own
     log(`window ${windowId} kept open with a New Tab page: tab ${tabId} was its last`);
   }
 
@@ -581,6 +616,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
         : await extension.request('tabs.create', {url: 'about:blank', windowId, group: {key: s.id, title: s.title}, guard: true});
       if (s.closed || s.ended.has(turn)) {
         await quiet(closeTab(created.id));
+        if (s.closed) giveUpWindow(s);     // its window answered after the session left: no longer cua's
         refuse(turnOver(s, turn));
       }
       own(s, newTab(created.id, created.windowId ?? windowId, turn, 'created'));
@@ -815,7 +851,10 @@ export function createHost({extension: port, hello, home = null, now = () => new
     },
     // Chrome's account of a window's active tab (the person's selection included): what the session's window has.
     'tabs.activated'({tabId, windowId}) {
-      for (const s of sessions.values()) if (s.window?.id === windowId) s.window.active = tabId;
+      if (!ownWindows || !Number.isInteger(windowId)) return;
+      activations.delete(windowId);         // kept in report order; the oldest window's entry goes first
+      activations.set(windowId, {tabId, seq: seqOf(windowId) + 1});
+      if (activations.size > 64) activations.delete(activations.keys().next().value);
     },
     'tabs.removed'({tabId}) {
       if (!cursorPeer) gone.add(tabId);
@@ -857,6 +896,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
         : await extension.request('tabs.create', {url, openerTabId, group: {key: s.id, title: s.title}, guard: true});
       if (!live()) {
         await quiet(closeTab(created.id));
+        if (s.closed) giveUpWindow(s);
         return;
       }
       own(s, newTab(created.id, created.windowId, turn, 'created'));
@@ -918,7 +958,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
         }
         // Its closes done, a window of the session's that survives them is the person's (it holds their tabs or the
         // session's released ones): no later close takes it without the New Tab page.
-        if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);
+        giveUpWindow(s);
         changed();
         log(`session ${s.id} closed with its client`);
       }));

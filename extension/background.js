@@ -296,6 +296,9 @@ const primitives = {
   'tabs.activate': async ({tabId, windowId}) => {
     const tab = await chrome.tabs.get(tabId);
     if (tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
+    // A decided limit (#626 review): no Chrome activation holds both the window and the tab. A drag that lands between
+    // the read above and this selection selects whatever now holds the index in `windowId`, which can be a tab the user
+    // put in cua's window; the user's own windows are never touched.
     await chrome.tabs.highlight({windowId, tabs: [tab.index]});
     const [now] = await chrome.tabs.query({windowId, active: true});
     return {active: now?.id === tabId};
@@ -314,12 +317,17 @@ const primitives = {
     return {};
   },
 
+  // The displays, as chrome.system.display reports them: where the host places a window of cua's own (#626).
+  'displays.query': async () => (await chrome.system.display.getInfo()).map(({id, isPrimary, bounds, workArea}) => ({id, isPrimary, bounds, workArea})),
+
   'windows.query': async () => (await chrome.windows.getAll({})).map(({id, focused, type}) => ({id, focused, type})),
 
-  // A window, unfocused unless asked. With `url` it opens on that tab, which is answered as `tabId` and, as tabs.create's
-  // are, grouped (`group`) and guarded (`guard`); without, on Chrome's New Tab page.
-  'windows.create': async ({focused = false, url, group, guard}) => {
-    const w = await chrome.windows.create({focused, type: 'normal', ...(url != null ? {url} : {})});
+  // A window, unfocused unless asked, at the bounds asked if any (Chrome refuses bounds less than half on a display).
+  // With `url` it opens on that tab, which is answered as `tabId` and, as tabs.create's are, grouped (`group`) and
+  // guarded (`guard`); without, on Chrome's New Tab page.
+  'windows.create': async ({focused = false, url, group, guard, left, top, width, height}) => {
+    const bounds = Object.fromEntries(Object.entries({left, top, width, height}).filter(([, v]) => Number.isInteger(v)));
+    const w = await chrome.windows.create({focused, type: 'normal', ...(url != null ? {url} : {}), ...bounds});
     const tab = url != null ? w.tabs?.[0] : undefined;
     if (!tab) return {id: w.id};
     if (guard === true) guarded.add(tab.id);

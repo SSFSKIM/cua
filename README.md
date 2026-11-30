@@ -684,7 +684,7 @@ command (Moving a home off the ChatGPT extension route, below).
 
 Every form has the same id, `jkejaaijdfpohkdhankllbekkhmnippb` (the manifest carries the public key), so registration,
 binding and doctor do not care which one is installed. It asks for `debugger`, `nativeMessaging`, `tabs`, `tabGroups`,
-`storage` and `alarms` and has no host permissions. It adds no scripts to web pages; the agent acts in a tab only
+`storage`, `alarms` and, from 0.4.0, `system.display` (where to place its window; no install warning) and has no host permissions. It adds no scripts to web pages; the agent acts in a tab only
 through Chrome's debugger, while Chrome shows its debugging bar. Its toolbar popup shows whether its host is connected
 (`host: connected io.github.ssfskim.cua`, or why not), the first 8 characters of its instance id (to match against `cua
 profiles bind`'s output) and how many tabs or frames it holds a debugger on. While the agent drives a tab, Chrome shows
@@ -894,11 +894,17 @@ let go, and a tab marked `handoff` stays with the same agent session, debugger d
 next task (unless another session claimed it). The agent's tabs open without taking focus, in a tab group named for
 its session, so you can tell which tabs not to touch; several Claude Code sessions each own their own tabs, and one is
 refused another's. On macOS, with the extension at 0.4.0 or later, each session's tabs open in a Chrome window of its
-own, opened unfocused at the session's first tab and closed with its last, whose front tab is the one the agent is
-driving (issue #626): Chrome then keeps that tab at full speed while any part of the window shows, where a tab in the
-background of your window answers slowly on a busy Mac. Covered by another window or minimized, it is as slow as a
-background tab. cua never moves, raises or closes your windows, and a tab of yours left in its window keeps the window
-open. Elsewhere, and with an older extension, the agent's tabs open in the background of your focused window. The agent can also list tabs you opened and claim one; a claimed tab is never
+own (issue #626), whose front tab is the one the agent is driving:
+- **When:** it appears once per session, at the session's first tab, and closes with the session's last.
+- **Where:** it is a small panel (500x375), half off-screen at the top corner of your main display away from the Dock.
+  Chrome won't place a window less than half on screen. It shows over the window you are working in, even another
+  app's, until you click that window. cua never moves it back if you move it.
+- **Focus:** it never takes the focus; your typing stays in your app.
+- **Speed:** Chrome keeps the agent's tab at full speed while any part of the panel shows, where a tab in the
+  background of your window answers slowly on a busy Mac. Fully covered (by a full-screen or zoomed app, say) or
+  minimized, it is as slow as a background tab.
+
+cua never moves, raises or closes your windows, and a tab of yours left in its window keeps the window open. Elsewhere, and with an older extension, the agent's tabs open in the background of your focused window. The agent can also list tabs you opened and claim one; a claimed tab is never
 closed, only let go at the end.
 
 ### What the browser service does on the network and on disk

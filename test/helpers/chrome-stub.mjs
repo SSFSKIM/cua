@@ -246,13 +246,16 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
     windows: {
       getAll: call(`windows.getAll`, () => [...state.windows.values()].map(w => ({...w}))),
       // Chrome answers the new window with its tabs: one, at `url`, else a New Tab page.
-      create: call(`windows.create`, ({focused = true, type = 'normal', url} = {}) => {
+      create: call(`windows.create`, ({focused = true, type = 'normal', url, left, top, width, height} = {}) => {
         const id = nextWindowId++;
-        state.windows.set(id, {id, focused, type});
+        state.windows.set(id, {id, focused, type, ...(left !== undefined ? {left, top, width, height} : {})});
         const tab = addTab({windowId: id, url: url ?? 'chrome://newtab/', title: url == null ? 'New Tab' : '', active: true});
         return {id, focused, type, tabs: [tabInfo(tab)]};
       }),
     },
+    // One display, as a MacBook's with its Dock at the bottom (bounds and work area in DIPs).
+    system: {display: {getInfo: call(`system.display.getInfo`, () => [{id: '1', name: 'Built-in', isPrimary: true, isEnabled: true,
+      bounds: {left: 0, top: 0, width: 1512, height: 982}, workArea: {left: 0, top: 37, width: 1512, height: 870}, rotation: 0}])}},
     tabs: {
       query: call(`tabs.query`, (filter = {}) => [...state.tabs.values()]
         .filter(t => (filter.windowId === undefined || t.windowId === filter.windowId) && (filter.active === undefined || t.active === filter.active)).map(tabInfo)),

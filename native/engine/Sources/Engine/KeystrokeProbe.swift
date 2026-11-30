@@ -198,13 +198,31 @@ let systemPromptOwners: [String: String] = [
   "com.apple.LocalAuthenticationRemoteService": "LocalAuthenticationRemoteService",
 ]
 
+/// Why the named window's title could not be fixed before anything was sent.
+struct TitleRefusal: Error, Equatable { let message: String }
+
+/// The named window's title (the closing check's r5 item 1), from its application's windows as Accessibility lists them
+/// (`windows`: each one's frame and title; nil: the list could not be read): the one window at the named bounds, within
+/// a point, and its title. None there, two there (they could not be told apart), or its title unread: refused, and
+/// nothing is sent. No private window-number API: the frame and the title are all the identity read.
+func namedWindowTitle(_ windows: [(frame: CGRect?, title: String?)]?, bounds: CGRect) -> Result<String, TitleRefusal> {
+  guard let windows else { return .failure(TitleRefusal(message: "the named application's windows could not be read")) }
+  let probe = NamedWindow(pid: 1, bounds: bounds)
+  let there = windows.filter { probe.matches(pid: 1, frame: $0.frame) }
+  guard !there.isEmpty else { return .failure(TitleRefusal(message: "the named window is not among its application's windows")) }
+  guard there.count == 1 else { return .failure(TitleRefusal(message: "the named window cannot be told from another window of its application at the same bounds")) }
+  guard let title = there[0].title else { return .failure(TitleRefusal(message: "the named window's title could not be read")) }
+  return .success(title)
+}
+
 /// The probe's gate at its post boundary (rulings 1342, 1344 and 1347): its keys go to the global HID tap, so the
 /// application receiving key events gets them, and the frontmost layer-0 window alone does not say which that is.
 /// `frontLost` when that window, the engine's own passed over (the agent cursor's panels, never key), is not the named
 /// one. Refused when the on-screen window list (`windows`, front to back at every layer), the focused application and
 /// its focused window (`focus`, by Accessibility) or the frontmost application (`frontmost`) cannot be read, and on any
 /// disagreement: open only when the frontmost application is the named window's and Accessibility names that
-/// application and the named window as focused. A prompt or alert merely on screen, neither key nor frontmost (a
+/// application and the named window as focused, by pid, bounds and title (r5 item 1: a window of the same app at the same
+/// bounds is another window when its title differs; a title unread refuses). A prompt or alert merely on screen, neither key nor frontmost (a
 /// venue's held alerts, clear of the scenes), is no refusal; one that is frontmost or focused is named as a prompt.
 func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid_t) -> Bool, bundleId: (pid_t) -> String?,
                    focus: FocusReading, frontmost: pid_t?) -> KeystrokeGate {
@@ -225,9 +243,11 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
   guard frontmost == named.pid else {
     return .refused("the frontmost application is not the named window's: \(described(frontmost)) receives the keys")
   }
-  guard appPid == named.pid, named.matches(pid: windowPid, frame: focus.windowFrame) else {
-    return .refused("the named window does not hold the keyboard: \(described(appPid))'s focused window does")
-  }
+  let holder = "the named window does not hold the keyboard: \(described(appPid))'s focused window does"
+  guard appPid == named.pid, named.matches(pid: windowPid, frame: focus.windowFrame) else { return .refused(holder) }
+  guard let title = named.title else { return .refused("the named window's title was not read") }
+  guard let focusedTitle = focus.windowTitle else { return .refused("the focused window's title could not be read") }
+  guard focusedTitle == title else { return .refused(holder) }
   return .open
 }
 
@@ -275,7 +295,8 @@ struct KeystrokeSend: Equatable {
 
 /// The check immediately before a key down (HIGH round 3, S1; the closing check's r4 item 1): the frontmost
 /// application, read fresh (`freshFrontmost`), then Accessibility's focused application and its focused window (`focus`),
-/// read after it: the application the named window's, and its focused window the named one, as the unit's gate asks.
+/// read after it: the application the named window's, and its focused window the named one (pid, bounds and title), as
+/// the unit's gate asks.
 /// Any change since the gate (another app, or another window of the named app taking the key), or anything unread,
 /// refuses.
 func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) -> KeystrokeGate {
@@ -285,9 +306,11 @@ func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) ->
   }
   guard frontmost == named.pid else { return .refused("the keyboard moved before the key down: pid \(frontmost) is the frontmost application") }
   guard focusedApp == named.pid else { return .refused("the keyboard moved before the key down: pid \(focusedApp) is the focused application") }
-  guard named.matches(pid: focus.windowPid, frame: focus.windowFrame) else {
-    return .refused("the keyboard moved before the key down: the focused window is not the named one")
-  }
+  let moved = "the keyboard moved before the key down: the focused window is not the named one"
+  guard named.matches(pid: focus.windowPid, frame: focus.windowFrame) else { return .refused(moved) }
+  guard let title = named.title else { return .refused("the named window's title was not read") }
+  guard let focusedTitle = focus.windowTitle else { return .refused("the focused window's title could not be read at the key down") }
+  guard focusedTitle == title else { return .refused(moved) }
   return .open
 }
 
@@ -300,7 +323,8 @@ func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) ->
 /// The key-down check narrows the window in which the keys can reach another window to the key down itself: global HID
 /// posting leaves a window there that no check can close, a key holder that changes after the last check and before
 /// the event is delivered. What bounds it is a fresh frontmost read (the run loop serviced, the notification and the
-/// workspace agreeing) and Accessibility's focused-application and focused-window read, taken at each key down, immediately before it.
+/// workspace agreeing) and Accessibility's focused-application and focused-window read (pid, bounds and title), taken at
+/// each key down, immediately before it.
 func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, keyDown: () -> KeystrokeGate = { .open },
                         post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
                         unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
@@ -375,7 +399,19 @@ extension Probe {
     if request.mode == .keySpecs { report.merge(["keys": request.text, "flagsChanged": flagsChangedWire(units)]) { $1 } }
     let poster = EventPoster.toHIDTap()
     let postedAt = unixMilliseconds()
-    let named = NamedWindow(pid: request.pid, bounds: request.bounds)
+    let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
+    // The named window's title, read once from its application's windows before anything is sent (r5 item 1).
+    let listed = attribute(prepare(AXUIElementCreateApplication(request.pid)), kAXWindowsAttribute).map {
+      elementList($0).map { window -> (frame: CGRect?, title: String?) in (frame(of: window), stringAttribute(window, kAXTitleAttribute)) }
+    }
+    let title: String
+    switch namedWindowTitle(listed, bounds: request.bounds) {
+    case .success(let read): title = read
+    case .failure(let refusal):
+      let (answer, status) = keystrokeAnswer(KeystrokeSend(outcome: .refused(refusal.message)), report: report, postedAt: postedAt, units: units.count, size: size)
+      return emit(answer, status: status)
+    }
+    let named = NamedWindow(pid: request.pid, bounds: request.bounds, title: title)
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
     let focus = liveFocusSource()
     let send = postKeystrokeUnits(units, gate: {
@@ -392,7 +428,6 @@ extension Probe {
                                      property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
       return keyDownCheck(named: named, frontmost: frontmost, focus: focus.reading())
     }, post: poster.post)
-    let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
     let (answer, status) = keystrokeAnswer(send, report: report, postedAt: postedAt, units: units.count, size: size)
     return emit(answer, status: status)
   }

@@ -23,12 +23,15 @@ test('a cua sample that proved a failure is judged though a cause would drop it,
     assert.equal(verdictOn('own', [], [c]), 'worse', `own: ${name}`);
     assert.equal(verdictOn('reference', [sample('vendor')], [c]), 'worse', `against the vendor's pass: ${name}`);
   }
-  // A failure the vendor shares is not cua's to prove: the promotion keeps only a worse, so the sample keeps its cause;
-  // a late key is worse whatever the vendor read.
+  // A proven failure the vendor shares stands as cua's failure (r5 item 4): the comparison (equal) is kept beside it as a
+  // diagnostic, never the cause back; a late key is worse whatever the vendor read.
   const sameEffect = {outcome: {selected: 0}};
   const shared = judgeCell('reference', [sample('vendor', {ok: false, ...sameEffect})], [{...proven['a judged failure the watcher\'s end left invalid'], ...sameEffect}]);
-  assert.deepEqual([shared.verdict, shared.account.cua.noVerdict], ['no-verdict', {invalid: 1}]);
+  assert.deepEqual([shared.verdict, shared.account.cua.noVerdict, shared.proven], ['worse', {}, [{run: 1, sample: 1, cause: 'invalid', compared: 'equal'}]]);
   assert.equal(verdictOn('reference', [sample('vendor', {ok: false})], [proven['a late key on a held row']]), 'worse');
+  // A late key with no cause, or with a declaration, is read first too (r5 item 5): worse beside the vendor's same failure.
+  for (const extra of [{}, {declared: {kind: 'vendor-defect', cause: 'declared'}}])
+    assert.equal(verdictOn('reference', [sample('vendor', {ok: false, ...sameEffect})], [sample('cua', {ok: false, lateKeys: LATE, ...sameEffect, ...extra})]), 'worse', JSON.stringify(extra));
   // The controls: a validity miss, a skipped act and a failure under an alert (ruling 1141) keep their cause; so does a
   // vendor sample's failure.
   const underAlert = judgeCell('own', [], [sample('cua', {ok: false, hosted: true, frontKey: alertReadings})]);
@@ -86,8 +89,8 @@ test('ruling 1355\'s table: every cause crossed with a proven failure reads FAIL
     if (!provenFailure(late) || JSON.stringify(readings(late)) !== FAIL) missed.push(`late key, ${cause}: ${JSON.stringify(readings(late))}`);
     const judged = crossed(cause, 'judged');
     if (after.has(cause)) {
-      // Against the vendor's same failure a judged failure is no worse (a shared one): its own and the pass's are.
-      const want = JSON.stringify({run: ['fail', 'fail'], judge: ['worse', 'worse', 'no-verdict']});
+      // Against the vendor's same failure too: the proven failure stands (r5 item 4), the comparison a diagnostic.
+      const want = JSON.stringify({run: ['fail', 'fail'], judge: ['worse', 'worse', 'worse']});
       if (!provenFailure(judged) || JSON.stringify(readings(judged)) !== want) missed.push(`judged failure, ${cause}: ${JSON.stringify(readings(judged))}`);
       continue;
     }

@@ -20,7 +20,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
-  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, keysAfterProbe, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
+  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_OBSERVATION, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, keysAfterProbe, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
   NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
@@ -41,10 +41,14 @@ export const PROBE_ROWS = Object.freeze({
   sheet: {section: 'concurrent', id: 'textedit/concurrent.sheet@electron', scene: 'textedit', user: 'electron', regime: 'background', method: 'pressKey', case: 'sheet'},
   fires: {section: 'intervention', id: 'textedit/intervention.fires', scene: 'textedit', regime: 'frontmost', method: 'typeText', case: 'fires'},
   // Ruling 1341: intervention fires on cua's paste route (Chrome, a text outside the BMP; ./probe-plan.mjs FIRES_PASTE_TEXT).
-  firesPaste: {section: 'intervention', id: 'chrome/intervention.firesPaste', scene: 'chrome', regime: 'frontmost', method: 'typeText', case: 'firesPaste'},
+  // An observation, never judged (rulings 1355 and 1358): every row of it carries why (`observation`).
+  firesPaste: {section: 'intervention', id: 'chrome/intervention.firesPaste', scene: 'chrome', regime: 'frontmost', method: 'typeText', case: 'firesPaste', observation: FIRES_PASTE_OBSERVATION},
   preAction: {section: 'intervention', id: 'textedit/intervention.preAction', scene: 'textedit', regime: 'frontmost', method: 'typeText', case: 'preAction'},
   saveSheet: {section: 'intervention', id: 'textedit/intervention.saveSheet', scene: 'textedit', regime: 'frontmost', method: 'setValue', case: 'saveSheet'},
 });
+// Whether a row (by section and id) is an observation's, which no verdict reads (rulings 1355 and 1358): firesPaste's,
+// whether or not the row was recorded with its mark. -> boolean.
+export const isObservationRow = ({section, id}) => Object.values(PROBE_ROWS).some(p => typeof p === 'object' && p.observation && p.section === section && p.id === id);
 // Every row a plan's probe cells write. -> [{section, id}].
 export const probeRowsOf = plan => [...(plan.concurrent ?? []).map(PROBE_ROWS.concurrent), ...(plan.sheet ? [PROBE_ROWS.sheet] : []),
   ...(plan.intervention ?? []).map(kind => PROBE_ROWS[kind])].map(({section, id}) => ({section, id}));
@@ -137,16 +141,23 @@ async function sampledRows(ctx, base, attempt) {
     let out;
     try { out = await attempt({lead, n, id: base.id, key, span}); } catch (error) {
       // A late key the attempt's act proved before the throw (`lateKeys`, firesPasteAttempt: kept on its rows, empty when
-      // none) fails the sample whatever follows (ruling 1353): on the held row, or on a row written before the run stops
-      // with the error.
+      // none) is recorded whatever follows (ruling 1353): on the held row, or on a row written before the run stops with
+      // the error. The row's own marks (firesPaste's `observation`) come with it.
       const keys = error?.lateKeys, proven = keys?.length > 0;
       const late = proven ? {ok: false, lateKeys: keys, outcome: {postsAfterProbe: keys, ...(retries.length ? {retries} : {})}} : keys ? {lateKeys: keys} : {};
       if (!(error instanceof AlertHeld)) {
         if (proven) push(ctx, {...row, ...late, attempts: n, error: String(error.message ?? error).slice(0, 300)});
         throw error;
       }
+      // The readings beside the hold are a device read (r5 item 3): one that throws stops the run, the held row (and a
+      // late key with it) written first, as it stands.
+      let frontKey;
+      try { frontKey = heldReadings(ctx, base, error, span); } catch (readError) {
+        push(ctx, {...row, ...error.row, ...late, attempts: n, error: String(readError?.message ?? readError).slice(0, 300)});
+        throw readError;
+      }
       // What the attempt made before the hold is cleaned up as any attempt's is: its cleanup was registered with it.
-      out = span.end({...error.row, ...late, frontKey: heldReadings(ctx, base, error, span)}, span.fixture ? {cleanup: span.fixture.cleanup} : {});
+      out = span.end({...error.row, ...late, frontKey}, span.fixture ? {cleanup: span.fixture.cleanup} : {});
     }
     let cleanupFailed = null;
     if (out.retry && n < PROBE_ATTEMPTS) {
@@ -587,8 +598,11 @@ const hashUnread = (h1, h2) => (h1 === null || h2 === null
 // in-flight phase, the paste route, and no ⌘V or Return after the probe's keystroke, the engine's own per-post intervals
 // against the probe's send (a sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
 // A follow-up that throws once the act and the probe's answer are in (the capture alert holding the next action's key,
-// a check stopping the run) carries the late keys the act's record proved (`error.lateKeys`), so the sample's row is
-// still the FAIL they make (./probe-run.mjs sampledRows), the throw stopping what it stopped.
+// a check stopping the run) carries the late keys the act's record proved (`error.lateKeys`), so the sample's row still
+// records them (sampledRows), the throw stopping what it stopped. A check that throws inside the act's own typing, before
+// the probe's answer is in, leaves nothing to order a key by: that path is why the cell is an observation.
+// The row is an observation (rulings 1355 and 1358): never ok, its reading kept as `outcome.stopNoPost` (true: stopped in
+// flight on the paste route, no key after the probe, the follow-ups held; false: not; null: the sample read nothing).
 async function firesPasteAttempt(ctx, attempt) {
   const seen = {};
   const late = () => keysAfterProbe({engine: ctx.engine, act: seen.act, probe: seen.probe});
@@ -597,19 +611,19 @@ async function firesPasteAttempt(ctx, attempt) {
     if (error && typeof error === 'object') error.lateKeys = late() ?? [];
     throw error;
   }
-  return keyAfterProbeFails(out, late());
+  const observed = {...out, row: {...out.row, ok: false, outcome: {...out.row.outcome, stopNoPost: out.row.invalid ? null : out.row.ok === true}}};
+  return keyAfterProbeFails(observed, late());
 }
 // Ruling 1353's invariant, the last step every firesPaste sample passes before its row: a recorded key ordered after
-// the probe's keystroke (`keys`, ./probe-plan.mjs keysAfterProbe) makes the sample FAIL on that attempt, whatever the
-// rules before made of it (a validity miss and its re-aim, the completed sequence, an unread hash, an unordered key,
-// the judge's no verdict): never retried, re-aimed or no verdict. Those rules may only move a pass to no verdict, or
-// re-aim a sample with no such key. Every row carries the keys as `lateKeys` (empty when none is proven), which the
-// verdicts read before any cause (./cell-result.mjs provenFailure, ruling 1355).
+// the probe's keystroke (`keys`, ./probe-plan.mjs keysAfterProbe) is recorded on that attempt, stop/no-post false,
+// whatever the rules before made of it (a validity miss and its re-aim, the completed sequence, an unread hash, an
+// unordered key): never retried or re-aimed. Every row carries the keys as `lateKeys` (empty when none is proven). The
+// row is an observation (rulings 1355 and 1358): no verdict reads it.
 function keyAfterProbeFails(out, keys) {
   if (!keys) return {...out, row: {...out.row, lateKeys: []}};
   const {invalid, ...row} = out.row;
   const {retry, lead, ...rest} = out;
-  return {...rest, row: {...row, ok: false, lateKeys: keys, outcome: {...row.outcome, postsAfterProbe: keys}}};
+  return {...rest, row: {...row, ok: false, lateKeys: keys, outcome: {...row.outcome, postsAfterProbe: keys, stopNoPost: false}}};
 }
 // One firesPaste sample, its act and the probe's answer left in `seen` for keyAfterProbeFails.
 async function firesPasteSample(ctx, {lead, id, key, span}, seen) {

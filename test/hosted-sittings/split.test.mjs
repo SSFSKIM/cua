@@ -452,9 +452,9 @@ test('plan c --split-judge over a layered base: combine reads the full run\'s re
 });
 
 // The two-layer rebuild against the judgment recorded at c0b2ce8f1 (that commit's own combine and judge over the same raw
-// records), cell by cell: the five differences each explained, the two openPanel cells by ad285cedf's declaration
-// (ruling 1248), the paste route's intervention row (in the manifest since c48c7322a, so no-verdict on records that never
-// ran it) by c48c7322a's (ruling 1341), so the judging goes on. Needs c0b2ce8f1 in the checkout's history.
+// records), cell by cell: the four differences each explained, the two openPanel cells by ad285cedf's declaration
+// (ruling 1248), so the judging goes on. The paste route's intervention row is an observation (rulings 1355 and 1358):
+// no judged cell on either side, so no difference. Needs c0b2ce8f1 in the checkout's history.
 const HAS_JUDGING_COMMIT = spawnSync('git', ['cat-file', '-e', 'c0b2ce8f1b01a2fda19f3d384f40557feb96fa7b^{commit}']).status === 0;
 test('rejudge-base over the committed layers: the rebuild\'s differences from the judgment recorded at c0b2ce8f1', {skip: HAS_JUDGING_COMMIT ? false : 'c0b2ce8f1 is not in this checkout'}, () => {
   const root = fs.mkdtempSync(join(tmpdir(), 'split-rejudge-')), out = join(root, 'base-rejudge.json');
@@ -463,7 +463,6 @@ test('rejudge-base over the committed layers: the rebuild\'s differences from th
     const report = JSON.parse(fs.readFileSync(out, 'utf8'));
     assert.equal(report.at, 'c0b2ce8f1b01a2fda19f3d384f40557feb96fa7b');
     assert.deepEqual(report.differences.map(d => [d.cell, d.was, d.now, d.expected, d.by?.kind ?? null]).sort((a, b) => a[0].localeCompare(b[0])), [
-      ['intervention chrome/intervention.firesPaste', 'not judged', 'no-verdict', true, 'fix'],
       ['method openPanel/background/click.cancel@finder', 'no-verdict', 'equal', true, 'fix'],
       ['method openPanel/background/getAXState.panel@finder', 'no-verdict', 'equal', true, 'fix'],
       ['speed textedit/method.panel.typeText.search', 'no-verdict', 'not judged', true, 'not judged'],
@@ -476,7 +475,8 @@ test('rejudge-base over the committed layers: the rebuild\'s differences from th
     // Ruling 1248 C: the report-level moves, printed with their before and after, never judged.
     const moves = Object.fromEntries(report.reportMoves.map(m => [m.field, m]));
     assert.deepEqual(Object.keys(moves), ['cells that do not qualify', 'owner lines', 'the composing-retries section', 'not interfering']);
-    assert.deepEqual([moves['cells that do not qualify'].was, moves['cells that do not qualify'].now], ['4 of 418', '2 of 418']);
+    // The paste route's cell left the judged cells (an observation, rulings 1355 and 1358), one that did not qualify.
+    assert.deepEqual([moves['cells that do not qualify'].was, moves['cells that do not qualify'].now], ['4 of 418', '1 of 417']);
     assert.deepEqual([moves['owner lines'].left.map(l => /^speed: ([\w/.]+) /.exec(l)?.[1]), moves['owner lines'].arrived],
       [['electron/method.paste.replace', 'textedit/method.paste.replace', 'textedit/method.typeText.replace'], []]);
     assert.ok(moves['the composing-retries section'].was.some(l => /vendor 0 retries in 0 group\(s\), 2 never composed/.test(l)));

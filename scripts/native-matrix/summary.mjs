@@ -84,7 +84,7 @@ import {composingRetriesOf, renderComposingRetries} from './composing-retries.mj
 import {renderWarmUp, warmUpOf} from './warm-up.mjs';
 import {probeReadingsOf, renderProbeReadings} from './probe-readings.mjs';
 import {FIRES_PASTE_SCOPE} from './probe-plan.mjs';
-import {PROBE_ROWS} from './probe-run.mjs';
+import {isObservationRow, PROBE_ROWS} from './probe-run.mjs';
 import {renderWitnessControl, witnessControlOf} from './witness-control.mjs';
 import {acceptanceReasked, acceptedMissProblems, departureProblems, heldAcceptedMisses, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -337,6 +337,8 @@ function cellMode(section, id) {
 // split review: combine's rerun flag, ./combine.mjs): 'fail' when cua's sample is worse or a cua oracle reading
 // interfered (undeclared), else judgeCell's verdict. -> 'fail' | 'no-verdict' | 'equal' | 'better' | 'shared' | ….
 export function runVerdict(section, id, vendorRows, cuaRows) {
+  // An observation's row is judged by nothing (rulings 1355 and 1358).
+  if (isObservationRow({section, id})) return 'observation';
   const {mode, options} = cellMode(section, id);
   const regime = section === 'method' ? id.split('/')[1] : undefined, tag = r => ({...r, section, id, ...(regime ? {regime: r.regime ?? regime} : {})});
   const v = vendorRows.map(tag), c = cuaRows.map(tag);
@@ -399,8 +401,12 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   const all = full.flatMap(({result}) => result.rows.filter(inPlan).map(row => ({...row, cell: result.cell, run: result.meta?.run, hosted: result.meta?.hosted === true,
     ...(split.has(result.meta?.run) && !replaced(result, row) ? {frameSplit: split.get(result.meta.run)}
       : panelSplit.get(result.meta?.run)?.has(row.opening) ? {frameSplit: `the panel opening ${row.opening}: ${panelSplit.get(result.meta.run).get(row.opening)}`} : {})})));
-  // The rows a ruling put out of the judged matrix go to the not-judged list and nowhere else.
-  const rows = all.filter(r => !exclusionOf(r, notJudgedRules));
+  // The rows a ruling put out of the judged matrix go to the not-judged list and nowhere else; an observation's
+  // (firesPaste's, rulings 1355 and 1358) to the observations, never to a verdict, a cell or the oracle.
+  const rows = all.filter(r => !exclusionOf(r, notJudgedRules) && !isObservationRow(r));
+  const observations = all.filter(isObservationRow).map(r => ({id: r.id, engine: r.engine, run: r.run ?? null, sample: r.sample ?? 1, stopNoPost: r.outcome?.stopNoPost ?? null,
+    lateKeys: Array.isArray(r.lateKeys) ? r.lateKeys : r.outcome?.postsAfterProbe ?? null, inFlight: r.outcome?.inFlight ?? null, route: r.outcome?.route ?? null, invalid: r.invalid ?? null}))
+    .sort((a, b) => a.id.localeCompare(b.id) || a.engine.localeCompare(b.engine) || (a.run ?? 0) - (b.run ?? 0) || a.sample - b.sample);
   const notJudgedRows = full.length ? notJudgedOf(all.filter(r => exclusionOf(r, notJudgedRules)), plan, notJudgedRules) : [];
   const runs = {vendor: 0, cua: 0};
   for (const {result} of full) runs[result.lanes[0]?.engine] = (runs[result.lanes[0]?.engine] ?? 0) + 1;
@@ -671,7 +677,7 @@ export function judge(results, problems = [], {departures: entries = readDepartu
   const desktop = {recorded: groupCount(full.map(({result}) => result.meta?.desktopMode).filter(m => m !== undefined)), unrecorded: full.filter(({result}) => result.meta?.desktopMode === undefined).length,
     hosted: full.filter(({result}) => result.meta?.hosted === true).length, full: full.length};
   const verdict = blocking.length ? 'FAIL' : missing.length ? 'NO VERDICT' : owner.length ? 'OWNER' : 'PASS';
-  return {problems: missingProof, runs, narrowed, methods, launch, speed, speedControls, acceptedMisses, finding, findingVerdict, interference, interferencePass, probe, unicode, notJudged, departures: applied, honest, oracleDepartures, shared, sharedInterference, cells, others, owner,
+  return {problems: missingProof, runs, narrowed, methods, launch, speed, speedControls, acceptedMisses, finding, findingVerdict, interference, interferencePass, probe, observations, unicode, notJudged, departures: applied, honest, oracleDepartures, shared, sharedInterference, cells, others, owner,
     blocking, missing, options: OWNER_OPTIONS.filter(inPlan).map(o => ({...o})), desktop, thrownButLanded: thrownButLandedOf(rows), toTop: toTopOf(rows), witness: witnessOf(full),
     firstLane: firstLaneSplitOf(full), composingRetries: composingRetriesOf(full), warmUp: warmUpOf(full, results.filter(r => own(r) && r.result.cell === 'speed-extra')), probeReadings: probeReadingsOf(full, results.filter(r => own(r) && r.result.cell === 'speed-extra')), witnessControl: witnessControlOf(full), evidence, runners: splitJobRunners(full), ...(proof ? {proof: {cells: plan.only.size}} : {}), verdict};
 }
@@ -744,7 +750,7 @@ export function firstLaneSplitOf(results) {
     numbers[first].add(run);
     if (!sides.has(run)) sides.set(run, []);
     sides.get(run).push({engine: result.lanes?.[0]?.engine ?? null, cell: result.cell ?? null, first});
-    for (const row of result.rows ?? []) {
+    for (const row of (result.rows ?? []).filter(r => !isObservationRow(r))) {
       const cause = sampleCause({...row, hosted: result.meta?.hosted === true});
       const failed = !cause && (row.ok === false || row.interference?.ok === false);
       if (!cause && !failed) continue;
@@ -1096,8 +1102,15 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
       '| row | verdict | vendor ok | cua ok |', '|---|---|---|---|');
     for (const r of j.probe) out.push(`| ${r.id} | ${MARK[r.verdict]} | ${verdictCounts(r.vendor)} | ${verdictCounts(r.cua)} |`);
     out.push('');
-    // Ruling 1341: what the paste route's live cell proves, and what only the engine's Swift test does.
-    if (j.probe.some(r => r.id === PROBE_ROWS.firesPaste.id)) out.push(FIRES_PASTE_SCOPE, '');
+  }
+  // Rulings 1355 and 1358: the paste route's live cell is an observation; its samples as they read, never judged.
+  if (j.observations?.length) {
+    const keysText = keys => (Array.isArray(keys) ? (keys.length ? keys.map(k => `${k.key} +${k.afterMs} ms`).join(', ') : 'none') : '-');
+    out.push('## Observations (never judged)', '', 'Each sample as it read: no verdict, count or cell reads it.', '',
+      '| row | engine | run | sample | stop/no-post | keys after the probe | in flight | route | no reading |', '|---|---|---|---|---|---|---|---|---|');
+    for (const o of j.observations) out.push(`| ${o.id} | ${o.engine} | ${o.run ?? '-'} | ${o.sample} | ${o.stopNoPost === null ? '-' : o.stopNoPost ? 'held' : 'did not hold'} | ${keysText(o.lateKeys)} | ${o.inFlight ?? '-'} | ${o.route ?? '-'} | ${o.invalid ?? ''} |`);
+    out.push('');
+    if (j.observations.some(o => o.id === PROBE_ROWS.firesPaste.id)) out.push(FIRES_PASTE_SCOPE, '');
   }
   if (j.unicode.length) {
     out.push('## Korean and Unicode', '', 'Each field\'s cell: cua ok/valid, then the vendor\'s; a cua row that failed is marked. Read back by SHA-256 against the text expected: the string sent, and for pressKey r k, rk under Latin and 가 under Korean 2-Set (ruling 1119).', '');

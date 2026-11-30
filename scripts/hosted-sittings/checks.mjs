@@ -193,18 +193,26 @@ export const CHECKS = Object.freeze({
     : ['FAIL', `runtime error: no report at ${step.report} (exit ${exit})`]),
   saveSheet(step, {exit, readJson}) {
     const runs = step.records.map(path => ({path, record: readJson(path)}));
-    // Every record classed first, then the step's status by precedence, so the records' order changes nothing.
-    const findings = runs.map(run => recordFinding(step, run, exit)).filter(Boolean).sort((x, y) => x.rank - y.rank);
+    // Every record classed first (eligible: no finding of its own), then the step's status by precedence, so the
+    // records' order changes nothing. A failure an eligible run's sample proved is read before any other run's finding
+    // (r5 item 2): one run's NO VERDICT never hides another's FAIL.
+    const classed = runs.map(run => ({run, finding: recordFinding(step, run, exit)}));
+    const findings = classed.map(c => c.finding).filter(Boolean).sort((x, y) => x.rank - y.rank);
+    const eligible = classed.filter(c => !c.finding).map(c => c.run);
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const judgedOf = list => list.flatMap(({path, record}) => (record.rows ?? []).filter(row => row.id === step.row)
+      .map(row => saveSheetRow({...row, hosted: record.meta?.hosted === true}, `${row.engine} ${/run-\d+/.exec(path)?.[0] ?? path} sample ${row.sample}`)));
+    const findingsText = list => list.map(f => f.reason).join('; ');
     if (findings.length) {
+      const failed = judgedOf(eligible).filter(j => j.status === 'FAIL');
+      if (failed.length) return ['FAIL', `${plural(failed.length, 'sample')} failed in the eligible runs: ${failed.map(j => j.text).join(' | ')}; also: ${findingsText(findings)}`];
       const [first, ...others] = findings;
-      return [first.status, `${first.reason}${others.length ? `; also: ${others.map(f => f.reason).join('; ')}` : ''}`];
+      return [first.status, `${first.reason}${others.length ? `; also: ${findingsText(others)}` : ''}`];
     }
     const empty = runs.find(run => !(run.record.rows ?? []).some(row => row.id === step.row));
     if (empty) return ['FAIL', `driver failure: no ${step.row} sample recorded in ${empty.path}`];
-    const judged = runs.flatMap(({path, record}) => record.rows.filter(row => row.id === step.row)
-      .map(row => saveSheetRow({...row, hosted: record.meta?.hosted === true}, `${row.engine} ${/run-\d+/.exec(path)?.[0] ?? path} sample ${row.sample}`)));
+    const judged = judgedOf(runs);
     const status = ['FAIL', 'NO VERDICT', 'PASS'].find(s => judged.some(j => j.status === s));
-    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     return [status, `${plural(judged.length, 'sample')} over ${plural(runs.length, 'run')}: ${judged.map(j => j.text).join(' | ')}`];
   },
   onboarding: (step, {exit, readJson}) => judgeOnboarding(readJson(step.record), {path: step.record, exit, engine: step.engine}),

@@ -63,6 +63,11 @@ test('a probe that did not post is named from its answer', () => {
   assert.match(probeProblem(undefined), /no answer/);
   assert.equal(probeProblem({selected: true, selectedAt: 7}), null, 'a switch posts nothing and is timed by selectedAt');
   assert.match(probeProblem({selected: false, selectedAt: 7}), /not selected/);
+  // A probe that refused at its post boundary (KeystrokeProbe.swift keystrokeGate, ruling 1342's follow-up): the named
+  // window not shown to hold the keyboard. Nothing went from there on: no verdict, with its reason.
+  const refused = {postedAt: 5, units: 2, refused: 'a system prompt\'s window is on screen above the named one (com.apple.SecurityAgent, layer 1000)'};
+  assert.equal(probeProblem(refused), 'the probe refused to post: a system prompt\'s window is on screen above the named one (com.apple.SecurityAgent, layer 1000)');
+  assert.match(probeProblem({...refused, sentAt: 6, sentDoneAt: 6}), /refused to post/, 'after some keys went too');
 });
 
 // ---- the typing field's preparation (emptyField, shared by the probe cells and the Unicode matrix) -------------------
@@ -321,7 +326,9 @@ test('a keystroke probe\'s gate, as KeystrokeProbe.swift answers it: at its firs
   assert.match(swift, /"aborted": true/);
   assert.equal(keystrokeGate({error: KEYSTROKE_GATE_CLOSED}).at, 'first');
   assert.equal(keystrokeGate({postedAt: 1, aborted: true, units: 3}).at, 'during');
-  for (const answer of [{postedAt: 1, units: 3}, {error: 'a key event could not be created'}, null, undefined]) assert.equal(keystrokeGate(answer), null, JSON.stringify(answer));
+  // A refusal is no gate: not the front taken but the keyboard not shown to be the named window's (probeProblem's).
+  assert.match(swift, /"refused": why/);
+  for (const answer of [{postedAt: 1, units: 3}, {error: 'a key event could not be created'}, {postedAt: 1, units: 3, refused: 'the key'}, null, undefined]) assert.equal(keystrokeGate(answer), null, JSON.stringify(answer));
 });
 
 // TextEdit's Save sheet as C-5 observed it on both lanes (save-sheet/{cua,vendor}/run-1 rows[0].outcome.observed): the

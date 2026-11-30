@@ -133,7 +133,8 @@
 //       -> {scheduled, pid}
 //   probe finish --run <dir>
 //       the pending probe awaited (./live-device.mjs awaitProbe: bounded, killed past its bound) -> {answer}: the
-//       keystroke's post time, presses and units, or the switch's time and the sources it read
+//       keystroke's post time, send times, presses and units (and `refused`, why, when its gate refused: the named
+//       window not shown to hold the keyboard), or the switch's time and the sources it read
 //   source state|save|current|select|per-context|restore --run <dir> [--source <id>] [--value on|off]
 //       the input source for the Unicode matrix (part 6), through the live harness's record and probe: whether this
 //       device may write it (`state`: a GitHub-hosted runner, ruling 1188), with the owner's source and per-context

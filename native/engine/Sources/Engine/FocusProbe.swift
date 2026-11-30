@@ -135,8 +135,8 @@ extension Probe {
   }
 
   /// The system-wide focus through the Accessibility API, read afresh on every call (a Chromium window may name its
-  /// focused element only once it is enabled).
-  private static func liveFocusSource() -> FocusSource {
+  /// focused element only once it is enabled); the keystroke probe's gate reads who holds the keyboard through it too.
+  static func liveFocusSource() -> FocusSource {
     let system = prepare(AXUIElementCreateSystemWide())
     func application() -> AXUIElement? { elementAttribute(system, kAXFocusedApplicationAttribute) }
     return FocusSource(

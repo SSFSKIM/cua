@@ -222,7 +222,7 @@ final class KeystrokeProbeTests: XCTestCase {
   func testTheSendIsStampedAroundTheFirstEventsPostAfterTheGate() {
     var unix: Int64 = 1_700_000_000_000
     var posted: [KeyEvent] = []
-    let send = postKeystrokeUnits(qz, gate: { unix += 50; return true }, post: { posted.append($0); unix += 3; return true },
+    let send = postKeystrokeUnits(qz, gate: { unix += 50; return .open }, post: { posted.append($0); unix += 3; return true },
                                   pause: {}, unixNow: { unix += 1; return unix })
     XCTAssertEqual(send, KeystrokeSend(outcome: .posted, sentAt: 1_700_000_000_051, sentDoneAt: 1_700_000_000_055))
     XCTAssertEqual(posted, qz.flatMap { $0 })
@@ -236,13 +236,108 @@ final class KeystrokeProbeTests: XCTestCase {
     let tick = { () -> Int64 in unix += 1; return unix }
     var gates = 0
     var posted = 0
-    let closed = postKeystrokeUnits(qz, gate: { false }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
+    let closed = postKeystrokeUnits(qz, gate: { .frontLost }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
     XCTAssertEqual([closed.outcome == .aborted, closed.sentAt == nil, posted == 0], [true, true, true])
     XCTAssertEqual(closed.wire as NSDictionary, [:])
-    let between = postKeystrokeUnits(qz, gate: { gates += 1; return gates == 1 }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
+    let between = postKeystrokeUnits(qz, gate: { gates += 1; return gates == 1 ? .open : .frontLost }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
     XCTAssertEqual(between, KeystrokeSend(outcome: .aborted, sentAt: 1_700_000_000_001, sentDoneAt: 1_700_000_000_002))
     XCTAssertEqual(posted, 2)
-    let unmade = postKeystrokeUnits(qz, gate: { true }, post: { _ in false }, pause: {}, unixNow: tick)
+    let unmade = postKeystrokeUnits(qz, gate: { .open }, post: { _ in false }, pause: {}, unixNow: tick)
     XCTAssertEqual([unmade.outcome == .eventFailed, unmade.sentAt == nil], [true, true])
+  }
+
+  // MARK: The gate at the post boundary: the named window holds the keyboard (ruling 1342's follow-up)
+
+  private let named = NamedWindow(pid: 600, bounds: CGRect(x: 400, y: 20, width: 600, height: 800))
+  private let elsewhere = CGRect(x: 700, y: 300, width: 420, height: 160)
+
+  private func listed(_ pid: pid_t, layer: Int, _ bounds: CGRect, owner: String? = nil) -> [String: Any] {
+    var entry: [String: Any] = [kCGWindowOwnerPID as String: NSNumber(value: pid), kCGWindowLayer as String: NSNumber(value: layer),
+                                kCGWindowBounds as String: bounds.dictionaryRepresentation]
+    if let owner { entry[kCGWindowOwnerName as String] = owner }
+    return entry
+  }
+
+  /// The session's chrome above layer 0 (the menu bar, the Dock), never key, and the named window first at layer 0.
+  private var session: [[String: Any]] {
+    [listed(90, layer: 25, CGRect(x: 0, y: 0, width: 1920, height: 25), owner: "Control Center"),
+     listed(91, layer: 24, CGRect(x: 0, y: 0, width: 1920, height: 25), owner: "Window Server"),
+     listed(92, layer: 20, CGRect(x: 0, y: 1000, width: 1920, height: 80), owner: "Dock"),
+     listed(600, layer: 0, named.bounds, owner: "TextEdit")]
+  }
+
+  private var namedHoldsKey: FocusReading { FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: named.bounds) }
+
+  private func gate(_ windows: [[String: Any]]?, focus: FocusReading? = nil, bundles: [pid_t: String] = [:], engine: Set<pid_t> = []) -> KeystrokeGate {
+    keystrokeGate(named: named, windows: windows, isEngine: { engine.contains($0) }, bundleId: { bundles[$0] }, focus: focus ?? namedHoldsKey)
+  }
+
+  private func refusal(_ result: KeystrokeGate, file: StaticString = #filePath, line: UInt = #line) -> String {
+    guard case .refused(let why) = result else { XCTFail("not refused: \(result)", file: file, line: line); return "" }
+    return why
+  }
+
+  /// Open only with the named window first at layer 0 (the engine's own cursor panels passed over) and holding the key;
+  /// another window first at layer 0 is the gate as it always was (`frontLost`).
+  func testTheGateOpensOnlyWhenTheNamedWindowIsInFrontAndHoldsTheKeyboard() {
+    XCTAssertEqual(gate(session), .open)
+    XCTAssertEqual(gate([listed(700, layer: 0, CGRect(x: 0, y: 0, width: 1920, height: 1080))] + session, engine: [700]), .open)
+    XCTAssertEqual(gate([listed(610, layer: 0, elsewhere)] + session), .frontLost)
+  }
+
+  /// A system prompt's or alert's window above layer 0 is in front of every application window, and the keyboard may be
+  /// its though the named window is still the first at layer 0: refused, by its bundle id or, unread, its process name.
+  func testAPromptOrAlertAboveTheWindowsRefusesThePost() {
+    let alert = listed(95, layer: 8, elsewhere, owner: "UserNotificationCenter")
+    XCTAssertTrue(refusal(gate([alert] + session, bundles: [95: "com.apple.UserNotificationCenter"])).contains("system prompt"))
+    XCTAssertTrue(refusal(gate([alert] + session)).contains("UserNotificationCenter"), "by name when no bundle id was read")
+    let agent = listed(96, layer: 1000, elsewhere, owner: "SecurityAgent")
+    XCTAssertTrue(refusal(gate([agent] + session)).contains("layer 1000"))
+    let tcc = listed(97, layer: 2000, elsewhere, owner: "universalAccessAuthWarn")
+    XCTAssertTrue(refusal(gate([tcc] + session, bundles: [97: "com.apple.accessibility.universalAccessAuthWarn"])).contains("system prompt"))
+    // A prompt's window behind the named one at layer 0 is not in front of it.
+    XCTAssertEqual(gate(session + [listed(95, layer: 0, elsewhere, owner: "UserNotificationCenter")]), .open)
+  }
+
+  /// The key held by any other window, whatever its layer or owner, refuses: another app's, or another of the named app's.
+  func testAKeyWindowThatIsNotTheNamedOneRefusesThePost() {
+    let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
+    let other = FocusReading(appPid: 610, bundleIdentifier: nil, windowPid: 610, windowFrame: elsewhere)
+    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("does not hold the keyboard"))
+    let panel = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere)
+    XCTAssertTrue(refusal(gate(session, focus: panel)).contains("does not hold the keyboard"))
+  }
+
+  /// What cannot be read refuses: the window list, or the focused application or its focused window.
+  func testAnUnreadableListOrKeyHolderRefusesThePost() {
+    XCTAssertTrue(refusal(gate(nil)).contains("window list could not be read"))
+    XCTAssertTrue(refusal(gate(session, focus: FocusReading(appPid: nil, bundleIdentifier: nil, windowPid: nil, windowFrame: nil))).contains("could not be read"))
+    XCTAssertTrue(refusal(gate(session, focus: FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: nil))).contains("could not be read"))
+  }
+
+  /// A refusal at a boundary posts nothing from there on and keeps its reason; the answer carries it apart from a gate
+  /// that found the front taken (`aborted`) and from any error, with exit status 6.
+  func testARefusalPostsNothingFromItsBoundaryAndTheAnswerSaysWhy() {
+    var unix: Int64 = 1_700_000_000_000
+    let tick = { () -> Int64 in unix += 1; return unix }
+    var posted = 0
+    let first = postKeystrokeUnits(qz, gate: { .refused("a system prompt") }, post: { _ in posted += 1; return true }, pause: {}, unixNow: tick)
+    XCTAssertEqual([first.outcome == .refused("a system prompt"), first.sentAt == nil, posted == 0], [true, true, true])
+    var gates = 0
+    let second = postKeystrokeUnits(qz, gate: { gates += 1; return gates == 1 ? .open : .refused("the key") }, post: { _ in posted += 1; return true },
+                                    pause: {}, unixNow: tick)
+    XCTAssertEqual(second, KeystrokeSend(outcome: .refused("the key"), sentAt: 1_700_000_000_001, sentDoneAt: 1_700_000_000_002))
+    XCTAssertEqual(posted, 2)
+    let (answer, status) = keystrokeAnswer(first, report: ["mode": "typed"], postedAt: 1_700_000_000_000, units: 2, size: ["chars": 2])
+    XCTAssertEqual(status, 6)
+    XCTAssertEqual(answer as NSDictionary, ["mode": "typed", "postedAt": 1_700_000_000_000, "units": 2, "refused": "a system prompt"])
+    let (during, _) = keystrokeAnswer(second, report: [:], postedAt: 1_700_000_000_000, units: 2, size: [:])
+    XCTAssertEqual(during as NSDictionary, ["postedAt": 1_700_000_000_000, "units": 2, "refused": "the key",
+                                            "sentAt": 1_700_000_000_001, "sentDoneAt": 1_700_000_000_002])
+    let (lost, lostStatus) = keystrokeAnswer(KeystrokeSend(outcome: .aborted), report: [:], postedAt: 5, units: 2, size: [:])
+    XCTAssertEqual([lost as NSDictionary, lostStatus as Int32 as NSNumber], [["postedAt": 5, "aborted": true, "units": 2] as NSDictionary, 4 as NSNumber])
+    let (done, doneStatus) = keystrokeAnswer(KeystrokeSend(outcome: .posted, sentAt: 7, sentDoneAt: 8), report: [:], postedAt: 5, units: 2, size: ["chars": 2])
+    XCTAssertEqual(done as NSDictionary, ["postedAt": 5, "units": 2, "chars": 2, "sentAt": 7, "sentDoneAt": 8])
+    XCTAssertEqual(doneStatus, 0)
   }
 }

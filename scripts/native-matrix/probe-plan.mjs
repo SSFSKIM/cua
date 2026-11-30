@@ -213,10 +213,13 @@ export function keystrokeGate(answer) {
   return null;
 }
 
-// What a probe's answer says about its post or switch. -> null when it acted, else why the sample says nothing.
+// What a probe's answer says about its post or switch. -> null when it acted, else why the sample says nothing. A
+// keystroke that refused at a post boundary (KeystrokeProbe.swift keystrokeGate: the named window not shown to hold the
+// keyboard, or that unreadable) answers `refused`, its reason, which every probe row reports as its no verdict.
 export function probeProblem(answer) {
   if (!answer || typeof answer !== 'object') return 'the probe printed no answer';
   if ('selected' in answer) return answer.selected === true && Number.isFinite(answer.selectedAt) ? null : 'the probe\'s source was not selected';
+  if (answer.refused) return `the probe refused to post: ${String(answer.refused).slice(0, 200)}`;
   if (answer.error) return `the probe did not post: ${String(answer.error).slice(0, 200)}`;
   if (answer.aborted) return 'the probe stopped mid-way: the front window was not the named one';
   return Number.isFinite(answer.postedAt) ? null : 'the probe printed no post time';

@@ -300,6 +300,21 @@ session's to add on `docs/117-progress`).
 
 ## Decision Log
 
+- 2026-11-30, ruling 1358: chrome/intervention.firesPaste is observation-only. The 1355 stop was triggered by the
+  alertCheck path, which could drop a proven late key. Three review rounds each found a new false-PASS path in the
+  cell's own judging, so a live PASS from it would prove less than the Swift test.
+  - The Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) is 5#1's proof.
+    The live row observes stop and no-post (posts, the probe's send, the order, lateKeys). It is never judged, and it
+    moves no verdict in either direction.
+  - The row stays in the plan and in the C proof's filter.
+  - The last wave also fixed four general-layer gaps:
+    - the save-sheet check aggregates eligible runs' proven failures before another run's NO VERDICT;
+    - the held-row handler records the row before its extra reading;
+    - a proven failure stands over an equal vendor comparison;
+    - late keys are read before declarations.
+  - The probe identifies its window by pid, frame and title, not CGWindowID; the gap is logged.
+  - The closing check on this wave fixes only a safety-direction P1; every P2 is logged.
+
 - 2026-11-30, ruling 1357: what counts as a proven failure under 1355. Either of these:
   - a row with non-empty lateKeys, always;
   - a row that is ok:false, is not a speed or finding row, has no sampleCause, and has no invalid reason other than

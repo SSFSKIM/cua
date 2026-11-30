@@ -27,6 +27,7 @@ function setup({frames = {}, nodes = {}, points = {}, quads = {}} = {}) {
   const cdp = {
     async callTarget(target, method, params, options = {}) {
       options.deadline?.timeoutMs();            // as the controller: nothing is dispatched once the deadline is spent
+      options.beforeDispatch?.();               // and the dispatch hook runs as the command is handed over
       log.push({target, method, params, deadline: options.deadline});
       if (method === 'DOM.getFrameOwner') return {backendNodeId: `owner-${params.frameId}`};
       if (method === 'DOM.getContentQuads') return {quads: [quads[params.backendNodeId]]};

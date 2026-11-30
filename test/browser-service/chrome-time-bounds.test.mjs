@@ -486,3 +486,189 @@ test('a screenshot whose 20 s end with its screencast running answers at once; t
     assert.equal(backend.requests.filter(r => r.method === 'attach').length, 1);
   });
 });
+
+// --- #623's second review wave ---------------------------------------------------------------------------------------
+
+// The fill's own evaluation (not the engine's install, whose fake source fills too) on a page of one date field.
+const isDateFill = request => request.method === 'Runtime.evaluate' && request.commandParams.expression.includes('injected.fill(element')
+  && request.commandParams.expression.includes('#date') && !request.commandParams.expression.includes('PlaywrightInjected.InjectedScript');
+function dateFillSession(answer) {
+  const {api, browser} = pageWorld();
+  browser.tab(TAB, {elements: [el('input', {id: 'date', type: 'date', value: ''})]});
+  const execute = api.executeCdp;
+  const fills = [];
+  api.executeCdp = async (request, options) => {
+    if (isDateFill(request)) {
+      fills.push(request);
+      const failure = answer(fills.length);
+      if (failure != null) throw new Error(failure);
+    }
+    return await execute(request, options);
+  };
+  const cdp = new CdpController(api);
+  const injected = new InjectedScripts(cdp, {source: FAKE_INJECTED_SOURCE});
+  const clipboard = new Clipboard();
+  clipboard.ensurePageClipboard = async () => {};
+  const session = {cdp, injected, selectors: new SelectorEngine(cdp, injected), clipboard, platform: 'linux', tabs: {get: async id => ({id, url: 'https://fixture.test/'})}};
+  return {fills, fill: () => rejection(ACTION_HANDLERS.playwright_locator_fill({tab_id: String(TAB), selector: '#date', value: '2026-11-29'}, session))};
+}
+
+test('a fill whose evaluation loses its execution context is not sent again: it says it may have landed', async t => {
+  await onControlledClock(t, async () => {
+    const {fills, fill} = dateFillSession(n => (n === 1 ? 'Execution context was destroyed.' : null));
+    const error = await fill();
+    assert.equal(fills.length, 1, 'the fill was sent once');
+    assert.equal(error.code, 'evaluate_interrupted');
+    assert.equal(error.message, 'Execution context was destroyed. The fill was sent to the page once and may have taken effect there; it was not sent again.');
+  });
+});
+
+test('a fill lost with its tab keeps the detach\'s code and wording, polling no more', async t => {
+  await onControlledClock(t, async () => {
+    const {fills, fill} = dateFillSession(() => 'Detached while handling command.');
+    const started = Date.now();
+    const error = await fill();
+    assert.equal(fills.length, 1, 'the fill was sent once');
+    assert.equal(error.code, 'tab_detached');
+    assert.equal(error.message, 'Detached while handling command. The fill was sent to the page once and may have taken effect there; it was not sent again.');
+    assert.ok(Date.now() - started < 1000, `answered at once (${Date.now() - started} ms)`);
+  });
+});
+
+test('a marked evaluation: a context lost while the engine installs, or not found before it ran, is tried again; destroyed after its dispatch, it is not', async () => {
+  const {api, browser} = pageWorld();
+  browser.tab(TAB, {elements: [el('p', {id: 'hello', text: 'Hello'})]});
+  const injected = new InjectedScripts(new CdpController(api), {source: FAKE_INJECTED_SOURCE});
+  const marked = () => browser.calls.filter(c => c.method === 'Runtime.evaluate' && c.params.expression.includes('"marked"'));
+  const evaluate = effect => injected.evaluate({tabId: TAB}, undefined, {expression: '"marked"', returnByValue: true}, {deadline: new Deadline(2000), effect});
+
+  browser.fail('Runtime.evaluate', 'Execution context was destroyed.', 1);      // the first use's install
+  assert.equal((await evaluate({})).result.value, 'marked');
+  assert.equal(marked().length, 1, 'the install was retried, the evaluation sent once');
+
+  browser.calls.length = 0;
+  browser.fail('Runtime.evaluate', 'Cannot find context with specified id', 1);  // refused before it ran
+  assert.equal((await evaluate({})).result.value, 'marked');
+  assert.equal(marked().length, 2);
+
+  browser.calls.length = 0;
+  browser.fail('Runtime.evaluate', 'Execution context was destroyed.', 1);
+  const effect = {};
+  const error = await rejection(evaluate(effect));
+  assert.equal(marked().length, 1, 'not sent again');
+  assert.equal(error.code, 'evaluate_interrupted');
+  assert.equal(error.sentEffect, effect);
+  assert.equal(error.message, 'Execution context was destroyed.');
+});
+
+test('a caller\'s budget past the timer\'s range does not fire the cap at once, nor spend a deadline early', async () => {
+  const huge = 2147483647 + 22000;
+  const result = await withinAction(huge, async () => {
+    const cap = currentAction();
+    let fired = false;
+    const disarm = cap.whenSpent(() => { fired = true; });
+    await wait(30);
+    disarm();
+    assert.equal(fired, false, 'the cap was not spent');
+    assert.equal(cap.expired(), false);
+    assert.ok(cap.timeoutMs() <= 2147483647, `a call's timeout stays in the timer's range (${cap.timeoutMs()})`);
+    return 'done';
+  });
+  assert.equal(result, 'done');
+});
+
+test('the cap\'s own timer spends the cap: work still going once the action was answered sends nothing', async t => {
+  const backend = hostBackend();
+  const cdp = new CdpController(apiOn(backend));
+  await cdp.attach(TAB);
+  t.mock.timers.enable({apis: ['setTimeout']});          // the timer fires; the clock does not move
+  try {
+    let resume;
+    const held = new Promise(resolve => { resume = resolve; });
+    let after;
+    const answered = rejection(withinAction(1000, async () => {
+      await held;
+      after = {expired: currentAction().expired(), remaining: currentAction().remaining()};
+      await cdp.callTarget({tabId: TAB}, 'Input.dispatchMouseEvent', {type: 'mousePressed', x: 1, y: 1, button: 'left', buttons: 1, clickCount: 1});
+    }));
+    t.mock.timers.tick(1250);
+    const error = await answered;
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    resume();
+    for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(after, {expired: true, remaining: 0});
+    assert.equal(presses(backend).length, 0, 'nothing was sent after the answer');
+  } finally {
+    t.mock.timers.reset();
+  }
+});
+
+// A controller double for a drag: `outcome(type)` decides each Input event: 'ok', 'refused' (failed before its dispatch)
+// or 'lost' (failed after it); `sent` lists the events dispatched, a cleanup's (attach: false) as 'cleanup ...'.
+function dragCdp(outcome) {
+  const dispatched = [];
+  return {
+    dispatched,
+    async call(tabId, method, params, options) { return await this.callTarget({tabId}, method, params, options); },
+    async callTarget(target, method, params, options = {}) {
+      const result = options.attach === false ? 'ok' : outcome(params.type);
+      if (result === 'refused') throw new BrowserServiceError('tab_detached', 'Debugger unattached');
+      options.beforeDispatch?.();
+      dispatched.push(options.attach === false ? `cleanup ${params.type}` : params.type);
+      if (result === 'lost') {
+        const lost = new BrowserServiceError('timeout', HOST_SENTENCE(1000, method));
+        if (options.effect != null) lost.sentEffect = options.effect;
+        throw lost;
+      }
+      return {};
+    },
+  };
+}
+const drag = async outcome => {
+  const cdp = dragCdp(outcome);
+  const input = new CuaInput(cdp, new Cursor({async moveMouse() { return {}; }}), null, {platform: 'linux'});
+  await input.dragPath({modifiers: 0, path: [{x: 1, y: 1}, {x: 9, y: 9}], tabId: TAB}).catch(() => {});
+  return cdp.dispatched;
+};
+
+test('a drag releases the button once when a press may have landed and no release was sent; a sent release is never replayed', async () => {
+  assert.deepEqual(await drag(type => (type === 'mousePressed' ? 'lost' : 'ok')), ['mouseMoved', 'mousePressed', 'cleanup mouseReleased']);
+  assert.deepEqual(await drag(type => (type === 'mousePressed' ? 'refused' : 'ok')), ['mouseMoved']);
+  assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'refused' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'cleanup mouseReleased']);
+  assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'lost' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
+  assert.deepEqual(await drag(() => 'ok'), ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
+});
+
+test('a screenshot\'s frames stay out of the raw queue while its stop holds the lock, a frame of an unrecorded session included', async t => {
+  await onControlledClock(t, async () => {
+    const backend = hostBackend({
+      delay: params => (params.method === 'Page.startScreencast' ? 600000 : params.method === 'Page.stopScreencast' ? 700 : 0),
+      answer: params => (params.method === 'Runtime.evaluate' ? {result: {value: 1}}
+        : params.method === 'Page.getLayoutMetrics' ? {cssVisualViewport: {pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600}} : {}),
+    });
+    const cdp = new CdpController(apiOn(backend));
+    await cdp.attach(TAB);
+    const started = Date.now();
+    await rejection(takeScreenshot(cdp, TAB, {}, 'css'));
+    assert.ok(Date.now() - started < 20300, `the answer was not delayed (${Date.now() - started} ms)`);
+    // The screencast Chrome started late sends its first frame while the stop is on its way.
+    backend.emit('onCDPEvent', {source: {tabId: TAB}, method: 'Page.screencastFrame', params: {sessionId: 41, data: ''}});
+    await cdp.withScreencastLock(TAB, async () => {});
+    const frames = (cdp.rawCdpEventsByTabId.get(TAB) ?? []).filter(event => event.method === 'Page.screencastFrame');
+    assert.deepEqual(frames, []);
+  });
+});
+
+test('a waiter that gave up on the screencast lock leaves no queue behind once the holder is done', async t => {
+  await onControlledClock(t, async () => {
+    const cdp = new CdpController(apiOn(hostBackend()));
+    let releaseFirst;
+    const first = cdp.withScreencastLock(TAB, () => new Promise(resolve => { releaseFirst = resolve; }));
+    const error = await rejection(cdp.withScreencastLock(TAB, async () => {}, {deadline: new Deadline(50)}));
+    assert.equal(error.message, DEADLINE_EXCEEDED);
+    releaseFirst();
+    await first;
+    await wait(1);
+    assert.equal(cdp.screencastQueuesByTabId.has(TAB), false);
+  });
+});

@@ -543,18 +543,24 @@ export class CdpController extends Emitter {
 
   // Runs `work(isOwnFrame, holdUntil)` with a screencast of the service's own (screenshots); its frames stay out of the
   // raw queue. Nothing runs while a raw screencast (tab_cdp_call) holds the tab. `deadline` bounds the wait for the
-  // tab's screencast lock (#623); `holdUntil(promise)` keeps the lock past `work` until a tidy-up settles.
+  // tab's screencast lock (#623); `holdUntil(promise)` keeps the lock past `work` until a tidy-up settles, and the
+  // frames out of the raw queue until then (a screencast whose start timed out may send its first frame meanwhile, of
+  // a session never recorded), `work`'s answer not held back.
   async withInternalScreencast(tabId, work, {deadline} = {}) {
     const n = numericTab(tabId, 'withInternalScreencast');
     return await this.withScreencastLock(n, async holdUntil => {
       if (this.rawScreencastTabIds.has(n)) return;
       const screencast = {sessionIds: new Set()};
       this.activeInternalScreencastsByTabId.set(n, screencast);
-      try {
-        return await work(event => this.isCurrentInternalScreencastEvent(n, screencast, event), holdUntil);
-      } finally {
+      let tail;
+      const end = () => {
         if (this.activeInternalScreencastsByTabId.get(n) === screencast) this.activeInternalScreencastsByTabId.delete(n);
         this.retireInternalScreencast(n, screencast);
+      };
+      try {
+        return await work(event => this.isCurrentInternalScreencastEvent(n, screencast, event), promise => { tail = promise; holdUntil(promise); });
+      } finally {
+        if (tail != null) tail.then(end, end); else end();
       }
     }, {deadline});
   }
@@ -818,20 +824,16 @@ export class CdpController extends Emitter {
     const held = new Promise(resolve => { release = resolve; });
     const queued = previous.then(() => held);
     this.screencastQueuesByTabId.set(tabId, queued);
-    let acquired = false;
+    // The queue is emptied once its last turn is over, a turn given up while waiting included (that one is over once
+    // the holder before it is done).
+    queued.then(() => { if (this.screencastQueuesByTabId.get(tabId) === queued) this.screencastQueuesByTabId.delete(tabId); });
     let tail;
     try {
       if (deadline != null) await deadline.race(previous); else await previous;
-      acquired = true;
       deadline?.check();
       return await work(promise => { tail = promise; });
     } finally {
-      // Given up while waiting: the queue still waits for the holder before; only the holder's own end may empty it.
-      const done = () => {
-        release();
-        if (acquired && this.screencastQueuesByTabId.get(tabId) === queued) this.screencastQueuesByTabId.delete(tabId);
-      };
-      if (tail != null) tail.then(done, done); else done();
+      if (tail != null) tail.then(release, release); else release();
     }
   }
 

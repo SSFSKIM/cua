@@ -158,26 +158,27 @@ export class CuaInput {
   }
 
   // Presses the left button at the path's first point, moves through the rest with it held and releases it at the
-  // last point reached, also when a move fails: that release is a tidy-up of its own (#623), outside the action's cap
-  // that may have ended the drag, on CLEANUP_MS, never attaching the tab again and keeping its debugger.
+  // last point reached. A press that was sent (it may have landed, whatever its answer) with no release sent after it
+  // is released by a tidy-up of its own (#623), outside the action's cap that may have ended the drag, on CLEANUP_MS,
+  // never attaching the tab again and keeping its debugger; a release that was sent is never sent again.
   async dragPath({modifiers, path, tabId}) {
     const tab = tabIdOf(tabId);
     const [start, ...rest] = path;
     if (!start) throw new Error('cua_drag requires a non-empty path');
     const button = 'left';
     await this.dispatchMouseMove(tab, start, modifiers);
-    await this.dispatchMouseDown({button, clickCount: 1, modifiers, point: start, target: {tabId: tab}});
     let last = start;
+    let pressed = false;
     let released = false;
     try {
+      await this.dispatchMouseDown({beforeDispatch: () => { pressed = true; }, button, clickCount: 1, modifiers, point: start, target: {tabId: tab}});
       for (const point of rest) {
         last = point;
         await this.dispatchPressedMouseMove(tab, point, button, modifiers);
       }
-      released = true;
-      await this.dispatchMouseRelease({button, clickCount: 1, modifiers, point: last, target: {tabId: tab}});
+      await this.dispatchMouseRelease({beforeDispatch: () => { released = true; }, button, clickCount: 1, modifiers, point: last, target: {tabId: tab}});
     } finally {
-      if (!released) {
+      if (pressed && !released) {
         await outsideAction(() => this.cdp.callTarget({tabId: tab}, 'Input.dispatchMouseEvent', {
           type: 'mouseReleased', x: last.x, y: last.y, button, buttons: 0, clickCount: 1, modifiers,
         }, {attach: false, preserveOnTimeout: true, deadline: new Deadline(CLEANUP_MS)})).catch(() => {});
@@ -228,16 +229,16 @@ export class CuaInput {
     await loaded;
   }
 
-  async dispatchMouseDown({button, clickCount, deadline, effect, modifiers, point, target}) {
+  async dispatchMouseDown({beforeDispatch, button, clickCount, deadline, effect, modifiers, point, target}) {
     await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {
       type: 'mousePressed', x: point.x, y: point.y, button, buttons: buttonMask(button), clickCount, modifiers,
-    }, {...(deadline === undefined ? {} : {deadline}), ...(effect === undefined ? {} : {effect})});
+    }, {...(deadline === undefined ? {} : {deadline}), ...(effect === undefined ? {} : {effect}), ...(beforeDispatch === undefined ? {} : {beforeDispatch})});
   }
 
-  async dispatchMouseRelease({button, clickCount, deadline, effect, modifiers, point, target}) {
+  async dispatchMouseRelease({beforeDispatch, button, clickCount, deadline, effect, modifiers, point, target}) {
     await this.cdp.callTarget(target, 'Input.dispatchMouseEvent', {
       type: 'mouseReleased', x: point.x, y: point.y, button, buttons: 0, clickCount, modifiers,
-    }, {...(deadline === undefined ? {} : {deadline}), ...(effect === undefined ? {} : {effect})});
+    }, {...(deadline === undefined ? {} : {deadline}), ...(effect === undefined ? {} : {effect}), ...(beforeDispatch === undefined ? {} : {beforeDispatch})});
   }
 
   async dispatchPressedMouseMove(tabId, point, button, modifiers) {

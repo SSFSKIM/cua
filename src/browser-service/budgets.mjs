@@ -41,6 +41,23 @@ const actions = new AsyncLocalStorage();      // the running action: {cap: Deadl
 
 const exceeded = () => new BrowserServiceError('timeout', DEADLINE_EXCEEDED);
 
+// The longest delay a timer takes: Node fires a longer one at once (a caller's timeout_ms of 2^31 - 1 and the cap's
+// margin past it, #623). A call's timeout never exceeds it (the host arms it as a timer), and `after` waits longer
+// delays out in steps.
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+// Calls `fn` once `ms` have passed, however many; -> a function that disarms it.
+function after(ms, fn) {
+  const at = Date.now() + ms;
+  let timer;
+  const arm = () => {
+    const left = at - Date.now();
+    timer = left > MAX_TIMER_MS ? setTimeout(arm, MAX_TIMER_MS) : setTimeout(fn, Math.max(0, left));
+  };
+  arm();
+  return () => clearTimeout(timer);
+}
+
 export class Deadline {
   #spent = false;
 
@@ -69,18 +86,20 @@ export class Deadline {
   timeoutMs(requested) {
     this.check();
     const left = this.at - Date.now();
-    return Math.max(1, Math.min(requested ?? left, left));
+    return Math.max(1, Math.min(requested ?? left, left, MAX_TIMER_MS));
   }
 
   // Calls `onSpent` when the budget runs out, the deadline spent from then on whatever the clock reads; -> a function
   // that disarms it.
   whenSpent(onSpent) {
-    const timer = setTimeout(() => {
+    return after(this.remaining(), () => {
       this.#spent = true;
       onSpent();
-    }, this.remaining());
-    return () => clearTimeout(timer);
+    });
   }
+
+  // Spends the budget now, whatever the clock reads (an action answered by its cap's own timer, withinAction).
+  spend() { this.#spent = true; }
 
   // Settles as `work` does, or rejects with the deadline error when the budget runs out first; a loser's later
   // rejection is absorbed (lf).
@@ -110,14 +129,15 @@ export const actionCapMs = params => (typeof params?.timeout_ms === 'number' && 
 // extra wait (a diagnostic whose bound is hard).
 export async function withinAction(ms, work, {lateAnswers = true, settleMs = ACTION_SETTLE_MS} = {}) {
   const cap = new Deadline(ms);
-  let timer;
-  const bound = new Promise((resolve, reject) => { timer = setTimeout(() => reject(exceeded()), cap.remaining() + settleMs); });
+  let disarm;
+  // Answered by this timer, the action is over: the cap is spent with it, so the work still going sends nothing more.
+  const bound = new Promise((resolve, reject) => { disarm = after(cap.remaining() + settleMs, () => { cap.spend(); reject(exceeded()); }); });
   const running = actions.run({cap, lateAnswers}, work);
   running.catch(() => {});
   try {
     return await Promise.race([running, bound]);
   } finally {
-    clearTimeout(timer);
+    disarm();
   }
 }
 

@@ -90,6 +90,9 @@ const isHelperMissing = error => messageOf(error).includes(HELPER_MISSING)
   || /Cannot read properties of (?:undefined|null) \(reading ['"]incrementalAriaSnapshot['"]\)/.test(messageOf(error));
 const isContextLost = error => /Cannot find context|Execution context was destroyed|context.*destroyed|context.*not found/i.test(messageOf(error));
 const isWorldLost = error => isHelperMissing(error) || isContextLost(error);
+// A world lost under an evaluation that may have run in it: the context was destroyed, where one not found refused
+// the evaluation before it ran (and the missing helper is the guard's own refusal, thrown before the expression).
+const isContextDestroyed = error => isContextLost(error) && !/Cannot find context|context.*not found/i.test(messageOf(error));
 
 // The remote objects a Runtime result holds: its value's and its exception's.
 export const remoteObjects = result => [result?.result?.objectId, result?.exceptionDetails?.exception?.objectId];
@@ -153,7 +156,9 @@ export class InjectedScripts {
   // Runtime.evaluate of `params` in the frame's world, the script installed, guarded against its absence -> the
   // Runtime result with the world's executionContextId and the frame id it ran in. A world found gone or without the
   // script, while installing or evaluating, is made again and the whole tried once more (the selector expressions are
-  // ours and side-effect free; no user script comes through here).
+  // ours). An evaluation with an `effect` (a fill's, errors.mjs sentOnce) whose context was destroyed once it was sent
+  // may have changed the page (a date field's change handler navigating, say): it is not tried again, and fails
+  // evaluate_interrupted carrying the effect (#623).
   async evaluate(target, frameId, params, options = {}) {
     checkSelectorDeadline(options.deadline);
     const frame = frameId ?? await this.mainFrameId(target, options);
@@ -163,23 +168,38 @@ export class InjectedScripts {
           }
           return (${params.expression});
         })()`};
+    let sent = false;
+    const evaluating = options.effect == null ? options : {...options, beforeDispatch: () => { sent = true; }};
+    const interrupted = error => {
+      const lost = new BrowserServiceError('evaluate_interrupted', messageOf(error), {cause: error});
+      lost.sentEffect = options.effect;
+      return lost;
+    };
     for (let attempt = 1; ; attempt++) {
       let result;
+      sent = false;                // a try sent before was refused before it ran (or this would not be another)
       try {
         await this.install(target, frame, callOptions(options));
         delete evaluation.timeout;
         checkSelectorDeadline(options.deadline);
         if (options.deadline != null) evaluation.timeout = options.deadline.timeoutMs();
-        result = {...(await this.evaluateInWorld(target, frame, evaluation, options)), frameId: frame};
+        result = {...(await this.evaluateInWorld(target, frame, evaluation, evaluating)), frameId: frame};
       } catch (error) {
         if (!isWorldLost(error)) throw error;
         this.forgetWorld(target, frame);
+        if (sent && isContextDestroyed(error)) throw interrupted(error);
         if (attempt > 1) throw error;
         checkSelectorDeadline(options.deadline);
         continue;
       }
       const error = pageError(result);
-      if (error == null || !isWorldLost(error) || attempt > 1) return result;
+      if (error == null || !isWorldLost(error)) return result;
+      if (sent && isContextDestroyed(error)) {
+        this.forgetWorld(target, frame);
+        await this.release(target, remoteObjects(result));
+        throw interrupted(error);
+      }
+      if (attempt > 1) return result;
       this.forgetWorld(target, frame);
       await this.release(target, remoteObjects(result));
       checkSelectorDeadline(options.deadline);
@@ -187,12 +207,14 @@ export class InjectedScripts {
   }
 
   // Runtime.evaluate of `params` in the frame's world, nothing installed (callRuntimeEvaluateInExecutionTarget). An
-  // `effect` in `options` (an evaluation that may change the page, errors.mjs sentOnce) rides on that evaluation alone.
+  // `effect` in `options` (an evaluation that may change the page, errors.mjs sentOnce) rides on that evaluation alone,
+  // as does `beforeDispatch` (cdp.mjs).
   async evaluateInWorld(target, frameId, params, options = {}) {
     const executionContextId = await this.world(target, frameId, callOptions(options));
     checkSelectorDeadline(options.deadline);
-    return {...(await this.call(target, 'Runtime.evaluate', {...params, contextId: executionContextId},
-      {...callOptions(options), ...(options.effect == null ? {} : {effect: options.effect})})), executionContextId};
+    return {...(await this.call(target, 'Runtime.evaluate', {...params, contextId: executionContextId}, {...callOptions(options),
+      ...(options.effect == null ? {} : {effect: options.effect}),
+      ...(options.beforeDispatch == null ? {} : {beforeDispatch: options.beforeDispatch})})), executionContextId};
   }
 
   // Installs the script in the frame's world unless it is there (ensurePlaywrightInjectedInTarget). A world found gone

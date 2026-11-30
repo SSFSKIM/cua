@@ -1,0 +1,193 @@
+hosted-626: macOS 26.7.2 (25G332) arm64, image macos26 20261123.0526.1; 3 cores; node v24.22.3
+hosted-626: extension 0.4.0, plugin 0.31.5
+hosted-626: cua chrome register: done
+hosted-626: host socket after ~5s; Google Chrome for Testing 158.0.8127.36 
+back-626: display 0,0 1024x768, work area 0,31 1024x677; explicit bounds {"left":0,"top":31,"width":980,"height":630}
+back-626: the person's app pid 1914, frontmost true; 3 burners
+back-626: t1-bounds: Chrome placed it at 0,31 980x630
+back-626: t1-bounds 1-opened: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 3 of 4; 0 square points of it show; order: cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630) > CUA#50(0,31 980x630)
+back-626: screenshot t1-bounds-1-opened: exit 0
+back-626: speed t1-bounds 1-as-opened: 100 commands, 0 failed, median 2.04 ms, max 43.1 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t1-bounds 2-shown: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 3 of 4; 0 square points of it show; order: cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630) > CUA#50(0,31 980x630)
+back-626: speed t1-bounds 2-shown: 50 commands, 0 failed, median 2.19 ms, max 48.1 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t1-bounds 2-covered-again: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 3 of 4; 0 square points of it show; order: cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630) > CUA#50(0,31 980x630)
+back-626: screenshot t1-bounds-2-covered-again: exit 0
+back-626: speed t1-bounds 2-covered-again: 100 commands, 0 failed, median 1.78 ms, max 48.3 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t2-none: Chrome placed it at 0,31 980x630
+back-626: t2-none 1-opened: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#55(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: screenshot t2-none-1-opened: exit 0
+back-626: speed t2-none 1-as-opened: 100 commands, 0 failed, median 1.72 ms, max 39.3 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t2-none 2-shown: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#55(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: speed t2-none 2-shown: 50 commands, 0 failed, median 1.50 ms, max 40.6 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t2-none 2-covered-again: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#55(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: screenshot t2-none-2-covered-again: exit 0
+back-626: speed t2-none 2-covered-again: 100 commands, 0 failed, median 1.69 ms, max 54.4 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t3-bounds: Chrome placed it at 0,31 980x630
+back-626: t3-bounds 1-opened: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#60(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: screenshot t3-bounds-1-opened: exit 0
+back-626: speed t3-bounds 1-as-opened: 100 commands, 0 failed, median 1.32 ms, max 77.4 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t3-bounds 2-shown: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#60(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: speed t3-bounds 2-shown: 50 commands, 0 failed, median 1.47 ms, max 49.0 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: t3-bounds 2-covered-again: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#60(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: screenshot t3-bounds-2-covered-again: exit 0
+back-626: speed t3-bounds 2-covered-again: 100 commands, 0 failed, median 1.99 ms, max 68.7 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: hold1 opened: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold1 +60.1 s: another app activated, its window over the area pid 14987
+back-626: hold1 after 60 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 1 of 5; 484600 square points of it show; order: cua626fixture#66(100,99 400x332) > CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold1 +120.1 s: that window closed (its app quit) 
+back-626: hold1 after 120 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold1 +180.1 s: the person's Chrome window A minimized and restored 
+back-626: hold1 after 180 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold1 +240.2 s: Chrome's front window changed (the person focuses their window B) 
+back-626: hold1 after 240 s event: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold1 +270.2 s: the person clicks their app again 
+back-626: hold1 after 270 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold1: | from s | commands | median | max | ≥250 ms | visibilityState |
+back-626: hold1: | 0 | 256 | 1.75 ms | 55.5 ms | 0 | visible |
+back-626: hold1: | 15 | 240 | 2.12 ms | 52.7 ms | 0 | visible |
+back-626: hold1: | 30 | 254 | 1.80 ms | 85.0 ms | 0 | visible |
+back-626: hold1: | 45 | 254 | 1.93 ms | 48.4 ms | 0 | visible |
+back-626: hold1: | 60 | 232 | 2.00 ms | 50.1 ms | 0 | visible |
+back-626: hold1: | 75 | 250 | 1.93 ms | 56.9 ms | 0 | visible |
+back-626: hold1: | 90 | 250 | 2.13 ms | 54.3 ms | 0 | visible |
+back-626: hold1: | 105 | 256 | 1.63 ms | 97.3 ms | 0 | visible |
+back-626: hold1: | 120 | 248 | 1.88 ms | 70.9 ms | 0 | visible |
+back-626: hold1: | 135 | 248 | 2.46 ms | 69.2 ms | 0 | visible |
+back-626: hold1: | 150 | 248 | 2.01 ms | 58.1 ms | 0 | visible |
+back-626: hold1: | 165 | 252 | 1.90 ms | 50.2 ms | 0 | visible |
+back-626: hold1: | 180 | 192 | 2.00 ms | 47.9 ms | 0 | visible |
+back-626: hold1: | 195 | 248 | 1.84 ms | 74.0 ms | 0 | visible |
+back-626: hold1: | 210 | 240 | 2.16 ms | 49.4 ms | 0 | visible |
+back-626: hold1: | 225 | 256 | 1.62 ms | 57.1 ms | 0 | visible |
+back-626: hold1: | 240 | 244 | 1.67 ms | 48.3 ms | 0 | visible |
+back-626: hold1: | 255 | 248 | 2.04 ms | 46.9 ms | 0 | visible |
+back-626: hold1: | 270 | 240 | 1.94 ms | 51.0 ms | 0 | visible |
+back-626: hold1: | 285 | 256 | 1.70 ms | 49.1 ms | 0 | visible |
+back-626: hold1 end: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#63(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2 opened: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2 +60.2 s: another app activated, its window over the area pid 23440
+back-626: hold2 after 60 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 1 of 5; 484600 square points of it show; order: cua626fixture#74(100,99 400x332) > CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2 +120.2 s: that window closed (its app quit) 
+back-626: hold2 after 120 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2 +180.2 s: the person's Chrome window A minimized and restored 
+back-626: hold2 after 180 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2 +240.1 s: Chrome's front window changed (the person focuses their window B) 
+back-626: hold2 after 240 s event: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2 +270.3 s: the person clicks their app again 
+back-626: hold2 after 270 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold2: | from s | commands | median | max | ≥250 ms | visibilityState |
+back-626: hold2: | 0 | 248 | 1.97 ms | 76.3 ms | 0 | visible |
+back-626: hold2: | 15 | 244 | 2.13 ms | 102.9 ms | 0 | visible |
+back-626: hold2: | 30 | 249 | 1.89 ms | 58.3 ms | 0 | visible |
+back-626: hold2: | 45 | 247 | 1.82 ms | 54.1 ms | 0 | visible |
+back-626: hold2: | 60 | 228 | 1.74 ms | 55.1 ms | 0 | visible |
+back-626: hold2: | 75 | 248 | 2.05 ms | 47.8 ms | 0 | visible |
+back-626: hold2: | 90 | 248 | 1.92 ms | 51.6 ms | 0 | visible |
+back-626: hold2: | 105 | 244 | 1.84 ms | 47.1 ms | 0 | visible |
+back-626: hold2: | 120 | 236 | 2.12 ms | 49.7 ms | 0 | visible |
+back-626: hold2: | 135 | 248 | 1.44 ms | 50.9 ms | 0 | visible |
+back-626: hold2: | 150 | 248 | 1.74 ms | 52.7 ms | 0 | visible |
+back-626: hold2: | 165 | 248 | 1.91 ms | 58.3 ms | 0 | visible |
+back-626: hold2: | 180 | 184 | 2.21 ms | 64.1 ms | 0 | visible |
+back-626: hold2: | 195 | 252 | 1.58 ms | 46.4 ms | 0 | visible |
+back-626: hold2: | 210 | 248 | 1.62 ms | 50.2 ms | 0 | visible |
+back-626: hold2: | 225 | 252 | 1.85 ms | 49.7 ms | 0 | visible |
+back-626: hold2: | 240 | 232 | 1.99 ms | 56.0 ms | 0 | visible |
+back-626: hold2: | 255 | 248 | 1.88 ms | 55.4 ms | 0 | visible |
+back-626: hold2: | 270 | 236 | 1.83 ms | 47.7 ms | 0 | visible |
+back-626: hold2: | 285 | 248 | 1.75 ms | 49.5 ms | 0 | visible |
+back-626: hold2 end: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#71(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3 opened: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3 +60.0 s: another app activated, its window over the area pid 31975
+back-626: hold3 after 60 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 1 of 5; 484600 square points of it show; order: cua626fixture#82(100,99 400x332) > CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3 +120.1 s: that window closed (its app quit) 
+back-626: hold3 after 120 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3 +180.2 s: the person's Chrome window A minimized and restored 
+back-626: hold3 after 180 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3 +240.2 s: Chrome's front window changed (the person focuses their window B) 
+back-626: hold3 after 240 s event: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3 +270.1 s: the person clicks their app again 
+back-626: hold3 after 270 s event: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: hold3: | from s | commands | median | max | ≥250 ms | visibilityState |
+back-626: hold3: | 0 | 252 | 1.70 ms | 59.0 ms | 0 | visible |
+back-626: hold3: | 15 | 244 | 1.76 ms | 58.2 ms | 0 | visible |
+back-626: hold3: | 30 | 256 | 1.33 ms | 55.8 ms | 0 | visible |
+back-626: hold3: | 45 | 236 | 2.12 ms | 49.9 ms | 0 | visible |
+back-626: hold3: | 60 | 228 | 2.11 ms | 78.1 ms | 0 | visible |
+back-626: hold3: | 75 | 252 | 1.67 ms | 52.8 ms | 0 | visible |
+back-626: hold3: | 90 | 244 | 1.50 ms | 56.2 ms | 0 | visible |
+back-626: hold3: | 105 | 244 | 1.41 ms | 47.2 ms | 0 | visible |
+back-626: hold3: | 120 | 236 | 1.88 ms | 50.1 ms | 0 | visible |
+back-626: hold3: | 135 | 250 | 1.54 ms | 62.5 ms | 0 | visible |
+back-626: hold3: | 150 | 250 | 1.74 ms | 80.2 ms | 0 | visible |
+back-626: hold3: | 165 | 244 | 2.01 ms | 69.7 ms | 0 | visible |
+back-626: hold3: | 180 | 192 | 1.86 ms | 63.1 ms | 0 | visible |
+back-626: hold3: | 195 | 244 | 1.92 ms | 51.9 ms | 0 | visible |
+back-626: hold3: | 210 | 248 | 1.83 ms | 49.8 ms | 0 | visible |
+back-626: hold3: | 225 | 241 | 2.20 ms | 55.9 ms | 0 | visible |
+back-626: hold3: | 240 | 231 | 1.27 ms | 53.7 ms | 0 | visible |
+back-626: hold3: | 255 | 240 | 1.70 ms | 55.9 ms | 0 | visible |
+back-626: hold3: | 270 | 240 | 1.25 ms | 49.7 ms | 0 | visible |
+back-626: hold3: | 285 | 248 | 1.94 ms | 56.0 ms | 0 | visible |
+back-626: hold3 end: frontmost io.github.ssfskim.cua626fixture; cua's window 0,31 980x630 at position 0 of 4; 617400 square points of it show; order: CUA#79(0,31 980x630) > cua626fixture#44(0,31 1024x677) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: chrome-front-bounds opened: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 3; 617400 square points of it show; order: CUA#87(0,31 980x630) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: screenshot chrome-front-bounds-opened: exit 0
+back-626: speed chrome-front-bounds as-opened: 100 commands, 0 failed, median 2.65 ms, max 52.8 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: chrome-front-none opened: frontmost com.google.chrome.for.testing; cua's window 0,31 980x630 at position 0 of 3; 617400 square points of it show; order: CUA#92(0,31 980x630) > Chrome#40(44,75 980x630) > Chrome#29(22,53 980x630)
+back-626: screenshot chrome-front-none-opened: exit 0
+back-626: speed chrome-front-none as-opened: 100 commands, 0 failed, median 1.69 ms, max 47.1 ms, 0 at 250 ms or more, 0 at 1 s or more
+back-626: | trial | bounds | phase | position | visible pt² | median | max | ≥250 ms |
+back-626: |---|---|---|---|---|---|---|---|
+back-626: | t1-bounds | true | opened | 3 | 0 | 2.04 ms | 43.1 ms | 0/100 |
+back-626: | t1-bounds | true | shown | 3 | 0 | 2.19 ms | 48.1 ms | 0/50 |
+back-626: | t1-bounds | true | coveredAgain | 3 | 0 | 1.78 ms | 48.3 ms | 0/100 |
+back-626: | t2-none | false | opened | 0 | 617400 | 1.72 ms | 39.3 ms | 0/100 |
+back-626: | t2-none | false | shown | 0 | 617400 | 1.50 ms | 40.6 ms | 0/50 |
+back-626: | t2-none | false | coveredAgain | 0 | 617400 | 1.69 ms | 54.4 ms | 0/100 |
+back-626: | t3-bounds | true | opened | 0 | 617400 | 1.32 ms | 77.4 ms | 0/100 |
+back-626: | t3-bounds | true | shown | 0 | 617400 | 1.47 ms | 49.0 ms | 0/50 |
+back-626: | t3-bounds | true | coveredAgain | 0 | 617400 | 1.99 ms | 68.7 ms | 0/100 |
+back-626: | chrome-front-bounds | true | opened | 0 | 617400 | 2.65 ms | 52.8 ms | 0/100 |
+back-626: | chrome-front-none | false | opened | 0 | 617400 | 1.69 ms | 47.1 ms | 0/100 |
+hosted-626: fixture app: 1796039191.691043 key true main false active true
+hosted-626: fixture app: 1796039191.692216 key true main true active true
+hosted-626: fixture app: 1796039191.8652449 ready 1914 44
+hosted-626: fixture app: 1796039191.86531 key true main true active true
+hosted-626: fixture app: 1796039192.000782 key true main true active true
+hosted-626: fixture app: 1796039553.601122 clicked
+hosted-626: fixture app: 1796039553.601437 key true main true active true
+hosted-626: fixture app: 1796039561.508609 key false main false active false
+hosted-626: fixture app: 1796039561.508867 key false main false active false
+hosted-626: fixture app: 1796039561.510405 key false main false active false
+hosted-626: fixture app: 1796039564.464686 clicked
+hosted-626: fixture app: 1796039564.4648309 key false main false active false
+hosted-626: fixture app: 1796039564.4658542 key false main true active true
+hosted-626: fixture app: 1796039564.465993 key true main true active true
+hosted-626: fixture app: 1796039564.466786 key true main true active true
+hosted-626: fixture app: 1796039580.574187 clicked
+hosted-626: fixture app: 1796039580.574401 key true main true active true
+hosted-626: fixture app: 1796039586.5693998 key false main false active false
+hosted-626: fixture app: 1796039586.569779 key false main false active false
+hosted-626: fixture app: 1796039586.572472 key false main false active false
+hosted-626: fixture app: 1796039589.3770552 clicked
+hosted-626: fixture app: 1796039589.37714 key false main false active false
+hosted-626: fixture app: 1796039589.383981 key false main true active true
+hosted-626: fixture app: 1796039589.384125 key true main true active true
+hosted-626: fixture app: 1796039589.384836 key true main true active true
+hosted-626: fixture app: 1796039595.246262 clicked
+hosted-626: fixture app: 1796039595.246722 key true main true active true
+hosted-626: fixture app: 1796039601.24571 key false main false active false
+hosted-626: fixture app: 1796039601.245892 key false main false active false
+hosted-626: fixture app: 1796039601.248207 key false main false active false
+hosted-626: fixture app: 1796039603.948123 clicked
+hosted-626: fixture app: 1796039603.948278 key false main false active false
+hosted-626: fixture app: 1796039603.9492621 key false main true active true
+hosted-626: fixture app: 1796039603.9493752 key true main true active true
+hosted-626: fixture app: 1796039603.950656 key true main true active true
+hosted-626: fixture app: 1796039609.6027899 clicked
+hosted-626: fixture app: 1796039609.602991 key true main true active true
+hosted-626: fixture app: 1796039673.030542 key false main false active false
+hosted-626: fixture app: 1796039673.0312262 key false main false active false
+hosted-626: fixture app: 1796039673.036941 key false main false active false
+hosted-626: probe exited 0
+hosted-626: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)

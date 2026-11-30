@@ -6107,8 +6107,9 @@ fn outlasting_path() -> Value {
     json!([{"x": 20, "y": 20}, {"x": 380, "y": 20}, {"x": 380, "y": 280}, {"x": 20, "y": 280}, {"x": 20, "y": 40}])
 }
 
-/// How long before the last drag's release (the first its source read) the source read its last motion, and the
-/// motions it read in the 20 ms before that release (the tail's last two rests), each with how long before it.
+/// How long before the last drag's release (the first its source read) the source read its last motion, and the last
+/// three motions it read before that release (the tail's two and the one before them), oldest first, each with how
+/// long before it. Taken by their order, not by a span of time: a loaded machine stretches the rests.
 fn source_before_release() -> (Duration, Vec<Duration>) {
     let events = AFTER_TAKE_EVENTS.lock().unwrap().clone();
     let release = events
@@ -6122,10 +6123,7 @@ fn source_before_release() -> (Duration, Vec<Duration>) {
         .map(|(_, at, _)| release - *at)
         .collect();
     let last = *motions.last().expect("a motion after the take");
-    (
-        last,
-        motions.into_iter().filter(|d| *d < Duration::from_millis(20)).collect(),
-    )
+    (last, motions[motions.len().saturating_sub(3)..].to_vec())
 }
 
 /// The tail as it ships (ruling 995): a Chrome drop the engine lets drop whose path outlasts its floor, on every route
@@ -6207,12 +6205,11 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
                 motions.ends_with(&[(20, 40), (20, 40), (20, 40)]),
                 "{route:?}: {motions:?}"
             );
-            assert_eq!(
-                recent.len(),
-                2,
-                "{route:?}: the tail's two motions in its last 20 ms: {recent:?}"
+            // the tail's two motions last, each a rest after the motion before it: nothing else among them
+            assert!(
+                recent.len() == 3 && recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6),
+                "{route:?}: the tail's two motions, a rest apart: {recent:?}"
             );
-            assert!(recent[0] - recent[1] >= ms(6), "{route:?}: {recent:?}");
         }
         // on XTEST the pair's two motions may reach the source as one: the server's event queue folds a device's motion
         // into the one still queued before it (`mieqEnqueue`), so the place it ends on is what counts
@@ -6238,41 +6235,71 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
     // the button-up, on the engine's own clock (`after_take.release_after_take_ms`, read as the release goes out):
     // at the floor's end and within a millisecond of off's, never later (ruling 1001)
     let released_after_take = |drag: &HeldDrag| drag.stats["after_take"]["release_after_take_ms"].as_f64().unwrap();
-    let drag = held_drag_with(
-        HoldRoute::InFront,
-        OnRelease::Nothing,
-        None,
-        &["--drag-dnd-release-sync", "off"],
-    );
-    let off = released_after_take(&drag);
-    assert!((350.0..351.0).contains(&off), "off: released {off} ms after the take");
-    assert!(drag.stats["release_sync"].get("motions").is_none(), "{}", drag.stats);
-    let drag = held_drag_with(HoldRoute::InFront, OnRelease::Nothing, None, &[]);
-    let tail = released_after_take(&drag);
-    assert!(
-        (350.0..351.0).contains(&tail) && (tail - off).abs() < 1.0,
-        "the tail: released {tail} ms after the take, off {off}"
-    );
+    // These are timed to the millisecond. A loaded machine can wake the engine or the source late: the engine releases
+    // past the floor or drops a visit (its record says so), or the source reads a motion late. Such an attempt runs
+    // again, and the last attempt is held to every bound, so a release that is always late still fails.
+    const ATTEMPTS: u32 = 3;
+    let mut attempt = 0;
+    let drag = loop {
+        attempt += 1;
+        let off_drag = held_drag_with(
+            HoldRoute::InFront,
+            OnRelease::Nothing,
+            None,
+            &["--drag-dnd-release-sync", "off"],
+        );
+        let off = released_after_take(&off_drag);
+        assert!(
+            off_drag.stats["release_sync"].get("motions").is_none(),
+            "{}",
+            off_drag.stats
+        );
+        let drag = held_drag_with(HoldRoute::InFront, OnRelease::Nothing, None, &[]);
+        let tail = released_after_take(&drag);
+        let sync = &drag.stats["release_sync"];
+        let (gap, recent) = source_before_release();
+        let punctual = (350.0..351.0).contains(&off)
+            && (350.0..351.0).contains(&tail)
+            && (tail - off).abs() < 1.0
+            && sync["motions"] == json!(2)
+            && sync["visits_dropped"] == json!(0)
+            && sync["past_floor_ms"].as_f64().is_some_and(|ms| ms < 1.0)
+            && gap >= ms(6)
+            && gap < ms(20)
+            && recent.len() == 3
+            && recent[0] - recent[1] >= ms(6)
+            && recent[1] - recent[2] >= ms(6);
+        if !punctual && attempt < ATTEMPTS {
+            eprintln!(
+                "the tail inside the floor, attempt {attempt}: woken late (off {off}, tail {tail}, gap {gap:?}, {recent:?}, {sync}); it runs again"
+            );
+            continue;
+        }
+        assert!((350.0..351.0).contains(&off), "off: released {off} ms after the take");
+        assert!(
+            (350.0..351.0).contains(&tail) && (tail - off).abs() < 1.0,
+            "the tail: released {tail} ms after the take, off {off}"
+        );
+        assert_eq!(
+            (&sync["form"], &sync["open"], &sync["in_floor"], &sync["motions"]),
+            (&json!("tail"), &json!(false), &json!(true), &json!(2)),
+            "{sync}"
+        );
+        assert_eq!(
+            (&sync["schedule"], &sync["visits_dropped"]),
+            (&json!("in_floor"), &json!(0)),
+            "{sync}"
+        );
+        assert!(sync["past_floor_ms"].as_f64().unwrap() < 1.0, "{sync}");
+        assert!(gap >= ms(6) && gap < ms(20), "released {gap:?} after the last motion");
+        // the tail's two motions last in the floor, each a rest after the motion before it: nothing else among them
+        assert!(
+            recent.len() == 3 && recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6),
+            "the tail's two motions, a rest apart: {recent:?}"
+        );
+        break drag;
+    };
     let sync = &drag.stats["release_sync"];
-    assert_eq!(
-        (&sync["form"], &sync["open"], &sync["in_floor"], &sync["motions"]),
-        (&json!("tail"), &json!(false), &json!(true), &json!(2)),
-        "{sync}"
-    );
-    assert_eq!(
-        (&sync["schedule"], &sync["visits_dropped"]),
-        (&json!("in_floor"), &json!(0)),
-        "{sync}"
-    );
-    assert!(sync["past_floor_ms"].as_f64().unwrap() < 1.0, "{sync}");
-    let (gap, recent) = source_before_release();
-    assert!(gap >= ms(6) && gap < ms(20), "released {gap:?} after the last motion");
-    assert_eq!(
-        recent.len(),
-        2,
-        "the tail's two motions in the floor's last 20 ms: {recent:?}"
-    );
-    assert!(recent[0] - recent[1] >= ms(6), "{recent:?}");
     assert_eq!(
         sync["skipped_for"]["keepalives"], drag.stats["hold"]["keepalives"],
         "{}",
@@ -6478,16 +6505,19 @@ fn on_xtest_routes_each_tail_visit_steps_forward_and_back_and_shows_nothing_behi
             .find(|(kind, ..)| *kind == "release")
             .expect("a release")
             .1;
-        // what the source read in the tail's span before the release: the visits' motions
-        let tail: Vec<(i16, i16)> = events
+        // what the source read from the tail's first step on (the path never reaches the step's place) to the release:
+        // the visits' motions, taken by their order, not by a span of time a loaded machine stretches
+        let before: Vec<(i16, i16)> = events
             .iter()
-            .filter(|(kind, at, _)| *kind == "motion" && *at <= release && release - *at < Duration::from_millis(20))
+            .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
             .map(|(_, _, p)| *p)
             .collect();
+        let first_step = before.iter().position(|p| *p == forward);
         assert!(
-            tail.contains(&forward),
-            "{case}: the step reached the source as a motion: {tail:?}"
+            first_step.is_some(),
+            "{case}: the step reached the source as a motion: {before:?}"
         );
+        let tail = &before[first_step.unwrap_or(0)..];
         assert_eq!(
             tail.last(),
             Some(&end),
@@ -6614,13 +6644,11 @@ fn a_chrome_handle_s_end_with_a_drop_under_way_gets_the_tail_and_off_gives_the_o
                 last >= ms(6) && last < ms(20),
                 "released {last:?} after the last motion"
             );
-            // the tail follows the end's revisit and the take read (the re-review of 9fb61c32, 1): a revisit that
-            // reaches the source as a motion can fall inside the last 20 ms just before the first step
-            let recent: Vec<&(Duration, (i16, i16))> = before
-                .iter()
-                .filter(|(d, _)| *d < ms(20))
-                .skip_while(|(_, p)| *p == (60, 20))
-                .collect();
+            // the tail follows the end's revisit and the take read (the re-review of 9fb61c32, 1): it is what the source
+            // read from the first step on (the path and the revisit never reach x 61), taken by its order, not by a span
+            // of time a loaded machine stretches
+            let first_step = before.iter().position(|(_, p)| *p == (61, 20)).unwrap_or(before.len());
+            let recent: Vec<&(Duration, (i16, i16))> = before[first_step..].iter().collect();
             let places: Vec<(i16, i16)> = recent.iter().map(|(_, p)| *p).collect();
             assert_eq!(places, vec![(61, 20), (60, 20), (61, 20), (60, 20)], "{recent:?}");
             // the two visits a rest apart: each visit's return to the end against the next

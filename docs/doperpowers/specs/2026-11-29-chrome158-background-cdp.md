@@ -551,3 +551,56 @@ under 0.1 s, under 0.7 s with a frame (M).
   sentences name do not change, the click's 3 s (the vendor's 10 s clamped) does.
 - **A release is taken to be a command that needs no frame**; `Runtime.releaseObject` itself was not among the
   commands measured (U).
+
+## Ruling 1314: Chrome's own agent, the loading voter, and a route found
+
+Ruling 1314 had a feature request to Chromium drafted from this evidence. It is a draft and has not been filed.
+Reading Chromium for it settled what 158 changed (in "Why", above, and in "The pin and the gate") and found the three
+things below. Chromium's references are at tag 158.0.8127.36. The hosted macOS run that would measure them (plans
+`fr1` and `fr2` of `hosted-macos.sh`) is written and has not run: the repository's macOS runners were not free.
+
+**What Chromium gives the tab its own agent acts in.** Two things: a visible-capturer count on the tab, and a
+priority vote whose comment says why, "This will prevent the priority of the tab from dropping to BestEffort when
+it's not visible" (S: `chrome/browser/actor/actor_task.cc:973-988`). The vote is `kUserVisible` for a tab in the
+background (S: `components/performance_manager/priority/glic_actuation_priority_voter.cc:112-130`). A DevTools
+session gets the first of the two when it asks for focus emulation, as cua's service does at attach (S:
+`content/browser/devtools/protocol/emulation_handler.cc:1051-1067`), and never the second: no voter reads a
+DevTools session (S: `components/performance_manager/performance_manager_lifetime.cc:71-147`), and on Linux a
+session with focus emulation moved none of 24 lowered renderers (M: `linux/prio-*`). That is the whole of #610's
+cause on macOS in one line: the page is made to paint and to say it is visible, in a process the system has been
+told to suppress. The request drafted is the missing half: a `kUserVisible` vote while a session has focus emulation
+on.
+
+**`kUserVisible` would be enough.** With the loading voter on, the new tabs on 157 were hidden, debugged tabs
+whose highest vote was `kUserVisible` (S: "Why"), and they are the `churn` cell that ran at 1.4 ms a command under
+load, 0 of 1440 at 250 ms or more (M: `macos/run-46276440406-ab2`, `-ab3`). The task role of those renderers was not
+read on macOS (U).
+
+**A route found: Chrome's own force-foreground policies.** Chrome has two enterprise policies that vote
+`kUserBlocking` for background content: `ForceForegroundPriorityForAllTabs` (Chrome 146 on) for every frame, and
+`ForceForegroundPriorityForUrls` (149 on) for the frames of a list of sites (S: `components/policy/resources/
+templates/policy_definitions/Miscellaneous/`; `components/performance_manager/priority/force_foreground_voter.cc`,
+`force_foreground_voter_for_urls.cc`). Not measured yet; by the source:
+
+- **What it takes on a Mac.** Chrome reads policy from a preferences domain: `com.google.Chrome`, and
+  `com.google.ChromeForTesting` for a Chrome for Testing (S: `chrome/browser/policy/
+  chrome_browser_policy_connector.cc:329-347`). A value macOS counts as forced, which a configuration profile or a
+  file under `/Library/Managed Preferences` gives and an administrator must place, is taken as mandatory; any other
+  value in the domain, a user's own `defaults write` included, is taken at the recommended level (S:
+  `components/policy/core/common/policy_loader_mac.mm:118-141`). Both prefs these policies set are read without
+  asking whether they are managed (S: `components/performance_manager/user_tuning/prefs.cc:22-27`;
+  `chrome/browser/performance_manager/user_tuning/profile_force_foreground_priority_list_helper.cc:67-78`), so by the
+  source the recommended level is enough and no administrator is needed (U until measured). The all-tabs policy is
+  read when the browser starts; the list follows policy reloads, every 15 minutes
+  (S: `components/policy/core/common/async_policy_loader.cc:30`).
+- **What it costs.** Every background tab of a listed site, the person's own included, runs at foreground priority
+  at all times, whether an agent is driving it or not; with the all-tabs policy every background tab does, and the
+  policy's own text says that this "may slightly impact the responsiveness of the active tab". A browser with any
+  platform policy set counts as having machine-level policies (S: `chrome_browser_policy_connector.cc:132-145`), so
+  Chrome may tell the person that their browser is managed (U).
+- **What it does not need.** No change in Chromium, no window of cua's own, no launch flag.
+
+**The question for the owner:** whether cua should ever point a person to this, for instance by documenting
+`ForceForegroundPriorityForUrls` for the sites an agent works on. It is the one route found that would lift cua's tab
+on a person's own Chrome today. Neither cua's code nor its documentation offers it until the owner decides, and the
+numbers come first.

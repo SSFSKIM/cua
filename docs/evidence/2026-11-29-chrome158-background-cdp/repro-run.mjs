@@ -53,14 +53,18 @@ function renderers() {
   }
   return out;
 }
+let taskVia;                                       // which way taskinfo answered the first time: 'taskinfo', 'sudo' or 'none'
 function taskPolicy(pid) {
   if (platform() !== 'darwin') return null;
+  if (taskVia === 'none') return {via: 'none'};
   for (const argv of [['taskinfo', String(pid)], ['sudo', '-n', 'taskinfo', String(pid)]]) {
-    const r = spawnSync(argv[0], argv.slice(1), {encoding: 'utf8', timeout: 8000});
+    if (taskVia && taskVia !== argv[0]) continue;
+    const r = spawnSync(argv[0], argv.slice(1), {encoding: 'utf8', timeout: 5000});
     const lines = (r.stdout ?? '').split('\n').map(l => l.trim().replace(/\s+/g, ' '))
       .filter(l => /role|qos|darwin|suppress|\bsup\b|\bbg\b|tier|latency|throughput|apptype|lowpri|priority/i.test(l) && !l.includes('/'));
-    if (r.status === 0 && lines.length) return {via: argv[0], lines: lines.slice(0, 60).map(l => l.slice(0, 110))};
+    if (r.status === 0 && lines.length) { taskVia = argv[0]; return {via: argv[0], lines: lines.slice(0, 60).map(l => l.slice(0, 110))}; }
   }
+  taskVia ??= 'none';
   return {via: 'none'};
 }
 async function rendererOf(prefix) {

@@ -63,10 +63,10 @@ test('a probe that did not post is named from its answer', () => {
   assert.match(probeProblem(undefined), /no answer/);
   assert.equal(probeProblem({selected: true, selectedAt: 7}), null, 'a switch posts nothing and is timed by selectedAt');
   assert.match(probeProblem({selected: false, selectedAt: 7}), /not selected/);
-  // A probe that refused at its post boundary (KeystrokeProbe.swift keystrokeGate, ruling 1342's follow-up): the named
+  // A probe that refused at its post boundary (KeystrokeProbe.swift keystrokeGate, rulings 1342 and 1344): the named
   // window not shown to hold the keyboard. Nothing went from there on: no verdict, with its reason.
-  const refused = {postedAt: 5, units: 2, refused: 'a system prompt\'s window is on screen above the named one (com.apple.SecurityAgent, layer 1000)'};
-  assert.equal(probeProblem(refused), 'the probe refused to post: a system prompt\'s window is on screen above the named one (com.apple.SecurityAgent, layer 1000)');
+  const refused = {postedAt: 5, units: 2, refused: 'a system prompt is the frontmost application (com.apple.SecurityAgent): the keyboard may be its'};
+  assert.equal(probeProblem(refused), 'the probe refused to post: a system prompt is the frontmost application (com.apple.SecurityAgent): the keyboard may be its');
   assert.match(probeProblem({...refused, sentAt: 6, sentDoneAt: 6}), /refused to post/, 'after some keys went too');
 });
 

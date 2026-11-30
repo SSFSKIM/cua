@@ -268,8 +268,11 @@ final class KeystrokeProbeTests: XCTestCase {
 
   private var namedHoldsKey: FocusReading { FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: named.bounds) }
 
-  private func gate(_ windows: [[String: Any]]?, focus: FocusReading? = nil, bundles: [pid_t: String] = [:], engine: Set<pid_t> = []) -> KeystrokeGate {
-    keystrokeGate(named: named, windows: windows, isEngine: { engine.contains($0) }, bundleId: { bundles[$0] }, focus: focus ?? namedHoldsKey)
+  /// `frontmost`: the frontmost application's pid as read (the named app's unless given; nil inside: unread).
+  private func gate(_ windows: [[String: Any]]?, focus: FocusReading? = nil, frontmost: pid_t?? = .some(600), bundles: [pid_t: String] = [:],
+                    engine: Set<pid_t> = []) -> KeystrokeGate {
+    keystrokeGate(named: named, windows: windows, isEngine: { engine.contains($0) }, bundleId: { bundles[$0] }, focus: focus ?? namedHoldsKey,
+                  frontmost: frontmost ?? nil)
   }
 
   private func refusal(_ result: KeystrokeGate, file: StaticString = #filePath, line: UInt = #line) -> String {
@@ -285,31 +288,55 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(gate([listed(610, layer: 0, elsewhere)] + session), .frontLost)
   }
 
-  /// A system prompt's or alert's window above layer 0 is in front of every application window, and the keyboard may be
-  /// its though the named window is still the first at layer 0: refused, by its bundle id or, unread, its process name.
-  func testAPromptOrAlertAboveTheWindowsRefusesThePost() {
-    let alert = listed(95, layer: 8, elsewhere, owner: "UserNotificationCenter")
-    XCTAssertTrue(refusal(gate([alert] + session, bundles: [95: "com.apple.UserNotificationCenter"])).contains("system prompt"))
-    XCTAssertTrue(refusal(gate([alert] + session)).contains("UserNotificationCenter"), "by name when no bundle id was read")
-    let agent = listed(96, layer: 1000, elsewhere, owner: "SecurityAgent")
-    XCTAssertTrue(refusal(gate([agent] + session)).contains("layer 1000"))
-    let tcc = listed(97, layer: 2000, elsewhere, owner: "universalAccessAuthWarn")
-    XCTAssertTrue(refusal(gate([tcc] + session, bundles: [97: "com.apple.accessibility.universalAccessAuthWarn"])).contains("system prompt"))
-    // A prompt's window behind the named one at layer 0 is not in front of it.
-    XCTAssertEqual(gate(session + [listed(95, layer: 0, elsewhere, owner: "UserNotificationCenter")]), .open)
+  /// The keys go to the key holder, so a prompt on screen is no refusal by itself: a hosted venue holds UserNotificationCenter
+  /// alerts above layer 0 for a whole sitting, clear of the scenes, neither key nor frontmost, and the named window
+  /// holding the key is open beside them.
+  func testAHeldAlertThatIsNeitherKeyNorFrontLeavesTheGateOpen() {
+    let held = [listed(95, layer: 8, CGRect(x: 830, y: 40, width: 260, height: 120), owner: "UserNotificationCenter"),
+                listed(95, layer: 8, CGRect(x: 830, y: 180, width: 260, height: 120), owner: "UserNotificationCenter")]
+    XCTAssertEqual(gate(held + session, bundles: [95: "com.apple.UserNotificationCenter"]), .open)
+    XCTAssertEqual(gate(held + session), .open, "by process name alike")
+  }
+
+  /// A system prompt that is the focused or the frontmost application holds, or may hold, the keyboard: refused, named by
+  /// its bundle id, or by its window's process name where no bundle id was read.
+  func testAPromptThatIsTheFocusedOrFrontmostApplicationRefusesThePost() {
+    let prompts: [(pid_t, String, String, Int)] = [(95, "com.apple.UserNotificationCenter", "UserNotificationCenter", 8),
+                                                   (96, "com.apple.SecurityAgent", "SecurityAgent", 1000),
+                                                   (97, "com.apple.accessibility.universalAccessAuthWarn", "universalAccessAuthWarn", 2000)]
+    for (pid, bundle, name, layer) in prompts {
+      let windows = [listed(pid, layer: layer, elsewhere, owner: name)] + session
+      let focused = FocusReading(appPid: pid, bundleIdentifier: bundle, windowPid: pid, windowFrame: elsewhere)
+      XCTAssertTrue(refusal(gate(windows, focus: focused, bundles: [pid: bundle])).contains(bundle), "\(name) focused")
+      // Frontmost while the named window still reads as focused: refused by the frontmost reading alone.
+      XCTAssertTrue(refusal(gate(windows, frontmost: pid, bundles: [pid: bundle])).contains(bundle), "\(name) frontmost")
+      XCTAssertTrue(refusal(gate(windows, frontmost: pid)).contains(name), "\(name) frontmost, by process name")
+    }
+    // A prompt app frontmost with no window listed is still refused, by its bundle id.
+    XCTAssertTrue(refusal(gate(session, frontmost: 96, bundles: [96: "com.apple.SecurityAgent"])).contains("com.apple.SecurityAgent"))
+  }
+
+  /// Any other application's window above layer 0 whose owner is focused or frontmost refuses too: the keys may be its.
+  func testAWindowAboveLayer0OfTheFocusedOrFrontmostApplicationRefusesThePost() {
+    let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
+    XCTAssertTrue(refusal(gate([floating] + session, frontmost: 610)).contains("layer 3"))
+    XCTAssertEqual(gate([floating] + session), .open, "neither key nor front")
   }
 
   /// The key held by any other window, whatever its layer or owner, refuses: another app's, or another of the named app's.
   func testAKeyWindowThatIsNotTheNamedOneRefusesThePost() {
     let floating = listed(610, layer: 3, elsewhere, owner: "Helper")
     let other = FocusReading(appPid: 610, bundleIdentifier: nil, windowPid: 610, windowFrame: elsewhere)
-    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("does not hold the keyboard"))
+    XCTAssertTrue(refusal(gate([floating] + session, focus: other)).contains("(Helper, layer 3) belongs to the focused"))
+    XCTAssertTrue(refusal(gate(session + [listed(610, layer: 0, elsewhere)], focus: other)).contains("does not hold the keyboard"))
     let panel = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere)
     XCTAssertTrue(refusal(gate(session, focus: panel)).contains("does not hold the keyboard"))
   }
 
-  /// What cannot be read refuses: the window list, or the focused application or its focused window.
+  /// What cannot be read refuses: the window list, the focused application or its focused window, or the frontmost
+  /// application.
   func testAnUnreadableListOrKeyHolderRefusesThePost() {
+    XCTAssertTrue(refusal(gate(session, frontmost: .some(nil))).contains("frontmost application could not be read"))
     XCTAssertTrue(refusal(gate(nil)).contains("window list could not be read"))
     XCTAssertTrue(refusal(gate(session, focus: FocusReading(appPid: nil, bundleIdentifier: nil, windowPid: nil, windowFrame: nil))).contains("could not be read"))
     XCTAssertTrue(refusal(gate(session, focus: FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: nil))).contains("could not be read"))

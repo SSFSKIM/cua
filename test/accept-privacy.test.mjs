@@ -137,6 +137,13 @@ test('ipv4: a public or Tailscale-range address hits; loopback, private, link-lo
   assert.equal(hit('ipv4', 'chrome 130.0.6723.92, 1.2.3, 300.1.1.1, 1.2.3.4.5'), 0);
 });
 
+test('ipv6: a global or compressed address hits; ::1, link-local, unique-local, multicast, mapped, documentation, code and MAC shapes do not', () => {
+  assert.equal(hit('ipv6', 'net 2a0f:1234:5678:9abc::/64 and 2606:4700:4700::1111 and 1:2:3:4:5:6:7:8'), 3);
+  assert.equal(hit('ipv6', ':: ::1 fe80::1%en0 fd00::7 fc00::1 ff02::1 ::ffff:1.2.3.4 2001:db8::5 2001:0db8:85a3::8a2e'), 0);
+  assert.equal(hit('ipv6', 'std::vector Cache::add cafe::bad 12:34:56 aa:bb:cc:dd:ee:ff a.b::c'), 0);
+  assert.equal(hit('ipv6', 'host [2606:4700::6810] port'), 1);
+});
+
 test('token: credential prefixes hit, ordinary text does not', () => {
   const tokens = [
     ['gh', 'p_', 'a'.repeat(36)], ['github_pat_', 'b'.repeat(30)], ['s', 'k-', 'c'.repeat(24)], ['xo', 'xb-', '1234567890-abc'],
@@ -156,6 +163,17 @@ test('a home starts a path: a directory named home inside another path is not on
   assert.equal(homePathHits('/Users/owner/scratch-1/home/run/a /tmp/x1/home/runtimes/b ./home/run ../home/x'), 0);
   assert.equal(homePathHits('${ROOT:-/Users/alice/work} file:///home/bob/x "/home/carol" =/Users/dave/y'), 4);
   assert.equal(scrubHomePaths('/Users/owner/s-1/home/run/a /home/bob/b', {placeholders: true}), '/Users/owner/s-1/home/run/a /home/user/b');
+});
+
+test('the CLI skips images, whose bytes only match by chance', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'privacy-'));
+  try {
+    writeFileSync(join(dir, 'shot.png'), Buffer.from('/home/alice/x 2606:4700:4700::1111 34.1.2.3', 'latin1'));
+    assert.equal(spawnSync(process.execPath, [CLI, dir], {encoding: 'utf8'}).status, 0);
+    assert.equal(spawnSync(process.execPath, [CLI, join(dir, 'shot.png')], {encoding: 'utf8'}).status, 1);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
 });
 
 test('the CLI reads inside .gz files, where a compressed home path hides', () => {
@@ -187,7 +205,7 @@ test('the CLI names the rules in a file and keeps the matched text out of its ou
     const counts = spawnSync(process.execPath, [CLI, '--counts', dir], {encoding: 'utf8'});
     assert.match(counts.stdout, /^home path: 1 files, 1 occurrences\nemail: 1 files, 1 occurrences\n/);
     assert.equal(spawnSync(process.execPath, [CLI, '--rules', 'nope', dir], {encoding: 'utf8'}).status, 2);
-    assert.deepEqual(RULES.map((r) => r.id), ['home', 'email', 'tailnet', 'machine', 'ipv4', 'token', 'private-key']);
+    assert.deepEqual(RULES.map((r) => r.id), ['home', 'email', 'tailnet', 'machine', 'ipv4', 'ipv6', 'token', 'private-key']);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

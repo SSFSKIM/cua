@@ -1,6 +1,6 @@
 // The privacy scan (rulings 1311, 1312). Committed evidence must not name a person or their machine. The rules, each
-// reported by file and rule name and never with the matched text: home path, email, tailnet, machine name, ipv4, token,
-// private key.
+// reported by file and rule name and never with the matched text: home path, email, tailnet, machine name, ipv4, ipv6,
+// token, private key.
 //
 // Home path: committed evidence must not name a person's home directory: `/Users/<name>` on macOS and `/home/<name>` on
 // Linux. The CI runners' own homes and the fixed placeholders are the exceptions, because they name no one.
@@ -90,6 +90,17 @@ const IPV4_KNOWN = new Set(['1.1.1.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '21.0.12
 export const ipv4Reportable = (ip) => !IPV4_ALLOWED.test(ip) && !IPV4_KNOWN.has(ip);
 const ipv4Hits = (text) => [...text.matchAll(IPV4)].filter((m) => ipv4Reportable(m[0])).length;
 
+// IPv6 addresses, full or `::`-compressed, with a digit in them (so `Foo::bar` and `cafe::bad` are not). Allowed:
+// `::` and `::1`, link-local (fe80::/10), unique local (fc00::/7), multicast (ff00::/8), IPv4-mapped (`::ffff:`) and the
+// documentation range 2001:db8::/32. Left out: an IPv6 address written with an embedded IPv4 tail, or without a `::` and
+// with fewer than eight groups; the rule reads text, not context, so a hex string joined by colons that has eight groups
+// (a hash fingerprint) would hit.
+const HEXTET = '[0-9A-Fa-f]{1,4}';
+export const IPV6 = new RegExp(`(?<![A-Za-z0-9_:.])(?:(?:${HEXTET}:){7}${HEXTET}|(?:${HEXTET}(?::${HEXTET}){0,6})?::(?:${HEXTET}(?::${HEXTET}){0,6})?)(?![A-Za-z0-9_:])`, 'g');
+const IPV6_ALLOWED = /^(?:::1?|[Ff][Ee][89AaBb][0-9A-Fa-f]:|[Ff][CcDd][0-9A-Fa-f]{2}:|[Ff][Ff][0-9A-Fa-f]{2}:|::[Ff]{4}:|2001:0?[Dd][Bb]8:)/;
+export const ipv6Reportable = (a) => /[0-9]/.test(a) && !IPV6_ALLOWED.test(a);
+const ipv6Hits = (text) => [...text.matchAll(IPV6)].filter((m) => ipv6Reportable(m[0])).length;
+
 // Token prefixes: lib.mjs's credential patterns minus the private-key header (its own rule), plus GitHub fine-grained
 // tokens, a wider Slack prefix and JWT-shaped strings.
 const KEY_HEADER = /-----BEGIN [A-Z ]*PRIVATE KEY-----/g;
@@ -108,6 +119,7 @@ export const RULES = [
   {id: 'tailnet', label: 'tailnet', count: (t) => countAll(TAILNET, t)},
   {id: 'machine', label: 'machine name', count: machineHits},
   {id: 'ipv4', label: 'ipv4', count: ipv4Hits},
+  {id: 'ipv6', label: 'ipv6', count: ipv6Hits},
   {id: 'token', label: 'token', count: (t) => new Set(TOKENS.flatMap((re) => [...t.matchAll(re)].map((m) => m.index))).size},
   {id: 'private-key', label: 'private key', count: (t) => countAll(KEY_HEADER, t)},
 ];
@@ -119,13 +131,16 @@ export function ruleHits(text, ids = RULES.map((r) => r.id)) {
   return out;
 }
 
+// Images hold no text for these rules to read (their bytes would only produce chance matches); they are reviewed by eye.
+const IMAGE = /\.(?:png|jpe?g|gif|webp|ico)$/i;
+
 function* filesUnder(path) {
   if (!statSync(path).isDirectory()) { yield path; return; }
   for (const e of readdirSync(path, {withFileTypes: true}).sort((a, b) => (a.name < b.name ? -1 : 1))) {
     if (e.name === '.git' || e.name === 'node_modules') continue;
     const p = join(path, e.name);
     if (e.isDirectory()) yield* filesUnder(p);
-    else if (e.isFile()) yield p;
+    else if (e.isFile() && !IMAGE.test(e.name)) yield p;
   }
 }
 

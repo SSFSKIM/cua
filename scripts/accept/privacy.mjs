@@ -35,11 +35,10 @@ const X_HOME = /^\/(?:Users|home)\/x+$/;
 const COMPONENT_END = /^(?:$|[\/\s"'`)\]}>\\,;:|*?!<[{])/;
 const exempt = (m, text, end) => (ALLOWED_HOMES.has(m) || X_HOME.test(m)) && COMPONENT_END.test(text.slice(end, end + 1));
 
-export function homePathHits(text) {
-  let n = 0;
-  for (const m of text.matchAll(HOME_PATH)) if (!exempt(m[0], text, m.index + m[0].length)) n++;
-  return n;
-}
+// [start, end) of each match of `re` in `text` that `keep(match)` admits: what a rule reports, and what a scrub withholds.
+const spansOf = (re, text, keep = () => true) => [...text.matchAll(re)].filter(keep).map((m) => [m.index, m.index + m[0].length]);
+const homeSpans = (text) => spansOf(HOME_PATH, text, (m) => !exempt(m[0], text, m.index + m[0].length));
+export const homePathHits = (text) => homeSpans(text).length;
 
 // Each home prefix that is not allowed becomes `~`; with `{placeholders: true}` the fixed placeholder for its system
 // (`/Users/owner`, `/home/user`); with `{sameLength: true}` the same system's prefix and a run of `x` as long as the name.
@@ -65,20 +64,18 @@ export const EMAIL_ALLOWED = [
 // index's Maintainer, Original-Maintainer and Uploaders lines name a project's role address, not a person using the repo.
 const NOT_A_TLD = /^(?:json|jsonl|service|socket|timer|target|mount|path|slice|scope|txt|md|mjs|cjs|js|ts|yaml|yml|toml|sh|py|rs|xml|html|css|log|conf|deb|gz|tgz|zip|pem|key|lock|swift|plist|rtf)$/i;
 const PACKAGE_ROLE_LINE = /^[ \t]*(?:Maintainer|Original-Maintainer|Uploaders):.*$/gim;
-const emailHits = (text) => {
-  let n = 0;
-  for (const m of text.replace(PACKAGE_ROLE_LINE, '').matchAll(EMAIL)) {
-    if (NOT_A_TLD.test(m[1].split('.').pop()) || EMAIL_ALLOWED.some((re) => re.test(m[0]) || re.test(m[1]))) continue;
-    n++;
-  }
-  return n;
+// (An address cannot cross a line, so one that overlaps a role line lies inside it.)
+const emailSpans = (text) => {
+  const roles = spansOf(PACKAGE_ROLE_LINE, text);
+  return spansOf(EMAIL, text, (m) => !roles.some(([start, end]) => m.index < end && m.index + m[0].length > start)
+    && !NOT_A_TLD.test(m[1].split('.').pop()) && !EMAIL_ALLOWED.some((re) => re.test(m[0]) || re.test(m[1])));
 };
 
 // Tailnet: a `.ts.net` host. The words tailscale and tailnet name a product and a concept, not a network.
 const TAILNET = /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net\b/gi;
 // Machine name: a `.local` hostname (mDNS). `host.local` is the placeholder; the words MacBook and Mac mini are allowed.
 export const LOCAL_HOST = /(?<![A-Za-z0-9.-])(?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]+\.local\b/g;
-const machineHits = (text) => [...text.matchAll(LOCAL_HOST)].filter((m) => m[0] !== 'host.local').length;
+const machineSpans = (text) => spansOf(LOCAL_HOST, text, (m) => m[0] !== 'host.local');
 
 // IPv4 addresses with valid octets. Allowed: loopback (127.x), 0.0.0.0, the limited broadcast, the documentation ranges
 // (192.0.2, 198.51.100, 203.0.113), private (RFC 1918) and link-local (169.254) addresses, the reserved 240.0.0.0/4,
@@ -88,7 +85,7 @@ export const IPV4 = /(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4
 const IPV4_ALLOWED = /^(?:127\.|0\.0\.0\.0$|255\.255\.255\.255$|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|2(?:4\d|5[0-5])\.)/;
 const IPV4_KNOWN = new Set(['1.1.1.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '21.0.12.1', '24.2.7.2', '1.21.1.11', '1.4.99.1']);
 export const ipv4Reportable = (ip) => !IPV4_ALLOWED.test(ip) && !IPV4_KNOWN.has(ip);
-const ipv4Hits = (text) => [...text.matchAll(IPV4)].filter((m) => ipv4Reportable(m[0])).length;
+const ipv4Spans = (text) => spansOf(IPV4, text, (m) => ipv4Reportable(m[0]));
 
 // IPv6 addresses, full or `::`-compressed, with a digit in them (so `Foo::bar` and `cafe::bad` are not). Allowed:
 // `::` and `::1`, link-local (fe80::/10), unique local (fc00::/7), multicast (ff00::/8), IPv4-mapped (`::ffff:`) and the
@@ -99,7 +96,7 @@ const HEXTET = '[0-9A-Fa-f]{1,4}';
 export const IPV6 = new RegExp(`(?<![A-Za-z0-9_:.])(?:(?:${HEXTET}:){7}${HEXTET}|(?:${HEXTET}(?::${HEXTET}){0,6})?::(?:${HEXTET}(?::${HEXTET}){0,6})?)(?![A-Za-z0-9_:])`, 'g');
 const IPV6_ALLOWED = /^(?:::1?|[Ff][Ee][89AaBb][0-9A-Fa-f]:|[Ff][CcDd][0-9A-Fa-f]{2}:|[Ff][Ff][0-9A-Fa-f]{2}:|::[Ff]{4}:|2001:0?[Dd][Bb]8:)/;
 export const ipv6Reportable = (a) => /[0-9]/.test(a) && !IPV6_ALLOWED.test(a);
-const ipv6Hits = (text) => [...text.matchAll(IPV6)].filter((m) => ipv6Reportable(m[0])).length;
+const ipv6Spans = (text) => spansOf(IPV6, text, (m) => ipv6Reportable(m[0]));
 
 // Token prefixes: lib.mjs's credential patterns minus the private-key header (its own rule), plus GitHub fine-grained
 // tokens, a wider Slack prefix and JWT-shaped strings.
@@ -113,11 +110,26 @@ const TOKENS = () => tokens ??= [
   /\bxox[a-z]?-[A-Za-z0-9-]{10,}/g,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*/g,
 ];
-const countAll = (re, text) => [...text.matchAll(re)].length;
-// For a scrub (./tap-diagnostics.mjs): `text` with every token rule's match withheld as `mark`, overlapping matches
-// withheld as one span (their union, so no part of the longest survives, a JWT's signature included).
-export function redactTokens(text, mark = '<withheld>') {
-  const spans = TOKENS().flatMap((re) => [...text.matchAll(re)].map((m) => [m.index, m.index + m[0].length])).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+// Whether `text` holds a private key's header (the private-key rule).
+export const hasPrivateKey = (text) => text.search(KEY_HEADER) >= 0;
+
+// id, the name a report prints, the spans of a text the rule reports, and their count (one per start: token rules that
+// match at one place are one occurrence).
+export const RULES = [
+  {id: 'home', label: 'home path', spans: homeSpans},
+  {id: 'email', label: 'email', spans: emailSpans},
+  {id: 'tailnet', label: 'tailnet', spans: (t) => spansOf(TAILNET, t)},
+  {id: 'machine', label: 'machine name', spans: machineSpans},
+  {id: 'ipv4', label: 'ipv4', spans: ipv4Spans},
+  {id: 'ipv6', label: 'ipv6', spans: ipv6Spans},
+  {id: 'token', label: 'token', spans: (t) => TOKENS().flatMap((re) => spansOf(re, t))},
+  {id: 'private-key', label: 'private key', spans: (t) => spansOf(KEY_HEADER, t)},
+].map((r) => ({...r, count: (t) => new Set(r.spans(t).map(([start]) => start)).size}));
+
+// For a scrub (./tap-diagnostics.mjs): `text` with every match of the rules `ids` withheld as `mark`, overlapping
+// matches withheld as one span (their union, so no part of the longest survives, a JWT's signature included).
+export function redactRules(text, ids, mark = '<withheld>') {
+  const spans = RULES.filter((r) => ids.includes(r.id)).flatMap((r) => r.spans(text)).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   let out = '', at = 0;
   for (let i = 0; i < spans.length;) {
     let [start, end] = spans[i++];
@@ -127,20 +139,6 @@ export function redactTokens(text, mark = '<withheld>') {
   }
   return out + text.slice(at);
 }
-// Whether `text` holds a private key's header (the private-key rule).
-export const hasPrivateKey = (text) => text.search(KEY_HEADER) >= 0;
-
-// id, the name a report prints, and the rule's occurrence count in a text.
-export const RULES = [
-  {id: 'home', label: 'home path', count: homePathHits},
-  {id: 'email', label: 'email', count: emailHits},
-  {id: 'tailnet', label: 'tailnet', count: (t) => countAll(TAILNET, t)},
-  {id: 'machine', label: 'machine name', count: machineHits},
-  {id: 'ipv4', label: 'ipv4', count: ipv4Hits},
-  {id: 'ipv6', label: 'ipv6', count: ipv6Hits},
-  {id: 'token', label: 'token', count: (t) => new Set(TOKENS().flatMap((re) => [...t.matchAll(re)].map((m) => m.index))).size},
-  {id: 'private-key', label: 'private key', count: (t) => countAll(KEY_HEADER, t)},
-];
 
 // -> {ruleId: occurrences} for the rules that hit in `text`.
 export function ruleHits(text, ids = RULES.map((r) => r.id)) {

@@ -2,20 +2,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {realpathSync, writeFileSync} from 'node:fs';
+import {mkdirSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 import {tapDiagnostics, testReporterEnv, testSummary, skipReasons, suiteVerdict} from '../scripts/accept/lib.mjs';
 import {FAILURE_PREFIX, COMPLETE_PREFIX} from '../scripts/accept/tap-diagnostics.mjs';
+import {ruleHits} from '../scripts/accept/privacy.mjs';
 import {projectSlug} from '../src/secrets/store.mjs';
 
 const REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !['NODE_OPTIONS', 'NODE_TEST_CONTEXT'].includes(key)));
-function actualFailure(t, body, {name = 'failure.mjs', env = {}} = {}) {
+// One failing test in a scratch checkout: `name` its path there, `head` lines before it (imports), `files` other files
+// beside it ({path: text}).
+function actualFailure(t, body, {name = 'failure.mjs', env = {}, testName = 'actual failure', head = '', files = {}} = {}) {
   const scratchDir = scratch('cua diagnostic path '); t.after(scratchDir.cleanup);
   const dir = realpathSync(scratchDir.dir), file = join(dir, name);
-  writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';\ntest('actual failure', () => { ${body.replaceAll('$ROOT', dir)} });\n`);
+  for (const [path, text] of Object.entries({...files, [name]: ''})) { mkdirSync(dirname(join(dir, path)), {recursive: true}); writeFileSync(join(dir, path), text); }
+  writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';${head}\ntest(${JSON.stringify(testName)}, () => { ${body.replaceAll('$ROOT', dir)} });\n`);
   const run = reporter => spawnSync(process.execPath, ['--test', `--test-reporter=${reporter}`, file], {cwd: dir, encoding: 'utf8', env: {...outsideRunner(), ...env}});
   const tap = run('tap'), structured = run(REPORTER);
   assert.equal(tap.status, 1, tap.stderr); assert.equal(structured.status, 1, structured.stderr);
@@ -269,4 +273,25 @@ test('a token whose boundary is an ANSI escape is withheld, not joined to the ne
   const [failure] = actualFailure(t, `assert.equal(1, 2, ${JSON.stringify(`key ${key}\u001b[0mword`)});`).diagnostics.failures;
   assert.ok(!failure.error.includes(key), failure.error);
   assert.match(failure.error, /<withheld>/);
+});
+
+// Whole-branch review, scalpel-1#3 (ruling 1335): recorded failure text passes the same privacy rules as committed
+// evidence (privacy.mjs, all eight), not only its token and home rules: a connection error naming a machine, an address
+// or a person is recorded with each withheld, in the message, in an operand and in a name. A field the cut itself would
+// leave a hit in (an address cut to a shorter, reportable one) passes too.
+test('recorded failure text passes every evidence privacy rule: emails, machine names, tailnet names and addresses are withheld', t => {
+  const at = ['someone', '@', 'corp-mail.com'].join('');
+  const value = `connect ECONNREFUSED janes-mini.local:22 as ${at} via box.tail1234.ts.net 100.101.102.103 and 2606:4700::1111; ok 127.0.0.1 host.local`;
+  const {output, diagnostics} = actualFailure(t, `assert.equal(${JSON.stringify(value)}, 'other', ${JSON.stringify(value)});`);
+  const [failure] = diagnostics.failures;
+  for (const field of [failure.error, failure.actual.inspect]) {
+    assert.deepEqual(ruleHits(field), {}, 'no rule hits');
+    assert.match(field, /connect ECONNREFUSED <withheld>:22 as <withheld> via <withheld> <withheld> and <withheld>; ok 127\.0\.0\.1 host\.local/);
+  }
+  for (const part of ['janes-mini', 'corp-mail', 'tail1234', '100.101', '2606:']) assert.ok(!output.includes(part), part);
+  const named = actualFailure(t, 'throw new Error("x");', {testName: `reaches ${at}`}).diagnostics.failures[0];
+  assert.deepEqual(ruleHits(named.name), {});
+  // The cut leaves `1.2.3.4` of `1.2.3.456`, a reportable address: it is withheld too.
+  const [cut] = actualFailure(t, `throw new Error(${JSON.stringify('x'.repeat(4089) + ' 1.2.3.456')});`).diagnostics.failures;
+  assert.deepEqual(ruleHits(cut.error), {}, 'the cut field passes');
 });

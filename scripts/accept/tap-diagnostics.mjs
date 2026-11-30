@@ -8,7 +8,7 @@ import {basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inspect} from 'node:util';
 import {projectSlug} from '../../src/secrets/store.mjs';
-import {hasPrivateKey, redactTokens, scrubHomePaths} from './privacy.mjs';
+import {hasPrivateKey, redactRules, ruleHits, RULES, scrubHomePaths} from './privacy.mjs';
 
 const ENUMS = {
   failureType: new Set(['testCodeFailure', 'subtestsFailed', 'cancelledByParent', 'testTimeoutFailure', 'hookFailed', 'testAborted', 'uncaughtException', 'unhandledRejection']),
@@ -24,25 +24,43 @@ const ownHome = () => {
   const home = homedir().replace(/\/+$/, '');
   return home.split('/').filter(Boolean).length >= 2 ? home : null;
 };
-// Text as a record may hold it, or null when it holds a private key (the field is then withheld whole): every credential
-// the privacy scan knows withheld (privacy.mjs redactTokens); the reporter's home, as written and as the secret store's
-// slug of it (src/secrets/store.mjs projectSlug: every character but an ASCII letter or digit a "-", as a project's store
-// names a checkout), then any home directory (this rule's, and the privacy scan's) as `~`; every
-// line break escaped so nothing can start a line of its own; then cut at `cap` characters, marked when cut. Everything is
-// redacted before anything is cut.
-function scrub(value, cap) {
-  let text = String(value);
-  if (hasPrivateKey(text)) return null;
-  text = redactTokens(text);
-  const home = ownHome();
-  if (home) text = text.replaceAll(home, '~').replaceAll(projectSlug(home), '~');
-  text = scrubHomePaths(text.replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~'))
-    .replace(/[\r\n\u{85}\u{2028}\u{2029}]/gu, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-  return text.length > cap ? `${text.slice(0, cap)}… (${text.length - cap} more characters)` : text;
+// The evidence privacy rules (privacy.mjs, ruling 1335) whose every match a scrub withholds in place: all but the home
+// path's (a home becomes `~`) and the private key's (which withholds the field). Read on use: privacy.mjs imports lib.mjs,
+// which re-exports this module, so RULES may not be initialized while this module evaluates.
+const IN_PLACE = () => RULES.map(r => r.id).filter(id => id !== 'home' && id !== 'private-key');
+// `text` with what the evidence privacy rules report taken out, or null when it holds a private key: every match of the
+// IN_PLACE rules withheld (privacy.mjs redactRules); the reporter's home, as written and as the secret store's slug of it
+// (src/secrets/store.mjs projectSlug: every character but an ASCII letter or digit a "-", as a project's store names a
+// checkout), then any home directory (this rule's, and the privacy scan's) as `~`. Repeated until nothing changes: a
+// withheld match can expose another (an address a following one's match kept from matching).
+function clean(text) {
+  for (let pass = 0; pass < 4; pass++) {
+    if (hasPrivateKey(text)) return null;
+    let next = redactRules(text, IN_PLACE());
+    const home = ownHome();
+    if (home) next = next.replaceAll(home, '~').replaceAll(projectSlug(home), '~');
+    next = scrubHomePaths(next.replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~'));
+    if (next === text) break;
+    text = next;
+  }
+  return text;
 }
-export const diagnosticName = value => scrub(value, 1000) ?? '<withheld>';
+// Text as a record may hold it, or {why} when the field is withheld whole: `clean`, every line break escaped so nothing
+// can start a line of its own, then cut at `cap` characters, marked when cut. Everything is redacted before anything is
+// cut; the cut text is cleaned again (a cut can leave a hit, an address cut to a shorter one) and must then pass every
+// evidence privacy rule, or the field is withheld.
+function scrub(value, cap) {
+  let text = clean(String(value));
+  if (text === null) return {why: 'private key'};
+  text = text.replace(/[\r\n\u{85}\u{2028}\u{2029}]/gu, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  text = clean(text.length > cap ? `${text.slice(0, cap)}… (${text.length - cap} more characters)` : text);
+  if (text === null) return {why: 'private key'};
+  return Object.keys(ruleHits(text)).length ? {why: 'privacy rule'} : text;
+}
+const scrubbed = text => typeof text === 'string';
+export const diagnosticName = value => { const text = scrub(value, 1000); return scrubbed(text) ? text : '<withheld>'; };
 // A field scrub withholds whole: what it was, and why.
-const keyWithheld = value => ({...withheld(value), why: 'private key'});
+const fieldWithheld = (value, {why}) => ({...withheld(value), why});
 // A message, and an operand's rendering, are each at most FIELD_CHARS characters (and the mark of the cut).
 const FIELD_CHARS = 4096;
 // An operand: a finite number, a boolean or null as itself; anything else as its util.inspect rendering, scrubbed.
@@ -53,7 +71,7 @@ function operand(value) {
   let rendered;
   try { rendered = inspect(value, {depth: 4, breakLength: Infinity, maxStringLength: Infinity}); } catch { return withheld(value); }
   const text = scrub(rendered, FIELD_CHARS);
-  return text === null ? keyWithheld(value) : {type: value === null ? 'null' : typeof value, inspect: text};
+  return scrubbed(text) ? {type: value === null ? 'null' : typeof value, inspect: text} : fieldWithheld(value, text);
 }
 // The message of a failure whose operands are recorded. Node's text can hold an operand it rendered and cut before any
 // scrub saw it whole, so none of it is kept: its own message (generatedMessage) is a summary from the operator, and a
@@ -67,9 +85,9 @@ const DIFF_HEADING = /\n(?:\+ )?actual - expected\n/;
 const APPENDS_DIFF = new Set(['strictEqual', 'deepStrictEqual', 'partialDeepStrictEqual']);
 function ownMessage(error) {
   if (error.generatedMessage === true) return `assertion failed${ENUMS.operator.has(error.operator) ? ` (${error.operator})` : ''}`;
-  // Tokens redacted before the escapes go too: stripping one can join a token to the word after it, which erases the
-  // boundary its shape needs (the scrub redacts again after, for a token the escapes split).
-  const text = redactTokens(error.message).replace(ANSI, '');
+  // Matches withheld before the escapes go too: stripping one can join a token or an address to the word beside it,
+  // which erases the boundary its shape needs (the scrub redacts again after, for one the escapes split).
+  const text = redactRules(error.message, IN_PLACE()).replace(ANSI, '');
   const heading = DIFF_HEADING.exec(text);
   if (heading) return text.slice(0, heading.index);
   if (!APPENDS_DIFF.has(error.operator)) return text;
@@ -107,8 +125,8 @@ export function failureDiagnostic(data, {root}) {
   if (secrets || typeof error.message !== 'string') result.error = withheld(error.message);
   else {
     const own = 'actual' in error || 'expected' in error ? ownMessage(error) : error.message;
-    const message = own === null ? null : scrub(own, FIELD_CHARS);
-    result.error = own === null ? {...withheld(error.message), why: 'the diff Node appends could not be told from the message'} : message === null ? keyWithheld(error.message) : message;
+    const message = own === null ? {why: 'the diff Node appends could not be told from the message'} : scrub(own, FIELD_CHARS);
+    result.error = scrubbed(message) ? message : fieldWithheld(error.message, message);
   }
   result.stack = typeof error.stack === 'string' ? error.stack.split('\n').slice(1).map(line => {
     // Only the terminal parenthesized coordinate, or a standalone frame, can be a source location. A function label

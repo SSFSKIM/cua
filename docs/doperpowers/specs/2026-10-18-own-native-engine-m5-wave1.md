@@ -290,9 +290,10 @@ session's to add on `docs/117-progress`).
     around its first event. A key counts as before or after only when the gap between the intervals exceeds 1 ms;
     otherwise it is NO VERDICT. A 0.3.6 record is NO VERDICT, so the C proof runs on 0.3.7 or later.
   - Before each post the keystroke probe now checks who holds the keyboard. It refuses (NO VERDICT, with the reason)
-    when the window list is unread, when a system prompt's or alert's window is on screen above layer 0, or when the
-    focused window is not the named one or cannot be read. Before, it checked only the first layer-0 window. C's
-    probe rows stand (its record says why).
+    when the window list, the focused window or the frontmost application is unread; when a system prompt is the
+    focused or frontmost application, or a window above layer 0 belongs to either; or when the focused window is not
+    the named one. A prompt merely on screen, neither key nor front (C's two held UserNotificationCenter alerts), is
+    no refusal. Before, it checked only the first layer-0 window. C's probe rows stand (its record says why).
   - Also fixed:
     - the alert guard keeps an Open panel with unread bounds as an unread target;
     - the split judge refuses a PASS step backed only by an incomplete record;

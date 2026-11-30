@@ -40,6 +40,8 @@ function jobOf({dir, results, problems = [], hardware = null, report = null}, sc
 // -> {scheduled: [step id], missing: [step id], absent: [step id]}.
 const LANE_STEP = /^(matrix|speed-extra|save-sheet)-(vendor|cua)-(\d+)$/;
 const STEP_CELL = Object.freeze({matrix: 'matrix', 'speed-extra': 'speed-extra', 'save-sheet': 'intervention-save-sheet'});
+// The step statuses an incomplete record can honestly stand under: no verdict, or a failure.
+const ADMITS_INCOMPLETE = new Set(['NO VERDICT', 'FAIL']);
 function scheduledLanes(report, ours) {
   const scheduled = (report?.steps ?? []).map(s => s?.id).filter(id => LANE_STEP.test(id ?? ''));
   const recorded = (id, complete = true) => {
@@ -168,6 +170,13 @@ export function jobsCheck(jobs, {base = null, scenesOf, lastJudged = null} = {})
     if (j.unread.length) refused.push(`${j.dir} holds records that could not be read (${j.unread.join('; ')})`);
     for (const id of j.lanes.absent.filter(id => !stops.some(s => s.id === id))) {
       refused.push(`${j.dir} holds no record of ${id}, whose step ${given.report.steps.find(s => s.id === id).status}: its artifact is not the run's whole record`);
+    }
+    // A record that is there but not complete is the judge's to read only where its step said so (NO VERDICT, or a
+    // failure): a PASS (or any other verdict) on it alone would grade the sitting with nothing proven under it, and a
+    // save-sheet-only split has no matrix judge to re-read the record.
+    for (const id of j.lanes.missing.filter(id => !j.lanes.absent.includes(id) && !stops.some(s => s.id === id))) {
+      const status = given.report.steps.find(s => s.id === id).status;
+      if (!ADMITS_INCOMPLETE.has(status)) refused.push(`${j.dir} holds only an incomplete record of ${id}, whose step ${status}: a verdict needs a complete record`);
     }
   }
   if (under) {

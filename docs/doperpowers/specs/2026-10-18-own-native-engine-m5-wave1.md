@@ -263,6 +263,10 @@ session's to add on `docs/117-progress`).
 
 ## Decision Log
 
+- 2026-11-30, ruling 1324: the prompt's bundle id is corrected to com.apple.accessibility.universalAccessAuthWarn as
+  a fact, and 1316's other conditions stay strict. Sitting C's records were checked read-only for that process: no
+  window, focus reading or permissionsPending appears in any of them, so no verdict changes. C's record notes it
+  (5935f41ea).
 - 2026-11-30, ruling 1316, after D's attempt 2 (46329433396):
   - (1) Each skip accept-native declares names the exact reason it cannot run on the host, gated by a condition that
     holds there (the platform, a missing tool), never a blanket one. A skip that could run on macOS is fixed to run.
@@ -271,9 +275,9 @@ session's to add on `docs/117-progress`).
     TextEdit running and leaves it, and textedit-down ends it by identity. The quit-by-identity path loses its live
     proof: under #196 it could not pass on any machine, because TextEdit always holds off-screen layer-0 windows of its
     own. Main registered that as its own ticket (relates #196).
-  - (3) T3b: a key window held only by a system-prompt app, matched by bundle id (com.apple.universalAccessAuthWarn),
-    does not block a cell when all of these hold. The id is com.apple.accessibility.universalAccessAuthWarn, as
-    attempt 3 read it; the ruling's shorter form was an inference.
+  - (3) T3b: a key window held only by a system-prompt app, matched by bundle id (com.apple.universalAccessAuthWarn;
+    id corrected to com.apple.accessibility.universalAccessAuthWarn, 1324), does not block a cell when all of these
+    hold:
     - TextEdit is frontmost.
     - The prompt's window does not overlap TextEdit's under the alert-guard rule (1154/1160/1164).
     - The cell types nothing.

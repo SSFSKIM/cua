@@ -2,20 +2,24 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {realpathSync, writeFileSync} from 'node:fs';
+import {mkdirSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 import {tapDiagnostics, testReporterEnv, testSummary, skipReasons, suiteVerdict} from '../scripts/accept/lib.mjs';
 import {FAILURE_PREFIX, COMPLETE_PREFIX} from '../scripts/accept/tap-diagnostics.mjs';
+import {ruleHits} from '../scripts/accept/privacy.mjs';
 import {projectSlug} from '../src/secrets/store.mjs';
 
 const REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !['NODE_OPTIONS', 'NODE_TEST_CONTEXT'].includes(key)));
-function actualFailure(t, body, {name = 'failure.mjs', env = {}} = {}) {
+// One failing test in a scratch checkout: `name` its path there, `head` lines before it (imports), `files` other files
+// beside it ({path: text}).
+function actualFailure(t, body, {name = 'failure.mjs', env = {}, testName = 'actual failure', head = '', files = {}} = {}) {
   const scratchDir = scratch('cua diagnostic path '); t.after(scratchDir.cleanup);
   const dir = realpathSync(scratchDir.dir), file = join(dir, name);
-  writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';\ntest('actual failure', () => { ${body.replaceAll('$ROOT', dir)} });\n`);
+  for (const [path, text] of Object.entries({...files, [name]: ''})) { mkdirSync(dirname(join(dir, path)), {recursive: true}); writeFileSync(join(dir, path), text); }
+  writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';${head}\ntest(${JSON.stringify(testName)}, () => { ${body.replaceAll('$ROOT', dir)} });\n`);
   const run = reporter => spawnSync(process.execPath, ['--test', `--test-reporter=${reporter}`, file], {cwd: dir, encoding: 'utf8', env: {...outsideRunner(), ...env}});
   const tap = run('tap'), structured = run(REPORTER);
   assert.equal(tap.status, 1, tap.stderr); assert.equal(structured.status, 1, structured.stderr);
@@ -111,6 +115,33 @@ test('a failure in a secrets test file keeps its message and operands withheld',
   assert.deepEqual([failure.actual.withheld, failure.expected.withheld, failure.error.withheld], [true, true, true]);
   assert.equal(failure.code, 'ERR_ASSERTION');
   assert.ok(!output.includes('private-secret-fixture'));
+});
+
+// Whole-branch review, scalpel-1#2 (ruling 1335): a test is secret-bearing by what it exercises, not only by its name.
+// One that imports a secrets module or writes a secret reference, itself or through a helper of the test tree, records
+// no message and no operand
+// (services-sky.test.mjs puts its password-shaped fixtures in its failure messages); a withheld field records no length;
+// the content rules still run on every field a secret-bearing test records (its name here).
+test('a test that imports a secrets module, directly or through a test helper, is secret-bearing; a withheld field records no length', t => {
+  const store = JSON.stringify(new URL('../src/secrets/store.mjs', import.meta.url).href);
+  const body = "assert.equal('Fixture-Passw0rd!', 'other', 'exposed Fixture-Passw0rd!');";
+  for (const [how, options] of [
+    ['a direct import', {name: 'test/sky.test.mjs', head: ` import {projectSlug} from ${store};`}],
+    ['a helper of the test tree', {name: 'test/sky.test.mjs', head: " import './fixtures/harness.mjs';", files: {'test/fixtures/harness.mjs': `export {projectSlug} from ${store};\n`}}],
+    ['a relative secrets module', {name: 'test/sky.test.mjs', head: " import './fixtures/secret-cases.mjs';", files: {'test/fixtures/secret-cases.mjs': 'export const x = 1;\n'}}],
+    ['a secret reference it substitutes', {name: 'test/sky.test.mjs', head: " const reference = '{{secret:WORK_PASSWORD}}';"}],
+    ['its name', {name: 'secrets-store.test.mjs', testName: 'reaches janes-mini.local'}],
+  ]) {
+    const {output, diagnostics} = actualFailure(t, body, options);
+    const [failure] = diagnostics.failures;
+    assert.deepEqual([failure.actual.withheld, failure.expected.withheld, failure.error.withheld], [true, true, true], how);
+    assert.ok(!output.includes('Passw0rd'), how);
+    for (const field of ['actual', 'expected', 'error']) assert.deepEqual(Object.keys(failure[field]).sort(), ['type', 'withheld'], `${how}: ${field} records no length`);
+    assert.deepEqual(ruleHits(failure.name), {}, `${how}: the name passes the content rules`);
+  }
+  // A product module that imports the store is not followed: the test exercises that module, and its failures are read.
+  const product = actualFailure(t, body, {name: 'test/thing.test.mjs', head: " import '../src/thing.mjs';", files: {'src/thing.mjs': `export {projectSlug} from ${store};\n`}});
+  assert.deepEqual(product.diagnostics.failures[0].actual, {type: 'string', inspect: "'Fixture-Passw0rd!'"});
 });
 
 test('npm and nested runners inherit the reporter, but child output and t.diagnostic cannot inject evidence or totals', t => {
@@ -269,4 +300,46 @@ test('a token whose boundary is an ANSI escape is withheld, not joined to the ne
   const [failure] = actualFailure(t, `assert.equal(1, 2, ${JSON.stringify(`key ${key}\u001b[0mword`)});`).diagnostics.failures;
   assert.ok(!failure.error.includes(key), failure.error);
   assert.match(failure.error, /<withheld>/);
+});
+
+// Whole-branch review, scalpel-1#3 (ruling 1335): recorded failure text passes the same privacy rules as committed
+// evidence (privacy.mjs, all eight), not only its token and home rules: a connection error naming a machine, an address
+// or a person is recorded with each withheld, in the message, in an operand and in a name. A field the cut itself would
+// leave a hit in (an address cut to a shorter, reportable one) passes too.
+test('recorded failure text passes every evidence privacy rule: emails, machine names, tailnet names and addresses are withheld', t => {
+  const at = ['someone', '@', 'corp-mail.com'].join('');
+  const value = `connect ECONNREFUSED janes-mini.local:22 as ${at} via box.tail1234.ts.net 100.101.102.103 and 2606:4700::1111; ok 127.0.0.1 host.local`;
+  const {output, diagnostics} = actualFailure(t, `assert.equal(${JSON.stringify(value)}, 'other', ${JSON.stringify(value)});`);
+  const [failure] = diagnostics.failures;
+  for (const field of [failure.error, failure.actual.inspect]) {
+    assert.deepEqual(ruleHits(field), {}, 'no rule hits');
+    assert.match(field, /connect ECONNREFUSED <withheld>:22 as <withheld> via <withheld> <withheld> and <withheld>; ok 127\.0\.0\.1 host\.local/);
+  }
+  for (const part of ['janes-mini', 'corp-mail', 'tail1234', '100.101', '2606:']) assert.ok(!output.includes(part), part);
+  const named = actualFailure(t, 'throw new Error("x");', {testName: `reaches ${at}`}).diagnostics.failures[0];
+  assert.deepEqual(ruleHits(named.name), {});
+  // The cut leaves `1.2.3.4` of `1.2.3.456`, a reportable address: it is withheld too.
+  const [cut] = actualFailure(t, `throw new Error(${JSON.stringify('x'.repeat(4089) + ' 1.2.3.456')});`).diagnostics.failures;
+  assert.deepEqual(ruleHits(cut.error), {}, 'the cut field passes');
+});
+
+// Whole-branch review, scalpel-1#1: an operand is scrubbed before util.inspect renders it. Rendered first, a string's
+// escapes (`\n`, `\t`) erase the word boundary a token's shape needs, and binary data becomes numbers no rule reads as
+// text. Every string in it, a key's included, is scrubbed as itself; binary data is withheld, with no length.
+test('an operand is scrubbed before it is rendered: a token after an escaped line break, and in binary data, is never recorded', t => {
+  const token = 'ghp_' + 'A'.repeat(36);
+  const bytes = [...Buffer.from(token)];
+  const hex = bytes.map(b => b.toString(16)).join(' '), decimal = bytes.join(', ');
+  const {output, diagnostics} = actualFailure(t, `assert.deepStrictEqual({list: ['line\\n${token}', 'tab\\t${token}'], ['key\\n${token}']: 1}, {});`);
+  const [escaped] = diagnostics.failures;
+  assert.ok(!output.includes('ghp_') && !output.includes('AAAAAAAA'), 'no part of the token');
+  assert.match(escaped.actual.inspect, /'line\\n<withheld>', 'tab\\t<withheld>'/, 'each string scrubbed as itself, then rendered');
+  assert.match(escaped.actual.inspect, /'key\\n<withheld>': 1/, 'a key too');
+  for (const make of [`Buffer.from(${JSON.stringify(token)})`, `new Uint8Array(Buffer.from(${JSON.stringify(token)}))`, `{nested: [Buffer.from(${JSON.stringify(token)})]}`]) {
+    const binary = actualFailure(t, `assert.deepStrictEqual(${make}, {});`);
+    const [failure] = binary.diagnostics.failures;
+    for (const shape of [hex, decimal, bytes.slice(0, 8).map(b => b.toString(16)).join(' ')]) assert.ok(!binary.output.includes(shape), `${make}: no rendering of its bytes`);
+    assert.match(failure.actual.inspect, /binary data withheld/, make);
+    assert.doesNotMatch(failure.actual.inspect, /\d{2}/, `${make}: no length or byte`);
+  }
 });

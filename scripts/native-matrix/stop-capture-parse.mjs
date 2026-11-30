@@ -16,7 +16,9 @@
 // Every string passes `gate`: short printable ASCII with no path, no address of a person or machine, no token shape and
 // none of the matrix's own strings; what fails it, or does not parse, is counted (`counts`), never kept.
 import {textEditDocument} from '../repl-parity/scenes-mac.mjs';
+import {hostname} from 'node:os';
 import {TOKEN_PATTERNS} from '../accept/lib.mjs';
+import {ruleHits} from '../accept/privacy.mjs';
 import {PASTED, TYPED, WARM_UP_TEXT} from './plan.mjs';
 import {MID_SWITCH, UNICODE_STRINGS} from './unicode-plan.mjs';
 
@@ -32,8 +34,20 @@ export const matrixStringsOf = () => (matrixStrings ??= Object.freeze([...new Se
   'cua matrix set', ...UNICODE_STRINGS.flatMap(s => s.text.split('\n'))])].filter(s => s.length >= 4)));
 const count = (counts, key) => { counts[key] = (counts[key] ?? 0) + 1; };
 const PERSONAL = [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i, /\.ts\.net\b/i, /\b(?!127\.0\.0\.1\b)(?!0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}\b/, ...TOKEN_PATTERNS];
+// A machine's identifiers no evidence privacy rule reports (ruling 1335, scalpel-1#5): a UUID (a platform UUID's shape;
+// none is told from another), a serial number's shape (10 to 12 capitals and digits, both present), a MAC address.
+const IDENTIFIERS = [/(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])/,
+  /(?<![A-Za-z0-9])(?=[A-Z0-9]{0,11}\d)(?=[A-Z0-9]{0,11}[A-Z])[A-Z0-9]{10,12}(?![A-Za-z0-9])/, /(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?![0-9A-Fa-f:])/];
+// This machine's own host name and its first label, whatever their shape, as a whole word (one of fewer than three
+// characters, or localhost, would refuse what names no machine): a report name or a subsystem can carry it with no
+// `.local`.
+let ownNames = null;
+const ownNamesOf = () => (ownNames ??= [...new Set([hostname(), hostname().split('.')[0]])].filter(n => n.length >= 3 && n.toLowerCase() !== 'localhost')
+  .map(n => new RegExp(`(?<![A-Za-z0-9])${n.replace(/[^A-Za-z0-9]/g, c => `\\${c}`)}(?![A-Za-z0-9])`, 'i')));
+const namesThisMachine = s => ownNamesOf().some(re => re.test(s));
 const refused = s => typeof s !== 'string' || !s.length || s.length > 200 || !/^[\x20-\x7e]+$/.test(s) || s.includes('/')
-  || PERSONAL.some(re => re.test(s)) || matrixStringsOf().some(m => s.includes(m));
+  || PERSONAL.some(re => re.test(s)) || Object.keys(ruleHits(s)).length > 0 || IDENTIFIERS.some(re => re.test(s)) || namesThisMachine(s)
+  || matrixStringsOf().some(m => s.includes(m));
 // `s` when it may be published, else null (counted).
 export function gate(s, counts) {
   if (refused(s)) { count(counts, 'gate: refused'); return null; }
@@ -113,6 +127,14 @@ export function logCounts(text, counts) {
 
 // A report's name as the system writes it: `<process>-<date>-<time>[…].<kind>` (or with underscores).
 export const REPORT_NAME = /^[\w][\w .-]*[-_]\d{4}-\d{2}-\d{2}-\d{6}(?:[_.][\w.-]*)?\.(ips|crash|hang|spin|diag)$/;
+// A report's name as it may be published: gated whole, or, when that is refused, without the part after its time (where
+// the system writes the host's name: `<process>_<date>-<time>_<host>.diag`), gated again. -> the name, or null (counted).
+export function reportName(name, counts) {
+  if (!REPORT_NAME.test(name)) return gate(null, counts);
+  if (!refused(name)) return name;
+  const [, head, kind] = /^(.*?[-_]\d{4}-\d{2}-\d{2}-\d{6})(?:[_.][\w.-]*)?\.(ips|crash|hang|spin|diag)$/.exec(name);
+  return gate(`${head}.${kind}`, counts);
+}
 // The one .ips body read: an ordinary JSON crash report's.
 const IPS_CRASH = 309;
 const CODE = /^[A-Z][A-Z0-9_ ()]{0,63}$/;

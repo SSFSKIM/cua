@@ -129,6 +129,19 @@ test('machine name: a .local hostname hits except host.local; the words MacBook 
   assert.equal(scrubLocalHosts('x alice-laptop.local, a.b.local:80 host.local'), 'x host.local, host.local:80 host.local');
 });
 
+// Whole-branch review scalpel-1#5: a GitHub-hosted runner's hostname has no `.local` in a macOS diagnostic report's
+// name: two short groups, then a UUID and a group of 12 hex digits. It is a machine name; the placeholder committed
+// evidence carries (`runner-host`, its identifiers x's) is not. Made-up values.
+test('machine name: a hosted runner\'s hostname without .local hits, in a report name too; the runner-host placeholder does not', () => {
+  const host = ['zz00', 'qq111', '0123abcd', '4567', '89ab', 'cdef', '0123456789ab', 'ba9876543210'].join('-');
+  assert.equal(hit('machine', `mds_stores_mds_stores_2026-11-29-004945_${host}.diag`), 1);
+  assert.equal(hit('machine', `hostname ${host} up`), 1);
+  assert.equal(hit('machine', `${host}.local`), 1, 'once, not once per rule');
+  assert.equal(hit('machine', 'mds_stores_2026-11-29-004945_runner-host-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx-xxxxxxxxxxxx.diag'), 0);
+  assert.equal(hit('machine', 'runner-host-0123abcd-4567-89ab-cdef-0123456789ab-ba9876543210'), 0, 'the placeholder, whatever follows');
+  assert.equal(hit('machine', 'request 0123abcd-4567-89ab-cdef-0123456789ab and cell-run-1'), 0, 'a UUID alone names no machine');
+});
+
 test('ipv4: a public or Tailscale-range address hits; loopback, private, link-local, documentation, reserved, resolvers, versions and bad octets do not', () => {
   assert.equal(hit('ipv4', 'to 8.8.1.4 and 100.64.0.1 and 100.127.255.254 and 34.1.2.3'), 4);
   assert.equal(hit('ipv4', '127.0.0.1 0.0.0.0 255.255.255.255 192.0.2.5 198.51.100.9 203.0.113.1'), 0);

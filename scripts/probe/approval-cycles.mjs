@@ -10,7 +10,8 @@ import {resultText} from '../accept/mcp-session.mjs';
 const NOT_APPROVED = 'Computer Use was not approved to use ';
 // The Accessibility prompt's app: on a hosted runner the engine's first untrusted call raised it as a layer-0 window that
 // held the key through every later relaunch (D's attempt 2, 46329433396). Ruling 1316 names it a system prompt.
-export const ACCESSIBILITY_PROMPT_APP = 'com.apple.universalAccessAuthWarn';
+// The bundle id as D's attempt 3 (46351431401) read it from the prompt's key window.
+export const ACCESSIBILITY_PROMPT_APP = 'com.apple.accessibility.universalAccessAuthWarn';
 // System prompts that take the front or the key (scripts/mini-rules.mjs SYSTEM_PROMPTS, and the Accessibility prompt):
 // replayd's capture alert is UserNotificationCenter's (H0 (ii)). A bind with one in front or key is NO VERDICT (rulings
 // 1136 and 1141). Read only: nothing that reads this list answers, dismisses, moves or activates a prompt.

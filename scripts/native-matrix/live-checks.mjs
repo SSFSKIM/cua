@@ -79,7 +79,7 @@ const ALERT_PROCESSES = Object.freeze({
   'com.apple.UserNotificationCenter': 'UserNotificationCenter',
   'com.apple.coreservices.uiagent': 'CoreServicesUIAgent',
   'com.apple.SecurityAgent': 'SecurityAgent',
-  'com.apple.universalAccessAuthWarn': 'universalAccessAuthWarn',
+  'com.apple.accessibility.universalAccessAuthWarn': 'universalAccessAuthWarn',
 });
 const ALERT_KEYWORDS = Object.freeze(['pasteboard', 'paste', 'clipboard', '붙여넣', '클립보드']);
 // The layer below which a new window of another process counts as a possible alert (the Dock, the menu bar, status

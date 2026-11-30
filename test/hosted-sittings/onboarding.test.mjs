@@ -19,7 +19,7 @@ const APPROVAL = {jsonrpc: '2.0', id: 'e1', method: 'elicitation/create', params
   requestedSchema: {type: 'object', properties: {}}, _meta: {connector_id: 'computer-use', codex_approval_kind: 'mcp_tool_call', tool_params: {app: 'com.apple.TextEdit'}}}};
 const TEXTEDIT = 'com.apple.TextEdit', ALERT = 'com.apple.UserNotificationCenter';
 // The Accessibility prompt of D's attempt 2: a layer-0 window of universalAccessAuthWarn holding the key (ruling 1316).
-const PROMPT = 'com.apple.universalAccessAuthWarn', PROMPT_PID = 41460;
+const PROMPT = 'com.apple.accessibility.universalAccessAuthWarn', PROMPT_PID = 41460;
 const PROMPT_CLEAR = {x: 60, y: 200, width: 260, height: 300}, PROMPT_OVER = {x: 800, y: 200, width: 260, height: 300};
 const DOC = {x: 700, y: 31, width: 627, height: 677};
 const CONFIRMATION = {jsonrpc: '2.0', id: 'e2', method: 'elicitation/create', params: {message: 'Type ready once the owner granted it', mode: 'form', requestedSchema: {type: 'object', properties: {answer: {type: 'string'}}}}};
@@ -398,7 +398,7 @@ test('the judge holds ruling 1316 to its record: no exception, one refused, a re
   nv(c => { c.keyException.textEditFrames[0].bounds = null; }, /ruling 1316: no TextEdit frame was recorded/);
   nv(c => { c.keyException.at = 'activation'; }, /ruling 1316: not checked at dispatch/);
   nv(c => { c.frontKey.after = {front: 'com.apple.finder', keyOwnerPid: 300, keyOwnerBundleId: 'com.apple.finder', state: 'clear'}; }, /not TextEdit's: com\.apple\.finder front, com\.apple\.finder key after the cell/);
-  nv(c => { c.frontKey.before = {...c.frontKey.before, state: 'clear'}; }, /contradictory: a clear screen with com\.apple\.universalAccessAuthWarn holding the key before the cell/);
+  nv(c => { c.frontKey.before = {...c.frontKey.before, state: 'clear'}; }, /contradictory: a clear screen with com\.apple\.accessibility\.universalAccessAuthWarn holding the key before the cell/);
   nv(c => { c.frontKey.after = {front: TEXTEDIT, keyOwnerPid: 500, keyOwnerBundleId: null, state: 'clear'}; }, /unread: the key window's owner after the cell was not read/);
   // Review round 2, finding 3: the final guard is read again; finding 4: the exception describes the dispatch sample.
   const capture = (mutate, why) => {

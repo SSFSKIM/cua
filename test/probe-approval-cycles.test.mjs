@@ -38,7 +38,7 @@ test('the screen is clear, has an alert in front or key, or could not be read; a
 // D's attempt 2 (46329433396): the Accessibility prompt the engine's first untrusted call raised held the key as a
 // layer-0 window. Ruling 1316: universalAccessAuthWarn is one of the system prompts the screen reading knows.
 test('universalAccessAuthWarn is a system prompt: a key held by it reads alert, by its pid or by the key window\'s bundle id', () => {
-  assert.equal(ACCESSIBILITY_PROMPT_APP, 'com.apple.universalAccessAuthWarn');
+  assert.equal(ACCESSIBILITY_PROMPT_APP, 'com.apple.accessibility.universalAccessAuthWarn');
   assert.ok(ALERT_APPS.includes(ACCESSIBILITY_PROMPT_APP));
   assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: 41460, alertPids: [41460]}), 'alert', 'its pid among the prompts\' pids');
   assert.equal(screenState({front: 'com.apple.TextEdit', keyOwnerPid: 41460, keyOwnerBundleId: ACCESSIBILITY_PROMPT_APP, alertPids: []}), 'alert', 'its pid not found by lsappinfo, its bundle id read from the key window');

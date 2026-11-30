@@ -12,10 +12,12 @@ import Foundation
 // fixture must not enable itself, which would bypass the engine path the scene proves). No title, name or value is ever
 // printed; a value is read only inside the named window and leaves as its hash.
 
-/// The window `--window` names: its owner pid and its bounds in global points.
+/// The window `--window` names: its owner pid and its bounds in global points; the keystroke probe adds its title, read
+/// once before anything is sent (`namedWindowTitle`), so two windows of one app at the same bounds are told apart.
 struct NamedWindow: Equatable {
   let pid: pid_t
   let bounds: CGRect
+  var title: String? = nil
 
   /// `pid,x,y,w,h`: a positive pid and four numbers.
   static func parse(_ text: String) -> NamedWindow? {
@@ -34,12 +36,14 @@ struct NamedWindow: Equatable {
   }
 }
 
-/// What the probe read of the system's focus: pids, the bundle id and the window's frame only.
+/// What the probe read of the system's focus: pids, the bundle id, the window's frame and its title (compared by the
+/// keystroke probe's checks, never printed).
 struct FocusReading {
   let appPid: pid_t?
   let bundleIdentifier: String?
   let windowPid: pid_t?
   let windowFrame: CGRect?
+  var windowTitle: String? = nil
 }
 
 /// The SHA-256 of a value's UTF-8, lowercase hex.
@@ -145,7 +149,8 @@ extension Probe {
         let window = application.flatMap { elementAttribute($0, kAXFocusedWindowAttribute) }
         let appPid = application.map { pid(of: $0) }
         return FocusReading(appPid: appPid, bundleIdentifier: appPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
-                            windowPid: window.map { pid(of: $0) }, windowFrame: window.flatMap { frame(of: $0) })
+                            windowPid: window.map { pid(of: $0) }, windowFrame: window.flatMap { frame(of: $0) },
+                            windowTitle: window.flatMap { stringAttribute($0, kAXTitleAttribute) })
       },
       focusedElement: {
         guard let focused = application().flatMap({ elementAttribute($0, kAXFocusedUIElementAttribute) }) else { return nil }

@@ -248,7 +248,7 @@ final class KeystrokeProbeTests: XCTestCase {
 
   // MARK: The gate at the post boundary: the named window holds the keyboard (ruling 1342's follow-up)
 
-  private let named = NamedWindow(pid: 600, bounds: CGRect(x: 400, y: 20, width: 600, height: 800))
+  private let named = NamedWindow(pid: 600, bounds: CGRect(x: 400, y: 20, width: 600, height: 800), title: "notes")
   private let elsewhere = CGRect(x: 700, y: 300, width: 420, height: 160)
 
   private func listed(_ pid: pid_t, layer: Int, _ bounds: CGRect, owner: String? = nil) -> [String: Any] {
@@ -266,7 +266,7 @@ final class KeystrokeProbeTests: XCTestCase {
      listed(600, layer: 0, named.bounds, owner: "TextEdit")]
   }
 
-  private var namedHoldsKey: FocusReading { FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: named.bounds) }
+  private var namedHoldsKey: FocusReading { FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: named.bounds, windowTitle: "notes") }
 
   /// `frontmost`: the frontmost application's pid as read (the named app's unless given; nil inside: unread).
   private func gate(_ windows: [[String: Any]]?, focus: FocusReading? = nil, frontmost: pid_t?? = .some(600), bundles: [pid_t: String] = [:],
@@ -445,10 +445,41 @@ final class KeystrokeProbeTests: XCTestCase {
       .contains("could not be read"))
   }
 
+  // MARK: The named window's identity: pid, bounds and title (the closing check's r5 item 1)
+
+  /// Two windows of the named app with the same bounds, told apart by their titles alone: the other one holding the
+  /// key is refused at the unit's gate and at the key down; a title that cannot be read refuses there too.
+  func testTwoSameBoundsWindowsOfTheNamedAppAreToldApartByTitle() {
+    let twin = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: named.bounds, windowTitle: "notes 2")
+    XCTAssertTrue(refusal(gate(session, focus: twin)).contains("does not hold the keyboard"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: twin)).contains("not the named one"))
+    let untitled = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: named.bounds, windowTitle: nil)
+    XCTAssertTrue(refusal(gate(session, focus: untitled)).contains("title could not be read"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: untitled)).contains("title could not be read"))
+    // A named window whose title was never read opens nothing.
+    let unread = NamedWindow(pid: 600, bounds: named.bounds)
+    XCTAssertTrue(refusal(keystrokeGate(named: unread, windows: session, isEngine: { _ in false }, bundleId: { _ in nil }, focus: namedHoldsKey, frontmost: 600))
+      .contains("title"))
+    XCTAssertTrue(refusal(keyDownCheck(named: unread, frontmost: 600, focus: namedHoldsKey)).contains("title"))
+  }
+
+  /// The named window's title, read once before anything is sent from its application's windows by pid and bounds:
+  /// exactly one window at those bounds, its title read; two at the same bounds cannot be told apart, so nothing goes.
+  func testTheNamedTitleIsReadFromTheOneWindowAtTheNamedBounds() {
+    let at = named.bounds
+    XCTAssertEqual(namedWindowTitle([(frame: elsewhere, title: "other"), (frame: at, title: "notes")], bounds: at), .success("notes"))
+    XCTAssertEqual(namedWindowTitle([(frame: at, title: "")], bounds: at), .success(""), "an empty title is a title")
+    func why(_ result: Result<String, TitleRefusal>) -> String { if case .failure(let r) = result { return r.message }; XCTFail("not refused"); return "" }
+    XCTAssertTrue(why(namedWindowTitle([(frame: at, title: "notes"), (frame: at, title: "notes 2")], bounds: at)).contains("same bounds"))
+    XCTAssertTrue(why(namedWindowTitle([(frame: at, title: nil)], bounds: at)).contains("title could not be read"))
+    XCTAssertTrue(why(namedWindowTitle([(frame: elsewhere, title: "other")], bounds: at)).contains("not among"))
+    XCTAssertTrue(why(namedWindowTitle(nil, bounds: at)).contains("could not be read"))
+  }
+
   /// Another window of the named app taking the key between the unit's gate and its key down (a second Chrome window):
   /// the application is unchanged, the focused window is not the named one, so the key down does not go.
   func testASameAppWindowSwitchBeforeTheKeyDownStopsIt() {
-    let other = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere)
+    let other = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere, windowTitle: "notes")
     XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: other)).contains("not the named one"))
     let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71])]
     var switched = false

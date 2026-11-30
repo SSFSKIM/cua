@@ -56,6 +56,15 @@
 //   tabs.adopted (the child already exists: it is owned as the opener's turn's created tab, never opened a second time).
 //   Every peer gets executeCdp's limit as debugger.sendCommand's timeoutMs (the Chrome extension ignores it), so a peer
 //   can bound what it holds by the command's own deadline.
+// - On macOS, with an extension that offers tabs.activate (0.4.0 on), the tabs a session creates (its popups included)
+//   open in a window of cua's own (#626, ruling 1314): Chrome keeps a tab's renderer out of the background band only
+//   while it is the active tab of a window part of which shows (docs/doperpowers/specs/2026-11-29-chrome158-background-
+//   cdp.md). The window opens unfocused at the session's first created tab, which replaces its New Tab page; the
+//   driven tab, the created tab in it that last took attach or executeCdp, is made its active tab (tabs.activate, once
+//   per change), which neither focuses nor raises it. It closes with its last tab (no New Tab page holds it open while
+//   another window of the profile has a tab); a tab of the person's in it keeps it open, and a tab of cua's the person
+//   drags out stays where they put it. Claimed tabs and the person's windows get no placement request. Linux keeps the
+//   placement below (a CDP press raises the window it lands in there, #622), as do an older extension and a MAWS peer.
 // Vendor references (@oai/browser-desktop 0.1.1 in ChatGPT 26.928.40906): the backend client browser-service.mjs
 // 67808-68110; the ChatGPT extension's session model (hehggadaopoacecdllhhajmbjkdcmajg 1.26.901.11451, background.js):
 // endTurnUnlocked, resumeHandoffIfPresent, executeCdp/mg (timeout), Os/Zf (attach, "Another debugger" as success).
@@ -72,6 +81,10 @@ export const DEFAULT_CDP_TIMEOUT_MS = 10_000;
 export const GUARD_WAIT_MS = 1500;
 // How long a close waits for the check that keeps its window open (closeTab) before closing anyway.
 export const KEEP_WAIT_MS = 2000;
+// How long a command waits for its tab to be made the active tab of cua's window before going ahead without it.
+export const ACTIVATE_WAIT_MS = 1000;
+// The first extension version that offers tabs.activate, which a window of cua's own needs.
+const ACTIVATE_VERSION = [0, 4, 0];
 // A clear's reply can precede the page reading its restored size (Chromium 152); never hold a reset indefinitely.
 export const VIEWPORT_RESET_WAIT_MS = 1000;
 const SIZE_POLL_MS = 10;
@@ -94,6 +107,13 @@ class HostError extends Error {
   constructor(message, code = 1) { super(message); this.code = code; }
 }
 const refuse = (message, code) => { throw new HostError(message, code); };
+// Whether a dotted version is at least `floor` ([major, minor, patch]); anything unparsable is not.
+function versionAtLeast(version, floor) {
+  const parts = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version ?? ''))?.slice(1).map(Number);
+  if (!parts) return false;
+  for (let i = 0; i < 3; i++) if (parts[i] !== floor[i]) return parts[i] > floor[i];
+  return true;
+}
 const notPart = (s, tabId) => `Tab ${tabId} is not part of browser session ${s.id}`;
 const turnOver = (s, turn) => (s.closed ? `Browser session ${s.id} has ended: its client disconnected` : `Browser session ${s.id} turn ${turn} has ended`);
 const tolerateNotAttached = error => { if (!/not attached/i.test(error?.message ?? '')) throw error; };
@@ -113,9 +133,9 @@ function describe(method, params) {
 // With a `home`, the status (<name>.json beside the socket) is rewritten on every change.
 // `statusName` names the status file (the client-mode host's per-process name); by default the instance id's.
 // `peerCheck` is what the status says of the socket's peer check: 'on', 'unavailable' (the check refuses every client)
-// or 'off' (none: the Chrome route).
+// or 'off' (none: the Chrome route). `platform` is where Chrome runs (the host runs beside it).
 export function createHost({extension: port, hello, home = null, now = () => new Date(), log = () => {}, pid = process.pid, statusName = null,
-  peerCheck = 'off'}) {
+  peerCheck = 'off', platform = process.platform}) {
   const sessions = new Map();           // session_id -> session
   const owners = new Map();             // tabId -> {session, tab}
   const targets = new Map();            // attached OOPIF targetId -> owning tabId
@@ -123,6 +143,9 @@ export function createHost({extension: port, hello, home = null, now = () => new
   const statusPath = home ? join(backendDir(home), `${statusName ?? socketNameFor(hello.extensionInstanceId)}.json`) : null;
   // A peer that names its profile (MAWS) draws the agent's cursor; the Chrome extension's hello names none.
   const cursorPeer = typeof hello.profileName === 'string' && hello.profileName !== '';
+  // The tabs sessions create open in windows of cua's own (the header's macOS rule); the ids of those windows.
+  const ownWindows = platform === 'darwin' && !cursorPeer && versionAtLeast(hello.version, ACTIVATE_VERSION);
+  const cuaWindows = new Set();
   let closed = false;
   // The extension's primitives, every refusal logged (the log is how a refused attach is diagnosed after the fact).
   const extension = {request: (method, params) => port.request(method, params).catch(error => {
@@ -154,7 +177,8 @@ export function createHost({extension: port, hello, home = null, now = () => new
   function sessionFor(client, sessionId, turn) {
     let s = sessions.get(sessionId);
     if (!s) {
-      s = {tracePath: sessionTrace(home), id: sessionId, client, turn: null, seen: new Set(), ended: new Set(), title: 'cua', activeTabId: null, tabs: new Map(), closed: false, pendingViewport: null};
+      s = {tracePath: sessionTrace(home), id: sessionId, client, turn: null, seen: new Set(), ended: new Set(), title: 'cua', activeTabId: null, tabs: new Map(), closed: false, pendingViewport: null,
+        window: null, windowing: Promise.resolve()};
       sessions.set(sessionId, s);
       log(`session ${sessionId} opened`);
     }
@@ -189,6 +213,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
     if (owners.get(tab.tabId)?.tab === tab) owners.delete(tab.tabId);
     for (const targetId of [...tab.targets]) dropTarget(tab, targetId);
     if (s.activeTabId === tab.tabId) s.activeTabId = null;
+    if (s.window?.active === tab.tabId) s.window.active = null;
   }
 
   function ownedTab(s, tabId, method) {
@@ -364,6 +389,52 @@ export function createHost({extension: port, hello, home = null, now = () => new
     browser_viewport_reset: (params, s, turn) => setViewport(s, turn, null),
   };
 
+  // --- a window of cua's own (macOS: the header's rule) -------------------------------------------------------------
+
+  // A tab the session creates, in its window: the window it has while that window lives, else a new one, opened
+  // unfocused, whose New Tab page the tab replaces as its active tab. One at a time per session, so concurrent first
+  // tabs open one window. -> {id, windowId}
+  function createInWindow(s, url) {
+    const run = s.windowing.then(() => createInWindowNow(s, url));
+    s.windowing = run.catch(() => {});
+    return run;
+  }
+  async function createInWindowNow(s, url) {
+    const group = {key: s.id, title: s.title};
+    if (s.window && cuaWindows.has(s.window.id) && (await extension.request('windows.query', {})).some(w => w.id === s.window.id))
+      return await extension.request('tabs.create', {url, windowId: s.window.id, group, guard: true});
+    const {id} = await extension.request('windows.create', {focused: false});
+    cuaWindows.add(id);
+    s.window = {id, active: null};          // `active`: the tab last made its active tab, while it is
+    const initial = (await extension.request('tabs.query', {})).filter(t => t.windowId === id).map(t => t.id);
+    const created = await extension.request('tabs.create', {url, windowId: id, group, guard: true});
+    if ((await extension.request('tabs.activate', {tabId: created.id, windowId: id}).catch(() => null))?.active) s.window.active = created.id;
+    for (const tabId of initial) await quiet(extension.request('tabs.remove', {tabId}));
+    log(`session ${s.id} opened window ${id} for its tabs`);
+    return created;
+  }
+
+  // The driven tab becomes the active tab of the session's window: a created tab there that is not its active tab
+  // already. Waited for at most ACTIVATE_WAIT_MS; never fails the request it comes before. A tab the person dragged into
+  // another window is left there, and not asked about again.
+  async function drive(s, tab) {
+    const w = s.window;
+    if (!w || tab.origin !== 'created' || tab.windowId !== w.id || w.active === tab.tabId) return;
+    const previous = w.active;
+    w.active = tab.tabId;
+    let timer;
+    const bound = new Promise(resolve => { timer = setTimeout(() => resolve(TIMED_OUT), ACTIVATE_WAIT_MS); });
+    try {
+      const result = await Promise.race([extension.request('tabs.activate', {tabId: tab.tabId, windowId: w.id}).catch(() => null), bound]);
+      if (result === TIMED_OUT) log(`tab ${tab.tabId}: tabs.activate unanswered after ${ACTIVATE_WAIT_MS} ms; going ahead without it`);
+      else if (result?.active === false) {
+        log(`tab ${tab.tabId} is in window ${result.windowId} now, not cua's window ${w.id}: left there`);
+        tab.windowId = result.windowId;
+        if (w.active === tab.tabId) w.active = previous;
+      } else if (!result && w.active === tab.tabId) w.active = null;
+    } finally { clearTimeout(timer); }
+  }
+
   async function pickWindow(preferred) {
     const normal = (await extension.request('windows.query', {})).filter(w => w.type === 'normal');
     const chosen = normal.find(w => w.id === preferred) ?? normal.find(w => w.focused) ?? normal[0];
@@ -408,7 +479,13 @@ export function createHost({extension: port, hello, home = null, now = () => new
     const windowId = tabs.find(t => t.id === tabId)?.windowId;
     if (windows.find(w => w.id === windowId)?.type !== 'normal') return;
     if (tabs.some(t => t.windowId === windowId && !going(t.id))) return;
+    // A window of cua's closes with its last tab while another window of the profile holds a tab.
+    if (cuaWindows.has(windowId) && windows.some(w => w.type === 'normal' && w.id !== windowId && tabs.some(t => t.windowId === w.id && !going(t.id)))) {
+      log(`window ${windowId} of cua's closes with its last tab ${tabId}`);
+      return;
+    }
     await extension.request('tabs.create', {windowId});
+    cuaWindows.delete(windowId);            // the person's from now on: a session's next tab opens a window of its own
     log(`window ${windowId} kept open with a New Tab page: tab ${tabId} was its last`);
   }
 
@@ -456,8 +533,10 @@ export function createHost({extension: port, hello, home = null, now = () => new
 
     async createTab({preferredWindowId}, s, turn) {
       if (s.ended.has(turn)) refuse(turnOver(s, turn));
-      const windowId = await pickWindow(preferredWindowId);
-      const created = await extension.request('tabs.create', {url: 'about:blank', windowId, group: {key: s.id, title: s.title}, guard: true});
+      // A window of cua's own takes the tab whatever window the service prefers: that is one of the person's.
+      const windowId = ownWindows ? null : await pickWindow(preferredWindowId);
+      const created = ownWindows ? await createInWindow(s, 'about:blank')
+        : await extension.request('tabs.create', {url: 'about:blank', windowId, group: {key: s.id, title: s.title}, guard: true});
       if (s.closed || s.ended.has(turn)) {
         await quiet(closeTab(created.id));
         refuse(turnOver(s, turn));
@@ -472,6 +551,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
       const tab = ownedTab(s, tabId, 'attach');
       if (tab.canceledByUser) refuse(`Tab ${tabId}: the user canceled debugging; cua does not attach it again`);
       touch(s, tab, turn);
+      await drive(s, tab);
       // A size set before the turn had a tab goes to the first tab it attaches (another turn's is never applied).
       if (s.pendingViewport?.turn === turn && !tab.viewport) {
         tab.viewport = s.pendingViewport.size;
@@ -548,9 +628,10 @@ export function createHost({extension: port, hello, home = null, now = () => new
         if (late) refuse(`CDP command ${method} timed out before it was sent`);
         return extension.request('debugger.sendCommand', {debuggee, ...(sessionId != null ? {sessionId} : {}), method, params: commandParams ?? {}, timeoutMs: limit});
       };
-      const command = method === 'Target.getTargets'
+      // The tab is made the active tab of cua's window first (drive), inside the command's limit.
+      const command = drive(s, tab).then(() => (method === 'Target.getTargets'
         ? extension.request('debugger.getTargets', {}).then(targetInfos => ({targetInfos}))
-        : cursorPeer ? send() : closedBy(tabId, {method, sessionId, targetId, params: commandParams}).then(closes => (closes === null || late ? send() : closeTab(closes, send)));
+        : cursorPeer ? send() : closedBy(tabId, {method, sessionId, targetId, params: commandParams}).then(closes => (closes === null || late ? send() : closeTab(closes, send)))));
       let timer;
       const timeout = new Promise((resolve, reject) => { timer = setTimeout(() => { late = true; reject(TIMED_OUT); }, limit); });
       try {
@@ -723,7 +804,9 @@ export function createHost({extension: port, hello, home = null, now = () => new
         log(`popup from tab ${openerTabId} dropped: no current turn owns the tab`);
         return;
       }
-      const created = await extension.request('tabs.create', {url, openerTabId, group: {key: s.id, title: s.title}, guard: true});
+      // In a window of cua's own the popup opens there, without its opener, which may be in another window.
+      const created = ownWindows ? await createInWindow(s, url)
+        : await extension.request('tabs.create', {url, openerTabId, group: {key: s.id, title: s.title}, guard: true});
       if (!live()) {
         await quiet(closeTab(created.id));
         return;
@@ -752,6 +835,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
     },
   };
 
+  if (ownWindows) log(`the tabs sessions create open in windows of cua's own (macOS, extension ${hello.version})`);
   changed();
   return {
     methods: Object.keys(handlers),

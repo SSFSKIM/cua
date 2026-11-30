@@ -288,6 +288,16 @@ const primitives = {
     return {};
   },
 
+  // The tab becomes its window's active tab, so Chrome keeps its renderer out of the background band while part of the
+  // window shows (#626). tabs.update {active} neither focuses nor raises the window. A tab no longer in `windowId` (the
+  // user dragged it into another window) is left alone and its window is answered.
+  'tabs.activate': async ({tabId, windowId}) => {
+    const tab = await chrome.tabs.get(tabId);
+    if (windowId != null && tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
+    await chrome.tabs.update(tabId, {active: true});
+    return {active: true};
+  },
+
   'tabs.remove': async ({tabId}) => { await chrome.tabs.remove(tabId); return {}; },
 
   'tabs.ungroup': async ({tabId}) => { await chrome.tabs.ungroup(tabId); return {}; },

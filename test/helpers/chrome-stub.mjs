@@ -253,6 +253,12 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
         if (openerTabId !== undefined && state.tabs.get(openerTabId)?.windowId !== w) return fail(`Tab opener must be in the same window as the updated tab.`);
         return tabInfo(addTab({windowId: w, url, title: '', active, openerTabId}));
       }),
+      update: call(`tabs.update`, (tabId, {active} = {}) => {
+        const tab = state.tabs.get(tabId);
+        if (!tab) return fail(`No tab with id: ${tabId}.`);
+        if (active === true) for (const t of state.tabs.values()) if (t.windowId === tab.windowId) t.active = t.id === tabId;
+        return tabInfo(tab);
+      }),
       remove: call(`tabs.remove`, tabIds => {
         for (const id of [tabIds].flat()) if (!state.tabs.has(id)) return fail(`No tab with id: ${id}.`);
         for (const id of [tabIds].flat()) removeTab(id);

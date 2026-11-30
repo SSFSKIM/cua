@@ -145,6 +145,24 @@ test('groups are per (window, key): a closed or moved group is replaced, group.t
   assert.equal(stub.state.windows.get(w.id).focused, false);
 });
 
+test('tabs.activate makes the tab its window\'s active tab with tabs.update {active} alone (no window is focused); a tab no longer in the named window is left alone', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  const a = stub.addTab({windowId: 2, active: true});
+  const b = stub.addTab({windowId: 2});
+  const theirs = stub.addTab({windowId: 1, active: true});
+  assert.deepEqual(await host.request('tabs.activate', {tabId: b.id, windowId: 2}), {active: true});
+  assert.equal(stub.state.tabs.get(b.id).active, true);
+  assert.equal(stub.state.tabs.get(a.id).active, false);
+  assert.deepEqual(stub.callsOf('tabs.update'), [[b.id, {active: true}]]);
+  assert.deepEqual(stub.callsOf('windows.update'), [], 'the window is never focused');
+  // The person dragged the tab into their own window: it is not made active there.
+  stub.state.tabs.get(a.id).windowId = 1;
+  assert.deepEqual(await host.request('tabs.activate', {tabId: a.id, windowId: 2}), {active: false, windowId: 1});
+  assert.equal(stub.state.tabs.get(theirs.id).active, true);
+  assert.equal(stub.callsOf('tabs.update').length, 1);
+  await assert.rejects(host.request('tabs.activate', {tabId: 999, windowId: 2}), {message: 'No tab with id: 999.'});
+});
+
 test('concurrent tabs.create for one (window, session) share one new group', async () => {
   const {stub, host} = await start();
   const made = await Promise.all([1, 2, 3].map(() => host.request('tabs.create', {url: 'about:blank', windowId: 1, group: {key: 'S', title: 'cua'}})));

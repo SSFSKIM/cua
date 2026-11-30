@@ -300,6 +300,29 @@ session's to add on `docs/117-progress`).
 
 ## Decision Log
 
+- 2026-11-30, ruling 1357: what counts as a proven failure under 1355. Either of these:
+  - a row with non-empty lateKeys, always;
+  - a row that is ok:false, is not a speed or finding row, has no sampleCause, and has no invalid reason other than
+    failedBeforeInvalid (the watcher's end or R3's witness invalidating a row already judged not ok).
+  This is narrower than the literal reading ("any judged ok:false with no invalid") for three reasons:
+  - 1141: a failure under an alert or with missing readings is NO VERDICT;
+  - 1169: a split-frame run never fails the matrix;
+  - a skipped act (a failed activation) is ok:false by design, and the act never ran.
+- 2026-11-30, ruling 1355: proven failures at the verdict layer, after the closing check on round 3 found 1353's
+  invariant breaking on the exception path and downstream of the row.
+  - For every cell, a row with a proven failure is never dropped as invalid and never made NO VERDICT. Precedence is
+    FAIL over NO VERDICT over invalid/dropped, applied once at the outermost step, after watcher finalization. It is
+    enforced in cell-result's verdictOf and validateCellResult, in cell-verdict's judgeCell, in the save-sheet check,
+    and in summary's read of each record. The judge promotes cua samples only, and only to worse.
+  - firesPaste's instance is lateKeys. It is computed right after the act and written before any rethrow. One
+    orderable late post proves it; only "no late key" needs the whole record.
+  - The key-down check also requires the named window.
+  - Impact: C's seven records judge identically (0 diffs in 147 results and 31,060 rows). D has no matrix judge. Two
+    incomplete m2b hold-3 research results move from NO VERDICT to fail; hold 3's judge output is unchanged.
+  - The stop: if the closing check finds another safety-direction P1 inside firesPaste's own judging, firesPaste
+    becomes observation-only. The Swift test stays 5#1's proof, and the live row records the stop and no-post with
+    no judged PASS.
+
 - 2026-11-30, ruling 1344, on the HIGH re-review's first round (at 48f12c7fa, 11 findings):
   - firesPaste's validity is placed by the request: the cell's own callAt..endAt. The engine's actionInterval ends at
     the last posted key, so in the very case the cell proves (the Return withheld), the probe lands after it. At least

@@ -20,6 +20,14 @@ which waits for the tab's next frame.
   commands take seconds, up to more than 30 s when the machine is loaded harder. That is so on 157 and on 158.
 - **What 158 changed:** on 157 a tab created just now is fast for its first seconds (0 of 1440 commands at 250 ms
   or more); on 158 it is starved from its first command (292 of 1272), the two builds in turn on the same runners.
+  That grace is Chromium's loading voter, which is on only through the field-trial testing config a Chrome for
+  Testing applies ("Ruling 1314", at the end).
+- **With Chromium's own defaults it is worse:** started with `--disable-field-trial-config`, the process that hosts
+  the extension's service worker is in the background band too, and every command is slow, 0.22 s at the median to
+  the tab in front ("Ruling 1314"). Which state a person's Chrome is in is a field trial's decision.
+- **What lifts a background tab without a window or a launch flag:** a priority vote. A hidden, debugged tab that
+  holds one runs at 1 to 2 ms beside neighbours at 0.12 s; and Chrome's own policy `ForceForegroundPriorityForUrls`,
+  set by the user's `defaults write`, does that for a listed site ("Ruling 1314").
 - **What helps on macOS:** the tab being the active tab of a window that shows, its own included (0 of 2028 at 250 ms
   or more), or `--disable-renderer-backgrounding`. No per-tab CDP setting tried helps. Once that window is fully
   covered or minimized it is starved like an inactive tab (the follow-up at the end). Tab capture, the one
@@ -546,7 +554,7 @@ counter read afterwards (9 answered late, of which 7 had the click, 1 had not an
 answer in 30 s). The proposal and its tables are in the pre-flight's "Limits (ruling 1305)". What the trials leave
 out: the attach request, a page's load, and the service's own heavier commands, none of which the rows hold.
 
-## Ruling 1314: the loading voter, a DevTools session, the reproduction
+## Ruling 1314: the loading voter, a DevTools session, the reproduction, two policies
 
 Ruling 1314 asked for a Chromium feature request to be drafted from this evidence, and the reading of Chromium's
 source for it found what the measurements above had left open: why a tab created just now was fast on 157 and not on
@@ -561,8 +569,8 @@ load (`loading_page_voter.cc:184-201`). The voter's two features are off in the 
 field-trial testing config (`testing/variations/fieldtrial_testing_config.json`, both tags), which a build that is
 not Chrome-branded applies unless it is told not to
 (`components/variations/service/variations_field_trial_creator.cc:143-155`), and a Chrome for Testing cannot be
-Chrome-branded (`build/config/chrome_build.gni:81-82`). No run here passed `--disable-field-trial-config`, so every
-measurement above ran with that config, as the parity gate's Chrome does.
+Chrome-branded (`build/config/chrome_build.gni:81-82`). No run before this ruling's passed
+`--disable-field-trial-config`, so every measurement above ran with that config, as the parity gate's Chrome does.
 
 ### Read off the process on Linux (`prio-linux.sh`, `prio-linux.mjs`, `prio-table.py`)
 
@@ -602,6 +610,126 @@ its own at nice 5 (`ps` priority 14), the front tab's at nice 0 (19); both rows 
 3.9 and 4.5 ms. The extension works as written and puts its tab in the state in question; Linux is not where the
 stall is.
 
+### On hosted macOS (run 46362740359, plan `fr1`, one runner)
+
+macOS 26.7.2, arm64, 3 cores, image macos26 20261123.0526.1; the runner's own start took 295 s to settle and its
+load stood at 8 to 13 through the passes. Every pass on a fresh profile, one burner per core unless it says idle,
+Chrome for Testing 158.0.8127.36 unless it says 157, started with `--use-mock-keychain` and a DevTools port. Rows
+and each pass's summary are in `macos/run-46362740359-fr1/`; `tables.md` there is `fr-table.py`'s output and holds
+every number below. After its rounds a pass tells its cells' renderers apart (the tab spins for 400 ms; the renderer
+whose CPU time grew is its own) and reads each one's `ps` priority and `taskinfo`'s requested role. Two passes, both
+without the testing config, were cut at their 300 s caps with half their rounds done, and the two
+`/Library/Managed Preferences` passes did not run (below).
+
+#### The reproduction, as the draft prints it
+
+200 `Runtime.evaluate` per tab, sent in turn by the extension itself (`repro-ext/`), `https://example.org/` in front
+and `https://example.com/` opened in the background; ms.
+
+| pass | tab | median | p95 | max | 250 ms or more | its renderer |
+|---|---|---|---|---|---|---|
+| idle | front | 0.4 | 0.9 | 3.9 | 0 | priority 20, `TASK_FOREGROUND_APPLICATION` |
+| idle | background | 0.4 | 0.9 | 3.0 | 0 | priority 4, `TASK_BACKGROUND_APPLICATION`, suppression active |
+| **under load** | **front** | **12.6** | 20.5 | 49 | 0 | priority 20, foreground role |
+| **under load** | **background** | **95.6** | 195 | 315 | 3 | priority 4, background role, suppression active |
+| under load, `--disable-renderer-backgrounding` | front | 0.5 | 1.7 | 83 | 0 | priority 20, foreground role |
+| under load, `--disable-renderer-backgrounding` | background | 0.5 | 1.6 | 5.4 | 0 | priority 20, foreground role |
+| under load, `--enable-features=PMLoadingPageVoter` | front | 12.6 | 20.9 | 42 | 0 | priority 20, foreground role |
+| under load, `--enable-features=PMLoadingPageVoter` | background | 95.3 | 197 | 422 | 4 | priority 4, background role, suppression active |
+| under load, `--disable-field-trial-config` | front | 107.4 | 316 | 5512 | 14 | priority 20, foreground role |
+| under load, `--disable-field-trial-config` | background | 216.5 | 526 | 2220 | 80 | not told apart |
+
+The reproduction reproduces on a Mac: under load the background tab's command takes 95.6 ms where the front tab's
+takes 12.6 ms, with the two alike when idle (0.4 ms) and alike under load with the switch (0.5 ms). Its background
+tab's renderer is in the background band whether the machine is busy or not. The loading voter's first form changes
+nothing here, because the extension waits 15 s before it measures.
+
+#### A tab that holds a priority vote, beside tabs that do not
+
+The harness's rounds (240 commands a cell) with two more tabs the host created: `other`, a second plain one, and
+`hang`, whose load never ends, so that it keeps the loading voter's `kUserVisible` vote for as long as that voter
+votes for it at all. ms; the last column is the cell's renderer after the rounds.
+
+| pass | cell | median | p95 | max | 250 ms or more | renderer |
+|---|---|---|---|---|---|---|
+| 158, `--enable-features=PMLoadingPageVoter` | active | 2.4 | 36 | 61 | 0 | 20, foreground role |
+| | inactive | 123.9 | 553 | 2281 | 44 (18.3%) | 4, background role, suppression active |
+| | other | 128.6 | 442 | 10843 | 49 (20.4%) | 4, background role, suppression active |
+| | **hang** | **2.2** | 40 | 53 | **0** | **20, foreground role** |
+| | churn (new tabs) | 1.7 | 17 | 43 | 0 of 192 | |
+| 157 | active | 1.3 | 35 | 50 | 0 | 20, foreground role |
+| | inactive | 125.8 | 454 | 1784 | 45 (18.8%) | 4, background role, suppression active |
+| | other | 182.4 | 447 | 4183 | 66 (27.5%) | 4, background role, suppression active |
+| | **hang** | **1.1** | 26 | 54 | **0** | **20, foreground role** |
+| | churn (new tabs) | 1.3 | 12 | 51 | 0 of 192 | |
+| 158 | active | 2.5 | 33 | 64 | 0 | 20, foreground role |
+| | inactive | 127.7 | 363 | 585 | 41 (17.1%) | 4, background role, suppression active |
+| | other | 126.1 | 411 | 621 | 44 (18.3%) | 4, background role, suppression active |
+| | hang | 133.2 | 427 | 5638 | 50 (20.8%) | 4, background role, suppression active |
+| | churn (new tabs) | 201.9 | 804 | 1746 | 57 of 192 (29.7%) | |
+
+- **A hidden, debugged tab that holds a vote runs like the tab in front, in the same pass and under the same load as
+  its neighbours that do not:** 2.2 ms against 124 and 129 ms on 158 with the voter's first form, 1.1 ms against 126
+  and 182 ms on 157. All four tabs say `visible` and focused; the two kinds differ in the vote and in nothing else
+  the harness does.
+- **The vote is `kUserVisible` and the process gets the foreground role.** At this tag a `kUserVisible` priority is
+  applied as `kUserBlocking` unless the feature `UserVisibleProcessPriority` is on, and it is off in the code and
+  absent from the testing config (`content/browser/renderer_host/render_process_host_impl.cc:1284-1287`,
+  `:6112-6117`; 157 has the same feature and check). So the middle level, a background role without the suppression policy
+  (`base/process/process_mac.cc:192-195`), was in use nowhere in this run and was not measured.
+- **The new tab's grace on macOS is the loading voter's.** With the voter's first form 158's new tabs are fast again
+  (0 of 192 at 250 ms or more, as on 157), and with 158's own form they are starved (57 of 192).
+- **158's form of the voter cast no vote for the `hang` tab here,** though on Linux through the DevTools port it did
+  for such a page. The harness navigates through `chrome.debugger`, which Chromium treats as initiated by the
+  extension's origin and not by the browser (`chrome/browser/extensions/api/debugger/debugger_api.cc:1132-1138`),
+  and 158's voter votes only for loads the user or the browser started; whether that is the whole reason was not
+  established.
+
+#### Without the field-trial testing config, the extension itself is in the background band
+
+| pass | the extension's process, `ps` priority | active | inactive | hang | other |
+|---|---|---|---|---|---|
+| 158, `--disable-field-trial-config` | 4 | 222 ms median, 56 of 144 at 250 ms or more, max 2.3 s | 421 ms, 135 of 144 | 415 ms, 132 of 138 | 420 ms, 124 of 136, max 9.6 s |
+| 157, `--disable-field-trial-config` | 4 | 221 ms, 54 of 133, max 5.1 s | 410 ms, 114 of 128 | 422 ms, 116 of 128 | 416 ms, 118 of 128 |
+| 158 and 157 with the config (above) | 20 | 2.5 and 1.3 ms, 0 of 240 | 128 and 126 ms | | |
+
+With the code's own defaults every command is slow, the tab in front included: 0.22 s at the median to the active
+tab, 0.41 to 0.42 s to a background one. The process that hosts the extension's service worker, which every
+`chrome.debugger` command passes through, is then at priority 4 itself; the reproduction shows the same (front
+107 ms, all three extension processes at 4). The vote that keeps it up otherwise is `ExtensionServiceWorkerVoter`
+(`components/performance_manager/priority/extension_service_worker_voter.cc:17-29`), off in the code
+(`components/performance_manager/features.cc:324`) and on through the testing config's study of that name. Both
+passes ran out of time at their caps after 16 to 18 of 30 rounds, so they have no churn and no renderer reading.
+A branded Chrome is in one state or the other by field trial, which was not measured.
+
+#### The two force-foreground policies
+
+Set in the domain a Chrome for Testing reads, `com.google.ChromeForTesting` (a branded Chrome reads
+`com.google.Chrome`: `chrome/browser/policy/chrome_browser_policy_connector.cc:329-347`). The runner is not enrolled
+in device management (`profiles status`: no to both). `policy-probe.swift` asks macOS what Chrome's loader asks;
+`chrome://policy`, `chrome://prefs-internals` and `chrome://management` are read at each pass's end. Cells as above,
+without `hang`; ms.
+
+| pass | how it was set | macOS says | `chrome://policy` | inactive (the listed site) | other (not listed) |
+|---|---|---|---|---|---|
+| none | | no value | none set | 129.5 median, 42 of 240 at 250 ms or more, max 7.9 s; renderer 4 | 122.7, 48 of 240; renderer 4 |
+| `ForceForegroundPriorityForUrls` = `inactive.localhost` | the user's `defaults write`, no administrator | a value, not forced | Platform, Current user, **Recommended**, OK | **1.8** median, p95 7.1, max 27, **0 of 240**; renderer 20, foreground role | 126.1, 38 of 240, max 8.8 s; renderer 4 |
+| `ForceForegroundPriorityForAllTabs` = true | the user's `defaults write`, no administrator | a value, not forced | Platform, Current user, **Recommended**, OK | **1.3**, max 16, **0 of 240**; renderer 20 | **1.2**, max 17, **0 of 240**; renderer 20 |
+| the all-tabs feature by launch flag | `--enable-features=ForceForegroundPriorityForAllTabs` | no value | none set | 1.5, max 20, 0 of 240; renderer 20 | 1.5, max 8, 0 of 240; renderer 20 |
+
+- **A user's own `defaults write` is enough.** Chrome takes it at the recommended level and both policies act on
+  it: the listed site's tab runs at 1.8 ms beside an unlisted one at 126 ms in the same pass, and with the all-tabs
+  policy both run at 1.2 to 1.3 ms. The list's pref reads `recommended` in `chrome://prefs-internals`.
+- **Chrome then says the browser is managed.** `chrome://management` begins "Your browser is managed by your
+  organization" in both policy passes, and "This browser is not managed by a company or other organization" in the
+  others.
+- **The managed route was not measured.** Writing the same key under `/Library/Managed Preferences` with the
+  runner's `sudo -n` failed for both policies (the error stayed in the withheld stderr, one line), so those two
+  passes did not run. By the source such a value is forced and so mandatory
+  (`components/policy/core/common/policy_loader_mac.mm:118-141`).
+- The policies were in place before Chrome started. That a running Chrome picks the list up within 15 minutes is by
+  the source only (`components/policy/core/common/async_policy_loader.cc:30`).
+
 ## Files
 
 | file | what it is |
@@ -616,6 +744,7 @@ stall is.
 | `prio-linux.sh`, `prio-linux.mjs`, `prio-table.py`, `linux/prio-<run>.jsonl`, `.run.txt` | ruling 1314: when Chrome lowers a background tab's renderer on Linux, with and without the field-trial testing config, and through a DevTools session; its table; its rows |
 | `repro-ext/`, `repro-run.mjs`, `repro-linux.sh`, `linux/repro-v158-cpu1.jsonl` | ruling 1314: the reduced reproduction the feature-request draft prints; the driver that calls its `run()` and reads its tabs' renderers; its Linux run |
 | `policy-probe.swift` | ruling 1314: what macOS tells Chrome of a policy key (whether it has a value, and whether that value is forced) |
+| `fr-table.py`, `macos/run-46362740359-fr1/` (`tables.md`, rows, summaries, the gate's lines) | ruling 1314: the hosted run with the reproduction, the loading voter and the policies; its tables |
 | `capture-ext.mjs`, `allow-origin.py` | ruling 1304's run-owned build of the extension that may ask for a tab capture; its id added to a run's own native-messaging manifest |
 | `mac-windows.swift`, `mac-cover.swift` | the follow-up's window tools on macOS: the windows on screen front to back; another application's window over the screen |
 | `focus-linux.sh`, `focus-linux.mjs`, `focus-table.py` | the follow-up's click through Chrome's own DevTools port, with no extension; its table |
@@ -625,7 +754,8 @@ stall is.
 `measure.mjs` grew between runs: the Linux batch ran it at 972b6b136; runs 46235405800 and 46240028745 with a mouse
 wheel in the frame rounds (58b89b76f, 281732b42); the follow-up and run 46242949467 with the churn and a plain
 `Runtime.evaluate` among the remedies' samples (af08a4be4); run 46276440406 with the second window (f03b5746b); run
-46283159073 with the arrangements (0fed4e1cd); run 46288611309 with the capture attempt (84f45aa6e). The
+46283159073 with the arrangements (0fed4e1cd); run 46288611309 with the capture attempt (84f45aa6e); run
+46362740359 with the extra cells, the renderers told apart and the policy pages read (48b6189aa). The
 earlier phases did not change. Those commits were on the probe branch, which was not pushed; the scripts here
 are its last, and adding `ci-kit-gates.yml`'s gates to `.github/ci-kit.yml` on a branch runs them again.
 

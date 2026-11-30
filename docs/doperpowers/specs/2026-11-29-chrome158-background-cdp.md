@@ -37,6 +37,12 @@ had in a Chrome for Testing.**
 So #610's first question is answered: cua is affected, on every Chrome measured, and where the loading voter is
 on 158 widens it from tabs that have been open a while to every tab from its first command.
 
+One thing found later makes the answer larger where it applies (ruling 1314, at the end): everything above was
+measured with the field-trial testing config a Chrome for Testing applies, and that config also keeps the
+extension's own process out of the background band. With Chromium's code defaults that process is starved as
+well, and every command is slow, 0.22 s at the median to the tab in front (M). Which of the two a person's Chrome
+is in was not measured.
+
 ## The product path
 
 The browser service (`src/browser-service`) reaches Chrome through the host's backend socket
@@ -87,7 +93,9 @@ all of them ran with the voter on.
 Read off the renderer on Linux, where `kBestEffort` is nice 5: with the config, 157 lowers a new background tab's
 renderer 4.3 to 5.0 s after the tab is created and 158 at 0.44 s, as the load ends; with
 `--disable-field-trial-config` both lower it at 0.43 to 0.45 s; the one feature alone brings the config's behaviour
-back (M: `linux/prio-*`, three trials each; README, "Ruling 1314"). So the grace is the testing config's. It is real
+back (M: `linux/prio-*`, three trials each; README, "Ruling 1314"). On macOS the voter's first form gives 158's
+new tabs the grace back: 0 of 192 commands at 250 ms or more, against 57 of 192 without it (M:
+`macos/run-46362740359-fr1`). So the grace is the testing config's. It is real
 on a Chrome for Testing 157 and gone on 158. A branded Chrome has it only if a field trial turns the voter on, which
 was not measured (U). The steady-state stall, which is what #610 is about, does not depend on it.
 
@@ -159,7 +167,9 @@ indicator on the tab (U: not measured).
 - **A person's branded Chrome** was not measured; Chrome for Testing of the same versions was. Branded Chrome takes
   field trials, which can set these features differently (U). One of them is now named: the loading voter, on in
   every run here and off in the code's defaults. Whether a person's Chrome spares a new tab at all, on any
-  version, is that field trial's decision.
+  version, is that field trial's decision. A second one is the vote that keeps an extension's own process up
+  (`ExtensionServiceWorkerVoter`): without it the whole route is slow under load (ruling 1314, at the end), and
+  `ps -axo pri,command | grep -- --extension-process` on the person's Mac tells which state their Chrome is in.
 - **Resolution.** A cell here holds 60 to 2028 commands. A stall rarer than about one command in a thousand on an
   idle machine would not show.
 - **Occlusion on Linux:** the tab of a fully covered window read `hidden` without focus emulation, so Chrome saw the
@@ -552,12 +562,13 @@ under 0.1 s, under 0.7 s with a frame (M).
 - **A release is taken to be a command that needs no frame**; `Runtime.releaseObject` itself was not among the
   commands measured (U).
 
-## Ruling 1314: Chrome's own agent, the loading voter, and a route found
+## Ruling 1314: Chrome's own agent, a vote measured, Chromium's defaults, and a route found
 
 Ruling 1314 had a feature request to Chromium drafted from this evidence. It is a draft and has not been filed.
-Reading Chromium for it settled what 158 changed (in "Why", above, and in "The pin and the gate") and found the three
-things below. Chromium's references are at tag 158.0.8127.36. The hosted macOS run that would measure them (plans
-`fr1` and `fr2` of `hosted-macos.sh`) is written and has not run: the repository's macOS runners were not free.
+Reading Chromium for it settled what 158 changed ("Why", above), and one hosted macOS run measured the four things
+below (M: `macos/run-46362740359-fr1`; the README's "Ruling 1314" has every table). One runner, one burner per core,
+240 commands a cell, Chrome for Testing 158.0.8127.36 unless it says 157. Chromium's references are at tag
+158.0.8127.36.
 
 **What Chromium gives the tab its own agent acts in.** Two things: a visible-capturer count on the tab, and a
 priority vote whose comment says why, "This will prevent the priority of the tab from dropping to BestEffort when
@@ -566,41 +577,84 @@ background (S: `components/performance_manager/priority/glic_actuation_priority_
 session gets the first of the two when it asks for focus emulation, as cua's service does at attach (S:
 `content/browser/devtools/protocol/emulation_handler.cc:1051-1067`), and never the second: no voter reads a
 DevTools session (S: `components/performance_manager/performance_manager_lifetime.cc:71-147`), and on Linux a
-session with focus emulation moved none of 24 lowered renderers (M: `linux/prio-*`). That is the whole of #610's
-cause on macOS in one line: the page is made to paint and to say it is visible, in a process the system has been
-told to suppress. The request drafted is the missing half: a `kUserVisible` vote while a session has focus emulation
-on.
+session with focus emulation moved none of 24 lowered renderers (M: `linux/prio-*`). That is #610's cause on macOS in
+one line: the page is made to paint and to say it is visible, in a process the system has been told to suppress.
+The request drafted is the missing half: a `kUserVisible` vote while a session has focus emulation on.
 
-**`kUserVisible` would be enough.** With the loading voter on, the new tabs on 157 were hidden, debugged tabs
-whose highest vote was `kUserVisible` (S: "Why"), and they are the `churn` cell that ran at 1.4 ms a command under
-load, 0 of 1440 at 250 ms or more (M: `macos/run-46276440406-ab2`, `-ab3`). The task role of those renderers was not
-read on macOS (U).
+**A vote is enough (M).** A tab whose load never ends keeps the loading voter's `kUserVisible` vote for as long as
+that voter votes for it. In the same pass and under the same load as two plain background tabs:
 
-**A route found: Chrome's own force-foreground policies.** Chrome has two enterprise policies that vote
+| pass | the tab with the vote | the two without | new tabs (churn) |
+|---|---|---|---|
+| 158 with the voter's first form (`--enable-features=PMLoadingPageVoter`) | 2.2 ms median, at most 53 ms, 0 of 240 at 250 ms or more | 124 and 129 ms, 44 and 49 of 240 | 1.7 ms, 0 of 192 |
+| 157 | 1.1 ms, at most 54 ms, 0 of 240 | 126 and 182 ms, 45 and 66 of 240 | 1.3 ms, 0 of 192 |
+| 158 | no vote for it: 133 ms, 50 of 240 | 128 and 126 ms, 41 and 44 of 240 | 202 ms, 57 of 192 |
+
+The voted tab's renderer had the foreground task role and `ps` priority 20; the others the background role with the
+suppression policy active and priority 4; all of them said `visible` and focused. At this tag a `kUserVisible`
+priority is applied as `kUserBlocking` unless the feature `UserVisibleProcessPriority` is on, which it is not, in
+the code or in the testing config (S: `content/browser/renderer_host/render_process_host_impl.cc:1284-1287`,
+`:6112-6117`). So the middle level itself, a background role without suppression, was in use nowhere and is not
+measured (U). The same run confirms the grace on macOS as the loading voter's: its first form gives 158's new tabs
+back what 157's have. Why 158's own form cast no vote for the never-loading tab here, as it did on Linux through
+the DevTools port, was not established (U); the harness navigates through `chrome.debugger`, which Chromium counts
+as started by the extension and not by the browser (S: `chrome/browser/extensions/api/debugger/
+debugger_api.cc:1132-1138`).
+
+**With Chromium's own defaults the extension itself is starved (M, and new for #610).** Started with
+`--disable-field-trial-config`, the process that hosts cua's extension's service worker, through which every
+command passes, is at `ps` priority 4 like a background tab's, and every command is slow, to the tab in front too:
+
+| | the extension's process | tab in front | a background tab |
+|---|---|---|---|
+| 158, `--disable-field-trial-config` | priority 4 | 222 ms median, 56 of 144 at 250 ms or more, slowest 2.3 s | 415 to 421 ms, 391 of 418 |
+| 157, `--disable-field-trial-config` | priority 4 | 221 ms, 54 of 133, slowest 5.1 s | 410 to 422 ms, 348 of 384 |
+| either, as every earlier run | priority 20 | 1.3 to 2.5 ms, 0 of 240 | 126 to 128 ms |
+
+What keeps that process up in every other run here is another vote, `ExtensionServiceWorkerVoter` (S:
+`components/performance_manager/priority/extension_service_worker_voter.cc:17-29`): off in the code (S:
+`components/performance_manager/features.cc:324`), on through the testing config. So every number in this document
+before this section was measured with the extension's own process protected. A person's branded Chrome is in one
+state or the other by field trial (U). What would settle it needs no run of cua's: on the person's Mac, with cua's
+extension loaded, `ps -axo pri,command | grep -- --extension-process` shows 4 or 20. If it is 4, #610 is larger
+than this document says: under load the whole route slows, not only commands to hidden tabs, and a window of cua's
+own (shape A) does not help with that part. Both passes were cut at their caps after 16 to 18 of 30 rounds.
+
+**A route found: Chrome's own force-foreground policies (M).** Chrome has two enterprise policies that vote
 `kUserBlocking` for background content: `ForceForegroundPriorityForAllTabs` (Chrome 146 on) for every frame, and
 `ForceForegroundPriorityForUrls` (149 on) for the frames of a list of sites (S: `components/policy/resources/
 templates/policy_definitions/Miscellaneous/`; `components/performance_manager/priority/force_foreground_voter.cc`,
-`force_foreground_voter_for_urls.cc`). Not measured yet; by the source:
+`force_foreground_voter_for_urls.cc`).
 
-- **What it takes on a Mac.** Chrome reads policy from a preferences domain: `com.google.Chrome`, and
-  `com.google.ChromeForTesting` for a Chrome for Testing (S: `chrome/browser/policy/
-  chrome_browser_policy_connector.cc:329-347`). A value macOS counts as forced, which a configuration profile or a
-  file under `/Library/Managed Preferences` gives and an administrator must place, is taken as mandatory; any other
-  value in the domain, a user's own `defaults write` included, is taken at the recommended level (S:
-  `components/policy/core/common/policy_loader_mac.mm:118-141`). Both prefs these policies set are read without
-  asking whether they are managed (S: `components/performance_manager/user_tuning/prefs.cc:22-27`;
-  `chrome/browser/performance_manager/user_tuning/profile_force_foreground_priority_list_helper.cc:67-78`), so by the
-  source the recommended level is enough and no administrator is needed (U until measured). The all-tabs policy is
-  read when the browser starts; the list follows policy reloads, every 15 minutes
-  (S: `components/policy/core/common/async_policy_loader.cc:30`).
+| pass | the tab of the listed site | a background tab of another site |
+|---|---|---|
+| no policy | 130 ms median, 42 of 240 at 250 ms or more, slowest 7.9 s | 123 ms, 48 of 240 |
+| `ForceForegroundPriorityForUrls` for that one site, by the user's `defaults write` | **1.8 ms, at most 27 ms, 0 of 240** | 126 ms, 38 of 240, slowest 8.8 s |
+| `ForceForegroundPriorityForAllTabs`, by the user's `defaults write` | **1.3 ms, at most 16 ms, 0 of 240** | **1.2 ms, at most 17 ms, 0 of 240** |
+
+- **What it takes on a Mac: one `defaults write` by the user, no administrator** (M). Chrome reads policy from a
+  preferences domain, `com.google.Chrome`, and `com.google.ChromeForTesting` for a Chrome for Testing, where this
+  was measured (S: `chrome/browser/policy/chrome_browser_policy_connector.cc:329-347`). macOS reported the value as
+  present and not forced; Chrome listed the policy as "Platform, Current user, Recommended, OK", and acted on it
+  (M). That it would is in the source: a value that is not forced is taken at the recommended level (S:
+  `components/policy/core/common/policy_loader_mac.mm:118-141`), and both prefs are read without asking whether
+  they are managed (S: `components/performance_manager/user_tuning/prefs.cc:22-27`; `chrome/browser/
+  performance_manager/user_tuning/profile_force_foreground_priority_list_helper.cc:67-78`). The policy was in place
+  before Chrome started; a running Chrome reloads policy every 15 minutes (S: `components/policy/core/common/
+  async_policy_loader.cc:30`), and the all-tabs policy is read at start only.
+- **The managed form was not measured.** A configuration profile or a file under `/Library/Managed Preferences`
+  makes the value forced and the policy mandatory, and needs an administrator (S). On the runner the write there
+  with `sudo -n` failed for both policies, so those passes did not run.
 - **What it costs.** Every background tab of a listed site, the person's own included, runs at foreground priority
   at all times, whether an agent is driving it or not; with the all-tabs policy every background tab does, and the
-  policy's own text says that this "may slightly impact the responsiveness of the active tab". A browser with any
-  platform policy set counts as having machine-level policies (S: `chrome_browser_policy_connector.cc:132-145`), so
-  Chrome may tell the person that their browser is managed (U).
-- **What it does not need.** No change in Chromium, no window of cua's own, no launch flag.
+  policy's own text says that this "may slightly impact the responsiveness of the active tab". And Chrome then
+  tells the person "Your browser is managed by your organization" (M: `chrome://management`, both policy passes).
+- **What it does not need.** No change in Chromium, no window of cua's own, no launch flag. It does nothing for the
+  extension's own process where that is in the background band (above).
 
 **The question for the owner:** whether cua should ever point a person to this, for instance by documenting
-`ForceForegroundPriorityForUrls` for the sites an agent works on. It is the one route found that would lift cua's tab
-on a person's own Chrome today. Neither cua's code nor its documentation offers it until the owner decides, and the
-numbers come first.
+`ForceForegroundPriorityForUrls` for the sites an agent works on. It is the one route measured that lifts cua's tab
+on a person's own Chrome today. By the source the vote goes by the tab's address and not by whether its window
+shows, so it should hold with Chrome covered or minimized too; that was not measured (U). Its price is the
+"managed" notice and the listed sites' tabs at full priority. Neither cua's code nor its documentation offers it
+until the owner decides.

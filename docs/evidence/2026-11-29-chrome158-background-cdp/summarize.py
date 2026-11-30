@@ -39,6 +39,26 @@ def table(kind, title):
 
 meta = next((r for r in rows if r['kind'] == 'meta'), {})
 end = next((r for r in rows if r['kind'] == 'end'), {})
+# the reduced reproduction's rows (repro-run.mjs): the extension's own two rows and its tabs' renderers
+if any(r['kind'] == 'repro' for r in rows):
+    about = next((r for r in rows if r['kind'] == 'repro-meta'), {})
+    r = next(r for r in rows if r['kind'] == 'repro')
+    print(f"# {r.get('label')} (the reduced reproduction, {about.get('version')}, {about.get('platform')}): front {about.get('front')}, background {about.get('back')}")
+    if r.get('exception'):
+        print('exception:', r['exception'])
+    if r.get('result'):
+        print('\n| tab | n | median ms | p95 ms | max ms | >=250 ms | >=1 s |')
+        print('|---|---|---|---|---|---|---|')
+        for tab in ('front', 'background'):
+            v = r['result'][tab]
+            print(f"| {tab} | {v['n']} | {v['median ms']} | {v['p95 ms']} | {v['max ms']} | {v['>= 250 ms']} | {v['>= 1 s']} |")
+    for key, tab in (('back', 'background'), ('front', 'front')):
+        p = (r.get('renderers') or {}).get(key) or {}
+        task = p.get('task') or {}
+        print(f"renderer of the {tab} tab: pid {p.get('pid')}, ps priority {p.get('pri')} nice {p.get('nice')} (later {p.get('priLater')}, {p.get('niceLater')}), {p.get('cpuSeconds')} s of CPU in its spin"
+              + (f"; taskinfo via {task.get('via')}: " + ' | '.join(task.get('lines', [])) if task else ''))
+    print(f"all renderers then (ps priority, nice, kind): {(r.get('renderers') or {}).get('all')}; the extension's run took {r.get('seconds')} s")
+    sys.exit(0)
 print(f"# {meta.get('label')} ({meta.get('chrome')}, setup {meta.get('setup')}): {len(rows)} rows, ended ok={end.get('ok')}")
 for r in rows:
     if r['kind'] == 'fatal':

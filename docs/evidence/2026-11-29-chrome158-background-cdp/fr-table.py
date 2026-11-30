@@ -18,11 +18,23 @@ def pct(values, q):
 
 
 def task_words(task):
-    """taskinfo's lines that say the role and the suppression, shortened"""
+    """taskinfo's requested role, and whether the suppression policy (App Nap's behaviours) is active"""
     if not task or not task.get('lines'):
-        return 'none' if task else ''
-    keep = [l for l in task['lines'] if re.search(r'role|sup|darwin|bg', l, re.I) and not re.search(r'thread', l, re.I)]
-    return '; '.join(dict.fromkeys(keep[:8]))
+        return 'not read' if task else ''
+    role = next((re.sub(r'^req role: (\S+).*', r'\1', l) for l in task['lines'] if l.startswith('req role:')), '?')
+    suppression = next((l.split(':', 1)[1].strip() for l in task['lines'] if l.startswith('req suppression')), None)
+    return f"{role}, {'suppression active' if suppression else 'no suppression'}"
+
+
+def standing(rows):
+    """ps priorities of this Chrome's renderers before the rounds: the extension's own processes, and the pages'"""
+    snap = next((r for r in rows if r['kind'] == 'processes' and r['when'] == 'before'), None)
+    if not snap:
+        return '', ''
+    count = lambda want: ', '.join(f'{pri} x{n}' for pri, n in sorted(
+        {pri: sum(1 for p in snap['list'] if p['type'] == 'renderer' and bool(p.get('extension')) == want and p.get('pri') == pri)
+         for pri in {p.get('pri') for p in snap['list'] if p['type'] == 'renderer' and bool(p.get('extension')) == want}}.items(), key=str))
+    return count(True), count(False)
 
 
 passes, repros = [], []
@@ -47,6 +59,13 @@ for runner, rows in passes:
         print(f"| {runner} | {label} | {cell} | {len(ms)} | {pct(ms, .5):.1f} | {pct(ms, .95):.1f} | {ms[-1]:.0f} | {sum(1 for v in ms if v >= 250)} ({100 * sum(1 for v in ms if v >= 250) / len(ms):.1f}%) | "
               f"{sum(1 for v in ms if v >= 1000)} | {sum(1 for r in mine if not r['ok'])} | {p.get('pri', '')} | {task_words(p.get('task'))} |")
 
+print('\n## ps priority of the renderers before each pass\'s rounds (4 is the background band)\n')
+print('| runner | pass | the extension\'s own processes | page renderers |')
+print('|---|---|---|---|')
+for runner, rows in passes:
+    ext, pages = standing(rows)
+    print(f"| {runner} | {next((r['label'] for r in rows), '?')} | {ext} | {pages} |")
+
 shown = [(runner, rows) for runner, rows in passes if any(r['kind'] == 'policy' for r in rows)]
 if shown:
     print('\n## what Chrome showed of the two policies at each pass\'s end\n')
@@ -60,7 +79,7 @@ if shown:
             continue
         page = r.get('policyPage') or {}
         policy_rows = [row for row in page.get('rows', []) if 'Not set.' not in row[:3]]
-        text = '; '.join(' / '.join(row) for row in policy_rows) or ('none set' if 'rows' in page else f"not read: {page.get('error')}")
+        text = '; '.join(' / '.join(' '.join(cell.split()) for cell in row[:6]) for row in policy_rows) or ('none set' if 'rows' in page else f"not read: {page.get('error')}")
         pref = (r.get('profilePrefs') or {}).get('urls')
         management = r.get('management')
         words = next((w for w in management if 'manage' in w.lower()), management) if isinstance(management, list) else management
@@ -78,4 +97,9 @@ if repros:
             continue
         for tab, key in (('front', 'front'), ('background', 'back')):
             v, proc = r['result'][tab], (r.get('renderers') or {}).get(key) or {}
-            print(f"| {runner} | {label} | {tab} | {v['n']} | {v['median ms']} | {v['p95 ms']} | {v['max ms']:.0f} | {v['>= 250 ms']} | {v['>= 1 s']} | {proc.get('pri', '')} | {task_words(proc.get('task'))} |")
+            print(f"| {runner} | {label} | {tab} | {v['n']} | {v['median ms']} | {v['p95 ms']} | {v['max ms']:.0f} | {v['>= 250 ms']} | {v['>= 1 s']} | {proc.get('pri') if proc.get('pid') else 'not told apart'} | {task_words(proc.get('task'))} |")
+        every = (r.get('renderers') or {}).get('all') or []
+        kinds = {}
+        for pri, _, kind in every:
+            kinds[(kind, pri)] = kinds.get((kind, pri), 0) + 1
+        print(f"| {runner} | {label} | all renderers then | | | | | | | " + ', '.join(f'{k[0]} {k[1]} x{n}' for k, n in sorted(kinds.items(), key=str)) + ' | |')

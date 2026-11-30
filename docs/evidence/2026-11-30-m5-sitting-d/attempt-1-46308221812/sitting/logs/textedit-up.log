@@ -1,0 +1,58 @@
+{
+  "placement": {
+    "alerts": [
+      {
+        "height": 364,
+        "width": 260,
+        "x": 440,
+        "y": 488
+      },
+      {
+        "height": 364,
+        "width": 260,
+        "x": 893,
+        "y": 244
+      },
+      {
+        "height": 348,
+        "width": 260,
+        "x": 830,
+        "y": 188
+      }
+    ],
+    "displays": [
+      {
+        "height": 1080,
+        "width": 1920,
+        "x": 0,
+        "y": 0
+      }
+    ],
+    "windows": [
+      {
+        "scene": "textedit",
+        "number": 156,
+        "from": {
+          "height": 439,
+          "width": 435,
+          "x": 242,
+          "y": 107
+        },
+        "moved": false,
+        "reason": "the frame probe moves Finder windows only: the textedit window stays where it was read, under an alert"
+      },
+      {
+        "scene": "textedit",
+        "number": 111,
+        "from": {
+          "height": 877,
+          "width": 627,
+          "x": 213,
+          "y": 78
+        },
+        "moved": false,
+        "reason": "the frame probe moves Finder windows only: the textedit window stays where it was read, under an alert"
+      }
+    ]
+  }
+}

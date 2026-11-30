@@ -1,0 +1,1064 @@
+{
+ "witness": "#216",
+ "release": "26.928.40906-darwin-arm64",
+ "engine": {
+  "engine": "cua",
+  "version": "0.3.4",
+  "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+ },
+ "cycles": 20,
+ "idleMs": 8000,
+ "apps": {
+  "approve": "com.apple.TextEdit",
+  "decline": "com.apple.calculator"
+ },
+ "connections": [
+  {
+   "name": "first",
+   "pid": 38126,
+   "binds": [
+    {
+     "app": "approve",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "6876f579-c7e3-444e-938e-7a6d0c10124a",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "client",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": "declinedNow",
+     "failed": false,
+     "restarted": false,
+     "taskId": "6876f579-c7e3-444e-938e-7a6d0c10124a",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "client",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "6876f579-c7e3-444e-938e-7a6d0c10124a",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 1,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "db614964-0892-4f9b-bcc4-232a664011e7",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 1,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "db614964-0892-4f9b-bcc4-232a664011e7",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 2,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "8d933c1e-982e-4574-b785-c42b54d27429",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 2,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "8d933c1e-982e-4574-b785-c42b54d27429",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 3,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "1586fac9-6d74-4c3f-b659-b924d27c6168",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 3,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "1586fac9-6d74-4c3f-b659-b924d27c6168",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 4,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "e91de1ff-a8bc-4c0d-9388-a48321f37edd",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 4,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "e91de1ff-a8bc-4c0d-9388-a48321f37edd",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 5,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "3dead476-b4ba-4561-a4cf-522f98d92684",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 5,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "3dead476-b4ba-4561-a4cf-522f98d92684",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 6,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "88ccd041-223f-4e7b-8820-e6aa8bb06cdc",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 6,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "88ccd041-223f-4e7b-8820-e6aa8bb06cdc",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 7,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "187b6b1a-336f-4f4d-b1ed-875f4853e33e",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 7,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "187b6b1a-336f-4f4d-b1ed-875f4853e33e",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 8,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "cd661be5-dca8-4604-8d74-4f75c42dc5c4",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 8,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "cd661be5-dca8-4604-8d74-4f75c42dc5c4",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 9,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "d165eaa0-5f36-4a40-b42e-c798d390252d",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 9,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "d165eaa0-5f36-4a40-b42e-c798d390252d",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 10,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": true,
+     "taskId": "93d7f65d-04a0-4088-936b-bbfed8832128",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 10,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "93d7f65d-04a0-4088-936b-bbfed8832128",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 11,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "e7b10865-f6b8-41dc-9382-c857a0481c15",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 11,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "e7b10865-f6b8-41dc-9382-c857a0481c15",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 12,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "b02f90bd-a4be-4f0d-90b9-d8eebabd1148",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 12,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "b02f90bd-a4be-4f0d-90b9-d8eebabd1148",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 13,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "5ffb81aa-62b6-4338-8397-c961348b5a16",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 13,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "5ffb81aa-62b6-4338-8397-c961348b5a16",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 14,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "3a152226-a498-450f-a6cd-3fe46ab1e40b",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 14,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "3a152226-a498-450f-a6cd-3fe46ab1e40b",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 15,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "3b41455d-c03c-4bb7-bb86-53ff9babbafd",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 15,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "3b41455d-c03c-4bb7-bb86-53ff9babbafd",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 16,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "3bda7466-452a-460a-8bae-22ab0ce55f9e",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 16,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "3bda7466-452a-460a-8bae-22ab0ce55f9e",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 17,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "ef3c6fb1-723a-46ec-826a-e170906e51fb",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 17,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "ef3c6fb1-723a-46ec-826a-e170906e51fb",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 18,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "8db005c8-00f4-4146-8ea9-92d690709e9d",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 18,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "8db005c8-00f4-4146-8ea9-92d690709e9d",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 19,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "30fc5166-2d5d-4595-be83-6a890811a305",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 19,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "30fc5166-2d5d-4595-be83-6a890811a305",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "approve",
+     "cycle": 20,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "b51469b0-08dd-40ba-8839-82521bfb8974",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 20,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "b51469b0-08dd-40ba-8839-82521bfb8974",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "0899b6f60bab",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0
+    }
+   ],
+   "steps": [
+    {
+     "step": "end_task",
+     "cycle": 1,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 2,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 3,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 4,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 5,
+     "ok": true
+    },
+    {
+     "step": "js_reset",
+     "cycle": 5,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 6,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 7,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 8,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 9,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 10,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 11,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 12,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 13,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 14,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 15,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 16,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 17,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 18,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 19,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 20,
+     "ok": true
+    }
+   ],
+   "other": 0,
+   "planned": 65,
+   "ran": 65,
+   "closed": {
+    "code": 0,
+    "signal": null
+   }
+  },
+  {
+   "name": "second",
+   "pid": 40977,
+   "binds": [
+    {
+     "app": "approve",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "b134075b-22e2-463f-b09d-d4610c8f5828",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "client",
+      "connection": "ddcdcf2d52e7",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    },
+    {
+     "app": "decline",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": "declinedNow",
+     "failed": false,
+     "restarted": false,
+     "taskId": "b134075b-22e2-463f-b09d-d4610c8f5828",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "client",
+      "connection": "ddcdcf2d52e7",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0
+    }
+   ],
+   "steps": [],
+   "other": 0,
+   "planned": 2,
+   "ran": 2,
+   "closed": {
+    "code": 0,
+    "signal": null
+   }
+  }
+ ],
+ "fixture": {
+  "pid": 35902,
+  "windows": 6,
+  "probe": "compiled"
+ },
+ "verdict": {
+  "verdict": "pass",
+  "ok": true,
+  "problems": [],
+  "inconclusive": [],
+  "detail": "first (pid 38126, connection 0899b6f60bab): 43 binds, 43 sent, approve asked 1, decline asked 1, approve refused 0, approve failed after its approval 0, inconclusive 0; 21 tasks; 1 js_reset; 1 restart | second (pid 40977, connection ddcdcf2d52e7): 2 binds, 2 sent, approve asked 1, decline asked 1, approve refused 0, approve failed after its approval 0, inconclusive 0; 1 task; 0 js_resets; 0 restarts"
+ }
+}
+VERDICT: PASS

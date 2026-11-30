@@ -106,15 +106,27 @@ export function pasteOrder(paste, send) {
 // A paste none of whose keys went before the probe's: the keystroke came before the paste began, so it cannot show the
 // in-flight stop the cell proves.
 const PASTE_UNBEGUN = 'no ⌘V or Return of the paste went before the probe: the paste had not begun, so the keystroke did not land in flight';
+// Where the probe's send (`probeSendOf`) fell against the request (`requestIntervalOf`): inside only with both ends more
+// than ORDER_GAP_MS within it; within a millisecond of either end, whether it fell inside cannot be read. -> null or why.
+export function sendInRequest(send, request) {
+  if (!send) return 'the probe printed no send times (sentAt, sentDoneAt): where its keystroke fell cannot be read';
+  if (!request) return 'the action reported no interval (nothing was posted, or the engine reported none)';
+  if (request.from - send.to > ORDER_GAP_MS) return `the probe's keystroke went ${request.from - send.to} ms before the request`;
+  if (send.from - request.to > ORDER_GAP_MS) return `the probe's keystroke went ${send.from - request.to} ms after the request`;
+  if (send.from - request.from <= ORDER_GAP_MS) return `the probe's keystroke went within ${ORDER_GAP_MS} ms of the request's start: whether it fell inside cannot be read`;
+  if (request.to - send.to <= ORDER_GAP_MS) return `the probe's keystroke went within ${ORDER_GAP_MS} ms of the request's end: whether it fell inside cannot be read`;
+  return null;
+}
 // Whether a firesPaste sample's probe fell where the cell can judge it, retried like any probe row's validity when not:
-// its post inside the request (the cell's call to its answer, `requestIntervalOf`), not the engine's action interval,
-// which ends at its last posted key (InputMeta.posting) while the probe the cell exists for falls in the effect wait
-// after it; and, on cua's paste route, after a key of the paste had gone. A record the judge cannot read is left to it.
+// its send (the first key down, `probeSendOf`; `postedAt` comes before the probe's window and Accessibility reads)
+// inside the request (the cell's call to its answer, `requestIntervalOf`), not the engine's action interval, which ends
+// at its last posted key (InputMeta.posting) while the probe the cell exists for falls in the effect wait after it;
+// and, on cua's paste route, after a key of the paste had gone. A paste record the judge cannot read is left to it.
 // -> null or why not.
 export function firesPasteValidity({engine, act, probe}) {
-  const why = postValidity(probe?.postedAt, requestIntervalOf(act));
+  const send = probeSendOf(probe), why = sendInRequest(send, requestIntervalOf(act));
   if (why || engine !== 'cua' || act?.route !== 'paste') return why;
-  return pasteOrder(act?.engine?.paste, probeSendOf(probe))?.before === 0 ? PASTE_UNBEGUN : null;
+  return pasteOrder(act?.engine?.paste, send)?.before === 0 ? PASTE_UNBEGUN : null;
 }
 // What the live cell proves, and what it cannot: the summary prints this beside the row.
 export const FIRES_PASTE_SCOPE = 'chrome/intervention.firesPaste proves, live, that cua\'s paste route (Chrome, a text outside the BMP) stops on a person\'s keystroke and posts no ⌘V or Return after it, by the engine\'s own per-post times against the probe\'s own send times. It does not prove the window between the in-flight check and the ⌘V post (scalpel-5#1): a keystroke cannot be aimed inside it live; only the engine\'s Swift test (PasteActivationTests.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste) proves that window.';

@@ -20,7 +20,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
-  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
+  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
   NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
@@ -585,11 +585,12 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const fired = refusedWith(act.value, USER_CHANGED);
   const base = {inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
     outcome: {fired, errorName: errorNameOf(act), message: act.value.message ?? null, entered: act.engine?.entered ?? null, ...timing(interval, postedAt, act)}};
-  // Placed by the request, not the engine's action interval, which ends at the last posted key (./probe-plan.mjs
-  // firesPasteValidity); re-aimed at that interval, the span the paste posts in.
+  // The probe's send placed by the request, not the engine's action interval, which ends at the last posted key
+  // (./probe-plan.mjs firesPasteValidity); re-aimed at that interval, the span the paste posts in, from when the
+  // probe's key went (its send, else its post time).
   const why = probeProblem(probe.answer) ?? detectionOff(act) ?? firesPasteValidity({engine: ctx.engine, act, probe: probe.answer});
   if (why) return span.end({...base, ok: false, invalid: why, frontKey: readingsAfter(ctx, driven.readings)},
-    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt, scheduled: probe.scheduled, preMs})});
+    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt: probeSendOf(probe.answer)?.from ?? postedAt, scheduled: probe.scheduled, preMs})});
   await waitQuiet(ctx, scene);
   const h1 = read(ctx, focusOf(window)).focus?.valueHash ?? null;
   const next = await typing(ctx, span, scene, scheduledActCell(scene, {act: 'await __app.typeText("x");', tag: 'intervention.next'}), {key, when: `${id} next`});

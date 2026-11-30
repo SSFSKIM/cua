@@ -647,21 +647,28 @@ test('firesPaste is NO VERDICT, never a pass, on cua when either record holds no
   assert.match(typed.invalid, /did not take the paste route/);
 });
 
-test('firesPaste\'s validity: the probe inside the request, the cell\'s call to its answer, not the engine\'s action interval; on cua, after a key of the paste', () => {
+test('firesPaste\'s validity: the probe\'s send inside the request, the cell\'s call to its answer, not the engine\'s action interval; on cua, after a key of the paste', () => {
   // The engine's interval ends at its last key (InputMeta.posting), before the effect wait the probe falls in.
   const act = {value: {callAt: SENT - 600, endAt: SENT + 900}, ...pasteAct(), engine: {...pasteAct().engine, actionInterval: {startedAt: SENT - 400, endedAt: SENT - 99}}};
-  const probe = PROBE;
+  const probe = PROBE, request = (callAt, endAt) => ({...act, value: {callAt, endAt}});
   assert.equal(firesPasteValidity({engine: 'cua', act, probe}), null);
   assert.equal(firesPasteValidity({engine: 'vendor', act: {value: act.value}, probe}), null);
-  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {callAt: PROBE.postedAt + 5, endAt: SENT + 900}}, probe}), /5 ms before/);
-  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {callAt: SENT - 600, endAt: PROBE.postedAt - 2}}, probe}), /2 ms after/);
+  // Placed by the send, not postedAt (taken before the probe's window and Accessibility reads): a postedAt inside the
+  // request whose send went after its end is outside; one before its start whose send went inside it is inside.
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT - 600, SENT - 3), probe}), /keystroke went 3 ms after the request/);
+  assert.equal(firesPasteValidity({engine: 'cua', act: request(SENT - 2, SENT + 900), probe}), null);
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT + 10, SENT + 900), probe}), /keystroke went 9 ms before the request/);
+  // Within a millisecond of either end: whether it fell inside cannot be read.
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT - 1, SENT + 900), probe}), /within 1 ms of the request's start/);
+  assert.match(firesPasteValidity({engine: 'cua', act: request(SENT - 600, SENT + 2), probe}), /within 1 ms of the request's end/);
   assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {}}, probe}), /no interval/);
+  assert.match(firesPasteValidity({engine: 'cua', act, probe: {postedAt: PROBE.postedAt}}), /no send times/);
+  assert.match(firesPasteValidity({engine: 'vendor', act: {value: act.value}, probe: {postedAt: PROBE.postedAt}}), /no send times/);
   // Inside the request, but no key of the paste had gone before the probe: retried, as a probe outside the request is.
   const unbegun = {...act, engine: {...act.engine, paste: posts(['commandV', SENT + 40])}};
   assert.match(firesPasteValidity({engine: 'cua', act: unbegun, probe}), /before the probe/);
-  // A record the judge cannot read is left to it (no verdict, never retried into a different reason).
+  // A paste record the judge cannot read is left to it (no verdict, never retried into a different reason).
   assert.equal(firesPasteValidity({engine: 'cua', act: {...act, engine: {...act.engine, paste: null}}, probe}), null);
-  assert.equal(firesPasteValidity({engine: 'cua', act: unbegun, probe: {postedAt: PROBE.postedAt}}), null);
   assert.equal(firesPasteValidity({engine: 'cua', act: {...unbegun, route: "2'"}, probe}), null);
 });
 

@@ -168,8 +168,8 @@ function macState() {
   const out = spawnSync(WINLIST, [], {encoding: 'utf8'});
   if (out.status !== 0) throw new Error(`mac-windows exited ${out.status}: ${String(out.stderr).slice(0, 300)}`);
   const state = JSON.parse(out.stdout);
-  // ordinary windows of a visible size (the menu bar, the Dock and status items are other layers)
-  state.windows = state.windows.filter(w => w.layer === 0 && w.w >= 100 && w.h >= 100);
+  // ordinary and floating windows of a visible size (the menu bar, the Dock and status items are other layers)
+  state.windows = state.windows.filter(w => w.layer >= 0 && w.layer <= 3 && w.w >= 100 && w.h >= 100);
   return state;
 }
 
@@ -313,6 +313,10 @@ try {
     check('1', `${when} the window opened: the frontmost app, Chrome's focused window, every other window's bounds, state, tabs and order, and the person's focus unchanged`, d.length === 0, d.join('; ') || `frontmost ${before.frontmost?.bundleId}`);
   }
   const macNew = newWindows(before, settled);
+  const usedNumber = before.windows.filter(w => w.onScreen)[0]?.number;
+  say(`the window in front before cua's opened (number ${usedNumber}, ${before.windows.find(w => w.number === usedNumber)?.owner}) is at position ${positionOf(settled, usedNumber)} after it`);
+  check('1', 'cua\'s window opens behind the window that was in front', macNew.length === 1 && positionOf(settled, macNew[0].number) > positionOf(settled, usedNumber),
+    `cua's window at position ${macNew[0] ? positionOf(settled, macNew[0].number) : '?'}, the window that was in front at ${positionOf(settled, usedNumber)}`);
   say(`cua's window on the window server: ${JSON.stringify(macNew.map(w => ({number: w.number, owner: w.owner, bounds: boundsOf(w), onScreen: w.onScreen, position: positionOf(settled, w.number)})))} of ${settled.windows.filter(w => w.onScreen).length} on screen, front to back from 0`);
   record({kind: 'cua-window', chrome: cuaWin, mac: macNew});
 
@@ -349,9 +353,12 @@ try {
   const winB = (await dt('Browser.getWindowForTarget', {targetId: people.b})).windowId;
   const cdpCua = (await dt('Browser.getWindowForTarget', {targetId: await targetOf(urlOf('driven-2'))})).windowId;
   check('2', 'the DevTools port names cua\'s window by the id Chrome\'s extension API gives it', cdpCua === cuaWin.id, `${cdpCua} / ${cuaWin.id}`);
-  const B0 = {left: 0, top: 25, width: 1100, height: 760};
+  const B0 = {left: 0, top: 25, width: 900, height: 560};
   await dt('Browser.setWindowBounds', {windowId: winB, bounds: B0});
-  await dt('Browser.setWindowBounds', {windowId: cuaWin.id, bounds: {left: 60, top: 85, width: 1100, height: 760}});
+  await dt('Browser.setWindowBounds', {windowId: cuaWin.id, bounds: {left: 60, top: 85, width: 900, height: 560}});
+  // The person clicks cua's window and then their own (activating a window that is key already does not reorder it).
+  await dt('Target.activateTarget', {targetId: await targetOf(urlOf('driven-2'))});
+  await sleep(700);
   await dt('Target.activateTarget', {targetId: people.b});
   await sleep(1500);
   const arrangementHeld = arrangement => {
@@ -412,7 +419,7 @@ try {
   check('2', 'every command answered', benefit.every(b => b.failed === 0), benefit.filter(b => b.failed).map(b => `${b.arrangement}/${b.cell}: ${b.failed}`).join('; '));
 
   // --- 4. close
-  await dt('Browser.setWindowBounds', {windowId: cuaWin.id, bounds: {windowState: 'normal'}});
+  // cua's window stays minimized: restoring it would make it Chrome's key window, the harness's doing, not the product's.
   await sleep(1000);
   const b4 = await snapshot('4-before-end');
   await A.end();

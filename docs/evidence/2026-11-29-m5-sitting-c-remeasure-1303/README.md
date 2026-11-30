@@ -117,3 +117,7 @@ No FixtureChanged stop occurred.
 `rejudge-1315/` is this record judged again at the commit that added the five accepted misses (ruling 1315): verdict PASS,
 the five listed as accepted misses with their histories. Paths in it are repo-relative; it passed the evidence privacy
 scan (ruling 1313).
+
+## The Accessibility prompt's id (ruling 1324)
+
+Until 65397ac96 the native matrix's alert-process list (`scripts/native-matrix/live-checks.mjs`) named the Accessibility prompt `com.apple.universalAccessAuthWarn`, but its bundle id is `com.apple.accessibility.universalAccessAuthWarn` (read in sitting D, run 46351431401). A read-only check of this run and of every sitting C record under `docs/evidence/` found no window, focus reading or engine refusal of that process, so no cell's verdict could change. Every front and key reading names only the cell's own scene apps. A focused prompt would have read NO VERDICT `alert` by that rule whatever the list said. No record carries `permissionsPending`, the only call that raises the prompt.

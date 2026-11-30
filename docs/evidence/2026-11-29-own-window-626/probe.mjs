@@ -21,7 +21,7 @@
 //   3. switch  a second tab, then the driven tab switched four times: each switch makes it the active tab of cua's
 //              window (Chrome's own account) and changes nothing else, cua's window included.
 //   2. benefit under `--burn` CPU burners per core: commands to the driven tab and to the control tab, interleaved,
-//              with cua's window (a) behind the window in use, a strip of it showing, (b) fully covered by another
+//              with cua's window (a) covered by another application's window but for a strip of it, (b) fully covered by another
 //              application's window (mac-cover), (c) minimized. Each arrangement read back from the window server
 //              before and after its rounds.
 //   4. close   the turn's end closes the session's tabs, and with them cua's window; a second session's window with a

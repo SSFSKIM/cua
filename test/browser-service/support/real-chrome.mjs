@@ -13,6 +13,13 @@ const CANDIDATES = [process.env.CUA_TEST_CHROME, '/Applications/Google Chrome fo
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/opt/google/chrome/chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 export const chromePath = () => CANDIDATES.find(p => existsSync(p)) ?? null;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// `work` within `ms`, else the message; the bound's timer is cleared when `work` settles, so it does not hold the test
+// process open after the test
+async function within(work, ms, message) {
+  let timer;
+  const bound = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
+  try { return await Promise.race([work, bound]); } finally { clearTimeout(timer); }
+}
 
 // -> {cdp, load(path, {origin}), evaluate(expression), url(path, origin), requests, pageSocketUrl}; `pages` maps a path to
 // its HTML, read at each request, and `requests` lists what the pages asked for ({host, path, found}). `pageSocketUrl`
@@ -42,7 +49,9 @@ export async function realChrome(t, pages = {}) {
   t.after(async () => {
     socket?.close();
     child.kill();
-    await Promise.race([new Promise(resolve => (child.exitCode != null ? resolve() : child.once('exit', resolve))), sleep(5000).then(() => child.kill('SIGKILL'))]);
+    const killer = setTimeout(() => child.kill('SIGKILL'), 5000);
+    await new Promise(resolve => (child.exitCode != null ? resolve() : child.once('exit', resolve)));
+    clearTimeout(killer);
     for (const s of [server, second]) { s.closeAllConnections(); s.close(); }
     // Chrome's helpers can still be writing its profile as it exits (macOS): retried, and a leftover tmp dir is no failure
     try { rmSync(home, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}); } catch {}
@@ -61,8 +70,7 @@ export async function realChrome(t, pages = {}) {
   }
   if (target == null) throw new Error('real Chrome listed no page target in 5 s');
   socket = new WebSocket(target.webSocketDebuggerUrl);
-  await Promise.race([new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }),
-    sleep(10_000).then(() => { throw new Error('real Chrome\'s page socket did not open in 10 s'); })]);
+  await within(new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; }), 10_000, 'real Chrome\'s page socket did not open in 10 s');
   let id = 0;
   const waiting = new Map(), listeners = [];
   socket.onmessage = ({data}) => {
@@ -93,7 +101,7 @@ export async function realChrome(t, pages = {}) {
   const load = async (pathname, {origin} = {}) => {
     const loaded = new Promise(resolve => { const l = msg => { if (msg.method === 'Page.loadEventFired') { listeners.splice(listeners.indexOf(l), 1); resolve(); } }; listeners.push(l); });
     await send('Page.navigate', {url: url(pathname, origin)});
-    await Promise.race([loaded, sleep(20_000).then(() => { throw new Error(`real Chrome did not load ${pathname} in 20 s`); })]);
+    await within(loaded, 20_000, `real Chrome did not load ${pathname} in 20 s`);
     sent.length = 0;
   };
   return {cdp, load, evaluate, url, requests, pageSocketUrl: target.webSocketDebuggerUrl};

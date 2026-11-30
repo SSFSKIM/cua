@@ -4,8 +4,10 @@
 //
 // `playwright_evaluate` runs the caller's script in the page's main world, as Playwright's page.evaluate does: the
 // DOM, fetch, XMLHttpRequest, cookies and navigation are the page's own (the spec's "Lifted"; the vendor's read-only
-// membrane, its isolated world and its frozen wrappers are not ported). The REPL client sends the script as a function
-// body (BC yl and fl: `const arg = ...; return ...`); it runs with `this` the window and, in the locator forms, the
+// membrane, its isolated world and its frozen wrappers are not ported). One exception, not the caller's script: the
+// client's own locator diagnostic (`diagnostic: true`) runs in the selector engine's world (the handler says why).
+// The REPL client sends the script as a function body (BC yl and fl: `const arg = ...; return ...`); it runs with
+// `this` the window and, in the locator forms, the
 // binding `element` (the one element the selector resolves to, strictly with the vendor's visible fallback) or
 // `elements` (every match, in the frame the selector reached, [] when none). The value returned is the vendor's
 // bounded projection (depth 8, arrays 2,000 items, objects 200 keys, strings 200,000 characters, a repeated object
@@ -411,6 +413,18 @@ export const EVALUATE_HANDLERS = {
       if (params.selector == null) throw new Error('playwright.evaluate selector_mode=all requires a selector');
       // One attempt budget for the query and the script: a zero budget's 3 s is not made twice.
       const bound = attemptBudget(deadline);
+      if (params.diagnostic === true) {
+        // The locator diagnostic (#623, #608) runs where the selector engine queried, as one evaluate, the vendor's
+        // read-only shape (prepareReadonlyLocatorAll). The main-world route below hands each match across worlds by
+        // its own round trips (2 per match: about 507 for 251), which a starved hidden tab does not answer within the
+        // diagnostic's hard 1 s. The engine's world may run it: cua's own client sends this script (actionError), and
+        // it reads only DOM properties (tag, attributes, text, client rects, disabled), which read the same in any
+        // world, and in this one past any getter or override the page defined. User-facing evaluate keeps the main
+        // world (the owner's ruling).
+        const script = `async function (elements) {\n${params.script}\n}`;
+        const read = await session.selectors.evaluateOnSelectorAll(params.selector, tabId, script, {deadline: bound, retry: deadline.ms > 0});
+        return {value: boundResult(read, RESULT_LIMITS)};
+      }
       const all = await session.selectors.resolveAll(params.selector, tabId, {deadline: bound, retry: deadline.ms > 0});
       value = await session.evaluator.evaluateInPage(all, params.script, [], {deadline: bound});
     } else if (params.selector != null) {

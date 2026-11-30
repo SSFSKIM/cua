@@ -1,0 +1,1196 @@
+accept-native: 1. npm test: FAIL
+accept-native: 3. doctor --json: release, paths, signatures, compatibility; runtime health apart from live evidence: FAIL
+accept-native: 2. Pinned install: verified private tree, idempotent reinstall, refusal of bad archives, download mode: FAIL
+accept-native: 13. the macOS computer route through cua's compat executable (#115 acceptance 6): native calls, the helper's app-server, confinement: PASS
+accept-native: 4. serve and verify.mjs: the tool surface on the serving host's own binaries and configuration, the pinned engine attested: PASS
+accept-native: 5. Live native fixture: its own disposable TextEdit document: BLOCKED
+accept-native: 6. Secrets: terminal-only masked set, key-only listing, live store roundtrip: FAIL
+accept-native: 7. Native input substitution: methods, rejection before dispatch, store refusals: FAIL
+accept-native: 8. Task lifecycle: IDs, end_task outcomes, fail-closed completion; native cancel/approval behaviour observed: FAIL
+accept-native: 10. Packaging, plugin README, tracked files, clean checkout: FAIL
+accept-native: 11. cua's own sandbox (#115): the own host's deny list, writes, links and network, no codex: PASS
+accept-native: 12. cua's sandbox on the macOS vendor host (#115 M2): the deny list, writes, script directory, links and network through the compat executable: PASS
+{
+  "scenario": "accept-native",
+  "status": "FAIL",
+  "suiteQualification": "The hosted Node 24 gate is the unit-suite authority (#198). Local whole-suite failures remain FAIL and need per-failure classification; no environmental exception promotes an item to PASS.",
+  "options": {
+    "freshOnboarding": false,
+    "ownerWindowMinutes": 25,
+    "liveSecrets": true,
+    "liveTextedit": true,
+    "callerSecretKey": false,
+    "optInsMissing": [],
+    "items": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      10,
+      11,
+      12,
+      13
+    ],
+    "engine": {
+      "engine": "cua",
+      "pinnedBy": "--engine"
+    }
+  },
+  "release": "26.928.40906-darwin-arm64",
+  "home": "$CUA_HOME",
+  "host": "darwin-arm64",
+  "node": "v24.22.3",
+  "startedAt": "2026-11-29T21:05:13.770Z",
+  "finishedAt": "2026-11-29T21:17:23.537Z",
+  "summary": {
+    "1": "FAIL",
+    "2": "FAIL",
+    "3": "FAIL",
+    "4": "PASS",
+    "5": "BLOCKED",
+    "6": "FAIL",
+    "7": "FAIL",
+    "8": "FAIL",
+    "10": "FAIL",
+    "11": "PASS",
+    "12": "PASS",
+    "13": "PASS"
+  },
+  "alertGuardStop": {
+    "cause": "alert",
+    "detail": "alert window 105 (440,488 260x364) overlaps the textedit window 111 (213,78 627x877)",
+    "at": "connection A: type and observe the marker"
+  },
+  "alertGuardCounts": {
+    "connection A: type and observe the marker": {
+      "alert": 1,
+      "unread": 0
+    }
+  },
+  "connectionDirectoriesLeft": 0,
+  "items": [
+    {
+      "id": 1,
+      "title": "npm test",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "npm test",
+          "status": "FAIL",
+          "detail": "timed out after 300.0 s; no test summary",
+          "totals": null,
+          "diagnostics": {
+            "failures": [],
+            "truncated": false,
+            "complete": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Pinned install: verified private tree, idempotent reinstall, refusal of bad archives, download mode",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "installed release",
+          "status": "PASS",
+          "detail": "active 26.928.40906-darwin-arm64 (pin 26.928.40906-darwin-arm64), installed from download, archive sha256 93bf16b32c80…, 687457051 bytes"
+        },
+        {
+          "name": "verified private runtime tree",
+          "status": "PASS",
+          "detail": "runtime.files pass; runtime.vendor-manifest pass; runtime.ipc pass; runtime.signatures pass (3 components signed by team 2DC432GLL2)"
+        },
+        {
+          "name": "reinstall mutates nothing",
+          "status": "PASS",
+          "detail": "install --json → ok true, changed false; runtime 2938 entries compared (type, mode, size, mtime, inode): identical"
+        },
+        {
+          "name": "reinstall keeps the approved engine: a build only ever goes beside it",
+          "status": "PASS",
+          "detail": "this checkout's engine is already the approved build 24dd800aaebb; nothing changed (bundle and approved.json as they were; pending slot as it was)"
+        },
+        {
+          "name": "bad hash, length, manifest or signature never activates",
+          "status": "FAIL",
+          "detail": "npm test was FAIL in item 1; see test/runtime-install.test.mjs, test/runtime-manifest.test.mjs, test/cli.test.mjs"
+        },
+        {
+          "name": "download mode (official pinned URL)",
+          "status": "BLOCKED",
+          "evidence": "needs rerun",
+          "detail": "acquisition code changed since the recorded download anchor; run hosted macOS sandbox-live and record its verified download in docs/evidence/2026-10-22-own-native-engine-m4/download-proof.json (acceptance never downloads)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "doctor --json: release, paths, signatures, compatibility; runtime health apart from live evidence",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "doctor --json on the installed home",
+          "status": "PASS",
+          "detail": "exit 0; ok true; informational, not gating: secrets.store blocked; release 26.928.40906-darwin-arm64; platform pass, runtime.installed pass, runtime.files pass, runtime.vendor-manifest pass, runtime.ipc pass, runtime.signatures pass, helper.live blocked, helper.permissions blocked, secrets.store blocked",
+          "checks": [
+            {
+              "name": "platform",
+              "status": "pass"
+            },
+            {
+              "name": "runtime.installed",
+              "status": "pass"
+            },
+            {
+              "name": "runtime.files",
+              "status": "pass"
+            },
+            {
+              "name": "runtime.vendor-manifest",
+              "status": "pass"
+            },
+            {
+              "name": "runtime.ipc",
+              "status": "pass"
+            },
+            {
+              "name": "runtime.signatures",
+              "status": "pass"
+            },
+            {
+              "name": "sandbox",
+              "status": "pass"
+            },
+            {
+              "name": "sandbox.launcher",
+              "status": "pass"
+            },
+            {
+              "name": "run.stale",
+              "status": "pass"
+            },
+            {
+              "name": "runtime.leftovers",
+              "status": "pass"
+            },
+            {
+              "name": "helper.live",
+              "status": "blocked"
+            },
+            {
+              "name": "helper.permissions",
+              "status": "blocked"
+            },
+            {
+              "name": "secrets.store",
+              "status": "blocked"
+            },
+            {
+              "name": "secrets.project",
+              "status": "skip"
+            },
+            {
+              "name": "repl.host",
+              "status": "pass"
+            },
+            {
+              "name": "engine",
+              "status": "warn"
+            },
+            {
+              "name": "chrome.route",
+              "status": "blocked"
+            },
+            {
+              "name": "chrome.host.registered",
+              "status": "blocked"
+            },
+            {
+              "name": "chrome.hosts.live",
+              "status": "blocked"
+            },
+            {
+              "name": "maws.hosts",
+              "status": "skip"
+            },
+            {
+              "name": "agent.installed",
+              "status": "skip"
+            },
+            {
+              "name": "agent.running",
+              "status": "skip"
+            },
+            {
+              "name": "agent.enrolled",
+              "status": "skip"
+            },
+            {
+              "name": "agent.console",
+              "status": "skip"
+            },
+            {
+              "name": "agent.relay",
+              "status": "skip"
+            },
+            {
+              "name": "chrome.agent",
+              "status": "skip"
+            }
+          ]
+        },
+        {
+          "name": "runtime health reported apart from live helper and permission evidence",
+          "status": "PASS",
+          "detail": "helper.live blocked and helper.permissions blocked are separate checks; a blocked live check does not fail runtime health"
+        },
+        {
+          "name": "doctor's engine row: sessions here drive the pinned cua engine",
+          "status": "PASS",
+          "detail": "selected cua; preferred cua (explicit); row warn; permissions accessibility true, screenRecording true, inputMonitoring true; build the approved one"
+        },
+        {
+          "name": "missing runtime gives install guidance and a nonzero exit",
+          "status": "PASS",
+          "detail": "exit 1; runtime.installed fail: no runtime is installed in /private<empty home>; run `cua install` (or `cua install --archive <ChatGPT zip>` with the pinned archive)"
+        },
+        {
+          "name": "unsupported platform, incompatible helper, secret store state explicit",
+          "status": "FAIL",
+          "detail": "npm test was FAIL in item 1; see test/runtime-doctor.test.mjs, test/secrets-store.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "serve and verify.mjs: the tool surface on the serving host's own binaries and configuration, the pinned engine attested",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "node verify.mjs",
+          "status": "PASS",
+          "detail": "exit 0; tools js, js_reset, end_task, secrets_list, devices_list, devices_use; task stable across calls, end ended, repeat noop; problems: none"
+        },
+        {
+          "name": "runtime executables as the serving host expects; no installed-desktop runtime path",
+          "status": "PASS",
+          "detail": "5 processes (server, anchor, runtime) (cua host): <host node> bin/cua.mjs serve; <host node>; ~/work/_temp/hosted-sittings-scratch/cua-accept/node/24.22.0/bin/node"
+        },
+        {
+          "name": "verify pinned the cua engine and every result attested it",
+          "status": "PASS",
+          "detail": "verify pinned cua (--engine) on the cua host; 3 result(s) attested; engine socket: 0 bound, 0 client(s), 0 unseen; 3 process(es) started from cua's roots"
+        },
+        {
+          "name": "native without an account (owned empty CODEX_HOME)",
+          "status": "PASS",
+          "detail": "the runtime's CODEX_HOME ($CUA_HOME/state/codex) holds no auth file and nothing was copied from ~/.codex; the verify run above loaded the vendor API and reached the native helper without any account"
+        }
+      ],
+      "evidence": {
+        "nativeHelper": [],
+        "secretsList": {
+          "status": "ok",
+          "labelCount": 0
+        },
+        "elicitationsDeclined": 0,
+        "engine": {
+          "engine": "cua",
+          "pinnedBy": "--engine",
+          "host": "cua",
+          "expected": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "attested": 3,
+          "bundle": "~/Library/Application Support/cua/engine/cua Engine.app",
+          "socket": {
+            "bound": [],
+            "clients": [],
+            "unseenClients": 0
+          },
+          "startedFromCuaRoots": [
+            {
+              "pid": 57875,
+              "executable": "~/work/_temp/hosted-sittings-scratch/cua-accept/node/24.22.0/bin/node"
+            },
+            {
+              "pid": 57879,
+              "executable": "~/work/_temp/hosted-sittings-scratch/cua-accept/node/24.22.0/bin/node"
+            },
+            {
+              "pid": 57881,
+              "executable": "~/work/_temp/hosted-sittings-scratch/cua-accept/node/24.22.0/bin/node"
+            }
+          ],
+          "runningBefore": []
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Live native fixture: its own disposable TextEdit document",
+      "status": "BLOCKED",
+      "checks": [
+        {
+          "name": "live TextEdit fixture verdict (own document)",
+          "status": "BLOCKED",
+          "detail": "scenario status BLOCKED; 11 steps; not passed: connection A: type and observe the marker: BLOCKED; quit the TextEdit this run started, and only it: BLOCKED; hand the front back to the application frontmost before the run: BLOCKED"
+        },
+        {
+          "name": "preconditions",
+          "status": "PASS",
+          "detail": "preconditions: PASS (runtime 26.928.40906-darwin-arm64; the cua engine pinned (--engine), version 0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2; TextEdit not running)"
+        },
+        {
+          "name": "open the fixture document",
+          "status": "PASS",
+          "detail": "open the fixture document: PASS (a new RTF with a fixed placeholder and proportional regular font, in a directory created for this run under $CUA_HOME, opened in TextEdit (started by the open: pid 60354))"
+        },
+        {
+          "name": "connection A: bind TextEdit",
+          "status": "PASS",
+          "detail": "connection A: bind TextEdit: PASS (front window is the fixture's own document; the policy asked for approval 1 time(s) during this bind)"
+        },
+        {
+          "name": "connection A: bind TextEdit again in the same connection",
+          "status": "PASS",
+          "detail": "connection A: bind TextEdit again in the same connection: PASS (front window is the fixture's own document; the policy asked for approval 0 time(s) during this bind)"
+        },
+        {
+          "name": "connection A: type and observe the marker",
+          "status": "BLOCKED",
+          "detail": "connection A: type and observe the marker: BLOCKED (NO VERDICT alert: the alert guard refused connection A: type and observe the marker: alert window 105 (440,488 260x364) overlaps the textedit window 111 (213,78 627x877) (ruling 1154); nothing was sent and the fixture sent no further input)"
+        },
+        {
+          "name": "connection A: close",
+          "status": "PASS",
+          "detail": "connection A: close: PASS (exit 0)"
+        },
+        {
+          "name": "connection B: bind TextEdit",
+          "status": "BLOCKED",
+          "detail": "not executed: connection B: bind TextEdit"
+        },
+        {
+          "name": "connection B: close only the fixture document",
+          "status": "BLOCKED",
+          "detail": "not executed: connection B: close only the fixture document"
+        },
+        {
+          "name": "connection B: close",
+          "status": "BLOCKED",
+          "detail": "not executed: connection B: close"
+        },
+        {
+          "name": "every server the fixture started has exited",
+          "status": "PASS",
+          "detail": "every server the fixture started has exited: PASS (connection A: exit 0)"
+        },
+        {
+          "name": "quit the TextEdit this run started, and only it",
+          "status": "BLOCKED",
+          "detail": "quit the TextEdit this run started, and only it: BLOCKED (the TextEdit this run started (pid 60354) was left running because its windows could not be confirmed to be only the fixture's (the alert guard refused connection A: type and observe the marker: alert window 105 (440,488 260x364) overlaps the textedit window 111 (213,78 627x877) (ruling 1154)); nothing was signalled. Stop and report the remaining process and windows for a per-case cleanup decision; do not discard another document to force cleanup)"
+        },
+        {
+          "name": "remove the fixture document",
+          "status": "PASS",
+          "detail": "remove the fixture document: PASS (the file and its directory are gone, but its window may still be open in TextEdit)"
+        },
+        {
+          "name": "hand the front back to the application frontmost before the run",
+          "status": "BLOCKED",
+          "detail": "hand the front back to the application frontmost before the run: BLOCKED (com.apple.UserNotificationCenter (replayd's capture alert) was in front before the run: nothing is handed back to a system prompt (rulings 1136, 1141); now com.apple.TextEdit)"
+        },
+        {
+          "name": "every result attests the pinned engine",
+          "status": "PASS",
+          "detail": "every result attests the pinned engine: PASS (3 result(s), each attesting the cua engine, version 0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2)"
+        }
+      ],
+      "evidence": {
+        "nativeHelper": {
+          "before": [],
+          "after": [],
+          "reused": false
+        },
+        "textEdit": {
+          "runningBefore": false,
+          "launch": {
+            "captured": true,
+            "candidates": 1,
+            "waitedMs": 55,
+            "missed": false
+          },
+          "quitByFixture": false,
+          "leftRunning": {
+            "pid": 60354,
+            "at": 1795986680000
+          },
+          "quitWindowCheck": {
+            "status": "BLOCKED",
+            "detail": "on-screen window remains",
+            "offScreenCount": 5,
+            "offScreenBounds": [
+              {
+                "x": 0,
+                "y": 580,
+                "width": 500,
+                "height": 500
+              },
+              {
+                "x": 0,
+                "y": 0,
+                "width": 1920,
+                "height": 30
+              },
+              {
+                "x": 0,
+                "y": 0,
+                "width": 1920,
+                "height": 30
+              },
+              {
+                "x": 0,
+                "y": 0,
+                "width": 1920,
+                "height": 30
+              },
+              {
+                "x": 0,
+                "y": 0,
+                "width": 1920,
+                "height": 30
+              }
+            ],
+            "remainingCount": 6,
+            "remainingWindows": [
+              {
+                "number": 110,
+                "bounds": {
+                  "x": 0,
+                  "y": 580,
+                  "width": 500,
+                  "height": 500
+                }
+              },
+              {
+                "number": 106,
+                "bounds": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 1920,
+                  "height": 30
+                }
+              },
+              {
+                "number": 111,
+                "bounds": {
+                  "x": 213,
+                  "y": 78,
+                  "width": 627,
+                  "height": 877
+                }
+              },
+              {
+                "number": 109,
+                "bounds": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 1920,
+                  "height": 30
+                }
+              },
+              {
+                "number": 108,
+                "bounds": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 1920,
+                  "height": 30
+                }
+              },
+              {
+                "number": 107,
+                "bounds": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 1920,
+                  "height": 30
+                }
+              }
+            ]
+          },
+          "runningAfter": true,
+          "startedByFixture": true
+        },
+        "elicitations": [
+          {
+            "connection": "connection A",
+            "method": "elicitation/create",
+            "app": "com.apple.TextEdit",
+            "message": "Allow Computer Use to use \"TextEdit\"?",
+            "answer": "accept (session)"
+          }
+        ],
+        "connections": [
+          {
+            "name": "connection A",
+            "bound": true,
+            "binds": [
+              {
+                "asked": 1,
+                "accepted": 1,
+                "error": false
+              },
+              {
+                "asked": 0,
+                "accepted": 0,
+                "error": false
+              }
+            ],
+            "declined": 0
+          }
+        ],
+        "guiInputStopped": "the alert guard refused connection A: type and observe the marker: alert window 105 (440,488 260x364) overlaps the textedit window 111 (213,78 627x877) (ruling 1154)",
+        "placement": {
+          "alerts": [
+            {
+              "height": 364,
+              "width": 260,
+              "x": 440,
+              "y": 488
+            },
+            {
+              "height": 364,
+              "width": 260,
+              "x": 893,
+              "y": 244
+            },
+            {
+              "height": 348,
+              "width": 260,
+              "x": 830,
+              "y": 188
+            }
+          ],
+          "displays": [
+            {
+              "height": 1080,
+              "width": 1920,
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "windows": [
+            {
+              "scene": "textedit",
+              "number": 111,
+              "from": {
+                "height": 877,
+                "width": 627,
+                "x": 213,
+                "y": 78
+              },
+              "moved": false,
+              "reason": "the frame probe moves Finder windows only: the textedit window stays where it was read, under an alert"
+            }
+          ]
+        },
+        "alertGuards": [
+          {
+            "cell": "connection A: type and observe the marker",
+            "cause": "alert",
+            "detail": "alert window 105 (440,488 260x364) overlaps the textedit window 111 (213,78 627x877)"
+          }
+        ],
+        "engine": {
+          "engine": "cua",
+          "pinnedBy": "--engine",
+          "expected": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "attested": 3
+        },
+        "note": "cold start of the pinned helper is not shown here: see item 9"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Secrets: terminal-only masked set, key-only listing, live store roundtrip",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "secrets set requires a terminal",
+          "status": "PASS",
+          "detail": "without a terminal: exit 1, \"  run it in a terminal; in Claude Code, the cua plugin's /secret KEY stores a secret in the same store, for the session's project (/secret -g KEY: for every project), and is preferred\"; nothing was stored"
+        },
+        {
+          "name": "secrets set at a terminal: masked, typed twice, stored exactly, 0600 in 0700",
+          "status": "PASS",
+          "detail": "on a pty: exit 0, 2 prompt(s) answered, value never echoed; the file reads back exactly the typed value; directory 700, file 600"
+        },
+        {
+          "name": "secrets list returns keys only",
+          "status": "PASS",
+          "detail": "{ok, project, labels, scopes}: the stored key, in the global tier, and no value (1 key(s))"
+        },
+        {
+          "name": "secrets remove deletes the key's file",
+          "status": "PASS",
+          "detail": "exit 0; the key is gone"
+        },
+        {
+          "name": "the temporary store home is removed",
+          "status": "PASS",
+          "detail": "key file gone; home removed"
+        },
+        {
+          "name": "MCP secrets_list returns keys only",
+          "status": "PASS",
+          "detail": "verify.mjs: {\"status\":\"ok\",\"labelCount\":0}"
+        },
+        {
+          "name": "masked prompt: no-terminal refusal, nothing echoed, mismatch, empty and cancel store nothing",
+          "status": "FAIL",
+          "detail": "npm test was FAIL in item 1; see test/secrets-cli.test.mjs"
+        },
+        {
+          "name": "live: scripts/probe-secrets.mjs verdict",
+          "status": "PASS",
+          "detail": "scenario status PASS; 38 steps, all passed; informational: sandbox disabled (CUA_SHIM_SANDBOX=disabled): trusted roots a cell could write (accepted, #20); steps no phase expects: target-first value: teardown: PASS; target-replaced value: teardown: PASS; real-serve: teardown: PASS; real-serve sandbox disabled: teardown: PASS; fail-closed secrets off: teardown: PASS; fail-closed store unreadable: teardown: PASS"
+        },
+        {
+          "name": "live: preconditions and create (generated sentinel, cua secrets set at a pty, temporary $HOME)",
+          "status": "PASS",
+          "detail": "preconditions: PASS; create: PASS"
+        },
+        {
+          "name": "live: first substitution through store file → trusted wrapper → controlled target",
+          "status": "PASS",
+          "detail": "first value: paste substitution: PASS; first value: type_text substitution: PASS; first value: set_value substitution: PASS"
+        },
+        {
+          "name": "live: replace with a second generated sentinel and substitute it",
+          "status": "PASS",
+          "detail": "replace: PASS; replaced value: type_text substitution: PASS"
+        },
+        {
+          "name": "live: failure output stays value-free (induced and real vendor failures)",
+          "status": "PASS",
+          "detail": "first value: induced substituted-command failure: PASS; first value: cell timeout during a substituted call: PASS; real vendor: failure after substitution: PASS; real vendor: unknown label: PASS"
+        },
+        {
+          "name": "live: fail closed before any input (secrets off; store unreadable: the launch is refused)",
+          "status": "PASS",
+          "detail": "secrets off: type_text reference fails closed: PASS; secrets off: paste reference fails closed: PASS; secrets off: set_value reference fails closed: PASS; secrets off: close: PASS; store unreadable: the launch is refused: PASS"
+        },
+        {
+          "name": "live: every connection closed cleanly",
+          "status": "PASS",
+          "detail": "first value: close: PASS; replaced value: close: PASS; real serve: close: PASS; real serve (sandbox disabled): close: PASS"
+        },
+        {
+          "name": "live: no value in any observed channel or report",
+          "status": "PASS",
+          "detail": "scanner self-check: PASS; sentinel scan: PASS"
+        },
+        {
+          "name": "live: finally cleanup of the scenario-owned key and temporary homes",
+          "status": "PASS",
+          "detail": "cleanup: PASS (the probe's key file and its temporary homes were removed)"
+        },
+        {
+          "name": "live: every result attests the pinned cua engine",
+          "status": "PASS",
+          "detail": "every result attests the pinned engine: PASS (28 result(s), each attesting the cua engine, version 0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2)"
+        },
+        {
+          "name": "UI delivery (optional, combined): the value in a fixture store",
+          "status": "PASS",
+          "detail": "secret: the value in a fixture store: PASS (a generated value stored under a generated key by cua secrets set at a pty, in a temporary $HOME)"
+        },
+        {
+          "name": "UI delivery (optional, combined): type the reference",
+          "status": "BLOCKED",
+          "detail": "not executed: secret: type the reference"
+        },
+        {
+          "name": "UI delivery (optional, combined): the document holds exactly the stored value (compared by hash inside the cell)",
+          "status": "BLOCKED",
+          "detail": "not executed: secret: the document holds exactly the stored value (compared by hash inside the cell)"
+        },
+        {
+          "name": "UI delivery (optional, combined): cleanup",
+          "status": "PASS",
+          "detail": "secret: cleanup: PASS (the generated key file and its temporary $HOME were removed)"
+        }
+      ],
+      "evidence": {
+        "liveSecrets": {
+          "status": "PASS",
+          "key": "CUA_PROBE_F9B3C91A3DDF012D",
+          "steps": [
+            {
+              "name": "preconditions",
+              "status": "PASS",
+              "detail": "runtime 26.928.40906-darwin-arm64; key CUA_PROBE_F9B3C91A3DDF012D in a temporary $HOME; the cua engine pinned (CUA_NATIVE_ENGINE), version 0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+            },
+            {
+              "name": "create",
+              "status": "PASS",
+              "detail": "stored by cua secrets set, typed twice at its masked prompt on a pty, in the probe's temporary $HOME"
+            },
+            {
+              "name": "first value: paste substitution",
+              "status": "PASS",
+              "detail": "the fake target received exactly the stored value in the eligible field; the cell got no value back"
+            },
+            {
+              "name": "first value: type_text substitution",
+              "status": "PASS",
+              "detail": "the fake target received exactly the stored value in the eligible field; the cell got no value back"
+            },
+            {
+              "name": "first value: set_value substitution",
+              "status": "PASS",
+              "detail": "the fake target received exactly the stored value in the eligible field; the cell got no value back"
+            },
+            {
+              "name": "first value: ordinary input",
+              "status": "PASS",
+              "detail": "ordinary text reaches the target unchanged"
+            },
+            {
+              "name": "first value: unsupported method",
+              "status": "PASS",
+              "detail": "a marker in press_key is delegated literally, not expanded"
+            },
+            {
+              "name": "first value: unknown label",
+              "status": "PASS",
+              "detail": "failed before input with secret_not_found"
+            },
+            {
+              "name": "first value: invalid label",
+              "status": "PASS",
+              "detail": "failed before input with invalid_secret_label"
+            },
+            {
+              "name": "first value: unsupported shape",
+              "status": "PASS",
+              "detail": "failed before input with unsupported_secret_shape"
+            },
+            {
+              "name": "first value: induced substituted-command failure",
+              "status": "PASS",
+              "detail": "the target received the value and threw an error containing it; the cell got only the fixed diagnostic"
+            },
+            {
+              "name": "first value: cell timeout during a substituted call",
+              "status": "PASS",
+              "detail": "the cell timed out while the target held the substituted request; node_repl logged the redacted cell source (stderr is scanned below)"
+            },
+            {
+              "name": "first value: target saw only what it should",
+              "status": "PASS",
+              "detail": "7 target calls recorded"
+            },
+            {
+              "name": "first value: close",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false
+              }
+            },
+            {
+              "name": "replace",
+              "status": "PASS",
+              "detail": "stored by cua secrets set, typed twice at its masked prompt on a pty, in the probe's temporary $HOME"
+            },
+            {
+              "name": "replaced value: type_text substitution",
+              "status": "PASS",
+              "detail": "the fake target received exactly the stored value in the eligible field; the cell got no value back"
+            },
+            {
+              "name": "replaced value: close",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false
+              }
+            },
+            {
+              "name": "real vendor: failure after substitution",
+              "status": "PASS",
+              "detail": "value-free diagnostic: type_text with secret \"CUA_PROBE_F9B3C91A3DDF012D\" failed (invalidApp) after the secret was read; some or all of it may have been entered. It may show where it "
+            },
+            {
+              "name": "real vendor: unknown label",
+              "status": "PASS",
+              "detail": "fails before input with secret_not_found"
+            },
+            {
+              "name": "sandbox scoped (default): trusted roots unwritable, run directory and $TMPDIR writable",
+              "status": "PASS",
+              "detail": "4 trusted roots: state/codex EPERM, src/services EPERM, src/secrets EPERM, vendor modules EPERM; run directory written, $TMPDIR written"
+            },
+            {
+              "name": "real serve: close",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false
+              }
+            },
+            {
+              "name": "sandbox disabled (CUA_SHIM_SANDBOX=disabled): trusted roots a cell could write (accepted, #20)",
+              "status": "INFO",
+              "detail": "writable: state/codex, src/services, src/secrets, vendor modules; refused: none; for comparison, own cwd written, tmpDir written; every file the probe wrote was removed and verified removed; accepted under the trust model (owner decision, #20): code integrity is the user's responsibility; the scoped default keeps them read-only"
+            },
+            {
+              "name": "real serve (sandbox disabled): close",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false
+              }
+            },
+            {
+              "name": "secrets off: type_text reference fails closed",
+              "status": "PASS",
+              "detail": "failed with secrets_disabled; the target received nothing"
+            },
+            {
+              "name": "secrets off: paste reference fails closed",
+              "status": "PASS",
+              "detail": "failed with secrets_disabled; the target received nothing"
+            },
+            {
+              "name": "secrets off: set_value reference fails closed",
+              "status": "PASS",
+              "detail": "failed with secrets_disabled; the target received nothing"
+            },
+            {
+              "name": "secrets off: close",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false
+              }
+            },
+            {
+              "name": "store unreadable: the launch is refused",
+              "status": "PASS",
+              "detail": "refused before the handshake with sandbox_state_invalid, naming the secret store, /private/var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/cua-probe-unreadable-9z0ti0/.config/claude-secrets; the target received nothing"
+            },
+            {
+              "name": "target-first value: teardown",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false,
+                "streamsComplete": true
+              }
+            },
+            {
+              "name": "target-replaced value: teardown",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false,
+                "streamsComplete": true
+              }
+            },
+            {
+              "name": "real-serve: teardown",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false,
+                "streamsComplete": true
+              }
+            },
+            {
+              "name": "real-serve sandbox disabled: teardown",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false,
+                "streamsComplete": true
+              }
+            },
+            {
+              "name": "fail-closed secrets off: teardown",
+              "status": "PASS",
+              "detail": {
+                "code": 0,
+                "signal": null,
+                "forced": false,
+                "stuck": false,
+                "streamsComplete": true
+              }
+            },
+            {
+              "name": "fail-closed store unreadable: teardown",
+              "status": "PASS",
+              "detail": {
+                "code": 1,
+                "signal": null,
+                "forced": false,
+                "stuck": false,
+                "streamsComplete": true
+              }
+            },
+            {
+              "name": "cleanup",
+              "status": "PASS",
+              "detail": "the probe's key file and its temporary homes were removed"
+            },
+            {
+              "name": "every result attests the pinned engine",
+              "status": "PASS",
+              "detail": "28 result(s), each attesting the cua engine, version 0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+            },
+            {
+              "name": "scanner self-check",
+              "status": "PASS",
+              "detail": "a generated value is found raw and as base64 at every byte offset"
+            },
+            {
+              "name": "sentinel scan",
+              "status": "PASS",
+              "detail": "no generated value (raw or base64) in 12 streams (target-first value MCP transport; target-first value stderr (serve, runtime, node_repl, kernel, trusted worker); target-replaced value MCP transport; target-replaced value stderr (serve, runtime, node_repl, kernel, trusted worker); real-serve MCP transport; real-serve stderr (serve, runtime, node_repl, kernel, trusted worker); real-serve sandbox disabled MCP transport; real-serve sandbox disabled stderr (serve, runtime, node_repl, kernel, trusted worker); fail-closed secrets off MCP transport; fail-closed secrets off stderr (serve, runtime, node_repl, kernel, trusted worker); fail-closed store unreadable MCP transport; fail-closed store unreadable stderr (serve, runtime, node_repl, kernel, trusted worker)) or in 2 runtime files read whole (0 symbolic links not followed)"
+            }
+          ],
+          "runtimeFiles": {
+            "scanned": 2,
+            "unread": [],
+            "symbolicLinks": 0
+          },
+          "channels": [
+            {
+              "name": "target-first value MCP transport",
+              "bytes": 50168,
+              "containsReference": true
+            },
+            {
+              "name": "target-first value stderr (serve, runtime, node_repl, kernel, trusted worker)",
+              "bytes": 0,
+              "containsReference": false
+            },
+            {
+              "name": "target-replaced value MCP transport",
+              "bytes": 41434,
+              "containsReference": true
+            },
+            {
+              "name": "target-replaced value stderr (serve, runtime, node_repl, kernel, trusted worker)",
+              "bytes": 0,
+              "containsReference": false
+            },
+            {
+              "name": "real-serve MCP transport",
+              "bytes": 45485,
+              "containsReference": true
+            },
+            {
+              "name": "real-serve stderr (serve, runtime, node_repl, kernel, trusted worker)",
+              "bytes": 0,
+              "containsReference": false
+            },
+            {
+              "name": "real-serve sandbox disabled MCP transport",
+              "bytes": 42323,
+              "containsReference": false
+            },
+            {
+              "name": "real-serve sandbox disabled stderr (serve, runtime, node_repl, kernel, trusted worker)",
+              "bytes": 0,
+              "containsReference": false
+            },
+            {
+              "name": "fail-closed secrets off MCP transport",
+              "bytes": 43536,
+              "containsReference": true
+            },
+            {
+              "name": "fail-closed secrets off stderr (serve, runtime, node_repl, kernel, trusted worker)",
+              "bytes": 0,
+              "containsReference": false
+            },
+            {
+              "name": "fail-closed store unreadable MCP transport",
+              "bytes": 162,
+              "containsReference": false
+            },
+            {
+              "name": "fail-closed store unreadable stderr (serve, runtime, node_repl, kernel, trusted worker)",
+              "bytes": 398,
+              "containsReference": false
+            }
+          ]
+        },
+        "uiDelivery": {
+          "key": "CUA_ACCEPT_UI_6EBF41B3EC4ADB40",
+          "callerKey": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Native input substitution: methods, rejection before dispatch, store refusals",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "exact reference expansion per method, ordinary input, invalid/missing/refused-file rejection before dispatch, value-free errors, unsupported shapes",
+          "status": "FAIL",
+          "detail": "npm test was FAIL in item 1; see test/services-sky.test.mjs, test/secrets-reference.test.mjs, test/services-sky-trust.test.mjs"
+        },
+        {
+          "name": "the store reads only a regular, owned, 0600 file without following links; every refusal is classified and value-free",
+          "status": "FAIL",
+          "detail": "npm test was FAIL in item 1; see test/secrets-store.test.mjs"
+        },
+        {
+          "name": "live: scripts/probe-secrets.mjs verdict",
+          "status": "PASS",
+          "detail": "scenario status PASS; 38 steps, all passed; informational: sandbox disabled (CUA_SHIM_SANDBOX=disabled): trusted roots a cell could write (accepted, #20); steps no phase expects: target-first value: teardown: PASS; target-replaced value: teardown: PASS; real-serve: teardown: PASS; real-serve sandbox disabled: teardown: PASS; fail-closed secrets off: teardown: PASS; fail-closed store unreadable: teardown: PASS"
+        },
+        {
+          "name": "live: first substitution through store file → trusted wrapper → controlled target",
+          "status": "PASS",
+          "detail": "first value: paste substitution: PASS; first value: type_text substitution: PASS; first value: set_value substitution: PASS"
+        },
+        {
+          "name": "live: ordinary input, unsupported method, unknown/invalid label, unsupported shape",
+          "status": "PASS",
+          "detail": "first value: ordinary input: PASS; first value: unsupported method: PASS; first value: unknown label: PASS; first value: invalid label: PASS; first value: unsupported shape: PASS; first value: target saw only what it should: PASS"
+        },
+        {
+          "name": "live: sandbox scoped (default): trusted roots unwritable, run directory and $TMPDIR writable",
+          "status": "PASS",
+          "detail": "sandbox scoped (default): trusted roots unwritable, run directory and $TMPDIR writable: PASS (4 trusted roots: state/codex EPERM, src/services EPERM, src/secrets EPERM, vendor modules EPERM; run directory written, $TMPDIR written)"
+        },
+        {
+          "name": "live (informational): sandbox disabled (CUA_SHIM_SANDBOX=disabled): trusted roots a cell could write, accepted under the trust model (#20)",
+          "status": "INFO",
+          "detail": "sandbox disabled (CUA_SHIM_SANDBOX=disabled): trusted roots a cell could write (accepted, #20): INFO (writable: state/codex, src/services, src/secrets, vendor modules; refused: none; for comparison, own cwd written, tmpDir written; every file the probe wrote was removed and verified removed; accepted under the trust model (owner decision, #20): code integrity is the user's responsibility; the scoped default keeps them read-only)"
+        },
+        {
+          "name": "live: fail closed before any input (secrets off; store unreadable: the launch is refused)",
+          "status": "PASS",
+          "detail": "secrets off: type_text reference fails closed: PASS; secrets off: paste reference fails closed: PASS; secrets off: set_value reference fails closed: PASS; secrets off: close: PASS; store unreadable: the launch is refused: PASS"
+        },
+        {
+          "name": "live: every result attests the pinned cua engine",
+          "status": "PASS",
+          "detail": "every result attests the pinned engine: PASS (28 result(s), each attesting the cua engine, version 0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2)"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Task lifecycle: IDs, end_task outcomes, fail-closed completion; native cancel/approval behaviour observed",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "lifecycle state machine, races, deadlines, EOF, elicitation routing, bounded teardown",
+          "status": "FAIL",
+          "detail": "npm test was FAIL in item 1; see test/mcp-lifecycle.test.mjs, test/mcp-server.test.mjs, test/mcp-upstream.test.mjs, test/serve-cli.test.mjs"
+        },
+        {
+          "name": "observed: cancel does not stop a running cell (it replies normally)",
+          "status": "PASS",
+          "detail": "as documented in docs/evidence/m3-mcp-lifecycle.md"
+        },
+        {
+          "name": "observed: end_task after a cancelled cell ends",
+          "status": "PASS",
+          "detail": "as documented in docs/evidence/m3-mcp-lifecycle.md"
+        },
+        {
+          "name": "observed: end_task with work in flight rejects new work as task_ending and ends after it",
+          "status": "PASS",
+          "detail": "as documented in docs/evidence/m3-mcp-lifecycle.md"
+        },
+        {
+          "name": "observed: uncertain completion fails closed (completion_timeout, native cleanup unconfirmed, exit 1, no runtime left)",
+          "status": "PASS",
+          "detail": "as documented in docs/evidence/m3-mcp-lifecycle.md"
+        },
+        {
+          "name": "observed: idle EOF closes cleanly with no runtime left",
+          "status": "PASS",
+          "detail": "as documented in docs/evidence/m3-mcp-lifecycle.md"
+        },
+        {
+          "name": "probe-lifecycle pinned the cua engine, every result attested it, and no closed connection holds its socket",
+          "status": "PASS",
+          "detail": "pinned cua (--engine) on the cua host; 7 result(s) attested"
+        },
+        {
+          "name": "per-connection app approvals observed by behaviour",
+          "status": "BLOCKED",
+          "detail": "not every connection ran (connection A: 2 binds, asked 1, 0; accepted 1, 0; declined 0)"
+        }
+      ],
+      "evidence": {
+        "cancelReplyMs": 2565,
+        "uncertainExitCode": 1,
+        "idleCloseMs": 222
+      }
+    },
+    {
+      "id": 10,
+      "title": "Packaging, plugin README, tracked files, clean checkout",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "README: standalone requirements, limitations and exact commands",
+          "status": "PASS",
+          "detail": "mentions npm test, cua.mjs install, doctor, secrets set, claude-secrets, serve, claude mcp add, accept-native.mjs, Chrome"
+        },
+        {
+          "name": "plugin launches the standalone server; no Stop/SubagentStop hooks",
+          "status": "PASS",
+          "detail": "cua_repl: node --disable-sigusr1 ${CLAUDE_PLUGIN_ROOT}/cua-shim.mjs; shell hooks Elicitation"
+        },
+        {
+          "name": "nothing tracked is an archive, runtime, credential, log or machine-specific token",
+          "status": "FAIL",
+          "detail": "11227 tracked files; forbidden: docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/electron-focus.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/matrix-compare.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/matrix-cua.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/matrix-summary.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/matrix-vendor.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/native-mac-cua.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/native-mac-prepare.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/native-mac-vendor.log (a log or socket), docs/doperpowers/research/2026-10-18-own-native-engine/m2b/hold10/route-ab.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/disabled-fixed.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/disabled-noreset.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/residual-long-request.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/sandboxed-fixed.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/sandboxed-noreset.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/strace-engine-sb.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/strace-residual.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/strace-worker-dies-sb.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/worker-dies-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix/probes/worker-dies-sandboxed.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/admitted-disabled-fixed.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/admitted-residual-long-request-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/admitted-residual-long-request.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/admitted-sandboxed-fixed.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/forced-idle.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/forced-load2.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/freeze-idle.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix2/probes/freeze-load2.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/spawn-thread.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-fix2-held-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-fix2-unheld-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-head-held-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-head-held-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-head-unheld-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-head-unheld-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-pre-t7b-held-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-pre-t7b-held-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-pre-t7b-unheld-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix3/probes/supervisor-kill-pre-t7b-unheld-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-held-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-held-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-unheld-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-unheld-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-worker-busy-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-worker-busy-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-worker-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes-1a27e0bb/head-worker-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fifo-in-sandbox.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-held-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-held-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-unheld-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-unheld-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-worker-busy-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-worker-busy-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-worker-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/fix3-worker-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-held-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-held-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-unheld-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-unheld-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-worker-busy-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-worker-busy-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-worker-disabled.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/head-worker-scoped.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/engine-stop/fix4/probes/stderr-gone-1a27e0bb.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out-rerun1/D2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out-rerun1/D2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out-rerun1/V5.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out-rerun1/V5.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/C1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/C1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D3.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D3.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D4.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D4.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D5.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/D5.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/E1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/E1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/F1a.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/F1a.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/F1b.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/F1b.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/F2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/F2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/FB.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/FB.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/H1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/H1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/H2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/H2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P3.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P3.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P4.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P4.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P5.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P5.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P6.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/P6.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R1.release-gate/logs/parity/facade.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R2.release-gate/logs/baseline/facade.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R3.release-gate/logs/accept/facade.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R3.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R3.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R4.release-gate/logs/device/facade.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R4.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/R4.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S1.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S1.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S2.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S2.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S3.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S3.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S4.release-gate/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/S4.release-gate/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V1.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V1.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V2.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V2.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V3.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V3.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V4.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V4.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V5.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/V5.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/Z0.release-gate/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/Z0.release-gate/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/driver.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/out/zero.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/wrap71-proof/pr/stderr.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/gate/wrap71-proof/pr/stdout.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task54/runs/device-gtk4/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task54/runs/device-gtk4/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task54/runs/run-bus/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task54/runs/run-bus/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task58/runs/engine-stop/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task58/runs/engine-stop/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task58/runs/focus/owner-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/person-display-live/task58/runs/focus/tmp-watch.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/repl-parity-baseline/base.log (a log or socket), docs/evidence/2026-10-28-own-linux-engine/m4/repl-parity-baseline/head.log (a log or socket); code/config naming this user's home or holding token-like strings: none (the mini's own layout is declared: 5 files, home rule only)"
+        },
+        {
+          "name": "package files: what runs and diagnoses; nothing else",
+          "status": "FAIL",
+          "detail": "531 files; untracked extension/background.js, extension/icons/16.png, extension/icons/32.png, extension/icons/48.png, extension/icons/128.png, extension/manifest.json, extension/popup.html, extension/popup.js, native/engine/Package.swift, native/engine/Sources/Engine/Activation.swift, native/engine/Sources/Engine/Apps.swift, native/engine/Sources/Engine/AX.swift, native/engine/Sources/Engine/AXOps.swift, native/engine/Sources/Engine/ChromiumReadiness.swift, native/engine/Sources/Engine/ClickOrdering.swift, native/engine/Sources/Engine/Config.swift, native/engine/Sources/Engine/CSSSanitizer.swift, native/engine/Sources/Engine/Cursor/CursorAttachment.swift, native/engine/Sources/Engine/Cursor/CursorEffects.swift, native/engine/Sources/Engine/Cursor/CursorHalo.swift, native/engine/Sources/Engine/Cursor/CursorHub.swift, native/engine/Sources/Engine/Cursor/CursorLifecycle.swift, native/engine/Sources/Engine/Cursor/CursorMotion.swift, native/engine/Sources/Engine/Cursor/CursorPalette.swift, native/engine/Sources/Engine/Cursor/CursorPanel.swift, native/engine/Sources/Engine/Cursor/CursorProbe.swift, native/engine/Sources/Engine/Cursor/CursorSession.swift, native/engine/Sources/Engine/Cursor/CursorSystem.swift, native/engine/Sources/Engine/Derivations.swift, native/engine/Sources/Engine/DesktopGate.swift, native/engine/Sources/Engine/ElementInput.swift, native/engine/Sources/Engine/Enablement.swift, native/engine/Sources/Engine/EnablementRecord.swift, native/engine/Sources/Engine/Fetch.swift, native/engine/Sources/Engine/FocusHold.swift, native/engine/Sources/Engine/FocusProbe.swift, native/engine/So

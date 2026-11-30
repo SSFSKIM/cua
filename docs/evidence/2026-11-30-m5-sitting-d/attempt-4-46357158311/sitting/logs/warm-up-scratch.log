@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "warmUps": [
+    {
+      "copy": "vendor",
+      "capture": true,
+      "raised": [
+        73
+      ],
+      "frontAfter": "com.apple.UserNotificationCenter"
+    }
+  ]
+}

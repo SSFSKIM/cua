@@ -1,0 +1,157 @@
+{
+ "home": "/Users/runner/Library/Application Support/cua",
+ "surfaces": [
+  "computer"
+ ],
+ "problems": [],
+ "release": "26.928.40906-darwin-arm64",
+ "engine": {
+  "engine": "cua",
+  "pinnedBy": "--engine",
+  "host": "cua",
+  "expected": {
+   "engine": "cua",
+   "version": "0.3.4",
+   "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+  },
+  "attested": 5,
+  "bundle": "~/Library/Application Support/cua/engine/cua Engine.app",
+  "socket": {
+   "bound": [
+    {
+     "pid": 28938,
+     "executable": "~/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine",
+     "role": "engine"
+    }
+   ],
+   "clients": [
+    {
+     "pid": 40397,
+     "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node",
+     "role": "client"
+    }
+   ],
+   "unseenClients": 0
+  },
+  "startedFromCuaRoots": [
+   {
+    "pid": 40397,
+    "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node"
+   },
+   {
+    "pid": 40401,
+    "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node"
+   },
+   {
+    "pid": 40403,
+    "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node"
+   }
+  ],
+  "runningBefore": [
+   {
+    "pid": 28938,
+    "executable": "~/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine"
+   }
+  ]
+ },
+ "elicitationsDeclined": 0,
+ "session": {
+  "id": "c82ad1f3-cd2d-4360-aac3-d8b335bbfcac",
+  "entries": [
+   "c82ad1f3-cd2d-4360-aac3-d8b335bbfcac.pid",
+   "c82ad1f3-cd2d-4360-aac3-d8b335bbfcac"
+  ]
+ },
+ "server": {
+  "name": "cua-repl-host",
+  "version": "0.5.3"
+ },
+ "protocolVersion": "2025-06-18",
+ "instructionsChars": 1127,
+ "tools": [
+  "js",
+  "js_reset",
+  "end_task",
+  "secrets_list",
+  "devices_list",
+  "devices_use"
+ ],
+ "browserApiDocumented": false,
+ "secretsList": {
+  "status": "ok",
+  "labelCount": 0
+ },
+ "task": {
+  "first": "55cb08df-87d9-49fd-9844-e0e9c236652b",
+  "sameTaskAcrossCalls": true,
+  "end": {
+   "status": "ended",
+   "ended": true,
+   "taskId": "55cb08df-87d9-49fd-9844-e0e9c236652b"
+  },
+  "repeatEnd": "noop",
+  "nextTaskDiffers": true
+ },
+ "host": "cua",
+ "bind": {
+  "app": "com.apple.TextEdit",
+  "binds": [
+   {
+    "asked": 1,
+    "accepted": 1,
+    "error": false
+   },
+   {
+    "asked": 0,
+    "accepted": 0,
+    "error": false
+   }
+  ],
+  "running": true,
+  "windows": 6,
+  "approvals": "connection: 2 binds, asked 1, 0; accepted 1, 0; declined 0"
+ },
+ "processes": {
+  "host": "cua",
+  "ancestry": [
+   {
+    "pid": 40384,
+    "ppid": 40362,
+    "pgid": 1002,
+    "executable": "<host node> bin/cua.mjs serve"
+   },
+   {
+    "pid": 40396,
+    "ppid": 40384,
+    "pgid": 40396,
+    "executable": "<host node>"
+   },
+   {
+    "pid": 40397,
+    "ppid": 40396,
+    "pgid": 40396,
+    "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node"
+   },
+   {
+    "pid": 40401,
+    "ppid": 40397,
+    "pgid": 40396,
+    "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node"
+   },
+   {
+    "pid": 40403,
+    "ppid": 40397,
+    "pgid": 40396,
+    "executable": "~/Library/Application Support/cua/node/24.22.0/bin/node"
+   }
+  ],
+  "allExecutablesRelocated": null,
+  "allExecutablesExpected": true,
+  "desktopRuntimePaths": []
+ },
+ "nativeHelper": [],
+ "exit": {
+  "code": 0,
+  "signal": null
+ }
+}

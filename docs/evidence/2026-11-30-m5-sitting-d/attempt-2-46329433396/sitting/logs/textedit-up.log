@@ -1,0 +1,66 @@
+{
+  "ended": {
+    "pids": [
+      28374
+    ],
+    "killed": [],
+    "refused": [],
+    "gone": true
+  },
+  "placement": {
+    "alerts": [
+      {
+        "height": 364,
+        "width": 260,
+        "x": 440,
+        "y": 488
+      },
+      {
+        "height": 364,
+        "width": 260,
+        "x": 893,
+        "y": 244
+      },
+      {
+        "height": 348,
+        "width": 260,
+        "x": 830,
+        "y": 188
+      }
+    ],
+    "displays": [
+      {
+        "height": 1080,
+        "width": 1920,
+        "x": 0,
+        "y": 0
+      }
+    ],
+    "windows": [
+      {
+        "scene": "textedit",
+        "number": 179,
+        "from": {
+          "height": 439,
+          "width": 435,
+          "x": 213,
+          "y": 78
+        },
+        "to": {
+          "x": 213,
+          "y": 41,
+          "width": 435,
+          "height": 439
+        },
+        "moved": true,
+        "readBack": {
+          "height": 439,
+          "width": 435,
+          "x": 213,
+          "y": 41
+        },
+        "matched": true
+      }
+    ]
+  }
+}

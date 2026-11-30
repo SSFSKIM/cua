@@ -4488,7 +4488,7 @@
   "reports": [
     {
       "where": "system",
-      "name": "mds_stores_2026-11-29-004945_iad20-eo1213-2019b0d4-e514-4317-8e86-7bb12b4a32ea-8E6E4025200D.diag",
+      "name": "mds_stores_2026-11-29-004945_runner-host-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx-xxxxxxxxxxxx.diag",
       "kind": "diag",
       "bugType": null,
       "process": null,

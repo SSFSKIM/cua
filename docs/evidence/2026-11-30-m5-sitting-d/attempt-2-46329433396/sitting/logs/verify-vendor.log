@@ -1,0 +1,131 @@
+{
+ "home": "/Users/runner/Library/Application Support/cua",
+ "surfaces": [
+  "computer"
+ ],
+ "problems": [],
+ "release": "26.928.40906-darwin-arm64",
+ "engine": {
+  "engine": "vendor",
+  "pinnedBy": "--engine",
+  "host": "vendor",
+  "expected": {
+   "engine": "vendor",
+   "version": "26.924.1001281",
+   "build": "26.928.40906-darwin-arm64"
+  },
+  "attested": 5
+ },
+ "elicitationsDeclined": 0,
+ "session": {
+  "id": "db3c2a8a-0055-498d-8a24-fed91504d134",
+  "entries": [
+   "db3c2a8a-0055-498d-8a24-fed91504d134.pid",
+   "db3c2a8a-0055-498d-8a24-fed91504d134"
+  ]
+ },
+ "server": {
+  "name": "rmcp",
+  "version": "1.5.0"
+ },
+ "protocolVersion": "2025-06-18",
+ "instructionsChars": 1127,
+ "tools": [
+  "js",
+  "js_reset",
+  "end_task",
+  "secrets_list",
+  "devices_list",
+  "devices_use"
+ ],
+ "browserApiDocumented": false,
+ "secretsList": {
+  "status": "ok",
+  "labelCount": 0
+ },
+ "task": {
+  "first": "0d4b7ade-4f0c-45c2-bb4e-d9b280ef553f",
+  "sameTaskAcrossCalls": true,
+  "end": {
+   "status": "ended",
+   "ended": true,
+   "taskId": "0d4b7ade-4f0c-45c2-bb4e-d9b280ef553f"
+  },
+  "repeatEnd": "noop",
+  "nextTaskDiffers": true
+ },
+ "host": "vendor",
+ "bind": {
+  "app": "com.apple.TextEdit",
+  "binds": [
+   {
+    "asked": 1,
+    "accepted": 1,
+    "error": false
+   },
+   {
+    "asked": 0,
+    "accepted": 0,
+    "error": false
+   }
+  ],
+  "running": true,
+  "windows": 6,
+  "approvals": "connection: 2 binds, asked 1, 0; accepted 1, 0; declined 0"
+ },
+ "processes": {
+  "host": "vendor",
+  "ancestry": [
+   {
+    "pid": 37009,
+    "ppid": 36988,
+    "pgid": 1029,
+    "executable": "<host node> bin/cua.mjs serve"
+   },
+   {
+    "pid": 37016,
+    "ppid": 37009,
+    "pgid": 37016,
+    "executable": "<host node>"
+   },
+   {
+    "pid": 37017,
+    "ppid": 37016,
+    "pgid": 37016,
+    "executable": "$RUNTIME/cua_node/bin/node"
+   },
+   {
+    "pid": 37019,
+    "ppid": 37017,
+    "pgid": 37016,
+    "executable": "$RUNTIME/cua_node/bin/node_repl"
+   },
+   {
+    "pid": 37021,
+    "ppid": 37019,
+    "pgid": 37016,
+    "executable": "$RUNTIME/cua_node/bin/node"
+   },
+   {
+    "pid": 37022,
+    "ppid": 37019,
+    "pgid": 37016,
+    "executable": "$RUNTIME/cua_node/bin/node"
+   }
+  ],
+  "allExecutablesRelocated": true,
+  "allExecutablesExpected": true,
+  "desktopRuntimePaths": []
+ },
+ "nativeHelper": [
+  {
+   "pid": 37136,
+   "executable": "~/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+   "origin": "pinned runtime"
+  }
+ ],
+ "exit": {
+  "code": 0,
+  "signal": null
+ }
+}

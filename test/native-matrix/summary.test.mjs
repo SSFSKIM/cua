@@ -16,7 +16,7 @@ import {FULL_PLAN} from '../../scripts/native-matrix/run.mjs';
 import {FIRES_PASTE_SCOPE} from '../../scripts/native-matrix/probe-plan.mjs';
 import {judgeCell} from '../../scripts/native-matrix/cell-verdict.mjs';
 import {readDepartures} from '../../scripts/native-matrix/departures.mjs';
-import {firstLaneSplitOf, judge, judgeMethod, judgeSpeed, manifestOf, readResults, renderFirstLaneSplit, renderSummary, toTopOf, witnessOf} from '../../scripts/native-matrix/summary.mjs';
+import {firstLaneSplitOf, judge, judgeMethod, judgeSpeed, manifestOf, readResults, renderFirstLaneSplit, renderSummary, runVerdict, toTopOf, witnessOf} from '../../scripts/native-matrix/summary.mjs';
 import {NOT_JUDGED, unicodeRowsOf} from '../../scripts/native-matrix/unicode-plan.mjs';
 import {NOT_JUDGED_RULES, notJudgedRefusal} from '../../scripts/native-matrix/not-judged.mjs';
 
@@ -340,6 +340,24 @@ test('a declaration carried on a full run\'s row excuses nothing (R3: the depart
 });
 
 const CONCURRENT = 'chrome/concurrent@textedit', FIRES = 'textedit/intervention.fires', KOREAN = 'textedit/korean/typeText.acceptance4';
+// Rulings 1355 and 1358: firesPaste is an observation. Its rows, with a late key or without, a pass or a failure as they
+// read, move no verdict at any layer: no judged cell, no blocking line, no interference reading; the summary lists them.
+const FIRES_PASTE = 'chrome/intervention.firesPaste';
+test('firesPaste is an observation: a row with a late key and one without change no verdict at any layer, and the summary lists both', () => {
+  const late = {ok: false, lateKeys: [{key: 'return', afterMs: 40}], outcome: {postsAfterProbe: [{key: 'return', afterMs: 40}], stopNoPost: false}, interference: {ok: false, frontmost: false, topWindow: true, activations: 1, route4: false}};
+  const quiet = {ok: true, lateKeys: [], outcome: {postsAfterProbe: [], stopNoPost: true}};
+  const base = judged({vendor: {axMs: 50, resolved: 9}, cua: {axMs: 40}});
+  for (const [name, patch] of [['a late key', late], ['none', quiet], ['an invalid one', {ok: false, invalid: 'the probe posted outside the interval'}]]) {
+    const j = judged({vendor: {axMs: 50, resolved: 9}, cua: {axMs: 40, tweak: set(FIRES_PASTE, patch)}});
+    assert.deepEqual([j.verdict, j.blocking, j.missing], [base.verdict, base.blocking, base.missing], name);
+    assert.ok(!j.cells.some(c => c.id === FIRES_PASTE) && !j.probe.some(p => p.id === FIRES_PASTE), `${name}: no judged cell`);
+    assert.deepEqual([j.cells.filter(c => !c.qualifies).length, j.cells.length], [base.cells.filter(c => !c.qualifies).length, base.cells.length], name);
+    assert.deepEqual(j.interference, base.interference, `${name}: no interference reading`);
+    assert.ok(j.observations.some(o => o.id === FIRES_PASTE && o.engine === 'cua'), `${name}: listed`);
+  }
+  assert.equal(runVerdict('intervention', FIRES_PASTE, [], [{section: 'intervention', id: FIRES_PASTE, engine: 'cua', sample: 1, run: 1, ...late}]), 'observation');
+});
+
 test('the probe cells and the Korean matrix are in every full run\'s manifest, judged against their own outcome: a failed or unproven cua row blocks', () => {
   const manifest = manifestOf({run: 2, samples: 2});
   assert.deepEqual(manifest.filter(e => ['concurrent', 'intervention'].includes(e.section)).map(e => `${e.section} ${e.id} ${e.sample}`),
@@ -366,12 +384,15 @@ test('the probe cells and the Korean matrix are in every full run\'s manifest, j
   assert.ok(declared.blocking.includes(`unicode: ${KOREAN} failed on cua`));
   const text = renderSummary(pass);
   for (const part of ['## Concurrent use and intervention', `| ${CONCURRENT} | equal |`, '## Korean and Unicode', '### korean', '| typeText.acceptance4 |',
-    '**Concurrent use and intervention**: 6 of 6 rows pass on cua', `| chrome/intervention.firesPaste | equal |`])
+    '**Concurrent use and intervention**: 5 of 5 rows pass on cua', '## Observations (never judged)', '| chrome/intervention.firesPaste | cua | 1 | 1 |'])
     assert.ok(text.includes(part), part);
-  // Ruling 1341: beside the paste route's row, what the live cell proves and what only the engine's Swift test proves.
+  assert.ok(!text.includes('| chrome/intervention.firesPaste | equal |'), 'the observation is no judged row');
+  // Rulings 1355 and 1358: beside the paste route's observations, why it is no judged row, and what only the engine's
+  // Swift test proves.
   assert.ok(text.includes(FIRES_PASTE_SCOPE), 'the scope sentence');
-  assert.match(FIRES_PASTE_SCOPE, /posts no ⌘V or Return after it/);
-  assert.match(FIRES_PASTE_SCOPE, /only the engine's Swift test .* proves that window/);
+  assert.match(FIRES_PASTE_SCOPE, /an observation, never judged \(rulings 1355 and 1358\)/);
+  assert.match(FIRES_PASTE_SCOPE, /three review rounds each found a new false-PASS path in this cell's judging/);
+  assert.match(FIRES_PASTE_SCOPE, /The Swift test \(PasteActivationTests\.testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste\) is 5#1's proof; the live row observes stop\/no-post/);
   // The residual race of global HID posting, stated with what bounds it (KeystrokeProbe.swift postKeystrokeUnits).
   assert.match(FIRES_PASTE_SCOPE, /a window at its key down that no check can close: a key holder that changes after the last check and before the event is delivered/);
   assert.match(FIRES_PASTE_SCOPE, /fresh frontmost read .* focused-application and focused-window read, taken at each key down/);

@@ -75,6 +75,20 @@ test('the verdict reads a proven failure first: FAIL over an incomplete cell and
   assert.equal(recordedVerdict({...base({complete: false}), verdict: 'refused'}), 'refused');
 });
 
+test('an observation row (firesPaste, rulings 1355 and 1358) moves the run\'s verdict in neither direction, a late key or not', () => {
+  const observed = extra => row({section: 'intervention', id: 'chrome/intervention.firesPaste', observation: 'never judged', ok: false, lateKeys: [], ...extra});
+  const late = observed({lateKeys: LATE});
+  assert.equal(provenFailure(late), false);
+  for (const o of [late, observed()]) {
+    assert.equal(verdictOf({complete: true, rows: [row(), o]}), 'pass');
+    assert.equal(verdictOf({complete: true, rows: [row({ok: false}), o]}), 'fail');
+    assert.equal(verdictOf({complete: true, rows: [o]}), 'no-verdict', 'an observation alone is no verdict');
+    assert.equal(verdictOf({complete: false, rows: [o]}), 'no-verdict');
+  }
+  assert.deepEqual(rowProblems(late), []);
+  assert.ok(rowProblems(observed({observation: ''})).some(p => /observation/.test(p)));
+});
+
 test('a check that ends after a row\'s judgment leaves it invalid, a failure it proved kept as the row\'s (invalidateJudged)', () => {
   const failed = row({ok: false});
   invalidateJudged(failed, 'the activation watcher\'s coverage was not proven');

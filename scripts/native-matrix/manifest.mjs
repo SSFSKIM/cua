@@ -3,7 +3,7 @@
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {exclusionOf} from './not-judged.mjs';
 import {caseId, casesOf, isPanelTarget, methodTimingId, SCENE_OF, speedExtraCases, speedExtraOpIds} from './plan.mjs';
-import {probeRowsOf} from './probe-run.mjs';
+import {isObservationRow, probeRowsOf} from './probe-run.mjs';
 import {FULL_PLAN, SPEED_OPS} from './run.mjs';
 import {unicodeRowsOf} from './unicode-plan.mjs';
 
@@ -43,10 +43,11 @@ export function manifestOf({run, samples}, plan = FULL_PLAN) {
   return plan.only ? judged.filter(r => plan.only.has(`${r.section} ${r.id}`)) : judged;
 }
 
-// The judged cells (rows by section and id) of a full run, in the manifest's order. -> [{section, id, expect?}].
+// The judged cells (rows by section and id) of a full run, in the manifest's order: an observation's row (./probe-run.mjs
+// isObservationRow) is a row the run holds and no judged cell. -> [{section, id, expect?}].
 export function cellsOf(plan = FULL_PLAN) {
   const seen = new Set(), out = [];
-  for (const {section, id, expect} of manifestOf({run: 1, samples: 1}, plan)) {
+  for (const {section, id, expect} of manifestOf({run: 1, samples: 1}, plan).filter(r => !isObservationRow(r))) {
     const key = `${section} ${id}`;
     if (!seen.has(key)) { seen.add(key); out.push({section, id, ...(expect ? {expect} : {})}); }
   }

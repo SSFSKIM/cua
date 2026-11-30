@@ -70,9 +70,12 @@
 //              owner-accepted route 4, a family that activates itself at launch) are `interference.declared`, and do
 //              not excuse the row's outcome.
 //   error      optional, a bounded sentence (at most 300 characters)
-//   lateKeys   optional, on a firesPaste row: the keys cua's paste record proves it posted after the probe's keystroke
-//              ([{key, afterMs}], ./probe-plan.mjs keysAfterProbe; ruling 1353), empty when none is proven. A row with
-//              one is never ok and fails whatever else it carries (an invalid reason, a hold, a sample cause).
+//   lateKeys   optional, the keys cua's paste record proves it posted after the probe's keystroke ([{key, afterMs}],
+//              ./probe-plan.mjs keysAfterProbe; ruling 1353), empty when none is proven: firesPaste's, an observation
+//              no verdict reads. On a judged row, one is never ok and fails whatever else the row carries (an invalid
+//              reason, a hold, a sample cause).
+//   observation   optional, why the row is an observation, never judged (firesPaste's, rulings 1355 and 1358): no
+//              verdict reads it, in either direction; the summary lists it apart.
 //   failedBeforeInvalid   optional, true: the row was judged a failure before a check that ended after its judgment
 //              (the watcher's end, R3's witness; invalidateJudged) left it invalid. Its invalid reason is then the
 //              check's diagnostic, and the row still fails.
@@ -107,7 +110,7 @@ const bounded = text => String(text).slice(0, ERROR_CHARS);
 // miss set it (the row invalid), where the sample had no verdict to begin with (an alert or missing readings, ruling
 // 1141; a skipped act; a run whose frames split, ruling 1169: what failed may be the condition's), on a speed or
 // finding sample (ok false there says only that it was not measured), a declared row or a not-judged one. -> boolean.
-export const provenFailure = row => !exclusionOf(row) && row.declared === undefined && ((Array.isArray(row.lateKeys) && row.lateKeys.length > 0)
+export const provenFailure = row => row.observation === undefined && !exclusionOf(row) && row.declared === undefined && ((Array.isArray(row.lateKeys) && row.lateKeys.length > 0)
   || (row.ok === false && (row.invalid === undefined || row.failedBeforeInvalid === true) && !['speed', 'finding'].includes(row.section)
     && sampleCause({...row, invalid: undefined}) === null));
 // A check that ends after a row's judgment (the watcher's end, R3's witness) leaves it invalid (`reason`), unless an
@@ -127,8 +130,10 @@ export function invalidateJudged(row, reason) {
 export const counts = row => row.ok === true || row.declared !== undefined;
 // The row's oracle reading held, or the oracle declared why not (an owner-accepted route 4, a self-activating family).
 const interferenceHolds = row => row.interference === undefined || row.interference.ok === true || row.interference.declared !== undefined;
-export function verdictOf({refused = false, complete, rows, judgesInterference = false}) {
+export function verdictOf({refused = false, complete, rows: all, judgesInterference = false}) {
   if (refused) return 'refused';
+  // An observation's row (`observation`) is read by no verdict.
+  const rows = all.filter(row => row.observation === undefined);
   if (rows.some(provenFailure)) return 'fail';
   const valid = rows.filter(row => !row.invalid && !exclusionOf(row));
   if (!valid.length || !complete) return 'no-verdict';
@@ -170,6 +175,7 @@ export function rowProblems(row, at = 'row') {
   if (row.declared !== undefined && !(isString(row.declared?.kind) && isString(row.declared?.cause))) out.push(`${at}.declared needs a kind and a cause`);
   if (row.lateKeys !== undefined && !(Array.isArray(row.lateKeys) && row.lateKeys.every(k => isString(k?.key) && Number.isFinite(k?.afterMs)))) out.push(`${at}.lateKeys is not a list of {key, afterMs}`);
   else if (row.lateKeys?.length && row.ok !== false) out.push(`${at}.lateKeys proves a key after the probe on a row that is not ok false`);
+  if (row.observation !== undefined && !isString(row.observation)) out.push(`${at}.observation is not a reason`);
   if (row.failedBeforeInvalid !== undefined && !(row.failedBeforeInvalid === true && row.ok === false && isString(row.invalid))) out.push(`${at}.failedBeforeInvalid is true only on a row not ok and left invalid`);
   if (row.frontKey !== undefined) out.push(...frontKeyProblems(row.frontKey, `${at}.frontKey`));
   // The judge trusts `ok: true` (./cell-verdict.mjs), so a row never says ok against its own reading (T10a's deferred

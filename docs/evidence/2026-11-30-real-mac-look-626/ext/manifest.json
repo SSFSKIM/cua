@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "cua-626-look",
+  "version": "1.0.0",
+  "description": "Opens two unfocused windows, as cua's extension opens its own, and reports each page's visibility to a listener on 127.0.0.1.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {"service_worker": "background.js"}
+}

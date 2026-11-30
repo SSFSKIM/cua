@@ -85,7 +85,7 @@ import {renderWarmUp, warmUpOf} from './warm-up.mjs';
 import {probeReadingsOf, renderProbeReadings} from './probe-readings.mjs';
 import {FIRES_PASTE_SCOPE} from './probe-plan.mjs';
 import {OBSERVATION_CELLS} from './observations.mjs';
-import {isObservationRow, PROBE_ROWS} from './probe-run.mjs';
+import {isObservationRow, isOverlapRow, PROBE_ROWS} from './probe-run.mjs';
 import {renderWitnessControl, witnessControlOf} from './witness-control.mjs';
 import {acceptanceReasked, acceptedMissProblems, departureProblems, heldAcceptedMisses, readAcceptedMisses, readDepartures, usableAcceptedMisses, usableDepartures, vendorAnsweredOk} from './departures.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -543,7 +543,11 @@ export function judge(results, problems = [], {departures: entries = readDepartu
     for (const [id, list] of groupBy(rows.filter(r => sections.includes(r.section)), r => r.id)) {
       const section = list[0].section;
       const {mode, options: own} = cellMode(section, id);
-      out.push({id, section, ...judgeCell(mode, ...sides(list), {...options(section)(id), ...own})});
+      // Ruling 1362: an overlap row recorded before engine 0.3.7 printed the probe's key-down times was qualified by its
+      // post time; it keeps that reading, counted here so the report marks it.
+      const byPost = engine => list.filter(r => r.engine === engine && !r.invalid && r.outcome?.qualifiedBy !== 'send').length;
+      const postedAt = isOverlapRow({section, id}) && (byPost('vendor') || byPost('cua')) ? {postedAtQualified: {vendor: byPost('vendor'), cua: byPost('cua')}} : {};
+      out.push({id, section, ...judgeCell(mode, ...sides(list), {...options(section)(id), ...own}), ...postedAt});
     }
     return out.sort((a, b) => a.id.localeCompare(b.id));
   };
@@ -1113,6 +1117,8 @@ export function renderSummary(j, {title = 'Native matrix summary', notes = readC
       '| row | verdict | vendor ok | cua ok |', '|---|---|---|---|');
     for (const r of j.probe) out.push(`| ${r.id} | ${MARK[r.verdict]} | ${verdictCounts(r.vendor)} | ${verdictCounts(r.cua)} |`);
     out.push('');
+    const byPost = j.probe.filter(r => r.postedAtQualified);
+    if (byPost.length) out.push(...byPost.map(r => `- ${r.id}: ${r.postedAtQualified.cua} cua and ${r.postedAtQualified.vendor} vendor valid sample(s) qualified by the probe's post time alone, recorded before engine 0.3.7 printed its key-down times (ruling 1362 keeps them as recorded)`), '');
   }
   // Rulings 1355 and 1358: the paste route's live cell is an observation; its samples as they read, never judged.
   if (j.observations?.length) {

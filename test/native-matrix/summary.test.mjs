@@ -379,6 +379,21 @@ test('a proof\'s coverage counts its judged cells alone, its observation named a
   assert.throws(() => judge([], [], {departures: [], acceptedMisses: [], proof: [FIRES_PASTE]}), /names only observation cells/);
 });
 
+// Ruling 1362 (r6 item 5): a row that qualifies by overlap and was recorded before engine 0.3.7 printed the probe's
+// key-down times was qualified by its post time: it keeps that reading (never made invalid after the fact), and the
+// summary marks it so. A row qualified by the send is not marked.
+test('overlap rows recorded with their post time alone keep it, marked in the summary; rows read by the send are not', () => {
+  const sent = rows => rows.map(r => (['concurrent', 'intervention'].includes(r.section) ? {...r, outcome: {...r.outcome, qualifiedBy: 'send'}} : r));
+  const old = judged({vendor: {axMs: 50, resolved: 9}, cua: {axMs: 40}});
+  assert.equal(old.verdict, 'PASS', 'never made invalid');
+  assert.deepEqual(old.probe.filter(p => p.postedAtQualified).map(p => [p.id, p.postedAtQualified]),
+    [['chrome/concurrent@textedit', {vendor: 3, cua: 3}], ['finder/concurrent@textedit', {vendor: 3, cua: 3}], ['textedit/intervention.fires', {vendor: 3, cua: 3}]]);
+  assert.ok(renderSummary(old).includes('- chrome/concurrent@textedit: 3 cua and 3 vendor valid sample(s) qualified by the probe\'s post time alone, recorded before engine 0.3.7 printed its key-down times (ruling 1362 keeps them as recorded)'));
+  const now = judged({vendor: {axMs: 50, resolved: 9, tweak: sent}, cua: {axMs: 40, tweak: sent}});
+  assert.ok(now.probe.every(p => p.postedAtQualified === undefined));
+  assert.ok(!renderSummary(now).includes('qualified by the probe\'s post time alone'));
+});
+
 test('the probe cells and the Korean matrix are in every full run\'s manifest, judged against their own outcome: a failed or unproven cua row blocks', () => {
   const manifest = manifestOf({run: 2, samples: 2});
   assert.deepEqual(manifest.filter(e => ['concurrent', 'intervention'].includes(e.section)).map(e => `${e.section} ${e.id} ${e.sample}`),

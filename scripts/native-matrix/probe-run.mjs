@@ -21,7 +21,7 @@ import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
   CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_OBSERVATION, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, keysAfterProbe, probeSendOf, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
-  NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
+  NEW_DOCUMENT_CELL, nextPreMs, overlapValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
 } from './probe-plan.mjs';
@@ -46,6 +46,9 @@ export const PROBE_ROWS = Object.freeze({
   preAction: {section: 'intervention', id: 'textedit/intervention.preAction', scene: 'textedit', regime: 'frontmost', method: 'typeText', case: 'preAction'},
   saveSheet: {section: 'intervention', id: 'textedit/intervention.saveSheet', scene: 'textedit', regime: 'frontmost', method: 'setValue', case: 'saveSheet'},
 });
+// Whether a row (by section and id) qualifies by overlap, its probe's keystroke inside the action's interval (ruling 1362,
+// overlapValidity): concurrent use behind a driven scene and intervention fires. -> boolean.
+export const isOverlapRow = ({section, id}) => (section === 'concurrent' && /^\w+\/concurrent@textedit$/.test(id)) || (section === 'intervention' && id === PROBE_ROWS.fires.id);
 // Whether a row (by section and id) is an observation's (./observations.mjs, ruling 1362: its cell, never its mark).
 export {isObservationRow} from './observations.mjs';
 // Every row a plan's probe cells write. -> [{section, id}].
@@ -303,10 +306,10 @@ async function concurrentAttempt(ctx, driven, {lead, id, key, span}) {
   const userLanded = after.focus?.named === true && after.focus.valueHash === USER_HASH;
   const drivenLanded = check.ok && check.value?.ok === true;
   const row = {ok: drivenLanded && userLanded && !act.value.threw, inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route, frontKey,
-    outcome: {drivenLanded, userLanded, threw: act.value.threw, errorName: errorNameOf(act), ...timing(interval, postedAt, act), ...(check.value?.outcome ?? {})},
+    outcome: {drivenLanded, userLanded, threw: act.value.threw, errorName: errorNameOf(act), ...overlapTiming(interval, probe.answer, act), ...(check.value?.outcome ?? {})},
     ...(check.ok ? {} : {error: check.error}), ...(readback ? {readback} : {})};
-  const why = probeProblem(probe.answer) ?? postValidity(postedAt, interval);
-  if (why) return span.end({...row, ok: false, invalid: why}, {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt, scheduled: probe.scheduled, preMs})});
+  const why = probeProblem(probe.answer) ?? overlapValidity(probe.answer, interval);
+  if (why) return span.end({...row, ok: false, invalid: why}, {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt: sentOrPosted(probe.answer), scheduled: probe.scheduled, preMs})});
   if (after.watcher !== true) return span.end({...row, ok: false, invalid: 'the activation watcher was not running after the action'});
   // A window of the user app's own process on top (ruling 1223, R3; ./oracle.mjs userAppWindow) needs the user's input
   // landed and R3's witness of the cell (ruling 1225): the run adds it when its tap is stopped (./run.mjs finishWatch,
@@ -322,6 +325,14 @@ const windowOrderOf = (before, after, targets, userWindow) => ({order: {before: 
 // Where the post fell in the interval, for the evidence. -> {intervalSource, intervalMs, postOffsetMs, late}.
 const timing = (interval, postedAt, act) => ({intervalSource: interval?.source ?? null, intervalMs: interval ? interval.to - interval.from : null,
   postOffsetMs: interval && Number.isFinite(postedAt) ? postedAt - interval.from : null, late: act?.value?.late ?? null});
+// A row that qualifies by overlap (ruling 1362): where the probe's key down fell in the interval, and that its overlap was
+// read from it (`qualifiedBy: 'send'`; a row recorded without it was qualified by its post time, before engine 0.3.7).
+const overlapTiming = (interval, answer, act) => {
+  const send = probeSendOf(answer);
+  return {...timing(interval, answer?.postedAt, act), qualifiedBy: 'send', sendOffsetMs: interval && send ? send.from - interval.from : null, sendMs: send ? send.to - send.from : null};
+};
+// The post time a retry aims by: the key down's, when the probe printed it.
+const sentOrPosted = answer => probeSendOf(answer)?.from ?? answer?.postedAt;
 
 // ---- the sheet variant ----------------------------------------------------------------------------------------------
 
@@ -563,13 +574,13 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
     scheduled => typing(ctx, span, scene, scheduledActCell(scene, {at: scheduled - preMs, act: `await __app.typeText(${j(LONG_TEXT)});`, tag: 'intervention.act'}), {key, when: id}));
   const act = probe.result;
   if (!act?.ok) return span.end({invalid: act ? 'the act cell failed' : 'the key guard did not send the action', ...(act?.error ? {error: act.error} : {})});
-  const interval = intervalOf(ctx.engine, act), postedAt = probe.answer?.postedAt;
+  const interval = intervalOf(ctx.engine, act);
   const fired = refusedWith(act.value, USER_CHANGED);
   const base = {inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
-    outcome: {fired, errorName: errorNameOf(act), message: act.value.message ?? null, entered: act.engine?.entered ?? null, ...timing(interval, postedAt, act)}};
-  const why = probeProblem(probe.answer) ?? detectionOff(act) ?? postValidity(postedAt, interval);
+    outcome: {fired, errorName: errorNameOf(act), message: act.value.message ?? null, entered: act.engine?.entered ?? null, ...overlapTiming(interval, probe.answer, act)}};
+  const why = probeProblem(probe.answer) ?? detectionOff(act) ?? overlapValidity(probe.answer, interval);
   if (why) return span.end({...base, ok: false, invalid: why, frontKey: readingsAfter(ctx, driven.readings)},
-    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt, scheduled: probe.scheduled, preMs})});
+    {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt: sentOrPosted(probe.answer), scheduled: probe.scheduled, preMs})});
   // The debounce out (no observation of TextEdit meanwhile, which would clear the flag): the next action refused with
   // nothing posted (the document's hash, read by the focus probe, unchanged), then a get_app_state, then the same action.
   await waitQuiet(ctx, scene);

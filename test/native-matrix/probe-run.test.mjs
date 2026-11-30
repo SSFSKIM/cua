@@ -89,6 +89,26 @@ test('concurrent use: a user window whose title the selection could not read is 
   assert.deepEqual(matrixSteps(steps, 'probe'), []);
 });
 
+// Ruling 1362 (r6 item 5): a probe that posted inside the interval but whose key down went after it (its gate's reads
+// took the time) is no concurrent sample: invalid and retried; the row says its overlap was read from the send.
+test('concurrent use and intervention fires: the overlap is the probe\'s key down inside the action, not its post time', async () => {
+  const late = (base, a) => {
+    const answer = base(a);
+    const probe = answer?.answer?.answer;
+    if (a[0] !== 'probe' || a[1] !== 'finish' || !Number.isFinite(probe?.postedAt)) return answer;
+    return {...answer, answer: {...answer.answer, answer: {...probe, sentAt: probe.postedAt + 5_000, sentDoneAt: probe.postedAt + 5_001}}};
+  };
+  const concurrent = await runWith({plan: planOf('concurrent-use', {scene: 'chrome'}), cellName: 'concurrent-use', ops: {matrix: late},
+    cell: c => (tagOf(c) === 'concurrent.act' ? acted(c) : null)});
+  const row = rowOf(concurrent.result, 'chrome/concurrent@textedit');
+  assert.equal(row.ok, false);
+  assert.match(row.invalid, /keystroke went \d+ ms after the action's interval/);
+  assert.ok(row.attempts > 1, 'retried');
+  const good = rowOf((await runWith({plan: planOf('concurrent-use', {scene: 'chrome'}), cellName: 'concurrent-use',
+    cell: c => (tagOf(c) === 'concurrent.act' ? acted(c) : null)})).result, 'chrome/concurrent@textedit');
+  assert.deepEqual([good.ok, good.outcome.qualifiedBy, good.outcome.sendOffsetMs], [true, 'send', good.outcome.postOffsetMs + 1]);
+});
+
 test('concurrent use: a post outside the interval is retried, aimed at the middle of the interval it measured; all attempts invalid is no verdict', async () => {
   const acts = [];
   // Finder's typing posts from 400 to 640 ms after the call: the first post, 120 ms after it, is too early.
@@ -97,8 +117,9 @@ test('concurrent use: a post outside the interval is retried, aimed at the middl
   const row = rowOf(result, 'finder/concurrent@textedit');
   assert.match(acts[0], /__app\.typeText\("scene-file-150-/, 'Finder type-selects its typing target');
   assert.deepEqual([acts.length, row.attempts, row.ok, row.invalid], [2, 2, true, undefined]);
-  assert.match(row.outcome.retries[0], /posted 280 ms before the action's interval/);
-  assert.equal(row.outcome.postOffsetMs, 120, 'the second post at the interval\'s middle');
+  // Read by the probe's key down, a millisecond after its post in the doubles (ruling 1362).
+  assert.match(row.outcome.retries[0], /keystroke went 279 ms before the action's interval/);
+  assert.deepEqual([row.outcome.sendOffsetMs, row.outcome.postOffsetMs], [120, 119], 'the second key down at the interval\'s middle');
   // Nothing reported (no interval) on every attempt: invalid, the cell no verdict.
   const none = await runWith({plan: planOf('concurrent-use', {scene: 'finder'}), cellName: 'concurrent-use',
     cell: c => (tagOf(c) === 'concurrent.act' ? acted(c, {interval: null}) : null)});

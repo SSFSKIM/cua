@@ -281,6 +281,27 @@ session's to add on `docs/117-progress`).
 
 ## Decision Log
 
+- 2026-11-30, ruling 1344, on the HIGH re-review's first round (at 48f12c7fa, 11 findings):
+  - firesPaste's validity is placed by the request: the cell's own callAt..endAt. The engine's actionInterval ends at
+    the last posted key, so in the very case the cell proves (the Return withheld), the probe lands after it. At least
+    one paste key must go before the probe.
+  - The paste's keys are ordered against the probe by intervals, superseding 1342's per-post `at` and the probe's
+    postedAt for ordering. Engine 0.3.7 records each group's `at`/`doneAt` and the probe's `sentAt`/`sentDoneAt`
+    around its first event. A key counts as before or after only when the gap between the intervals exceeds 1 ms;
+    otherwise it is NO VERDICT. A 0.3.6 record is NO VERDICT, so the C proof runs on 0.3.7 or later.
+  - Before each post the keystroke probe now checks who holds the keyboard. It refuses (NO VERDICT, with the reason)
+    when the window list is unread, when a system prompt's or alert's window is on screen above layer 0, or when the
+    focused window is not the named one or cannot be read. Before, it checked only the first layer-0 window. C's
+    probe rows stand (its record says why).
+  - Also fixed:
+    - the alert guard keeps an Open panel with unread bounds as an unread target;
+    - the split judge refuses a PASS step backed only by an incomplete record;
+    - tap diagnostics resolve helpers as Node does and withhold on an unreadable one;
+    - stop capture's code fields pass the privacy gate;
+    - doctor advises removing a pending slot only for a bundle signed by the configured identity.
+  - Logged: the remote-device tests' generated credentials. Round 2 is the last wave: a P1 reopens it, a P2 that could
+    flip a verdict is fixed, and every other finding is logged.
+
 - 2026-11-30, ruling 1342, the fix stage's closing items:
   - #560's binding is extended on purpose to four writes that #560's design had left on the hosted marker alone:
     key-route-device's writes, witness-tap's, onboarding's TCC writes, and endTextEdits outside `textedit down`. Each

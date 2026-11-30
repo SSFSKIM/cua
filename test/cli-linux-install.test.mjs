@@ -17,7 +17,9 @@ import {dirname, join} from 'node:path';
 import {main} from '../src/cli.mjs';
 import {CuaError} from '../src/runtime/errors.mjs';
 import {linuxRelease, loadLinuxRuntime, loadPins, ownInstaller, selectPin} from '../src/runtime/manifest.mjs';
-import {loadModuleLock, loadModuleProvenance, pinnedClosure} from '../src/runtime/module-tree.mjs';
+import {installModuleTree, loadModuleLock, loadModuleProvenance, pinnedClosure} from '../src/runtime/module-tree.mjs';
+import {installLinuxEngine, installSandboxHelper} from '../src/runtime/install.mjs';
+import {installNode} from '../src/runtime/node-install.mjs';
 import {helperAsset, loadHelperPin} from '../src/sandbox/linux.mjs';
 import {engineAsset, loadEnginePin} from '../src/runtime/linux-engine.mjs';
 import {loadNodePins, selectNodePin} from '../src/runtime/managed-node.mjs';
@@ -393,10 +395,12 @@ test('cua install over a recorded release, twice: its line and `retired` both ti
 
 // §5.1: an empty home's install asks for this machine's pinned assets and nothing else, looks up no `ar` or `xz`, and
 // makes no runtimes/. The real installers run, every download answered 404, so each lane asks for its first asset and
-// stops there.
-test('cua install in an empty home: no runtimes/ made, only this machine\'s pinned assets asked for, no ar or xz looked up, nothing retired', {skip: process.platform !== 'linux' && 'Linux only: the real installers refuse any other host (unsupported_platform)'}, async t => {
+// stops there. Each installer is given a Linux host of this machine's architecture through its own seam, so the contract
+// runs on any host (an installer left to read the platform refuses one that is not Linux).
+test('cua install in an empty home: no runtimes/ made, only this machine\'s pinned assets asked for, no ar or xz looked up, nothing retired', async t => {
   const home = scratchHome(t);
   const host = {platform: 'linux', arch: process.arch};
+  const linux = installer => options => installer({...options, host: installer === installModuleTree ? {...host, libc: 'glibc'} : host});
   const pinned = new Set([
     ...pinnedClosure(loadModuleLock(), loadModuleProvenance(), {...host, libc: 'glibc'}).map(pkg => pkg.resolved),
     helperAsset(loadHelperPin(), host.arch).url, engineAsset(loadEnginePin(), host.arch).url, selectNodePin(loadNodePins(), host).archive.url]);
@@ -405,7 +409,10 @@ test('cua install in an empty home: no runtimes/ made, only this machine\'s pinn
   globalThis.fetch = async url => { asked.push(String(url)); return new Response('gone', {status: 404}); };
   const recording = startRecording();
   let run, seen;
-  try { run = await installJson({home, platform: 'linux', host, env: {HOME: SCRATCH_HOME}}); } finally { seen = recording.stop(); globalThis.fetch = fetch; }
+  try {
+    run = await installJson({home, platform: 'linux', host, env: {HOME: SCRATCH_HOME}, installModules: linux(installModuleTree), installHelper: linux(installSandboxHelper),
+      installNode: linux(installNode), installEngine: linux(installLinuxEngine)});
+  } finally { seen = recording.stop(); globalThis.fetch = fetch; }
   assert.equal(run.status, 1, 'every lane failed its download');
   assert.ok(asked.length >= 4, asked.join('\n'));
   assert.deepEqual(asked.filter(url => !pinned.has(url)), [], 'no URL but this machine\'s pinned assets');

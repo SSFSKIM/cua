@@ -16,7 +16,7 @@ import { pidfileIdentity, processIdentity, signalIfSame } from '../../scripts/li
 import { Desktop } from '../../scripts/linux-engine-diff/scenes.mjs';
 
 // a process's start time and executable are /proc's (pid-identity.mjs): Linux only
-const skip = process.platform !== 'linux' && 'Linux only: /proc';
+const skip = process.platform !== 'linux' && 'Linux only: a process\'s start time and executable are read from /proc/<pid>';
 const scratch = mkdtempSync(join(tmpdir(), 'cua171-pid-identity-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 // each child by its handle, never its number: a child already reaped is never signalled (its pid may be another's now)
@@ -116,7 +116,8 @@ test("a scene's close signals its pidfile's pid only while it is the scene's pro
 // `closeLaneScene` and `laneSceneRunning`) closes and waits on the scene's own spawn, kept with the scene: its exit
 // checked first, a live one signalled through its own child handle, never looked up by pid. Every other close is
 // as it was at da306cc6.
-test("a lane's restore closes the scene's own spawn and never another process under its pid", { skip }, async () => {
+// It needs no /proc: each spawn is closed through its own handle, and an unread start is the no-/proc case itself.
+test("a lane's restore closes the scene's own spawn and never another process under its pid", async () => {
   const desktop = new Desktop({ cua: 'unused', run: 'pidtest', reader: { async close() {} }, startActive: 0, nonce: 'n1' });
   try {
     const lane = (child, record) => {

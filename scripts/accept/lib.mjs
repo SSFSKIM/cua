@@ -1,7 +1,8 @@
 // Pure, testable pieces of the acceptance runner (scripts/accept-native.mjs): how sub-check statuses roll up, how the
 // suites' summaries are read, the narrow TextEdit approval rule of the live fixture, the installed-tree snapshot that
 // proves a reinstall mutated nothing, and the packaging/tracking policies of acceptance 10.
-import {execFileSync, spawnSync} from 'node:child_process';
+import {execFileSync} from 'node:child_process';
+import {HOST_CHECKS, missingTools} from './host-tools.mjs';
 import {existsSync, lstatSync, readdirSync, readlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {SANDBOX_DISABLED_STEP, SANDBOX_SCOPED_STEP} from '../probe/trusted-roots.mjs';
@@ -95,12 +96,13 @@ export function doctorHealth({code, doctor, informational = DOCTOR_INFORMATIONAL
 // is missing coverage.
 //
 // Ruling 1316 (1), after D's attempt 2 (46329433396): each skip npm test showed on the hosted macOS runner is declared
-// by its exact reason only where it cannot run on macOS, gated by what keeps it from running: the platform (`onlyOn`:
-// Linux's /proc, setpriv, user namespaces, X11 and the Linux engine and installers); a tool the test needs that is not
-// on PATH (`toolsAbsent`: legitimate while any of them is missing, so with all of them there the skip is missing
-// coverage); the test's own probe of the host failing here too (`hostCheckFails`: a command and its arguments, run
-// with the suite's environment); or a runner whose own grants make the tested path unreachable
-// (`unreachableOnRunnerEnvironment`). A skip that could run on macOS was made to run instead of being declared.
+// by its exact reason only where it cannot run on macOS, gated by what keeps it from running: the platform (`onlyOn`);
+// a tool the test needs that `command -v` does not find (`toolsAbsent`: legitimate while any of them is missing);
+// a host check the test itself makes, failing here too (`hostLacks`, ./host-tools.mjs HOST_CHECKS, the same predicate
+// the test uses); or a host whose own grants make the tested path unreachable (`unreachableOn`). A skip that could run
+// on macOS was made to run instead of being declared. Each reason names its test's own prerequisite and is used by no
+// test that lacks it: judgeSkips matches by reason alone, so a shared generic reason would let a runnable test hide
+// behind a real one.
 export const DECLARED_SKIPS = [
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor facade', researchTree: 'CUA_VENDOR_CUA'},
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor Sky facade', researchTree: 'CUA_VENDOR_CUA'},
@@ -114,69 +116,83 @@ export const DECLARED_SKIPS = [
   {reason: 'markdown-it not installed (npm ci): the drift check needs the pinned package', dependency: 'markdown-it'},
   {reason: 'meriyah not installed (npm ci): the drift check needs the pinned package', dependency: 'meriyah'},
   {reason: 'zod is not installed (npm ci)', dependency: 'zod'},
-  // The Linux harness (#171) and the Linux engine's host side, which read /proc, the subreaper, setpriv or a session's
-  // runtime directory, or drive Linux binaries.
-  {reason: 'Linux only: the real installers refuse any other host (unsupported_platform)', onlyOn: 'linux'},
-  {reason: 'Linux only: setpriv and /proc', onlyOn: 'linux'},
-  {reason: 'no /proc here', onlyOn: 'linux'},
+  // The Linux harness (#171) and the Linux engine's host side: each reads /proc, runs under setpriv or a subreaper, or
+  // drives a Linux binary or session, as its reason says.
+  {reason: 'Linux only: the audit proxy\'s lifetime runs under setpriv and reads /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: the run\'s Chrome stop reads /proc/<pid>/exe and cmdline', onlyOn: 'linux'},
+  {reason: 'Linux only: the suite\'s mark is read from /proc/<pid>/environ', onlyOn: 'linux'},
   {reason: 'needs Linux, Xvfb, xprop and a built xprobe', onlyOn: 'linux'},
-  {reason: 'Linux only: /proc', onlyOn: 'linux'},
-  {reason: 'Linux only', onlyOn: 'linux'},
+  {reason: 'Linux only: a process\'s start time and executable are read from /proc/<pid>', onlyOn: 'linux'},
+  {reason: 'Linux only: drives cua\'s Linux engine binary', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71.py reads the session\'s uid, passwd home and /run/user runtime directory', onlyOn: 'linux'},
   {reason: 'needs an unprivileged user namespace', onlyOn: 'linux'},
-  {reason: 'Linux only (/proc, the subreaper)', onlyOn: 'linux'},
-  {reason: 'the engine\'s drain is Linux only', onlyOn: 'linux'},
-  {reason: 'reads /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s decoys run under a subreaper and read /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s own-Chrome rule runs under a subreaper and reads /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s audit-proxy rule runs under a subreaper and reads /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: the fixture scope reads the real /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: a gate CLI reads the real /proc and roots', onlyOn: 'linux'},
+  {reason: 'Linux only: the host holds the Linux sandbox\'s launcher while the engine drains', onlyOn: 'linux'},
+  {reason: 'Linux only: the engine\'s identity and process tree are read from /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: the held record\'s descriptors are read from /proc/<pid>/fd', onlyOn: 'linux'},
   {reason: 'cua serve takes its Linux branch only on Linux', onlyOn: 'linux'},
-  {reason: 'Linux only (/proc)', onlyOn: 'linux'},
-  // A tool the test needs, off PATH: busctl is systemd's, so the bus tests cannot run on macOS at all; the clip test
-  // runs wherever ffmpeg is installed.
-  {reason: 'no dbus-daemon, busctl, dbus-send, dbus-monitor here (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)', toolsAbsent: ['dbus-daemon', 'busctl', 'dbus-send', 'dbus-monitor']},
-  {reason: 'no dbus-daemon or busctl here', toolsAbsent: ['dbus-daemon', 'busctl']},
-  {reason: 'needs ffmpeg and ffprobe', toolsAbsent: ['ffmpeg', 'ffprobe']},
-  // The Linux gate's local proof needs the bash on PATH at 4.4 or later (macOS's /bin/bash is 3.2) and a timeout:
-  // test/linux-engine-diff/local-proof.test.mjs's probe, verbatim.
-  {reason: 'needs bash 4.4 or later and timeout on PATH', hostCheckFails: ['bash', ['-c', 'set -u; a=(); : "${a[@]}"; command -v timeout >/dev/null']]},
-  // GitHub's hosted macOS image grants Accessibility to what the runner launches, so the engine the test starts is
-  // trusted there; the test runs only on such a runner (above). T3b's staged onboarding proves the untrusted path live.
-  {reason: 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here', unreachableOnRunnerEnvironment: 'github-hosted'},
+  // A tool the test needs, missing: busctl is systemd's, so the bus tests cannot run on macOS at all; the clip test runs
+  // wherever ffmpeg is installed.
+  {reason: 'needs dbus-daemon, busctl, dbus-send and dbus-monitor on PATH (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)', toolsAbsent: ['dbus-daemon', 'busctl', 'dbus-send', 'dbus-monitor']},
+  {reason: 'needs dbus-daemon and busctl on PATH for a real session bus', toolsAbsent: ['dbus-daemon', 'busctl']},
+  {reason: 'needs dbus-daemon and busctl on PATH (ci-kit\'s harness-dbus gate runs this on Linux, where it is required)', toolsAbsent: ['dbus-daemon', 'busctl']},
+  {reason: 'needs ffmpeg and ffprobe on PATH', toolsAbsent: ['ffmpeg', 'ffprobe']},
+  // The Linux gate's local proof needs the bash on PATH at 4.4 or later and a timeout (macOS's /bin/bash is 3.2).
+  {reason: 'needs bash 4.4 or later and timeout on PATH', hostLacks: 'proofShell'},
+  // GitHub's hosted macOS image grants Accessibility to what the runner launches, so the engine the test starts reports
+  // the grant there, and the test skips on that observation alone; it runs only on such a runner (above). T3b's staged
+  // onboarding is the untrusted path's live witness.
+  {reason: 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here', unreachableOn: {platform: 'darwin', runnerEnvironment: 'github-hosted'}},
 ];
-// Whether `tool` is a file in one of PATH's directories.
-const onPath = (tool, env, exists) => String(env.PATH ?? '').split(':').some(dir => dir && exists(join(dir, tool)));
 // Each skipped test's reason in TAP output (`ok N - name # SKIP reason`, nested subtests too) -> Map reason -> count.
-export function skipReasons(text) {
+// A skipped suite (the acceptance reporter's `ok N - skipped suite # SKIP reason`, ./suite-reporter.mjs) is not a test
+// node:test counts as skipped: with `{suites: true}`, only those, else every other line.
+const SUITE_SKIP = 'skipped suite';
+export function skipReasons(text, {suites = false} = {}) {
   const tally = new Map();
-  for (const [, reason = ''] of text.replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*ok \d+ - .*? # SKIP(?: (.*?))?\s*$/gm)) tally.set(reason, (tally.get(reason) ?? 0) + 1);
+  for (const [, name, reason = ''] of text.replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*ok \d+ - (.*?) # SKIP(?: (.*?))?\s*$/gm))
+    if ((name === SUITE_SKIP) === suites) tally.set(reason, (tally.get(reason) ?? 0) + 1);
   return tally;
 }
-// -> {accepted: [{reason, count}], other: [{reason, count}]} for this host (`env`, `platform`, `exists`, `succeeds`: whether
-// a command exits 0 here) and the checkout the suite ran in (`root`, whose node_modules a dependency entry looks in).
-const exitsZero = (command, args, env) => spawnSync(command, args, {env, stdio: 'ignore', timeout: 10_000}).status === 0;
-export function judgeSkips(tally, {env = process.env, platform = process.platform, root, exists = existsSync, succeeds = exitsZero, declared = DECLARED_SKIPS} = {}) {
+// -> {accepted: [{reason, count}], acceptedSuites: [{reason, count}], other: [{reason, count, suite?}]} for this host
+// (`env`, `platform`, `exists`, `tools`: ./host-tools.mjs's predicates) and the checkout the suite ran in (`root`, whose
+// node_modules a dependency entry looks in). Skipped suites (`suites`, skipReasons {suites: true}) need a declaration
+// as tests do; they are listed apart, as node:test does not count them among the skipped.
+export function judgeSkips(tally, {suites = new Map(), env = process.env, platform = process.platform, root, exists = existsSync, tools = {missingTools, HOST_CHECKS}, declared = DECLARED_SKIPS} = {}) {
   const applies = d => d.researchTree ? !env[d.researchTree] || !exists(env[d.researchTree])
     : d.dependency ? Boolean(root) && !exists(join(root, 'node_modules', d.dependency, 'package.json'))
-    : d.toolsAbsent ? d.toolsAbsent.some(tool => !onPath(tool, env, exists))
-    : d.hostCheckFails ? !succeeds(d.hostCheckFails[0], d.hostCheckFails[1], env)
-    : d.unreachableOnRunnerEnvironment ? env.RUNNER_ENVIRONMENT === d.unreachableOnRunnerEnvironment
+    : d.toolsAbsent ? tools.missingTools(d.toolsAbsent, env).length > 0
+    : d.hostLacks ? tools.HOST_CHECKS[d.hostLacks]?.(env) === false
+    : d.unreachableOn ? platform === d.unreachableOn.platform && env.RUNNER_ENVIRONMENT === d.unreachableOn.runnerEnvironment
     : d.onlyRunnerEnvironment ? env.RUNNER_ENVIRONMENT !== d.onlyRunnerEnvironment : d.onlyOn !== platform;
-  const accepted = [], other = [];
-  for (const [reason, count] of tally) (declared.some(d => d.reason === reason && applies(d)) ? accepted : other).push({reason, count});
-  return {accepted, other};
+  const isDeclared = reason => declared.some(d => d.reason === reason && applies(d));
+  const accepted = [], acceptedSuites = [], other = [];
+  for (const [reason, count] of tally) (isDeclared(reason) ? accepted : other).push({reason, count});
+  for (const [reason, count] of suites) (isDeclared(reason) ? acceptedSuites.push({reason, count}) : other.push({reason, count, suite: true}));
+  return {accepted, acceptedSuites, other};
 }
 
 // What a required suite's run proves. Exit 0 with no failure is not enough: a suite that executed nothing, or skipped
 // or left TODO any test, has not shown its coverage, so it is BLOCKED (never PASS); a failure, cancellation, nonzero
 // exit or a missing, incomplete or conflicting summary (testSummary's `problem`) is FAIL. The one exception is a skip
 // declared above whose gate is absent on this host (`skips`, judgeSkips): it is listed with its count, not missing
-// coverage, provided the reasons account for every skipped test.
+// coverage, provided the reasons account for every skipped test. A skipped suite is never among the counted skips: it
+// passes only declared, listed apart, and an undeclared one blocks even when no test was skipped.
 export function suiteVerdict({code, totals, problem, skips = null}) {
   if (!totals) return {status: 'FAIL', reason: problem ?? 'no test summary'};
   if (code !== 0 || totals.fail > 0 || totals.cancelled > 0) return {status: 'FAIL', reason: `exit ${code}, ${totals.fail} failed, ${totals.cancelled} cancelled`};
   if (totals.tests === 0 || totals.pass === 0) return {status: 'BLOCKED', reason: 'no test was executed'};
   const accepted = skips?.accepted ?? [], acceptedCount = accepted.reduce((n, s) => n + s.count, 0);
+  const suites = skips?.acceptedSuites ?? [];
   const declaredOnly = skips && !skips.other.length && acceptedCount === totals.skipped;
-  const listed = accepted.length ? `; declared skips not applicable on this host: ${accepted.map(s => `${s.count} × "${s.reason}"`).join('; ')}` : '';
-  if ((totals.skipped > 0 && !declaredOnly) || totals.todo > 0) {
-    const undeclared = skips?.other.length ? `; not declared: ${skips.other.map(s => `${s.count} × "${s.reason || '(no reason)'}"`).join('; ')}` : '';
+  const listed = (accepted.length ? `; declared skips not applicable on this host: ${accepted.map(s => `${s.count} × "${s.reason}"`).join('; ')}` : '')
+    + (suites.length ? `; declared skipped suites: ${suites.map(s => `${s.count} × "${s.reason}"`).join('; ')}` : '');
+  if ((totals.skipped > 0 && !declaredOnly) || totals.todo > 0 || skips?.other.length > 0) {
+    const undeclared = skips?.other.length ? `; not declared: ${skips.other.map(s => `${s.count} × "${s.reason || '(no reason)'}"${s.suite ? ' (a suite)' : ''}`).join('; ')}` : '';
     return {status: 'BLOCKED', reason: `${totals.skipped} skipped and ${totals.todo} TODO of ${totals.tests}: required coverage did not run${undeclared}`};
   }
   if (totals.pass + totals.skipped !== totals.tests) return {status: 'FAIL', reason: `${totals.pass} of ${totals.tests} passed`};

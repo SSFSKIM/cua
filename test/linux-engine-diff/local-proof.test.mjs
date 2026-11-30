@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { proofShellUsable } from '../../scripts/accept/host-tools.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,10 +13,9 @@ import test from 'node:test';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const PROOF = join(ROOT, 'scripts/linux-engine-gate/local-proof.sh');
-// The proof runs under the `bash` on PATH, which must be 4.4 or later (it expands an empty array under set -u), and
-// bounds each part with `timeout` (GNU's, or macOS's own /usr/bin/timeout): so it runs wherever both are on PATH, a Mac
-// with Homebrew's bash included. The same probe gates this skip's declaration (scripts/accept/lib.mjs DECLARED_SKIPS).
-const usable = spawnSync('bash', ['-c', 'set -u; a=(); : "${a[@]}"; command -v timeout >/dev/null'], { stdio: 'ignore', timeout: 10000 }).status === 0;
+// The proof runs under the `bash` on PATH, 4.4 or later, and bounds each part with a `timeout`: it runs wherever both are
+// on PATH, a Mac with Homebrew's bash included. The same check gates this skip's declaration (scripts/accept/lib.mjs).
+const usable = proofShellUsable();
 
 /** local-proof.sh over a stand-in checkout whose `npm test` and harness suite run `test` and `harness`: its exit and records. */
 function proof({ test: testScript, harness, parts = 'npm-test,harness', hold = false }) {

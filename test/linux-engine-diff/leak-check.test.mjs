@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { missingTools } from '../../scripts/accept/host-tools.mjs';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -49,7 +50,7 @@ test("a leak is a process naming the suite's directory, or one of the suite's na
   assert.deepEqual(findLeaks({ processes, suiteDir, prefixes: scratchPrefixes('/tmp') }).map((p) => p.pid), [10, 11, 16]);
 });
 
-test('a live stand-in of the suite is seen with its pid and command line', { skip: !HAS_PROC && 'no /proc here' }, async () => {
+test('a live stand-in of the suite is seen with its pid and command line', { skip: !HAS_PROC && 'Linux only: the suite\'s mark is read from /proc/<pid>/environ' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-leakcheck-'));
   const mark = `${SUITE_MARK}=leakcheck${process.pid}`;
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', join(dir, 'profile')], { stdio: 'ignore', env: { ...process.env, [SUITE_MARK]: mark.split('=')[1] } });
@@ -100,7 +101,7 @@ async function written(file) {
   return text;
 }
 
-test('a suite that leaves a stand-in behind fails, naming its pid and command line, and the stand-in is ended', { skip: !HAS_PROC && 'no /proc here' }, async () => {
+test('a suite that leaves a stand-in behind fails, naming its pid and command line, and the stand-in is ended', { skip: !HAS_PROC && 'Linux only: the suite\'s mark is read from /proc/<pid>/environ' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-leakcheck-nested-'));
   const pidFile = join(dir, 'pid');
   let pid = null;
@@ -119,8 +120,8 @@ test('a suite that leaves a stand-in behind fails, naming its pid and command li
 // The run's org.a11y.Bus stand-in (a11y-stub.mjs, task 48) ends with its bus; one that outlives it (here held stopped, so
 // it cannot see the bus end) is a process of the run's left behind, which the check names and ends. It needs a
 // dbus-daemon: skipped where there is none, except under CUA171_DBUS_TESTS=required (ci-kit's harness-dbus gate).
-const DBUS_TOOLS = ['dbus-daemon', 'busctl'].filter((tool) => spawnSync('sh', ['-c', `command -v ${tool}`]).status !== 0);
-const onBus = { skip: (!HAS_PROC && 'no /proc here') || (DBUS_TOOLS.length > 0 && process.env.CUA171_DBUS_TESTS !== 'required' && `no ${DBUS_TOOLS.join(', ')} here (ci-kit's harness-dbus gate runs this on Linux, where it is required)`) };
+const DBUS_TOOLS = missingTools(['dbus-daemon', 'busctl']);
+const onBus = { skip: (!HAS_PROC && 'Linux only: the suite\'s mark is read from /proc/<pid>/environ') || (DBUS_TOOLS.length > 0 && process.env.CUA171_DBUS_TESTS !== 'required' && 'needs dbus-daemon and busctl on PATH (ci-kit\'s harness-dbus gate runs this on Linux, where it is required)') };
 
 test("a suite that leaves the run's org.a11y.Bus stand-in behind its bus fails, naming it, and the stand-in is ended", onBus, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-leakcheck-stub-'));

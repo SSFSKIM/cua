@@ -20,6 +20,8 @@ const WRAP71 = new URL('../../docs/evidence/2026-10-28-own-linux-engine/m5/guard
 const RULE = new URL('../../docs/evidence/2026-10-28-own-linux-engine/m5/guards/own_chrome_listener.py', import.meta.url).pathname;
 const ADDRESS = '@011e2';
 const linux = process.platform === 'linux';
+// The scripted reads below need only a python3 that runs the rule's module, never /proc: they run on any such host.
+const scriptedPython = spawnSync('python3', ['-I', '-c', 'import json, importlib.util'], { stdio: 'ignore' }).status === 0;
 const PYTHON = linux ? spawnSync('python3', ['-I', '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim() : null;
 
 // a holder stand-in: runs until it is ended; Python, so its kernel name stays the file's
@@ -116,7 +118,7 @@ async function guard({ holders = { crashpad: 'chrome_crashpad' }, outside = fals
 const peerFlags = (summary, peer = ADDRESS) => summary.flags.filter((f) => f.kind === 'outside-peer-connection' && f.peer_path === peer && f.peer_pids.length === 0);
 const chromeRows = (counted) => counted.filter((r) => r.kind === 'own-chrome-not-accepted');
 
-describe("wrap71's rule for the run's own Chrome's autobind sockets (M5's T4, arm64 round, item (e))", { concurrency: true, skip: !linux && 'Linux only (/proc, the subreaper)' }, () => {
+describe("wrap71's rule for the run's own Chrome's autobind sockets (M5's T4, arm64 round, item (e))", { concurrency: true, skip: !linux && 'Linux only: wrap71\'s own-Chrome rule runs under a subreaper and reads /proc' }, () => {
   for (const [what, setup] of [
     ['its crashpad handler', {}],
     ['Chrome itself', { holders: { browser: 'chrome' }, listen: [['browser']] }],
@@ -181,7 +183,7 @@ print(json.dumps(rule.process_before(4242, 1000, read)))
   return JSON.parse(run.stdout);
 }
 
-describe('the holder at the check: stat, cmdline, stat, started before the snapshot', { skip: !linux && 'Linux only' }, () => {
+describe('the holder at the check: stat, cmdline, stat, started before the snapshot', { skip: !scriptedPython && 'needs python3 for the rule\'s scripted reads' }, () => {
   it('is the live chrome_crashpad that started before the snapshot', () => {
     assert.deepEqual(before([stat('chrome_crashpad', 'S', 777), 'chrome_crashpad\0', stat('chrome_crashpad', 'S', 777)]), { comm: 'chrome_crashpad', start: 777 });
   });

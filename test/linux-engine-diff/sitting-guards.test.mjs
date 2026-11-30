@@ -34,7 +34,7 @@ function wrap71({ asRoot = false } = {}) {
   }
 }
 
-test("wrap71.py guards the session's own person: this account's uid, passwd home and runtime directory", { skip: !linux && 'Linux only' }, () => {
+test("wrap71.py guards the session's own person: this account's uid, passwd home and runtime directory", { skip: !linux && 'Linux only: wrap71.py reads the session\'s uid, passwd home and /run/user runtime directory' }, () => {
   const me = userInfo();
   const summary = wrap71();
   assert.deepEqual(summary.person, { uid: me.uid, home: me.homedir, runtime_dir: `/run/user/${me.uid}` });

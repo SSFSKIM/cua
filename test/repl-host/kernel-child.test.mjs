@@ -150,7 +150,7 @@ test('a tree with no engine in it is killed at once, with nothing thawed', async
   assert.deepEqual(t.signals.filter(([, n]) => n === 'SIGKILL').map(([pid]) => pid).sort(), [10, 11, 12, 13, 14]);
 });
 
-const linuxOnly = {skip: process.platform !== 'linux' && 'reads /proc'};
+const linuxOnly = {skip: process.platform !== 'linux' && 'Linux only: the engine\'s identity and process tree are read from /proc'};
 
 test('the engine is the process running its executable, not one that only carries its name', linuxOnly, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cua-engine-exe-'));
@@ -227,7 +227,8 @@ test('a stop of a real tree lets its engine drain while the worker stays frozen,
   assert.deepEqual([child.pid, engine, named, engineChild].map(processExited), [true, true, true, true], 'the worker, the engine, the process named for it and what the engine started');
 });
 
-test('a second stop while the engine drains waits for the first, and the tree is stopped once', linuxOnly, async () => {
+// Its tree stop is the test's own (stopTree), so it reads no /proc: it runs on every host.
+test('a second stop while the engine drains waits for the first, and the tree is stopped once', async () => {
   let calls = 0;
   let release;
   const stopTree = root => { calls++; return new Promise(resolve => { release = () => resolve(killProcessTree(root)); }); };

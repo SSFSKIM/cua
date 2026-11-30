@@ -25,6 +25,8 @@ import { describe, it } from 'node:test';
 const WRAP71 = new URL('../../docs/evidence/2026-10-28-own-linux-engine/m5/guards/wrap71.py', import.meta.url).pathname;
 const SOCKET = '/tmp/.X11-unix/X740';
 const linux = process.platform === 'linux';
+// The scripted reads below need only a python3 that runs the rule's module, never /proc: they run on any such host.
+const scriptedPython = spawnSync('python3', ['-I', '-c', 'import json, importlib.util'], { stdio: 'ignore' }).status === 0;
 // the interpreter the guard runs on, for the proxy stand-in's first line
 const PYTHON = linux ? spawnSync('python3', ['-I', '-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim() : null;
 
@@ -150,7 +152,7 @@ async function guard({ proxy = null, outside = null, end = null, late = false, r
 const peerFlags = (summary, peer = SOCKET) => summary.flags.filter((f) => f.kind === 'outside-peer-connection' && f.peer_path === peer && f.peer_pids.length === 0);
 const ownProxyRows = (counted) => counted.filter((r) => r.kind === 'own-audit-proxy-not-accepted');
 
-describe("wrap71's rule for the run's own audit proxy (ruling 773)", { concurrency: true, skip: !linux && 'Linux only (/proc, the subreaper)' }, () => {
+describe("wrap71's rule for the run's own audit proxy (ruling 773)", { concurrency: true, skip: !linux && 'Linux only: wrap71\'s audit-proxy rule runs under a subreaper and reads /proc' }, () => {
   it("counts a not-yet-accepted connection to the live recorded proxy's socket, and flags nothing", async () => {
     const r = await guard({ proxy: ['-k', '-m', '256', '-d', ':739', '-D', ':740', '-c', '-o', '/dev/null'] });
     assert.deepEqual(r.summary.flags, [], r.said);
@@ -233,7 +235,7 @@ print(json.dumps(rule.process_at_check(4242, 777, read)))
 }
 const XTRACE_ARGV = 'xtrace\0-d\0:739\0-D\0:740\0';
 
-describe('the process at the check: stat, cmdline, stat (fix wave 1)', { skip: !linux && 'Linux only' }, () => {
+describe('the process at the check: stat, cmdline, stat (fix wave 1)', { skip: !scriptedPython && 'needs python3 for the rule\'s scripted reads' }, () => {
   it('is the recorded xtrace, with its argv, when both stats are that live process', () => {
     assert.deepEqual(atCheck([stat('xtrace', 'S', 777), XTRACE_ARGV, stat('xtrace', 'S', 777)]), { comm: 'xtrace', argv: 'xtrace -d :739 -D :740' });
   });

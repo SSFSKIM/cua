@@ -4,6 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {missingTools} from '../../scripts/accept/host-tools.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -125,9 +126,9 @@ test('clip order writes the order, copies the judged frames into the evidence, a
   await assert.rejects(main(['clip', 'order', '--frames', frames, '--out', out, 'first-target', '101']), /first-target <change> <arrival> second-target <change> <arrival>/);
 });
 
-const hasFfmpeg = (() => { try { execFileSync('ffmpeg', ['-version'], {stdio: 'ignore'}); execFileSync('ffprobe', ['-version'], {stdio: 'ignore'}); return true; } catch { return false; } })();
+const hasFfmpeg = missingTools(['ffmpeg', 'ffprobe']).length === 0;
 
-test('clip frames extracts each click\'s frames from a real clip, numbered by the clip\'s own frame index, cropped to the scene', {skip: hasFfmpeg ? false : 'needs ffmpeg and ffprobe'}, async t => {
+test('clip frames extracts each click\'s frames from a real clip, numbered by the clip\'s own frame index, cropped to the scene', {skip: hasFfmpeg ? false : 'needs ffmpeg and ffprobe on PATH'}, async t => {
   const dir = scratch(t), out = join(dir, 'out'), frames = join(dir, 'frames');
   mkdirSync(out);
   // A 6 s, 30 fps, 200 × 100 test pattern stands in for the recording (a 100 × 50 pt region at 2 px per pt).

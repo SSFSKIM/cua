@@ -22,7 +22,7 @@ export async function suiteChecks(cwd, {label, run}) {
   // Skips declared not applicable on this host (lib.mjs DECLARED_SKIPS), judged against the suite's own environment.
   const verdict = node.streamsIncomplete
     ? {status: 'FAIL', reason: `npm test's output did not complete (${ended(node)}): a process kept its pipes open after it exited, so its summary is not evidence`}
-    : suiteVerdict({code: node.code, ...summary, skips: judgeSkips(skipReasons(node.stdout), {env: suiteEnv(), root: cwd})});
+    : suiteVerdict({code: node.code, ...summary, skips: judgeSkips(skipReasons(node.stdout), {suites: skipReasons(node.stdout, {suites: true}), env: suiteEnv(), root: cwd})});
   return [{name: `${label}npm test`, status: verdict.status,
     detail: totals ? `${verdict.reason}; ${totals.fail} failed${failed.length ? ` (${failed.join('; ')})` : ''}, ${totals.skipped} skipped, ${totals.todo} TODO in ${seconds(node.ms)}${noisy(node.stdout + node.stderr) || /^# warnings [1-9]/m.test(node.stdout) ? '; output has warnings' : ''}` : `${ended(node)}; ${verdict.reason}${failed.length ? ` (failed before that: ${failed.join('; ')})` : ''}`,
     totals, diagnostics}];

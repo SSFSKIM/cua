@@ -683,6 +683,14 @@ test('firesPaste needs a key left to stop: the whole sequence (a ⌘V per line, 
   assert.equal(done.ok, false);
   assert.match(done.invalid, /no key was left to stop/);
   // A key left: in flight, judged.
+  // The whole sequence before the probe and an extra key after it (a faulty engine's): FAIL, not a retried miss.
+  const extra = {...act, ...pasteAct({paste: {stage: 'commandV', posts: [...sequence(2 * lines - 1).posts, {key: 'return', at: SENT + 30, doneAt: SENT + 31}]}})};
+  assert.equal(firesPasteValidity({engine: 'cua', act: extra, probe: PROBE}), null, 'no re-aim');
+  assert.deepEqual([judgedOn(extra).ok, judgedOn(extra).invalid, judgedOn(extra).outcome.postsAfterProbe], [false, undefined, [{key: 'return', afterMs: 29}]]);
+  // An extra key unordered against the probe is no completed-sequence miss either: the judge's own no verdict.
+  const unordered = {...act, ...pasteAct({paste: {stage: 'commandV', posts: [...sequence(2 * lines - 1).posts, {key: 'return', at: SENT, doneAt: SENT + 1}]}})};
+  assert.equal(firesPasteValidity({engine: 'cua', act: unordered, probe: PROBE}), null);
+  assert.match(judgedOn(unordered).invalid, /overlapping the probe's keystroke/);
   const inFlight = {...act, ...pasteAct({paste: sequence(2 * lines - 2)})};
   assert.equal(firesPasteValidity({engine: 'cua', act: inFlight, probe: PROBE}), null);
   assert.deepEqual([judgedOn(inFlight).ok, judgedOn(inFlight).invalid], [true, undefined]);

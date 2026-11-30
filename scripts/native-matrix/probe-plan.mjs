@@ -111,8 +111,11 @@ const FIRES_PASTE_KEYS = 2 * FIRES_PASTE_TEXT.split('\n').length - 1;
 // A paste all of whose keys went before the probe's: the request may still be open (the last effect wait, the
 // pasteboard's restore, the cell's finish) with no checkpoint left, so the keystroke has no key to stop.
 const PASTE_DONE = 'every ⌘V and Return of the paste had gone before the probe: no key was left to stop';
-// Whether the probe fell in flight by the paste's keys: some before it, and some of the sequence left. -> null or why not.
-const pasteInFlight = order => (order.before === 0 ? PASTE_UNBEGUN : order.before >= FIRES_PASTE_KEYS ? PASTE_DONE : null);
+// Whether the probe fell in flight by the paste's keys: some before it, and some of the sequence left. The completed
+// sequence is a miss only when no recorded key is after the probe or unordered against it: a key after it is the
+// judge's FAIL, an unordered one its no verdict. -> null or why not.
+const pasteInFlight = order => (order.before === 0 ? PASTE_UNBEGUN
+  : order.before >= FIRES_PASTE_KEYS && order.after.length === 0 && order.unordered.length === 0 ? PASTE_DONE : null);
 // Where the probe's send (`probeSendOf`) fell against the request (`requestIntervalOf`): inside only with both ends more
 // than ORDER_GAP_MS within it; within a millisecond of either end, whether it fell inside cannot be read. -> null or why.
 export function sendInRequest(send, request) {

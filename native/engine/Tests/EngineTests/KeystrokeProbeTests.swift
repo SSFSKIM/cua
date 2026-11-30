@@ -433,11 +433,30 @@ final class KeystrokeProbeTests: XCTestCase {
 
   /// The key-down check: a fresh frontmost application and Accessibility's focused application, both the named app's.
   func testTheKeyDownCheckRefusesAnyChangeOrAnUnreadHolder() {
-    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focusedApp: 600), .open)
-    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focusedApp: 95)).contains("pid 95"))
-    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 95, focusedApp: 600)).contains("pid 95"))
-    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: nil, focusedApp: 600)).contains("could not be read"))
-    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focusedApp: nil)).contains("could not be read"))
+    let held = namedHoldsKey
+    let alert = FocusReading(appPid: 95, bundleIdentifier: nil, windowPid: 95, windowFrame: elsewhere)
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: held), .open)
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: alert)).contains("pid 95"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 95, focus: held)).contains("pid 95"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: nil, focus: held)).contains("could not be read"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: FocusReading(appPid: nil, bundleIdentifier: nil, windowPid: nil, windowFrame: nil)))
+      .contains("could not be read"))
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: nil)))
+      .contains("could not be read"))
+  }
+
+  /// Another window of the named app taking the key between the unit's gate and its key down (a second Chrome window):
+  /// the application is unchanged, the focused window is not the named one, so the key down does not go.
+  func testASameAppWindowSwitchBeforeTheKeyDownStopsIt() {
+    let other = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: elsewhere)
+    XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: other)).contains("not the named one"))
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71])]
+    var switched = false
+    var posted: [KeyEvent.Kind] = []
+    let send = postKeystrokeUnits(typed, gate: { .open }, keyDown: { keyDownCheck(named: self.named, frontmost: 600, focus: switched ? other : self.namedHoldsKey) },
+                                  post: { event in posted.append(event.kind); if event.kind == .flags { switched = true }; return true }, pause: {})
+    XCTAssertEqual(posted, [.flags, .restore])
+    guard case .refused = send.outcome else { return XCTFail("not refused: \(send.outcome)") }
   }
 
   /// An alert that takes the keyboard during the gate's own reads (the gate saw the named window) is caught by the check

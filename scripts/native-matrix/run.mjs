@@ -64,7 +64,7 @@ import {assertEngineOptions, checkApprovedEngine, engineProblem} from '../native
 import {HOSTS} from '../native-baseline/remote.mjs';
 import {hostedRunOf} from '../hosted-sittings/runner.mjs';
 import {BACKGROUND_PAIRINGS, CONCURRENT_USE, CONCURRENT_USE_SHEET, SCENES} from '../repl-parity/scenes-mac.mjs';
-import {cellResult, validateCellResult, writeCellResult} from './cell-result.mjs';
+import {cellResult, invalidateJudged, validateCellResult, writeCellResult} from './cell-result.mjs';
 import {checkVendorPreflight} from './goldens.mjs';
 import {BIND} from './goldens-cells.mjs';
 import {PROBE_POINTS, takeProbeReading} from './probe-readings.mjs';
@@ -594,7 +594,7 @@ function finishWatch(ctx, witnessed = null) {
   try { activations = ctx.ops.live(['watch', 'stop', '--run', ctx.run]).activations ?? null; } catch (error) { ctx.problems.push(`the activation watcher could not be read: ${error.message}`); }
   if (!alive || !Array.isArray(activations)) {
     ctx.problems.push(!alive ? 'the activation watcher was not running at the end: its coverage of the run is not proven' : 'the activation watcher\'s record was lost');
-    for (const {row} of ctx.judged.values()) row.invalid ??= 'the activation watcher\'s coverage was not proven';
+    for (const {row} of ctx.judged.values()) invalidateJudged(row, 'the activation watcher\'s coverage was not proven');
     return;
   }
   const {byRow, accounted, unaccounted} = accountActivations(activations, ctx.windows);
@@ -605,7 +605,7 @@ function finishWatch(ctx, witnessed = null) {
       const posts = concurrent && witnessed ? rowPosts(witnessed, {userPid: judged.oracle.userPid, ...witnessWindows(ctx.windows, key, judged.oracle.actFrom)}) : null;
       if (posts) judged.row.witness = {gaps: posts.gaps, others: posts.others, prepare: posts.prepare, probe: posts.probe};
       judged.row.interference = judgeInterference({...judged.oracle, activations: seen, posts});
-      if (judged.row.interference.noVerdict) judged.row.invalid ??= `R3's witness: ${judged.row.interference.noVerdict}`;
+      if (judged.row.interference.noVerdict) invalidateJudged(judged.row, `R3's witness: ${judged.row.interference.noVerdict}`);
     }
     else judged.row.activations = seen.length;
   }

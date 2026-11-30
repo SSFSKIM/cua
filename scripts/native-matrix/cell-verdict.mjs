@@ -29,11 +29,16 @@
 //   where both sides hold the same samples, as many as planned (`planned(run)`), every one with a verdict. Partial runs'
 //   samples are diagnostics: they never qualify a cell and never enter the official speed. A cell that does not qualify
 //   has no verdict unless a sample proved it worse.
+// - A cua sample that proved a failure (./cell-result.mjs provenFailure, ruling 1355) is judged though its own cause
+//   would leave it without a verdict: a late key (ruling 1353) is worse outright; any other is judged as every sample is
+//   and keeps a worse it reads, its cause otherwise (a failure the vendor shares, an unpaired one: the promotion only
+//   ever adds a worse, never a pass, a pair or an equal). The vendor's samples keep their causes.
 // The verdicts: worse (a sample proven worse, or the pressKey row composing otherwise on the vendor), no-verdict (no
 // counted cua sample, or not qualified), declared, shared, better, equal.
 import {stats} from '../native-baseline/summary.mjs';
 import {answerOf, conservativeEffect, sameEffect, sameFailure} from './answers.mjs';
 import {answeredAs, vendorAnsweredOk} from './departures.mjs';
+import {provenFailure} from './cell-result.mjs';
 import {sampleCause} from './front-key.mjs';
 
 const round = n => (n === null || n === undefined ? null : Math.round(n * 10) / 10);
@@ -117,7 +122,7 @@ export function judgeCell(mode, vendorRows, cuaRows, {departure = null, required
   const vendorByRun = groupBy(vendorRows.filter(r => !causeOf(r) && pairable(runOf(r))), runOf);
   const held = r => !oracle(r) || r.interference?.ok === true;
   const fixed = mode === 'absolute' || mode === 'pressKey';
-  const outcomes = new Map(), notes = new Map(), unreferenced = [];
+  const outcomes = new Map(), notes = new Map(), unfitOf = new Map();
   const ownAfterStop = c => ownEffect && Boolean(stopFor(vendorRows, c));
   // Under Korean (`expected`, ruling 1219) a pressKey sample is judged against the oracle on its own engine: a cua sample
   // that missed it fails whatever its vendor pair read (fix wave M4: no shared limit), one that read it passes without a
@@ -145,18 +150,25 @@ export function judgeCell(mode, vendorRows, cuaRows, {departure = null, required
     if (vendorAnswer.kind === 'ok' && v.outcome?.exact === false && conservative) { notes.set(c, {vendor: vendorAnswer, cua: cuaAnswer}); return 'honest'; }
     return 'worse';
   };
-  for (const c of cuaRows) {
-    const own = causeOf(c);
-    if (own) { outcomes.set(c, own); continue; }
+  // A cua sample with no cause of its own: its outcome against its pair. -> an outcome.
+  const judged = c => {
     const v = vendorByRun.get(runOf(c))?.[0] ?? null;
     const unfit = v && reference ? reference(v) : null;
-    if (unfit) { outcomes.set(c, 'reference'); unreferenced.push({run: runOf(c), reason: unfit}); continue; }
+    if (unfit) { unfitOf.set(c, unfit); return 'reference'; }
     // 'reading': a pair missing either side's reading has no verdict (ruling 1141), never a difference.
-    if (mode === 'reading' && v && !(hasReading(v) && hasReading(c))) { outcomes.set(c, 'unread'); continue; }
-    if (passes(c)) outcomes.set(c, ['reference', 'pressKey', 'reading'].includes(mode) && !v ? (ownAfterStop(c) || oracleAlone ? 'equal' : noPair(vendorRows, c)) : v && !passes(v) && (mode !== 'pressKey' || expected !== null) ? 'better'
-      : mode === 'reading' && !sameEffect(v, c) ? 'worse' : 'equal');
-    else outcomes.set(c, failed(c, v));
+    if (mode === 'reading' && v && !(hasReading(v) && hasReading(c))) return 'unread';
+    if (passes(c)) return ['reference', 'pressKey', 'reading'].includes(mode) && !v ? (ownAfterStop(c) || oracleAlone ? 'equal' : noPair(vendorRows, c)) : v && !passes(v) && (mode !== 'pressKey' || expected !== null) ? 'better'
+      : mode === 'reading' && !sameEffect(v, c) ? 'worse' : 'equal';
+    return failed(c, v);
+  };
+  for (const c of cuaRows) {
+    const own = causeOf(c);
+    if (!own) { outcomes.set(c, judged(c)); continue; }
+    // Ruling 1355: a sample that proved a failure keeps the worse it reads; anything else of it keeps its cause.
+    const late = Array.isArray(c.lateKeys) && c.lateKeys.length > 0;
+    outcomes.set(c, provenFailure(c) && (late || judged(c) === 'worse') ? 'worse' : own);
   }
+  const unreferenced = cuaRows.filter(c => outcomes.get(c) === 'reference').map(c => ({run: runOf(c), reason: unfitOf.get(c)}));
   const cuaCause = r => (VERDICTS.includes(outcomes.get(r)) ? null : outcomes.get(r));
   const account = accountOf(vendorRows, cuaRows, cuaCause, {required, pairable, planned});
   const counted = cuaRows.filter(r => !cuaCause(r)), vendorCounted = vendorRows.filter(r => !causeOf(r));

@@ -8,7 +8,7 @@
 // the checkout, so this is a copy of the half it needs): an error reply is {code, message} with Chrome's own message
 // verbatim, an unknown method answers code -1 "No handler registered for method: <m>", a failing handler code 1. The
 // extension sends no requests, only notifications: hello (first), debugger.event, debugger.detached, tabs.removed,
-// tabs.updated, tabs.popup, downloads.created, downloads.changed. Native messaging frames each message; the host refuses
+// tabs.updated, tabs.activated, tabs.popup, downloads.created, downloads.changed. Native messaging frames each message; the host refuses
 // to send one over Chrome's 1 MB limit.
 //
 // Page guards (the only code cua runs in pages, and only in tabs the host owns): Chrome detaches chrome.debugger from a
@@ -288,14 +288,17 @@ const primitives = {
     return {};
   },
 
-  // The tab becomes its window's active tab, so Chrome keeps its renderer out of the background band while part of the
-  // window shows (#626). tabs.update {active} neither focuses nor raises the window. A tab no longer in `windowId` (the
-  // user dragged it into another window) is left alone and its window is answered.
+  // The tab becomes the active tab of `windowId`, so Chrome keeps its renderer out of the background band while part of
+  // that window shows (#626). The selection is made by window and index (tabs.highlight), never by tab id: a drag that
+  // lands between the read and the selection can only select another tab of `windowId`, never one in the user's window.
+  // Neither focuses nor raises the window. Answers whether the tab is the window's active tab now; a tab no longer in
+  // `windowId` (the user dragged it away) is left alone and its window is answered.
   'tabs.activate': async ({tabId, windowId}) => {
     const tab = await chrome.tabs.get(tabId);
-    if (windowId != null && tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
-    await chrome.tabs.update(tabId, {active: true});
-    return {active: true};
+    if (tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
+    await chrome.tabs.highlight({windowId, tabs: [tab.index]});
+    const [now] = await chrome.tabs.query({windowId, active: true});
+    return {active: now?.id === tabId};
   },
 
   'tabs.remove': async ({tabId}) => { await chrome.tabs.remove(tabId); return {}; },
@@ -313,7 +316,16 @@ const primitives = {
 
   'windows.query': async () => (await chrome.windows.getAll({})).map(({id, focused, type}) => ({id, focused, type})),
 
-  'windows.create': async ({focused = false}) => ({id: (await chrome.windows.create({focused, type: 'normal'})).id}),
+  // A window, unfocused unless asked. With `url` it opens on that tab, which is answered as `tabId` and, as tabs.create's
+  // are, grouped (`group`) and guarded (`guard`); without, on Chrome's New Tab page.
+  'windows.create': async ({focused = false, url, group, guard}) => {
+    const w = await chrome.windows.create({focused, type: 'normal', ...(url != null ? {url} : {})});
+    const tab = url != null ? w.tabs?.[0] : undefined;
+    if (!tab) return {id: w.id};
+    if (guard === true) guarded.add(tab.id);
+    if (group) await groupTab(tab, group).catch(error => console.warn(`cua: cannot group tab ${tab.id}: ${error?.message ?? error}`));
+    return {id: w.id, tabId: tab.id};
+  },
 
   // Chromium answers "Another debugger is already attached" only to the extension that already holds the debuggee
   // (DevTools and other extensions attach alongside): an attachment Chrome kept while this worker forgot it, e.g. after a
@@ -477,6 +489,9 @@ chrome.debugger.onDetach.addListener((source, reason) => {
   tell('debugger.detached', {debuggee, reason});
   changed();
 });
+
+// Which tab of a window is its active one: the host keeps the tab it drives active in a window of cua's own.
+chrome.tabs.onActivated.addListener(({tabId, windowId}) => tell('tabs.activated', {tabId, windowId}));
 
 chrome.tabs.onRemoved.addListener(tabId => {
   guarded.delete(tabId);

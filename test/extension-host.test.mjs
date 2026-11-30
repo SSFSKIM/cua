@@ -247,7 +247,7 @@ test('a turn ending in a window that holds only its tabs leaves the window open 
 });
 
 test('a profile with no normal window gets one, unfocused, and the tab opens there', async t => {
-  const {stub, socketPath} = await start(t, {windows: [{id: 7, focused: true, type: 'popup'}]});
+  const {stub, socketPath} = await start(t, {...PERSON_WINDOW, windows: [{id: 7, focused: true, type: 'popup'}]});
   const c = await backendClient(t, socketPath);
   const {id} = await c.session('sess').call('createTab', {});
   assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal'}]]);
@@ -380,14 +380,19 @@ test('on macOS the session\'s tabs open in a window of cua\'s own, the driven on
   const c = await backendClient(t, socketPath);
   const s = c.session('sess');
   const one = await s.call('createTab', {}), two = await s.call('createTab', {});
-  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal'}]]);
+  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal', url: 'about:blank'}]]);
   const win = stub.state.tabs.get(one.id).windowId;
   assert.notEqual(win, 1);
   assert.deepEqual([...stub.state.tabs.values()].filter(tab => tab.windowId === win).map(tab => [tab.id, tab.active]), [[one.id, true], [two.id, false]]);
   await s.call('attach', {tabId: two.id});
   await s.call('executeCdp', {target: {tabId: two.id}, method: 'Runtime.evaluate', commandParams: {expression: '1'}});
+  await s.call('executeCdp', {target: {tabId: two.id}, method: 'Runtime.evaluate', commandParams: {expression: '2'}});
   assert.equal(stub.state.tabs.get(two.id).active, true);
-  assert.deepEqual(stub.callsOf('tabs.update'), [[one.id, {active: true}], [two.id, {active: true}]]);
+  assert.deepEqual(stub.callsOf('tabs.highlight'), [[{windowId: win, tabs: [1]}]], 'one selection, by window and index');
+  assert.deepEqual([stub.callsOf('tabs.update'), stub.callsOf('tabs.remove')], [[], []]);
+  stub.chrome.tabs.update(one.id, {active: true});     // the person clicks the other tab of cua's window
+  await waitFor(async () => { await s.call('executeCdp', {target: {tabId: two.id}, method: 'Runtime.evaluate', commandParams: {expression: '3'}}); return stub.callsOf('tabs.highlight').length === 2; }, 'the driven tab selected again');
+  assert.equal(stub.state.tabs.get(two.id).active, true);
   assert.equal(stub.state.tabs.get(user.id).active, true, 'the person\'s tab stays theirs');
   await s.end();
   assert.equal(stub.state.windows.has(win), false, 'cua\'s window closed with its last tab');

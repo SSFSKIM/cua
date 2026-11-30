@@ -77,7 +77,7 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
   const hostPeers = [];          // nativeHost 'fake': the test's end of each port
 
   const ev = {
-    tabsRemoved: event(), tabsUpdated: event(), debuggerEvent: event(), debuggerDetach: event(),
+    tabsRemoved: event(), tabsUpdated: event(), tabsActivated: event(), debuggerEvent: event(), debuggerDetach: event(),
     startup: event(), installed: event(), message: event(), alarm: event(), groupRemoved: event(),
     downloadsCreated: event(), downloadsChanged: event(),
   };
@@ -99,6 +99,13 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
     return tab;
   }
   const tabInfo = t => ({...t});
+  // The tab becomes its window's active tab; Chrome reports that as tabs.onActivated.
+  function select(tabId) {
+    const tab = state.tabs.get(tabId);
+    if (tab.active) return;
+    for (const t of state.tabs.values()) if (t.windowId === tab.windowId) t.active = t.id === tabId;
+    ev.tabsActivated.dispatch({tabId, windowId: tab.windowId});
+  }
   const FOREIGN_FRAME = 'Cannot access a chrome-extension:// URL of different extension';
   function detachFor(predicate, reason) {
     for (const [key, d] of [...state.attached]) {
@@ -238,15 +245,17 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
     },
     windows: {
       getAll: call(`windows.getAll`, () => [...state.windows.values()].map(w => ({...w}))),
-      create: call(`windows.create`, ({focused = true, type = 'normal'} = {}) => {
+      // Chrome answers the new window with its tabs: one, at `url`, else a New Tab page.
+      create: call(`windows.create`, ({focused = true, type = 'normal', url} = {}) => {
         const id = nextWindowId++;
         state.windows.set(id, {id, focused, type});
-        addTab({windowId: id, url: 'chrome://newtab/', title: 'New Tab', active: true});
-        return {id, focused, type};
+        const tab = addTab({windowId: id, url: url ?? 'chrome://newtab/', title: url == null ? 'New Tab' : '', active: true});
+        return {id, focused, type, tabs: [tabInfo(tab)]};
       }),
     },
     tabs: {
-      query: call(`tabs.query`, () => [...state.tabs.values()].map(tabInfo)),
+      query: call(`tabs.query`, (filter = {}) => [...state.tabs.values()]
+        .filter(t => (filter.windowId === undefined || t.windowId === filter.windowId) && (filter.active === undefined || t.active === filter.active)).map(tabInfo)),
       get: call(`tabs.get`, tabId => (state.tabs.has(tabId) ? tabInfo(state.tabs.get(tabId)) : fail(`No tab with id: ${tabId}.`))),
       create: call(`tabs.create`, ({url = 'chrome://newtab/', windowId, active = true, openerTabId} = {}) => {
         const w = windowId ?? [...state.windows.values()].find(x => x.focused)?.id;
@@ -254,10 +263,19 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
         if (openerTabId !== undefined && state.tabs.get(openerTabId)?.windowId !== w) return fail(`Tab opener must be in the same window as the updated tab.`);
         return tabInfo(addTab({windowId: w, url, title: '', active, openerTabId}));
       }),
+      // Selects the tabs at those indexes of the window, the first its active tab (Chrome's TabsHighlightFunction).
+      highlight: call(`tabs.highlight`, ({windowId, tabs: indexes}) => {
+        if (!state.windows.has(windowId)) return fail(`No window with id: ${windowId}.`);
+        const inWindow = [...state.tabs.values()].filter(t => t.windowId === windowId).sort((x, y) => x.index - y.index);
+        const [first] = [indexes].flat();
+        if (!inWindow[first]) return fail(`No tab at index: ${first}.`);
+        select(inWindow[first].id);
+        return {id: windowId, focused: state.windows.get(windowId).focused};
+      }),
       update: call(`tabs.update`, (tabId, {active} = {}) => {
         const tab = state.tabs.get(tabId);
         if (!tab) return fail(`No tab with id: ${tabId}.`);
-        if (active === true) for (const t of state.tabs.values()) if (t.windowId === tab.windowId) t.active = t.id === tabId;
+        if (active === true) select(tabId);
         return tabInfo(tab);
       }),
       remove: call(`tabs.remove`, tabIds => {
@@ -283,7 +301,7 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
         for (const id of [tabIds].flat()) if (!state.tabs.has(id)) return fail(`No tab with id: ${id}.`);
         for (const id of [tabIds].flat()) state.tabs.get(id).groupId = -1;
       }),
-      onRemoved: ev.tabsRemoved, onUpdated: ev.tabsUpdated,
+      onRemoved: ev.tabsRemoved, onUpdated: ev.tabsUpdated, onActivated: ev.tabsActivated,
     },
     tabGroups: {
       get: call(`tabGroups.get`, groupId => (state.groups.has(groupId) ? {...state.groups.get(groupId)} : fail(`No group with id: ${groupId}.`))),

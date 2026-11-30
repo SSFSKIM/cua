@@ -79,6 +79,40 @@ final class InterruptionEffectsTests: XCTestCase {
     XCTAssertEqual(marks, 1, "the posted preparation still arms the observation's settle")
   }
 
+  /// The whole-branch review's scalpel-5#4: on a Gecko page the fallback click is carried by the field's own press
+  /// (`focusFallbackByPress`, its action delivered as `deliverAction` delivers it), so a stop before the value write
+  /// names moving focus to the field, never a click: no pointer event went.
+  func testAGeckoFocusPressThenAnInterventionNamesTheFocusNotAClick() throws {
+    let ax = FakeAX()
+    ax.roles = [1: kAXTextAreaRole]
+    ax.settable = [1: [kAXValueAttribute]]
+    ax.values = [1: [kAXValueAttribute: "default" as CFString]]
+    var latest: AttributedEvent?
+    let guarding = InterventionGuard.reading(app: "fixture", cleared: 0, now: 10, latest: { latest })
+    var metadata = meta()
+    var focused = false
+    XCTAssertThrowsError(try setElementValue("intended", on: Engine.element(1), role: kAXTextAreaRole, ax: ax.ops, meta: &metadata,
+                                             focus: { meta in
+                                               try focusingClick(&meta, acted: {}) { click in
+                                                 try focusFallbackByPress(role: kAXTextAreaRole, actions: ["AXPress"], app: "Firefox",
+                                                                          effects: click.effects, press: { action in
+                                                   try deliverAction(action, perform: { _ in
+                                                     focused = true
+                                                     latest = AttributedEvent(sequence: 1, at: 11)
+                                                     return .success
+                                                   }, meta: &click)
+                                                 }, focused: { focused }, now: { 0 }, sleep: { _ in })
+                                               }
+                                             }, checkInFlight: guarding.checkInFlight, acted: {})) { error in
+      let answer = answered(error, metadata)
+      XCTAssertEqual(answer.phase, "inFlight")
+      XCTAssertEqual(answer.effects, ["focus"], "the press moved focus; no click was posted")
+      XCTAssertTrue(answer.message.contains("moving focus to the field"), answer.message)
+      XCTAssertFalse(answer.message.contains("a click to focus the field"), answer.message)
+    }
+    XCTAssertTrue(ax.writes.isEmpty, "stopped before the value write")
+  }
+
   func testAFocusWriteThenAnInterventionStopsTheFallbackClickAndTheValueWrite() throws {
     for takesFocus in [false, true] {
       let ax = FakeAX()

@@ -379,7 +379,7 @@ extension Engine {
           try refuseForbiddenOwner(owner)
           actionTargets(owner, app: app, connection: context.connection)
           try focusFallbackByPress(role: attribute(field, kAXRoleAttribute) as? String ?? "", actions: establishedActionNames(of: field),
-                                   app: app.displayName, press: { action in
+                                   app: app.displayName, effects: meta.effects, press: { action in
             try elementActionClick(field, owner: owner, action: action, route: actionRoute(owner: owner, app: app, connection: context.connection),
                                    point: point, windowID: pointing.windowID, app: app, appPid: appPid, guarding: guarding, context: context,
                                    meta: &meta)

@@ -451,6 +451,10 @@ struct PasteDiagnostics {
   var openingReturn: OpeningReturn? = nil
   /// The operation's earlier lines' records, oldest first.
   var earlier: [PasteDiagnostics] = []
+  /// Every ⌘V and Return the operation posted so far, in order, each with its Unix time in milliseconds taken just before
+  /// its events, on the clock the action interval uses (ruling 1341: sitting C's chrome/intervention.firesPaste reads
+  /// them against the person's keystroke). An event withheld at its post is not among them.
+  var posts: [PastePost] = []
 
   /// One line's record in `perLine`.
   var lineWire: [String: Any] {
@@ -487,11 +491,19 @@ struct PasteDiagnostics {
     if let mainLagMs { wire["mainLagMs"] = rounded(mainLagMs) }
     if mainLagOpen { wire["mainLagOpen"] = true }
     if let restore { wire["restore"] = restore.rawValue }
+    wire["posts"] = posts.map { ["key": $0.key.rawValue, "at": Int($0.at)] as [String: Any] }
     wire["perLine"] = (earlier + [self]).map { $0.lineWire }
     return wire
   }
 
   private func rounded(_ ms: Double) -> Double { (ms * 10).rounded() / 10 }
+}
+
+/// One key the paste posted (`PasteDiagnostics.posts`): which, and its Unix time in milliseconds.
+struct PastePost: Equatable {
+  enum Key: String { case commandV, `return` }
+  let key: Key
+  let at: Int64
 }
 
 /// When a block queued on the main thread at ⌘V ran (the main thread's lag, `PasteDiagnostics.mainLagMs`).
@@ -528,13 +540,15 @@ private final class MainLag: @unchecked Sendable {
 /// the effect watch takes is classified at the reading (`sample`); after a line's wait and a Return's settle, `stop`
 /// raises a change they saw before the line or the Return counts and before a timeout's generic error; a notification,
 /// which reads nothing, has the field itself classified first (`classifyField`).
+///
+/// `unixNow` stamps each key that went (`PasteDiagnostics.posts`, ruling 1341), read just before its events.
 @discardableResult
 func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteEffect, readTimeoutMs: Double = pasteReadTimeoutMs,
               remainingMs: () -> Double = { .infinity }, keyFocusAtPaste: () -> KeyFocusReading? = { nil },
               focusEnforcement: PasteFocusEnforcement? = nil, activationNow: () -> Double = monotonicMilliseconds,
               mainProbe: (@escaping @Sendable () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
               deliver: (() -> Void) throws -> DeliveryGuardOutcome? = { $0(); return nil },
-              beforePart: ((Int) throws -> Void)? = nil, transport: PasteTransport? = nil,
+              beforePart: ((Int) throws -> Void)? = nil, transport: PasteTransport? = nil, unixNow: () -> Int64 = unixMilliseconds,
               checkInFlight: () throws -> Void, beforeFirstKey: () throws -> Void = {}, postPaste: () -> Bool, postReturn: () -> Bool,
               entered: inout Int, meta: inout InputMeta) throws -> PasteOutcome {
   let state = pasteboard.snapshot()
@@ -547,9 +561,12 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
   /// Whether the last part's effect was seen (the line's effect wait, or the Return's settle): #361's checkpoint before a
   /// Return runs only where it was not.
   var lastSeen = false
-  /// The answer's diagnostics: the main thread's lag as of now, and the restore's outcome.
+  /// Every key posted, for the diagnostics (`PasteDiagnostics.posts`).
+  var posts: [PastePost] = []
+  /// The answer's diagnostics: the main thread's lag as of now, the restore's outcome and the keys posted.
   func finish(_ restored: RestoreOutcome) {
     guard meta.paste != nil else { return }
+    meta.paste?.posts = posts
     if let probe {
       let ran = probe.lag.ranAt
       meta.paste?.mainLagMs = (ran ?? effect.now()) - probe.postAt
@@ -595,6 +612,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
     return try withoutActuallyEscaping(events) { events in
       try withoutActuallyEscaping(remainingMs) { remainingMs in
       try withoutActuallyEscaping(checkInFlight) { checkInFlight in
+      try withoutActuallyEscaping(unixNow) { unixNow in
       var posted = false
       var gated: Error?
       if let outcome = try deliver({
@@ -607,11 +625,16 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         // the key-focus reading, the delivery guard's and the gate's reads all come after the check that follows a
         // write, and a person's event during them stops the key it would otherwise go after.
         do { try checkInFlight() } catch { gated = error; return }
+        let at = unixNow()
         posted = meta.posting(events)
-        if posted { anyPosted = true }
+        if posted {
+          anyPosted = true
+          posts.append(PastePost(key: isReturn ? .return : .commandV, at: at))
+        }
       }) { meta.delivery = outcome }
       if let gated { throw gated }
       return posted
+      }
       }
       }
     }

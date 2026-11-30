@@ -260,8 +260,8 @@ cleanups.push(stopBurners);
 let cover = null;
 const stopCover = () => { cover?.kill('SIGKILL'); cover = null; };
 cleanups.push(stopCover);
-const startCover = level => new Promise((resolve, reject) => {
-  const child = spawn(COVER, [level], {stdio: ['ignore', 'pipe', 'pipe']});
+const startCover = (level, width) => new Promise((resolve, reject) => {
+  const child = spawn(COVER, [level, ...(width ? [String(width)] : [])], {stdio: ['ignore', 'pipe', 'pipe']});
   let text = '';
   child.stdout.on('data', chunk => { text += chunk; if (/^ready /m.test(text)) resolve(child); });
   child.once('exit', code => reject(new Error(`mac-cover exited ${code} before it was ready`)));
@@ -356,11 +356,10 @@ try {
   const B0 = {left: 0, top: 25, width: 900, height: 560};
   await dt('Browser.setWindowBounds', {windowId: winB, bounds: B0});
   await dt('Browser.setWindowBounds', {windowId: cuaWin.id, bounds: {left: 60, top: 85, width: 900, height: 560}});
-  // The person clicks cua's window and then their own (activating a window that is key already does not reorder it).
-  await dt('Target.activateTarget', {targetId: await targetOf(urlOf('driven-2'))});
-  await sleep(700);
-  await dt('Target.activateTarget', {targetId: people.b});
-  await sleep(1500);
+  // A strip: another application's window over everything left of x = 900 (Target.activateTarget does not reorder
+  // Chrome's windows on the hosted runner, run 46338754848), so cua's window, spanning 60 to 960, shows its last 60
+  // points.
+  await sleep(1000);
   const arrangementHeld = arrangement => {
     const mac = macState();
     const on = mac.windows.filter(w => w.onScreen);
@@ -369,10 +368,11 @@ try {
     const contains = (o, i) => o.x <= i.x && o.y <= i.y && o.x + o.w >= i.x + i.w && o.y + o.h >= i.y + i.h;
     let held, why;
     if (arrangement === 'strip') {
-      const bWin = chrome.find(w => Math.abs(w.x - B0.left) <= 2 && Math.abs(w.w - B0.width) <= 2 && w.number !== cuaMac);
-      const iB = on.indexOf(bWin), iC = on.indexOf(on.find(w => w.number === cuaMac));
-      held = !!bWin && iB >= 0 && iC > iB && !contains(bWin, cua) && on.slice(0, iC).every(w => w === bWin || !contains(w, cua));
-      why = `the window in use at ${iB}, cua's at ${iC} of ${on.length}; cua's ${boundsOf(cua ?? {})}, the window in use ${bWin ? boundsOf(bWin) : 'not found'}`;
+      const iCov = on.findIndex(w => w.pid === cover?.pid), iC = on.indexOf(on.find(w => w.number === cuaMac));
+      const cov = on[iCov];
+      const shows = cov && cua ? cua.x + cua.w - (cov.x + cov.w) : 0;
+      held = iCov >= 0 && iC > iCov && shows > 0 && on.slice(0, iC).every(w => !contains(w, cua));
+      why = `the cover at ${iCov}, cua's window at ${iC} of ${on.length}; cua's ${boundsOf(cua ?? {})}, the cover ${cov ? boundsOf(cov) : 'not found'}: ${shows} points of cua's window show`;
     } else if (arrangement === 'covered') {
       const at = on.findIndex(w => w.pid === cover?.pid);
       held = at >= 0 && chrome.every(w => on.indexOf(w) > at && contains(on[at], w));
@@ -388,7 +388,13 @@ try {
   startBurners();
   say(`${burners.length} CPU burners started; load ${loadavg().map(v => v.toFixed(2)).join(' ')}`);
   for (const arrangement of ['strip', 'covered', 'minimized']) {
+    if (arrangement === 'strip') {
+      cover = await startCover('normal', 900);
+      await sleep(2000);
+      if (!arrangementHeld('strip').held) { stopCover(); cover = await startCover('floating', 900); await sleep(2000); }
+    }
     if (arrangement === 'covered') {
+      stopCover();
       cover = await startCover('normal');
       await sleep(2000);
       if (!arrangementHeld('covered').held) { stopCover(); cover = await startCover('floating'); await sleep(2000); }

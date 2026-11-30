@@ -458,7 +458,9 @@ test('rejudge-base over the committed layers: the rebuild\'s differences from th
       ['method openPanel/background/click.cancel@finder', 'no-verdict', 'equal', true, 'fix'],
       ['method openPanel/background/getAXState.panel@finder', 'no-verdict', 'equal', true, 'fix'],
       ['speed textedit/method.panel.typeText.search', 'no-verdict', 'not judged', true, 'not judged'],
-      // #593's acceptance (1240) is withdrawn (ruling 1285): its row reads missed-remeasured as at c0b2ce8f1.
+      // #593's acceptance (1240) was withdrawn (ruling 1285); the owner accepted the row again under #614 (ruling 1315),
+      // so its missed re-measurement now reads accepted, explained by that acceptance.
+      ['speed textedit/method.typeText.replace', 'missed-remeasured', 'accepted-miss', true, 'accepted miss'],
     ]);
     assert.deepEqual(report.refused, []);
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -467,7 +469,7 @@ test('rejudge-base over the committed layers: the rebuild\'s differences from th
     assert.deepEqual(Object.keys(moves), ['cells that do not qualify', 'owner lines', 'the composing-retries section', 'not interfering']);
     assert.deepEqual([moves['cells that do not qualify'].was, moves['cells that do not qualify'].now], ['4 of 418', '1 of 417']);
     assert.deepEqual([moves['owner lines'].left.map(l => /^speed: ([\w/.]+) /.exec(l)?.[1]), moves['owner lines'].arrived],
-      [['electron/method.paste.replace', 'textedit/method.paste.replace'], []]);
+      [['electron/method.paste.replace', 'textedit/method.paste.replace', 'textedit/method.typeText.replace'], []]);
     assert.ok(moves['the composing-retries section'].was.some(l => /vendor 0 retries in 0 group\(s\), 2 never composed/.test(l)));
     assert.ok(moves['the composing-retries section'].now.some(l => /vendor 3 retries in 2 group\(s\), 0 never composed/.test(l)));
     assert.deepEqual([moves['not interfering'].was, moves['not interfering'].now], ['cua 379/382, vendor 379/382', 'cua 381/384, vendor 381/384']);

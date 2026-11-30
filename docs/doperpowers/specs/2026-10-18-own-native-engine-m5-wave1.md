@@ -153,8 +153,8 @@ session's to add on `docs/117-progress`).
   - Rejudged locally, the record reads OWNER, with all five rows the owner's.
   - Reusing 1288 as a base while the holds stand would need its own ruling: rejudge-base refuses the paste rows'
     accepted-miss → missed change there.
-- [ ] The owner's answer on the five near-parity speed rows. Until it comes, sitting C reads OWNER, not passed. Entries
-  for the three rows not yet accepted are prepared in the record's `owner-question-1308.json`.
+- [x] The owner's answer on the five near-parity speed rows: all five accepted under #614 (ruling 1315). The record
+  rejudged reads PASS, so sitting C passes.
 - [ ] Sitting D. Attempt 1 ran as 46308221812 at 7d7dddf97 and read FAIL.
   - Passed: verify-cua, verify-vendor attested, the 20 approval cycles, and accept-native items 4 and 11–13.
   - Harness faults, fixed under 1227 and reviewed in three rounds (fabbe7fe9..22c5a4286):
@@ -419,6 +419,22 @@ session's to add on `docs/117-progress`).
     scripts check only the error code `secret_input_failed` and that the message leaks nothing.
   - The merged engine is 0.3.1: #601's fix plus feat's M5 engine changes. The proof run 46095539139 tests that combined
     engine, not #601's main tree alone.
+- 2026-11-29, ruling 1315 (the owner): all five near-parity rows are accepted for the flip on 46290854952's numbers, under
+  #614: textedit getScreenshot, textedit typeText.replace, chrome pressKey.tab, and textedit and electron paste.replace.
+  - departures.json's acceptedMisses now holds all five. Each has ticket #614 and ruling 1315, with no hold. Each has
+    1308's record and every sitting's history. The paste entries note their first acceptance under 1287. The three
+    others are owner-question-1308.json's prepared entries, records unchanged; that file stays as the evidence of what
+    was asked.
+  - The 1308/1309 spread rule applies from now on, for re-asks only.
+  - The record rejudged with this judge reads **PASS**: the five listed as accepted misses with their histories, nothing
+    for the owner. Its output is the record's `rejudge-1315/`. With the five accepted, sitting C reads PASS.
+  - rejudge-base over the committed layers now also explains `speed textedit/method.typeText.replace`
+    (missed-remeasured, now accepted-miss) by the acceptance, and that row joins the base's owner lines that left. The
+    judge and rejudge-base tests were updated to match and are green.
+- 2026-11-29, ruling 1313: until #624 lands the full rule set in scripts/accept/privacy.mjs, every evidence commit is
+  scanned once by hand with the retired scan.sh's rules (homes, emails, tailnet, machine names, IPv4, token prefixes,
+  private-key headers) and with privacy.mjs, and the commit message states the result. A hit that looks like a real
+  credential goes to the coordinator first, by path and kind, never by value.
 - 2026-11-29, ruling 1309: go on sitting D on xcode-27, with these closing criteria, fixed before the data:
   - The verdict is PASS. Every selected accept-native item (1–8, 10–13) passes. verify-cua passes, and verify-vendor
     passes attested. The approval cycles go 20/20, which closes #216. Every onboarding stage reads as T3b specifies.
@@ -1625,12 +1641,11 @@ spec; until then this section is the wave's account.
 - Sitting C went from pilot C to a judged split of three jobs and a judge. Its last full form found a real engine
   defect: the midSwitch count did not match the field. #616 fixed it on main, and the re-measure proved the fix on
   0.3.4: every cua midSwitch row states no count, and the vendor typed through every switch.
-- C now reads OWNER. Acceptances 3, 4 and 7 have nothing failed. Five speed rows are near parity and with the owner
-  (1308). #612 ran clean and can close.
+- C reads PASS. The owner accepted the five near-parity speed rows under #614 (1315), and acceptances 3, 4 and 7 have
+  nothing failed. #612 ran clean and can close.
 
 **What is not done.**
-- The owner's answer on the five rows.
-- Sitting D, which has never run.
+- Sitting D: attempt 1 (46308221812) failed on harness faults, since fixed; attempt 2 is 46329433396.
 - A and B on the frozen head; E on the flip commit; F (T12 is not built); the flip shown live.
 - #560, before the owner's sitting.
 - The whole-branch review is held until the owner answers and D is planned (1308).

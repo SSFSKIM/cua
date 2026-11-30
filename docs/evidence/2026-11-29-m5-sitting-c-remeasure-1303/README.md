@@ -111,3 +111,9 @@ No FixtureChanged stop occurred.
   typeText.replace and chrome pressKey.tab. Their `ticket` and `ruling` stay empty until the owner answers. No judge
   reads this file. `scripts/native-matrix/acceptance-record.mjs` generates its records from `jobs/`.
 - `digests.sha256` covers the job records as downloaded. These two additions are outside it.
+
+## Rejudged after ruling 1315
+
+`rejudge-1315/` is this record judged again at the commit that added the five accepted misses (ruling 1315): verdict PASS,
+the five listed as accepted misses with their histories. Paths in it are repo-relative; it passed the evidence privacy
+scan (ruling 1313).

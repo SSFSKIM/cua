@@ -236,23 +236,30 @@ test('ruling 1240: an accepted-miss entry that names no speed row, or cites no t
   }
 });
 
-const PASTE = ['electron/method.paste.replace', 'textedit/method.paste.replace'];
 // Ruling 1285: #593 is closed, resolved by measurement (46183449035: textedit typeText.replace at n = 30, cua 235.2/300.4
 // against the vendor's 275.6/321.2), its acceptance withdrawn. Ruling 1287: the owner accepts electron's and textedit's
 // paste.replace (#614); ruling 1308 makes 46290854952's re-measure their record and lists every sitting that measured them.
-test('the committed declarations: paste.replace accepted under #614 and ruling 1287, its record 1308\'s re-measure, its history every sitting; #593 withdrawn under 1285', async () => {
+test('the committed declarations (ruling 1315): the five near-parity rows accepted under #614, none held, each with 1308\'s record and every sitting\'s history; #593 withdrawn under 1285', async () => {
   const {acceptedMissProblems, readAcceptedMisses, readWithdrawnAcceptances} = await import('../../scripts/native-matrix/departures.mjs');
   const entries = readAcceptedMisses();
-  assert.deepEqual(entries.map(e => [e.section, e.id, e.ticket, e.ruling, e.record.ruling, e.record.run, e.record.evidence, e.record.runs.map(r => [r.run, r.n])]), PASTE.map(id => [
-    'speed', id, '#614', '1287', '1308', '46290854952', 'docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303', [[1, 10], [2, 10], [3, 10]]]));
+  const FIVE = ['chrome/method.pressKey.tab', 'electron/method.paste.replace', 'textedit/getScreenshot', 'textedit/method.paste.replace', 'textedit/method.typeText.replace'];
+  assert.deepEqual(entries.map(e => [e.section, e.id, e.ticket, e.ruling, e.record.ruling, e.record.run, e.record.evidence, e.record.runs.map(r => [r.run, r.n])]), FIVE.map(id => [
+    'speed', id, '#614', '1315', '1308', '46290854952', 'docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303', [[1, 10], [2, 10], [3, 10]]]));
+  const sixSittings = [['45468052791', 'full', 3], ['46052931439', 're-measure', 30], ['46165236186', 'full', 3],
+    ['46183449035', 're-measure', 30], ['46204340204', 'full', 3], ['46290854952', 're-measure', 30]];
   for (const e of entries) {
     assert.equal('bound' in e, false, `${e.id} carries no bound (ruling 1308)`);
-    assert.deepEqual(e.held, {ruling: '1309', why: 'held until the owner answers ruling 1308\'s question on the five near-parity rows'}, e.id);
-    assert.deepEqual(e.history.map(h => [h.run, h.form, h.n]), [['45468052791', 'full', 3], ['46052931439', 're-measure', 30], ['46165236186', 'full', 3],
-      ['46183449035', 're-measure', 30], ['46204340204', 'full', 3], ['46290854952', 're-measure', 30]], e.id);
+    assert.equal('held' in e, false, `${e.id} is not held: the owner answered (ruling 1315)`);
   }
-  // 1278 (d)'s re-measure, the acceptance's own numbers, kept exactly as the bound held them.
-  assert.deepEqual(entries.map(e => [e.history[3].cua, e.history[3].vendor]), [
+  const byId = Object.fromEntries(entries.map(e => [e.id, e]));
+  for (const id of ['electron/method.paste.replace', 'textedit/method.paste.replace', 'textedit/method.typeText.replace'])
+    assert.deepEqual(byId[id].history.map(h => [h.run, h.form, h.n]), sixSittings, id);
+  assert.deepEqual(byId['chrome/method.pressKey.tab'].history.map(h => [h.run, h.form, h.n]),
+    [['45468052791', 'full', 3], ['46165236186', 'full', 3], ['46204340204', 'full', 3], ['46290854952', 're-measure', 30]]);
+  assert.deepEqual(byId['textedit/getScreenshot'].history.map(h => [h.run, h.form, h.n]),
+    [['45468052791', 'full', 30], ['46165236186', 'full', 30], ['46204340204', 'full', 30], ['46290854952', 're-measure', 30]]);
+  // 1278 (d)'s re-measure, the first acceptance's own numbers, kept exactly as the bound held them.
+  assert.deepEqual(['electron/method.paste.replace', 'textedit/method.paste.replace'].map(id => [byId[id].history[3].cua, byId[id].history[3].vendor]), [
     [{median: 58.006, p95: 111.465}, {median: 59.743, p95: 176.349}], [{median: 29.836, p95: 76.795}, {median: 30.576, p95: 129.691}]]);
   assert.deepEqual(acceptedMissProblems(entries), []);
   assert.deepEqual(readWithdrawnAcceptances().map(w => [w.id, w.ticket, w.accepted, w.ruling]), [['textedit/method.typeText.replace', '#593', '1240', '1285']]);
@@ -443,7 +450,7 @@ test('acceptance-record.mjs reads 1278 (d)\'s run 1 from its attempt 2, the one 
 
 // Ruling 1308: the entries prepared for the owner's open question are evidence, never a declaration: the judge reads
 // departures.json alone, and their records reproduce as the committed ones do.
-test('ruling 1308: owner-question-1308.json is never read by the judge, and its records reproduce', async () => {
+test('ruling 1308: owner-question-1308.json is never read by the judge, and its records reproduce (the owner\'s answer, 1315, put them in departures.json)', async () => {
   const {readAcceptedMisses} = await import('../../scripts/native-matrix/departures.mjs');
   const {acceptanceRecord} = await import('../../scripts/native-matrix/acceptance-record.mjs');
   const file = new URL('../../docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303/owner-question-1308.json', import.meta.url);
@@ -451,7 +458,10 @@ test('ruling 1308: owner-question-1308.json is never read by the judge, and its 
   const ids = prepared.acceptedMisses.map(e => e.id);
   assert.deepEqual(ids, ['chrome/method.pressKey.tab', 'textedit/getScreenshot', 'textedit/method.typeText.replace']);
   assert.ok(prepared.acceptedMisses.every(e => e.ticket === null && e.ruling === null), 'the owner fills ticket and ruling');
-  assert.deepEqual(readAcceptedMisses().map(e => e.id).filter(id => ids.includes(id)), []);
+  // The judge reads departures.json alone: since ruling 1315 the same rows are there, under #614 and 1315, with the same
+  // records; the question file stays as the evidence of what was asked.
+  const live = Object.fromEntries(readAcceptedMisses().map(e => [e.id, e]));
+  for (const e of prepared.acceptedMisses) assert.deepEqual([live[e.id]?.ticket, live[e.id]?.ruling, live[e.id]?.record], ['#614', '1315', e.record], e.id);
   // Each sitting that measured the row: 11-27 and 1278 (d) re-measured typeText.replace alone of the three.
   const full = ['45468052791', '46165236186', '46204340204', '46290854952'];
   assert.deepEqual(prepared.acceptedMisses.map(e => e.history.map(h => h.run)), [full, full,

@@ -214,7 +214,7 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
   guard let appPid = focus.appPid, let windowPid = focus.windowPid, focus.windowFrame != nil else {
     return .refused("which window holds the keyboard could not be read")
   }
-  guard let frontmost else { return .refused("the frontmost application could not be read") }
+  guard let frontmost else { return .refused("the frontmost application could not be read fresh") }
   /// An application as a refusal names it: a system prompt as one, by its bundle id or its windows' process name.
   func described(_ pid: pid_t) -> String {
     let bundle = bundleId(pid)
@@ -229,6 +229,24 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
     return .refused("the named window does not hold the keyboard: \(described(appPid))'s focused window does")
   }
   return .open
+}
+
+/// The frontmost application read fresh at a post boundary (HIGH round 2, P1-2). NSWorkspace's `frontmostApplication`
+/// is updated only as the main run loop runs, which the probe does not otherwise do, and lags the activation
+/// notification (CursorSystem's FrontmostApp: 1-17 ms). `service` runs the main run loop's pending sources first, so
+/// every activation delivered by then is applied; the reading counts only when the last activation notification
+/// (`notified`) and NSWorkspace's property (`property`) agree. Disagreement is that lag window: nil, unread, so the gate
+/// refuses. An activation not yet delivered at all is caught by the gate's Accessibility read of the focused
+/// application, a synchronous query made after this one, which must name the same application.
+func freshFrontmost(service: () -> Void, notified: () -> pid_t?, property: () -> pid_t?) -> pid_t? {
+  service()
+  guard let notified = notified(), let property = property(), notified == property else { return nil }
+  return property
+}
+
+/// Runs the main run loop's pending sources, and no more: bounded, it never waits.
+func serviceMainRunLoop() {
+  for _ in 0..<100 where CFRunLoopRunInMode(.defaultMode, 0, true) == .handledSource {}
 }
 
 /// What posting a keystroke's units did, and when the person's key went out: `sentAt`, the Unix ms read immediately
@@ -298,6 +316,8 @@ extension Probe {
         return emit(["error": "\(why); nothing was sent", "mode": request.mode.rawValue], status: 5)
       }
     }
+    // Activations from here on are applied as the gate services the main run loop (freshFrontmost).
+    let activated = FrontmostApp(center: NSWorkspace.shared.notificationCenter, initial: NSWorkspace.shared.frontmostApplication?.processIdentifier)
     if let at = request.at { while unixMilliseconds() < at { usleep(1_000) } }
     guard frontWindowIs(pid: request.pid, bounds: request.bounds) else {
       return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
@@ -317,9 +337,13 @@ extension Probe {
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
     let focus = liveFocusSource()
     let send = postKeystrokeUnits(units, gate: {
-      keystrokeGate(named: named, windows: CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
-                    isEngine: engine, bundleId: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }, focus: focus.reading(),
-                    frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+      // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
+      // agree with it (freshFrontmost).
+      let frontmost = freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
+      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+      return keystrokeGate(named: named, windows: windows, isEngine: engine, bundleId: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
+                           focus: focus.reading(), frontmost: frontmost)
     }, post: poster.post)
     let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
     let (answer, status) = keystrokeAnswer(send, report: report, postedAt: postedAt, units: units.count, size: size)

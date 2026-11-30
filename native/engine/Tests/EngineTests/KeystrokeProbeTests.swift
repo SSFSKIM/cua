@@ -371,4 +371,29 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(done as NSDictionary, ["postedAt": 5, "units": 2, "chars": 2, "sentAt": 7, "sentDoneAt": 8])
     XCTAssertEqual(doneStatus, 0)
   }
+
+  // MARK: The frontmost application read fresh at each boundary (HIGH round 2, P1-2)
+
+  /// The main run loop is serviced before either reading, so every activation delivered by then is applied; the reading
+  /// counts only when the last activation notification and NSWorkspace's property agree. Disagreement is the window in
+  /// which the property still names the previous app (CursorSystem's FrontmostApp: 1-17 ms): unread, so the gate refuses.
+  func testTheFrontmostApplicationCountsOnlyWhenTheNotificationAndTheWorkspaceAgreeAfterTheRunLoopIsServiced() {
+    var steps: [String] = []
+    var notified: pid_t? = 600
+    var property: pid_t? = 600
+    let read = { freshFrontmost(service: { steps.append("service") }, notified: { steps.append("notified"); return notified },
+                                property: { steps.append("property"); return property }) }
+    XCTAssertEqual(read(), 600)
+    XCTAssertEqual(steps.first, "service", "the run loop serviced before anything is read")
+    // An alert took the front: the notification names it, the property still the previous app.
+    notified = 95
+    XCTAssertNil(read())
+    property = 95
+    XCTAssertEqual(read(), 95, "caught up: the alert, which the gate then refuses as frontmost")
+    notified = nil
+    XCTAssertNil(read())
+    notified = 600
+    property = nil
+    XCTAssertNil(read())
+  }
 }

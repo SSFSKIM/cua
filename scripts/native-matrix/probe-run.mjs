@@ -562,8 +562,10 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
   const unread = hashUnread(h1, h2);
   const outcome = {...base.outcome, refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
     nothingPosted: unread ? null : h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
-  return span.end({...base, ok: !unread && fired && outcome.refusedNext && outcome.nothingPosted && outcome.requeried && outcome.againLanded, ...(unread ? {invalid: unread} : {}), outcome,
-    frontKey: readingsAfter(ctx, driven.readings)});
+  // A failure proven without the hash witness stands; an unread hash is no verdict only when it is what prevents one.
+  const others = fired && outcome.refusedNext && outcome.requeried && outcome.againLanded;
+  const invalid = others && unread ? unread : undefined;
+  return span.end({...base, ok: !unread && others && outcome.nothingPosted, ...(invalid ? {invalid} : {}), outcome, frontKey: readingsAfter(ctx, driven.readings)});
 }
 // The next action's witness, the field's hash read by the focus probe before and after it: unread (the probe named the
 // window but read no focused value, as Chrome's can) says nothing of what the action posted. -> null, or why not.
@@ -608,9 +610,12 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const unread = hashUnread(h1, h2);
   const followUps = {refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
     nothingPosted: unread ? null : h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
-  const judged = firesPasteJudgment({engine: ctx.engine, act, probe: probe.answer, fired, ...followUps});
-  const invalid = judged.invalid ?? unread;
-  return span.end({...base, ok: !invalid && judged.ok, ...(invalid ? {invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
+  // Judged as though the hash witness held: a failure proven without it (a key after the probe, no userIntervened in
+  // flight, the next action not refused, the action not landing) stands; an unread hash is no verdict only when it is
+  // what prevents a decision.
+  const judged = firesPasteJudgment({engine: ctx.engine, act, probe: probe.answer, fired, ...followUps, nothingPosted: unread ? true : followUps.nothingPosted});
+  const invalid = judged.invalid ?? (unread && judged.ok ? unread : undefined);
+  return span.end({...base, ok: !invalid && !unread && judged.ok, ...(invalid ? {invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
     frontKey: readingsAfter(ctx, driven.readings)});
 }
 

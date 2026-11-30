@@ -217,18 +217,20 @@ test('intervention fires on the paste route fails on the pre-fix engine\'s behav
   assert.equal(quiet.result.verdict, 'fail');
 });
 
+// The focus probe names the window but reads no focused value (Chrome can): from the act on, its `nth` read and after.
+// The act answers `actAnswer`, the next action `nextAnswer` (refused by default).
+const refusedNextAct = c => ({...fireAct(c), threw: true, errorName: 'Error', message: `${REFUSED}${USER_CHANGED}/x'.`});
+const unreadFrom = (act, nth, {actAnswer = fireAct, nextAnswer = refusedNextAct} = {}) => {
+  let acted = false, reads = 0;
+  return {cell: c => {
+    if (tagOf(c) === act) acted = true;
+    return tagOf(c) === act ? actAnswer(c) : tagOf(c) === 'intervention.next' ? nextAnswer(c) : null;
+  }, ops: {matrix: (base, a) => {
+    const out = base(a);
+    return acted && a[0] === 'read' && a.includes('--focus') && ++reads >= nth ? {...out, focus: {...out.focus, valueHash: null}} : out;
+  }}};
+};
 test('intervention fires, on either route: a follow-up field hash the focus probe did not read is NO VERDICT, naming the read, never a FAIL', async () => {
-  // The focus probe names the window but reads no focused value (Chrome can): from the act on, its `nth` read and after.
-  const unreadFrom = (act, nth) => {
-    let acted = false, reads = 0;
-    return {cell: c => {
-      if (tagOf(c) === act) acted = true;
-      return tagOf(c) === act ? acted && fireAct(c) : tagOf(c) === 'intervention.next' ? {...fireAct(c), threw: true, errorName: 'Error', message: `${REFUSED}${USER_CHANGED}/x'.`} : null;
-    }, ops: {matrix: (base, a) => {
-      const out = base(a);
-      return acted && a[0] === 'read' && a.includes('--focus') && ++reads >= nth ? {...out, focus: {...out.focus, valueHash: null}} : out;
-    }}};
-  };
   for (const [cellName, act, id] of [['intervention-fires', 'intervention.act', 'textedit/intervention.fires'], ['intervention-fires-paste', 'intervention.pasteAct', FIRES_PASTE]]) {
     for (const [nth, when] of [[1, 'before'], [2, 'after']]) {
       const {result} = await runWith({plan: planOf(cellName), cellName, ...unreadFrom(act, nth)});
@@ -236,6 +238,24 @@ test('intervention fires, on either route: a follow-up field hash the focus prob
       assert.deepEqual([row.ok, row.invalid], [false, `the focus probe read no field hash ${when} the next action: whether it posted anything cannot be read`], `${id} ${when}: ${JSON.stringify(row)}`);
       assert.equal(row.outcome.nothingPosted, null);
       assert.equal(result.verdict, 'no-verdict', `${id} ${when}`);
+    }
+  }
+});
+
+test('intervention fires, on either route: an unread follow-up hash never hides a failure proven without it', async () => {
+  // The paste route: a Return recorded 40 ms after the probe's key down. TextEdit's: the next action typed, not refused.
+  const lateReturn = c => {
+    const answer = fireAct(c), sent = atOf(c) + PRE_MS.chrome + 1;
+    answer._meta['cua/paste'].posts.push({key: 'return', at: sent + 40, doneAt: sent + 41});
+    return answer;
+  };
+  for (const [cellName, act, id, over] of [['intervention-fires-paste', 'intervention.pasteAct', FIRES_PASTE, {actAnswer: lateReturn}],
+    ['intervention-fires', 'intervention.act', 'textedit/intervention.fires', {nextAnswer: c => acted(c)}]]) {
+    for (const nth of [1, 2]) {
+      const {result} = await runWith({plan: planOf(cellName), cellName, ...unreadFrom(act, nth, over)});
+      const row = rowOf(result, id);
+      assert.deepEqual([row.ok, row.invalid], [false, undefined], `${id} read ${nth}: ${JSON.stringify(row)}`);
+      assert.equal(result.verdict, 'fail', `${id} read ${nth}`);
     }
   }
 });

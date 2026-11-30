@@ -9,8 +9,9 @@ cost up to a second.
 `Overlay.enable` to each target it readies:
 - the tab, at every attachment;
 - an out-of-process frame that auto-attached in the tab, before an action's first `Input.*` to the tab, and a frame
-  a caller resolves, as it is initialised. Either way the tab's debugger is kept if a call stalls. Nothing is sent
-  outside an action. An earlier route that readied each frame in the background as it attached was dropped, after
+  a caller resolves, as it is initialised. Either way the tab's debugger is kept if a call stalls. Before input, the
+  readying has its own budget (at most 200 ms, at most a quarter of what the input has left), so a frame that stops
+  answering delays the input by at most that and never the rest of a gesture. Nothing is sent outside an action. An earlier route that readied each frame in the background as it attached was dropped, after
   reviews found it could change which turn owns a tab.
 
 With the Overlay domain enabled, Blink dispatches input without waiting for a frame: `InspectorOverlayAgent::enable`

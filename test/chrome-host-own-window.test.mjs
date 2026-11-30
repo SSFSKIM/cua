@@ -284,7 +284,7 @@ test('the close exemption ends with the session: a window the person kept after 
   assert.deepEqual(sent('tabs.create').filter(p => !p.group), [{windowId: win}]);
 });
 
-test('a tab created while cua\'s window becomes the person\'s at its teardown goes to a fresh window of cua\'s, never theirs', async () => {
+test('a tab that lands in cua\'s window just as it becomes the person\'s stays there, the session\'s, inactive and never activated (main\'s placement)', async () => {
   let ended = null, gate = null;
   const {ext, client, session, sent} = setup({...personal(), wrap: request => async (method, params) => {
     // the next turn's reuse of the window reaches Chrome only once the turn's end has settled the window
@@ -303,10 +303,15 @@ test('a tab created while cua\'s window becomes the person\'s at its teardown go
   await ending;
   ended();
   const t2 = await making;
-  assert.deepEqual([...ext.state.tabs.values()].filter(t => t.windowId === win).map(t => t.groupId), [-1], 'the window kept for the profile holds its New Tab page alone');
-  assert.notEqual(ext.state.tabs.get(t2.id).windowId, win);
-  assert.notEqual(ext.state.tabs.get(t2.id).windowId, 1);
-  assert.equal(sent('windows.create').length, 2);
+  assert.equal(ext.state.tabs.get(t2.id).windowId, win, 'left where it landed');
+  assert.equal(ext.state.tabs.get(t2.id).active, false);
+  assert.deepEqual([sent('windows.create').length, sent('tabs.remove').filter(p => p.tabId === t2.id)], [1, []], 'neither replaced nor closed');
+  assert.ok((await a.call('getTabs', {})).some(t => t.id === t2.id), 'the session\'s tab, so its turn\'s end finds it');
+  await a.call('attach', {tabId: t2.id});
+  await a.call('executeCdp', {target: {tabId: t2.id}, method: 'Runtime.evaluate', commandParams: {expression: '1'}});
+  assert.deepEqual(sent('tabs.activate').filter(p => p.tabId === t2.id), [], 'never activated in the person\'s window');
+  const t3 = await a.call('createTab', {});
+  assert.notEqual(ext.state.tabs.get(t3.id).windowId, win, 'the next tab opens a window of cua\'s');
 });
 
 test('a selection the person makes in cua\'s window is seen: the driven tab is made active again; a pending activation is joined, not repeated', async () => {
@@ -381,4 +386,100 @@ test('a MAWS peer\'s executeCdp reaches the extension before a detach sent right
   await Promise.allSettled([running, detaching]);
   assert.deepEqual(ext.calls.slice(before).map(x => x.method), ['debugger.sendCommand', 'debugger.detach']);
   await running;
+});
+
+// --- the re-review's interleavings (#626 fix wave 2) -----------------------------------------------------------------
+
+test('a window being handed to the person (its protective New Tab page still on its way) is neither reused nor activated in', async () => {
+  let release = null;
+  const {ext, client, session, sent} = setup({...personal(), wrap: request => async (method, params) => {
+    const result = await request(method, params);
+    if (method === 'tabs.create' && !params.group && release === null) await new Promise(resolve => { release = resolve; });   // the protective create made, its reply late
+    return result;
+  }});
+  const a = session(client(), 'sA');
+  const t1 = await a.call('createTab', {});
+  const win = ext.state.tabs.get(t1.id).windowId;
+  ext.userCloseTab([...ext.state.tabs.values()].find(t => t.windowId === 1).id);   // the person closed their window
+  const ending = a.end();
+  for (let i = 0; i < 20 && release === null; i++) await settle();
+  assert.ok(release, 'the protective create is on its way');
+  a.turn = 't2';
+  const t2 = await a.call('createTab', {});
+  await a.call('attach', {tabId: t2.id});
+  release();
+  await ending;
+  assert.notEqual(ext.state.tabs.get(t2.id).windowId, win, 'not reused while being handed over');
+  assert.deepEqual(sent('tabs.activate').filter(p => p.windowId === win), [], 'no activation in it');
+});
+
+test('a window whose creation answers after the session\'s client left gives up cua\'s exemption: a tab of the person\'s there is protected again', async () => {
+  const holder = {};
+  let hold = null, held = null;
+  const closing = ({debuggee, method}) => {
+    if (method === 'Page.close') setImmediate(() => holder.ext.userCloseTab(debuggee.tabId));
+    return {};
+  };
+  const {ext, host, client, session, sent} = setup({...personal(), cdp: closing, wrap: request => async (method, params) => {
+    const result = await request(method, params);
+    if (method === 'windows.create' && hold === null) {
+      hold = ext.addTab({windowId: result.id, title: 'Theirs'});   // the person opens a tab in the new window at once
+      await new Promise(resolve => { held = resolve; });
+    }
+    return result;
+  }});
+  holder.ext = ext;
+  const ca = client();
+  const a = session(ca, 'sA');
+  const making = a.call('createTab', {}).catch(error => error);
+  for (let i = 0; i < 20 && held === null; i++) await settle();
+  await host.clientClosed(ca);
+  held();
+  await making;
+  const win = hold.windowId;
+  assert.deepEqual([...ext.state.tabs.values()].filter(t => t.windowId === win).map(t => t.id), [hold.id], 'its own tab closed, the person\'s left');
+  const b = session(client(), 'sB');
+  await b.call('claimUserTab', {tabId: hold.id});
+  await b.call('attach', {tabId: hold.id});
+  await b.call('executeCdp', {target: {tabId: hold.id}, method: 'Page.close', commandParams: {}});
+  await settle();
+  assert.equal(ext.state.windows.has(win), true, 'the window the person kept stays');
+  assert.deepEqual(sent('tabs.create').filter(p => !p.group), [{windowId: win}]);
+});
+
+test('an activation\'s reply never overrides a selection Chrome reported after the request went out', async () => {
+  let ext = null, clickAfter = null;
+  const {client, session, sent, ...rest} = setup({...personal(), wrap: request => async (method, params) => {
+    const result = await request(method, params);
+    if (method === 'tabs.activate' && clickAfter) { ext.userSelectTab(clickAfter); clickAfter = null; await settle(); }   // the person clicks before the reply lands
+    return result;
+  }});
+  ext = rest.ext;
+  const a = session(client(), 'sA');
+  const t1 = await a.call('createTab', {});
+  const t2 = await a.call('createTab', {});
+  await a.call('attach', {tabId: t1.id});
+  clickAfter = t1.id;
+  await a.call('attach', {tabId: t2.id});              // activates t2; the reply says so, but t1 was selected after
+  const before = sent('tabs.activate').length;
+  await a.call('executeCdp', {target: {tabId: t2.id}, method: 'Runtime.evaluate', commandParams: {expression: '1'}});
+  assert.equal(sent('tabs.activate').length, before + 1, 'the newer selection counts: t2 is asked for again');
+});
+
+test('a selection in cua\'s new window reported before the window\'s creation answers is kept, not assumed away', async () => {
+  let ext = null;
+  const {client, session, sent, ...rest} = setup({...personal(), wrap: request => async (method, params) => {
+    const result = await request(method, params);
+    if (method === 'windows.create') {
+      const theirs = ext.addTab({windowId: result.id, title: 'Theirs'});
+      ext.userSelectTab(theirs.id);                    // reported before the reply reaches the host
+      await settle();
+    }
+    return result;
+  }});
+  ext = rest.ext;
+  const a = session(client(), 'sA');
+  const t1 = await a.call('createTab', {});
+  await a.call('attach', {tabId: t1.id});
+  assert.deepEqual(sent('tabs.activate').map(p => p.tabId), [t1.id], 'the session\'s tab is not taken for the active one');
 });

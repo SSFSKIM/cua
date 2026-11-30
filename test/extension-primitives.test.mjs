@@ -188,6 +188,33 @@ test('a drag that lands between tabs.activate\'s read and its selection changes 
   assert.equal(stub.state.tabs.get(mine.id).windowId, 2);
 });
 
+// A decided limit (#626 review, P1-1): Chrome has no activation that holds both the window and the tab. When the driven
+// tab is dragged out between the read and the selection, whatever now holds its index in cua's window is selected:
+// a tab the person put there can become that window's active tab. The person's own windows are never touched.
+test('the decided limit: a tab of the person\'s in cua\'s window that inherits the dragged tab\'s index becomes that window\'s active tab', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  const theirs = stub.addTab({windowId: 1, active: true});
+  const mine = stub.addTab({windowId: 2, active: true});
+  const driven = stub.addTab({windowId: 2});
+  const placed = stub.addTab({windowId: 2});         // a tab the person put in cua's window
+  const get = stub.chrome.tabs.get;
+  stub.chrome.tabs.get = async tabId => {
+    const info = await get(tabId);
+    if (tabId === driven.id) {                        // the drag ends now: the person's tab moves up into its index
+      Object.assign(stub.state.tabs.get(driven.id), {windowId: 1, index: 1});
+      stub.state.tabs.get(placed.id).index = 1;
+    }
+    return info;
+  };
+  const answer = await host.request('tabs.activate', {tabId: driven.id, windowId: 2});
+  stub.chrome.tabs.get = get;
+  assert.deepEqual(answer, {active: false});
+  assert.equal(stub.state.tabs.get(placed.id).active, true, 'the person\'s tab in cua\'s window was selected');
+  assert.equal(stub.state.tabs.get(mine.id).active, false);
+  assert.equal(stub.state.tabs.get(theirs.id).active, true, 'the person\'s own window is untouched');
+  assert.equal(stub.state.tabs.get(driven.id).active, false);
+});
+
 test('windows.create with a url opens the window on that tab, unfocused, grouped and guarded as a created tab, and answers its id', async () => {
   const {stub, host} = await start();
   const w = await host.request('windows.create', {focused: false, url: 'about:blank', group: {key: 'S', title: 'cua'}, guard: true});

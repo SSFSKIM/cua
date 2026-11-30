@@ -51,7 +51,8 @@ export function alive(pid) {
 
 // Every live process below `pid` with its command line.
 export function descendants(pid) {
-  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], {encoding: 'utf8'}).trim().split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
+  // The whole process table: past execFileSync's 1 MB default on a busy Mac (ENOBUFS, and then no teardown).
+  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024}).trim().split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
     .map(m => ({pid: Number(m[1]), ppid: Number(m[2]), command: m[3]}));
   const owned = new Set([pid]);
   for (let changed = true; changed;) {

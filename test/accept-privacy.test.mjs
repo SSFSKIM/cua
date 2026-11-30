@@ -7,7 +7,7 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {homePathHits, scrubHomePaths} from '../scripts/accept/privacy.mjs';
+import {homePathHits, PLACEHOLDER_HOMES, RULES, ruleHits, scrubHomePaths} from '../scripts/accept/privacy.mjs';
 
 const CLI = fileURLToPath(new URL('../scripts/accept/privacy.mjs', import.meta.url));
 
@@ -48,6 +48,21 @@ test('a home name with a non-ASCII character hits and scrubs, in whole, on both 
   assert.equal(Buffer.from(scrubHomePaths(seen), 'latin1').toString('utf8'), '~/doc');
 });
 
+test('the placeholder homes are allowed as whole components, and a placeholder scrub yields them with the suffix kept', () => {
+  assert.deepEqual(PLACEHOLDER_HOMES, {'/Users': '/Users/owner', '/home': '/home/user'});
+  assert.equal(homePathHits('/Users/owner/a /home/user/b "/Users/owner" (/home/user)'), 0);
+  assert.equal(homePathHits('/Users/owner+x/a /home/user-x /Users/ownerx /home/users/a'), 4);
+  assert.equal(scrubHomePaths('/Users/alice/x/y', {placeholders: true}), '/Users/owner/x/y');
+  assert.equal(scrubHomePaths('/home/bob/z /Users/\u{C8FC}\u{C5F0}', {placeholders: true}), '/home/user/z /Users/owner');
+  const keep = '/Users/runner/w /Users/owner/w /home/user/w ~/w';
+  assert.equal(scrubHomePaths(keep, {placeholders: true}), keep);
+  assert.equal(scrubHomePaths(keep), keep);
+  const out = scrubHomePaths('/Users/alice/a /home/bob/b /Users/Shared/c', {placeholders: true});
+  assert.equal(out, '/Users/owner/a /home/user/b /Users/owner/c');
+  assert.equal(homePathHits(out), 0);
+  assert.equal(scrubHomePaths(out, {placeholders: true}), out);
+});
+
 test('the scrub replaces each non-runner prefix with ~, keeps the suffix, and leaves runner homes alone', () => {
   assert.equal(scrubHomePaths('/Users/alice/x/y'), '~/x/y');
   assert.equal(scrubHomePaths('a=/home/bob/z b=/Users/alice'), 'a=~/z b=~');
@@ -70,6 +85,70 @@ test('the CLI exits 1 and names a planted file without its text, and 0 on clean 
     const clean = spawnSync(process.execPath, [CLI, dir, join(dir, 'clean.log')], {encoding: 'utf8'});
     assert.equal(clean.status, 0);
     assert.equal(clean.stdout, '');
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+// Rules beyond the home path (ruling 1312 follow-up). Values are made up; credential shapes are built at run time.
+const hit = (id, text) => ruleHits(text, [id])[id] ?? 0;
+
+test('email: an address hits, placeholders, noreply addresses and version strings do not', () => {
+  assert.equal(hit('email', 'mail alice@corp.test-co.io now'), 1);
+  assert.equal(hit('email', 'a@mail.alice-co.dev, b@alice-co.dev'), 2);
+  assert.equal(hit('email', 'x@example.com y@sub.example.org noreply@github.com 12345+bob@users.noreply.github.com noreply@anthropic.com'), 0);
+  assert.equal(hit('email', 'pkg@1.2.3 @types/node name@1.0.0-beta.1'), 0);
+});
+
+test('tailnet: a tailnet name or word hits, plain text does not', () => {
+  assert.equal(hit('tailnet', 'host.tail1234.ts.net'), 1);
+  assert.equal(hit('tailnet', 'Tailscale up; my tailnet'), 2);
+  assert.equal(hit('tailnet', 'a network tailored to taste'), 0);
+});
+
+test('machine name: MacBook, Mac mini and a .local host hit, a bare word does not', () => {
+  assert.equal(hit('machine', "Alice's MacBook Pro and a Mac mini"), 2);
+  assert.equal(hit('machine', 'ping alice-laptop.local'), 1);
+  assert.equal(hit('machine', 'macbook is lowercase, a local file, localhost, a Mac Studio'), 0);
+});
+
+test('ipv4: a public or private address hits; loopback, 0.0.0.0, documentation ranges, versions and bad octets do not', () => {
+  assert.equal(hit('ipv4', 'to 8.8.4.4 and 10.1.2.3 and 192.168.0.7 and 169.254.1.1'), 4);
+  assert.equal(hit('ipv4', '127.0.0.1 127.1.2.3 0.0.0.0 255.255.255.255 192.0.2.5 198.51.100.9 203.0.113.1'), 0);
+  assert.equal(hit('ipv4', 'chrome 130.0.6723.92, 1.2.3, 300.1.1.1, 1.2.3.4.5'), 0);
+});
+
+test('token: credential prefixes hit, ordinary text does not', () => {
+  const tokens = [
+    ['gh', 'p_', 'a'.repeat(36)], ['github_pat_', 'b'.repeat(30)], ['s', 'k-', 'c'.repeat(24)], ['xo', 'xb-', '1234567890-abc'],
+    ['AK', 'IA', 'ABCDEFGHIJKLMNOP'], ['ey', 'Jhbgcioijiuzi1ni.', 'eyJzdWIiOiJ4eHh4eHgifQ.', 'sig_part-x'],
+  ].map((parts) => parts.join(''));
+  for (const t of tokens) assert.equal(hit('token', `x ${t} y`), 1, t.slice(0, 4));
+  assert.equal(hit('token', 'sk-short ghp_short xoxb-1 a task-list AKIAshort eyJ.x.y'), 0);
+});
+
+test('private key: a PEM private-key header hits, a public-key header does not', () => {
+  assert.equal(hit('private-key', ['-----BEGIN RSA PRIV', 'ATE KEY-----'].join('')), 1);
+  assert.equal(hit('private-key', ['-----BEGIN PRIV', 'ATE KEY-----'].join('')), 1);
+  assert.equal(hit('private-key', '-----BEGIN PUBLIC KEY-----'), 0);
+});
+
+test('the CLI names the rules in a file and keeps the matched text out of its output; --rules and --counts narrow it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'privacy-'));
+  try {
+    writeFileSync(join(dir, 'a.log'), 'mail alice@corp.test-co.io on /home/alice and 10.9.8.7\n');
+    writeFileSync(join(dir, 'b.log'), 'clean\n');
+    const all = spawnSync(process.execPath, [CLI, dir], {encoding: 'utf8'});
+    assert.equal(all.status, 1);
+    assert.equal(all.stdout, `${join(dir, 'a.log')} (home path, email, ipv4)\n`);
+    const one = spawnSync(process.execPath, [CLI, '--rules', 'ipv4', dir], {encoding: 'utf8'});
+    assert.equal(one.stdout, `${join(dir, 'a.log')} (ipv4)\n`);
+    const none = spawnSync(process.execPath, [CLI, '--rules', 'tailnet,token', dir], {encoding: 'utf8'});
+    assert.equal(none.status, 0);
+    const counts = spawnSync(process.execPath, [CLI, '--counts', dir], {encoding: 'utf8'});
+    assert.match(counts.stdout, /^home path: 1 files, 1 occurrences\nemail: 1 files, 1 occurrences\n/);
+    assert.equal(spawnSync(process.execPath, [CLI, '--rules', 'nope', dir], {encoding: 'utf8'}).status, 2);
+    assert.deepEqual(RULES.map((r) => r.id), ['home', 'email', 'tailnet', 'machine', 'ipv4', 'token', 'private-key']);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

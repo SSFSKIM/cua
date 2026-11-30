@@ -12,7 +12,7 @@
     {
       "commit": "c48c7322a",
       "ruling": "1341",
-      "note": "approved 1342: a new cell with no base rows, no judged row changed",
+      "note": "observation-only since 1358, never judged (ruling 1361; history: approved 1342 as a new cell with no base rows, no judged row changed)",
       "ids": [
         "intervention chrome/intervention.firesPaste"
       ]

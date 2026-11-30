@@ -183,6 +183,18 @@ session's to add on `docs/117-progress`).
       quit. textedit-up now runs before front-finder and accept-native. The quit step that cannot pass on any machine
       is main's separate ticket. Ruling 1316 (2).
     - Onboarding was NO VERDICT after stage none: the engine's own Accessibility prompt held the key. Ruling 1316 (3).
+  - Ruling 1316's fixes (3a6d41f5c..9ae33bd9f), reviewed in four rounds:
+    - Every declared skip names its own prerequisite, is gated by the platform or a missing tool, and excuses only its
+      own kind (a test or a skipped suite). There are 23 declarations, listed in the report.
+    - These tests now run on macOS instead: wrap71's scripted groups (14), the installer 404 contract, child-readiness,
+      kernel-child's second stop and launcher tests, pid-identity's lane restore and group ownership, local-proof
+      (where bash 4.4 or later is on PATH), and serve-cli's classic-level test.
+    - The #425 TODO is gone. Its pin stays, and #425 carries the open gap.
+    - D's verify, approval cycles and onboarding need front-finder as well as textedit-up.
+    - The T3b exception and the capture guard are judged from one final snapshot. The judge rebuilds the exception
+      from the recorded evidence and the shared call definitions.
+    - One review finding is not fixed: the key owner is the top visible layer-0 window, #216's witness, on which 1316
+      was ruled. It is carried as an unresolved finding.
 - [ ] A and B again on the frozen head; E on the flip commit and the one before; F once T12 is built; the flip shown
   live. Then #560, before the owner's sitting (O1 to O6).
 

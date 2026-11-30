@@ -529,6 +529,13 @@ test('the activate step\'s own check: front and key read after the scene\'s acti
     await main(['step', 'activate', 'textedit', '--top-window', 'yes', '--run', dir, '--approved-runtime', '/R', '--approved-engine', '/E'],
       {io: {...io, raiseWindow, enginePids: bundles => (bundles.join() === '/R,/E' ? [900, 901] : []), scenes: async (args, extra) => { handed = extra; return {scene: args[1], ok: true}; }}});
     assert.deepEqual([handed.enginePids(), handed.raiseWindow], [[900, 901], raiseWindow]);
+    // #560 (the whole-branch review's scalpel-2#5): the device's own raise, a write after setup, refuses on a hosted
+    // runner whose record is not this VM's and boot's, before its helper is compiled or run.
+    let raised = null;
+    await main(['step', 'activate', 'textedit', '--top-window', 'yes', '--run', dir], {io: {...io, env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin',
+      binding: () => ({record: null, why: 'written on another VM or in another boot', present: true}),
+      scenes: async (args, extra) => { try { extra.raiseWindow(300, '0,0,10,10'); } catch (error) { raised = error.message; } return {scene: args[1], ok: true}; }}});
+    assert.match(raised, /^the raise of the run's window: refused: .*\(#560\): written on another VM or in another boot$/);
     const down = await main(['step', 'down', 'textedit', '--run', dir], {io: {...io, scenes: async () => ({down: true})}});
     assert.equal('frontKey' in down, false, 'only an activation is checked');
     await assert.rejects(main(['read', '--run', dir, '--with', 'front-key,titles']), /--with/);

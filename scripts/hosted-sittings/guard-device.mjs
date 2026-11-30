@@ -34,7 +34,7 @@ import {compiled} from '../native-matrix/matrix-device.mjs';
 import {guardReading, isPanelWindow} from './alert-guard.mjs';
 import {AX_STATE_SCRIPT, axStateReader, ownKeyWindow} from './key-window.mjs';
 import {decodeRawWindows} from './neutral-front.mjs';
-import {moveRefusal} from './runner.mjs';
+import {deviceRecord, moveRefusal} from './runner.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const SYSTEM_WINDOWS_SCRIPT = fileURLToPath(new URL('../native-matrix/system-windows.swift', import.meta.url));
@@ -135,6 +135,8 @@ export function defaultGuardIo({cache = GUARD_CACHE, compile = script => compile
     focus: () => live.probe(['focus']),
     frameProbe: args => live.probe(args),
     panelAx: args => JSON.parse(runTool(tool(PANEL_AX_SCRIPT), args)),
+    // The device's runner record bound to this VM and boot, which a move needs (#560, ./runner.mjs moveRefusal).
+    binding: () => deviceRecord(),
     axState: axStateReader(args => runTool(tool(AX_STATE_SCRIPT), args)),
   };
 }

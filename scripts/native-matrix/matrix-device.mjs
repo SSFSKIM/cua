@@ -161,7 +161,7 @@ import {basename, isAbsolute, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {launchOf, quitOwned} from '../accept/fixture-app.mjs';
 import {AX_STATE_SCRIPT, axStateReader, ownKeyWindow, sceneWindowOf} from '../hosted-sittings/key-window.mjs';
-import {assertGithubHosted, isGithubHosted, moveRefusal, readRunnerRecord, venueInputMissingOf} from '../hosted-sittings/runner.mjs';
+import {deviceRecord, isGithubHosted, MOVE_REFUSED_OFF_HOSTED, moveRefusal, readRunnerRecord, venueInputMissingOf} from '../hosted-sittings/runner.mjs';
 import {inputWriteRefusal} from './hitoolbox.mjs';
 import {FRONT_WINDOW_SCRIPT} from '../accept/key-guard.mjs';
 import {defaultIo as scenesIo, main as scenesMain, readState, reopenTextEdit, SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -305,8 +305,10 @@ export const USER_FIELDS = Object.freeze({textedit: {role: 'AXTextArea', name: '
   electron: {role: 'AXTextArea', name: 'Fixture text'}});
 // Why a field write did not hold, as a fixed code beside the reason's sentence (`why`): what a public record keeps
 // (./warm-up-run.mjs), never the sentence.
-export const FIELD_WHY = Object.freeze(['off-hosted', 'scene-not-up', 'windows-unread', 'window-off-screen', 'untrusted', 'no-window', 'windows-ambiguous', 'no-field',
+export const FIELD_WHY = Object.freeze(['off-hosted', 'unbound', 'scene-not-up', 'windows-unread', 'window-off-screen', 'untrusted', 'no-window', 'windows-ambiguous', 'no-field',
   'fields-ambiguous', 'not-empty', 'value-unread', 'caret-elsewhere', 'not-kept', 'not-own-text', 'close-failed', 'sheet-unanswered', 'still-open', 'relaunched', 'reopen-failed', 'frame-changed', 'window-unconfirmed']);
+// A refused write's code: off a hosted runner, or on one whose runner record is not this VM's and boot's (#560).
+const refusedWhy = refused => (refused.refused === MOVE_REFUSED_OFF_HOSTED ? 'off-hosted' : 'unbound');
 // The one field the AX helper would write in `scene`'s recorded window, or why there is none to write (`fail`: the
 // command's answer, `failed` with the reason or the refusal). Hosted only, as every helper write. -> {field, pid,
 // bounds} | {fail}.
@@ -314,7 +316,7 @@ function userFieldOf(scene, io, command, failed) {
   const field = USER_FIELDS[scene];
   if (!field) throw new Error(`${command} names a user window's scene (${Object.keys(USER_FIELDS).join(', ')})`);
   const refused = moveRefusal(io, null);
-  if (refused) return {fail: {...failed, why: 'off-hosted', refused: refused.refused}};
+  if (refused) return {fail: {...failed, why: refusedWhy(refused), refused: refused.refused}};
   const record = io.state().scenes?.[scene], pid = record?.pid, number = record?.window?.number;
   if (!Number.isSafeInteger(pid) || !Number.isSafeInteger(number)) return {fail: {...failed, why: 'scene-not-up', reason: 'the scene is not up in this run'}};
   let windows = null;
@@ -405,7 +407,7 @@ const SHEETS = ['none', 'answered', 'unanswered'];
 export async function reopenUserDocument({scene}, io) {
   if (scene !== 'textedit') throw new Error('field-reopen names the textedit scene: its document is the one the harness opens again');
   const refused = moveRefusal(io, null);
-  if (refused) return {restored: false, why: 'off-hosted', refused: refused.refused};
+  if (refused) return {restored: false, why: refusedWhy(refused), refused: refused.refused};
   const kept = keptOf(io, scene);
   if (!kept) return {restored: false, why: 'not-kept', reason: 'no field-caret answer is kept for the scene: nothing was opened'};
   const {role, name} = USER_FIELDS.textedit;
@@ -1039,9 +1041,11 @@ export async function main(argv, {io: given = {}} = {}) {
     panelAx: args => JSON.parse(run(compiled(PANEL_AX_SCRIPT, dir), args)),
     // The scenes' device reads for the reopen of TextEdit's document (../repl-parity/scenes-mac.mjs reopenTextEdit).
     sceneIo: () => scenesIo(),
-    // A background row's user window raised to the top when its activation's wait missed (ruling 1221, H2), hosted only.
+    // A background row's user window raised to the top when its activation's wait missed (ruling 1221, H2), hosted only
+    // and only on the machine and in the boot the device's record names (#560, moveRefusal).
     raiseWindow: (pid, bounds) => {
-      assertGithubHosted(process.env, process.platform, 'the raise of the run\'s window');
+      const refused = moveRefusal(io, null);
+      if (refused) throw new Error(`the raise of the run's window: refused: ${refused.refused}`);
       return JSON.parse(run(compiled(PANEL_AX_SCRIPT, dir), ['raise', String(pid), bounds]));
     },
     watcherRuns: pid => isWatcher(processTable(), pid),
@@ -1051,6 +1055,8 @@ export async function main(argv, {io: given = {}} = {}) {
     saveInput: () => saveInputSource({io: live}), restoreInput: ({keep}) => restoreInputSource({io: live, keep}),
     venueInputMissing: () => venueInputMissingOf(readRunnerRecord()) ?? [],
     electronRecord: () => electronRecordIn(dir),
+    // The device's runner record bound to this VM and boot, which every write after setup needs (#560, moveRefusal).
+    binding: () => deviceRecord(),
     ...given,
   };
   const roots = {approvedRuntime: flags['approved-runtime'] ?? null, approvedEngine: flags['approved-engine'] ?? null};

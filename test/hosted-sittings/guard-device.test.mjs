@@ -11,7 +11,10 @@ const rect = (x, y, width, height) => ({x, y, width, height});
 const alert = {ownerPid: 77, ownerName: 'UserNotificationCenter', ownerBundleId: UNC, layer: 8, number: 90, name: null, bounds: rect(382, 118, 260, 348)};
 const textedit = (number, bounds) => ({ownerPid: 600, ownerName: 'TextEdit', ownerBundleId: 'com.apple.TextEdit', layer: 0, number, name: 'Untitled', bounds});
 const screen = {windows: [alert, textedit(7, rect(79, 31, 627, 677))], displays: [rect(0, 0, 1920, 1080)]};
-const io = (extra = {}) => ({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', screen: () => screen, frontmost: () => ({pid: 600, bundleId: 'com.apple.TextEdit'}),
+// `binding`: the device's runner record bound to this VM and boot (../../scripts/hosted-sittings/runner.mjs deviceRecord),
+// which a write after setup needs (#560).
+const BOUND = () => ({record: {kind: 'github-hosted'}, why: null, present: true});
+const io = (extra = {}) => ({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: BOUND, screen: () => screen, frontmost: () => ({pid: 600, bundleId: 'com.apple.TextEdit'}),
   focus: () => ({focusedApp: {pid: 600, bundleId: 'com.apple.TextEdit'}, focusedWindow: {pid: 600, bounds: rect(79, 31, 627, 677)}}), ...extra});
 
 test('a target: scene, pid, and for a shared process its one window', () => {
@@ -108,6 +111,17 @@ test('place off a GitHub-hosted runner is refused before the probe is asked: not
     assert.deepEqual([w.moved, w.matched, w.readBack], [false, false, null]);
     assert.match(w.reason, /the move was refused: a window is moved only on a GitHub-hosted runner/);
   }
+});
+
+// #560 (the whole-branch review's scalpel-2#5): on a GitHub-hosted runner a move is still refused, nothing read or
+// asked, unless the device's runner record is this machine's and this boot's; by the probe and by AX alike.
+test('#560: place on a hosted runner whose record is not this VM\'s and boot\'s is refused before anything is read or moved', async () => {
+  const unbound = () => ({record: null, why: 'written on another VM or in another boot', present: true});
+  const never = {binding: unbound, screen: () => assert.fail('nothing read'), frameProbe: () => assert.fail('the probe is not asked'), panelAx: () => assert.fail('the helper is not asked')};
+  const out = await main(['place', '--pid', '600', '--window', '7', '--frame', '700,31,627,677'], {io: io(never)});
+  assert.deepEqual(out, {requested: rect(700, 31, 627, 677), readBack: null, matched: false, exitStatus: null,
+    refused: 'a hosted-only write is made only on the machine and in the boot the device\'s runner record names (#560): written on another VM or in another boot'});
+  assert.equal(placeWindowByAx({pid: 600, window: 7, frame: '1161,31,627,677'}, io(never)).refused, out.refused);
 });
 
 // Sitting D's TextEdit windows, which the engine's frame probe will not move (Finder's only): moved by the harness's own

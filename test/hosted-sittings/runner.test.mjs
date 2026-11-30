@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
-import {assertGithubHosted, deviceRecord, hostedRunOf as hostedRunOfAny, readRunnerRecord, runnerKey, runnerProblems, runnerRecord, runnerRecordPath, runnerText, venueFramesOf, venueTextEditViewOf, vmIdentity} from '../../scripts/hosted-sittings/runner.mjs';
+import {assertGithubHosted, deviceRecord, hostedRunOf as hostedRunOfAny, MOVE_REFUSED_OFF_HOSTED, MOVE_REFUSED_UNBOUND, moveRefusal, readRunnerRecord, runnerKey, runnerProblems, runnerRecord, runnerRecordPath, runnerText, venueFramesOf, venueTextEditViewOf, vmIdentity} from '../../scripts/hosted-sittings/runner.mjs';
 
 const ENV = {RUNNER_ENVIRONMENT: 'github-hosted', ImageOS: 'macos26', ImageVersion: '20261117.0516.1', GITHUB_RUN_ID: '45144483807', GITHUB_RUN_ATTEMPT: '2'};
 const INSTALL = {home: '/Users/runner/Library/Application Support/cua', release: '26.928.40906-darwin-arm64'};
@@ -160,4 +160,27 @@ test('#560: the sitting\'s reads of the record (deviceRecord) bind it to this VM
   const source = readFileSync(new URL('../../scripts/hosted-sittings.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /readRunnerRecord\([^)]*\)\?\.venue/);
   assert.match(source, /= deviceRecord\(\)/);
+});
+
+// The whole-branch review's scalpel-2#5: every write after setup (a window moved, a panel cancelled, a field emptied:
+// moveRefusal's callers) is bound to the machine and the boot the device's record names (#560), not to the hosted
+// marker alone; off a hosted runner it is refused before the record is asked.
+test('#560: a post-setup write is refused unless the device\'s record is this VM\'s and boot\'s; off a hosted runner before the record is read', () => {
+  const bound = {record: {...record()}, why: null, present: true};
+  const unbound = {record: null, why: 'written on another VM or in another boot', present: true};
+  const on = binding => ({env: ENV, platform: 'darwin', binding: () => binding});
+  assert.equal(moveRefusal(on(bound), null), null);
+  assert.deepEqual(moveRefusal(on(unbound), {x: 1, y: 2, width: 3, height: 4}),
+    {requested: {x: 1, y: 2, width: 3, height: 4}, readBack: null, matched: false, exitStatus: null, refused: `${MOVE_REFUSED_UNBOUND}: written on another VM or in another boot`});
+  assert.match(moveRefusal(on({record: null, why: 'no runner record on this machine', present: false}), null).refused, /\(#560\): no runner record on this machine$/);
+  assert.equal(moveRefusal({env: {}, platform: 'darwin', binding: () => assert.fail('the record is not asked off a hosted runner')}, null).refused, MOVE_REFUSED_OFF_HOSTED);
+  // With no binding given, the device's own record under its home is read: a home with none refuses.
+  const home = mkdtempSync(join(tmpdir(), 'runner-home-'));
+  try {
+    assert.match(moveRefusal({env: ENV, platform: 'darwin', home, vm: () => MACHINE}, null).refused, /no runner record on this machine/);
+    mkdirSync(dirname(runnerRecordPath(home)), {recursive: true});
+    writeFileSync(runnerRecordPath(home), JSON.stringify(record()));
+    assert.equal(moveRefusal({env: ENV, platform: 'darwin', home, vm: () => MACHINE}, null), null);
+    assert.match(moveRefusal({env: ENV, platform: 'darwin', home, vm: () => ({...MACHINE, bootedAt: '2026-11-24T00:00:00.000Z'})}, null).refused, /written on another VM or in another boot/);
+  } finally { rmSync(home, {recursive: true, force: true}); }
 });

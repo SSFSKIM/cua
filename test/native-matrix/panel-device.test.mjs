@@ -15,7 +15,8 @@ import {MOVE_REFUSED_OFF_HOSTED} from '../../scripts/hosted-sittings/runner.mjs'
 import {PANEL_SERVICE} from '../../scripts/native-matrix/alert-guard.mjs';
 
 const rect = (x, y, width, height) => ({x, y, width, height});
-const HOSTED = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+// `binding`: the device's runner record bound to this VM and boot, which every write after setup needs (#560).
+const HOSTED = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true})};
 // TextEdit's scene: pid 300, its recorded document window 10.
 const TEXTEDIT = {pid: 300, window: {number: 10}};
 const DOCUMENT = {ownerPid: 300, ownerName: 'TextEdit', ownerBundleId: 'com.apple.TextEdit', layer: 0, number: 10, bounds: rect(213, 78, 507, 877)};

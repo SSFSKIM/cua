@@ -1,0 +1,163 @@
+{
+  "home": "/Users/runner/work/_temp/hosted-sittings-scratch/cua-accept",
+  "copies": [
+    "vendor"
+  ],
+  "warmUps": [
+    {
+      "copy": "vendor",
+      "home": "/Users/runner/work/_temp/hosted-sittings-scratch/cua-accept",
+      "capture": {
+        "ok": true,
+        "engine": "vendor",
+        "bytes": 17522,
+        "textEdit": {
+          "pids": [
+            13205
+          ],
+          "ended": true
+        }
+      },
+      "captureAlerts": {
+        "watched": true,
+        "count": 2
+      },
+      "windowsBefore": [
+        {
+          "pid": 6976,
+          "number": 58,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 893,
+            "y": 244
+          }
+        },
+        {
+          "pid": 6976,
+          "number": 32,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 348,
+            "width": 260,
+            "x": 830,
+            "y": 188
+          }
+        }
+      ],
+      "frontAfter": {
+        "pid": 6976,
+        "bundleId": "com.apple.UserNotificationCenter"
+      },
+      "windowsAfter": [
+        {
+          "pid": 6976,
+          "number": 73,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 440,
+            "y": 488
+          }
+        },
+        {
+          "pid": 6976,
+          "number": 58,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 893,
+            "y": 244
+          }
+        },
+        {
+          "pid": 6976,
+          "number": 32,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 348,
+            "width": 260,
+            "x": 830,
+            "y": 188
+          }
+        }
+      ],
+      "wait": {
+        "cleared": false,
+        "waitedMs": 60966,
+        "polls": 60,
+        "seen": [
+          {
+            "pid": 6976,
+            "bundleId": "com.apple.UserNotificationCenter"
+          }
+        ],
+        "front": {
+          "pid": 6976,
+          "bundleId": "com.apple.UserNotificationCenter"
+        }
+      },
+      "windowsAtEnd": [
+        {
+          "pid": 6976,
+          "number": 73,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 440,
+            "y": 488
+          }
+        },
+        {
+          "pid": 6976,
+          "number": 58,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 893,
+            "y": 244
+          }
+        },
+        {
+          "pid": 6976,
+          "number": 32,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 348,
+            "width": 260,
+            "x": 830,
+            "y": 188
+          }
+        }
+      ],
+      "raised": [
+        {
+          "pid": 6976,
+          "number": 73,
+          "layer": 8,
+          "titled": false,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 440,
+            "y": 488
+          }
+        }
+      ]
+    }
+  ],
+  "ok": true
+}

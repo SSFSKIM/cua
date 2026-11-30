@@ -1,0 +1,99 @@
+{
+  "ok": true,
+  "tookFront": true,
+  "front": {
+    "before": {
+      "pid": 13035,
+      "bundleId": "com.apple.TextEdit"
+    },
+    "after": {
+      "pid": 361,
+      "bundleId": "com.apple.finder"
+    }
+  },
+  "activation": {
+    "asked": true,
+    "activated": true
+  },
+  "alerts": {
+    "before": [
+      {
+        "pid": 4620,
+        "number": 73,
+        "layer": 8,
+        "titled": false,
+        "bounds": {
+          "x": 440,
+          "y": 488,
+          "width": 260,
+          "height": 364
+        }
+      },
+      {
+        "pid": 4620,
+        "number": 57,
+        "layer": 8,
+        "titled": false,
+        "bounds": {
+          "x": 893,
+          "y": 244,
+          "width": 260,
+          "height": 364
+        }
+      },
+      {
+        "pid": 4620,
+        "number": 31,
+        "layer": 8,
+        "titled": false,
+        "bounds": {
+          "x": 830,
+          "y": 188,
+          "width": 260,
+          "height": 348
+        }
+      }
+    ],
+    "after": [
+      {
+        "pid": 4620,
+        "number": 73,
+        "layer": 8,
+        "titled": false,
+        "bounds": {
+          "x": 440,
+          "y": 488,
+          "width": 260,
+          "height": 364
+        }
+      },
+      {
+        "pid": 4620,
+        "number": 57,
+        "layer": 8,
+        "titled": false,
+        "bounds": {
+          "x": 893,
+          "y": 244,
+          "width": 260,
+          "height": 364
+        }
+      },
+      {
+        "pid": 4620,
+        "number": 31,
+        "layer": 8,
+        "titled": false,
+        "bounds": {
+          "x": 830,
+          "y": 188,
+          "width": 260,
+          "height": 348
+        }
+      }
+    ],
+    "unchanged": true,
+    "changes": []
+  },
+  "detail": "Finder took the front from com.apple.TextEdit; 3 alert windows unchanged"
+}

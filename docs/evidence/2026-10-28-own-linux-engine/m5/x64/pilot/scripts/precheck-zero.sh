@@ -2,7 +2,7 @@
 # Task 87: the :0 sitting's preconditions, read just before the step: hold-sittings, a load running, the owner's Chrome,
 # the host lock's last lines, the load, :0's pointer, and whether task 59's Firefox is first on PATH.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 echo "time $(date -u +%FT%TZ)"
 [ -e "$D/hold-sittings" ] && echo "hold-sittings: PRESENT" || echo "hold-sittings: absent"
 pgrep -x stress-ng > /dev/null && echo "stress-ng: RUNNING" || echo "stress-ng: none"

@@ -6,9 +6,9 @@
 # pidfiles left out. (3) Task 122's launchers and records in h6/scripts/, and the host lock's task122-arm64 lines.
 set -u
 VM=cua-171-arm64
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/h6
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/arm64/h6
 TR=$D/m5/arm64-h6-traces
 STAGE=$T/vm-copy
 rm -rf "$STAGE"; mkdir -p "$STAGE" "$TR"

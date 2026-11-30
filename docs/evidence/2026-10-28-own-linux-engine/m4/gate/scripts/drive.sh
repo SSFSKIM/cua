@@ -5,8 +5,8 @@
 # usage: drive.sh <candidate> <out> <step>...   (log: <out>/driver.log)
 set -u
 CAND=$1; OUT=$2; shift 2
-GATE=/Users/new/Developer/GitHub/cua/.claude/worktrees/t76-gate
-D=/Users/new/.local/share/cua-171
+GATE=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t76-gate
+D=/Users/owner/.local/share/cua-171
 HOLD=$D/hold-sittings
 mkdir -p "$OUT"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$OUT/driver.log"; }

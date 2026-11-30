@@ -365,12 +365,12 @@
 2026-10-17T14:57:50.004Z tz-real-home kernel: reading 2: front=com.apple.Terminal busy=false workers=0 queued=0 load=2.38 -> idle
 2026-10-17T14:57:50.008Z idle before tz-real-home kernel
 2026-10-17T15:01:18.345Z front after tz-real-home kernel: com.apple.Terminal
-2026-10-17T15:01:20.386Z tz-real-home kernel: archived /Users/new/Developer/GitHub/cua-wt-115-residue/docs/evidence/2026-10-17-own-sandbox/m0/tz-probe/real-home/kernel.json
+2026-10-17T15:01:20.386Z tz-real-home kernel: archived /Users/owner/Developer/GitHub/cua-wt-115-residue/docs/evidence/2026-10-17-own-sandbox/m0/tz-probe/real-home/kernel.json
 2026-10-17T15:01:23.429Z tz-real-home worker: reading 1: front=com.apple.Terminal busy=false workers=0 queued=0 load=4.27 -> idle
 2026-10-17T15:02:11.815Z tz-real-home worker: reading 2: front=com.apple.Terminal busy=false workers=0 queued=0 load=4.05 -> idle
 2026-10-17T15:02:11.816Z idle before tz-real-home worker
 2026-10-17T15:05:40.289Z front after tz-real-home worker: com.apple.Terminal
-2026-10-17T15:05:43.100Z tz-real-home worker: archived /Users/new/Developer/GitHub/cua-wt-115-residue/docs/evidence/2026-10-17-own-sandbox/m0/tz-probe/real-home/worker.json
+2026-10-17T15:05:43.100Z tz-real-home worker: archived /Users/owner/Developer/GitHub/cua-wt-115-residue/docs/evidence/2026-10-17-own-sandbox/m0/tz-probe/real-home/worker.json
 2026-10-17T15:05:43.101Z sequence done: tz-real-home
 2026-10-17T15:22:58.818Z accept-native on main: reading 1: front=com.apple.Terminal busy=false workers=0 queued=0 load=4.72 -> idle
 2026-10-17T15:23:46.871Z accept-native on main: reading 2: front=com.apple.Terminal busy=false workers=0 queued=0 load=4.38 -> idle

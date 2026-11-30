@@ -248,7 +248,7 @@
  "screenshot": {
   "width": 1440,
   "scale": 2,
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-2-39941CBF.jpg",
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-2-39941CBF.jpg",
   "height": 1120
  },
  "selectedText": null,
@@ -507,7 +507,7 @@
     "y": 132,
     "x": 140
    },
-   "url": "file:///Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html",
    "subrole": null,
    "value": "",
    "title": "cua Electron fixture",
@@ -1262,7 +1262,7 @@
  "app": {
   "catalyst": false,
   "displayName": "cua Electron Fixture",
-  "appPath": "/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua Electron Fixture.app",
+  "appPath": "/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua Electron Fixture.app",
   "pid": 71196,
   "bundleIdentifier": "io.github.ssfskim.cua.fixture.electron"
  }

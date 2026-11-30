@@ -2,7 +2,7 @@
 # Task 89 (ruling 743): paste.test.mjs alone, alternating H and main, 20 times each (so neither runs only first or
 # only after the other), and what the test imports that differs between the heads (run under the lock).
 set -u
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees
 cd "$W/t5-x64"
 echo "== the test's imports:"; grep -E "^import" test/browser-service/paste.test.mjs
 echo "== diff b99232de..fefe306c under src/ and test/helpers/:"

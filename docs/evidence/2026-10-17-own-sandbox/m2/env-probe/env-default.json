@@ -2,7 +2,7 @@
   "label": "m2-env-default",
   "host": "vendor",
   "mode": "default",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "forward",
   "native": false,
   "envProbe": true,
@@ -71,20 +71,20 @@
           "TMPDIR",
           "__CF_USER_TEXT_ENCODING"
         ],
-        "cwd": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a",
+        "cwd": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a",
         "envValues": {
-          "TMPDIR": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
-          "CODEX_HOME": "/Users/new/cua-115/home/state/codex"
+          "TMPDIR": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
+          "CODEX_HOME": "/Users/owner/cua-115/home/state/codex"
         },
-        "permissions": "permissions.node_repl={filesystem = {\"/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq\" = \"read\", \"/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin\" = \"read\", \"/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules\" = \"read\", \":root\" = \"read\"}, network = {enabled = false}}",
+        "permissions": "permissions.node_repl={filesystem = {\"/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq\" = \"read\", \"/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin\" = \"read\", \"/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules\" = \"read\", \":root\" = \"read\"}, network = {enabled = false}}",
         "command": [
-          "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "--experimental-vm-modules",
-          "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq/kernel.js",
+          "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq/kernel.js",
           "--session-id",
           "f7db480ffce5482ba907a188b74096f5",
           "--working-dir",
-          "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a"
+          "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a"
         ]
       },
       {
@@ -125,17 +125,17 @@
           "USER",
           "__CF_USER_TEXT_ENCODING"
         ],
-        "cwd": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a",
+        "cwd": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a",
         "envValues": {
-          "TMPDIR": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
-          "CODEX_HOME": "/Users/new/cua-115/home/state/codex"
+          "TMPDIR": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
+          "CODEX_HOME": "/Users/owner/cua-115/home/state/codex"
         },
-        "permissions": "permissions.node_repl={filesystem = {\"/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq\" = \"read\", \"/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin\" = \"read\", \"/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules\" = \"read\", \"/Users/new/cua-115/repo/src/services\" = \"read\", \":root\" = \"read\"}, network = {enabled = false}}",
+        "permissions": "permissions.node_repl={filesystem = {\"/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq\" = \"read\", \"/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin\" = \"read\", \"/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules\" = \"read\", \"/Users/owner/cua-115/repo/src/services\" = \"read\", \":root\" = \"read\"}, network = {enabled = false}}",
         "command": [
-          "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "--experimental-vm-modules",
-          "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq/trusted-worker.js",
-          "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a"
+          "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp/.tmpaWRhYq/trusted-worker.js",
+          "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a"
         ]
       }
     ]
@@ -143,10 +143,10 @@
   "launches": [
     {
       "t": "2026-10-18T05:20:12.919Z",
-      "cwd": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a",
-      "sessionTmp": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
-      "TMPDIR": "/Users/new/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
-      "CODEX_HOME": "/Users/new/cua-115/home/state/codex"
+      "cwd": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a",
+      "sessionTmp": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
+      "TMPDIR": "/Users/owner/cua-115/home/run/3f38fef6-6cb1-43d5-a9d8-5895976a439a/tmp",
+      "CODEX_HOME": "/Users/owner/cua-115/home/state/codex"
     }
   ],
   "launchEnv": {
@@ -166,6 +166,6 @@
     "unmatched": 0
   },
   "appServers": [],
-  "rawLogDir": "/Users/new/cua-115/scratch/m2-env-default-A63f4m/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/m2-env-default-A63f4m/slot",
   "finished": "2026-10-18T05:20:13.571Z"
 }

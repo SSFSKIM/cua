@@ -1,7 +1,7 @@
 # Phase E evidence: remote control acceptance (items 1–7)
 
 Spec: `docs/doperpowers/specs/2026-10-06-remote-and-linux-design.md`, milestones E1–E4, acceptance items 1–7. Branch
-`feat/phase-e` (worktree `/Users/new/Developer/GitHub/cua-wt-phase-e` on both Macs; their main checkouts stayed on
+`feat/phase-e` (worktree `/Users/owner/Developer/GitHub/cua-wt-phase-e` on both Macs; their main checkouts stayed on
 `main`). Date: 2026-10-06, times PDT. Pinned runtime `26.928.40906-darwin-arm64` (serverInfo `rmcp 1.5.0`), the Mac's
 real `CUA_HOME` (installed runtime, `school` profile bound).
 
@@ -16,7 +16,7 @@ shape (`e517313`). Neither headless `claude -p` nor interactive Claude Code send
 |---|---|
 | Controlled device | the Mac mini (macOS, Korean UI), uid 501, nobody at its console during the whole run. Agent node: nvm `v24.18.0` (see Findings 5). |
 | Client | the MacBook. Claude Code `2.1.287` for headless runs (`claude -p`), `2.1.291` for interactive runs (in `tmux`). |
-| Mini's LAN address | `100.112.79.211`, the mini's `en0` address on the network it shares with the MacBook (the MacBook's `en0` is `100.112.102.248`, one hop away). The mini's tailnet address, `100.92.238.1`, was not used, so the LAN runs were plain HTTP on that network, not inside Tailscale. The agent bound exactly that address, never `0.0.0.0`. |
+| Mini's LAN address | `192.0.2.2`, the mini's `en0` address on the network it shares with the MacBook (the MacBook's `en0` is `192.0.2.3`, one hop away). The mini's tailnet address, `192.0.2.4`, was not used, so the LAN runs were plain HTTP on that network, not inside Tailscale. The agent bound exactly that address, never `0.0.0.0`. |
 | Client credential | held on the MacBook in a 0600 file and read into `$T` for curl; never printed. |
 | Branch heads | item 1 `dd7fa6c`; items 2–4 and 7 `2ed7a22`; item 5 `262739a`; item 6 `5bfd657`, its restart proof `e517313`. |
 
@@ -25,7 +25,7 @@ shape (`e517313`). Neither headless `claude -p` nor interactive Claude Code send
 a job loaded with `launchctl bootstrap gui/501 <plist>` from that shell runs in the `Aqua` session (pre-flight:
 `launchctl managername` inside the job prints `Aqua`, the SSH shell itself `Background`). For items 1–4 and 7 the agent
 therefore ran as a one-shot job, `/tmp/com.ssfskim.cua.e1proof.plist`, whose program was nvm's node with
-`bin/cua.mjs agent run --http 100.112.79.211:7801` and `CUA_SHIM_SURFACES=computer,browser` in its environment
+`bin/cua.mjs agent run --http 192.0.2.2:7801` and `CUA_SHIM_SURFACES=computer,browser` in its environment
 (`CUA_AGENT_MAX_SESSIONS=2` added for item 7's cap-2 step). This is the "console Terminal" of the acceptance text: the
 same session, reached by the vehicle E2 ships. Item 5 used E2's own `cua agent install`.
 
@@ -35,7 +35,7 @@ same session, reached by the vehicle E2 ships. Item 5 used E2's own `cua agent i
 elicitation hook matches) with the endpoint URL and an `Authorization: Bearer` header, of this shape:
 
 ```json
-{"mcpServers": {"cua_repl": {"type": "http", "url": "http://100.112.79.211:7801/mcp",
+{"mcpServers": {"cua_repl": {"type": "http", "url": "http://192.0.2.2:7801/mcp",
   "headers": {"Authorization": "Bearer <client credential>"}}}}
 ```
 
@@ -56,10 +56,10 @@ needs the client credential.
 
 ## Item 1: HTTP session lifecycle — PASS (LAN, 03:42, `dd7fa6c`)
 
-Agent log: `cua agent: listening on http://100.112.79.211:7801/mcp (device vI10bo5i…; at most 1 session, idle after 15 min)`.
+Agent log: `cua agent: listening on http://192.0.2.2:7801/mcp (device vI10bo5i…; at most 1 session, idle after 15 min)`.
 
 ```sh
-M=http://100.112.79.211:7801/mcp
+M=http://192.0.2.2:7801/mcp
 curl -s -D- $M -H "Authorization: Bearer $T" -H 'Accept: application/json, text/event-stream' -H 'Content-Type: application/json' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
@@ -119,8 +119,8 @@ Accept (Enter) let the call proceed: window title `계산기` (Calculator), `end
 Over SSH, with nvm's node:
 
 ```sh
-node bin/cua.mjs agent install --http 100.112.79.211:7801 --surfaces computer,browser
-#   installed com.ssfskim.cua.agent; runs <nvm node> …/bin/cua.mjs agent run --http 100.112.79.211:7801; status running, pid 3124
+node bin/cua.mjs agent install --http 192.0.2.2:7801 --surfaces computer,browser
+#   installed com.ssfskim.cua.agent; runs <nvm node> …/bin/cua.mjs agent run --http 192.0.2.2:7801; status running, pid 3124
 launchctl bootout gui/501/com.ssfskim.cua.agent && launchctl bootstrap gui/501 ~/Library/LaunchAgents/com.ssfskim.cua.agent.plist
 #   running, pid 3472 (launchctl print: state = running); agent.log: SIGTERM, then a fresh "listening on" line
 node bin/cua.mjs doctor --json | jq '.checks[] | select(.name | startswith("agent."))'

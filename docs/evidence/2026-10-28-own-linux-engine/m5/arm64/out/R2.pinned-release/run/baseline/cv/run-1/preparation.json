@@ -1,7 +1,7 @@
 {
   "device": "cua-171-arm64",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-AWmDXS",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-AWmDXS.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-AWmDXS",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-AWmDXS.home",
   "token": "04c59048-29d7-4859-afa3-c40ad749cacf",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-AWmDXS/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-AWmDXS/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

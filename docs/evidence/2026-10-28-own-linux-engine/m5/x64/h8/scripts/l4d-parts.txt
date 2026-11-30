@@ -1,4 +1,4 @@
-== /Users/new/.local/share/cua-171/m5/out-x64-h8/L4d.pinned-release/run/results.jsonl
+== /Users/owner/.local/share/cua-171/m5/out-x64-h8/L4d.pinned-release/run/results.jsonl
 verdict: pass true; failed []
 finding: part 1 (chrome t14-long): T14's share, reported and not a fail: 0 of 0 landed drops answered unconfirmed, within 5%
 finding: part 2 (chrome t14-floor): T14's share, reported and not a fail: 0 of 300 landed drops answered unconfirmed, within 5%

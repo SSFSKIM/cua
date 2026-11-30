@@ -2,7 +2,7 @@
 # Fix wave 1 (task 173): the repository ignores *.log (.gitignore L15), so the evidence's logs are renamed to *.log.txt,
 # as task 165's evidence names them, and the first pass's setup-failure logs are added beside the chain's log.
 set -e
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 D=$(cd "$T/wt" && pwd -P)/docs/evidence/2026-10-28-own-linux-engine/m6b
 mv "$D/ci-gate-default.log" "$D/ci-gate-default.log.txt"
 mv "$D/ci-gate-engine-linux.log" "$D/ci-gate-engine-linux.log.txt"

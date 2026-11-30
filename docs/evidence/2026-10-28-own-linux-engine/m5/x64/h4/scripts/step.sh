@@ -7,7 +7,7 @@
 # Its own lines start with "step.sh " so the driver can lift them into its log.
 # usage: step.sh <step> <out root> [gate flags...]
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task105
 ACC=$D/m5/home-x64-041
 step=$1; OUT=$2; shift 2

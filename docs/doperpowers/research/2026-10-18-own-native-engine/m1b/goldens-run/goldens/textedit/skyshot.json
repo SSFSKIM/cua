@@ -8,7 +8,7 @@
   "width": 1220,
   "height": 1720,
   "scale": 2,
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-1-3E6BDC2D.jpg"
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-1-3E6BDC2D.jpg"
  },
  "revision": 1,
  "nodes": [
@@ -16,7 +16,7 @@
    "pid": 67908,
    "depth": 0,
    "roleDescription": "standard window",
-   "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
    "actionDescriptions": [
     null
    ],

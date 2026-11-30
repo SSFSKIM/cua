@@ -61,8 +61,8 @@
 
 160 cell(s), 2 failed; 4 task(s), 0 failed.
 
-- off: element click off 2 failed: Computer Use server error -10016: The user is still interacting with '/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app'. Wait 5 seconds and retry.
-- on: element click on 4 failed: Computer Use server error -10016: The user is still interacting with '/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app'. Wait 5 seconds and retry.
+- off: element click off 2 failed: Computer Use server error -10016: The user is still interacting with '/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app'. Wait 5 seconds and retry.
+- on: element click on 4 failed: Computer Use server error -10016: The user is still interacting with '/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-faee60a202d5/cua Electron Fixture.app'. Wait 5 seconds and retry.
 - watch `route-3-lag`: on the fixture's button presses (route 3), the cursor may start up to 100 ms after the click — **pass** (the owner watched the clicks block's first minute (the fallback; item 1's clip could not be made): 'Looked prompt')
 
 # Acceptance 12 and 13: timing, cursor on against cursor off

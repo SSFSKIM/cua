@@ -42,7 +42,7 @@ route audits. T4b's identity check runs before each act, and the watchdog runs t
   - The only outside peers: Xorg's `:0`, the person's accessibility bus (`bus_0`, by design), and the system bus
     (Chrome, Firefox).
 - **The run's Chrome:** 27 spawns, every browser process with exactly the run's `--user-data-dir`, its NSS database
-  in `<scratch>/home/.local/share/pki/nssdb`. The end row shows `terminated: []`, `killed: []` and `left: []`.
+  in `<scratch>/home/user/share/pki/nssdb`. The end row shows `terminated: []`, `killed: []` and `left: []`.
 - **The watchdog:** `ended`, 5,107 round trips, no stall.
 - **The start and end active windows** (meta and end row): `0x00600002` (6291458), `foreign`, at both ends, never
   acted on. The holder was `0x0160000e` (23068686).

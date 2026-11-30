@@ -20,26 +20,26 @@
 | k1-18 | K1 | Google Chrome 156.0.8078.73 | /opt/google/chrome/chrome: 34 | 7 / 9 (5) | pass | 0 / 9 (0) | pass | 0 |
 | k1-19 | K1 | Google Chrome 156.0.8078.73 | /opt/google/chrome/chrome: 34 | 7 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
 | k1-20 | K1 | Google Chrome 156.0.8078.73 | /opt/google/chrome/chrome: 34 | 7 / 9 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-01 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-02 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 7 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-03 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 8 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-04 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 6 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-05 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-06 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 9 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-07 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-08 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-09 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-10 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-11 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-12 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 9 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-13 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-14 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 8 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-15 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-16 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-17 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-18 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
-| k2-19 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 8 (5) | pass | 0 / 9 (0) | pass | 0 |
-| k2-20 | K2 | Google Chrome 158.0.8127.36 | /Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 6 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-01 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-02 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 7 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-03 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 8 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-04 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 6 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-05 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-06 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 9 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-07 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-08 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-09 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-10 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-11 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-12 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 37 | 6 / 9 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-13 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-14 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 8 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-15 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-16 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 7 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-17 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 6 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-18 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 7 / 9 (6) | pass | 0 / 9 (0) | pass | 0 |
+| k2-19 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 8 (5) | pass | 0 / 9 (0) | pass | 0 |
+| k2-20 | K2 | Google Chrome 158.0.8127.36 | /Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/root/opt/google/chrome/chrome: 36 | 5 / 6 (5) | pass | 0 / 9 (0) | pass | 0 |
 
 | step | runs | both cells pass | in-front canary floor met (busy x 2 >= held, held >= 3) | busy / held, lowest share | busy / held, pooled | select fast on every warm held drag |
 |---|---:|---:|---:|---|---|---:|

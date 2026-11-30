@@ -6,7 +6,7 @@
 #                            than T after the press (0: off)
 # --stats gains `take_wait` {waited_ms, taken, first_step} and `min_drag` {release_after_press_ms}.
 import re
-root = '/Users/new/.local/share/cua-171/task20/proto/linux-engine/src/'
+root = '/Users/owner/.local/share/cua-171/task20/proto/linux-engine/src/'
 
 def sub(path, old, new, count=1):
     s = open(root + path).read()

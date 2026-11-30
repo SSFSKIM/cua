@@ -430,14 +430,14 @@
   "width": 2000,
   "height": 1520,
   "scale": 2,
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-1-5884111C.jpg"
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-68070-1-5884111C.jpg"
  },
  "lineage": "L29af43b5dc57",
  "app": {
   "pid": 69510,
   "catalyst": false,
   "displayName": "Google Chrome for Testing",
-  "appPath": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+  "appPath": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
   "bundleIdentifier": "com.google.chrome.for.testing"
  },
  "focused": "t36",

@@ -11,7 +11,7 @@ probe did not run. No Chrome, registry, native-messaging or manifest file was wr
 ### First real install into the default home
 
 ```sh
-env -u CUA_HOME node bin/cua.mjs install --archive /Users/new/codex-app-src/_dist/ChatGPT-darwin-arm64-26.928.40906.zip --json
+env -u CUA_HOME node bin/cua.mjs install --archive /Users/owner/codex-app-src/_dist/ChatGPT-darwin-arm64-26.928.40906.zip --json
 env -u CUA_HOME node bin/cua.mjs doctor --json
 env -u CUA_HOME node bin/cua.mjs login --status
 ```

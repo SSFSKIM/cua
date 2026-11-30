@@ -7,8 +7,8 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-171-arm64",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-poQX6I",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-poQX6I.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I.home",
     "token": "618e70f8-e5d7-4b2e-be62-6c932587bfd1",
     "xSession": {
       "DISPLAY": ":1",
@@ -20,7 +20,7 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -35,7 +35,7 @@
       "count": 8
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-poQX6I.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I.home",
   "xSession": {
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-887327-c0daa3302c9f",
@@ -86,7 +86,7 @@
         },
         "cua/taskId": "56058056-be21-4c0d-aaec-a0572f384635",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         },
         "cua/taskId": "202861d0-e4df-4684-b0d1-987035e626ee",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -132,7 +132,7 @@
         },
         "cua/taskId": "44d3b5d8-34dc-4aff-b8a1-103ce7b3f4de",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -155,7 +155,7 @@
         },
         "cua/taskId": "c4e2d76f-e825-4703-be38-0df354ad6292",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -178,7 +178,7 @@
         },
         "cua/taskId": "dcf5f76e-f85a-4cd6-9aa0-cb72c55f5257",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "5703614f-325b-4e82-872e-380599b8baac",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -251,11 +251,11 @@
   "nativeEngine": {
     "requested": "cua",
     "bin": null,
-    "expected": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/engine/linux/cua-engine",
+    "expected": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/engine/linux/cua-engine",
     "error": null,
     "observed": [
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/engine/linux/cua-engine",
         "kind": "cua",
         "parent": "supervisor.mjs",
         "service": "cua",
@@ -263,7 +263,7 @@
         "namesItsParent": true
       },
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/engine/linux/cua-engine",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/engine/linux/cua-engine",
         "kind": "cua",
         "parent": "trusted-worker.mjs",
         "service": "cua"
@@ -330,7 +330,7 @@
         "sha256": "0cbde8f06ca2f70a1ea962fd49452591a2ca16961c746f5d90bfccf53e890d42"
       },
       "installed": {
-        "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/engine/linux/install.json",
+        "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/engine/linux/install.json",
         "build": "pinned",
         "release": "linux-engine-v0.4.0",
         "version": "0.4.0",
@@ -344,11 +344,11 @@
     }
   },
   "commit": "f6275fb600ae719f29cf32b206676e1a70a02e26",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-poQX6I",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I",
   "node": "v26.13.1",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -456,7 +456,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-poQX6I/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

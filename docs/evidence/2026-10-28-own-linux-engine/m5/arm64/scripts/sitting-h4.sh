@@ -4,7 +4,7 @@
 # one hold of the host lock (sitting-locked.sh; CUA_LOCK_MAX=330m, six steps at most 55 min each), the hard stop 320
 # minutes after the start. The commands are gate.mjs print's at H'''' (zero-commands-h4.txt).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 OUT=$D/m5/out-arm64-h4
 until grep -qE 'driver done|stopping|REFUSED|stopped' "$OUT/driver.log"; do sleep 30; done

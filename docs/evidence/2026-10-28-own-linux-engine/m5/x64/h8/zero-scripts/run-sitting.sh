@@ -5,7 +5,7 @@
 # sitting.sh), and no run starts past 07:00Z, the latest start.
 # usage: run-sitting.sh <suffix> <out root> <step>...   ("" .../zero-x64-h8 V5; the rerun: -v5r .../zero-x64-h8 V5)
 set -u
-T=/Users/new/.local/share/cua-171/v5h8
+T=/Users/owner/.local/share/cua-171/v5h8
 suffix=$1; out=$2; shift 2
 hard=$(date -u -d '2026-11-23T08:00:00Z' +%s)
 open=$(date -u -d '2026-11-23T02:30:00Z' +%s)

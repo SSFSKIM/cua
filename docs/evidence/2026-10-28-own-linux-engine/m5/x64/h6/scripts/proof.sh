@@ -3,9 +3,9 @@
 # and the harness-dbus gate's lines, through the repo's scripts/linux-engine-gate/local-proof.sh from the t123-x64
 # checkout, each part under `locked.sh task123-x64` with its own timeout, hold-sittings stopping later parts.
 set -u
-D=/Users/new/.local/share/cua-171
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees
-export PATH=$D/bin:/Users/new/.cargo/bin:$PATH
+D=/Users/owner/.local/share/cua-171
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees
+export PATH=$D/bin:/Users/owner/.cargo/bin:$PATH
 export PROOF_LOCK="$D/locked.sh task123-x64"
 export PROOF_HOLD=$D/hold-sittings
 export PROOF_PARTS=harness,harness-dbus

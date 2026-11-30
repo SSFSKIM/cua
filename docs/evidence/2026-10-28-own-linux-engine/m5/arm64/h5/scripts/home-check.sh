@@ -3,9 +3,9 @@
 # install: the engine's sha256 against the brief's digest and the pin, its --version, `file`, the install record, the
 # secret store's emptiness (a count), and the pinned rule alone (gate.mjs check --pinned) from the H5 checkout.
 set -u
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t109-h5
-D=/Users/new/.local/share/cua-171/m5
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t109-h5
+D=/Users/owner/.local/share/cua-171/m5
 ACC=$D/home-arm64-041
 R=$D/install-home-arm64-041
 WANT=8850abcb00d6ee47c72ff102e71cac1578bc7c5bccf7249104493a17242efaa0

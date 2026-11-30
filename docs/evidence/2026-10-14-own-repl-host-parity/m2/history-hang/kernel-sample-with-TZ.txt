@@ -1,5 +1,5 @@
   PID STAT ELAPSED COMMAND
-91451 S      00:20 /Users/new/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/new/Developer/GitHub/cua-parity/src/repl-host/kernel.mjs --s
+91451 S      00:20 /Users/owner/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/owner/Developer/GitHub/cua-parity/src/repl-host/kernel.mjs --s
 ENV-TZ: TZ=Asia/Seoul
 Sampling process 91451 for 2 seconds with 1 millisecond of run time between samples
 Sampling completed, processing symbols...
@@ -7,7 +7,7 @@ Sample analysis of process 91451 written to file /tmp/node_2026-10-15_124928_J5C
 
 Analysis of sampling node (pid 91451) every 1 millisecond
 Process:         node [91451]
-Path:            /Users/USER/*/node
+Path:            /Users/owner/*/node
 Load Address:    0x100748000
 Identifier:      node
 Version:         0

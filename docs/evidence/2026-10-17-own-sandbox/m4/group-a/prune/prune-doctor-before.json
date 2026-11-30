@@ -40,7 +40,7 @@
     {
       "name": "sandbox.launcher",
       "status": "pass",
-      "detail": "cua's own sandbox confines the children: /usr/bin/sandbox-exec for cua's own host, and on the vendor host /Users/new/cua-115/repo/bin/cua-codex-compat on <scratch>/prune/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node; no Codex CLI is launched"
+      "detail": "cua's own sandbox confines the children: /usr/bin/sandbox-exec for cua's own host, and on the vendor host /Users/owner/cua-115/repo/bin/cua-codex-compat on <scratch>/prune/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node; no Codex CLI is launched"
     },
     {
       "name": "run.stale",
@@ -70,7 +70,7 @@
     {
       "name": "secrets.project",
       "status": "skip",
-      "detail": "no project secrets for /Users/new/cua-115/repo (<scratch>/userhome/.config/<store-dir>/projects/-Users-new-cua-115-repo); /secret KEY in a Claude Code session there, or cua secrets set KEY --project, stores the first"
+      "detail": "no project secrets for /Users/owner/cua-115/repo (<scratch>/userhome/.config/<store-dir>/projects/-Users-new-cua-115-repo); /secret KEY in a Claude Code session there, or cua secrets set KEY --project, stores the first"
     },
     {
       "name": "repl.host",

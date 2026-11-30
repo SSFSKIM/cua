@@ -27,7 +27,7 @@
     },
     {
       "name": "document-source",
-      "command": "CUA_PARITY_READABLE_SOURCE=/Users/new/codex-app-src/readable/chatgpt-26.928.40906 node --test test/repl-parity/docs-*.test.mjs",
+      "command": "CUA_PARITY_READABLE_SOURCE=/Users/owner/codex-app-src/readable/chatgpt-26.928.40906 node --test test/repl-parity/docs-*.test.mjs",
       "tests": 19,
       "pass": 19,
       "fail": 0,

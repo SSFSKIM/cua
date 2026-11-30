@@ -4,9 +4,9 @@
 # N times each, in one hold of the host lock (holder t7-arm64). Each run's failing count is read from its own log
 # (each run's exit is taken into a variable straight after it ends; ruling 774).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees
 N=${N:-10}
 export PATH=$D/node24/bin:$PATH
 flake() {

@@ -26,7 +26,7 @@ import {REPL_HOST_VERSION} from '../../../../../../src/repl-host/identity.mjs';
 const root = fileURLToPath(new URL('../../../../../../', import.meta.url));
 const here = fileURLToPath(new URL('./', import.meta.url));
 const prepared = JSON.parse(readFileSync(join(root, '.doperpowers/sde/repl-parity/cua-linux.json'), 'utf8'));
-const H4 = '/home/admin/.local/share/cua-h4';
+const H4 = '/home/user/.local/share/cua-h4';
 const scratchSession = {CUA_HOME: prepared.home, HOME: prepared.userHome, CHROME_CONFIG_HOME: `${prepared.userHome}/.config`, XDG_CONFIG_HOME: `${prepared.userHome}/.config`};
 const h4Session = {CUA_HOME: H4, CUA_NODE: prepared.ownNode?.path};
 const RUNNERS = {

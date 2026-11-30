@@ -4,7 +4,7 @@
     "launcher": "golden-kernel"
   },
   "right": {
-    "file": "/Users/new/cua-115/m1-oracles/fp-cua-kernel-default.json",
+    "file": "/Users/owner/cua-115/m1-oracles/fp-cua-kernel-default.json",
     "launcher": "cua-kernel"
   },
   "equal": false,

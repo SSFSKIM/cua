@@ -4,8 +4,8 @@
 # empty secret store, as suites.sh's run_home does. Then the engine's hash against the pin, its --version, `file`, and
 # the install record, and the pinned rule alone (gate.mjs check --pinned).
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t5-x64
-D=/Users/new/.local/share/cua-171/m5
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t5-x64
+D=/Users/owner/.local/share/cua-171/m5
 ACC=$D/home-x64
 R=$D/install-home-x64
 [ -e "$ACC" ] && { echo "$ACC exists: the acceptance home is installed once"; exit 2; }

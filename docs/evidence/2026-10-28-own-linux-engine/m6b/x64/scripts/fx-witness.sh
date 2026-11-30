@@ -3,7 +3,7 @@
 # every successful execve of an engine binary (sky_linux_*, cua-engine) and every open of the vendor client's service.js,
 # by path, with counts, and the count of trace lines naming any runtimes/ path. Then each named binary's SHA-256.
 set -eu
-T=/Users/new/.local/share/cua-171/t173
+T=/Users/owner/.local/share/cua-171/t173
 for step in E1 FB; do
   tr=$T/run/fixture-trace/$step.strace.gz
   out=$T/run/fixture-trace/$step.process-paths.txt

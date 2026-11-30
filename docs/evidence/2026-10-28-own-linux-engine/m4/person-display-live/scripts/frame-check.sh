@@ -3,7 +3,7 @@
 # parent, then the parent's parent up to the root), ids only: xwininfo's lines are cut to the parent's id inside the
 # pipe, so no title is printed or kept.
 # usage: frame-check.sh <finding window id> <owner window id>
-H=/Users/new
+H=/Users/owner
 X() { DISPLAY=:0 XAUTHORITY=$H/.Xauthority timeout 5 "$@"; }
 if X xprop -id "$1" WM_CLASS >/dev/null 2>&1; then echo "$1 exists now"; else echo "$1 does not exist now"; fi
 w=$2

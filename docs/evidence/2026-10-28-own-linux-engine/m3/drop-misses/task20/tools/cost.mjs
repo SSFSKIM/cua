@@ -5,7 +5,7 @@
 import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const H = '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
+const H = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff';
 const { Desktop } = await import(`${H}/scenes.mjs`);
 const { Engine } = await import(`${H}/engine.mjs`);
 const { Oracle } = await import(`${H}/oracle.mjs`);

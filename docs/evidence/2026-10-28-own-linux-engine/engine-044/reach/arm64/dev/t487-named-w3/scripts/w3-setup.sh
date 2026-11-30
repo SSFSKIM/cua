@@ -5,9 +5,9 @@
 # the lock). Then, from t147-w3: home-arm64-044's engine sha256 against the pin and `check --pinned`; home-arm64-043's
 # engine sha256 against 0.4.3's pin (dd74e19b…cf1e) and its --version. It stops at the first part that fails.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-w3
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-w3
 HEAD=5f59e5bcbb94c06c1a0327a76c0642e24a48482d
 L="$D/locked.sh h9-arm64"
 export PATH=$D/node24/bin:$PATH

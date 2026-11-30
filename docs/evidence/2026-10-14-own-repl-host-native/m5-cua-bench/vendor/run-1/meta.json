@@ -7,12 +7,12 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-bench",
-    "home": "/home/admin/.local/share/cua-native-baseline/run-438K6t",
-    "userHome": "/home/admin/.local/share/cua-native-baseline/run-438K6t/home",
+    "home": "/home/user/.local/share/cua-native-baseline/run-438K6t",
+    "userHome": "/home/user/.local/share/cua-native-baseline/run-438K6t/home",
     "token": "b2611aad-a2a8-4e27-82a8-8d205eed6e5d",
     "xSession": {
       "DISPLAY": ":0",
-      "XAUTHORITY": "/home/admin/.Xauthority",
+      "XAUTHORITY": "/home/user/.Xauthority",
       "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1001/bus",
       "XDG_RUNTIME_DIR": "/run/user/1001",
       "XDG_DATA_DIRS": "/usr/local/share/:/usr/share/:/var/lib/snapd/desktop"
@@ -20,12 +20,12 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/node/24.22.0/bin/node",
+      "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
   "controllerIdentity": {
-    "hostname": "SK.local",
+    "hostname": "host.local",
     "platform": "darwin",
     "arch": "arm64",
     "os": "25.6.0",
@@ -35,10 +35,10 @@
       "count": 10
     }
   },
-  "userHome": "/home/admin/.local/share/cua-native-baseline/run-438K6t/home",
+  "userHome": "/home/user/.local/share/cua-native-baseline/run-438K6t/home",
   "xSession": {
     "DISPLAY": ":0",
-    "XAUTHORITY": "/home/admin/.Xauthority",
+    "XAUTHORITY": "/home/user/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1001/bus",
     "XDG_RUNTIME_DIR": "/run/user/1001",
     "XDG_DATA_DIRS": "/usr/local/share/:/usr/share/:/var/lib/snapd/desktop"
@@ -81,7 +81,7 @@
         "codex/nodeReplExecutionDurationMs": 204,
         "cua/taskId": "8a51ba23-fc9d-487e-9c62-86aec8b7ddd7",
         "cua/nativeExecution": {
-          "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+          "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         }
       }
@@ -96,7 +96,7 @@
         "codex/nodeReplExecutionDurationMs": 205,
         "cua/taskId": "d21ab60e-00b2-4f33-b3b5-800ee5d68318",
         "cua/nativeExecution": {
-          "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+          "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         }
       }
@@ -111,7 +111,7 @@
         "codex/nodeReplExecutionDurationMs": 200,
         "cua/taskId": "b24336c2-f4aa-4eca-b5f3-a4ad99c86ce7",
         "cua/nativeExecution": {
-          "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+          "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         }
       }
@@ -126,7 +126,7 @@
         "codex/nodeReplExecutionDurationMs": 194,
         "cua/taskId": "41828ff5-8998-41a3-aabc-6bee66a00a70",
         "cua/nativeExecution": {
-          "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+          "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         }
       }
@@ -141,7 +141,7 @@
         "codex/nodeReplExecutionDurationMs": 192,
         "cua/taskId": "d11e3de6-9c26-4c6b-b3cc-310d29259a21",
         "cua/nativeExecution": {
-          "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+          "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         }
       }
@@ -156,7 +156,7 @@
         "codex/nodeReplExecutionDurationMs": 197,
         "cua/taskId": "19b73aaf-1d25-43cb-81eb-5e7fea67e793",
         "cua/nativeExecution": {
-          "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+          "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         }
       }
@@ -170,7 +170,7 @@
     "CUA_SHIM_PERSIST": "session",
     "CUA_SHIM_SECRETS": "off",
     "DISPLAY": ":0",
-    "XAUTHORITY": "/home/admin/.Xauthority",
+    "XAUTHORITY": "/home/user/.Xauthority",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1001/bus",
     "XDG_RUNTIME_DIR": "/run/user/1001",
     "XDG_DATA_DIRS": "/usr/local/share/:/usr/share/:/var/lib/snapd/desktop"
@@ -192,11 +192,11 @@
   "elicitations": [],
   "complete": true,
   "commit": "b3cb6dbfde346a7e1e90bd2bc065052853aec056",
-  "checkout": "/home/admin/Developer/GitHub/cua-parity",
-  "home": "/home/admin/.local/share/cua-native-baseline/run-438K6t",
+  "checkout": "/home/user/Developer/GitHub/cua-parity",
+  "home": "/home/user/.local/share/cua-native-baseline/run-438K6t",
   "node": "v22.23.3",
   "ownNode": {
-    "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/node/24.22.0/bin/node",
+    "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -295,7 +295,7 @@
   },
   "x": {
     "display": ":0",
-    "xauthority": "/home/admin/.Xauthority",
+    "xauthority": "/home/user/.Xauthority",
     "xauthorityPresent": true,
     "bus": "unix:path=/run/user/1001/bus"
   },
@@ -304,7 +304,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/home/admin/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
+    "path": "/home/user/.local/share/cua-native-baseline/run-438K6t/runtimes/26.928.40906-linux-arm64/cua_node/bin/node",
     "version": "v24.21.0"
   },
   "service": {

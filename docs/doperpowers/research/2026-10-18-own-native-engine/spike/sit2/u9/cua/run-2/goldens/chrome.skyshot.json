@@ -1,6 +1,6 @@
 {
  "app": {
-  "appPath": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+  "appPath": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
   "bundleIdentifier": "com.google.chrome.for.testing",
   "displayName": "Google Chrome for Testing",
   "pid": 68796
@@ -3486,7 +3486,7 @@
  "revision": 1,
  "screenshot": {
   "height": 1520,
-  "url": "file:///Users/new/Library/Application%20Support/cua-spike-vendor/run/0393017d-4e6f-4b36-8221-225bcaf3ae7f/tmp/cua-engine-screenshots/cua-engine-67986-1-CD9E3FED.jpg",
+  "url": "file:///Users/owner/Library/Application%20Support/cua-spike-vendor/run/0393017d-4e6f-4b36-8221-225bcaf3ae7f/tmp/cua-engine-screenshots/cua-engine-67986-1-CD9E3FED.jpg",
   "width": 2000
  },
  "selectedElements": [],

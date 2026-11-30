@@ -1,4 +1,4 @@
-# /Users/new/.local/share/cua-171/task130/out/floor-tail
+# /Users/owner/.local/share/cua-171/task130/out/floor-tail
 
 | lane | cell | drags | joined to stats | landed (right place) | stale-position drop | false ok | honest notices (unconfirmed / hold / other) | refused | never took | gate fired / skipped | bound expired | step added ms p50 / p95 / max | path end to release ms p50 / max | press to release ms p50 / p95 / max |
 |---|---|---:|---:|---:|---:|---:|---|---:|---:|---|---:|---|---|---|

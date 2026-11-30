@@ -26,7 +26,7 @@ extension `mmlmfjhmonkocbjadbfplnigmagldckm` 0.4.0 `lib/background.mjs`, `CJ` = 
 ```sh
 node scripts/probe-chrome-contract.mjs --fixtures --report /tmp/cua-chrome-contract-fixtures.json   # ~4 s
 export CUA_HOME="$(mktemp -d /tmp/cua-m7.XXXXXX)"
-node bin/cua.mjs install --archive /Users/new/codex-app-src/_dist/ChatGPT-darwin-arm64-26.928.40906.zip   # verified
+node bin/cua.mjs install --archive /Users/owner/codex-app-src/_dist/ChatGPT-darwin-arm64-26.928.40906.zip   # verified
 node scripts/probe-chrome-contract.mjs --vendor --report /tmp/cua-chrome-contract-vendor.json        # 12.5 s
 npm test                                                                                              # 188/188
 ```

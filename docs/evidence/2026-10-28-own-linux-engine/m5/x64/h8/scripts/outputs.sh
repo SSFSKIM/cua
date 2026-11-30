@@ -7,10 +7,10 @@
 #  - the H1 cross-check against H6's record (h1-compare.mjs).
 # Each is run only for the steps whose directories exist.
 set -u
-T=/Users/new/.local/share/cua-171/task135
-O=/Users/new/.local/share/cua-171/m5/out-x64-h8
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
-H6=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h6/out
+T=/Users/owner/.local/share/cua-171/task135
+O=/Users/owner/.local/share/cua-171/m5/out-x64-h8
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64
+H6=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h6/out
 res() { ls "$O/$1.pinned-release/run/results.jsonl"* 2>/dev/null | head -1; }
 node "$T/step-table.mjs" "$O" "$G" pinned-release > "$T/step-table.md"
 node "$G/scripts/linux-engine-gate/settle-check.mjs" "$O"/*.pinned-release > "$T/settle.txt" 2>&1

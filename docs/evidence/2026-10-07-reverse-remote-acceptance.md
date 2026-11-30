@@ -45,7 +45,7 @@ The Linux VM was already offline before the restart (its last `offline` was 00:1
 
 ```
 installed the launchd job com.ssfskim.cua.agent …
-  runs    /Users/new/.nvm/versions/node/v22.23.2/bin/node /Users/new/Developer/GitHub/cua/bin/cua.mjs agent run --relay
+  runs    /Users/owner/.nvm/versions/node/v22.23.2/bin/node /Users/owner/Developer/GitHub/cua/bin/cua.mjs agent run --relay
   status  running, pid 38960
 ```
 

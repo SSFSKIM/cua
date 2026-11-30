@@ -7,20 +7,20 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "mini",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-OVziAU",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/home",
     "token": "8669e58c-cc61-476e-8c6e-9f325d8d5e9f",
     "xSession": {},
-    "tmpdir": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/harness-tmp",
+    "tmpdir": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/harness-tmp",
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
   "controllerIdentity": {
-    "hostname": "SK.local",
+    "hostname": "host.local",
     "platform": "darwin",
     "arch": "arm64",
     "os": "25.6.0",
@@ -30,12 +30,12 @@
       "count": 10
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/home",
   "xSession": {},
   "deviceIdentity": {
     "alias": "mini",
     "arch": "arm64",
-    "hostname": "Mac-mini.local",
+    "hostname": "host.local",
     "os": {
       "name": "macOS",
       "version": "27.0",
@@ -75,7 +75,7 @@
         },
         "cua/taskId": "0b48d649-fa86-4b52-b1b8-a3a8681aee6a",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -98,7 +98,7 @@
         },
         "cua/taskId": "1d8a045f-b793-487e-8931-787245dc6f99",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -121,7 +121,7 @@
         },
         "cua/taskId": "f10e34ed-8199-4717-9748-bd6721d799d0",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -144,7 +144,7 @@
         },
         "cua/taskId": "3ef365d4-e4e3-4162-99b3-88abf2577afc",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -167,7 +167,7 @@
         },
         "cua/taskId": "bb4f9e2c-baa0-4eeb-aae9-1ab9c66741e3",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -202,11 +202,11 @@
   "elicitations": [],
   "complete": true,
   "commit": "90cbfe0bd6f21cbde9b656392ee1f2b8dccbc754",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-OVziAU",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU",
   "node": "v24.18.0",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -240,7 +240,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-OVziAU/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

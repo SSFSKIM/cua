@@ -441,7 +441,7 @@
  ],
  "truncated": null,
  "screenshot": {
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-44701-1-D606B8B9.jpg",
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-44701-1-D606B8B9.jpg",
   "height": 1520,
   "scale": 2,
   "width": 2000
@@ -449,7 +449,7 @@
  "app": {
   "pid": 46219,
   "bundleIdentifier": "com.google.chrome.for.testing",
-  "appPath": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+  "appPath": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
   "catalyst": false,
   "displayName": "Google Chrome for Testing"
  },

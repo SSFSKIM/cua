@@ -1,6 +1,6 @@
 # cua #115 map: Codex CLI, CODEX_HOME and the sandbox launcher
 
-Repo `/Users/new/Developer/GitHub/cua` at main 76c3b84. Read-only. I never opened auth.json or any token or key file; I listed `auth.json` by name and size only.
+Repo `/Users/owner/Developer/GitHub/cua` at main 76c3b84. Read-only. I never opened auth.json or any token or key file; I listed `auth.json` by name and size only.
 
 **Two corrections to the ticket's premise**
 - **Secret-store read-deny does not exist.** No sandbox profile and no acceptance item denies a cell the secret store. The shipped trust model is the opposite:

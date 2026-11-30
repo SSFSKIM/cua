@@ -3,9 +3,9 @@
 # commit, and the harness's xprobe built into the same target directory and copied where the harness looks for it.
 # Cargo through the host-lock wrapper (holder m5-hold042).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task113
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/t113-hold042
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t113-hold042
 E=$W/native/linux-engine
 export PATH=$D/bin:$PATH CUA_LOCK_HOLDER=m5-hold042
 cd "$E" || exit 2

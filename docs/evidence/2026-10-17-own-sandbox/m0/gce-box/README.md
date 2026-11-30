@@ -42,7 +42,7 @@ Host cua-gce
     IdentityFile ~/.ssh/cua-gce_ed25519
     IdentitiesOnly yes
     HostKeyAlias cua-gce
-    ProxyCommand /Users/new/.ssh/cua-gce-connect.sh
+    ProxyCommand /Users/owner/.ssh/cua-gce-connect.sh
 ```
 
 `~/.ssh/cua-gce-connect.sh` connects to the last address it resolved (cached in `~/.ssh/cua-gce.ip`) and, when that does not answer within 5 s, asks `gcloud compute instances describe cua-gce --zone europe-west4-a` for the current one (about 1.9 s), caches it and connects. `HostKeyAlias` keeps the host key bound to the instance whatever its address, so a reused address of someone else's machine fails closed.

@@ -29,7 +29,7 @@ Processes nettop listed during the session whose ancestry could not be read to l
 Internet sockets of the tree seen by lsof: 0
 
 Unix sockets of the tree: 18 (17 between tree processes, 1 to a process outside the tree, 0 with no peer named)
-  79304 node_repl -> 66707 node /Users/new/Developer/GitHub/cua/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/ (parent 68127 Google Chrome)
+  79304 node_repl -> 66707 node /Users/owner/Developer/GitHub/cua/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/ (parent 68127 Google Chrome)
 
 Files under state/codex the tree held open: 2
   79445 codex (codex sandbox (seatbelt wrapper)): state/codex/tmp/arg0/codex-arg0kusW8T/.lock

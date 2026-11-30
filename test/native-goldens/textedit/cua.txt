@@ -1,5 +1,5 @@
 Window: "cua-scene.rtf", App: TextEdit.
-0 standard window cua-scene.rtf, URL: file:///Users/new/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf, Secondary Actions: Raise
+0 standard window cua-scene.rtf, URL: file:///Users/xxx/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf, Secondary Actions: Raise
 	1 scroll area Secondary Actions: Scroll Left, Scroll Right, Scroll Up, Scroll Down
 		2 text entry area (settable) ID: First Text View, Value: cua scene document\n**Bold scene line**\nLine 01\nLine 02\nLine 03\nLine 04\nLine 05\nLine 06\nLine 07\nLine 08\nLine 09\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\nLine 16\nLine 17\nLine 18\nLine 19\nLine 20\nLine 21\nLine 22\nLine 23\nLine 24\nLine 25\nLine 26\nLine 27\nLine 28\nLine 29\nLine 30\nLine 31\nLine 32\nLine 33\nLine 34\nLine 35\nLine 36\nLine 37\nLine 38\nLine 39\nLine 40\nLine 41\nLine 42\nLine 43\nLine 44\nLine 45\nLine 46\nLine 47\nLine 48\nLine 49\nLine 50\nLine 51\nLine 52\nLine 53\nLine 54\nLine 55\nLine 56\nLine 57\nLine 58\nLine 59\nLine 60
 		3 scroll bar (disabled, settable, float) 0.1851851791143417

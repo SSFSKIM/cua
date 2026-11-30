@@ -3,7 +3,7 @@
 # (run-sitting.sh). The next one starts only when the one before ended "sitting done", exit 0, with no hold-sittings;
 # any other end (a NOT CLEAR, a route-D stop, any V5 failure) stops the chain for the controller.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task109
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/chain.log"; }
 for mode in v5 f2 f3; do

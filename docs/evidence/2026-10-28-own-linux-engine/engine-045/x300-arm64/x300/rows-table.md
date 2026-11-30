@@ -1,4 +1,4 @@
-# /Users/new/.local/share/cua-171/task160/out/x300: Chrome t14-floor left, development, not counted
+# /Users/owner/.local/share/cua-171/task160/out/x300: Chrome t14-floor left, development, not counted
 
 Times in ms after the press unless named. "last step" is the path's last step (`hold.path_ms`); "vs floor_until" is that step after the take less `hold.floor_until_ms`.
 

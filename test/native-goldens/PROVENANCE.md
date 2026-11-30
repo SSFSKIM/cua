@@ -20,7 +20,7 @@ observations that rendered alike, and every vendor text was read only after cua'
 
 Both lanes share the following:
 - the recording, 2026-10-21T04:57:08.947Z to 2026-10-21T04:59:37.652Z, on device `mini` (Mac14,12), macOS 27.0 (26A428), display scale 2;
-- the harness checkout at `0b44493ef562d0fd6d04441202b6a2bf1f50f3b7`, whose engine build is the approved one, and the run directory `/Users/new/Library/Caches/cua-harness/native-goldens` on the device;
+- the harness checkout at `0b44493ef562d0fd6d04441202b6a2bf1f50f3b7`, whose engine build is the approved one, and the run directory `/Users/xxx/Library/Caches/cua-harness/native-goldens` on the device;
 - Chrome for Testing 155.0.8059.84 and the Electron fixture 44.9.0-23c8b77691d0.
 
 Each scene's window frame in points, as cua's observations read it (Finder's one window holds every capture of its

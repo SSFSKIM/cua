@@ -43,7 +43,7 @@
   "jsAnswers": 22,
   "attestationOk": true,
   "answeringNode": [
-   "/Users/new/.local/share/cua-parity-maws/cua-home-aFBTlb/node/24.22.0/bin/node"
+   "/Users/owner/.local/share/cua-parity-maws/cua-home-aFBTlb/node/24.22.0/bin/node"
   ],
   "signals": [
    "SIGTERM"
@@ -107,7 +107,7 @@
   "jsAnswers": 22,
   "attestationOk": true,
   "answeringNode": [
-   "/Users/new/.local/share/cua-parity-maws/cua-home-AWGdh3/node/24.22.0/bin/node"
+   "/Users/owner/.local/share/cua-parity-maws/cua-home-AWGdh3/node/24.22.0/bin/node"
   ],
   "signals": [
    "SIGTERM"
@@ -171,7 +171,7 @@
   "jsAnswers": 22,
   "attestationOk": true,
   "answeringNode": [
-   "/Users/new/.local/share/cua-parity-maws/cua-home-AebB0p/node/24.22.0/bin/node"
+   "/Users/owner/.local/share/cua-parity-maws/cua-home-AebB0p/node/24.22.0/bin/node"
   ],
   "signals": [
    "SIGTERM"

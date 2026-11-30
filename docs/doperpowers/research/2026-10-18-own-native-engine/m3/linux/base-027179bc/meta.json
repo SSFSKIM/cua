@@ -9,7 +9,7 @@
   "node": "v22.23.3",
   "runtimeRelease": "26.928.40906-linux-arm64",
   "ownNode": {
-    "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+    "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "nodeMode": "managed",
@@ -565,8 +565,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -574,12 +574,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -593,15 +593,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-VLxl24",
+          "home": "/home/user/.cp/cua-m4t1-cap-VLxl24",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-VLxl24/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-VLxl24/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -623,8 +623,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -632,12 +632,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -651,15 +651,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-Shp8PQ",
+          "home": "/home/user/.cp/cua-m4t1-cap-Shp8PQ",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-Shp8PQ/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-Shp8PQ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -681,8 +681,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -690,12 +690,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -709,15 +709,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-OBMVGU",
+          "home": "/home/user/.cp/cua-m4t1-cap-OBMVGU",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-OBMVGU/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-OBMVGU/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -739,8 +739,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -748,12 +748,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -767,15 +767,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-8teWXW",
+          "home": "/home/user/.cp/cua-m4t1-cap-8teWXW",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-8teWXW/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-8teWXW/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -797,8 +797,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -806,12 +806,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -825,15 +825,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-RShcyB",
+          "home": "/home/user/.cp/cua-m4t1-cap-RShcyB",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-RShcyB/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-RShcyB/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -855,8 +855,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -864,12 +864,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -883,15 +883,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-xenbjY",
+          "home": "/home/user/.cp/cua-m4t1-cap-xenbjY",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-xenbjY/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-xenbjY/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -913,8 +913,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -922,12 +922,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -941,15 +941,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-3zP87b",
+          "home": "/home/user/.cp/cua-m4t1-cap-3zP87b",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-3zP87b/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-3zP87b/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -971,8 +971,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -980,12 +980,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -999,15 +999,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-7lSkOZ",
+          "home": "/home/user/.cp/cua-m4t1-cap-7lSkOZ",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-7lSkOZ/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-7lSkOZ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1029,8 +1029,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1038,12 +1038,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1057,15 +1057,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-S0A10n",
+          "home": "/home/user/.cp/cua-m4t1-cap-S0A10n",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-S0A10n/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-S0A10n/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1087,8 +1087,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1096,12 +1096,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1115,15 +1115,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-aqbiWT",
+          "home": "/home/user/.cp/cua-m4t1-cap-aqbiWT",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-aqbiWT/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-aqbiWT/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1145,8 +1145,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1154,12 +1154,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1173,15 +1173,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-3GJVQx",
+          "home": "/home/user/.cp/cua-m4t1-cap-3GJVQx",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-3GJVQx/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-3GJVQx/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1203,8 +1203,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1212,12 +1212,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1231,15 +1231,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-WpXA04",
+          "home": "/home/user/.cp/cua-m4t1-cap-WpXA04",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-WpXA04/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-WpXA04/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1261,8 +1261,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1270,12 +1270,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1289,15 +1289,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-t1vbBf",
+          "home": "/home/user/.cp/cua-m4t1-cap-t1vbBf",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-t1vbBf/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-t1vbBf/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1319,8 +1319,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1328,12 +1328,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1347,15 +1347,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-2gjYFH",
+          "home": "/home/user/.cp/cua-m4t1-cap-2gjYFH",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-2gjYFH/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-2gjYFH/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1377,8 +1377,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1386,12 +1386,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1405,15 +1405,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-mRTyMo",
+          "home": "/home/user/.cp/cua-m4t1-cap-mRTyMo",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-mRTyMo/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-mRTyMo/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1435,8 +1435,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1444,12 +1444,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1463,15 +1463,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-hziU0Y",
+          "home": "/home/user/.cp/cua-m4t1-cap-hziU0Y",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-hziU0Y/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-hziU0Y/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1494,8 +1494,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1503,12 +1503,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1522,15 +1522,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-rEgCnz",
+          "home": "/home/user/.cp/cua-m4t1-cap-rEgCnz",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-rEgCnz/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-rEgCnz/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1553,8 +1553,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1562,12 +1562,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1581,15 +1581,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-Tb0cRp",
+          "home": "/home/user/.cp/cua-m4t1-cap-Tb0cRp",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-Tb0cRp/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-Tb0cRp/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1612,8 +1612,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1621,12 +1621,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1640,15 +1640,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-wNP3O2",
+          "home": "/home/user/.cp/cua-m4t1-cap-wNP3O2",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-wNP3O2/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-wNP3O2/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1671,8 +1671,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1680,12 +1680,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1699,15 +1699,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-NBZsdJ",
+          "home": "/home/user/.cp/cua-m4t1-cap-NBZsdJ",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-NBZsdJ/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-NBZsdJ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1730,8 +1730,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1739,12 +1739,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1758,15 +1758,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-RPDOHp",
+          "home": "/home/user/.cp/cua-m4t1-cap-RPDOHp",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-RPDOHp/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-RPDOHp/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1789,8 +1789,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1798,12 +1798,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1817,15 +1817,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-ROIr9B",
+          "home": "/home/user/.cp/cua-m4t1-cap-ROIr9B",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-ROIr9B/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-ROIr9B/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1848,8 +1848,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1857,12 +1857,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1876,15 +1876,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-CVkuFe",
+          "home": "/home/user/.cp/cua-m4t1-cap-CVkuFe",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-CVkuFe/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-CVkuFe/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1907,8 +1907,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1916,12 +1916,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1935,15 +1935,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-7xRjPJ",
+          "home": "/home/user/.cp/cua-m4t1-cap-7xRjPJ",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-7xRjPJ/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-7xRjPJ/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -1966,8 +1966,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -1975,12 +1975,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -1994,15 +1994,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-4cjVoz",
+          "home": "/home/user/.cp/cua-m4t1-cap-4cjVoz",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-4cjVoz/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-4cjVoz/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2025,8 +2025,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2034,12 +2034,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2053,15 +2053,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-IpTFxB",
+          "home": "/home/user/.cp/cua-m4t1-cap-IpTFxB",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-IpTFxB/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-IpTFxB/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2084,8 +2084,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2093,12 +2093,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2112,15 +2112,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-gtsgkr",
+          "home": "/home/user/.cp/cua-m4t1-cap-gtsgkr",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-gtsgkr/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-gtsgkr/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2143,8 +2143,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2152,12 +2152,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2171,15 +2171,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-Rd9Bbm",
+          "home": "/home/user/.cp/cua-m4t1-cap-Rd9Bbm",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-Rd9Bbm/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-Rd9Bbm/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2202,8 +2202,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2211,12 +2211,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2230,15 +2230,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-lQBi36",
+          "home": "/home/user/.cp/cua-m4t1-cap-lQBi36",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-lQBi36/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-lQBi36/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2261,8 +2261,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2270,12 +2270,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2289,15 +2289,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-LUSTRG",
+          "home": "/home/user/.cp/cua-m4t1-cap-LUSTRG",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-LUSTRG/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-LUSTRG/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2320,8 +2320,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2329,12 +2329,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2348,15 +2348,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-09xHwx",
+          "home": "/home/user/.cp/cua-m4t1-cap-09xHwx",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-09xHwx/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-09xHwx/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2379,8 +2379,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2388,12 +2388,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2407,15 +2407,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-TpEFqd",
+          "home": "/home/user/.cp/cua-m4t1-cap-TpEFqd",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-TpEFqd/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-TpEFqd/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2438,8 +2438,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2447,12 +2447,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2466,15 +2466,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-j6GYbS",
+          "home": "/home/user/.cp/cua-m4t1-cap-j6GYbS",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-j6GYbS/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-j6GYbS/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"
@@ -2497,8 +2497,8 @@
         "version": "0.5.0"
       },
       "executionFacts": {
-        "checkout": "/home/admin/Developer/GitHub/cua-parity",
-        "home": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+        "checkout": "/home/user/Developer/GitHub/cua-parity",
+        "home": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
         "commit": "027179bcff0e3a94ea2e8b500b49845cb0998b21",
         "dirty": false,
         "release": "26.928.40906-linux-arm64",
@@ -2506,12 +2506,12 @@
         "runtimeNode": "v24.21.0",
         "platform": "linux",
         "ownNode": {
-          "path": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
+          "path": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "browserRoute": {
           "route": "cua",
-          "recordPath": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
+          "recordPath": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3/chrome/cua-registration.json",
           "chatgptRecordPath": null,
           "manifests": []
         },
@@ -2525,15 +2525,15 @@
             "display": ":0",
             "displaySource": "prepared-X-session (process environment unavailable)",
             "profileDirectory": "Default",
-            "registrationHome": "/home/admin/.local/share/cua-parity-remote/parity-KLvtP3",
+            "registrationHome": "/home/user/.local/share/cua-parity-remote/parity-KLvtP3",
             "unrecordedFlagNames": [],
             "omittedPositionalArguments": 0
           }
         ],
         "answeringHost": {
-          "home": "/home/admin/.cp/cua-m4t1-cap-YtFmB6",
+          "home": "/home/user/.cp/cua-m4t1-cap-YtFmB6",
           "ownNode": {
-            "path": "/home/admin/.cp/cua-m4t1-cap-YtFmB6/node/24.22.0/bin/node",
+            "path": "/home/user/.cp/cua-m4t1-cap-YtFmB6/node/24.22.0/bin/node",
             "version": "v24.22.0"
           },
           "nodeMode": "managed"

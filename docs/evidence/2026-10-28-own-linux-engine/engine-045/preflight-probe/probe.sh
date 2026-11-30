@@ -7,9 +7,9 @@
 set -u
 OUT=$1
 mkdir -p "$OUT"
-P=/Users/new/.local/share/cua-171/task158/probe
-XPROBE=/Users/new/.local/share/cua-171/task158/target/release/xprobe
-CHROME=/Users/new/.local/share/cua-171/chrome-stable/158.0.8127.36-1/bin/google-chrome
+P=/Users/owner/.local/share/cua-171/task158/probe
+XPROBE=/Users/owner/.local/share/cua-171/task158/target/release/xprobe
+CHROME=/Users/owner/.local/share/cua-171/chrome-stable/158.0.8127.36-1/bin/google-chrome
 REAL=158
 FAKE=159
 for d in $REAL $FAKE; do

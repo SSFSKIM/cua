@@ -4,9 +4,9 @@
 # the gate split, derived (task 135's l4d-h8.mjs, unchanged: its derived gate and schedule are 0.4.3's rule and do not
 # know #512's overran rows), and the L4d Chrome rows' own release_sync table (release-sync.mjs, task 162).
 set -u
-T=/Users/new/.local/share/cua-171/task162
-O=/Users/new/.local/share/cua-171/m5/out-x64-h10
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t162-x64
+T=/Users/owner/.local/share/cua-171/task162
+O=/Users/owner/.local/share/cua-171/m5/out-x64-h10
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t162-x64
 node "$T/step-table.mjs" "$O" "$G" pinned-release H1,H2,L4a,L4d > "$T/step-table.md" 2>&1
 echo "step-table exit $?"
 (cd "$O" && python3 -I "$T/rests.py" H1.pinned-release/run/results.jsonl H2.pinned-release/run/results.jsonl L4a.pinned-release/run/results.jsonl L4d.pinned-release/run/results.jsonl) > "$T/rests.txt" 2>&1

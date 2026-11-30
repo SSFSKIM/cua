@@ -4,14 +4,14 @@
 # wrappers: (b') gated and `tail` gated, from the same binary. Development builds, never released.
 # usage: arm-build.sh <commit>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task130
 c=$1
 mkdir -p "$T/bin" "$T/out"
-cd /Users/new/Developer/GitHub/cua || exit 2
+cd /Users/owner/Developer/GitHub/cua || exit 2
 git fetch -q origin m5-p459
 [ -d .claude/worktrees/t130-p459 ] || git worktree add -q --detach .claude/worktrees/t130-p459 "$c"
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/t130-p459
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t130-p459
 git -C "$W" checkout -q --detach "$c"
 sha=$(git -C "$W" rev-parse --short=8 HEAD)
 cd "$W/native/linux-engine" || exit 2

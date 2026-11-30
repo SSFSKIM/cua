@@ -7,7 +7,7 @@ identical to harness-487 at 2f367ae2. It was given the scene row's Electron wind
 The aim is read by its content (`aimProven`): the root point inside the recorded source rectangle, the parked point
 equal to it, and the scene's Electron window in the parked chain.
 
-The script is task 142's scratch /Users/new/.local/share/cua-171/task142/regrade-w3-runs.mjs, run from the checkout:
+The script is task 142's scratch /Users/owner/.local/share/cua-171/task142/regrade-w3-runs.mjs, run from the checkout:
 
     node regrade-w3-runs.mjs scripts/linux-engine-diff/drop-signals-judge.mjs \
       <044 results.jsonl.gz> <043 results.jsonl.gz>

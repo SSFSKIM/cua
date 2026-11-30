@@ -19,7 +19,7 @@
    "first": 0.208,
    "argv": "node session.mjs runs/sigterm-1 sigterm",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock"
@@ -34,9 +34,9 @@
    "ppid": 2623276,
    "pgid": 2623287,
    "first": 0.325,
-   "argv": "/Users/new/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2623276",
+   "argv": "/Users/owner/.local/share/cua-171/live-43/scripts/linux-engine-diff/xprobe/target/release/xprobe watchdog --display :1 --interval-ms 2000 --bound-ms 5000 --grace-ms 20000 --stop 2623276",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock"
@@ -53,7 +53,7 @@
    "first": 0.325,
    "argv": "Xvfb -displayfd 3 -noreset -screen 0 1280x800x24 -nolisten tcp",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock"
@@ -70,14 +70,14 @@
    "first": 0.432,
    "argv": "openbox",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock",
     "DISPLAY": ":1"
    },
    "paths": [
-    "/Users/new/.cache/openbox/openbox.log"
+    "/Users/owner/.cache/openbox/openbox.log"
    ],
    "last": 3.797
   },
@@ -90,7 +90,7 @@
    "first": 0.539,
    "argv": "xterm -T person -e sleep 100000",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock",
@@ -108,7 +108,7 @@
    "first": 0.539,
    "argv": "sleep 100000",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock",
@@ -124,9 +124,9 @@
    "ppid": 2623276,
    "pgid": 2623271,
    "first": 0.758,
-   "argv": "/usr/bin/node /Users/new/.local/share/cua-171/task46/driver.mjs sigterm runs/sigterm-1 :1",
+   "argv": "/usr/bin/node /Users/owner/.local/share/cua-171/task46/driver.mjs sigterm runs/sigterm-1 :1",
    "env": {
-    "HOME": "/Users/new",
+    "HOME": "/Users/owner",
     "XDG_RUNTIME_DIR": "/run/user/501",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
     "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock",
@@ -138,7 +138,7 @@
  ],
  "home_paths_by_comm": {
   "openbox": [
-   "/Users/new/.cache/openbox/openbox.log"
+   "/Users/owner/.cache/openbox/openbox.log"
   ]
  }
 }

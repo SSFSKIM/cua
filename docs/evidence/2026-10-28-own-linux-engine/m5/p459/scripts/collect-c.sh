@@ -1,9 +1,9 @@
 #!/bin/bash
 # Task 126: the option (c) cost tables and the V5 gate estimates into the evidence (ruling 981).
 set -u
-S=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459-scratch
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/docs/evidence/2026-10-28-own-linux-engine/m5/p459
-D=/Users/new/.local/share/cua-171
+S=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459-scratch
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/docs/evidence/2026-10-28-own-linux-engine/m5/p459
+D=/Users/owner/.local/share/cua-171
 mkdir -p "$E/c-cost" "$E/v5-gate"
 cp "$S/c-cost.mjs" "$S/v5-gate.mjs" "$S/collect-c.sh" "$S/p459-x64.sh" "$S/arm-chain2.sh" "$E/scripts/"
 for set in "$@"; do

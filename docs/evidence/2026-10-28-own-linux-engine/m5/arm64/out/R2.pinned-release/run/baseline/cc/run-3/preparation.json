@@ -1,7 +1,7 @@
 {
   "device": "cua-171-arm64",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA.home",
   "token": "a761111b-e7b9-4cf9-957f-f0f47548c276",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-qLBUZA/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

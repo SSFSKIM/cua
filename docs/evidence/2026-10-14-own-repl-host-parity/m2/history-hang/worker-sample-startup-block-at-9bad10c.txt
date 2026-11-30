@@ -1,8 +1,8 @@
-/Users/new/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/new/Developer/GitHub/cua-parity/src/repl-host/trusted-worker.mjs /private/tmp/c
+/Users/owner/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/owner/Developer/GitHub/cua-parity/src/repl-host/trusted-worker.mjs /private/tmp/c
 
 Analysis of sampling node (pid 78076) every 1 millisecond
 Process:         node [78076]
-Path:            /Users/USER/*/node
+Path:            /Users/owner/*/node
 Load Address:    0x104fe4000
 Identifier:      node
 Version:         0

@@ -3,7 +3,7 @@
 # A harness window gets the focus first, so the WM's fallback never lands on the owner's Chrome.
 set -u
 export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority"
-XPROBE=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/xprobe/target/release/xprobe
+XPROBE=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/xprobe/target/release/xprobe
 DIR="$(mktemp -d /tmp/cua171-xdomin-XXXXXX)"
 win_of() {
   local pid="$1" w p

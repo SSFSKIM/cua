@@ -9,8 +9,8 @@ the vendor's), so a run cannot pass on the wrong service.
 ## Linux (acceptance 9): PASS on both services
 
 The cua-linux Tart VM (aarch64, Ubuntu 24.04, Chrome 154, Node 22.23.3), user `admin`, over ssh with the X session's
-environment `DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority`. The branch was cloned to `~/cua-m4` (`npm ci`). The cua
-route's home is the VM's existing `CUA_HOME=/home/admin/.local/share/cua-h4` (profile `me` = Chrome `Default`, bound
+environment `DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority`. The branch was cloned to `~/cua-m4` (`npm ci`). The cua
+route's home is the VM's existing `CUA_HOME=/home/user/.local/share/cua-h4` (profile `me` = Chrome `Default`, bound
 2026-10-07 to extension instance ee43424f-…, cua extension 0.3.0 force-installed); for the runs its launcher was
 re-registered from `~/cua-m4` (`node bin/cua.mjs chrome register`) so the host is this branch's, and restored to `~/cua`
 afterwards. Chrome was started for the runs (`google-chrome --profile-directory=Default
@@ -18,7 +18,7 @@ afterwards. Chrome was started for the runs (`google-chrome --profile-directory=
 for `setFiles` (`docs/evidence/2026-10-08-downloads-dialogs-chooser.md`, "File chooser").
 
 ```
-cd ~/cua-m4 && export DISPLAY=:0 XAUTHORITY=/home/admin/.Xauthority CUA_HOME=/home/admin/.local/share/cua-h4
+cd ~/cua-m4 && export DISPLAY=:0 XAUTHORITY=/home/user/.Xauthority CUA_HOME=/home/user/.local/share/cua-h4
 CUA_BROWSER_SERVICE=cua    CUA_SHIM_SURFACES=browser node scripts/accept/linux-chrome.mjs me           # exit 0, PASS
 CUA_BROWSER_SERVICE=cua    CUA_SHIM_SURFACES=browser node scripts/accept/linux-chrome-features.mjs me  # exit 0, PASS
 CUA_BROWSER_SERVICE=vendor CUA_SHIM_SURFACES=browser node scripts/accept/linux-chrome.mjs me           # exit 0, PASS
@@ -38,7 +38,7 @@ the environment, not the service.
 
 ## MAWS client mode (acceptance 8)
 
-MAWS worktree `/Users/new/Developer/GitHub/MAWS-wt-cua-browser-service`, detached at origin/master d33de1c4,
+MAWS worktree `/Users/owner/Developer/GitHub/MAWS-wt-cua-browser-service`, detached at origin/master d33de1c4,
 `pnpm install --frozen-lockfile`, unchanged (no file edited). Electron 44.4.5, Node 22.23.2.
 
 ### The e2e group as the acceptance names it: 7/7 on both selections, and it does not run cua

@@ -78,7 +78,7 @@ On the #171 VM (x86-64), on the pinned asset:
   - All 11 steps passed: bind gedit by X11 id, type and read back, kernel confinement, screenshot, `launch_app`
     outside the sandbox, `end_task`, approvals, clean exit, no run entry left, `CUA_REPL_HOST=vendor` refused.
   - The most `sky_linux` processes seen at once was 0.
-  - The one engine process was `/Users/new/.local/share/cua/engine/linux/cua-engine`, the child of the trusted
+  - The one engine process was `/Users/owner/.local/share/cua/engine/linux/cua-engine`, the child of the trusted
     worker (`src/repl-host/trusted-worker.mjs`).
 - **Not run here:** the arm64 install. Acceptance 9 on arm64 runs at M5 on the arm64 VM (Decision Log, "M1b
   pre-flight"). The release run tested the arm64 asset natively on GitHub's `ubuntu-24.04-arm` runner.

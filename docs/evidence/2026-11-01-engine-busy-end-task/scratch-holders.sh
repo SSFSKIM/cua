@@ -1,8 +1,8 @@
 #!/bin/bash
 # #237 condition 3 live check: a scratch engine on a private socket under a scratch HOME (no TCC prompts), two stand-in
 # holders, then the branch CLI's status and stop (stop must refuse busy and name them). Cleans up after itself.
-cd /Users/new/Developer/GitHub/cua/.claude/worktrees/fix-237 || exit 2
-H=/Users/new/.claude/jobs/b93055dd/tmp/h237
+cd /Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-237 || exit 2
+H=/Users/owner/.claude/jobs/b93055dd/tmp/h237
 SOCK="$H/Library/Application Support/cua/engine/engine.sock"
 OUT=~/.local/share/237/scratch-holders.log
 rm -rf "$H"; mkdir -p "$H"

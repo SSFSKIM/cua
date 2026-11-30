@@ -22,7 +22,7 @@
 # Task 71's wrap71.py: task 50's wrap50.py with one change, marked `task 71` (a not-yet-accepted connection to the step's
 # own session bus, inside its TMPDIR and the address the connecting process was given, is counted, not flagged).
 # M5's T4: the person is read from the session, never assumed: the account the guard runs as, its uid and the home its
-# passwd entry names (on the #171 x86-64 VM uid 501 and /Users/new, which task 50 wrote in; the arm64 VM's may differ),
+# passwd entry names (on the #171 x86-64 VM uid 501 and /Users/owner, which task 50 wrote in; the arm64 VM's may differ),
 # and the person's runtime directory /run/user/<uid>; wrap-summary.json records them (`person`).
 # M5's copy (task 91, the design session's ruling 773), from M4's pointer-route/scripts/wrap71.py, which stays the record
 # of what ran at H, with one change marked `ruling 773`: task 71's race met on the run's own audit proxy (V5's first

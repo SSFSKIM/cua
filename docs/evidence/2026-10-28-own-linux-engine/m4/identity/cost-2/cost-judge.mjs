@@ -2,8 +2,8 @@
 // T4 build, which ran in both vendor lanes: against each lane alone, and against both lanes pooled (the harness's own
 // bar, the faster lane's median, is biased low when both lanes are one binary). usage: node cost-judge.mjs <results>
 import { readFileSync } from 'node:fs';
-import { median, noiseVerdict, speedLabel, timedMs } from '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/stats.mjs';
-import { medianDifferenceInterval } from '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/events.mjs';
+import { median, noiseVerdict, speedLabel, timedMs } from '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/stats.mjs';
+import { medianDifferenceInterval } from '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/events.mjs';
 
 const rows = readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
   .filter((r) => r.kind === 'sample' && r.series === 'warm');

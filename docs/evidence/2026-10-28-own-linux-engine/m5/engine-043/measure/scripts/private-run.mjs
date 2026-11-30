@@ -20,7 +20,7 @@ if (!root || !dir || !label || sep < 0) {
 const own = rest.slice(0, sep);
 const args = rest.slice(sep + 1);
 const factor = own[0] === '--load-factor' ? Number(own[1]) : 0;
-const HOLD = '/Users/new/.local/share/cua-171/hold-sittings';
+const HOLD = '/Users/owner/.local/share/cua-171/hold-sittings';
 if (existsSync(HOLD)) {
   console.error('hold-sittings present: refusing');
   process.exit(5);

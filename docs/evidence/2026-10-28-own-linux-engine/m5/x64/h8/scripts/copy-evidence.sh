@@ -6,9 +6,9 @@
 # them in scripts/ (item 9's and the pinned home's doctor transcripts in scripts/item9/ and scripts/doctor-home/), with
 # its lock lines.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task135
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h8-x64/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h8
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h8-x64/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h8
 [ -d "$(dirname "$DST")" ] || { echo "no m5-h8-x64 worktree"; exit 2; }
 rm -rf "${DST:?}/out"; mkdir -p "$DST/out"
 rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' --exclude 'STOP' --exclude '*.pid' "$D/m5/out-x64-h8/" "$DST/out/"

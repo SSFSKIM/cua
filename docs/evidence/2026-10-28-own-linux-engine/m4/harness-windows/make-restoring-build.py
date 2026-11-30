@@ -5,7 +5,7 @@ import os
 import shutil
 import sys
 
-WT = '/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff'
+WT = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff'
 out = sys.argv[1]
 shutil.rmtree(out, ignore_errors=True)
 os.makedirs(out)

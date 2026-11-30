@@ -3,7 +3,7 @@
 | | Baseline | Candidate |
 |---|---|---|
 | REPL host | cua | cua |
-| Engine | vendor (answered: sky_linux_x64 of the run's runtime) | cua (answered: cua-engine named by --engine-bin /Users/new/.local/share/cua-171/task74/w5/engine/8ab1cc758983/cua-engine) |
+| Engine | vendor (answered: sky_linux_x64 of the run's runtime) | cua (answered: cua-engine named by --engine-bin /Users/owner/.local/share/cua-171/task74/w5/engine/8ab1cc758983/cua-engine) |
 | Approved engine | – | – |
 | initialize answered by | cua-repl-host 0.5.0 | cua-repl-host 0.5.0 |
 | Commit | 8ab1cc758983e7774cbff74a1cc2fd2d745120bb | 8ab1cc758983e7774cbff74a1cc2fd2d745120bb |
@@ -67,7 +67,7 @@ Outcomes are counted per sample (`n x` the outcome); wall is median / p95 / max 
 
 ## What differs, by design
 
-- engine: vendor (answered: sky_linux_x64 of the run's runtime) -> cua (answered: cua-engine named by --engine-bin /Users/new/.local/share/cua-171/task74/w5/engine/8ab1cc758983/cua-engine)
+- engine: vendor (answered: sky_linux_x64 of the run's runtime) -> cua (answered: cua-engine named by --engine-bin /Users/owner/.local/share/cua-171/task74/w5/engine/8ab1cc758983/cua-engine)
 - service: computer surface, answered by vendor -> computer surface, answered by cua
 
 ## Failures and notes

@@ -1,8 +1,8 @@
 {
  "DISPLAY": null,
- "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/part2b/decoy/session.sock",
- "AT_SPI_BUS_ADDRESS": "unix:path=/Users/new/.local/share/cua-171/task49/runs/part2b/decoy/a11y.sock",
- "HOME": "/Users/new",
+ "DBUS_SESSION_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/part2b/decoy/session.sock",
+ "AT_SPI_BUS_ADDRESS": "unix:path=/Users/owner/.local/share/cua-171/task49/runs/part2b/decoy/a11y.sock",
+ "HOME": "/Users/owner",
  "XDG_RUNTIME_DIR": "/run/user/501",
  "XDG_CONFIG_HOME": null,
  "XDG_DATA_HOME": null,

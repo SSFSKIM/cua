@@ -1,6 +1,6 @@
 installing 26.928.40906-linux-arm64 from https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.928.40906_arm64.deb
 installing Node 24.22.0 for cua's own REPL host from https://nodejs.org/dist/v24.22.0/node-v24.22.0-linux-arm64.tar.gz
-device cua-171-arm64 (linux): Google Compute Engine, arm64, 8 CPUs Ubuntu 24.04.5 LTS, runtime 26.928.40906-linux-arm64, clone da306cc631, host cua, engine cua (/Users/new/.local/share/cua-native-baseline/run-rXCr8Q/engine/linux/cua-engine), computer surface
+device cua-171-arm64 (linux): Google Compute Engine, arm64, 8 CPUs Ubuntu 24.04.5 LTS, runtime 26.928.40906-linux-arm64, clone da306cc631, host cua, engine cua (/Users/owner/.local/share/cua-native-baseline/run-rXCr8Q/engine/linux/cua-engine), computer surface
 cold 1: handshake miss (planned miss)
 cold 2: handshake hit (planned hit)
 cold 3: handshake miss (planned miss)

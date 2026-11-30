@@ -22,7 +22,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib  # noqa: E402
 
-ENGINE = os.environ.get('PROBE_ENGINE', '/Users/new/.local/share/cua/engine/linux/cua-engine')
+ENGINE = os.environ.get('PROBE_ENGINE', '/Users/owner/.local/share/cua/engine/linux/cua-engine')
 FLAG = '--force-renderer-accessibility'
 
 

@@ -1,7 +1,7 @@
 // M5 scratch: serve-plain.cjs plus (1) a SIGUSR2 dump of the seam's inspect() and each named session's activity buffer,
 // (2) a file trigger: when cmd.json appears, the person's click (the seam's sendInput) on the first tab m5-A leases.
 const { writeFileSync, readFileSync, rmSync, existsSync } = require('node:fs');
-require(`${process.env.MAWS_CHECKOUT ?? '/Users/new/Developer/GitHub/MAWS-wt-13'}/spikes/cua-backend/serve-plain.cjs`);
+require(`${process.env.MAWS_CHECKOUT ?? '/Users/owner/Developer/GitHub/MAWS-wt-13'}/spikes/cua-backend/serve-plain.cjs`);
 const sessions = process.argv.slice(process.defaultApp ? 3 : 2).filter((a) => !a.startsWith('-'));
 const DIR = process.env.MAWS_PROBE_DIR ?? '/tmp/maws-probe';
 require('node:fs').mkdirSync(DIR, { recursive: true });

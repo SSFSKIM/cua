@@ -1,7 +1,7 @@
 {
   "device": "cua-171-arm64",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-Lnd33K",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-Lnd33K.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-Lnd33K",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-Lnd33K.home",
   "token": "720b309b-c8b3-43a8-a3d9-f100873a7c39",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-Lnd33K/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-Lnd33K/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

@@ -1,4 +1,4 @@
-== 2026-11-23T03:09:56Z /Users/new/.local/share/cua-171/m5/zero-x64-h8/V5.pinned-release
+== 2026-11-23T03:09:56Z /Users/owner/.local/share/cua-171/m5/zero-x64-h8/V5.pinned-release
 verdict: run valid; acceptance on the pinned release: every verdict PASS; text restores (the first word put back before a sample): pinned 0, newest 0, cua 0 
 all-clear: all-clear: clear
   - the run's own side: clean
@@ -17,7 +17,7 @@ canary:
   | device-chrome-dnd | chrome_select_nudged_shared | plain | – | 9 | – | 1.2 | – | – | – |
   | device-chrome-dnd | chrome_dnd_short_in_front_shared | cua | – | background | background | stacking | – |
   | device-chrome-dnd | chrome_select_nudged_shared | cua | – | – | background | pointer | – |
-sidecar: 2026-11-23T02:30:03Z start pid 842572 flags /Users/new/.local/share/cua-171/m5/zero-x64-h8/V5.pinned-release/flags.jsonl period 0.1 s ring 3.0 s 2026-11-23T03:07:44Z exit (stop file True, signal False, captured False) 
+sidecar: 2026-11-23T02:30:03Z start pid 842572 flags /Users/owner/.local/share/cua-171/m5/zero-x64-h8/V5.pinned-release/flags.jsonl period 0.1 s ring 3.0 s 2026-11-23T03:07:44Z exit (stop file True, signal False, captured False) 
 STOP sidecar.log sidecar.out 
 sitting output tail:
   tmproot left: []

@@ -8,7 +8,7 @@ Research for SSFSKIM/cua #171, 2026-10-27–28. Behavioral facts only; no vendor
 
 **Primary:** `sky_linux_x64` from cua runtime **26.928.40906-linux-x64**, at:
 
-`/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64`
+`/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64`
 
 - SHA-256: `7ac3c2ae45a3dacc9209063e91d2df4ea9f206b814a9ffd976f5bcf90d73f1cd`.
 - ELF x86-64 PIE, not stripped; BuildID `3e0dd87b3c0616e007710a46bc8612a0ae0415fe`.
@@ -25,7 +25,7 @@ Deb SHA-256 `4484dc2b54fc0978beb23b8d8d717494e4e0b4fbeab0a876739105e50b44de5a` m
 
 ### Environment and methods
 
-All heavy work and GUI interaction ran on **dc-linux171-1e68**, Ubuntu 24.04, x86-64, 8 vCPU, X11/Openbox on `:0`, 1280×800. The account’s actual home on this Linux VM is `/Users/new`, not `/home/new`. AT-SPI is at `/run/user/501/at-spi/bus_0`; the session bus is `/run/user/501/bus`.
+All heavy work and GUI interaction ran on **dc-linux171-1e68**, Ubuntu 24.04, x86-64, 8 vCPU, X11/Openbox on `:0`, 1280×800. The account’s actual home on this Linux VM is `/Users/owner`, not `/home/user`. AT-SPI is at `/run/user/501/at-spi/bus_0`; the session bus is `/run/user/501/bus`.
 
 Ghidra **12.1.4**, with OpenJDK 21, was downloaded on the VM. The archive hash matched the release’s published SHA-256:
 
@@ -50,7 +50,7 @@ The research used:
 
 **Important instrumentation boundary:** `/opt/cua/src/runtime/launch.mjs:295` overwrites `OAI_SKY_LINUX_BIN` with the pinned runtime path. Setting that variable on `cua serve` did not install the tee. The cua facade smoke test and the direct-vendor-client tee capture are separate evidence. No launch configuration or repository file was changed to work around this.
 
-Below, **W** means the absolute VM directory `/Users/new/.local/share/cua-171`. Paths beginning with W are on that VM, not on the Mac. Short function names denote the full `sky_linux::client::x11::…` namespace unless another namespace is named.
+Below, **W** means the absolute VM directory `/Users/owner/.local/share/cua-171`. Paths beginning with W are on that VM, not on the Mac. Short function names denote the full `sky_linux::client::x11::…` namespace unless another namespace is named.
 
 ## 1. Runtime and module inventory
 
@@ -446,39 +446,39 @@ All paths in this list are absolute **on dc-linux171-1e68**.
 
 ### Binary and build provenance
 
-- `/Users/new/.local/share/cua-171/inventory/nm.txt`, `strings.txt`, `newest-nm.txt`, `newest-strings.txt` — symbols and embedded build information.
-- `/Users/new/.local/share/cua-171/inventory/{pinned-help.txt,newest-help.txt,newest-diff.txt,js-diff.txt}` — command/symbol/JS deltas.
-- `/Users/new/.local/share/cua-171/downloads/release.json` and `/Users/new/.local/share/cua-171/inventory/ghidra-sha256.txt` — Ghidra release/hash verification.
-- `/Users/new/.local/share/cua-171/vendor/index/{InRelease,Packages,verification.txt}` — newer package provenance.
-- `/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/` — newer extracted binary, JS and declarations.
+- `/Users/owner/.local/share/cua-171/inventory/nm.txt`, `strings.txt`, `newest-nm.txt`, `newest-strings.txt` — symbols and embedded build information.
+- `/Users/owner/.local/share/cua-171/inventory/{pinned-help.txt,newest-help.txt,newest-diff.txt,js-diff.txt}` — command/symbol/JS deltas.
+- `/Users/owner/.local/share/cua-171/downloads/release.json` and `/Users/owner/.local/share/cua-171/inventory/ghidra-sha256.txt` — Ghidra release/hash verification.
+- `/Users/owner/.local/share/cua-171/vendor/index/{InRelease,Packages,verification.txt}` — newer package provenance.
+- `/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/` — newer extracted binary, JS and declarations.
 
 ### Static work
 
-- `/Users/new/.local/share/cua-171/ghidra/` — `linux171`, `newest171`, `newestfixed171` projects and analysis logs.
-- `/Users/new/.local/share/cua-171/decomp/` —104 pinned function files;99 produced C, five reported failure.
-- `/Users/new/.local/share/cua-171/decomp-repaired/` — targeted retry results and successfully recovered destructor routines.
-- `/Users/new/.local/share/cua-171/decomp-newest-fixed/` —171 newer targeted entries;165 produced C, six failed. Prefer this over the preliminary `decomp-newest/` directory, while respecting the control-flow caveat in §0.
+- `/Users/owner/.local/share/cua-171/ghidra/` — `linux171`, `newest171`, `newestfixed171` projects and analysis logs.
+- `/Users/owner/.local/share/cua-171/decomp/` —104 pinned function files;99 produced C, five reported failure.
+- `/Users/owner/.local/share/cua-171/decomp-repaired/` — targeted retry results and successfully recovered destructor routines.
+- `/Users/owner/.local/share/cua-171/decomp-newest-fixed/` —171 newer targeted entries;165 produced C, six failed. Prefer this over the preliminary `decomp-newest/` directory, while respecting the control-flow caveat in §0.
 - Each decompilation directory has `INDEX.txt` mapping addresses/files/names.
-- `/Users/new/.local/share/cua-171/inventory/{pinned-dispatcher.asm,newest-dispatcher.asm,accessible_node.asm,dbus_call.asm,input-target-drop.asm,key-literals.txt}` — disassembly/literal evidence supplementing C failures.
+- `/Users/owner/.local/share/cua-171/inventory/{pinned-dispatcher.asm,newest-dispatcher.asm,accessible_node.asm,dbus_call.asm,input-target-drop.asm,key-literals.txt}` — disassembly/literal evidence supplementing C failures.
 
 ### Dynamic work
 
-- `/Users/new/.local/share/cua-171/traces/{trace,newest-trace}/` — ordinary tree/input/screenshot cases; `wire.jsonl`, `dbus.log`, `dbus-counts.json`, `x11.log`, `strace.log`.
-- `/Users/new/.local/share/cua-171/traces/{trace-extra,newest-trace-extra}/` — background effect verification, Unicode typing, activation, initial clipboard cases.
-- `/Users/new/.local/share/cua-171/traces/{trace-clipboard,newest-trace-clipboard}/` — both apps’ clipboard-handle APIs and secondary actions.
-- `/Users/new/.local/share/cua-171/traces/trace-element/` — no-action left-click refusal and synthesized element right-click.
-- `/Users/new/.local/share/cua-171/traces/{trace-misc,newest-trace-misc}/` — listing, launch, desktop XTEST and drag handles, including child-process traces.
-- `/Users/new/.local/share/cua-171/traces/{trace-minimized,newest-trace-minimized}/` — minimized refusals and corrected relative movement.
-- `/Users/new/.local/share/cua-171/traces/scroll-cases/` — wheel quantization probes and individual X11 logs.
-- `/Users/new/.local/share/cua-171/traces/paired.jsonl`, `paired-summary.txt` — final interleaved comparison with AT-SPI-source assertions.
-- `/Users/new/.local/share/cua-171/traces/paired-duplicate-windows.jsonl` and `paired-stale-atspi.jsonl` — intentionally retained, non-comparable semantic-tree failures; do not merge their fast X11 fallbacks into the final tree benchmark.
-- `/Users/new/.local/share/cua-171/traces/{timings,newest-timings}/wire.jsonl` — earlier untraced scene measurements.
-- `/Users/new/.local/share/cua-171/traces/{newest-js.jsonl,newest-text-cases.jsonl,deadlines.json,newest-cursor-optin.json}` — newest JS/text/deadline/overlay probes.
-- `/Users/new/.local/share/cua-171/traces/facade/harness.jsonl` — actual cua MCP smoke, pinned fixture approval and in-cell timings.
-- `/Users/new/.local/share/cua-171/traces/facade/{stdin.ndjson,stdout.ndjson}` — three verified tee-captured calls from the direct pinned vendor JS client, **not** from cua serve.
-- `/Users/new/.local/share/cua-171/traces/images/` and `image-metadata.txt` — preserved JPEGs and parsed dimensions/sampling/quantization.
-- `/Users/new/.local/share/cua-171/tools/` — original research drivers, tee wrapper and Ghidra scripts for reproduction.
-- `/Users/new/.local/share/cua-171/inventory/final-state.json` — clean checkout, decompilation counts and fixture ownership.
+- `/Users/owner/.local/share/cua-171/traces/{trace,newest-trace}/` — ordinary tree/input/screenshot cases; `wire.jsonl`, `dbus.log`, `dbus-counts.json`, `x11.log`, `strace.log`.
+- `/Users/owner/.local/share/cua-171/traces/{trace-extra,newest-trace-extra}/` — background effect verification, Unicode typing, activation, initial clipboard cases.
+- `/Users/owner/.local/share/cua-171/traces/{trace-clipboard,newest-trace-clipboard}/` — both apps’ clipboard-handle APIs and secondary actions.
+- `/Users/owner/.local/share/cua-171/traces/trace-element/` — no-action left-click refusal and synthesized element right-click.
+- `/Users/owner/.local/share/cua-171/traces/{trace-misc,newest-trace-misc}/` — listing, launch, desktop XTEST and drag handles, including child-process traces.
+- `/Users/owner/.local/share/cua-171/traces/{trace-minimized,newest-trace-minimized}/` — minimized refusals and corrected relative movement.
+- `/Users/owner/.local/share/cua-171/traces/scroll-cases/` — wheel quantization probes and individual X11 logs.
+- `/Users/owner/.local/share/cua-171/traces/paired.jsonl`, `paired-summary.txt` — final interleaved comparison with AT-SPI-source assertions.
+- `/Users/owner/.local/share/cua-171/traces/paired-duplicate-windows.jsonl` and `paired-stale-atspi.jsonl` — intentionally retained, non-comparable semantic-tree failures; do not merge their fast X11 fallbacks into the final tree benchmark.
+- `/Users/owner/.local/share/cua-171/traces/{timings,newest-timings}/wire.jsonl` — earlier untraced scene measurements.
+- `/Users/owner/.local/share/cua-171/traces/{newest-js.jsonl,newest-text-cases.jsonl,deadlines.json,newest-cursor-optin.json}` — newest JS/text/deadline/overlay probes.
+- `/Users/owner/.local/share/cua-171/traces/facade/harness.jsonl` — actual cua MCP smoke, pinned fixture approval and in-cell timings.
+- `/Users/owner/.local/share/cua-171/traces/facade/{stdin.ndjson,stdout.ndjson}` — three verified tee-captured calls from the direct pinned vendor JS client, **not** from cua serve.
+- `/Users/owner/.local/share/cua-171/traces/images/` and `image-metadata.txt` — preserved JPEGs and parsed dimensions/sampling/quantization.
+- `/Users/owner/.local/share/cua-171/tools/` — original research drivers, tee wrapper and Ghidra scripts for reproduction.
+- `/Users/owner/.local/share/cua-171/inventory/final-state.json` — clean checkout, decompilation counts and fixture ownership.
 
 ### What remains undetermined
 
@@ -493,11 +493,11 @@ These are explicit residual research tasks, not reasons to discard the verified 
 
 ### Final state and reusable friction
 
-`git -C /opt/cua status --porcelain` was empty. No repository files or vendor binaries were edited, no commits were made, and no VM was deleted/reprovisioned. The two probe-created Chrome windows and the unique blank test tab were closed. Chrome’s original window remains on New Tab. The owned gedit scratch fixture remains running as PID14228 on `/Users/new/.local/share/cua-171/tools/scratch.txt`, with test text; this is intentionally retained for follow-up. No tracing helper or Ghidra job remained running at the final process check.
+`git -C /opt/cua status --porcelain` was empty. No repository files or vendor binaries were edited, no commits were made, and no VM was deleted/reprovisioned. The two probe-created Chrome windows and the unique blank test tab were closed. Chrome’s original window remains on New Tab. The owned gedit scratch fixture remains running as PID14228 on `/Users/owner/.local/share/cua-171/tools/scratch.txt`, with test text; this is intentionally retained for follow-up. No tracing helper or Ghidra job remained running at the final process check.
 
 The coordinator should record these reusable frictions in the Mac friction tracker:
 
-- Ghidra rejects hidden path components in project paths. One failed import; workaround is the non-hidden symlink `/Users/new/cua171-analysis` into the required artifact directory.
+- Ghidra rejects hidden path components in project paths. One failed import; workaround is the non-hidden symlink `/Users/owner/cua171-analysis` into the required artifact directory.
 - Rust optimized jump-table dispatch defeats full C recovery here even after exact symbol extents/overrides. Named helpers, disassembly and traces are the reliable fallback; retain the failed artifacts so the next session does not repeat the same120-second attempts blindly.
 - cua’s launch layer overwrites OAI_SKY_LINUX_BIN; instrument direct vendor JS/helper or add an explicitly designed harness hook rather than assuming a parent environment override reached the child.
 - xtrace’s XTEST decoder prints opcode132/2 as UNKNOWN; correlate/decode that request rather than concluding no XTest was used.

@@ -336,7 +336,7 @@
    "actions": [
     "AXRaise"
    ],
-   "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
+   "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/textedit/cua-scene.rtf",
    "children": 8,
    "title": "cua-scene.rtf",
    "flags": {
@@ -2189,7 +2189,7 @@
   }
  ],
  "screenshot": {
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-47339-2-F202FE38.jpg",
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-47339-2-F202FE38.jpg",
   "scale": 2,
   "height": 1720,
   "width": 1220

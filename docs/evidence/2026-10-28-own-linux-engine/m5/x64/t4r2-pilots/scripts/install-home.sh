@@ -3,8 +3,8 @@
 # m5-t4r2 worktree) places the pinned runtime and linux-engine-v0.4.0 in CUA_HOME, under a HOME and XDG directories of
 # the run's with an empty secret store. Then the engine's hash against the pin, its --version and the install record.
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
-P=/Users/new/.local/share/cua-171/m5-t4r2
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
+P=/Users/owner/.local/share/cua-171/m5-t4r2
 ACC=$P/home
 R=$P/install-home
 [ -e "$ACC" ] && { echo "$ACC exists: the home is installed once"; exit 2; }

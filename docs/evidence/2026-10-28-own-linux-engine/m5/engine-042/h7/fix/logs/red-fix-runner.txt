@@ -53,7 +53,7 @@ test at test/linux-engine-diff/drop-signals.test.mjs:546:1
   -   wall: 1795240959604
   - }
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:559:10)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:559:10)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: false,
@@ -75,7 +75,7 @@ test at test/linux-engine-diff/drop-signals.test.mjs:573:1
   -   wall: 1795240959595
   - }
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:587:10)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:587:10)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: true,
@@ -89,7 +89,7 @@ test at test/linux-engine-diff/drop-signals.test.mjs:573:1
 test at test/linux-engine-diff/drop-signals.test.mjs:609:1
 ✖ the review of cf1ef10f, finding 1: a stop whose timer wakes at or past the thaw sends no signal and is skipped, with why; the judge counts it unexercised (1.237381ms)
   TypeError [Error]: freezeBrowser is not a function
-      at run (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:616:26)
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:625:22)
+      at run (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:616:26)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:625:22)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

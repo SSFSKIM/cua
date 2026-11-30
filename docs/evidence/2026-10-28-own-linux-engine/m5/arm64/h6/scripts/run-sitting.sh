@@ -6,7 +6,7 @@
 #   run-sitting.sh counted     V5 at H6, counted, into m5/out-arm64-h6 (zero-commands.txt)
 #   run-sitting.sh v5r         V5 rerun whole, only once the controller has cleared a stop (zero-commands-v5r.txt)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
 case "$1" in
   counted) suffix=""; OUT=$D/m5/out-arm64-h6; LABEL=pinned-release; STEPS=(V5:38) ;;

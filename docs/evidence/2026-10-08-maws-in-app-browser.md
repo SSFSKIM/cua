@@ -208,11 +208,11 @@ A MAWS session can load the 0.5.0 plugin for itself while the installed one stay
 `--plugin-dir` loads a plugin for one process, and a local copy overrides an installed plugin of the same name
 (Claude Code changelog). Checked on this Mac, without a model call:
 
-    ~/.local/bin/claude --plugin-dir /Users/new/Developer/GitHub/cua-wt-13 plugin list
+    ~/.local/bin/claude --plugin-dir /Users/owner/Developer/GitHub/cua-wt-13 plugin list
       cua@cua      Version: 0.4.3  Scope: user  enabled          (the installed copy, untouched)
       cua@inline   Version: 0.5.0  Path: …/cua-wt-13  loaded
     CUA_HOME=/tmp/cua-h13 ~/.local/bin/claude --plugin-dir …/cua-wt-13 mcp list
-      plugin:cua:cua_repl: node /Users/new/Developer/GitHub/cua-wt-13/cua-shim.mjs - ✔ Connected
+      plugin:cua:cua_repl: node /Users/owner/Developer/GitHub/cua-wt-13/cua-shim.mjs - ✔ Connected
 
 MAWS's launch spec has no extra-arguments field, but its engine binary is the one Settings › Engine names
 (`src/engine-host/binary-info.ts`; `MAWS_E2E_ENGINE_BIN` under `MAWS_E2E`), so a wrapper that adds the flag puts the
@@ -229,11 +229,11 @@ S1. Setup, before the merge (after it, skip the wrapper: `claude plugin update c
 0.5.0, which is the dispatching session's step):
 
 ```sh
-cd /Users/new/Developer/GitHub/MAWS-wt-13 && git checkout e13-cua-in-app-browser   # 82bdf2be or later
-printf '#!/bin/sh\nexec "$HOME/.local/bin/claude" --plugin-dir /Users/new/Developer/GitHub/cua-wt-13 "$@"\n' > /tmp/claude-cua05
+cd /Users/owner/Developer/GitHub/MAWS-wt-13 && git checkout e13-cua-in-app-browser   # 82bdf2be or later
+printf '#!/bin/sh\nexec "$HOME/.local/bin/claude" --plugin-dir /Users/owner/Developer/GitHub/cua-wt-13 "$@"\n' > /tmp/claude-cua05
 chmod +x /tmp/claude-cua05
 MAWS_USER_DATA=/tmp/mh13-owner pnpm dev        # a second MAWS on its own userData; the packaged one keeps running
-node -e "import('/Users/new/Developer/GitHub/cua-wt-13/scripts/accept/features-page.mjs').then(async m => console.log((await m.startFeaturesPage()).url))"
+node -e "import('/Users/owner/Developer/GitHub/cua-wt-13/scripts/accept/features-page.mjs').then(async m => console.log((await m.startFeaturesPage()).url))"
 ```
 
 In the dev MAWS: Settings › Engine › binary `/tmp/claude-cua05` (it answers `2.1.295 (Claude Code)`). The dev
@@ -349,7 +349,7 @@ command classes, pinned to the 0.1.1 vendor (tracked in `tech-debt-tracker.md`).
 ## The inside-MAWS sitting — run 2026-10-08 19:05–19:40 KST (owner + the cua_repl session driving the app through cua_repl)
 
 Setup: the owner's S1 (dev MAWS on `/tmp/mh13-owner`, Settings › Engine → `/tmp/claude-cua05`, the 0.5.0 plugin through
-`--plugin-dir /Users/new/Developer/GitHub/cua-wt-13`); features page `http://127.0.0.1:64643/` (marker
+`--plugin-dir /Users/owner/Developer/GitHub/cua-wt-13`); features page `http://127.0.0.1:64643/` (marker
 `cua-accept-features-82d8efe29c2d`) started by the session; sessions A (`ef03a872-…`) and B (`71a091df-…`) in
 `/private/tmp`, started without trusting the folder. The session drove the MAWS window itself through `cua_repl`'s
 macOS surface (the app `Electron.app` of `MAWS-wt-13`), reading the accessibility tree; the owner acted where a person

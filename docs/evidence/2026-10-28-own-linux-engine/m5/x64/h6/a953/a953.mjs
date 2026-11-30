@@ -16,8 +16,8 @@
 import { mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 
-const W = '/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64';
-const D = '/Users/new/.local/share/cua-171';
+const W = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64';
+const D = '/Users/owner/.local/share/cua-171';
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: a953.mjs <out dir>');
 mkdirSync(join(dir, 'run'), { recursive: true });

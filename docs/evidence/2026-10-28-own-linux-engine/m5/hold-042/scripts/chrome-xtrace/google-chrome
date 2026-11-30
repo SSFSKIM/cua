@@ -13,7 +13,7 @@ rec=$CUA113_XT_OUT.proxy
 pid=$(awk -v f="$fake" '$2 == f {print $1}' "$rec" 2>/dev/null | tail -1)
 if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
   [ -e "/tmp/.X11-unix/X$fake" ] && { echo "google-chrome (task 113 trace): /tmp/.X11-unix/X$fake exists and is not this run's proxy" >&2; exit 2; }
-  xtrace -d "$DISPLAY" -D ":$fake" -n -s 2> /dev/null > >(/usr/bin/node /Users/new/.local/share/cua-171/task113/chrome-xtrace/filter.mjs >> "$CUA113_XT_OUT") < /dev/null &
+  xtrace -d "$DISPLAY" -D ":$fake" -n -s 2> /dev/null > >(/usr/bin/node /Users/owner/.local/share/cua-171/task113/chrome-xtrace/filter.mjs >> "$CUA113_XT_OUT") < /dev/null &
   echo "$! $fake" >> "$rec"
   for _ in $(seq 1 50); do [ -S "/tmp/.X11-unix/X$fake" ] && break; sleep 0.1; done
 fi

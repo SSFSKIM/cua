@@ -1,12 +1,12 @@
 # x64 V5 at H8: its printed line against H6's (task 123's zero-commands.txt), with each head's checkout, home, out root
 # and holder put to placeholders, argument by argument. Read-only.  python3 -I compare-v5-line.py
-D = '/Users/new/.local/share/cua-171'
+D = '/Users/owner/.local/share/cua-171'
 def line(p):
     ls = open(p).read().splitlines()
     return ls[ls.index('== V5') + 1]
 norm = [
-    ('/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64', '<checkout>'),
-    ('/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64', '<checkout>'),
+    ('/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64', '<checkout>'),
+    ('/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64', '<checkout>'),
     (D + '/m5/home-x64-043', '<home>'), (D + '/m5/home-x64-042', '<home>'),
     (D + '/m5/zero-x64-h8', '<out>'), (D + '/m5/zero-x64-h6', '<out>'),
     ('h8-x64', '<holder>'), ('task123-x64', '<holder>'),

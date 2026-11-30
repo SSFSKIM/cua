@@ -19,9 +19,9 @@
   "cuaEngines": [
     {
       "pid": "2827173",
-      "exe": "/Users/new/.local/share/cua/engine/linux/cua-engine",
+      "exe": "/Users/owner/.local/share/cua/engine/linux/cua-engine",
       "ppid": "2827147",
-      "parent": "/Users/new/.local/share/cua/node/24.22.0/bin/node --experimental-vm-modules /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/src/repl-host/trusted-worker.mjs"
+      "parent": "/Users/owner/.local/share/cua/node/24.22.0/bin/node --experimental-vm-modules /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/src/repl-host/trusted-worker.mjs"
     }
   ]
 }

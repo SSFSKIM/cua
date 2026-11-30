@@ -8,8 +8,8 @@
 # usage: vendor-reruns.sh <n>            (outer: the n reruns, each locked)
 #        vendor-reruns.sh inner <dir>    (inside the private desktop)
 set -u
-D=/Users/new/.local/share/cua-171
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64
+D=/Users/owner/.local/share/cua-171
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64
 FACADE=$WT/docs/evidence/2026-10-28-own-linux-engine/m4/facade/scripts
 export PATH=$D/node24/bin:$PATH
 DEVICE=cua-171-arm64

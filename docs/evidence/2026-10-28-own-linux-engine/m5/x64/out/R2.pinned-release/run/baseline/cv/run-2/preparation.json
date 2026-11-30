@@ -1,7 +1,7 @@
 {
   "device": "cua-171",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-7yTmkJ",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-7yTmkJ.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-7yTmkJ",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-7yTmkJ.home",
   "token": "c5fa4f34-b03b-4d52-bdb5-2c008cfcab39",
   "xSession": {
     "DISPLAY": ":2",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-7yTmkJ/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-7yTmkJ/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

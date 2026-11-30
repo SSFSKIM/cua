@@ -2,7 +2,7 @@
 # device.sh <name> [blocks]: the differential harness's Chrome device scenes (device-chrome, device-chrome-dnd, every
 # case) with task 23's engine and harness, on a private display (private.sh). Output under runs/<name>/.
 set -u
-T=/Users/new/.local/share/cua-171/task23
+T=/Users/owner/.local/share/cua-171/task23
 name=$1
 SKY="$HOME/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky"
 VENDOR="$SKY/bin/linux/sky_linux_x64"

@@ -5,7 +5,7 @@
 import collections, glob, gzip, json, os, re, sys
 
 d = sys.argv[1]
-H = '/Users/new'
+H = '/Users/owner'
 
 
 def rows(path):

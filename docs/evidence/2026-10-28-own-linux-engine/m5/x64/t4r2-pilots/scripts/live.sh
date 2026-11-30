@@ -2,9 +2,9 @@
 # task 88: this round's live pilots, one after another, each a private pilot step on the pinned engine (pilot.sh), then
 # V3's verdict run on a private display (verdict-private.mjs), each under the host lock, capped at 45 minutes.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 P=$D/m5-t4r2
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d
 for step in "$@"; do
   if [ "$step" = V3-private ]; then
     [ -e "$D/hold-sittings" ] && { echo "$(date -u +%FT%TZ) hold-sittings present: V3-private not started" | tee -a "$P/out/pilot.log"; continue; }

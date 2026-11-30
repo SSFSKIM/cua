@@ -149,8 +149,15 @@ async function sampledRows(ctx, base, attempt) {
         if (proven) push(ctx, {...row, ...late, attempts: n, error: String(error.message ?? error).slice(0, 300)});
         throw error;
       }
+      // The readings beside the hold are a device read (r5 item 3): one that throws stops the run, the held row (and a
+      // late key with it) written first, as it stands.
+      let frontKey;
+      try { frontKey = heldReadings(ctx, base, error, span); } catch (readError) {
+        push(ctx, {...row, ...error.row, ...late, attempts: n, error: String(readError?.message ?? readError).slice(0, 300)});
+        throw readError;
+      }
       // What the attempt made before the hold is cleaned up as any attempt's is: its cleanup was registered with it.
-      out = span.end({...error.row, ...late, frontKey: heldReadings(ctx, base, error, span)}, span.fixture ? {cleanup: span.fixture.cleanup} : {});
+      out = span.end({...error.row, ...late, frontKey}, span.fixture ? {cleanup: span.fixture.cleanup} : {});
     }
     let cleanupFailed = null;
     if (out.retry && n < PROBE_ATTEMPTS) {

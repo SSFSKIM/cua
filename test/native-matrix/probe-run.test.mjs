@@ -899,6 +899,26 @@ test('firesPaste: a follow-up that throws after the act still records the late k
   assert.deepEqual([stopped.row, stopped.result.complete, stopped.followUps], [undefined, false, 0]);
 });
 
+// r5 item 3: the shared hold handler reads the front and key once more (heldReadings, a device read) before the held
+// row is made. A read that throws there stops the run; the held row, with the late key its act proved, is written first.
+test('a hold whose readings cannot then be read still writes the held row first, with its late key, before the run stops', async () => {
+  const {cell, ops} = followUpThrows('held', {late: true});
+  let acted = false, checks = 0, frontKeyReads = 0;
+  const failing = {matrix: (base, a) => {
+    if (acted && a[0] === 'alerts' && a[1] === 'check') checks += 1;
+    // After the check before the next action: the key guard's own two front/key reads, then the handler's.
+    if (checks >= 2 && a[0] === 'read' && a.join(' ').includes('front-key') && ++frontKeyReads === 3) throw new Error('ssh: connection reset by peer');
+    return ops.matrix(base, a);
+  }};
+  const {result} = await runWith({plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', env: {RUNNER_ENVIRONMENT: 'github-hosted'}, ops: failing,
+    cell: c => { if (tagOf(c) === 'intervention.pasteAct') acted = true; return cell(c); }});
+  const row = rowOf(result, FIRES_PASTE);
+  assert.equal(result.complete, false, JSON.stringify(result.problems));
+  assert.ok(result.problems.some(p => /connection reset by peer/.test(p)), JSON.stringify(result.problems));
+  assert.deepEqual([row?.lateKeys, row?.alertHeld?.keys, typeof row?.invalid, row?.observation], [[{key: 'return', afterMs: 40}], ['typeText'], 'string', FIRES_PASTE_OBSERVATION], JSON.stringify(row));
+  assert.match(row.error, /connection reset by peer/);
+});
+
 // Each path downstream of a firesPaste sample, crossed with a late key (a Return posted 40 ms after the probe's key down)
 // and without one: the row records the key where the act's record and the probe's answer were in, and no verdict reads
 // the row, the run's (as stored, and as the judge reads a record, recordedVerdict) or the judge's (./summary.mjs

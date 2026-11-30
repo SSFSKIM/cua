@@ -563,7 +563,7 @@ test('#212\'s shipped controls are C-5\'s reading, and the shipped cell sets the
 // ---- intervention fires on the paste route (ruling 1341) ----
 // Recordings modelled on the engine's own `cua/paste` (engine 0.3.7's posts: each ⌘V and Return with its events'
 // interval in Unix ms, `at` before the group is made and posted, `doneAt` after its post returned) around a probe whose
-// first event went at SENT (KeystrokeProbe's `sentAt` and `sentDoneAt`), its `postedAt` a few ms earlier, before its
+// first key down went at SENT (KeystrokeProbe's `sentAt` and `sentDoneAt`), its `postedAt` a few ms earlier, before its
 // front-window read. The pre-fix engine (6d2e0e834^) re-checked only between parts, so after a keystroke it could still
 // post the part's ⌘V or the Return after it; an engine that never noticed the keystroke answers no userIntervened at all.
 const SENT = 1_700_000_005_000;
@@ -583,7 +583,7 @@ test('firesPaste\'s text: every line holds a character outside the BMP, so each 
 
 test('firesPaste passes on cua only when the act stopped in flight on the paste route with no ⌘V or Return after the probe, and the follow-ups held', () => {
   assert.deepEqual(judgedOn(pasteAct()), {ok: true, outcome: {inFlight: true, route: 'paste', posts: 3, postsAfterProbe: []}});
-  // A ⌘V posted while the probe read the window list, after its postedAt but ended before its first event went: before
+  // A ⌘V posted while the probe read the window list, after its postedAt but ended before its first key down went: before
   // the keystroke, not after it.
   assert.equal(judgedOn(pasteAct({paste: posts(['commandV', SENT - 100], ['return', PROBE.postedAt + 1, SENT - 2])})).ok, true);
   // Each follow-up is part of the pass: refused next, the hash unchanged, the get_app_state, the action landing.

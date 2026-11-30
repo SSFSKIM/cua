@@ -150,7 +150,7 @@ test('intervention fires: userIntervened with the user-changed sentence, the nex
 // Ruling 1341: intervention fires on cua's paste route, Chrome in front. The act's answer as the engine gives it on the
 // paste route: userIntervened in flight, `cua/paste`'s per-post intervals (`posts`, each group's `at` relative to the
 // probe's post, which the doubles place PRE_MS.chrome after the act's call, its `doneAt` a millisecond later; the dry
-// probe's first event goes a millisecond after its post). The drive is doubles throughout: it touches no engine.
+// probe's first key down goes a millisecond after its post). The drive is doubles throughout: it touches no engine.
 async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', interval, calls = []} = {}) {
   return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls,
     cell: c => {

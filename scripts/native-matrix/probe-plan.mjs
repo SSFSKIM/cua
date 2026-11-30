@@ -84,8 +84,9 @@ const pastePostsOf = paste => {
   return Array.isArray(posts) && posts.every(p => PASTE_KEYS.has(p?.key) && Number.isSafeInteger(p?.at) && Number.isSafeInteger(p?.doneAt) && p.at <= p.doneAt) ? posts : null;
 };
 // When the probe's keystroke went out (KeystrokeProbe's `sentAt` and `sentDoneAt`, engine 0.3.7: the Unix ms just
-// before and just after its first event's post). `postedAt` comes before the probe's front-window read, before any
-// event, so it does not order another process's events against the person's. -> {from, to} or null.
+// before and just after its first key down's post, the event the intervention monitor sees). `postedAt` comes before
+// the probe's front-window read, before any event, so it does not order another process's events against the
+// person's. -> {from, to} or null.
 export function probeSendOf(answer) {
   const {sentAt, sentDoneAt} = answer ?? {};
   return Number.isSafeInteger(sentAt) && Number.isSafeInteger(sentDoneAt) && sentAt <= sentDoneAt ? {from: sentAt, to: sentDoneAt} : null;

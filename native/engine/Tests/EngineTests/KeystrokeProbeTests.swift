@@ -396,4 +396,20 @@ final class KeystrokeProbeTests: XCTestCase {
     property = nil
     XCTAssertNil(read())
   }
+
+  // MARK: The send stamped around the key down (HIGH round 2, P1-3)
+
+  /// A typed unit opens with a flags-changed event (keyPressEvents: flags, down, up, restore), which the engine's
+  /// intervention monitor does not see (interventionEventMask). The send is stamped around the first key down, so a
+  /// scheduling gap after the flags post leaves the paste's keys in it before the person's key, as the monitor sees it.
+  func testTheSendIsStampedAroundTheFirstKeyDownNotTheFlagsBeforeIt() {
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71]), keyPressEvents(KeyPress(keyCode: 6, modifiers: []), text: [0x7A])]
+    XCTAssertEqual(typed[0].map(\.kind), [.flags, .down, .up, .restore], "the unit as typed")
+    var unix: Int64 = 1_700_000_000_000
+    let send = postKeystrokeUnits(typed, gate: { .open }, post: { event in
+      unix += event.kind == .flags ? 40 : 2  // descheduled for 40 ms after the flags post
+      return true
+    }, pause: {}, unixNow: { unix += 1; return unix })
+    XCTAssertEqual(send, KeystrokeSend(outcome: .posted, sentAt: 1_700_000_000_041, sentDoneAt: 1_700_000_000_044))
+  }
 }

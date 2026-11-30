@@ -283,7 +283,7 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
           pending = null;
           if (done?.kind === 'keystroke') focusHash = sha256Hex(done.text);
           if (done?.kind === 'input-source') source = done.source;
-          // The keystroke's first event goes a millisecond after its post time, past the probe's front-window read.
+          // The keystroke's first key down goes a millisecond after its post time, past the probe's front-window read.
           const postedAt = done?.scheduled ?? clock();
           return {answer: {answer: done?.kind === 'input-source' ? {selected: true, selectedAt: done.scheduled, current: {id: done.source}}
             : {postedAt, sentAt: postedAt + 1, sentDoneAt: postedAt + 1, units: done?.text?.length ?? 0, chars: done?.text?.length ?? 0, mode: 'typed', presses: []}}, at};

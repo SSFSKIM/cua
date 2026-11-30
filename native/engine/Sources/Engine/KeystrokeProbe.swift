@@ -8,7 +8,7 @@ import Foundation
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
 // types `text` from an HID-state event source at the HID event tap, checking before every unit that the named window is
 // in front and holds the keyboard (`keystrokeGate`), and
-// prints the post time, when its first event went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
+// prints the post time, when its first key down went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
 //
 // By default each typed unit is what type_text's keyed route posts: the layout's key press, its key down and up
 // carrying the character (CGEventKeyboardSetUnicodeString), a character the layout cannot key sent as a string run.
@@ -250,7 +250,7 @@ func serviceMainRunLoop() {
 }
 
 /// What posting a keystroke's units did, and when the person's key went out: `sentAt`, the Unix ms read immediately
-/// before the first event's post, and `sentDoneAt`, immediately after that post returned (nil while nothing went).
+/// before the first key down's post, and `sentDoneAt`, immediately after that post returned (nil while none went).
 /// `postedAt`, read before the front-window check ahead of the first unit, keeps its meaning for the rows that place the
 /// probe by it; a reader ordering another process's events against the person's own reads these (ruling 1341's review).
 struct KeystrokeSend: Equatable {
@@ -267,7 +267,7 @@ struct KeystrokeSend: Equatable {
 
 /// Posts `units` in order through `post`, `gate` checked before each unit and `pause` after each event: aborted when the
 /// gate finds the front lost, refused with its reason when it refuses, nothing posted from that boundary on; eventFailed
-/// when an event could not be made; the first event's post stamped on `unixNow`.
+/// when an event could not be made; the first key down's post stamped on `unixNow`.
 func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
                         unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
   var send = KeystrokeSend(outcome: .posted)
@@ -278,7 +278,9 @@ func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, post: 
     case .refused(let why): send.outcome = .refused(why); return send
     }
     for spec in unit {
-      let first = send.sentAt == nil
+      // The first key down: the event the engine's intervention monitor sees (interventionEventMask has no
+      // flags-changed, which a typed unit opens with).
+      let first = send.sentAt == nil && spec.kind == .down
       let at = first ? unixNow() : 0
       guard post(spec) else { send.outcome = .eventFailed; return send }
       if first { send.sentAt = at; send.sentDoneAt = unixNow() }

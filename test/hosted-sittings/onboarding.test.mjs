@@ -61,6 +61,8 @@ function fakeProduct(fault = {}) {
       log.push(['capture']);
       capturesSince++;
       if (fault.captureUnread) return {bounds: null};
+      // The guard's pid enumeration found no TextEdit window (its targets are listed apart from the front read).
+      if (fault.guardNoTextEdit) return {bounds: {alerts: [{number: 90, layer: 8, bounds: {x: 382, y: 118, width: 260, height: 348}}], windows: []}};
       const doc = fault.textEditUnbounded ? null : fault.captureUnder ? {x: 79, y: 31, width: 627, height: 677} : {x: 700, y: 31, width: 627, height: 677};
       const late = fault.lateAlert === capturesSince ? [{number: 91, layer: 0, bounds: {x: 800, y: 100, width: 260, height: 200}}] : [];
       return {bounds: {alerts: [{number: 90, layer: 8, bounds: {x: 382, y: 118, width: 260, height: 348}}, ...late], windows: [{scene: 'textedit', number: 7, recorded: false, bounds: doc}]}};
@@ -407,6 +409,9 @@ test('the judge holds ruling 1316 to its record: no exception, one refused, a re
     assert.match(reason, why);
   };
   capture(c => { delete c.finalGuard; }, /screenRecording: screenRecording call: .*no final guard was recorded/);
+  // Review round 3, finding 2: after the call, the key is the recorded prompt window's, or TextEdit's.
+  nv(c => { c.frontKey.after.keyOwnerNumber = 13; }, /screenRecording: accessibility call: not the exception's window: another .*universalAccessAuthWarn window holds the key after the cell/);
+  nv(c => { c.frontKey.after.keyOwnerBounds = PROMPT_OVER; }, /not the exception's window: another .*universalAccessAuthWarn window holds the key after the cell/);
   capture(c => { c.finalGuard.alerts.push({number: 91, layer: 0, bounds: {x: 800, y: 100, width: 260, height: 200}}); }, /screenRecording call: alert: the final capture guard \(alert window 91/);
   capture(c => { c.finalGuard.windows[0].bounds = {x: 1, y: 1, width: 50, height: 50}; }, /ruling 1316: the final guard's TextEdit frames are not the exception's/);
   nv(c => { c.keyException.number = 13; }, /ruling 1316: the exception's window is not the key window at dispatch/);
@@ -422,6 +427,27 @@ test('the judge holds ruling 1316 to its record: no exception, one refused, a re
 
 // Review round 2, finding 5: the strict key is TextEdit's by the pid match, as the driver confirms it; a bundle id is
 // optional there (the probe may not read one), never contradictory, and still required for the exception.
+// Review round 3, finding 1: a capture cell needs a TextEdit target with a comparable frame in the final guard; the
+// guard's targets are listed apart from the front read, so none is unread, never "no overlap".
+test('a capture cell with no readable TextEdit target in its final guard is not sent, strict or excepted; the judge reads such a guard as unread', async () => {
+  for (const fault of [{guardNoTextEdit: true}, {textEditUnbounded: true}, {guardNoTextEdit: true, keyHeldBy: {}}]) {
+    const {product, record} = await run(fault);
+    const capture = record.stages[3].calls[1];
+    assert.deepEqual([capture.sent, capture.skipped], [false, fault.keyHeldBy ? 'activation' : 'unread'], JSON.stringify(fault));
+    if (!fault.keyHeldBy) assert.match(capture.alertGuard.detail, /no TextEdit window|TextEdit window 7 has no readable frame/);
+    assert.equal(product.log.filter(e => e[0] === 'js' && e[1] === 'screenRecording').length, 0, JSON.stringify(fault));
+    assert.equal(judgeOnboarding(record)[0], 'NO VERDICT');
+  }
+  const {record} = await run();
+  for (const [mutate, why] of [[g => { g.windows = []; }, /full: screenRecording call: capture guard: no TextEdit target was read/],
+    [g => { g.windows[0].bounds = null; }, /full: screenRecording call: capture guard: TextEdit window 7 has no readable frame/],
+    [g => { g.windows[0].scene = 'openPanel'; }, /capture guard: no TextEdit target was read/]]) {
+    const copy = structuredClone(record);
+    mutate(copy.stages[3].calls[1].finalGuard);
+    assert.match(judgeOnboarding(copy).join(' '), why);
+  }
+});
+
 test('the strict key by the pid match: an unread bundle id passes, a contradicting one is NO VERDICT; the exception still needs its bundle id', async () => {
   const unread = (await run({bundleUnread: true})).record;
   assert.equal(unread.stages[3].calls[0].frontKey.before.keyOwnerBundleId, null);
@@ -429,9 +455,21 @@ test('the strict key by the pid match: an unread bundle id passes, a contradicti
   const contradicted = structuredClone(unread);
   contradicted.stages[3].calls[0].frontKey.after.keyOwnerBundleId = 'com.apple.finder';
   assert.match(judgeOnboarding(contradicted).join(' '), /^NO VERDICT full: accessibility call: contradictory: TextEdit's pid holds the key, but its window reads com\.apple\.finder's after the cell/);
+  // Review round 3, finding 3: TextEdit's pid unread after the call alone; the dispatch reading proved it, and the key
+  // window's pid is still it, so the bundle id, TextEdit's or unread, need not stand alone.
   const noPid = structuredClone(unread);
   noPid.stages[3].calls[0].frontKey.after.appPid = null;
-  assert.match(judgeOnboarding(noPid).join(' '), /unread: the key window's owner after the cell was not read/);
+  assert.equal(judgeOnboarding(noPid)[0], 'PASS', judgeOnboarding(noPid)[1]);
+  const strictRecord = (await run()).record;
+  const noPidNamed = structuredClone(strictRecord);
+  noPidNamed.stages[3].calls[0].frontKey.after.appPid = null;
+  assert.equal(judgeOnboarding(noPidNamed)[0], 'PASS', 'its bundle id positively TextEdit\'s');
+  const otherPid = structuredClone(noPid);
+  otherPid.stages[3].calls[0].frontKey.after.keyOwnerPid = 501;
+  assert.match(judgeOnboarding(otherPid).join(' '), /full: accessibility call: unread: the key window's owner after the cell was not read/);
+  const noPidContradicted = structuredClone(strictRecord);
+  Object.assign(noPidContradicted.stages[3].calls[0].frontKey.after, {appPid: null, keyOwnerBundleId: 'com.apple.finder'});
+  assert.match(judgeOnboarding(noPidContradicted).join(' '), /contradictory: TextEdit's pid holds the key, but its window reads com\.apple\.finder's after the cell/);
   const {record} = await run({keyHeldBy: {}});
   const excepted = structuredClone(record);
   excepted.stages[2].calls[0].frontKey.before.keyOwnerBundleId = null;

@@ -150,8 +150,9 @@ function guardRecord(read) {
 // screen and, for a capture cell or one whose key is not TextEdit's, one fresh reading of the shared alert guard
 // (`read()`). TextEdit must be front; its key is TextEdit's (the strict rule: no exception is recorded then), or ruling
 // 1316's exception holds on this snapshot (a positive read of the key window's owner, the prompt's and TextEdit's frames
-// from this reading); a capture cell is held to the guard's capture rule on the same reading (rulings 1154, 1160, 1164),
-// the alerts that came up late included. -> {sample, keyException?, finalGuard?, refusal: null | {skipped, alertGuard?}}.
+// from this reading); a capture cell needs a TextEdit window with a comparable frame in that reading, and is held to the
+// guard's capture rule on it (rulings 1154, 1160, 1164), the alerts that came up late included.
+// -> {sample, keyException?, finalGuard?, refusal: null | {skipped, alertGuard?}}.
 export function dispatchCheck(sample, call, read) {
   const took = tookFrontKey(sample);
   const out = {sample, refusal: null};
@@ -164,7 +165,14 @@ export function dispatchCheck(sample, call, read) {
   }
   if (!took.front || (!took.key && !out.keyException.allowed)) { out.refusal = {skipped: 'activation'}; return out; }
   if (call.capture) {
-    const cause = captureCause(guardRead?.bounds ?? null, {kind: 'window', scenes: ['textedit']});
+    // The capture's target must be read: a TextEdit window with a comparable frame. The shared guard reads a window list
+    // with none, or a frame it cannot compare, as no overlap; here that is unread (review round 3, finding 1).
+    const windows = guardRead?.bounds?.windows;
+    const textEdit = Array.isArray(windows) ? windows.filter(w => w?.scene === 'textedit') : null;
+    const unframed = textEdit?.find(w => !frameOf(w?.bounds));
+    const cause = textEdit && !textEdit.length ? {category: 'unread', detail: 'no TextEdit window was read in the final guard'}
+      : unframed ? {category: 'unread', detail: `TextEdit window ${unframed.number ?? '?'} has no readable frame in the final guard`}
+      : captureCause(guardRead?.bounds ?? null, {kind: 'window', scenes: ['textedit']});
     if (cause) out.refusal = {skipped: cause.category, alertGuard: {cause: cause.category, detail: cause.detail}};
   }
   return out;

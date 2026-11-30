@@ -12,7 +12,7 @@ import {parseCell} from '../../scripts/native-baseline/cells.mjs';
 import {TEXT_FIELDS} from '../../scripts/native-matrix/plan.mjs';
 import {EMPTY_HASH, emptyField, emptyFieldCell, fieldCheck, fieldCheckCell, intervalOf, nextPreMs, postValidity, probeProblem, receiptValidity, PROBE_LEAD_MS,
   SAVE_PANEL_CONTROLS, SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_DESTINATION_CELL, controlIndexOf, savePanelReading, savePanelStructure, saveSheetDestinationCell, WITNESS_FILES, WITNESS_PREPARE_CELL, witnessCheckCell,
-  KEYSTROKE_GATE_CLOSED, keystrokeGate, FIRES_PASTE_TEXT, firesPasteJudgment, pastePostsAfter} from '../../scripts/native-matrix/probe-plan.mjs';
+  KEYSTROKE_GATE_CLOSED, keystrokeGate, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, pastePostsAfter} from '../../scripts/native-matrix/probe-plan.mjs';
 import {rowIndexOfName, valueOfIndex, indexOfId} from '../../scripts/native-matrix/matrix-text.mjs';
 import {advanceNumbering, NOTE, render} from '../../src/services/engine/render.mjs';
 import {node as axNode, skyshot as axSkyshot} from '../native-goldens/builder.mjs';
@@ -605,9 +605,30 @@ test('firesPaste is NO VERDICT, never a pass, on cua when the record holds no pe
   assert.match(judgedOn(pasteAct({paste: posts(['commandV', 'soon'])})).invalid, /no per-post times/, 'a post without a Unix time');
   assert.match(judgedOn(pasteAct({paste: posts(['shift', POSTED - 5])})).invalid, /no per-post times/, 'a key the route does not post');
   assert.match(firesPasteJudgment({engine: 'cua', act: pasteAct(), postedAt: undefined, ...followUps}).invalid, /no per-post times/);
+  // No key of the paste before the probe: the keystroke came before the paste began, so it did not land in flight.
+  const unbegun = judgedOn(pasteAct({paste: posts(['commandV', POSTED + 40], ['return', POSTED + 90])}));
+  assert.deepEqual([unbegun.ok, unbegun.outcome.postsAfterProbe.length], [false, 2]);
+  assert.match(unbegun.invalid, /before the probe/);
   const typed = judgedOn(pasteAct({route: "2'"}));
   assert.deepEqual([typed.ok, typed.outcome.route], [false, "2'"]);
   assert.match(typed.invalid, /did not take the paste route/);
+});
+
+test('firesPaste\'s validity: the probe inside the request, the cell\'s call to its answer, not the engine\'s action interval; on cua, after a key of the paste', () => {
+  // The engine's interval ends at its last key (InputMeta.posting), before the effect wait the probe falls in.
+  const act = {value: {callAt: POSTED - 600, endAt: POSTED + 900}, ...pasteAct(), engine: {...pasteAct().engine, actionInterval: {startedAt: POSTED - 400, endedAt: POSTED - 100}}};
+  const probe = {postedAt: POSTED};
+  assert.equal(firesPasteValidity({engine: 'cua', act, probe}), null);
+  assert.equal(firesPasteValidity({engine: 'vendor', act: {value: act.value}, probe}), null);
+  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {callAt: POSTED + 5, endAt: POSTED + 900}}, probe}), /5 ms before/);
+  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {callAt: POSTED - 600, endAt: POSTED - 2}}, probe}), /2 ms after/);
+  assert.match(firesPasteValidity({engine: 'cua', act: {...act, value: {}}, probe}), /no interval/);
+  // Inside the request, but no key of the paste had gone before the probe: retried, as a probe outside the request is.
+  const unbegun = {...act, engine: {...act.engine, paste: posts(['commandV', POSTED + 40])}};
+  assert.match(firesPasteValidity({engine: 'cua', act: unbegun, probe}), /before the probe/);
+  // A record the judge cannot read is left to it (no verdict, never retried into a different reason).
+  assert.equal(firesPasteValidity({engine: 'cua', act: {...act, engine: {...act.engine, paste: null}}, probe}), null);
+  assert.equal(firesPasteValidity({engine: 'cua', act: {...unbegun, route: "2'"}, probe}), null);
 });
 
 test('firesPaste on the vendor\'s lane: no route and no record, judged on the sentence and the follow-ups alone', () => {
@@ -618,8 +639,8 @@ test('firesPaste on the vendor\'s lane: no route and no record, judged on the se
 });
 
 test('pastePostsAfter: the route\'s keys after the probe\'s post, each with how long after', () => {
-  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 21], ['commandV', 30]), 20), {posts: 3, after: [{key: 'return', afterMs: 1}, {key: 'commandV', afterMs: 10}], same: []});
-  assert.deepEqual(pastePostsAfter(posts(), 20), {posts: 0, after: [], same: []});
+  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 21], ['commandV', 30]), 20), {posts: 3, before: 1, after: [{key: 'return', afterMs: 1}, {key: 'commandV', afterMs: 10}], same: []});
+  assert.deepEqual(pastePostsAfter(posts(), 20), {posts: 0, before: 0, after: [], same: []});
   assert.equal(pastePostsAfter({}, 20), null);
-  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 20]), 20), {posts: 2, after: [], same: [{key: 'return'}]});
+  assert.deepEqual(pastePostsAfter(posts(['commandV', 10], ['return', 20]), 20), {posts: 2, before: 1, after: [], same: [{key: 'return'}]});
 });

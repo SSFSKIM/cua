@@ -133,13 +133,13 @@ test('intervention fires: userIntervened with the user-changed sentence, the nex
 // paste route: userIntervened in flight, `cua/paste`'s per-post times (`posts` relative to the probe's post, which the
 // doubles place PRE_MS.chrome after the act's call). The drive is doubles throughout: it touches no engine.
 const FIRES_PASTE = 'chrome/intervention.firesPaste';
-async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', calls = []} = {}) {
+async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', interval, calls = []} = {}) {
   return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls,
     cell: c => {
       if (tagOf(c) === 'intervention.pasteAct') {
         const postedAt = atOf(c) + PRE_MS.chrome;
         const record = paste !== undefined ? paste : {stage: 'commandV', posts: postsAfterProbe.map((d, i) => ({key: keys[i], at: postedAt + d}))};
-        return acted(c, {threw: phase ? `${REFUSED}${USER_CHANGED}/x'. Re-query` : null, errorName: phase ? 'Error' : null,
+        return acted(c, {...(interval ? {interval} : {}), threw: phase ? `${REFUSED}${USER_CHANGED}/x'. Re-query` : null, errorName: phase ? 'Error' : null,
           meta: engine === 'cua' ? {'cua/inputRoute': route, 'cua/interruption': phase ? {phase} : undefined, 'cua/paste': record} : {'cua/inputRoute': undefined}});
       }
       return tagOf(c) === 'intervention.next' ? {...acted(c), threw: true, errorName: 'Error', message: `${REFUSED}${USER_CHANGED}/x'.`} : null;
@@ -164,6 +164,22 @@ test('intervention fires on the paste route: Chrome in front, the multi-line emo
   // The vendor's lane: no route and no record, judged on the follow-ups.
   const vendor = await firesPasteRun({engine: 'vendor'});
   assert.deepEqual([rowOf(vendor.result, FIRES_PASTE).ok, rowOf(vendor.result, FIRES_PASTE).invalid], [true, undefined]);
+});
+
+test('intervention fires on the paste route: the probe is placed by the request, since the engine\'s action interval ends at its last posted key', async () => {
+  // The case the cell proves: the last ⌘V went 100 ms before the probe, the probe typed during its effect wait, and the
+  // guard withheld the Return. The engine's interval ends at that ⌘V (InputMeta.posting), before the probe.
+  const {result} = await firesPasteRun({interval: [50, PRE_MS.chrome - 100]});
+  const row = rowOf(result, FIRES_PASTE);
+  assert.deepEqual([row.ok, row.invalid, row.attempts], [true, undefined, 1], JSON.stringify(row));
+  assert.equal(result.verdict, 'pass');
+  // The probe inside the request but before any key of the paste went: the paste had not begun, retried, then NO VERDICT
+  // (an interval centred on the probe keeps each retry's aim, so the doubles' keys stay after it).
+  const early = await firesPasteRun({postsAfterProbe: [40, 140], interval: [0, 2 * PRE_MS.chrome]});
+  const unbegun = rowOf(early.result, FIRES_PASTE);
+  assert.match(unbegun.invalid, /before the probe/);
+  assert.equal(unbegun.attempts, PROBE_ATTEMPTS);
+  assert.equal(early.result.verdict, 'no-verdict');
 });
 
 test('intervention fires on the paste route fails on the pre-fix engine\'s behaviour: a ⌘V or Return after the probe, or no userIntervened', async () => {

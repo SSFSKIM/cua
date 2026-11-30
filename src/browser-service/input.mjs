@@ -16,7 +16,7 @@
 // A click's cursor and events are Chrome's time, apart from the page's (#623): CLICK_EVENTS_MS, or the caller's budget
 // when larger; a load the click starts is then waited for within the click's own budget. A press or release that was
 // sent and timed out says the click may have landed and was not sent again (errors.mjs sentOnce).
-import {CLEANUP_MS, CLICK_EVENTS_MS, Deadline, LOAD_MS, clamp, outsideAction} from './budgets.mjs';
+import {CLEANUP_MS, CLICK_EVENTS_MS, DEADLINE_EXCEEDED, Deadline, LOAD_MS, clamp, outsideAction} from './budgets.mjs';
 import {refusedBeforeWrite} from './cdp.mjs';
 import {sentOnce, sentOnceSentence} from './errors.mjs';
 import {modifierMask, pressKeys} from './keyboard.mjs';
@@ -172,9 +172,10 @@ export class CuaInput {
     let pressed = false;
     let released = false;
     try {
-      // Sent once handed to the backend, unless refused before it was written (cdp.mjs refusedBeforeWrite).
+      // Sent once handed to the backend. Its release is dropped only when its budget's last check proves no mouse-down
+      // was posted (ruling 1319); a release refused before its write (cdp.mjs refusedBeforeWrite) was not sent.
       await this.dispatchMouseDown({beforeDispatch: () => { pressed = true; }, button, clickCount: 1, modifiers, point: start, target: {tabId: tab}})
-        .catch(error => { if (refusedBeforeWrite(error)) pressed = false; throw error; });
+        .catch(error => { if (error?.message === DEADLINE_EXCEEDED) pressed = false; throw error; });
       for (const point of rest) {
         last = point;
         await this.dispatchPressedMouseMove(tab, point, button, modifiers);

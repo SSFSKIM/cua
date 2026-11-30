@@ -515,7 +515,8 @@ function dateFillSession(answer, {ran = false} = {}) {
   const clipboard = new Clipboard();
   clipboard.ensurePageClipboard = async () => {};
   const session = {cdp, injected, selectors: new SelectorEngine(cdp, injected), clipboard, platform: 'linux', tabs: {get: async id => ({id, url: 'https://fixture.test/'})}};
-  return {fills, fill: () => rejection(ACTION_HANDLERS.playwright_locator_fill({tab_id: String(TAB), selector: '#date', value: '2026-11-29'}, session))};
+  const run = () => ACTION_HANDLERS.playwright_locator_fill({tab_id: String(TAB), selector: '#date', value: '2026-11-29'}, session);
+  return {fills, browser, run, fill: () => rejection(run())};
 }
 
 test('a fill whose evaluation loses its execution context is not sent again: it says it may have landed', async t => {
@@ -607,6 +608,16 @@ test('a fill whose reply is lost to a navigation after it ran is not sent again,
   });
 });
 
+test('a fill whose evaluation was refused before anything ran is sent again once, and fills', async t => {
+  await onControlledClock(t, async () => {
+    for (const refusal of ['Debugger unattached', `Debugger is not attached to the tab with id: ${TAB}.`]) {
+      const {fills, run} = dateFillSession(n => (n === 1 ? refusal : null));
+      assert.deepEqual(await run(), {});
+      assert.equal(fills.length, 2, `sent twice, the first refused (${refusal})`);
+    }
+  });
+});
+
 test('a drag whose press the backend refused before writing it sends no release', async t => {
   await onControlledClock(t, async () => {
     const backend = hostBackend();
@@ -677,6 +688,9 @@ function dragCdp(outcome) {
       const result = options.attach === false ? 'ok' : outcome(params.type);
       if (result === 'refused') throw new BrowserServiceError('tab_detached', 'Debugger unattached');
       options.beforeDispatch?.();
+      // Refused after the dispatch hook, before the write: by the budget's last check, or as unattached.
+      if (result === 'deadline') throw new BrowserServiceError('timeout', DEADLINE_EXCEEDED);
+      if (result === 'unattached') throw new BrowserServiceError('tab_detached', 'Debugger unattached');
       dispatched.push(options.attach === false ? `cleanup ${params.type}` : params.type);
       if (result === 'lost') {
         const lost = new BrowserServiceError('timeout', HOST_SENTENCE(1000, method));
@@ -700,6 +714,12 @@ test('a drag releases the button once when a press may have landed and no releas
   assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'refused' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'cleanup mouseReleased']);
   assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'lost' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
   assert.deepEqual(await drag(() => 'ok'), ['mouseMoved', 'mousePressed', 'mouseMoved', 'mouseReleased']);
+  // The press's release is dropped only when the budget's last check proves no mouse-down was posted.
+  assert.deepEqual(await drag(type => (type === 'mousePressed' ? 'deadline' : 'ok')), ['mouseMoved']);
+  assert.deepEqual(await drag(type => (type === 'mousePressed' ? 'unattached' : 'ok')), ['mouseMoved', 'cleanup mouseReleased']);
+  // A release refused before its write is not sent: the tidy-up releases.
+  assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'deadline' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'cleanup mouseReleased']);
+  assert.deepEqual(await drag(type => (type === 'mouseReleased' ? 'unattached' : 'ok')), ['mouseMoved', 'mousePressed', 'mouseMoved', 'cleanup mouseReleased']);
 });
 
 test('a drag whose release the backend refused before writing it (its deadline spent) is released by the tidy-up', async t => {

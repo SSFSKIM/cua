@@ -39,7 +39,7 @@
     }
   },
   "controllerIdentity": {
-    "hostname": "SK.local",
+    "hostname": "host.local",
     "platform": "darwin",
     "arch": "arm64",
     "os": "25.6.0",
@@ -54,7 +54,7 @@
   "deviceIdentity": {
     "alias": "mini",
     "arch": "arm64",
-    "hostname": "Mac-mini.local",
+    "hostname": "host.local",
     "os": {
       "name": "macOS",
       "version": "27.0",

@@ -103,7 +103,7 @@ One `claude -p` run (47.1 s, 12 turns, `claude-opus-5-5[1m]`); init `mcp_servers
 `claude -p` made four calls on one session: a quick `js`, a `js` waiting 45 s (`timeout_ms` 120000), another quick
 `js`, `end_task`, each cell writing its timestamps with `nodeRepl.write`. A watcher on the MacBook polled the VM's
 stream-json for the long call's `tool_use` (seen 23:59:23), waited 11 s, then ran
-`ssh root@178.104.102.73 systemctl restart cua-relay` (the SSH round trip put the restart at 23:59:37.49, 14.5 s into
+`ssh root@192.0.2.1 systemctl restart cua-relay` (the SSH round trip put the restart at 23:59:37.49, 14.5 s into
 the call). Relay journal, Caddy's access log (header columns abridged; `Authorization` is `REDACTED` on every line) and
 the cells' own timestamps:
 

@@ -8,7 +8,7 @@ packer's input) and published on the relay; two Linux machines then ran the cua 
 | Item | Result |
 |---|---|
 | Pack | **PASS**. `node scripts/extension-pack.mjs` → `dist/cua-extension-0.1.0.crx` (CRX3, 10 931 bytes) and `dist/update.xml`, id `jkejaaijdfpohkdhankllbekkhmnippb` (= `CUA_EXTENSION_ID`); `dist/` is git-ignored |
-| Publish | **PASS**. `relay/deploy/update.sh --host 178.104.102.73 --ext dist`: the CRX, then `update.xml`, under `/var/lib/cua-relay/ext`; the Caddyfile's new `/ext/` route validated and installed, Caddy reloaded; `cua-relay` not restarted (active since 06:15:24 UTC before and after). `https://178-104-102-73.sslip.io/ext/update.xml` 200 `text/xml`; the CRX 200 `application/x-chrome-extension`, byte-identical to `dist/`; `/d/x/mcp` still 401 |
+| Publish | **PASS**. `relay/deploy/update.sh --host 192.0.2.1 --ext dist`: the CRX, then `update.xml`, under `/var/lib/cua-relay/ext`; the Caddyfile's new `/ext/` route validated and installed, Caddy reloaded; `cua-relay` not restarted (active since 06:15:24 UTC before and after). `https://178-104-102-73.sslip.io/ext/update.xml` 200 `text/xml`; the CRX 200 `application/x-chrome-extension`, byte-identical to `dist/`; `/d/x/mcp` still 401 |
 | Remote HTTPS force-install (the gate) | **PASS**. Branded Chrome 154 (Tart VM, aarch64) and 155 (Hetzner, x86_64) installed the CRX from the relay's HTTPS update URL |
 | Tart VM `cua-linux` | **PASS** for every browser row; doctor `ok:false` only from `agent.enrolled` (below) |
 | Hetzner, `create-hetzner.sh --extension hosted` | **PASS**. From nothing to doctor `ok: true` in 3 min 45 s, `chrome.hosts.live: pass (1)`, `codex.login: skip`; checklist "none: the device is ready"; `verify.mjs` exit 0, `problems: []`; `linux-chrome.mjs` PASS; a re-run in 9 s, unchanged |
@@ -57,7 +57,7 @@ extension still talks to the default home's vendor host, cua's to this home's la
 
 `HCLOUD_CONTEXT=cua deploy/cloud-vm/create-hetzner.sh --name cua-h4-accept --location fsn1 --ref wip/h4-linux --repo
 /tmp/cua-h4.bundle --extension hosted` (the branch is not pushed, so `--repo` uploaded a bundle of it; the deb from the
-pin's URL). Server **169221703**, `cx23`, fsn1, 2.28.43.138.
+pin's URL). Server **169221703**, `cx23`, fsn1, 192.0.2.5.
 
 - Timeline (script clock): created 0 m 15 s, SSH 0 m 40 s, bundle copied 0 m 50 s, cloud-init done 3 m 37 s, summary
   and checklist 3 m 45 s. VM log: packages +69 s, Chrome 155 +118 s, desktop +119 s, clone of the bundle and checkout

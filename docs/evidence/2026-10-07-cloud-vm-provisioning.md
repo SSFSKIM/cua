@@ -23,7 +23,7 @@ the user data, which `create-hetzner.sh` rendered from the branch.
   key `macbook`, firewall `cua-vm` (22 in). nbg1 refused the placement (`resource_unavailable` for `cx23` at 08:53), so
   the run passed `--location fsn1`; the README says to pick another location then.
 - **Timeline** (the script's own clock from the create call; provisioning offsets from the VM's log):
-  - 0 m 17 s server created and started at 2.28.43.138; 0 m 44 s SSH up.
+  - 0 m 17 s server created and started at 192.0.2.5; 0 m 44 s SSH up.
   - Provisioning, from cloud-init's start of the script (08:54:09): packages +70 s, NodeSource Node 22 +93 s, Chrome
     from Google's repository +122 s (Chrome 155.0.8059.39), user, linger, sysctl, dconf and lightdm +124 s, clone and
     `npm ci` +127 s, the pinned amd64 deb downloaded from the pin's URL and checked against its sha256 in 5 s,

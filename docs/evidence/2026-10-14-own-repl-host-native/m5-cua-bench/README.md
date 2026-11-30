@@ -51,7 +51,7 @@ Samples per side: 15 ssh, 6 cold misses, 9 cold hits, 90 of each warm operation,
 
 ## The box
 
-GCE project ytdownload-505811, instance `cua-native-bench`, zone europe-west4-a, ssh alias `cua-bench` (user admin, 34.178.36.236). The instance is a t2a-standard-4 spot instance with stop-on-preemption. No preemption happened during this sitting.
+GCE project ytdownload-505811, instance `cua-native-bench`, zone europe-west4-a, ssh alias `cua-bench` (user admin, 192.0.2.6). The instance is a t2a-standard-4 spot instance with stop-on-preemption. No preemption happened during this sitting.
 
 | Fact | Value |
 |---|---|

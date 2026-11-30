@@ -182,13 +182,13 @@ try {
   state('opened');
   for (let i = 0; i < 72 && loadavg()[0] >= 4; i++) await sleep(5000);
   const burners = Array.from({length: cpus().length}, () => spawn('yes', [], {stdio: 'ignore'}));
-  const measure = async label => {
+  const measure = async (label, tabId = user.id) => {
     const ms = [];
     for (let r = 0; r < 40; r++) {
       await sleep([0, 50, 250][r % 3]);
       for (const [m, p] of [['Runtime.evaluate', {expression: '1+1', returnByValue: true}], ['DOM.getDocument', {depth: 1}], ['Runtime.evaluate', {expression: 'document.title', returnByValue: true}],
         ['Input.dispatchMouseEvent', {type: 'mouseMoved', x: 20, y: 20, button: 'none', buttons: 0, modifiers: 0}], ['Runtime.evaluate', {expression: 'document.visibilityState', returnByValue: true}]]) {
-        const x = await cdp(user.id, m, p);
+        const x = await cdp(tabId, m, p);
         ms.push(x.ok ? x.ms : Infinity);
         record({kind: 'sample', label, method: m, ok: x.ok, ms: Math.round(x.ms * 1000) / 1000});
       }
@@ -206,6 +206,25 @@ try {
   state('after-click');
   await measure('after-click');
   state('after-rounds-after-click');
+  // narrower strips, each a fresh window at the corner, opened over the person's app (which has the focus)
+  await inWorker(`chrome.windows.remove(${made.id})`);
+  for (const strip of [30, 10]) {
+    await sleep(1000);
+    const b0 = macState();
+    const w = await inWorker(`chrome.windows.create(${JSON.stringify({url: PAGE, focused: false, left: R - strip, top: B - strip, width: 480, height: 360})}).then(w => ({id: w.id, tabId: w.tabs[0].id, left: w.left, top: w.top, width: w.width, height: w.height}))`);
+    await sleep(1500);
+    const m = macState();
+    const mine = m.windows.find(x => /Chrome/.test(x.owner) && !b0.windows.some(y => y.number === x.number));
+    const on = m.windows.filter(x => x.onScreen);
+    const vis = mine ? visibleArea(box(mine), on.slice(0, Math.max(0, on.indexOf(mine))).map(box), D) : 0;
+    say(`strip ${strip}: Chrome ${fmt(box(w))}; window server ${mine ? fmt(box(mine)) : 'none'} at position ${on.indexOf(mine)}; visible ${vis} square points`);
+    record({kind: 'strip', strip, chrome: w, server: mine ? box(mine) : null, position: on.indexOf(mine), visible: vis});
+    await call('claimUserTab', {tabId: w.tabId});
+    await call('attach', {tabId: w.tabId});
+    for (const [mm, pp] of [['Emulation.setFocusEmulationEnabled', {enabled: true}], ['Page.enable', {}]]) await cdp(w.tabId, mm, pp);
+    await measure(`strip-${strip}`, w.tabId);
+    await inWorker(`chrome.windows.remove(${w.id})`);
+  }
   for (const b of burners) b.kill('SIGKILL');
 } catch (error) {
   say(`ERROR ${error?.stack ?? error}`);

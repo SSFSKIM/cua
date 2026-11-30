@@ -50,7 +50,10 @@
 // sent on it; the run goes on to the next stage. A stage whose rows, relaunch or session cannot be set stops the run,
 // recorded. The record is saved (`save`) after every stage and before cleanup, and every close is bounded and ends in the
 // session's disposal (disposeSession), so a cleanup that never ends loses nothing and leaves no child behind; every
-// subprocess it starts has its own timeout. Refuses off a GitHub-hosted macOS runner before anything else.
+// subprocess it starts has its own timeout. Refuses off a GitHub-hosted macOS runner before anything else. Each stage's
+// rows are written only on the machine and in the boot the device's runner record names (#560, ruling 1342; `binding`,
+// ./runner.mjs moveRefusal), read again before each write: else no row is written and the run stops at that stage,
+// recorded, before its relaunch, its session or any cell.
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -69,7 +72,7 @@ import {isAppApproval, lsappinfoPid} from '../probe/lib.mjs';
 import {pinLane, selectLane} from '../probe/pinned-engine.mjs';
 import {captureCause, recordRefusal} from './alert-guard.mjs';
 import {CALLS} from './onboarding-calls.mjs';
-import {assertGithubHosted} from './runner.mjs';
+import {assertGithubHosted, deviceRecord, moveRefusal} from './runner.mjs';
 import {textEditGuard} from './textedit-guard.mjs';
 import {CLIENTS, grantRows, revokeRows, SERVICES} from './tcc.mjs';
 
@@ -303,16 +306,22 @@ const isObject = value => value !== null && typeof value === 'object';
 
 const ABANDONED = 'the session was abandoned after a call with no answer';
 
-// deps: {env, platform, prepare() -> {serveEnv, expected, bundlePath, selection}, grant (./tcc.mjs grantRows), revoke
-// (revokeRows), cli(args) (cuaCli's, over the lane's serveEnv by default), connect(onServerRequest) -> {initialize, js(code,
-// ms), close, dispose?}, screen {activate(), sample()} (localScreen's), enginePids(bundlePath) (enginePidsOf), save(record)
-// (after every stage, before cleanup and after it), closeMs, sleep(ms), now, log}. -> the record: {kind, hosted, startedAt,
-// finishedAt, complete, problem, app, expected, bundlePath, selection, decision, elicitations: {accepted, declined},
-// cleanup, stages: [{id, rows, relaunch, relaunched, calls, status, doctor, problem, closed}]}.
+// deps: {env, platform, binding() (deviceRecord's answer, the device's own by default), prepare() -> {serveEnv, expected,
+// bundlePath, selection}, grant (./tcc.mjs grantRows), revoke (revokeRows), cli(args) (cuaCli's, over the lane's
+// serveEnv by default), connect(onServerRequest) -> {initialize, js(code, ms), close, dispose?}, screen {activate(),
+// sample()} (localScreen's), enginePids(bundlePath) (enginePidsOf), save(record) (after every stage, before cleanup and
+// after it), closeMs, sleep(ms), now, log}. -> the record: {kind, hosted, startedAt, finishedAt, complete, problem, app,
+// expected, bundlePath, selection, decision, elicitations: {accepted, declined}, cleanup, stages: [{id, rows, relaunch,
+// relaunched, calls, status, doctor, problem, closed}]}.
 export async function runOnboarding({env = process.env, platform = process.platform, prepare = async () => prepareLane(env), grant = grantRows, revoke = revokeRows,
   cli = null, connect = null, screen = null, enginePids = enginePidsOf, save = () => {}, closeMs = CLOSE_MS, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now,
-  log = line => process.stderr.write(`${line}\n`)} = {}) {
+  log = line => process.stderr.write(`${line}\n`), binding = () => deviceRecord({env, platform})} = {}) {
   assertGithubHosted(env, platform, 'the staged onboarding');
+  // Before each TCC write: the device's record bound to this VM and boot (#560), else the write is refused.
+  const bound = () => {
+    const unbound = moveRefusal({env, platform, binding}, null);
+    if (unbound) throw new Error(`the TCC rows: refused: ${unbound.refused}`);
+  };
   const record = {kind: 'hosted-onboarding', hosted: true, startedAt: new Date(now()).toISOString(), finishedAt: null, complete: false, problem: null,
     app: TEXTEDIT_BUNDLE, expected: null, bundlePath: null, selection: null, decision: null, elicitations: {accepted: 0, declined: 0}, cleanup: null, stages: []};
   const keep = () => { try { save(record); } catch (error) { log(`hosted-sittings: onboarding: the record could not be saved (${error.message})`); } };
@@ -368,12 +377,14 @@ export async function runOnboarding({env = process.env, platform = process.platf
         const removing = previous.filter(key => !stage.rows.includes(key));
         const adding = stage.rows.filter(key => !previous.includes(key));
         if (removing.length) {
+          bound();
           const {decision, ...removed} = revoke({client: CLIENTS.engine, services: removing}, {env, platform, log});
           record.decision ??= decision;
           entry.rows.removed = removed;
           if (removed.remaining.length) entry.rows.problem = `rows still read back: ${removed.remaining.join(', ')}`;
         }
         if (adding.length) {
+          bound();
           const {decision, ...granted} = grant([{client: CLIENTS.engine, bundle: lane.bundlePath, services: adding}], {env, platform, log});
           record.decision ??= decision;
           entry.rows.granted = granted;

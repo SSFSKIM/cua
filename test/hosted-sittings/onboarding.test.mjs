@@ -10,8 +10,9 @@ import {openSession} from '../../scripts/accept/mcp-session.mjs';
 import {EXPECTED, exceptedCallProblem, judgeOnboarding} from '../../scripts/hosted-sittings/onboarding-judge.mjs';
 import {CLIENTS, SERVICES} from '../../scripts/hosted-sittings/tcc.mjs';
 import {TIMEOUT_SENTENCE} from '../../src/repl-host/supervisor.mjs';
+import {recordBindings} from './record-bindings.mjs';
 
-const HOSTED = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+const HOSTED = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true})};
 const BUNDLE = '/Users/runner/Library/Application Support/cua/engine/cua Engine.app';
 const ATTEST = {engine: 'cua', version: '0.3.0', build: 'b'.repeat(64)};
 const PANES = {accessibility: 'Accessibility', screenRecording: 'Screen & System Audio Recording'};
@@ -542,6 +543,31 @@ test('off a GitHub-hosted macOS runner it refuses before any row, command or ses
     await assert.rejects(runOnboarding({...product.deps, ...where}), /refused/);
     assert.deepEqual(product.log, []);
   }
+});
+
+// #560, ruling 1342: each stage's TCC rows are writes after setup, bound to the machine and the boot the device's record
+// names, not to the hosted marker alone: a record of another VM or boot, an unread identity or none writes no row, and
+// the run stops at that stage, recorded, before its relaunch, its session or any cell.
+test('#560: with the runner record not this machine\'s and this boot\'s no TCC row is written and the run stops, recorded', async t => {
+  const {bound, unbound} = recordBindings(t);
+  for (const [name, binding] of unbound) {
+    const product = fakeProduct();
+    const record = await runOnboarding({...product.deps, binding});
+    assert.deepEqual(product.log, [], `${name}: no row removed or added, no engine stopped, no session, no activation`);
+    assert.equal(record.complete, false, name);
+    assert.match(record.problem, /^none: the TCC rows: refused: a hosted-only write is made only on the machine and in the boot the device's runner record names \(#560\): /, name);
+    assert.deepEqual([record.stages.length, record.stages[0].rows.removed, record.stages[0].rows.granted], [1, null, null], name);
+  }
+  // Bound at each write: a binding lost after the first stage writes none of the second's rows.
+  const product = fakeProduct();
+  const answers = [bound, unbound[0][1]];
+  const record = await runOnboarding({...product.deps, binding: () => (answers.length > 1 ? answers.shift() : answers[0])()});
+  assert.deepEqual(product.log.filter(([kind]) => kind === 'revoke' || kind === 'grant'), [['revoke', Object.keys(SERVICES).join('+')]]);
+  assert.match(record.problem, /^accessibility: the TCC rows: refused: .*\(#560\): written on another VM or in another boot$/);
+  // The record of this machine and this boot: every stage's rows written.
+  const whole = fakeProduct();
+  assert.equal((await runOnboarding({...whole.deps, binding: bound})).complete, true);
+  assert.equal(whole.log.filter(([kind]) => kind === 'revoke' || kind === 'grant').length, 4);
 });
 
 // ---- the judge ----

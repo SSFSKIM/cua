@@ -38,7 +38,7 @@ import {DOCUMENTATION_HANDLERS, Documentation, documentationAddendum} from './do
 import {DOWNLOAD_HANDLERS} from './downloads.mjs';
 import {actionCapMs, clamp, withinAction} from './budgets.mjs';
 import {serviceError} from './errors.mjs';
-import {EVALUATE_HANDLERS} from './evaluate.mjs';
+import {EVALUATE_HANDLERS, isLocatorDiagnostic} from './evaluate.mjs';
 import {EXPORT_HANDLERS} from './exports.mjs';
 import {HISTORY_HANDLERS} from './history.mjs';
 import {INPUT_HANDLERS} from './input.mjs';
@@ -77,9 +77,9 @@ function blockedByExtensionUi(error, clientInfo) {
 
 // A command addressed to a browser: its backend's session, the tab claimed again when an earlier turn acquired it
 // (extension backends, as the vendor does), then the command. An action (ACTION_COMMANDS) runs inside its cap from the
-// reclaim on, its tab readied first. The client's locator diagnostic (`diagnostic: true` on the evaluate it sends
-// after a locator action failed, browser-client.mjs actionError) is bounded hard by its own budget: no readying, no
-// late answer, no cap but that budget.
+// reclaim on, its tab readied first. The locator diagnostic (evaluate.mjs isLocatorDiagnostic: the read cua's client
+// asks for after a locator action failed) is bounded hard by its own budget: no readying, no late answer, no cap but
+// that budget.
 function browserCommand(type, run) {
   return async (params, runtime) => {
     if (!('browser_id' in params)) throw new Error('Browser ID must be provided');
@@ -88,7 +88,7 @@ function browserCommand(type, run) {
     const session = runtime.sessionFor(browser);
     const tabId = Number(params.tab_id);
     const onTab = Number.isSafeInteger(tabId) && tabId > 0;
-    const diagnostic = type === 'playwright_evaluate' && params.diagnostic === true;
+    const diagnostic = type === 'playwright_evaluate' && isLocatorDiagnostic(params);
     const command = async () => {
       const claimsUserTabs = session.clientInfo.apiSupportOverrides?.['Browser.user'] ?? session.clientInfo.type === 'extension';
       if (claimsUserTabs && !RECLAIM_EXEMPT.has(type) && onTab && session.tabs.needsReclaim(tabId)) {

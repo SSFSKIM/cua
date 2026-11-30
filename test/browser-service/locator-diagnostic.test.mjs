@@ -48,14 +48,24 @@ async function client(session, tabId, run) {
 const diagnosticsOf = message => JSON.parse(/\nLocator diagnostics: (.+)$/.exec(message)?.[1] ?? 'null');
 const sample = (tag, text) => ({tag, role: null, type: null, ariaLabel: null, text, visible: true, disabled: false});
 
-// The parity cell's page (visible-dom-dense): one long link, then 250 grid buttons, all matching.
-function densePage() {
+// The parity cell's page (visible-dom-dense): one long link, then 250 grid buttons, all matching. `attrs` are the
+// link's. `answers` records each CDP answer's method and size as it crosses to the service.
+function densePage({attrs = {}} = {}) {
   const {api, browser} = pageWorld();
-  const elements = [el('a', {cls: 'm', text: LONG}), ...Array.from({length: 250}, (_, i) => el('button', {cls: 'm', text: `g${i}`}))];
+  const elements = [el('a', {cls: 'm', text: LONG, attrs}), ...Array.from({length: 250}, (_, i) => el('button', {cls: 'm', text: `g${i}`}))];
   browser.tab(7, {elements});
-  return {browser, session: sessionOver(api, FAKE_INJECTED_SOURCE)};
+  const answers = [], executeCdp = api.executeCdp;
+  api.executeCdp = async (params, ...rest) => {
+    const answer = await executeCdp(params, ...rest);
+    answers.push({method: params.method, bytes: JSON.stringify(answer ?? null).length});
+    return answer;
+  };
+  return {browser, answers, session: sessionOver(api, FAKE_INJECTED_SOURCE)};
 }
 const sentSince = (browser, mark) => browser.cdpCalls().slice(mark);
+const mainWorld = browser => browser.world('MAIN-7', '')?.global ?? {};
+// The REPL client's body for a locator evaluateAll (browser-client.mjs locatorEvaluateScript).
+const allScript = fn => `const arg = undefined;\nconst __playwrightEvaluate = (${fn.toString()});\nreturn await __playwrightEvaluate(elements, arg);`;
 
 test('the diagnostic of 251 matches is one evaluate in the engine\'s world, no match handed across one by one', async () => {
   const {browser, session} = densePage();
@@ -89,6 +99,55 @@ test('user-facing evaluateAll is unchanged: every match handed to the page\'s ma
   const sent = sentSince(browser, mark);
   assert.equal(sent.filter(m => m === 'DOM.resolveNode').length, 252, 'the matches and their document resolved into the main world');
   assert.equal(sent.filter(m => m === 'Runtime.callFunctionOn').length, 1);
+});
+
+test('a caller\'s evaluateAll stays in the main world, once, even when it passes `diagnostic: true`', async () => {
+  const {browser, session} = densePage();
+  const record = await client(session, 7, async tab => {
+    await tab.playwright.locator('.m').count();
+    const value = await tab.playwright.locator('.m').evaluateAll(elements => {
+      window.runs = (window.runs ?? 0) + 1;
+      return [elements.length, typeof __cuaArguments];
+    }, undefined, {timeoutMs: 1000, diagnostic: true});
+    let thrown;
+    try {
+      await tab.playwright.locator('.m').evaluateAll(() => { window.throws = (window.throws ?? 0) + 1; throw new Error('once'); }, undefined, {diagnostic: true});
+    } catch (error) { thrown = error.message; }
+    return {value, thrown};
+  });
+  assert.equal(record.error, undefined, record.error?.message);
+  assert.deepEqual(record.result.value, [251, 'object'], 'the main world\'s dispatch, every match bound');
+  assert.match(record.result.thrown, /once/);
+  assert.equal(mainWorld(browser).runs, 1);
+  assert.equal(mainWorld(browser).throws, 1, 'the throwing script ran once');
+  const evaluates = record.requests.filter(r => r.params?.type === 'playwright_evaluate');
+  assert.ok(evaluates.length >= 2 && evaluates.every(r => !('diagnostic' in r.params)), 'the client does not forward a caller\'s diagnostic option');
+});
+
+test('a raw command marked `diagnostic: true` with a script of its own runs that script in the main world, once', async () => {
+  const {browser, session} = densePage();
+  const error = await serviceCommand(session, {type: 'playwright_evaluate', browser_id: 'b', tab_id: '7', selector: '.m', selector_mode: 'all',
+    diagnostic: true, timeout_ms: 1000, script: allScript(() => { window.throws = (window.throws ?? 0) + 1; throw new Error('once'); })}).then(() => null, e => e);
+  assert.match(error?.message ?? '', /once/);
+  assert.equal(mainWorld(browser).throws, 1, 'run once, in the main world');
+  const {value} = await serviceCommand(session, {type: 'playwright_evaluate', browser_id: 'b', tab_id: '7', selector: '.m', selector_mode: 'all',
+    diagnostic: true, timeout_ms: 1000, script: allScript(elements => [elements.length, typeof __cuaArguments])});
+  assert.deepEqual(value, [251, 'object']);
+});
+
+test('the diagnostic is bounded in the page: a huge attribute crosses CDP cut to the sample\'s length', async () => {
+  const huge = 'x'.repeat(300000);
+  const {answers, session} = densePage({attrs: {'aria-label': huge, role: huge, type: huge}});
+  let mark;
+  const record = await client(session, 7, async tab => {
+    await tab.playwright.locator('.m').count();
+    mark = answers.length;
+    await tab.playwright.locator('.m').click({timeoutMs: 10000});
+  });
+  const [link] = diagnosticsOf(record.error.message).matches;
+  assert.deepEqual([link.ariaLabel, link.role, link.type], [huge.slice(0, 120), huge.slice(0, 120), huge.slice(0, 120)]);
+  const crossed = answers.slice(mark);
+  assert.ok(crossed.length > 0 && crossed.every(a => a.bytes < 10000), `every answer small: ${JSON.stringify(crossed)}`);
 });
 
 // --- a real Chrome: the engine's world reads the DOM, not what the page defined ------------------------------------

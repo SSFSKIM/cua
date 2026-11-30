@@ -12,6 +12,23 @@ import {join} from 'node:path';
 const CANDIDATES = [process.env.CUA_TEST_CHROME, '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/opt/google/chrome/chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 export const chromePath = () => CANDIDATES.find(p => existsSync(p)) ?? null;
+
+// Waits for `child` (a ChildProcess asked to stop) to exit, SIGKILLing it after `killAfterMs` and giving up after
+// `boundMs`. A child that has exited has its exitCode set, or its signalCode when a signal ended it; its 'exit' event
+// has fired already and will not again.
+export async function waitForExit(child, {killAfterMs = 5000, boundMs = 10_000} = {}) {
+  if (child.exitCode != null || child.signalCode != null) return;
+  let killer, bound, onExit;
+  await new Promise(resolve => {
+    onExit = resolve;
+    child.once('exit', onExit);
+    killer = setTimeout(() => child.kill('SIGKILL'), killAfterMs);
+    bound = setTimeout(resolve, boundMs);
+  });
+  clearTimeout(killer);
+  clearTimeout(bound);
+  child.off('exit', onExit);
+}
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // `work` within `ms`, else the message; the bound's timer is cleared when `work` settles, so it does not hold the test
 // process open after the test
@@ -49,9 +66,7 @@ export async function realChrome(t, pages = {}) {
   t.after(async () => {
     socket?.close();
     child.kill();
-    const killer = setTimeout(() => child.kill('SIGKILL'), 5000);
-    await new Promise(resolve => (child.exitCode != null ? resolve() : child.once('exit', resolve)));
-    clearTimeout(killer);
+    await waitForExit(child);
     for (const s of [server, second]) { s.closeAllConnections(); s.close(); }
     // Chrome's helpers can still be writing its profile as it exits (macOS): retried, and a leftover tmp dir is no failure
     try { rmSync(home, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}); } catch {}

@@ -3074,36 +3074,35 @@ var PlaywrightLocator = class e {
           selector_mode: "all",
           tab_id: this.#t,
           timeout_ms: r?.timeoutMs,
-          ...(r?.diagnostic === true ? {diagnostic: true} : {}),
         }),
         timeoutMs: r?.timeoutMs,
       })
     ).value;
   }
-  // cua's: the diagnostic read is sent with `diagnostic: true`, so the service bounds it hard at its 1 s (#623: no
-  // readying, no late answer of its own); a read that does not answer in time leaves the action's own failure.
+  // cua's: the vendor's client reads the matches with an evaluateAll of its own script (1 s). cua's asks the service
+  // for its locator diagnostic instead: `diagnostic: true` and no script of its own (an empty one), which the service
+  // answers with the read it holds, in the selector engine's world, bounded hard at 1 s (#623: no readying, no late
+  // answer). A caller's evaluateAll can't ask for it: its script is never empty and no option of its sets the flag. A
+  // read that does not answer in time leaves the action's own failure.
+  async #locatorDiagnostic() {
+    return (
+      await this.#a.send({
+        command: PlaywrightEvaluate.create({
+          browser_id: this.#e,
+          script: "",
+          selector: this.#r,
+          selector_mode: "all",
+          tab_id: this.#t,
+          timeout_ms: 1000,
+          diagnostic: true,
+        }),
+        timeoutMs: 1000,
+      })
+    ).value;
+  }
   async actionError(e, t, r) {
     try {
-      let a = await this.evaluateAll(
-        (e) => ({
-          matchCount: e.length,
-          visibleCount: e.reduce((e, t) => e + +(t.getClientRects().length > 0), 0),
-          matches: e.slice(0, 5).map((e) => ({
-            tag: e.tagName.toLowerCase(),
-            role: e.getAttribute("role"),
-            type: e.getAttribute("type"),
-            ariaLabel: e.getAttribute("aria-label"),
-            text: e.textContent?.trim().slice(0, 120) ?? "",
-            visible: e.getClientRects().length > 0,
-            disabled: "disabled" in e && !!e.disabled,
-          })),
-        }),
-        undefined,
-        {
-          timeoutMs: 1000,
-          diagnostic: true,
-        },
-      );
+      let a = await this.#locatorDiagnostic();
       return withErrorContext(
         e,
         `${r}\nLocator diagnostics: ${JSON.stringify({

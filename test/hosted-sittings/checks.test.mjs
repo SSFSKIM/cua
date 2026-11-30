@@ -165,6 +165,29 @@ test('#212\'s save-sheet step: a save found at an early exit fails on a hosted r
   assert.equal(clean, 'NO VERDICT');
 });
 
+test('#212\'s save-sheet step: a failure an eligible run proved is read before another run\'s NO VERDICT, whatever their order', () => {
+  const cua = {engine: 'cua', version: '0.3.7', build: 'a'.repeat(64)}, vendor = {engine: 'vendor', version: null, build: 'r'};
+  const records = ['/o/save-sheet/cua/run-1/result.json', '/o/save-sheet/cua/run-2/result.json'];
+  const step = {records, row: 'textedit/intervention.saveSheet', engine: 'cua'};
+  const sample = extra => ({section: 'intervention', id: step.row, engine: 'cua', sample: 1, frontKey: TEXTEDIT_FRONT, attempts: 1,
+    outcome: {sheetOpen: true, destinationFiles: [], unsaved: {document: false, edited: true, editedFrom: 'window'}, goTo: {closed: true, sheetUp: true, escapes: 0, closeClicked: false}}, ...extra});
+  const saved = sample({ok: false, outcome: {sheetOpen: true, destinationFiles: ['cua-212-intended.rtf'], unsaved: {document: true, edited: false, editedFrom: 'window'},
+    findings: ['the run\'s folder held cua-212-intended.rtf']}});
+  const record = (attested, rows) => ({complete: true, meta: {hosted: true, nativeEngine: {requested: 'cua', attested: [attested], unattested: 0}}, rows});
+  // Run 2 on the vendor's engine is not measured (NO VERDICT); run 1, eligible, saved a file: FAIL, run 2's reason beside.
+  for (const order of [records, [...records].reverse()]) {
+    const [status, reason] = check('saveSheet', {...step, records: order}, 1, {[records[0]]: record(cua, [saved]), [records[1]]: record(vendor, [sample({ok: true})])});
+    assert.equal(status, 'FAIL', reason);
+    assert.match(reason, /cua run-1 sample 1 FAIL \(the run's folder held cua-212-intended\.rtf\)/);
+    assert.match(reason, /run-2\/result\.json: the cua side is not measured/);
+  }
+  // An incomplete run beside it, as a runtime error, does not hide it either.
+  const [incomplete] = check('saveSheet', step, 1, {[records[0]]: record(cua, [saved]), [records[1]]: {...record(cua, []), complete: false, problems: ['stopped']}});
+  assert.equal(incomplete, 'FAIL');
+  // The control: the eligible run passed, so the other run's NO VERDICT stands.
+  assert.equal(check('saveSheet', step, 0, {[records[0]]: record(cua, [sample({ok: true})]), [records[1]]: record(vendor, [sample({ok: true})])})[0], 'NO VERDICT');
+});
+
 test('#212\'s save-sheet step reads a proven failure first (ruling 1355): never NO VERDICT for a later invalid or beside a late key; a sample with no verdict of its own stays NO VERDICT', () => {
   const step = {row: 'textedit/intervention.saveSheet', engine: 'cua', records: ['/o/save-sheet/cua/run-1/result.json']};
   const cua = {engine: 'cua', version: '0.3.7', build: 'a'.repeat(64)};

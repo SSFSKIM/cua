@@ -451,9 +451,10 @@ struct PasteDiagnostics {
   var openingReturn: OpeningReturn? = nil
   /// The operation's earlier lines' records, oldest first.
   var earlier: [PasteDiagnostics] = []
-  /// Every ⌘V and Return the operation posted so far, in order, each with its Unix time in milliseconds taken just before
-  /// its events, on the clock the action interval uses (ruling 1341: sitting C's chrome/intervention.firesPaste reads
-  /// them against the person's keystroke). An event withheld at its post is not among them.
+  /// Every ⌘V and Return the operation posted so far, in order, each with the Unix-ms interval of its events: taken just
+  /// before they are made and posted and just after their post returns, on the clock the action interval uses (ruling
+  /// 1341: sitting C's chrome/intervention.firesPaste orders them against the person's keystroke). An event withheld at
+  /// its post is not among them.
   var posts: [PastePost] = []
 
   /// One line's record in `perLine`.
@@ -491,7 +492,7 @@ struct PasteDiagnostics {
     if let mainLagMs { wire["mainLagMs"] = rounded(mainLagMs) }
     if mainLagOpen { wire["mainLagOpen"] = true }
     if let restore { wire["restore"] = restore.rawValue }
-    wire["posts"] = posts.map { ["key": $0.key.rawValue, "at": Int($0.at)] as [String: Any] }
+    wire["posts"] = posts.map { ["key": $0.key.rawValue, "at": Int($0.at), "doneAt": Int($0.doneAt)] as [String: Any] }
     wire["perLine"] = (earlier + [self]).map { $0.lineWire }
     return wire
   }
@@ -499,11 +500,13 @@ struct PasteDiagnostics {
   private func rounded(_ ms: Double) -> Double { (ms * 10).rounded() / 10 }
 }
 
-/// One key the paste posted (`PasteDiagnostics.posts`): which, and its Unix time in milliseconds.
+/// One key the paste posted (`PasteDiagnostics.posts`): which, and its events' interval in Unix milliseconds: `at` before
+/// the group is made and posted, `doneAt` after its post returned. The key down, the group's second event, lies between.
 struct PastePost: Equatable {
   enum Key: String { case commandV, `return` }
   let key: Key
   let at: Int64
+  let doneAt: Int64
 }
 
 /// When a block queued on the main thread at ⌘V ran (the main thread's lag, `PasteDiagnostics.mainLagMs`).
@@ -541,7 +544,8 @@ private final class MainLag: @unchecked Sendable {
 /// raises a change they saw before the line or the Return counts and before a timeout's generic error; a notification,
 /// which reads nothing, has the field itself classified first (`classifyField`).
 ///
-/// `unixNow` stamps each key that went (`PasteDiagnostics.posts`, ruling 1341), read just before its events.
+/// `unixNow` stamps each key that went (`PasteDiagnostics.posts`, ruling 1341), read just before its events and again
+/// just after their post returns.
 @discardableResult
 func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteEffect, readTimeoutMs: Double = pasteReadTimeoutMs,
               remainingMs: () -> Double = { .infinity }, keyFocusAtPaste: () -> KeyFocusReading? = { nil },
@@ -627,9 +631,10 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         do { try checkInFlight() } catch { gated = error; return }
         let at = unixNow()
         posted = meta.posting(events)
+        let doneAt = unixNow()
         if posted {
           anyPosted = true
-          posts.append(PastePost(key: isReturn ? .return : .commandV, at: at))
+          posts.append(PastePost(key: isReturn ? .return : .commandV, at: at, doneAt: doneAt))
         }
       }) { meta.delivery = outcome }
       if let gated { throw gated }

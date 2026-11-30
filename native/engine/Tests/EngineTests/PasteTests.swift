@@ -1223,10 +1223,12 @@ final class PasteOperationTests: XCTestCase {
     XCTAssertEqual(entered, 3)
   }
 
-  /// Ruling 1341: the paste's diagnostics keep every ⌘V and Return it posted, in order, each with its Unix time taken at
-  /// its post, on success and on a stop alike (sitting C's chrome/intervention.firesPaste reads them against the
-  /// person's keystroke). An event the check at its post withheld is not among them.
-  func testThePastesDiagnosticsKeepEveryPostWithItsUnixTime() throws {
+  /// Ruling 1341: the paste's diagnostics keep every ⌘V and Return it posted, in order, each with the interval of its
+  /// event group in Unix ms: `at` taken just before the group is made and posted, `doneAt` just after its post returns
+  /// (the key down, the group's second event, falls between), on success and on a stop alike (sitting C's
+  /// chrome/intervention.firesPaste orders them against the person's keystroke). An event the check at its post
+  /// withheld is not among them. The posts here take 100 ms on the seam's clock, so the two stamps bound them.
+  func testThePastesDiagnosticsKeepEveryPostWithTheUnixIntervalOfItsEvents() throws {
     var unix: Int64 = 1_700_000_000_000
     let tick = { () -> Int64 in unix += 7; return unix }
     let posts = { (meta: InputMeta) -> [NSDictionary] in (meta.paste?.wire["posts"] as? [[String: Any]] ?? []).map { $0 as NSDictionary } }
@@ -1236,10 +1238,11 @@ final class PasteOperationTests: XCTestCase {
     var entered = 0
     var landed = meta()
     try run(pasteParts(typing: "ab\ncd"), pasteboard, effect: watch, unixNow: tick,
-            postPaste: { _ = pasteboard.appReads(); characters += 2; return true }, postReturn: { characters += 1; return true },
+            postPaste: { _ = pasteboard.appReads(); characters += 2; unix += 100; return true }, postReturn: { characters += 1; unix += 100; return true },
             entered: &entered, meta: &landed)
-    XCTAssertEqual(posts(landed), [["key": "commandV", "at": 1_700_000_000_007], ["key": "return", "at": 1_700_000_000_014],
-                                   ["key": "commandV", "at": 1_700_000_000_021]])
+    XCTAssertEqual(posts(landed), [["key": "commandV", "at": 1_700_000_000_007, "doneAt": 1_700_000_000_114],
+                                   ["key": "return", "at": 1_700_000_000_121, "doneAt": 1_700_000_000_228],
+                                   ["key": "commandV", "at": 1_700_000_000_235, "doneAt": 1_700_000_000_342]])
     // Stopped by the check at the second ⌘V's post: the two posts that went, and nothing for the one withheld.
     characters = 0
     unix = 1_700_000_000_000
@@ -1248,9 +1251,10 @@ final class PasteOperationTests: XCTestCase {
     XCTAssertThrowsError(try run(pasteParts(typing: "ab\ncd"), pasteboard, effect: watch, unixNow: tick, checkInFlight: {
       checks += 1
       if checks == 6 { throw userChanged("Chrome") }
-    }, postPaste: { _ = pasteboard.appReads(); characters += 2; return true }, postReturn: { characters += 1; return true },
+    }, postPaste: { _ = pasteboard.appReads(); characters += 2; unix += 100; return true }, postReturn: { characters += 1; unix += 100; return true },
        entered: &entered, meta: &stopped))
-    XCTAssertEqual(posts(stopped), [["key": "commandV", "at": 1_700_000_000_007], ["key": "return", "at": 1_700_000_000_014]])
+    XCTAssertEqual(posts(stopped), [["key": "commandV", "at": 1_700_000_000_007, "doneAt": 1_700_000_000_114],
+                                    ["key": "return", "at": 1_700_000_000_121, "doneAt": 1_700_000_000_228]])
   }
 
   // MARK: The Return between lines (#187, the slot of 2026-11-01)

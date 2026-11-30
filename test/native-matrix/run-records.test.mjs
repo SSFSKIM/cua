@@ -244,6 +244,10 @@ test('Acceptance 3: after TextEdit\'s background click, a probe keystroke into F
     const broken = (await runWith(answering(probe))).result.rows.find(r => r.id === row.id);
     assert.match(broken.invalid, /keystroke witness/, JSON.stringify(probe));
   }
+  // A probe that refused at its post boundary (the keyboard not shown to be Finder's window's) is no gate: no verdict,
+  // with its reason.
+  const refused = (await runWith(answering({postedAt: 1_700_000_000_000, units: 14, refused: 'which window holds the keyboard could not be read'}))).result.rows.find(r => r.id === row.id);
+  assert.equal(refused.invalid, 'the keystroke witness\'s probe failed: the probe refused to post: which window holds the keyboard could not be read');
 });
 
 test('the launch row reads front and key, the activate check and the window order, the launched app the target', async () => {

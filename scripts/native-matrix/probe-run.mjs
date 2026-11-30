@@ -20,7 +20,7 @@ import {sha256Hex} from './matrix-text.mjs';
 import {userWindowOf} from './oracle.mjs';
 import {noteProbe, probeKeyBeforeReceipt} from './witness.mjs';
 import {
-  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
+  CLOSE_UNTITLED_CELL, CONCURRENT_TYPING, FIRES_PASTE_TEXT, firesPasteJudgment, firesPasteValidity, concurrentCheckCell, concurrentPrepareCell, EMPTY_HASH, emptyFieldCell, endsWithCell, intervalOf, LONG_TEXT, MAY_HAVE_TAKEN_EFFECT,
   NEW_DOCUMENT_CELL, nextPreMs, postValidity, preArmValidity, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, PROBE_LEAD_MS, PROBE_TEXT, probeProblem, receiptValidity, refusedWith,
   SAVE_SHEET_CANCEL_CELL, SAVE_SHEET_CHECK_CELL, SAVE_SHEET_DESTINATION_CELL, SAVE_SHEET_OPEN_CELL, SAVE_SHEET_PROBE_BEFORE_MS, saveSheetActCell, saveSheetFindings, scheduledActCell, SHEET_EXPECTED,
   SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, SHEET_TYPE_CELL, sheetCheckCell, sheetFollowCell, sheetOpenCell, STILL_INTERACTING, STOPPED_PART_WAY, USER_CHANGED,
@@ -568,8 +568,8 @@ async function firesAttempt(ctx, {lead, id, key, span}) {
 // typing into Chrome's window during a typeText of FIRES_PASTE_TEXT, which cua's engine pastes line by line; then, as
 // fires does, the debounce out, the next action refused with nothing posted (the field's hash by the focus probe), a
 // get_app_state, the same action landing. Judged by ./probe-plan.mjs firesPasteJudgment: on cua's lane also the
-// in-flight phase, the paste route, and no ⌘V or Return after the probe's post by the engine's own per-post times (a
-// sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
+// in-flight phase, the paste route, and no ⌘V or Return after the probe's keystroke, the engine's own per-post intervals
+// against the probe's send (a sample without them is no verdict). The act carries its own tag (`intervention.pasteAct`), the follow-ups fires's.
 async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const scene = 'chrome', preMs = lead ?? PRE_MS.chrome;
   await quiet(ctx, scene);
@@ -585,7 +585,9 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const fired = refusedWith(act.value, USER_CHANGED);
   const base = {inCellMs: act.value.actMs, wallMs: act.wallMs, inputRoute: act.route,
     outcome: {fired, errorName: errorNameOf(act), message: act.value.message ?? null, entered: act.engine?.entered ?? null, ...timing(interval, postedAt, act)}};
-  const why = probeProblem(probe.answer) ?? detectionOff(act) ?? postValidity(postedAt, interval);
+  // Placed by the request, not the engine's action interval, which ends at the last posted key (./probe-plan.mjs
+  // firesPasteValidity); re-aimed at that interval, the span the paste posts in.
+  const why = probeProblem(probe.answer) ?? detectionOff(act) ?? firesPasteValidity({engine: ctx.engine, act, probe: probe.answer});
   if (why) return span.end({...base, ok: false, invalid: why, frontKey: readingsAfter(ctx, driven.readings)},
     {retry: true, lead: nextPreMs({callAt: act.value.callAt, interval, postedAt, scheduled: probe.scheduled, preMs})});
   await waitQuiet(ctx, scene);
@@ -598,7 +600,7 @@ async function firesPasteAttempt(ctx, {lead, id, key, span}) {
   const landed = span.add(await ctx.lane.js(endsWithCell(scene, 'x')));
   const followUps = {refusedNext: next?.ok === true && refusedWith(next.value, USER_CHANGED), nextErrorName: errorNameOf(next), nextMessage: next?.value?.message ?? null,
     nothingPosted: h1 !== null && h1 === h2, requeried: requeried.ok === true, againLanded: again?.ok === true && !again.value.threw && landed.value?.landed === true};
-  const judged = firesPasteJudgment({engine: ctx.engine, act, postedAt, fired, ...followUps});
+  const judged = firesPasteJudgment({engine: ctx.engine, act, probe: probe.answer, fired, ...followUps});
   return span.end({...base, ok: judged.ok, ...(judged.invalid ? {invalid: judged.invalid} : {}), outcome: {...base.outcome, ...followUps, ...judged.outcome},
     frontKey: readingsAfter(ctx, driven.readings)});
 }

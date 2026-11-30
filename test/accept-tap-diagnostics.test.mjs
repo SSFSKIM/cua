@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {mkdirSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {scratch} from './fixtures/runtime-fixture.mjs';
 import {tapDiagnostics, testReporterEnv, testSummary, skipReasons, suiteVerdict} from '../scripts/accept/lib.mjs';
 import {FAILURE_PREFIX, COMPLETE_PREFIX} from '../scripts/accept/tap-diagnostics.mjs';
@@ -14,12 +14,12 @@ import {projectSlug} from '../src/secrets/store.mjs';
 const REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !['NODE_OPTIONS', 'NODE_TEST_CONTEXT'].includes(key)));
 // One failing test in a scratch checkout: `name` its path there, `head` lines before it (imports), `files` other files
-// beside it ({path: text}).
+// beside it ({path: text}); `$ROOT_URL` in `head` is the checkout's file URL.
 function actualFailure(t, body, {name = 'failure.mjs', env = {}, testName = 'actual failure', head = '', files = {}} = {}) {
   const scratchDir = scratch('cua diagnostic path '); t.after(scratchDir.cleanup);
   const dir = realpathSync(scratchDir.dir), file = join(dir, name);
   for (const [path, text] of Object.entries({...files, [name]: ''})) { mkdirSync(dirname(join(dir, path)), {recursive: true}); writeFileSync(join(dir, path), text); }
-  writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';${head}\ntest(${JSON.stringify(testName)}, () => { ${body.replaceAll('$ROOT', dir)} });\n`);
+  writeFileSync(file, `import {test} from 'node:test'; import assert from 'node:assert/strict';${head.replaceAll('$ROOT_URL', pathToFileURL(dir).href)}\ntest(${JSON.stringify(testName)}, () => { ${body.replaceAll('$ROOT', dir)} });\n`);
   const run = reporter => spawnSync(process.execPath, ['--test', `--test-reporter=${reporter}`, file], {cwd: dir, encoding: 'utf8', env: {...outsideRunner(), ...env}});
   const tap = run('tap'), structured = run(REPORTER);
   assert.equal(tap.status, 1, tap.stderr); assert.equal(structured.status, 1, structured.stderr);
@@ -128,6 +128,14 @@ test('a test that imports a secrets module, directly or through a test helper, i
   for (const [how, options] of [
     ['a direct import', {name: 'test/sky.test.mjs', head: ` import {projectSlug} from ${store};`}],
     ['a helper of the test tree', {name: 'test/sky.test.mjs', head: " import './fixtures/harness.mjs';", files: {'test/fixtures/harness.mjs': `export {projectSlug} from ${store};\n`}}],
+    // HIGH re-review E: a helper is followed as Node resolves it (a query or hash is no part of its file, a file: URL is
+    // its path), and one that cannot be read cannot be shown free of the store.
+    ['a helper imported with a query', {name: 'test/sky.test.mjs', head: " import './fixtures/harness.mjs?v=1';", files: {'test/fixtures/harness.mjs': `export {projectSlug} from ${store};\n`}}],
+    ['a helper imported with a hash', {name: 'test/sky.test.mjs', head: " import './fixtures/harness.mjs#v1';", files: {'test/fixtures/harness.mjs': `export {projectSlug} from ${store};\n`}}],
+    ['a helper by file URL', {name: 'test/sky.test.mjs', head: " import '$ROOT_URL/test/fixtures/harness.mjs';", files: {'test/fixtures/harness.mjs': `export {projectSlug} from ${store};\n`}}],
+    ['a helper it cannot read', {name: 'test/sky.test.mjs', head: " const later = () => import('./fixtures/gone.mjs');"}],
+    ['a helper\'s own unreadable helper', {name: 'test/sky.test.mjs', head: " import './fixtures/harness.mjs';", files: {'test/fixtures/harness.mjs': "export const later = () => import('./gone.mjs');\n"}}],
+    ['a helper path computed at run time', {name: 'test/sky.test.mjs', head: " const later = name => import(`./fixtures/${name}.mjs`);"}],
     ['a relative secrets module', {name: 'test/sky.test.mjs', head: " import './fixtures/secret-cases.mjs';", files: {'test/fixtures/secret-cases.mjs': 'export const x = 1;\n'}}],
     ['a secret reference it substitutes', {name: 'test/sky.test.mjs', head: " const reference = '{{secret:WORK_PASSWORD}}';"}],
     ['its name', {name: 'secrets-store.test.mjs', testName: 'reaches janes-mini.local'}],
@@ -142,6 +150,12 @@ test('a test that imports a secrets module, directly or through a test helper, i
   // A product module that imports the store is not followed: the test exercises that module, and its failures are read.
   const product = actualFailure(t, body, {name: 'test/thing.test.mjs', head: " import '../src/thing.mjs';", files: {'src/thing.mjs': `export {projectSlug} from ${store};\n`}});
   assert.deepEqual(product.diagnostics.failures[0].actual, {type: 'string', inspect: "'Fixture-Passw0rd!'"});
+  // Nor is one imported afresh by a computed query (a fresh module instance): only its path names the file.
+  const fresh = actualFailure(t, body, {name: 'test/thing.test.mjs', head: " const fresh = n => import(`../src/thing.mjs?n=${n}`);", files: {'src/thing.mjs': `export {projectSlug} from ${store};\n`}});
+  assert.deepEqual(fresh.diagnostics.failures[0].actual, {type: 'string', inspect: "'Fixture-Passw0rd!'"});
+  // A helper read whole through its query that touches no store leaves the test's failures read.
+  const plain = actualFailure(t, body, {name: 'test/thing.test.mjs', head: " import './fixtures/plain.mjs?v=1';", files: {'test/fixtures/plain.mjs': 'export const x = 1;\n'}});
+  assert.deepEqual(plain.diagnostics.failures[0].actual, {type: 'string', inspect: "'Fixture-Passw0rd!'"});
 });
 
 test('npm and nested runners inherit the reporter, but child output and t.diagnostic cannot inject evidence or totals', t => {

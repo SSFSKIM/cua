@@ -18,7 +18,7 @@ import {
 import {indexOfTarget, indexOfRowCell, actionIndex, windowTitleOf} from '../../scripts/repl-parity/scenes-mac-text.mjs';
 import {parseAsns, parseAppInfo, awaitOwnLaunch, stopRecorded, readFinderPreferences, writeFinderPreference, openApp, activateApp, activateProcess, enginePids, ACTIVATE_PROCESS_SCRIPT} from '../../scripts/repl-parity/scenes-mac-device.mjs';
 import {isSameLaunch} from '../../scripts/accept/fixture-app.mjs';
-import {runnerRecord} from '../../scripts/hosted-sittings/runner.mjs';
+import {readRunnerRecord, runnerRecord, venueInputMissingOf} from '../../scripts/hosted-sittings/runner.mjs';
 import {FINDER_RECORD_SCHEMA, markVisibleRestored, readSavedPreferences, recordVisibleState} from '../../scripts/repl-parity/scenes-mac-finder.mjs';
 import {newFinderWindows, readFinderBaseline} from '../../scripts/repl-parity/finder-baseline.mjs';
 import {FIXTURE_BUNDLE_ID, FIXTURE_CONTROLS, POINTERDOWN_SWITCH} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
@@ -1028,6 +1028,8 @@ test('up on a hosted runner launches each scene at the venue\'s frame and record
 const attestedRecord = venue => runnerRecord({RUNNER_ENVIRONMENT: 'github-hosted', ImageOS: 'macos26', ImageVersion: '1', GITHUB_RUN_ID: '1', GITHUB_RUN_ATTEMPT: '1'},
   {install: {home: '/Users/runner/Library/Application Support/cua', release: 'r1'}, engine: {bundle: '/e/cua Engine.app', build: 'b', engineVersion: '0.3.0'},
     vm: {id: 'v', platformUuid: 'u', bootedAt: '2026-11-23T00:00:00.000Z'}, venue});
+// The machine attestedRecord names: its platform UUID and boot time.
+const RECORDED_VM = {platformUuid: 'u', bootedAt: '2026-11-23T00:00:00.000Z'};
 test('the default io reads the venue from the runner record under $HOME, only one attesting a hosted runner; with none, each scene keeps its own frame and TextEdit the mini\'s bytes', async () => {
   const home = fs.mkdtempSync(join(tmpdir(), 'scenes-home-')), saved = process.env.HOME;
   process.env.HOME = home;
@@ -1059,7 +1061,7 @@ test('the default io reads the venue from the runner record under $HOME, only on
       assert.deepEqual((await upScene('electron', {run, io})).launchFrame, {frame: SCENES.electron.placement, from: 'scene'});
     });
     await withRun(async run => {
-      const io = Object.assign(defaultIo(HOSTED_DEVICE), fakeDevice());
+      const io = Object.assign(defaultIo({...HOSTED_DEVICE, vm: () => RECORDED_VM}), fakeDevice());
       assert.deepEqual(io.venueFrames(), {electron});
       assert.deepEqual(io.venueTextEditView(), {width: 480, height: 792});
       assert.deepEqual((await upScene('electron', {run, io})).launchFrame, {frame: electron, from: 'venue'});
@@ -1068,6 +1070,60 @@ test('the default io reads the venue from the runner record under $HOME, only on
     process.env.HOME = saved;
     fs.rmSync(home, {recursive: true, force: true});
   }
+});
+// #560: a record is the venue's only on the machine and the boot it names (runner.mjs boundVenue). A record copied,
+// restored or left over (another VM, the same VM booted again, or a machine whose identity cannot be read) gives no
+// venue: TextEdit's document keeps the mini's bytes, every scene its own frame, and nothing is written under $HOME
+// (TextEdit's preferences, its saved state: only setup writes those, before any record exists).
+const filesUnder = dir => fs.readdirSync(dir, {recursive: true}).filter(name => fs.statSync(join(dir, name)).isFile()).sort();
+async function upAgainstRecord(vm) {
+  const home = fs.mkdtempSync(join(tmpdir(), 'scenes-home-')), saved = process.env.HOME;
+  const frames = {electron: {x: 102, y: 100, width: 720, height: 560}, finder: {x: 22, y: 80, width: 800, height: 520}};
+  const venue = {frames, textEditDocument: {view: {width: 480, height: 792}}, inputSources: {missing: ['com.apple.inputmethod.Korean.2SetKorean']}};
+  const at = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', vm};
+  let seen;
+  process.env.HOME = home;
+  try {
+    fs.mkdirSync(join(home, '.local/share/cua-hosted'), {recursive: true});
+    fs.writeFileSync(join(home, '.local/share/cua-hosted/runner.json'), JSON.stringify(attestedRecord(venue)));
+    await withRun(async run => {
+      const io = Object.assign(defaultIo(at), fakeDevice());
+      const textedit = await upScene('textedit', {run, io}), electron = await upScene('electron', {run, io}), finder = await upScene('finder', {run, io});
+      seen = {frames, read: [io.venueFrames(), io.venueTextEditView(), venueInputMissingOf(readRunnerRecord(home), at)],
+        rtf: fs.readFileSync(textedit.document, 'utf8'), documentView: textedit.documentView ?? null,
+        electron: electron.launchFrame, finder: finder.setup.at(-1), home: filesUnder(home)};
+    });
+  } finally {
+    process.env.HOME = saved;
+    fs.rmSync(home, {recursive: true, force: true});
+  }
+  return seen;
+}
+function assertRefused(seen) {
+  assert.deepEqual(seen.read, [null, null, null], 'no venue: frames, view and input sources alike');
+  assert.equal(seen.rtf, textEditDocument().rtf, 'no RTF view: the mini\'s document byte for byte');
+  assert.equal(seen.documentView, null);
+  assert.deepEqual(seen.electron, {frame: SCENES.electron.placement, from: 'scene'}, 'no move to a venue frame');
+  assert.deepEqual(seen.finder, {finderFrame: {x: 80, y: 80, width: 920, height: 520}}, 'Finder pinned at its own frame');
+  assert.deepEqual(seen.home, [join('.local', 'share', 'cua-hosted', 'runner.json')], 'no preferences, no saved-state change under $HOME');
+}
+test('#560: a record from another VM (another platform UUID) gives no venue, and nothing is written', async () => {
+  assertRefused(await upAgainstRecord(() => ({...RECORDED_VM, platformUuid: 'another'})));
+});
+test('#560: a record from another boot of the same VM (another boot time) gives no venue, and nothing is written', async () => {
+  assertRefused(await upAgainstRecord(() => ({...RECORDED_VM, bootedAt: '2026-11-24T00:00:00.000Z'})));
+});
+test('#560: a machine whose identity cannot be read (vmIdentity null) gives no venue, and nothing is written', async () => {
+  assertRefused(await upAgainstRecord(() => null));
+});
+test('#560: the record of this machine and this boot gives its venue: the view, the frames, the input sources; nothing written under $HOME', async () => {
+  const seen = await upAgainstRecord(() => ({...RECORDED_VM}));
+  assert.deepEqual(seen.read, [seen.frames, {width: 480, height: 792}, ['com.apple.inputmethod.Korean.2SetKorean']]);
+  assert.equal(seen.rtf, textEditDocument({view: {width: 480, height: 792}}).rtf);
+  assert.deepEqual(seen.documentView, {view: {width: 480, height: 792}, from: 'venue'});
+  assert.deepEqual(seen.electron, {frame: seen.frames.electron, from: 'venue'});
+  assert.deepEqual(seen.finder, {finderFrame: seen.frames.finder});
+  assert.deepEqual(seen.home, [join('.local', 'share', 'cua-hosted', 'runner.json')]);
 });
 // Ruling 1168's pointerdown variants (the matrix's MATRIX_SCENE_ARGS) come up at the venue's frames as the shared
 // scenes do: the variant is a page or a switch beside the frame, never instead of it.

@@ -84,7 +84,7 @@ import {filteredPlan, scenesOf} from './native-matrix/run.mjs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
-import {assertGithubHosted, readRunnerRecord} from './hosted-sittings/runner.mjs';
+import {assertGithubHosted, deviceVenue, readRunnerRecord} from './hosted-sittings/runner.mjs';
 import {execStep, jobStartedOf, renderSitting, runSitting} from './hosted-sittings/run.mjs';
 import {hostedSetup} from './hosted-sittings/setup.mjs';
 import {runOnboarding} from './hosted-sittings/onboarding.mjs';
@@ -291,7 +291,7 @@ async function runCommand(sitting, values) {
   // The venue setup wrote into the runner's record (ruling 1169): its key-window reader's grant, read over the loopback
   // ssh, says with the tally whether the key-window requirement was observed or vacuous (recorded check 3); TextEdit's
   // and the Open panel's read-backs say where they actually stood (recorded checks 1 and 2).
-  const venue = readRunnerRecord(homedir())?.venue ?? null;
+  const venue = deviceVenue();
   parts.push(renderKeyWindowObserved(venue?.keyWindowTrust ?? null, tally), renderReadBack(readBackRows(records, venue)));
   // The cleanup's record (rulings 1160, 1164): the alert windows (number, layer, bounds) and the display's mode as they
   // stand once every step ran, so the alerts' survival and the mode's hold through the sitting are shown.
@@ -345,7 +345,7 @@ async function textedit(action, values) {
       let placement;
       try { placement = await textEditGuard().place(); } catch (error) { placement = {error: error.message}; }
       // The venue its frames were read against (ruling 1169): TextEdit sized by its own preferences, setup's.
-      const venue = readRunnerRecord(homedir())?.venue ?? null;
+      const venue = deviceVenue();
       process.stdout.write(json({ended, placement}));
       if (values.record) writeJson(values.record, {ended, placement, venue});
       return 0;

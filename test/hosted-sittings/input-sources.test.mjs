@@ -92,9 +92,10 @@ test('the venue record carries the missing sources to the device, on a hosted ru
     read: {readings: [held(ABC), held(KOREAN_IM), {id: KOREAN_2SET, installed: true, enabledList: {listed: false}}], preference: [{'KeyboardLayout Name': 'ABC'}, {'Bundle ID': KOREAN_IM}]}, reads: 3});
   const record = runnerRecord(HOSTED.env, {install: {home: '/Users/runner/Library/Application Support/cua', release: 'r1'}, engine: {bundle: '/e', build: 'b'.repeat(40), engineVersion: '0.5.0'},
     vm: {id: 'v', platformUuid: '5F2C1A9E-1D2B-4C3D-8E4F-0123456789AB', bootedAt: '2026-11-23T09:58:12.000Z'}, venue: {inputSources: sources}});
-  assert.deepEqual(venueInputMissingOf(record, HOSTED), [KOREAN_2SET]);
+  const here = {...HOSTED, vm: () => ({platformUuid: '5F2C1A9E-1D2B-4C3D-8E4F-0123456789AB', bootedAt: '2026-11-23T09:58:12.000Z'})};
+  assert.deepEqual(venueInputMissingOf(record, here), [KOREAN_2SET]);
   assert.equal(venueInputMissingOf(record, {env: {}, platform: 'darwin'}), null, 'off a hosted runner nothing is declared');
-  assert.equal(venueInputMissingOf({...record, venue: {}}, HOSTED), null, 'a record from before the step declares nothing');
+  assert.equal(venueInputMissingOf({...record, venue: {}}, here), null, 'a record from before the step declares nothing');
   const md = renderVenue({alerts: [], differences: [], textEdit: null, inputSources: sources});
   assert.match(md, /Input sources \(ruling 1189\): enabled through TISEnableInputSource .* \*\*Not enabled: com\.apple\.inputmethod\.Korean\.2SetKorean\*\*: every input row selecting it is NO VERDICT `venue`\./);
   assert.ok(md.includes('| com.apple.inputmethod.Korean.2SetKorean | status -50 | not in TIS\'s enabled list | not listed | **no** |'), md);

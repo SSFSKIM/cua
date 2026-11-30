@@ -2,10 +2,10 @@
 // device, its checks, and what a harness concludes from it beside its controller's environment (meta.hosted).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
-import {assertGithubHosted, hostedRunOf as hostedRunOfAny, readRunnerRecord, runnerKey, runnerProblems, runnerRecord, runnerRecordPath, runnerText, venueFramesOf, venueTextEditViewOf, vmIdentity} from '../../scripts/hosted-sittings/runner.mjs';
+import {assertGithubHosted, deviceVenue, hostedRunOf as hostedRunOfAny, readRunnerRecord, runnerKey, runnerProblems, runnerRecord, runnerRecordPath, runnerText, venueFramesOf, venueTextEditViewOf, vmIdentity} from '../../scripts/hosted-sittings/runner.mjs';
 
 const ENV = {RUNNER_ENVIRONMENT: 'github-hosted', ImageOS: 'macos26', ImageVersion: '20261117.0516.1', GITHUB_RUN_ID: '45144483807', GITHUB_RUN_ATTEMPT: '2'};
 const INSTALL = {home: '/Users/runner/Library/Application Support/cua', release: '26.928.40906-darwin-arm64'};
@@ -13,8 +13,9 @@ const ENGINE = {bundle: '/Users/runner/Library/Application Support/cua/engine/cu
 // The VM the setup ran on: its platform UUID and boot time, and the setup's own id.
 const MACHINE = {platformUuid: '5F2C1A9E-1D2B-4C3D-8E4F-0123456789AB', bootedAt: '2026-11-23T09:58:12.000Z'};
 const VM = {id: '3b1f0c8e-7d6a-4e2b-9c1d-5a4b3c2d1e0f', ...MACHINE};
-// The device's venue reads, on a GitHub-hosted macOS runner (its own environment, as loopback.sh hands it the sessions).
-const ON = {env: ENV, platform: 'darwin'};
+// The device's venue reads, on a GitHub-hosted macOS runner (its own environment, as loopback.sh hands it the sessions),
+// on the VM and boot the record names (#560).
+const ON = {env: ENV, platform: 'darwin', vm: () => MACHINE};
 const framesOf = (r, at = ON) => venueFramesOf(r, at), viewOf = (r, at = ON) => venueTextEditViewOf(r, at);
 const record = (env = ENV, vm = VM) => runnerRecord(env, {install: INSTALL, engine: ENGINE, vm, now: () => Date.UTC(2026, 10, 23)});
 // The harness reads its own VM, the controller's; here it is the setup's unless a test says otherwise.
@@ -127,4 +128,28 @@ test('the venue\'s TextEdit document view: whole positive points read by the dev
   for (const off of [{env: {}, platform: 'darwin'}, {env: {RUNNER_ENVIRONMENT: 'self-hosted'}, platform: 'darwin'}, {env: ENV, platform: 'linux'}]) {
     assert.deepEqual([framesOf(attested, off), viewOf(attested, off)], [null, null], JSON.stringify(off));
   }
+});
+
+// #560, test 5: the sitting's own venue reads (scripts/hosted-sittings.mjs: sitting.md's venue, read-back and key-window
+// rows, and the scratch document's placement record) read the record under $HOME through deviceVenue, bound to the VM:
+// a record from another VM or boot, or a machine unread, gives no venue to record, and nothing is written.
+test('#560: the sitting\'s venue reads (hosted-sittings.mjs deviceVenue) give no venue from a record of another VM or boot', () => {
+  const home = mkdtempSync(join(tmpdir(), 'runner-home-'));
+  try {
+    const venue = {frames: {finder: {x: 22, y: 80, width: 800, height: 520}}, keyWindowTrust: {trusted: true}};
+    mkdirSync(dirname(runnerRecordPath(home)), {recursive: true});
+    writeFileSync(runnerRecordPath(home), JSON.stringify({...record(), venue}));
+    const at = vm => ({home, env: ENV, platform: 'darwin', vm});
+    for (const vm of [() => ({...MACHINE, platformUuid: 'another'}), () => ({...MACHINE, bootedAt: '2026-11-24T00:00:00.000Z'}), () => null])
+      assert.equal(deviceVenue(at(vm)), null, JSON.stringify(vm()));
+    assert.equal(deviceVenue({...at(() => MACHINE), env: {}}), null, 'off a hosted runner');
+    assert.deepEqual(deviceVenue(at(() => MACHINE)), venue);
+    assert.deepEqual(readdirSync(home, {recursive: true}).sort(), ['.local', '.local/share', '.local/share/cua-hosted', '.local/share/cua-hosted/runner.json'], 'nothing written');
+  } finally {
+    rmSync(home, {recursive: true, force: true});
+  }
+  // Both reads go through it: no raw venue read is left in the sitting's script.
+  const source = readFileSync(new URL('../../scripts/hosted-sittings.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /readRunnerRecord\([^)]*\)\?\.venue/);
+  assert.equal(source.match(/= deviceVenue\(\)/g)?.length, 2);
 });

@@ -87,13 +87,21 @@ export const runnerKey = r => `${r.image.name} ${r.image.version}, run ${r.run.i
 // The attestation line a summary prints and compares (null off a hosted runner).
 export const runnerText = r => (r ? `GitHub-hosted ${runnerKey(r)}; the run's install ${r.install.release} at ${r.install.home}; its engine build ${String(r.engine.build).slice(0, 12)} (cua ${r.engine.engineVersion})` : null);
 
-// The venue a device's record names, only when both hold: the device's own environment is a GitHub-hosted macOS
-// runner's (isGithubHosted, checked at the point of use: loopback.sh hands the device's ssh sessions
-// RUNNER_ENVIRONMENT, the mini's sshd never does) and the record attests one (runnerProblems: none, the record setup
-// writes there). Anything else (a hand-made record, an attested one read off a runner) leaves every scene and the
-// TextEdit document as the mini's. The read is not bound to the VM (#560). -> the venue, or null.
-const attestedVenue = (record, {env = process.env, platform = process.platform} = {}) =>
-  (isGithubHosted(env, platform) && runnerProblems(record).length === 0 ? record.venue ?? null : null);
+// The venue a device's record names, every venue read's one way in, only when all hold: the device's own environment is
+// a GitHub-hosted macOS runner's (isGithubHosted, checked at the point of use: loopback.sh hands the device's ssh
+// sessions RUNNER_ENVIRONMENT, the mini's sshd never does); the record attests one (runnerProblems: none, the record
+// setup writes there); and it was written on this machine in this boot (#560): `vm()`, this machine's identity
+// (vmIdentity), is the record's platform UUID and boot time. Anything else (a hand-made record, an attested one read off
+// a runner, one copied, restored or left over from another VM or boot, a machine whose identity cannot be read) leaves
+// every scene and the TextEdit document as the mini's. -> the venue, or null.
+export function boundVenue(record, {env = process.env, platform = process.platform, vm = vmIdentity} = {}) {
+  if (!isGithubHosted(env, platform) || runnerProblems(record).length) return null;
+  const here = vm();
+  return here?.platformUuid === record.vm.platformUuid && here?.bootedAt === record.vm.bootedAt ? record.venue ?? null : null;
+}
+// The venue of the record under `home` (readRunnerRecord), bound as boundVenue binds it: the sitting's own reads
+// (scripts/hosted-sittings.mjs). -> the venue, or null.
+export const deviceVenue = ({home = homedir(), ...at} = {}) => boundVenue(readRunnerRecord(home), at);
 // Why a device refuses a window move (./guard-device.mjs placeWindow, ../native-matrix/matrix-device.mjs placeScene):
 // a move is a hosted-only write, so off a GitHub-hosted runner the frame probe is never asked.
 export const MOVE_REFUSED_OFF_HOSTED = 'a window is moved only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted): off one the frame probe is not asked';
@@ -105,9 +113,9 @@ export const moveRefusal = (io, requested) => (isGithubHosted(io.env ?? process.
 // frame, or null off a hosted runner (no record, an unattested one, or one with no venue), where every scene keeps its
 // own frame.
 const isFrame = f => Boolean(f) && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(f[k])) && f.width > 0 && f.height > 0;
-// `at`: the device's {env, platform}, process's by default.
+// `at`: the device's {env, platform, vm} (boundVenue), process's and vmIdentity by default.
 export function venueFramesOf(record, at) {
-  const frames = attestedVenue(record, at)?.frames;
+  const frames = boundVenue(record, at)?.frames;
   if (!frames || typeof frames !== 'object') return null;
   return Object.fromEntries(Object.entries(frames).filter(([, f]) => isFrame(f)).map(([scene, {x, y, width, height}]) => [scene, {x, y, width, height}]));
 }
@@ -116,7 +124,7 @@ export function venueFramesOf(record, at) {
 // record, or none declared), where the document keeps the mini's bytes.
 const isPoints = n => Number.isSafeInteger(n) && n > 0;
 export function venueTextEditViewOf(record, at) {
-  const view = attestedVenue(record, at)?.textEditDocument?.view;
+  const view = boundVenue(record, at)?.textEditDocument?.view;
   return isPoints(view?.width) && isPoints(view?.height) ? {width: view.width, height: view.height} : null;
 }
 
@@ -124,7 +132,7 @@ export function venueTextEditViewOf(record, at) {
 // back as enabled and selectable, or [] when it read them all back; null off a hosted runner, or with no record of the
 // step (a record from before it), where nothing is declared.
 export function venueInputMissingOf(record, at) {
-  const sources = attestedVenue(record, at)?.inputSources;
+  const sources = boundVenue(record, at)?.inputSources;
   return Array.isArray(sources?.missing) ? sources.missing.filter(id => typeof id === 'string') : null;
 }
 

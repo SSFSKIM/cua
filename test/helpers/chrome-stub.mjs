@@ -50,8 +50,9 @@ function event() {
 const keyOf = d => (d?.targetId !== undefined ? `target:${d.targetId}` : `tab:${d?.tabId}`);
 const fail = message => Promise.reject(new Error(message));
 
+// `version` is the manifest version the worker reports (its hello's), the real one's by default.
 export function createChromeStub({home, nativeHost = 'process', hostInstalled = true,
-  windows = [{id: 1, focused: true, type: 'normal'}], cdp = defaultCdp} = {}) {
+  windows = [{id: 1, focused: true, type: 'normal'}], cdp = defaultCdp, version = MANIFEST.version} = {}) {
   let nextTabId = 100, nextWindowId = 50, nextGroupId = 900, nextTarget = 1;
   const state = {
     windows: new Map(windows.map(w => [w.id, {...w}])),
@@ -204,7 +205,7 @@ export function createChromeStub({home, nativeHost = 'process', hostInstalled = 
     runtime: {
       id: CUA_EXTENSION_ID,
       lastError: undefined,
-      getManifest: () => JSON.parse(JSON.stringify(MANIFEST)),
+      getManifest: () => ({...JSON.parse(JSON.stringify(MANIFEST)), version}),
       connectNative,
       sendMessage: message => stub.sendMessage(message),
       onStartup: ev.startup, onInstalled: ev.installed, onMessage: ev.message,

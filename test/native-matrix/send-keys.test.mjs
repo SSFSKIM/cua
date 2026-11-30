@@ -4,7 +4,7 @@
 // front and key after the caller's reading showed TextEdit in front.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {KeyGuardStop, sendKeys} from '../../scripts/native-matrix/steps.mjs';
+import {AlertGuarded, KeyGuardStop, sendKeys} from '../../scripts/native-matrix/steps.mjs';
 
 const TEXTEDIT = {pid: 300, bundleId: 'com.apple.TextEdit'};
 const ALERT = {pid: 77, bundleId: 'com.apple.UserNotificationCenter'};
@@ -31,4 +31,14 @@ test('a key cell read again with TextEdit still front and key is sent', async ()
   const {ctx, sent} = cell({...reading(TEXTEDIT), frontKey: {front: TEXTEDIT.bundleId, key: TEXTEDIT.bundleId}});
   await sendKeys(ctx, 'cell', ['a'], {scene: 'textedit', front: reading(TEXTEDIT)});
   assert.deepEqual(sent, ['cell']);
+});
+
+// Ruling 1141 (the review's scalpel-2#3): a system permission prompt holding the key, TextEdit in front, takes the keys
+// as the capture alert would: refused (AlertGuarded), nothing sent.
+test('a key cell with the Accessibility prompt holding the key and TextEdit in front is refused, the keys unsent', async () => {
+  const PROMPT = 'com.apple.accessibility.universalAccessAuthWarn';
+  const {ctx, sent} = cell({...reading(TEXTEDIT), frontKey: {front: TEXTEDIT.bundleId, key: PROMPT}});
+  await assert.rejects(sendKeys(ctx, 'cell', ['a'], {scene: 'textedit', front: reading(TEXTEDIT)}), AlertGuarded);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(ctx.meta.alertGuards.map(g => [g.cause, g.detail]), [['alert', `${PROMPT} holds the key`]]);
 });

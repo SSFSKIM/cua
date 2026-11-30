@@ -49,6 +49,35 @@ test('a pointer event: refused under an overlapping alert, with the alert in fro
   assert.equal(guardCause(null).category, 'unread');
 });
 
+// Ruling 1141 (the whole-branch review's scalpel-2#3): a system permission or authentication prompt is guarded as the
+// capture alert is: its window is an alert window of the reading (by bundle id, or by its process name when the bundle
+// id was not read), so a pointer event over it, a capture under it, and a key or pointer with it in front or key are
+// refused, never sent at it or near it.
+const PROMPTS = [['com.apple.accessibility.universalAccessAuthWarn', 'universalAccessAuthWarn'], ['com.apple.SecurityAgent', 'SecurityAgent'],
+  ['com.apple.coreservices.uiagent', 'CoreServicesUIAgent'], ['com.apple.LocalAuthenticationRemoteService', 'LocalAuthenticationRemoteService']];
+test('a system permission prompt is an alert window to the guard: a pointer over it, a capture under it, it in front or key are refused', () => {
+  for (const [bundle, name] of PROMPTS) {
+    for (const prompt of [{ownerPid: 88, ownerName: name, ownerBundleId: bundle, layer: 0, number: 95, name: null, bounds: rect(200, 200, 532, 260)},
+      {ownerPid: 88, ownerName: name, ownerBundleId: null, layer: 0, number: 95, name: null, bounds: rect(200, 200, 532, 260)}]) {
+      const read = guardReading([prompt, own(600, 7, TEXTEDIT_FRAME)], [{scene: 'textedit', pid: 600}], [DISPLAY]);
+      assert.deepEqual(read.alerts, [{number: 95, layer: 0, bounds: rect(200, 200, 532, 260)}], `${bundle} by ${prompt.ownerBundleId ? 'bundle id' : 'process name'}`);
+      assert.equal(guardCause(read, {front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'}, {scenes: ['textedit']})?.category, 'alert', bundle);
+      assert.equal(captureCause(read, {kind: 'window', scenes: ['textedit']})?.category, 'alert', bundle);
+      // Unread bounds of a prompt's window are unread, never clear.
+      const unbounded = guardReading([{...prompt, bounds: null}, own(600, 7, TEXTEDIT_FRAME)], [{scene: 'textedit', pid: 600}], [DISPLAY]);
+      assert.equal(guardCause(unbounded, {}, {scenes: ['textedit']})?.category, 'unread', bundle);
+    }
+    const clear = guardReading([own(600, 7, TEXTEDIT_FRAME)], [{scene: 'textedit', pid: 600}], [DISPLAY]);
+    assert.deepEqual(guardCause(clear, {front: bundle, key: bundle}), {category: 'alert', detail: `${bundle} holds the front and key`});
+    assert.deepEqual(guardCause(clear, {front: 'com.apple.TextEdit', key: bundle}), {category: 'alert', detail: `${bundle} holds the key`});
+    assert.deepEqual(keyCause({front: 'com.apple.TextEdit', key: bundle}), {category: 'alert', detail: `${bundle} holds the key`});
+  }
+  assert.deepEqual(guardCause(null, {front: UNC, key: 'com.apple.SecurityAgent'}), {category: 'alert', detail: `${UNC} holds the front; com.apple.SecurityAgent holds the key`});
+  // Another app's window is no alert.
+  const other = guardReading([own(500, 3, rect(200, 200, 532, 260), 'com.apple.Safari'), own(600, 7, TEXTEDIT_FRAME)], [{scene: 'textedit', pid: 600}], [DISPLAY]);
+  assert.deepEqual(other.alerts, []);
+});
+
 test('a key: refused only when the alert holds the key; an unread key is no refusal of its own', () => {
   assert.deepEqual(keyCause({front: 'com.apple.TextEdit', key: UNC}), {category: 'alert', detail: `${UNC} holds the key`});
   assert.equal(keyCause({front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'}), null);

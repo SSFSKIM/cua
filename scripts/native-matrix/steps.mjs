@@ -5,7 +5,7 @@
 // problems, meta, samples, n, engine, records, lane, checkpoint, log, now, sleep, watcher, windows, judged, posted}.
 import {frontmostFromProbe, sendIfFrontmost} from '../accept/key-guard.mjs';
 import {guardOf, SCENES} from '../repl-parity/scenes-mac.mjs';
-import {keyWindowCause, overlaps, recordKeyWindowReading} from '../hosted-sittings/alert-guard.mjs';
+import {keyCause, keyWindowCause, overlaps, recordKeyWindowReading} from '../hosted-sittings/alert-guard.mjs';
 import {guardCause, PANEL_SERVICE, recordKeyUnread, sceneOfCell, sendsPointer} from './alert-guard.mjs';
 import {caretOutcome, caretPrepared} from './caret.mjs';
 import {CAPTURE_ALERT_PROCESS} from './live-checks.mjs';
@@ -323,7 +323,7 @@ export function guardLane(ctx, lane) {
 // Mac, an alert) stops the run, except on a hosted run with UserNotificationCenter in front while the alert watch holds
 // replayd's capture alert and nothing else: then AlertHeld, the key never sent, the device-clock window from the run's
 // last marked step through a read of front and key marked as the sample's (`kind` 'row'; else 'setup'), so the alert's
-// own activation is accounted to it. Before all that, a key the alert holds is refused (the alert guard, ruling 1154:
+// own activation is accounted to it. Before all that, a key the alert or a permission prompt holds is refused (the alert guard, rulings 1154 and 1141:
 // AlertGuarded), the keys unsent: an alert with the key and some other app in front would take them; and so is one whose
 // scene's app does not hold the scene window as its key window (keyWindowGuard).
 // `keysAs`: what the record and every message name the keys by instead of their list (the warm-up's, ruling 1278 (b):
@@ -335,7 +335,10 @@ export async function sendKeys(ctx, code, keys, {scene, front, userWindow, kind 
   const elementGuard = ctx.elementGuard ?? null;
   const r = !elementGuard && front?.frontKey && (!owned || front.ownKey) ? front : read(ctx, null, {frontKey: true, keyWindow: owned, alertBounds: Boolean(elementGuard)});
   const seenKey = keyReading(r);
-  if (seenKey.key === CAPTURE_ALERT_PROCESS && seenKey.front !== CAPTURE_ALERT_PROCESS) refuse(ctx, guardCause(null, {key: seenKey.key}), seenKey);
+  // A system prompt holding the key (the capture alert or a permission prompt, ruling 1141) with another app in front;
+  // the capture alert in front is the front check's below (AlertHeld).
+  const keyHeld = keyCause(seenKey);
+  if (keyHeld && seenKey.front !== CAPTURE_ALERT_PROCESS) refuse(ctx, keyHeld, seenKey);
   if (elementGuard) { const cause = elementGuardCause(ctx, 'focused', r); if (cause) refuse(ctx, cause, seenKey); }
   const exempt = owned ? keyWindowGuard(ctx, r, key) : null;
   // The key not read: the cell goes unguarded against the alert holding the key (the key-cell premise), counted under its

@@ -2,7 +2,10 @@
 // scenes, over ssh (./lane.mjs matrixOps keyRoute), one JSON line on stdout per command (exit 1 with {error} when it
 // fails). Every command answers `at`, the device clock around it, so the run charges any activation to its step.
 // Hosted only, every command: off a GitHub-hosted runner each answers {answer: {refused}, at} before it reads, compiles,
-// opens or writes anything, and the hosted-only functions below check for themselves too.
+// opens or writes anything, and the hosted-only functions below check for themselves too. Each write (the tap built,
+// launched, stopped or killed, the panel cancelled, the control posted) is made only on the machine and in the boot the
+// device's runner record names, too (#560, ruling 1342; io.binding, ../hosted-sittings/runner.mjs moveRefusal): else it
+// answers its refusal, (#560) and why, before anything is written.
 //
 //   read --run <dir> --pid <TextEdit's pid>
 //       ./key-route.swift read: the focused element's AXParent chain with AXUIElementGetPid and _AXUIElementGetActualPid,
@@ -40,7 +43,7 @@ import * as fs from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {assertGithubHosted, isGithubHosted} from '../hosted-sittings/runner.mjs';
+import {assertGithubHosted, deviceRecord, isGithubHosted, moveRefusal} from '../hosted-sittings/runner.mjs';
 import {compiled} from './matrix-device.mjs';
 import {journalProcess} from './live-device.mjs';
 
@@ -61,6 +64,8 @@ export const WITNESS_MAX_SECONDS = 14_400;
 // A tap's mode -> its directory under the run's: the key-route diagnostic's, or the witness's.
 const TAP_MODES = Object.freeze({escape: 'key-route', events: 'witness'});
 const REFUSED = 'it runs only on a GitHub-hosted runner (RUNNER_ENVIRONMENT=github-hosted), never on a Mac of the owner\'s';
+// A write's refusal on a hosted runner whose device record is not this VM's and boot's (#560), `what` named; or null.
+const unboundOf = (io, what) => { const refused = moveRefusal(io, null); return refused ? `${what}: refused: ${refused.refused}` : null; };
 
 const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -78,10 +83,13 @@ const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 // The tap app built afresh and ad-hoc signed under its own identifier, so its designated requirement (its cdhash) is the
-// one the TCC row written after it names. Hosted only: it is built for the runner's sitting and nowhere else.
-// -> {app, bundleId}.
-export function buildTapApp({exec = (cmd, args) => execFileSync(cmd, args, {stdio: ['ignore', 'pipe', 'pipe'], timeout: 300_000}), fsys = fs, env = process.env, platform = process.platform} = {}) {
+// one the TCC row written after it names. Hosted only: it is built for the runner's sitting and nowhere else, on the
+// machine and in the boot the device's record names (`binding`). -> {app, bundleId}.
+export function buildTapApp({exec = (cmd, args) => execFileSync(cmd, args, {stdio: ['ignore', 'pipe', 'pipe'], timeout: 300_000}), fsys = fs, env = process.env, platform = process.platform,
+  binding = () => deviceRecord({env, platform})} = {}) {
   assertGithubHosted(env, platform, 'the key-route tap app');
+  const unbound = unboundOf({env, platform, binding}, 'the key-route tap app');
+  if (unbound) throw new Error(unbound);
   fsys.rmSync(TAP_APP, {recursive: true, force: true});
   fsys.mkdirSync(dirname(TAP_EXECUTABLE), {recursive: true, mode: 0o700});
   exec('/usr/bin/swiftc', ['-O', TAP_SCRIPT, '-o', TAP_EXECUTABLE]);
@@ -97,6 +105,8 @@ const stateFile = (run, mode = 'escape') => join(run, TAP_MODES[mode], 'tap.json
 // writeText, sleep, journal(entry) (the events mode's)}.
 export async function startTap({run, targets, mode = 'escape'}, io) {
   if (!isGithubHosted(io.env, io.platform)) return {launched: false, refused: `the key-route tap: refused: ${REFUSED}`};
+  const unbound = unboundOf(io, 'the key-route tap');
+  if (unbound) return {launched: false, refused: unbound};
   if (!TAP_MODES[mode]) throw new Error('tap start takes --mode events, or no mode (the key-route diagnostic\'s)');
   if (!targets.length || !targets.every(t => /^[A-Za-z]+:[1-9]\d*$/.test(t))) throw new Error('tap start needs --pid <label>:<pid>, at least one');
   if (!io.exists(TAP_EXECUTABLE)) return {launched: false, reason: `the tap app is not built at ${TAP_APP} (the sitting step builds it)`};
@@ -133,6 +143,8 @@ export async function stopTap({run, mode = 'escape'}, io) {
   const events = mode === 'events';
   const none = {exited: null, killed: false, why: null, logRead: false, ready: false, ...(events ? {startedAt: null, stoppedAt: null, taps: [], disabled: [], events: []} : {rawEvents: []})};
   if (!isGithubHosted(io.env, io.platform)) return {...none, refused: `the key-route tap: refused: ${REFUSED}`};
+  const unbound = unboundOf(io, 'the key-route tap');
+  if (unbound) return {...none, refused: unbound};
   if (!TAP_MODES[mode]) throw new Error('tap stop takes --mode events, or no mode (the key-route diagnostic\'s)');
   let state;
   try { state = JSON.parse(io.readText(stateFile(run, mode))); } catch { state = null; }
@@ -163,12 +175,16 @@ export const WITNESS_KINDS = Object.freeze(['keyDown', 'keyUp', 'flagsChanged', 
 // -> {posted, pid, kind, at} | {posted: false, refused}.
 export function controlPost(pid, io) {
   if (!isGithubHosted(io.env, io.platform)) return {posted: false, refused: `the witness control: refused: ${REFUSED}`};
+  const unbound = unboundOf(io, 'the witness control');
+  if (unbound) return {posted: false, refused: unbound};
   return io.control(pid);
 }
 
 // The panel cancelled by Accessibility (`frame`: [] or the panel's known frame). io: {env, platform, helper(args)}.
 export function cancelPanel(pid, io, frame = []) {
   if (!isGithubHosted(io.env, io.platform)) return {closed: false, refused: `the key-route cancel: refused: ${REFUSED}`};
+  const unbound = unboundOf(io, 'the key-route cancel');
+  if (unbound) return {closed: false, refused: unbound};
   return io.helper(['cancel', String(pid), ...frame]);
 }
 
@@ -177,6 +193,8 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) 
 export function defaultIo(run) {
   return {
     env: process.env, platform: process.platform, sleep, now: Date.now, nonce: () => randomBytes(16).toString('hex'),
+    // The device's runner record bound to this VM and boot, which every write needs (#560, moveRefusal).
+    binding: () => deviceRecord(),
     helper: args => JSON.parse(execFileSync(compiled(KEY_ROUTE_SCRIPT, run), args, {encoding: 'utf8', timeout: 60_000})),
     control: pid => JSON.parse(execFileSync(compiled(CONTROL_SCRIPT, run), [String(pid)], {encoding: 'utf8', timeout: 60_000})),
     journal: entry => journalProcess(run, entry),

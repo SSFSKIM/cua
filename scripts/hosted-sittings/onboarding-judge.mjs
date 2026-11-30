@@ -25,10 +25,13 @@
 // - Every result attests the engine that answered (_meta['cua/nativeEngine'], service.mjs): the run's approved cua
 //   build, classed as every hosted check classes it (../probe/lib.mjs classifyAttestation).
 // - Rulings 1136 and 1141: a cell counts only when TextEdit took front and key before it and no system prompt was front
-//   or key before or after it (the driver's `frontKey`, screenState's reading); else it is NO VERDICT. Ruling 1316's
-//   exception: a cell the driver sent with the Accessibility prompt holding the key (its `keyException` allowed, naming
-//   universalAccessAuthWarn, with the prompt's frame and untouched) counts with TextEdit front and the key not its own,
-//   and a reading around it in which TextEdit is front and only that prompt holds the key is read as clear.
+//   or key before or after it (the driver's `frontKey`, screenState's reading); else it is NO VERDICT. Each reading must
+//   show it, not only say it: TextEdit front, the key window's owner read and TextEdit, and a clear screen. Ruling 1316's
+//   exception: a cell the driver sent with the Accessibility prompt holding the key counts with TextEdit front and the
+//   key not its own only when the judge finds the exception itself: the cell one the driver's CALLS mark as typing
+//   nothing (./onboarding-calls.mjs, never a record's flag), the prompt's frame and TextEdit's frames recorded at the
+//   check just before the cell was sent and clear of each other under the shared alert guard's rule (recomputed here),
+//   the prompt untouched; around such a cell a reading may show the recorded prompt holding the key instead.
 //
 // Verdicts, in ruling 1149's order (checks.mjs `record`): a result answered on another engine anywhere (the vendor's on
 // the cua side, state 1, or another build) is NO VERDICT naming it, before anything else; then FAIL for a behaviour other
@@ -39,6 +42,8 @@
 // throws on a record: what it cannot read is NO VERDICT. -> [status, reason].
 import {TEXTEDIT_BUNDLE} from '../accept/lib.mjs';
 import {ACCESSIBILITY_PROMPT_APP} from '../probe/approval-cycles.mjs';
+import {captureCause} from './alert-guard.mjs';
+import {CALLS} from './onboarding-calls.mjs';
 import {classifyAttestation} from '../probe/lib.mjs';
 
 const OK = 'ok';
@@ -79,10 +84,36 @@ function readBack(stage, want) {
   return Array.isArray(granted) && want.adds.every(key => granted.includes(key)) && Array.isArray(stage.rows.granted.missing) && stage.rows.granted.missing.length === 0;
 }
 
-// Ruling 1316's exception as the driver recorded it for a cell: allowed, the Accessibility prompt, its frame read, and
-// the prompt left untouched. Anything less is no exception, and the strict front-and-key rule judges the cell.
-const isFrame = b => isObject(b) && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k]));
-const promptExcepted = e => isObject(e) && e.ruling === 1316 && e.allowed === true && e.bundleId === ACCESSIBILITY_PROMPT_APP && isFrame(e.bounds) && e.untouched === true;
+// Ruling 1316's exception for a sent cell, found from the record's evidence, never from its verdict. -> null when it
+// holds, else why not (a cell whose record carries no exception gets 'no exception was recorded').
+const isFrame = b => isObject(b) && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k])) && b.width > 0 && b.height > 0;
+// A cell the driver's own CALLS mark as typing nothing (`calls`, CALLS unless a test passes its own). -> null, or why not.
+export const exceptedCallProblem = (call, calls = CALLS) => (calls.find(c => c.id === call.id)?.types === false ? null : 'the cell may type');
+function exceptionProblem(call) {
+  const e = call.keyException;
+  if (!isObject(e)) return 'no exception was recorded';
+  if (e.ruling !== 1316 || e.allowed !== true || e.bundleId !== ACCESSIBILITY_PROMPT_APP || e.untouched !== true) return 'the record does not show the prompt, allowed and untouched';
+  const typed = exceptedCallProblem(call);
+  if (typed || call.types === true || e.types === true) return typed ?? 'the cell may type';
+  if (e.at !== 'dispatch') return 'not checked at dispatch';
+  if (!isFrame(e.bounds)) return 'the prompt\'s frame was not recorded';
+  if (!Array.isArray(e.textEditFrames) || !e.textEditFrames.length || !e.textEditFrames.every(w => isObject(w) && isFrame(w.bounds))) return 'no TextEdit frame was recorded';
+  const cause = captureCause({alerts: [{number: null, layer: 0, bounds: e.bounds}], windows: e.textEditFrames.map(w => ({scene: 'textedit', number: w.number ?? null, bounds: w.bounds}))}, {kind: 'window', scenes: ['textedit']});
+  return cause ? `${cause.category}: ${cause.detail}` : null;
+}
+
+// Why a reading around a cell does not show TextEdit front with the key its own (or, under ruling 1316's exception,
+// the recorded prompt's), or null when it does. A state string never stands alone: it must agree with what was read.
+function readingProblem(r, when, prompt) {
+  if (!isObject(r)) return `unread: front and key ${when} the cell were not read`;
+  if (r.state === 'alert' && !(prompt && r.front === TEXTEDIT_BUNDLE && r.keyOwnerBundleId === prompt)) return `alert: ${r.front ?? 'a system prompt'} front or key ${when} the cell`;
+  if (r.state !== 'clear' && r.state !== 'alert') return `unread: front and key ${when} the cell were not read`;
+  if (typeof r.front !== 'string' || !Number.isSafeInteger(r.keyOwnerPid)) return `unread: front and key ${when} the cell were not read`;
+  if (typeof r.keyOwnerBundleId !== 'string') return `unread: the key window's owner ${when} the cell was not read`;
+  if (r.state === 'clear' && r.keyOwnerBundleId === ACCESSIBILITY_PROMPT_APP) return `contradictory: a clear screen with ${ACCESSIBILITY_PROMPT_APP} holding the key ${when} the cell`;
+  if (r.front !== TEXTEDIT_BUNDLE || (r.keyOwnerBundleId !== TEXTEDIT_BUNDLE && r.keyOwnerBundleId !== prompt)) return `not TextEdit's: ${r.front} front, ${r.keyOwnerBundleId} key ${when} the cell`;
+  return null;
+}
 
 // Why a cell has no proof of the product's answer, or null when it has: not sent, a wait, no result, no attestation, or
 // the screen around it (rulings 1136 and 1141).
@@ -93,12 +124,15 @@ function cellUnproved(call, attestation) {
   if (call.transportError || !call.resultPresent || call.completion === 'missing-result') return `no result (${call.errorText ?? 'transport'})`;
   if (attestation.status !== 'ok') return attestation.problem;
   const fk = call.frontKey;
-  const excepted = promptExcepted(call.keyException);
-  if (!(fk.activate?.front === true && (fk.activate?.key === true || excepted))) return 'activation: TextEdit did not take front and key';
+  if (fk.activate?.front !== true) return 'activation: TextEdit did not take front and key';
+  // TextEdit took the key, or ruling 1316's exception holds; a recorded exception is held to its evidence either way.
+  const exception = call.keyException === undefined ? null : exceptionProblem(call);
+  if (fk.activate.key !== true && call.keyException === undefined) return 'activation: TextEdit did not take front and key';
+  if (exception) return `activation: TextEdit did not take front and key (ruling 1316: ${exception})`;
+  const prompt = call.keyException === undefined ? null : call.keyException.bundleId;
   for (const when of ['before', 'after']) {
-    if (excepted && fk[when]?.state === 'alert' && fk[when].front === TEXTEDIT_BUNDLE && fk[when].keyOwnerBundleId === ACCESSIBILITY_PROMPT_APP) continue;
-    if (fk[when]?.state === 'alert') return `alert: ${fk[when].front ?? 'a system prompt'} front or key ${when} the cell`;
-    if (fk[when]?.state !== 'clear') return `unread: front and key ${when} the cell were not read`;
+    const why = readingProblem(fk[when], when, prompt);
+    if (why) return why;
   }
   return null;
 }

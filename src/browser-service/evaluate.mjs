@@ -30,7 +30,6 @@ import {BrowserServiceError} from './errors.mjs';
 import {CREDENTIAL_FIELDS, isProtectedCredentialField, remoteObjects} from './injected.mjs';
 import {SELECTOR_DEADLINE_EXCEEDED, attemptBudget, finalError} from './selectors.mjs';
 import {tabIdOf} from './tabs.mjs';
-import {LOCATOR_DIAGNOSTIC_SCRIPT, locatorDiagnostic} from '../cua-api/locator-diagnostic.mjs';
 
 export const RESULT_LIMITS = Object.freeze({maxDepth: 8, maxArrayLength: 2000, maxObjectKeys: 200, maxStringLength: 200000});   // lZ, cZ, uZ, dZ
 const POLL_MS = 100;                                                                                                   // pZ
@@ -404,7 +403,7 @@ export class PageEvaluator {
   }
 }
 
-// The locator diagnostic (#623, #608, ../cua-api/locator-diagnostic.mjs): cua's client sends its script marked
+// The locator diagnostic (#623, #608): cua's client sends its script (../cua-api/locator-diagnostic.mjs) marked
 // `diagnostic: true` with `selector_mode: 'all'` after a locator action failed. The service answers exactly that request
 // with `locatorDiagnostic`, the code it holds, never a script the request carries: a request whose script is any other
 // is an ordinary evaluate, in the main world, whatever its flag says. The read runs where the selector engine queried,
@@ -413,7 +412,33 @@ export class PageEvaluator {
 // within the diagnostic's hard 1 s (index.mjs). The engine's world may run it because the service holds the code and
 // it reads only DOM properties (tag, attributes, text, client rects, disabled), which read the same in any world, and
 // in this one past any getter or override the page defined. A caller's script keeps the main world (the owner's
-// ruling).
+// ruling). The service keeps its own copy of the read and its script: it loads only from its trusted paths, which
+// src/cua-api is not; locator-diagnostic.test.mjs holds the two scripts equal.
+
+// Runs in the page: the matches' count, how many are visible, and the first five, each string cut to 120 characters
+// there, so a page's huge attribute does not cross CDP. It reads only DOM properties.
+export function locatorDiagnostic(elements) {
+  const cut = value => (typeof value === 'string' && value.length > 120 ? value.slice(0, 120) : value);
+  const visible = element => element.getClientRects().length > 0;
+  return {
+    matchCount: elements.length,
+    visibleCount: elements.reduce((count, element) => count + +visible(element), 0),
+    matches: elements.slice(0, 5).map(element => ({
+      tag: cut(element.tagName.toLowerCase()),
+      role: cut(element.getAttribute('role')),
+      type: cut(element.getAttribute('type')),
+      ariaLabel: cut(element.getAttribute('aria-label')),
+      text: element.textContent?.trim().slice(0, 120) ?? '',
+      visible: visible(element),
+      disabled: 'disabled' in element && !!element.disabled,
+    })),
+  };
+}
+
+// The script as the client's evaluateAll would send it (browser-client.mjs locatorEvaluateScript).
+export const LOCATOR_DIAGNOSTIC_SCRIPT = ['const arg = undefined;', `const __playwrightEvaluate = (${locatorDiagnostic.toString()});`,
+  'return await __playwrightEvaluate(elements, arg);'].join('\n');
+
 export const isLocatorDiagnostic = params => params.diagnostic === true && params.selector_mode === 'all'
   && params.script === LOCATOR_DIAGNOSTIC_SCRIPT;
 

@@ -9,7 +9,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setupBrowserRuntime} from '../../src/cua-api/browser-client.mjs';
 import {CdpController} from '../../src/browser-service/cdp.mjs';
-import {PageEvaluator} from '../../src/browser-service/evaluate.mjs';
+import {LOCATOR_DIAGNOSTIC_SCRIPT as SERVICE_SCRIPT, PageEvaluator} from '../../src/browser-service/evaluate.mjs';
+import {LOCATOR_DIAGNOSTIC_SCRIPT as CLIENT_SCRIPT} from '../../src/cua-api/locator-diagnostic.mjs';
 import {COMMAND_HANDLERS} from '../../src/browser-service/index.mjs';
 import {InjectedScripts} from '../../src/browser-service/injected.mjs';
 import {SelectorEngine} from '../../src/browser-service/selectors.mjs';
@@ -66,6 +67,10 @@ const sentSince = (browser, mark) => browser.cdpCalls().slice(mark);
 const mainWorld = browser => browser.world('MAIN-7', '')?.global ?? {};
 // The REPL client's body for a locator evaluateAll (browser-client.mjs locatorEvaluateScript).
 const allScript = fn => `const arg = undefined;\nconst __playwrightEvaluate = (${fn.toString()});\nreturn await __playwrightEvaluate(elements, arg);`;
+
+test('the client sends the very script the service recognises: the two copies of the read are one', () => {
+  assert.equal(CLIENT_SCRIPT, SERVICE_SCRIPT);
+});
 
 test('the diagnostic of 251 matches is one evaluate in the engine\'s world, no match handed across one by one', async () => {
   const {browser, session} = densePage();

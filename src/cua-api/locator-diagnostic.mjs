@@ -1,8 +1,9 @@
 // The locator diagnostic (#623, #608): what cua's client appends to a failed locator action's error ("Locator
-// diagnostics: ..."), read from the action's matches. Shared by the client (browser-client.mjs actionError), which
-// sends LOCATOR_DIAGNOSTIC_SCRIPT as a playwright_evaluate marked `diagnostic: true`, and the service
-// (src/browser-service/evaluate.mjs), which recognises exactly that script and runs `locatorDiagnostic`, the code it
-// holds, in the selector engine's world. Run as an ordinary evaluate it gives the same answer.
+// diagnostics: ..."), read from the action's matches. The client (browser-client.mjs actionError) sends
+// LOCATOR_DIAGNOSTIC_SCRIPT as a playwright_evaluate marked `diagnostic: true`; cua's service recognises exactly that
+// script and runs its own copy of the read (src/browser-service/evaluate.mjs locatorDiagnostic), in the selector
+// engine's world. The two copies are one script (locator-diagnostic.test.mjs holds them equal): each side loads only
+// from its own paths. Run as an ordinary evaluate the script gives the same answer.
 
 // Runs in the page: the matches' count, how many are visible, and the first five, each string cut to 120 characters
 // there, so a page's huge attribute does not cross CDP. It reads only DOM properties.

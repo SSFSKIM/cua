@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
-import {main} from '../../scripts/native-matrix/matrix-device.mjs';
+import {guardScreenOf, main} from '../../scripts/native-matrix/matrix-device.mjs';
 import {writeState} from '../../scripts/repl-parity/scenes-mac.mjs';
 import {MOVE_REFUSED_OFF_HOSTED} from '../../scripts/hosted-sittings/runner.mjs';
 import {alertBoundsOf, clearFrame, contains, guardCause, isAlertWindow, isPanelWindow, MENU_BAR, overlaps, PANEL_SERVICE, sendsPointer} from '../../scripts/native-matrix/alert-guard.mjs';
@@ -145,15 +145,39 @@ const withRun = async body => {
   try { writeState(dir, {scenes: {electron: ELECTRON}}); return await body(dir); } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 };
 
+// Ruling 1342 (scalpel-2#4's twin in the matrix device): the alert guard's screen is read raw (system-windows.swift --raw,
+// ../hosted-sittings/neutral-front.mjs decodeRawWindows), so an alert whose bounds did not decode reaches the guard with
+// its bounds unread, and the guard refuses; the default reading drops such a window, and the guard would see no alert.
+test('read --with alert-bounds reads the screen raw: an alert whose bounds did not decode is kept, unread, and the guard refuses', async () => {
+  await withRun(async dir => {
+    const ran = [];
+    const raw = (pid, number, bounds, extra = {}) => ({ownerPid: pid, ownerName: 'App', ownerBundleId: null, layer: 0, number, name: null, alpha: 1,
+      rawBounds: bounds ? {X: bounds.x, Y: bounds.y, Width: bounds.width, Height: bounds.height} : {X: null, Y: null, Width: null, Height: null}, ...extra});
+    const reading = {at: 1, raw: true, displays: [rect(0, 0, 1920, 1080)], windows: [
+      raw(77, 90, null, {ownerName: 'UserNotificationCenter', ownerBundleId: UNC}), raw(501, 41, PLACED, {ownerName: 'Fixture', ownerBundleId: 'com.cua.fixture'})]};
+    const guardScreen = guardScreenOf(dir, {compile: () => '/bin/system-windows', exec: (path, args) => { ran.push([path, ...args]); return JSON.stringify(reading); }});
+    const io = {frontWindow: () => ({frontmost: {pid: 501, bundleId: 'com.cua.fixture'}, topWindow: null}), probe: () => ({focusedApp: {bundleId: 'com.cua.fixture'}}),
+      enginePids: () => [], watcherRuns: () => true, guardScreen};
+    const out = await main(['read', '--run', dir, '--with', 'alert-bounds'], {io});
+    assert.deepEqual(ran, [['/bin/system-windows', '--raw']]);
+    assert.deepEqual(out.alertBounds.alerts, [{number: 90, layer: 0, bounds: null}]);
+    assert.deepEqual(out.alertBounds.displays, [rect(0, 0, 1920, 1080)]);
+    assert.deepEqual(guardCause(out.alertBounds, {}), {category: 'unread', detail: 'alert window 90 has no readable bounds'});
+    // A reading that is not the raw one decodes to no list: unread, never a screen free of alerts.
+    const notRaw = guardScreenOf(dir, {compile: () => '/bin/system-windows', exec: () => JSON.stringify({windows: [], displays: null})});
+    assert.equal((await main(['read', '--run', dir, '--with', 'alert-bounds'], {io: {...io, guardScreen: notRaw}})).alertBounds, null);
+  });
+});
+
 test('read --with alert-bounds: one fresh screen read, the alerts and the run\'s windows; an unreadable screen is unread (null)', async () => {
   await withRun(async dir => {
     const screen = {windows: [alertAt(rect(700, 200, 420, 180)), electronWindow(PLACED)], displays: [rect(0, 0, 1920, 1080)]};
     const io = {frontWindow: () => ({frontmost: {pid: 501, bundleId: 'com.cua.fixture'}, topWindow: null}), probe: () => ({focusedApp: {bundleId: 'com.cua.fixture'}}),
-      enginePids: () => [], watcherRuns: () => true, screen: () => screen};
+      enginePids: () => [], watcherRuns: () => true, guardScreen: () => screen};
     const out = await main(['read', '--run', dir, '--with', 'front-key,alert-bounds'], {io});
     assert.deepEqual(out.alertBounds, {alerts: [{number: 90, layer: 0, bounds: rect(700, 200, 420, 180)}], windows: [{scene: 'electron', number: 41, recorded: true, bounds: PLACED}], displays: [rect(0, 0, 1920, 1080)]});
     assert.equal(guardCause(out.alertBounds, out.frontKey).category, 'alert');
-    const unread = await main(['read', '--run', dir, '--with', 'alert-bounds'], {io: {...io, screen: () => { throw new Error('swift exited 1'); }}});
+    const unread = await main(['read', '--run', dir, '--with', 'alert-bounds'], {io: {...io, guardScreen: () => { throw new Error('swift exited 1'); }}});
     assert.equal(unread.alertBounds, null);
     assert.equal(guardCause(unread.alertBounds).category, 'unread');
   });

@@ -161,6 +161,7 @@ import {basename, isAbsolute, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {launchOf, quitOwned} from '../accept/fixture-app.mjs';
 import {AX_STATE_SCRIPT, axStateReader, ownKeyWindow, sceneWindowOf} from '../hosted-sittings/key-window.mjs';
+import {decodeRawWindows} from '../hosted-sittings/neutral-front.mjs';
 import {deviceRecord, isGithubHosted, MOVE_REFUSED_OFF_HOSTED, moveRefusal, readRunnerRecord, venueInputMissingOf} from '../hosted-sittings/runner.mjs';
 import {inputWriteRefusal} from './hitoolbox.mjs';
 import {FRONT_WINDOW_SCRIPT} from '../accept/key-guard.mjs';
@@ -244,7 +245,7 @@ const windowOf = text => { const [pid, x, y, width, height] = text.split(',').ma
 // one screen read, null when unread). With `keyWindow` (a scene), whether the scene's app holds its recorded window as
 // its own key window (sceneKeyWindow). All inside the reading's `at`.
 // io: {enginePids(bundles), frontWindow({skipPids}), probe(args), state(), launched(), watcherRuns(pid), executablePaths(pids),
-// electronRecord(), windows(), screen() ({windows, displays}), axState(pid, 'x,y,w,h')}.
+// electronRecord(), windows(), screen() ({windows, displays}), guardScreen() (the alert guard's, read raw), axState(pid, 'x,y,w,h')}.
 export function read({focus = null, watcher = null, approvedRuntime = null, approvedEngine = null, electronMode = false, frontKey = false, windowOrder = false, alertBounds = false, keyWindow = null, keyWindowNumber = null}, io) {
   const roots = [approvedRuntime, approvedEngine].filter(Boolean);
   const skipPids = roots.length ? io.enginePids(roots) : [];
@@ -495,10 +496,11 @@ function frontWindowNamed(raw, owned, io) {
     skipped: (Array.isArray(raw?.skipped) ? raw.skipped : []).map(w => ({bundleId: bundleOf(w?.bundleId), number: number(w?.number), layer: number(w?.layer) ?? 0}))};
 }
 
-// The alert guard's reading: one read of the screen, an unreadable one unread (null), never a screen free of alerts.
+// The alert guard's reading: one read of the screen (io.guardScreen, guardScreenOf's raw one), an unreadable one unread
+// (null), never a screen free of alerts.
 function guardReading(io) {
   let screen = null;
-  try { screen = io.screen(); } catch { return null; }
+  try { screen = io.guardScreen(); } catch { return null; }
   return alertBoundsOf(screen?.windows, io.state().scenes, screen?.displays ?? undefined);
 }
 
@@ -1017,6 +1019,15 @@ function parse(argv) {
 // The key-window reader for the run's directory (../hosted-sittings/key-window.mjs axStateReader: the sheet's bounds
 // forwarded when asked). -> axState(pid, bounds, sheet?).
 export const axStateOf = (dir, {exec = run, compile = compiled} = {}) => axStateReader(args => exec(compile(AX_STATE_SCRIPT, dir), args));
+// The alert guard's screen reader for the run's directory: the window list read raw (system-windows.swift --raw) and
+// decoded by ../hosted-sittings/neutral-front.mjs decodeRawWindows, so a window whose bounds did not decode, an alert's
+// above all, reaches the guard with its bounds unread (which it refuses) instead of being dropped as the default reading
+// drops it (ruling 1342; the guard device's own, scalpel-2#4). A reading that is not the raw one decodes to no list
+// (unread). -> screen() -> {windows, displays}.
+export const guardScreenOf = (dir, {exec = run, compile = compiled} = {}) => () => {
+  const read = JSON.parse(exec(compile(SYSTEM_WINDOWS_SCRIPT, dir), ['--raw']));
+  return {windows: decodeRawWindows(read), displays: read?.displays ?? null};
+};
 // The readings `read --with` adds.
 const READ_WITH = Object.freeze(['front-key', 'window-order', 'alert-bounds']);
 const USAGE = 'usage: matrix-device.mjs compile|read|text-range|focused-text|field-empty|field-caret|field-reopen|readings|field-frame|document|place|panel|electron-mode|electron-counters|alerts|launched|probe|source|load|windowless --run <dir> … | step <scenes-mac.mjs arguments>';
@@ -1034,6 +1045,7 @@ export async function main(argv, {io: given = {}} = {}) {
     enginePids: bundles => bundlePids(processTable(), bundles.flatMap(bundle => { try { return [bundle, fs.realpathSync(bundle)]; } catch { return [bundle]; } })),
     windows: () => JSON.parse(run(compiled(SYSTEM_WINDOWS_SCRIPT, dir), [])).windows,
     screen: () => JSON.parse(run(compiled(SYSTEM_WINDOWS_SCRIPT, dir), [])),
+    guardScreen: guardScreenOf(dir),
     axState: axStateOf(dir),
     axDocument: (pid, bounds) => JSON.parse(run(compiled(AX_STATE_SCRIPT, dir), ['document', String(pid), bounds])),
     axText: pid => JSON.parse(run(compiled(AX_STATE_SCRIPT, dir), ['text', String(pid)])),

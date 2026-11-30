@@ -33,13 +33,14 @@
 // the Accessibility prompt (universalAccessAuthWarn, matched by bundle id), with TextEdit frontmost and the prompt's
 // window clear of TextEdit's under the shared alert guard's rule, does not block a cell that types nothing (`types:
 // false`, marked per call in ./onboarding-calls.mjs; a call without the mark keeps the strict rule). It is checked after
-// the activation and again, whole, just before the cell is sent. The call records the prompt's bundle id, its frame,
-// TextEdit's frames and that it was left untouched (`keyException`, the check at dispatch); nothing here answers,
-// dismisses, moves or activates the prompt (1141).
-// The capture cell is held to
-// the shared alert guard's capture rule as well (rulings 1154, 1160, 1164; captureRefusal): read fresh once TextEdit took
-// front and key, a TextEdit window under an alert, or an unread screen, sends no capture; the refusal is in the call
-// (`alertGuard`) and the record (alertGuards, alertGuardCounts, alertGuardStop), and the judge makes it NO VERDICT.
+// the activation and again, whole, on the final snapshot. The call records the prompt's bundle id, window number and
+// frame, TextEdit's frames and that it was left untouched (`keyException`, the check at dispatch); nothing here answers,
+// dismisses, moves or activates the prompt (1141). The capture cell is held to the shared alert guard's capture rule as
+// well (rulings 1154, 1160, 1164). Every check of a cell is judged from one final snapshot taken just before it is sent
+// (dispatchCheck): a sample of the screen and, for a capture cell or one under the exception, one fresh guard reading,
+// recorded (`finalGuard`) for the judge to read again. A TextEdit window under an alert, or an unread screen, sends no
+// capture; the refusal is in the call (`alertGuard`) and the record (alertGuards, alertGuardCounts, alertGuardStop), and
+// the judge makes it NO VERDICT.
 //
 // It never writes an operator's confirmation: it runs no `cua engine approve`, every CLI it runs has its input closed (a
 // product that waits for an operator reads end of input), and it declines every elicitation but the bound app's
@@ -101,18 +102,10 @@ export const STAGES = Object.freeze([
 // The cells, each marked whether it may type (ruling 1316's exception needs `types: false`): ./onboarding-calls.mjs.
 export {CALLS};
 
-// Before a capture cell (rulings 1154, 1160, 1164; ./alert-guard.mjs captureCause, the rule every sitting shares): the
-// window capture of TextEdit's windows refused when an alert overlaps one of them (the vendor may crop a display capture
-// to the window, showing the alert) or the screen is unread; a capture of windows clear of every alert is exempt. `sc.capture()`
-// is the guard's fresh reading (./textedit-guard.mjs read). -> the cause, or null to send.
-function captureRefusal(sc) {
-  let read = null;
-  try { read = sc.capture(); } catch { read = null; }
-  return captureCause(read?.bounds ?? null, {kind: 'window', scenes: ['textedit']});
-}
-
 // A frame that can be compared: finite, of some size. -> {x, y, width, height} (nothing else the probe read), or null.
 const frameOf = b => (b && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k])) && b.width > 0 && b.height > 0 ? {x: b.x, y: b.y, width: b.width, height: b.height} : null);
+// A rectangle as read, whatever its size (an alert's), else null. -> {x, y, width, height}, nothing else.
+const rectOf = b => (b && ['x', 'y', 'width', 'height'].every(k => Number.isFinite(b[k])) ? {x: b.x, y: b.y, width: b.width, height: b.height} : null);
 
 // Ruling 1316: whether the key window, held by another app than TextEdit after the activation, may stand for this cell.
 // Only when the key window's app was read and is the Accessibility prompt (by bundle id, from the FrontWindowProbe's top
@@ -127,7 +120,7 @@ const frameOf = b => (b && ['x', 'y', 'width', 'height'].every(k => Number.isFin
 // on it (1141). -> null, or {ruling: 1316, bundleId, bounds, textEditFrames, untouched: true, at, allowed, why?}.
 export function promptKeyException(sample, call, readGuard, at = 'activation') {
   if (sample?.keyOwnerBundleId !== ACCESSIBILITY_PROMPT_APP) return null;
-  const record = {ruling: 1316, bundleId: ACCESSIBILITY_PROMPT_APP, bounds: frameOf(sample.keyOwnerBounds), textEditFrames: null, untouched: true, at};
+  const record = {ruling: 1316, bundleId: ACCESSIBILITY_PROMPT_APP, number: integer(sample.keyOwnerNumber), bounds: frameOf(sample.keyOwnerBounds), textEditFrames: null, untouched: true, at};
   const refused = why => ({...record, allowed: false, why});
   if (call?.types !== false) return refused('the cell may type: a typing cell keeps the strict front-and-key rule');
   if (sample.front !== TEXTEDIT_BUNDLE) return refused('TextEdit is not frontmost');
@@ -144,13 +137,37 @@ export function promptKeyException(sample, call, readGuard, at = 'activation') {
   const cause = captureCause({alerts: [{number: integer(sample.keyOwnerNumber), layer: 0, bounds: record.bounds}], windows}, {kind: 'window', scenes: ['textedit']});
   return cause ? refused(`${cause.category}: ${cause.detail}`) : {...record, allowed: true};
 }
-// The exception checked again just before an excepted cell is sent (ruling 1316): a fresh sample, a positive read of
-// the key window's owner, fresh frames. -> the check at dispatch, allowed or refused, never null.
-function exceptionAtDispatch(sample, call, readGuard, earlier) {
-  const now = promptKeyException(sample, call, readGuard, 'dispatch');
-  if (now) return now;
-  const owner = text(sample?.keyOwnerBundleId);
-  return {...earlier, at: 'dispatch', allowed: false, why: owner ? `the key window is ${owner}'s at dispatch` : 'unread: the key window\'s owner was not read at dispatch'};
+// The guard's reading as a record keeps it, for the judge to read again: the alerts' and the target windows' numbers and
+// bounds, never a title. -> {at: 'dispatch', alerts, windows}, or null when the screen was not read.
+function guardRecord(read) {
+  const {alerts, windows} = read?.bounds ?? {};
+  if (!Array.isArray(alerts) || !Array.isArray(windows)) return null;
+  return {at: 'dispatch', alerts: alerts.map(a => ({number: integer(a?.number), layer: integer(a?.layer), bounds: rectOf(a?.bounds)})),
+    windows: windows.map(w => ({scene: text(w?.scene), number: integer(w?.number), bounds: rectOf(w?.bounds)}))};
+}
+
+// Every check of a cell, from one final snapshot taken just before it is sent (the review's round 2): one sample of the
+// screen and, for a capture cell or one whose key is not TextEdit's, one fresh reading of the shared alert guard
+// (`read()`). TextEdit must be front; its key is TextEdit's (the strict rule: no exception is recorded then), or ruling
+// 1316's exception holds on this snapshot (a positive read of the key window's owner, the prompt's and TextEdit's frames
+// from this reading); a capture cell is held to the guard's capture rule on the same reading (rulings 1154, 1160, 1164),
+// the alerts that came up late included. -> {sample, keyException?, finalGuard?, refusal: null | {skipped, alertGuard?}}.
+export function dispatchCheck(sample, call, read) {
+  const took = tookFrontKey(sample);
+  const out = {sample, refusal: null};
+  const guardRead = call.capture || !took.key ? (() => { try { return read(); } catch { return null; } })() : null;
+  if (call.capture || !took.key) out.finalGuard = guardRecord(guardRead);
+  if (took.front && !took.key) {
+    const owner = text(sample?.keyOwnerBundleId);
+    out.keyException = promptKeyException(sample, call, () => guardRead, 'dispatch')
+      ?? {ruling: 1316, bundleId: owner, untouched: true, at: 'dispatch', allowed: false, why: owner ? `the key window is ${owner}'s at dispatch` : 'unread: the key window\'s owner was not read at dispatch'};
+  }
+  if (!took.front || (!took.key && !out.keyException.allowed)) { out.refusal = {skipped: 'activation'}; return out; }
+  if (call.capture) {
+    const cause = captureCause(guardRead?.bounds ?? null, {kind: 'window', scenes: ['textedit']});
+    if (cause) out.refusal = {skipped: cause.category, alertGuard: {cause: cause.category, detail: cause.detail}};
+  }
+  return out;
 }
 
 // `cua <args> --json` as the driver runs it: the given environment, its input closed. -> (args) -> {status, stdout, stderr}.
@@ -231,9 +248,11 @@ function localScreen() {
     },
   };
 }
-// A sample as the record keeps it: front, the key's owner and its app, and screenState's reading ('clear', 'alert' or
-// 'unread').
-const reading = sample => ({front: text(sample?.front), keyOwnerPid: integer(sample?.keyOwnerPid), keyOwnerBundleId: text(sample?.keyOwnerBundleId), state: screenState(sample)});
+// A sample as the record keeps it: front, the key window's owner (its pid, its app when read, its number and frame),
+// TextEdit's pid, and screenState's reading ('clear', 'alert' or 'unread'). The judge confirms TextEdit's key by the pid
+// match, as the driver does, and the exception's prompt by its bundle id and window.
+const reading = sample => ({front: text(sample?.front), keyOwnerPid: integer(sample?.keyOwnerPid), keyOwnerBundleId: text(sample?.keyOwnerBundleId),
+  keyOwnerNumber: integer(sample?.keyOwnerNumber), keyOwnerBounds: rectOf(sample?.keyOwnerBounds), appPid: integer(sample?.appPid), state: screenState(sample)});
 const tookFrontKey = sample => ({front: sample?.front === TEXTEDIT_BUNDLE, key: integer(sample?.keyOwnerPid) !== null && sample.keyOwnerPid === sample.appPid});
 
 // The run's lane: cua's engine pinned explicitly, the launcher's selection and the attestation its results must carry.
@@ -393,37 +412,31 @@ export async function runOnboarding({env = process.env, platform = process.platf
         if (uncertain) facts = {...unsent(call.id, ABANDONED), frontKey: null};
         else {
           const {sample, activate} = await activateApp();
-          // TextEdit front but the key elsewhere: ruling 1316's exception decides only for the Accessibility prompt.
-          const exception = activate.front && !activate.key ? promptKeyException(sample, call, () => sc.capture()) : null;
-          const took = activate.front && (activate.key || exception?.allowed === true);
-          let noted = exception ? {keyException: exception} : {};
-          // A capture cell under the shared alert guard's capture rule, read fresh once TextEdit took front and key.
-          const refused = took && call.capture ? captureRefusal(sc) : null;
-          if (!took) facts = {...unsent(call.id, 'activation'), ...noted, frontKey: {activate, before: reading(sample), after: null}};
-          else if (refused) {
-            recordRefusal(record, `${stage.id}/${call.id}`, refused);
-            facts = {...unsent(call.id, refused.category), ...noted, alertGuard: {cause: refused.category, detail: refused.detail}, frontKey: {activate, before: reading(sample), after: null}};
-          } else {
+          // TextEdit front but the key elsewhere: ruling 1316's exception decides, after the activation, only for the
+          // Accessibility prompt; the cell goes on to its final snapshot only if it holds.
+          const first = activate.front && !activate.key ? promptKeyException(sample, call, () => sc.capture()) : null;
+          if (!(activate.front && (activate.key || first?.allowed === true))) facts = {...unsent(call.id, 'activation'), ...(first ? {keyException: first} : {}), frontKey: {activate, before: reading(sample), after: null}};
+          else {
             const retry = stage.relaunch === 'product' && index === 0;
             if (retry) {
-              // The retry bracketed: TextEdit already front and key, the baseline read, only its socket's allowance, the
-              // engine's processes listed (no socket) as the cell is sent, its pid and connections read right after.
+              // The retry bracketed: the baseline read, only its socket's allowance, then the engine's processes listed
+              // (no socket; slow) before the final snapshot, so nothing stands between that snapshot and the send; its pid
+              // and connections read right after.
               const before = readStatus();
               entry.relaunch.before = {pid: before.pid ?? null, connections: before.connections ?? null};
               await sleep(SOCKET_CLOSE_MS);
+              entry.relaunch.atDispatch = {pids: enginePids(lane.bundlePath)};
             }
-            // A cell under ruling 1316's exception: the whole check again on a fresh sample, the last thing before it is
-            // sent (after the retry's wait too); it is sent only if the prompt alone still holds the key, clear of TextEdit.
-            let around = sample;
-            if (exception) {
-              around = sc.sample();
-              noted = {keyException: exceptionAtDispatch(around, call, () => sc.capture(), exception)};
-            }
-            if (exception && !noted.keyException.allowed) facts = {...unsent(call.id, 'activation'), ...noted, frontKey: {activate, before: reading(around), after: null}};
-            else {
-              if (retry) entry.relaunch.atDispatch = {pids: enginePids(lane.bundlePath)};
+            // The final snapshot, the last thing before the send: every check of the cell from it (dispatchCheck).
+            const final = dispatchCheck(sc.sample(), call, () => sc.capture());
+            const kept = {...(final.keyException ? {keyException: final.keyException} : {}), ...(final.finalGuard !== undefined ? {finalGuard: final.finalGuard} : {})};
+            if (final.refusal) {
+              if (final.refusal.alertGuard) recordRefusal(record, `${stage.id}/${call.id}`, {category: final.refusal.alertGuard.cause, detail: final.refusal.alertGuard.detail});
+              if (retry) entry.relaunch.atDispatch = null;
+              facts = {...unsent(call.id, final.refusal.skipped), ...kept, ...(final.refusal.alertGuard ? {alertGuard: final.refusal.alertGuard} : {}), frontKey: {activate, before: reading(final.sample), after: null}};
+            } else {
               const reply = await session.js(call.code, CALL_MS);
-              facts = {...callFacts(call.id, reply, lane.bundlePath), ...noted, frontKey: {activate, before: reading(around), after: reading(sc.sample())}};
+              facts = {...callFacts(call.id, reply, lane.bundlePath), ...kept, frontKey: {activate, before: reading(final.sample), after: reading(sc.sample())}};
               if (facts.waitedBy === 'transport') uncertain = true;
             }
           }

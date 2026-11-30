@@ -99,19 +99,46 @@ function exceptionProblem(call) {
   if (!isFrame(e.bounds)) return 'the prompt\'s frame was not recorded';
   if (!Array.isArray(e.textEditFrames) || !e.textEditFrames.length || !e.textEditFrames.every(w => isObject(w) && isFrame(w.bounds))) return 'no TextEdit frame was recorded';
   const cause = captureCause({alerts: [{number: null, layer: 0, bounds: e.bounds}], windows: e.textEditFrames.map(w => ({scene: 'textedit', number: w.number ?? null, bounds: w.bounds}))}, {kind: 'window', scenes: ['textedit']});
-  return cause ? `${cause.category}: ${cause.detail}` : null;
+  if (cause) return `${cause.category}: ${cause.detail}`;
+  // The exception describes the dispatch sample's own key window (review round 2, finding 4): that sample shows the
+  // prompt's bundle holding the key, not TextEdit's pid, and the same window, by its number and its frame where read.
+  const at = call.frontKey?.before;
+  if (holdsTextEditKey(at)) return 'TextEdit held the key at dispatch, against the exception recorded';
+  if (!isObject(at) || at.keyOwnerBundleId !== e.bundleId) return 'the exception\'s window is not the key window at dispatch';
+  const numbered = Number.isSafeInteger(e.number) && Number.isSafeInteger(at.keyOwnerNumber), framed = isFrame(at.keyOwnerBounds);
+  if (!(numbered || framed) || (numbered && e.number !== at.keyOwnerNumber) || (framed && !sameFrame(e.bounds, at.keyOwnerBounds))) return 'the exception\'s window is not the key window at dispatch';
+  // TextEdit's frames are the final guard's own (one snapshot).
+  const guard = finalGuardProblem(call.finalGuard);
+  if (guard) return guard;
+  const guarded = call.finalGuard.windows.filter(w => isObject(w) && w.scene === 'textedit');
+  if (guarded.length !== e.textEditFrames.length || guarded.some((w, i) => w.number !== (e.textEditFrames[i].number ?? null) || !sameFrame(w.bounds, e.textEditFrames[i].bounds)))
+    return 'the final guard\'s TextEdit frames are not the exception\'s';
+  return null;
 }
+const sameFrame = (a, b) => isObject(a) && isObject(b) && ['x', 'y', 'width', 'height'].every(k => a[k] === b[k]);
+// The final snapshot's guard reading as the driver recorded it (dispatchCheck), or why it cannot be read.
+const finalGuardProblem = g => (isObject(g) && g.at === 'dispatch' && Array.isArray(g.alerts) && Array.isArray(g.windows) ? null : 'no final guard was recorded');
+// Whether a reading shows TextEdit's key by the pid match the driver confirms it by: the key window's owner is TextEdit's
+// pid, both read.
+const holdsTextEditKey = r => isObject(r) && Number.isSafeInteger(r.keyOwnerPid) && Number.isSafeInteger(r.appPid) && r.keyOwnerPid === r.appPid;
 
 // Why a reading around a cell does not show TextEdit front with the key its own (or, under ruling 1316's exception,
-// the recorded prompt's), or null when it does. A state string never stands alone: it must agree with what was read.
+// the recorded prompt's), or null when it does. TextEdit's key is shown by the pid match (the key window's owner is
+// TextEdit's pid), as the driver confirms it; the window's bundle id, which the probe may not read, is then optional but
+// never contradicting. The prompt's key is shown by its bundle id, exactly. A state string never stands alone: it must
+// agree with what was read.
 function readingProblem(r, when, prompt) {
-  if (!isObject(r)) return `unread: front and key ${when} the cell were not read`;
+  if (!isObject(r) || (r.state !== 'clear' && r.state !== 'alert')) return `unread: front and key ${when} the cell were not read`;
   if (r.state === 'alert' && !(prompt && r.front === TEXTEDIT_BUNDLE && r.keyOwnerBundleId === prompt)) return `alert: ${r.front ?? 'a system prompt'} front or key ${when} the cell`;
-  if (r.state !== 'clear' && r.state !== 'alert') return `unread: front and key ${when} the cell were not read`;
   if (typeof r.front !== 'string' || !Number.isSafeInteger(r.keyOwnerPid)) return `unread: front and key ${when} the cell were not read`;
+  if (holdsTextEditKey(r)) {
+    if (r.keyOwnerBundleId !== null && r.keyOwnerBundleId !== TEXTEDIT_BUNDLE) return `contradictory: TextEdit's pid holds the key, but its window reads ${r.keyOwnerBundleId}'s ${when} the cell`;
+    return r.front === TEXTEDIT_BUNDLE ? null : `not TextEdit's: ${r.front} front, TextEdit's key ${when} the cell`;
+  }
   if (typeof r.keyOwnerBundleId !== 'string') return `unread: the key window's owner ${when} the cell was not read`;
   if (r.state === 'clear' && r.keyOwnerBundleId === ACCESSIBILITY_PROMPT_APP) return `contradictory: a clear screen with ${ACCESSIBILITY_PROMPT_APP} holding the key ${when} the cell`;
-  if (r.front !== TEXTEDIT_BUNDLE || (r.keyOwnerBundleId !== TEXTEDIT_BUNDLE && r.keyOwnerBundleId !== prompt)) return `not TextEdit's: ${r.front} front, ${r.keyOwnerBundleId} key ${when} the cell`;
+  if (r.keyOwnerBundleId === TEXTEDIT_BUNDLE) return `contradictory: the key window reads TextEdit's, but not TextEdit's pid ${when} the cell`;
+  if (r.front !== TEXTEDIT_BUNDLE || r.keyOwnerBundleId !== prompt) return `not TextEdit's: ${r.front} front, ${r.keyOwnerBundleId} key ${when} the cell`;
   return null;
 }
 
@@ -125,11 +152,19 @@ function cellUnproved(call, attestation) {
   if (attestation.status !== 'ok') return attestation.problem;
   const fk = call.frontKey;
   if (fk.activate?.front !== true) return 'activation: TextEdit did not take front and key';
-  // TextEdit took the key, or ruling 1316's exception holds; a recorded exception is held to its evidence either way.
+  // At the final snapshot (the reading before the cell), TextEdit's key: the strict rule, with no exception recorded;
+  // or ruling 1316's exception, held to its evidence. Either way the activation took the front.
   const exception = call.keyException === undefined ? null : exceptionProblem(call);
-  if (fk.activate.key !== true && call.keyException === undefined) return 'activation: TextEdit did not take front and key';
   if (exception) return `activation: TextEdit did not take front and key (ruling 1316: ${exception})`;
   const prompt = call.keyException === undefined ? null : call.keyException.bundleId;
+  // A capture cell (by the driver's CALLS) is held to the shared alert guard's capture rule on that same snapshot,
+  // read again here from the guard the driver recorded.
+  if (CALLS.find(c => c.id === call.id)?.capture) {
+    const unreadGuard = finalGuardProblem(call.finalGuard);
+    if (unreadGuard) return `capture guard: ${unreadGuard}`;
+    const cause = captureCause(call.finalGuard, {kind: 'window', scenes: ['textedit']});
+    if (cause) return `${cause.category}: the final capture guard (${cause.detail})`;
+  }
   for (const when of ['before', 'after']) {
     const why = readingProblem(fk[when], when, prompt);
     if (why) return why;

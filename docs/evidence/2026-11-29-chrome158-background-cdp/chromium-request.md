@@ -1,9 +1,10 @@
-<!-- DRAFT of a Chromium feature request (issues.chromium.org). Not posted: it awaits the owner's review of this text. -->
+<!-- The Chromium feature request as filled into issues.chromium.org's form on 2026-11-30 (scope option 1, the owner's choice). The title and the component went into the form's own fields; the body is everything below the rule. The issue's URL is added here once it is posted. -->
 
-# Background tab driven through `chrome.debugger` runs at `kBestEffort` and stalls for seconds under CPU load on macOS; add a priority vote like `GlicActuationPriorityVoter`'s
+Title: Background tab driven through `chrome.debugger` runs at `kBestEffort` and stalls for seconds under CPU load on macOS; add a priority vote like `GlicActuationPriorityVoter`'s
 
-**Type:** feature request
-**Suggested component:** Chromium > Internals > PerformanceManager (cc Chromium > Platform > DevTools)
+---
+
+**Type:** feature request. **Suggested components:** Internals>PerformanceManager, cc Platform>DevTools.
 
 ## Summary
 
@@ -19,6 +20,13 @@ emulation takes the same visible-capturer count), but no such vote.
 
 **Request:** while a DevTools session has focus emulation on for a page (`Emulation.setFocusEmulationEnabled`),
 vote `kUserVisible` for that page, as `GlicActuationPriorityVoter` does for `kActuatingOnBackgroundTab`.
+
+**Earlier report.** Issue 344506503 asked for a way to stop background-tab throttling for test automation and was
+closed as intended behaviour with the advice to use `Emulation.setFocusEmulationEnabled`. Focus emulation fixes what
+the page sees (visibility, focus, painting), but not the renderer's process priority. A focus-emulated background tab
+is still in the background band on macOS and still stalls. Every tab measured below had focus emulation on (see
+"Why it happens", point 4). This request is the missing half. Related: issue 561974555, on priority voting
+during the early lifecycle of frames and workers.
 
 ## The problem, measured
 
@@ -383,11 +391,6 @@ nothing there.
 
 This one command is the mildest case. Commands that wait for a frame, and several commands in a row, do worse
 (the first table).
-
-[BEFORE POSTING: every command to a tab timed in this issue was timed on Chrome for Testing. From a Chrome-branded
-build, where field trials set these features, there is one reading: of the extension's own process and its round
-trip, and of no tab (see "Versions and OS"). One run of this reproduction on a branded Chrome 158 would say whether
-the first paragraph should name both.]
 
 ## Versions and OS
 

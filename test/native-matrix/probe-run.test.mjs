@@ -7,7 +7,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {validateCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {sha256Hex} from '../../scripts/native-matrix/matrix-text.mjs';
-import {PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, SAVE_NAME, SAVE_PANEL_CONTROLS, SAVE_SHEET_PROBE_BEFORE_MS, SHEET_EXPECTED, SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, STILL_INTERACTING,
+import {FIRES_PASTE_TEXT, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, SAVE_NAME, SAVE_PANEL_CONTROLS, SAVE_SHEET_PROBE_BEFORE_MS, SHEET_EXPECTED, SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, STILL_INTERACTING,
   USER_CHANGED} from '../../scripts/native-matrix/probe-plan.mjs';
 import {planOf} from '../../scripts/native-matrix/run.mjs';
 import {sceneKeyWindow} from '../../scripts/native-matrix/matrix-device.mjs';
@@ -127,6 +127,66 @@ test('intervention fires: userIntervened with the user-changed sentence, the nex
   // Detection off on the engine: the cell cannot be judged.
   const off = await runWith({plan: planOf('intervention-fires'), cellName: 'intervention-fires', cell: c => (tagOf(c) === 'intervention.act' ? acted(c, {meta: {'cua/intervention': 'off'}}) : null)});
   assert.match(rowOf(off.result, 'textedit/intervention.fires').invalid, /detection is off/);
+});
+
+// Ruling 1341: intervention fires on cua's paste route, Chrome in front. The act's answer as the engine gives it on the
+// paste route: userIntervened in flight, `cua/paste`'s per-post times (`posts` relative to the probe's post, which the
+// doubles place PRE_MS.chrome after the act's call). The drive is doubles throughout: it touches no engine.
+const FIRES_PASTE = 'chrome/intervention.firesPaste';
+async function firesPasteRun({engine = 'cua', postsAfterProbe = [-300, -200, -100], keys = ['commandV', 'return', 'commandV'], phase = 'inFlight', paste, route = 'paste', calls = []} = {}) {
+  return runWith({engine, plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', calls,
+    cell: c => {
+      if (tagOf(c) === 'intervention.pasteAct') {
+        const postedAt = atOf(c) + PRE_MS.chrome;
+        const record = paste !== undefined ? paste : {stage: 'commandV', posts: postsAfterProbe.map((d, i) => ({key: keys[i], at: postedAt + d}))};
+        return acted(c, {threw: phase ? `${REFUSED}${USER_CHANGED}/x'. Re-query` : null, errorName: phase ? 'Error' : null,
+          meta: engine === 'cua' ? {'cua/inputRoute': route, 'cua/interruption': phase ? {phase} : undefined, 'cua/paste': record} : {'cua/inputRoute': undefined}});
+      }
+      return tagOf(c) === 'intervention.next' ? {...acted(c), threw: true, errorName: 'Error', message: `${REFUSED}${USER_CHANGED}/x'.`} : null;
+    }});
+}
+
+test('intervention fires on the paste route: Chrome in front, the multi-line emoji text typed during the probe, judged by the paste route\'s own post times', async () => {
+  const calls = [];
+  const {result} = await firesPasteRun({calls});
+  const row = rowOf(result, FIRES_PASTE);
+  assert.equal(row.ok, true, JSON.stringify(row));
+  assert.deepEqual([row.section, row.outcome.inFlight, row.outcome.route, row.outcome.posts, row.outcome.postsAfterProbe], ['intervention', true, 'paste', 3, []]);
+  assert.deepEqual({refusedNext: row.outcome.refusedNext, nothingPosted: row.outcome.nothingPosted, requeried: row.outcome.requeried, againLanded: row.outcome.againLanded},
+    {refusedNext: true, nothingPosted: true, requeried: true, againLanded: true});
+  assert.equal(result.verdict, 'pass');
+  // The act typed FIRES_PASTE_TEXT into Chrome; its follow-ups are fires's, in fires's order.
+  const act = calls.find(c => tagOf(c.code) === 'intervention.pasteAct');
+  assert.ok(act.code.includes(JSON.stringify(FIRES_PASTE_TEXT)), 'the act types the paste text');
+  const tags = calls.map(c => tagOf(c.code) ?? (c.code.includes('return {observed: true}') ? 'requery' : null)).filter(Boolean);
+  assert.deepEqual(tags.slice(tags.indexOf('intervention.pasteAct'), tags.indexOf('intervention.landed') + 1),
+    ['intervention.pasteAct', 'intervention.next', 'requery', 'intervention.again', 'intervention.landed']);
+  // The vendor's lane: no route and no record, judged on the follow-ups.
+  const vendor = await firesPasteRun({engine: 'vendor'});
+  assert.deepEqual([rowOf(vendor.result, FIRES_PASTE).ok, rowOf(vendor.result, FIRES_PASTE).invalid], [true, undefined]);
+});
+
+test('intervention fires on the paste route fails on the pre-fix engine\'s behaviour: a ⌘V or Return after the probe, or no userIntervened', async () => {
+  const lateV = await firesPasteRun({postsAfterProbe: [-100, -40, 15]});
+  const row = rowOf(lateV.result, FIRES_PASTE);
+  assert.deepEqual([row.ok, row.invalid, row.outcome.postsAfterProbe], [false, undefined, [{key: 'commandV', afterMs: 15}]]);
+  assert.equal(lateV.result.verdict, 'fail');
+  const lateReturn = await firesPasteRun({postsAfterProbe: [-30, 6], keys: ['commandV', 'return']});
+  assert.deepEqual(rowOf(lateReturn.result, FIRES_PASTE).outcome.postsAfterProbe, [{key: 'return', afterMs: 6}]);
+  assert.equal(lateReturn.result.verdict, 'fail');
+  const quiet = await firesPasteRun({phase: null, postsAfterProbe: [-30, 40, 80]});
+  assert.deepEqual([rowOf(quiet.result, FIRES_PASTE).ok, rowOf(quiet.result, FIRES_PASTE).invalid], [false, undefined]);
+  assert.equal(quiet.result.verdict, 'fail');
+});
+
+test('intervention fires on the paste route is NO VERDICT on cua when the record holds no per-post times or the act took another route', async () => {
+  // An engine before 0.3.6: `cua/paste` without posts.
+  const noPosts = await firesPasteRun({paste: {stage: 'commandV', perLine: []}});
+  assert.match(rowOf(noPosts.result, FIRES_PASTE).invalid, /no per-post times/);
+  assert.equal(noPosts.result.verdict, 'no-verdict');
+  const typed = await firesPasteRun({route: "2'"});
+  assert.match(rowOf(typed.result, FIRES_PASTE).invalid, /did not take the paste route/);
+  assert.equal(typed.result.verdict, 'no-verdict');
 });
 
 test('the pre-action refusal: valid only when the engine received the request after the post and within the debounce; refused as still interacting, nothing posted', async () => {

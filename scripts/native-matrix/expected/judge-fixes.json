@@ -8,6 +8,13 @@
         "method openPanel/background/getAXState.panel@finder",
         "method openPanel/background/click.cancel@finder"
       ]
+    },
+    {
+      "commit": "c48c7322a",
+      "ruling": "1341",
+      "ids": [
+        "intervention chrome/intervention.firesPaste"
+      ]
     }
   ]
 }

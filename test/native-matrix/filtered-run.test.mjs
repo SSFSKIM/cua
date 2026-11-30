@@ -22,7 +22,7 @@ test('a filtered plan runs the units holding its cells, and its manifest is exac
   assert.deepEqual(manifestOf({run: 2, samples: 1}, plan).map(r => `${r.section} ${r.id}`).sort(), [`method ${POINT}`, `method ${NAME}`].sort());
   // A section by name: every one of its cells; a background row: its pairing alone.
   const probes = filteredPlan(['intervention', 'chrome/background/drag.select@textedit']);
-  assert.deepEqual([probes.intervention, probes.background.map(p => `${p.driven}@${p.user}`), probes.frontmost], [['fires', 'preAction'], ['chrome@textedit'], []]);
+  assert.deepEqual([probes.intervention, probes.background.map(p => `${p.driven}@${p.user}`), probes.frontmost], [['fires', 'firesPaste', 'preAction'], ['chrome@textedit'], []]);
   // A Unicode row: its field.
   const korean = filteredPlan(['textedit/latin/typeText.latin']);
   assert.deepEqual(korean.unicode.fields, ['textedit']);

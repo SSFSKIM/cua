@@ -13,6 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {cellResult, writeCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {isCaretRow, isPointerdownRow} from '../../scripts/native-matrix/plan.mjs';
 import {FULL_PLAN} from '../../scripts/native-matrix/run.mjs';
+import {FIRES_PASTE_SCOPE} from '../../scripts/native-matrix/probe-plan.mjs';
 import {judgeCell} from '../../scripts/native-matrix/cell-verdict.mjs';
 import {readDepartures} from '../../scripts/native-matrix/departures.mjs';
 import {firstLaneSplitOf, judge, judgeMethod, judgeSpeed, manifestOf, readResults, renderFirstLaneSplit, renderSummary, toTopOf, witnessOf} from '../../scripts/native-matrix/summary.mjs';
@@ -343,7 +344,7 @@ test('the probe cells and the Korean matrix are in every full run\'s manifest, j
   const manifest = manifestOf({run: 2, samples: 2});
   assert.deepEqual(manifest.filter(e => ['concurrent', 'intervention'].includes(e.section)).map(e => `${e.section} ${e.id} ${e.sample}`),
     ['concurrent finder/concurrent@textedit 2', 'concurrent chrome/concurrent@textedit 2', 'concurrent textedit/concurrent.sheet@electron 2',
-      'intervention textedit/intervention.fires 2', 'intervention textedit/intervention.preAction 2']);
+      'intervention textedit/intervention.fires 2', 'intervention chrome/intervention.firesPaste 2', 'intervention textedit/intervention.preAction 2']);
   assert.equal(manifest.filter(e => e.section === 'unicode').length, 225 - 54, 'every Unicode row but the 54 per-context rows (ruling 1119)');
   const pass = judged({vendor: {axMs: 50, resolved: 9}, cua: {axMs: 40}});
   assert.equal(pass.verdict, 'PASS');
@@ -365,8 +366,12 @@ test('the probe cells and the Korean matrix are in every full run\'s manifest, j
   assert.ok(declared.blocking.includes(`unicode: ${KOREAN} failed on cua`));
   const text = renderSummary(pass);
   for (const part of ['## Concurrent use and intervention', `| ${CONCURRENT} | equal |`, '## Korean and Unicode', '### korean', '| typeText.acceptance4 |',
-    '**Concurrent use and intervention**: 5 of 5 rows pass on cua'])
+    '**Concurrent use and intervention**: 6 of 6 rows pass on cua', `| chrome/intervention.firesPaste | equal |`])
     assert.ok(text.includes(part), part);
+  // Ruling 1341: beside the paste route's row, what the live cell proves and what only the engine's Swift test proves.
+  assert.ok(text.includes(FIRES_PASTE_SCOPE), 'the scope sentence');
+  assert.match(FIRES_PASTE_SCOPE, /posts no ⌘V or Return after it/);
+  assert.match(FIRES_PASTE_SCOPE, /only the engine's Swift test .* proves that window/);
 });
 
 test('the probe cells\' and the Korean matrix\'s background rows are judged by the oracle too: the sheet variant\'s interference fails it, a reading missing is missing proof', () => {

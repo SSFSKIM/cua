@@ -102,7 +102,7 @@ export const FULL_PLAN = Object.freeze({
   background: [...BACKGROUND_PAIRINGS, {driven: 'openPanel', user: 'finder'}, {driven: 'windowless', user: 'finder'}],
   // The probe cells (./probe-run.mjs) and the Korean and Unicode matrix (./unicode-run.mjs), between the background
   // regime and the launch path (which leaves its scene down).
-  concurrent: CONCURRENT_USE.driven, sheet: true, intervention: ['fires', 'preAction'], unicode: UNICODE_PLAN,
+  concurrent: CONCURRENT_USE.driven, sheet: true, intervention: ['fires', 'firesPaste', 'preAction'], unicode: UNICODE_PLAN,
   launch: [{scene: 'electron', user: 'finder'}],
 });
 const EMPTY_PLAN = {frontmost: [], speed: false, finding: false, background: [], concurrent: [], sheet: false, intervention: [], unicode: null, launch: []};
@@ -146,6 +146,8 @@ function narrowed(kind, {scene, user}) {
     case 'concurrent-use': return {...EMPTY_PLAN, concurrent: FULL_PLAN.concurrent.filter(d => (!scene || d === scene) && (!user || user === CONCURRENT_USE.user))};
     case 'concurrent-use-sheet': return {...EMPTY_PLAN, sheet: (!scene || scene === CONCURRENT_USE_SHEET.driven) && (!user || user === CONCURRENT_USE_SHEET.user)};
     case 'intervention-fires': return {...EMPTY_PLAN, intervention: !scene || scene === 'textedit' ? ['fires'] : []};
+    // Ruling 1341: intervention fires on cua's paste route, Chrome's.
+    case 'intervention-fires-paste': return {...EMPTY_PLAN, intervention: !scene || scene === 'chrome' ? ['firesPaste'] : []};
     case 'pre-action-refusal': return {...EMPTY_PLAN, intervention: !scene || scene === 'textedit' ? ['preAction'] : []};
     // #212's save sheet: its gate's own cell, not a row of the full matrix.
     case 'intervention-save-sheet': return {...EMPTY_PLAN, intervention: !scene || scene === 'textedit' ? ['saveSheet'] : []};
@@ -188,7 +190,7 @@ export function filteredPlan(ids) {
 export const scenesOf = plan => SCENE_ORDER.filter(id => plan.frontmost.some(t => SCENE_OF[t] === id)
   || plan.background.some(p => SCENE_OF[p.driven] === id || p.user === id) || plan.launch.some(l => l.scene === id || l.user === id)
   || (plan.concurrent ?? []).some(d => d === id || CONCURRENT_USE.user === id) || (plan.sheet && [CONCURRENT_USE_SHEET.driven, CONCURRENT_USE_SHEET.user].includes(id))
-  || ((plan.intervention?.length || plan.keyRoute) && id === 'textedit') || unicodeRowsOf(plan.unicode ?? {fields: [], conditions: []}).some(r => r.field === id || r.user === id
+  || ((plan.intervention?.some(k => k !== 'firesPaste') || plan.keyRoute) && id === 'textedit') || (plan.intervention?.includes('firesPaste') && id === 'chrome') || unicodeRowsOf(plan.unicode ?? {fields: [], conditions: []}).some(r => r.field === id || r.user === id
     // The Korean source is read only after its target is refocused through another scene (./unicode-run.mjs koreanIn).
     || (r.condition === 'korean' && REFOCUS_THROUGH[r.field] === id)));
 

@@ -176,7 +176,8 @@ unpacked loads.
 Agent-created tabs are created inactive (`active:false`) so the user's focus is not taken, and are placed in a tab
 group per **session** (key = `session_id`, title "cua" until `nameSession`), so concurrent sessions never rename each
 other's group and the user sees which tabs not to touch. Chrome's own "cua started debugging this browser" infobar is
-the consent surface; the extension adds none.
+the consent surface; the extension adds none. On macOS, with extension 0.4.0 or later, those tabs open in a window of
+cua's own whose active tab is the one being driven (Decision Log, 2026-11-29, #626).
 
 The popup (plain HTML + ES module, no build step) shows: host connected / disconnected (host name, and
 `protocol_mismatch` when that is why), the instance id's first 8 characters (for a human to match against
@@ -547,6 +548,7 @@ npm run extension:pack                                        # dist/cua-extensi
 | `tabs.create` | `{url?, windowId?, group:{key, title}, openerTabId?, guard?}` | `{id, windowId}` (inactive; in the (window, key) group, created if needed; with `openerTabId` and no window, in the opener's window; `guard` guards it from its first document) |
 | `tabs.guard` | `{tabId}` | `{frames, blanked}` (guards the tab and sweeps every frame; resolves once the frames it blanked unloaded, ≤ 1 s; a page cua may not script rejects with Chrome's message) |
 | `tabs.unguard` | `{tabId}` | `{}` (removes the page guard from every frame) |
+| `tabs.activate` | `{tabId, windowId?}` | `{active: true}` (`chrome.tabs.update {active: true}`: its window's active tab; the window is neither focused nor raised), or `{active: false, windowId}` when the tab is not in `windowId` (left alone). Extension 0.4.0 on (#626) |
 | `tabs.remove` | `{tabId}` | `{}` |
 | `tabs.get` | `{tabId}` | `{id, windowId, url, title, status}` |
 | `tabs.ungroup` | `{tabId}` | `{}` |
@@ -935,6 +937,22 @@ No new npm dependencies.
   envelope (fail-closed for whatever answers). Alternatives rejected: keeping `unregister --vendor` as a migration
   command (the steps are few and exact, and keeping it kept the vendor registration code); reading a home with no
   registration as the cua route (nothing would launch its host; the row says what to run).
+- Decision (2026-11-29, #626, ruling 1314; extension 0.4.0): on macOS the tabs a session creates, its popups included,
+  open in a window of cua's own, one per session, opened unfocused (`windows.create {focused: false}`) at the session's
+  first created tab, which replaces the window's New Tab page; the created tab there that last took `attach` or
+  `executeCdp` is made the window's active tab by the new `tabs.activate` primitive, once per change. The window closes
+  with its last tab (the host's New Tab page keeps it only when it is the profile's last window with a tab, #148); a
+  tab of the person's in it keeps it open, and a tab of cua's the person drags into another window is left there.
+  Claimed tabs and the person's windows get no placement request; `preferredWindowId`, which names one of the person's
+  windows, is not used there. Linux keeps the earlier placement (a CDP press raises the window it lands in, #622), and
+  so do a MAWS peer and an extension before 0.4.0, which the host tells by the hello's version. Rationale: Chrome keeps
+  a tab's renderer out of the background band only while it is the active tab of a window part of which shows;
+  #610's pre-flight measured that tab at about 1.3 ms a command under load against about 120 ms for an inactive one,
+  and the same starvation once the window is fully covered or minimized (docs/doperpowers/specs/2026-11-29-chrome158-
+  background-cdp.md). Alternatives rejected: `Page.bringToFront` (activates the window: on macOS it is raised and
+  takes the focus) and reusing the window's New Tab page as the first tab (a chrome:// page the debugger cannot attach
+  to, and no primitive navigates it). An install on 0.3.0 (a Store install until the owner publishes 0.4.0, a Linux
+  VM's self-hosted CRX) keeps the earlier placement until it is updated.
 
 ## Outcomes & Retrospective
 

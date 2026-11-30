@@ -673,7 +673,7 @@ command (Moving a home off the ChatGPT extension route, below).
 
 ### The cua extension
 
-- **From the Chrome Web Store:** not listed yet; the link goes here once it is.
+- **From the Chrome Web Store:** [cua](https://chromewebstore.google.com/detail/cua/jkejaaijdfpohkdhankllbekkhmnippb).
 - **Until then, load it unpacked:** in each Chrome profile you want to use, open `chrome://extensions`, turn on
   Developer mode, click "Load unpacked" and choose the `extension` directory of your cua checkout. Chrome keeps loading
   it from there, so use a checkout at a stable path (not the plugin's cache, which every plugin update replaces), and

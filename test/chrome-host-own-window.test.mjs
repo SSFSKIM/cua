@@ -181,6 +181,18 @@ test('a claimed tab and the person\'s windows get no placement request: claimed 
   assert.deepEqual(touched, []);
   assert.equal(ext.state.tabs.get(claim).windowId, 1);
   assert.deepEqual(activeIn(ext, 1), [mine]);
+
+  // A tab of the person's opened in cua's window and claimed there is not made its active tab either.
+  a.turn = 't2';
+  const t2 = await a.call('createTab', {});
+  const win = ext.state.tabs.get(t2.id).windowId;
+  await a.call('attach', {tabId: t2.id});
+  const theirs = ext.addTab({windowId: win, title: 'Theirs'});
+  await a.call('claimUserTab', {tabId: theirs.id});
+  await a.call('attach', {tabId: theirs.id});
+  await a.call('executeCdp', {target: {tabId: theirs.id}, method: 'Runtime.evaluate', commandParams: {expression: '3'}});
+  assert.deepEqual(placing().filter(x => x.params.tabId === theirs.id), []);
+  assert.deepEqual(activeIn(ext, win), [t2.id]);
 });
 
 test('a popup the session takes opens in its window, opened for it if need be, whatever window its opener is in', async () => {

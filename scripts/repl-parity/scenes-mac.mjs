@@ -601,8 +601,14 @@ const placementArgs = ({x, y, width, height}) => [`--window-position=${x},${y}`,
 // beyond the loopback page (no component updates, no media-router discovery, which would ask for Local Network access),
 // no translation (the page also declares itself untranslatable, scene-page.mjs, and the profile turns the offer off,
 // chromePreferences), and no argument but the URL that is not a switch: Chrome opens every non-switch argument as a
-// tab (chromeArgsProblems).
-export const CHROME_DISABLED_FEATURES = Object.freeze(['MediaRouter', 'DialMediaRouteProvider', 'Translate', 'TranslateUI', 'OptimizationHints']);
+// tab (chromeArgsProblems). AI Mode off (AimEnabled, its kill switch; ruling 1370): Chrome 155 shows "Ask Google or type a
+// URL" in the omnibox only once AI Mode's server eligibility, fetched at startup into the launch's new profile, says
+// eligible, else "Search Google or type a URL" (chrome/browser/ui/views/omnibox/omnibox_placeholder_util.cc,
+// components/omnibox/browser/aim_eligibility_service.cc; AimServerEligibilityEnabled and AimServerRequestOnStartupEnabled
+// are on by default in aim_eligibility_service_features.cc), so which one a launch showed raced that fetch: sitting B
+// on H read one on each lane. With it off, every launch shows the second, the one every committed chrome golden reads.
+// Not a field trial: no study of the pinned build's testing config touches these features on mac.
+export const CHROME_DISABLED_FEATURES = Object.freeze(['MediaRouter', 'DialMediaRouteProvider', 'Translate', 'TranslateUI', 'OptimizationHints', 'AimEnabled']);
 // `popups`: the popup page's launch (#187's isolating slot, C3), whose script opens its popup with no user gesture, which
 // Chrome's popup blocker would refuse: that launch alone adds --disable-popup-blocking.
 export const chromeArgs = ({userDataDir, url, placement = SCENES.chrome.placement, popups = false}) => [

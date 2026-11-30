@@ -7,3 +7,10 @@
     lane: hosted-macos
     timeout: 45
     run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh 40
+  # front.mjs: where cua's window lands while another app is frontmost, and while every Chrome window of the person's
+  # is minimized. One invocation per job: a second `cua chrome register` in the same job was refused (run 46388949499).
+  - name: own-window-626-front
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 25
+    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh front

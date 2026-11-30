@@ -13,21 +13,26 @@ What #626 (ruling 1314) asks to be shown live, on GitHub's hosted macOS runner o
 
 The person's windows, and the covers, are arranged by the harness, never by the product:
 - the person's windows: A (the launch window), B (opened as a person opens one; Chrome's focused window), C (minimized), and a background tab of theirs in B (`control`, claimed: how a created tab ran before #626);
-- the covers: `mac-cover.swift`, #610's, which can now leave a strip.
+- the covers: `mac-cover.swift`, #610's, which can now leave a strip;
+- another application the person works in: `mac-app.swift`, an ordinary app with one titled window, launched with `open` (`front.mjs`, `hosted-macos.sh front`).
 
-The gate's definition is `ci-kit-gates.yml`. It ran on branch `626-macos-probe` only, which is never merged.
+The gates' definitions are `ci-kit-gates.yml`. They ran on branch `626-macos-probe` only, which is never merged.
+
+Runs 1 to 3 ran the code as first built. The review's fix wave changed how the window opens (`windows.create {url}` answers the session's first tab: no placeholder) and how a tab is made active (`tabs.highlight` by window and index). Run 46391323237 ran the whole proof again on that code, and run 46388949499 the front-ordering cases.
 
 | run | probe commit | checks held | what failed |
 |---|---|---|---|
 | [46335722684](https://github.com/SSFSKIM/cua/actions/runs/46335722684) | 91c78e06b | 25 of 30 | harness: the strip never had a window over cua's (see run 3); the cover was filtered out by its layer; restoring cua's minimized window before the close made it Chrome's key window |
 | [46338754848](https://github.com/SSFSKIM/cua/actions/runs/46338754848) | 07c10c29b | 28 of 31 | the new check "cua's window opens behind the window in front" (product, below); the strip again (`Target.activateTarget` does not reorder Chrome's windows on the runner) |
 | [46344543495](https://github.com/SSFSKIM/cua/actions/runs/46344543495) | f86a0b39b | 30 of 31 | "cua's window opens behind the window in front" (product, below) |
+| [46391323237](https://github.com/SSFSKIM/cua/actions/runs/46391323237) (the fix wave's code) | af15337ab | 30 of 31 | "cua's window opens behind the window in front" (product, below) |
+| [46388949499](https://github.com/SSFSKIM/cua/actions/runs/46388949499) (front-ordering, the fix wave's code) | af15337ab | both cases ran (it records; it judges nothing) | the job's second half, the whole proof again, could not register the host a second time in one job; it ran as 46391323237 |
 
 Each run's probe output is `runs/run-<id>.txt`, and its rows are `runs/run-<id>.jsonl.gz` (fixture data, window numbers, bounds and timings only).
 
 ## 1. Opening the session's first tab
 
-In all three runs, `createTab` (0.8 to 1.1 s) opened one window of cua's in the normal state, not Chrome's focused window. It held the session's tab alone, as its active tab: the New Tab page was removed.
+In all four runs, `createTab` (0.3 to 1.1 s) opened one window of cua's in the normal state, not Chrome's focused window. It held the session's tab alone, as its active tab. In runs 1 to 3 a New Tab page was removed; on the fix wave's code (46391323237) the window opens on the session's tab itself.
 
 Right after the window opened, and 1.5 s later, nothing else had changed:
 - the frontmost application (Chrome for Testing) and Chrome's focused window (B);
@@ -35,7 +40,18 @@ Right after the window opened, and 1.5 s later, nothing else had changed:
 - for each of the person's Chrome windows: bounds, state (C stayed minimized), tabs and active tab;
 - `document.hasFocus()` in A and B.
 
-**cua's window opens in front of the person's windows, unfocused** (3 of 3 runs). The window server lists it first, at Chrome's cascade position (0,31 980x630 on the runner's display, 768 points high), over B (44,75 980x630). B stays the key window, and the other windows keep their order behind it. Chrome opens a `focused: false` window ordered front without making it key, and the extension API has no way to open a window behind another or to lower one. So until the person clicks their own window, cua's window covers most of it.
+**cua's window opens in front of the person's windows, unfocused** (4 of 4 runs). The window server lists it first, at Chrome's cascade position (0,31 980x630 on the runner's display, 768 points high), over B (44,75 980x630). B stays the key window, and the other windows keep their order behind it. Chrome opens a `focused: false` window ordered front without making it key, and the extension API has no way to open a window behind another or to lower one. So until the person clicks their own window, cua's window covers most of it.
+
+Runs 1 to 4 had Chrome as the frontmost application, the person's Chrome window key, and no other application's window on screen.
+
+### Where it lands while another application is in front (run 46388949499, the fix wave's code)
+
+| case | before | 1.5 s after the session's first tab |
+|---|---|---|
+| another app frontmost, the person working in its window (`cua626fixture`, key and main, the active app) | frontmost: the fixture app; on screen, front to back: the fixture's window (100,88 760x512), Chrome B (44,75 980x630), Chrome A (22,53 980x630) | frontmost: the fixture app, its window still key and main, the app still active; **on screen: cua's window (0,31 980x630) first, then the fixture's window, B, A** |
+| Chrome the active app, every window of the person's minimized | frontmost: Chrome; no window on screen | frontmost: Chrome; cua's window (0,31 980x630) the only one on screen, not Chrome's focused window |
+
+Right after `createTab` answered (0.39 s and 0.26 s), the order was already the one 1.5 s later. So with another application in front, cua's window opens over that application's window: here its bounds contain the fixture's window entirely. It takes neither the focus nor the active application from it, and the person's typing still goes to their app. The fixture app's own report (`key … main … active …`) shows no change after cua's window opened. Its last line in the second case was written before it was quit.
 
 ## 2. The benefit, under one burner per core (3 cores)
 
@@ -57,6 +73,17 @@ Run 46344543495. The strip is another application's window over everything left 
 | minimized | driven | 200 | 109 ms | 224 ms | 471 ms | 9 (4.5%) | 0 |
 | minimized | control | 200 | 111 ms | 231 ms | 636 ms | 13 (6.5%) | 0 |
 
+Run 46391323237, the fix wave's code, the same arrangements:
+
+| cua's window | tab | commands | median | p90 | max | 250 ms or more | 1 s or more |
+|---|---|---|---|---|---|---|---|
+| a strip showing | driven | 200 | 1.75 ms | 33 ms | 49 ms | 0 | 0 |
+| a strip showing | control | 200 | 125 ms | 337 ms | 2.27 s | 32 (16.0%) | 3 |
+| fully covered by another app | driven | 200 | 124 ms | 310 ms | 603 ms | 23 (11.5%) | 0 |
+| fully covered by another app | control | 200 | 124 ms | 303 ms | 743 ms | 22 (11.0%) | 0 |
+| minimized | driven | 200 | 118 ms | 308 ms | 856 ms | 26 (13.0%) | 0 |
+| minimized | control | 200 | 119 ms | 298 ms | 684 ms | 24 (12.0%) | 0 |
+
 In runs 46335722684 and 46338754848, cua's window was in front of the person's window, mostly showing, rather than behind it with a strip:
 
 | run | cua's window | driven: median / max / 250 ms or more | control: median / max / 250 ms or more |
@@ -68,16 +95,16 @@ In runs 46335722684 and 46338754848, cua's window was in front of the person's w
 | 46338754848 | covered | 118 ms / 3.91 s / 36 (18.0%) | 120 ms / 1.03 s / 34 (17.0%) |
 | 46338754848 | minimized | 125 ms / 1.54 s / 25 (12.5%) | 118 ms / 896 ms / 27 (13.5%) |
 
-While part of cua's window shows, the driven tab answers in 1.1 to 1.8 ms at the median, with none of 600 commands at 250 ms or more. Fully covered or minimized, it is starved like the background tab: 109 to 125 ms at the median, 4.5 to 18% at 250 ms or more, up to 3.9 s here. #610 measured up to 10 s with more commands (954 per row).
+While part of cua's window shows, the driven tab answers in 1.1 to 1.8 ms at the median, with none of 800 commands at 250 ms or more. Fully covered or minimized, it is starved like the background tab: 109 to 125 ms at the median, 4.5 to 18% at 250 ms or more, up to 3.9 s here. #610 measured up to 10 s with more commands (954 per row).
 
 ## 3. Switching the driven tab
 
-There were four switches between the session's two tabs. Each made the tab cua's window's active tab in Chrome's own account. Each left cua's window unfocused, in the same bounds and the same position, and changed nothing in the person's windows, their order or their focus (3 of 3 runs).
+There were four switches between the session's two tabs. Each made the tab cua's window's active tab in Chrome's own account. Each left cua's window unfocused, in the same bounds and the same position, and changed nothing in the person's windows, their order or their focus. That held in 4 of 4 runs: with `tabs.update {active}` in runs 1 to 3, and with the fix wave's `tabs.highlight` by window and index in 46391323237.
 
 ## 4. Closing
 
 - The turn's end closed both tabs and cua's window with them. The host's log reads "window … of cua's closes with its last tab", and no New Tab page was added. The person's windows were unchanged, and the claimed tab was released open in B.
-- A second session's window also got a tab of the person's, opened there with `chrome.tabs.create` in the extension's worker through the DevTools port, standing in for Cmd-T. When the session's tab closed, that window stayed open holding the person's tab alone (3 of 3 runs).
+- A second session's window also got a tab of the person's, opened there with `chrome.tabs.create` in the extension's worker through the DevTools port, standing in for Cmd-T. When the session's tab closed, that window stayed open holding the person's tab alone (4 of 4 runs).
 
 ## Beside the question
 

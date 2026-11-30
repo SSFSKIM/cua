@@ -15,6 +15,10 @@
 # lines were withheld. The exit status is the probe's: 0 when every check held.
 set -u
 ROUNDS=${1:-40}
+# `front` (probe branch only): front.mjs, where cua's window lands while another app is frontmost and while every
+# Chrome window of the person's is minimized, instead of probe.mjs.
+MODE=probe
+[ "$ROUNDS" != front ] || { MODE=front; ROUNDS=0; }
 if [ "$(uname -s)" != Darwin ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "hosted-626: refused: it registers a native host under the real HOME, so it runs only on a GitHub-hosted macOS runner" >&2
   exit 2
@@ -61,6 +65,9 @@ node scripts/native-matrix/fixtures/chrome-for-testing.mjs --pin "$HERE/pins/mac
 BIN="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).appPath)' "$S/place.json")/Contents/MacOS/Google Chrome for Testing"
 [ -x "$BIN" ] || { say "FAIL no Chrome for Testing executable"; exit 1; }
 
+# a fresh profile (the native host manifest stays), so a second invocation in one job starts clean
+find "$UDD" -mindepth 1 -maxdepth 1 ! -name NativeMessagingHosts -exec rm -rf {} + 2> /dev/null
+rm -f "$CUA_HOME"/chrome/b/*.sock "$CUA_HOME"/chrome/b/*.json 2> /dev/null
 "$BIN" --user-data-dir="$UDD" --profile-directory=Default --no-first-run --no-default-browser-check --use-mock-keychain \
   --disable-search-engine-choice-screen --remote-debugging-port=0 --remote-allow-origins='*' \
   --load-extension="$R/extension" about:blank > /dev/null 2> "$ERR/chrome" &
@@ -75,8 +82,29 @@ done
 say "host socket after ~${n}s; $("$BIN" --version 2> /dev/null)"
 
 code=0
+if [ "$MODE" = front ]; then
+  # the fixture app as an app bundle, so that `open` launches it as a person does and LaunchServices activates it
+  APPB="$S/cua626fixture.app"
+  mkdir -p "$APPB/Contents/MacOS"
+  swiftc -O -o "$APPB/Contents/MacOS/cua626fixture" "$HERE/mac-app.swift" 2> "$ERR/swiftc-app" || { say "FAIL swiftc mac-app.swift: $(head -5 "$ERR/swiftc-app" | tr '\n' ' ' | cut -c1-600)"; exit 1; }
+  cat > "$APPB/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>cua626fixture</string>
+<key>CFBundleIdentifier</key><string>io.github.ssfskim.cua626fixture</string>
+<key>CFBundleName</key><string>cua626fixture</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>
+PLIST
+  perl -e 'alarm shift; exec @ARGV' 600 node "$HERE/front.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
+    --winlist-bin "$S/mac-windows" --app "$APPB" --out "$S/rows.jsonl" 2> "$ERR/probe" || code=$?
+  [ ! -s "$S/rows.jsonl.app.txt" ] || sed 's/^/hosted-626: fixture app: /' "$S/rows.jsonl.app.txt" | head -40
+else
 perl -e 'alarm shift; exec @ARGV' 1800 node "$HERE/probe.mjs" --tree "$R" --socket "$sock" --udd "$UDD" --chrome "$BIN" \
   --winlist-bin "$S/mac-windows" --cover-bin "$S/mac-cover" --out "$S/rows.jsonl" --rounds "$ROUNDS" --burn 1 2> "$ERR/probe" || code=$?
+fi
 say "probe exited $code"
 withheld "$ERR/probe" probe
 [ ! -s "$ERR/probe" ] || head -20 "$ERR/probe" | grep -E '^(Error|    at )' | head -8 | sed 's/^/hosted-626: probe stderr: /'

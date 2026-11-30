@@ -8,11 +8,12 @@ import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {PANEL_SERVICE} from '../../scripts/hosted-sittings/alert-guard.mjs';
 import {runnerRecord} from '../../scripts/hosted-sittings/runner.mjs';
-import {buildTapApp, cancelPanel, main as deviceMain, startTap, stopTap, TAP_APP, TAP_BUNDLE_ID, TAP_EXECUTABLE} from '../../scripts/native-matrix/key-route-device.mjs';
+import {buildTapApp, cancelPanel, controlPost, main as deviceMain, startTap, stopTap, TAP_APP, TAP_BUNDLE_ID, TAP_EXECUTABLE} from '../../scripts/native-matrix/key-route-device.mjs';
 import {captureOf, KEY_ROUTE_ESCAPE, refuseKeyRouteOffRunner, tapTargets} from '../../scripts/native-matrix/key-route-run.mjs';
 import {resolveCell} from '../../scripts/native-matrix/registry.mjs';
 import {planOf, scenesOf} from '../../scripts/native-matrix/run.mjs';
 import {args, BUNDLE, runWith} from './run-doubles.mjs';
+import {recordBindings} from '../hosted-sittings/record-bindings.mjs';
 
 const TEXTEDIT_PID = 501;
 const tagOf = code => /cua-matrix-cell: ([\w.-]+)/.exec(code)?.[1] ?? null;
@@ -200,10 +201,10 @@ test('captureOf tells a tap that saw nothing from a tap that failed, and names e
 });
 
 // The device side on spies.
-function deviceIo({env = {RUNNER_ENVIRONMENT: 'github-hosted'}, files = {}, alive = () => false, isTap = () => true} = {}) {
+function deviceIo({env = {RUNNER_ENVIRONMENT: 'github-hosted'}, files = {}, alive = () => false, isTap = () => true, binding = () => ({record: {kind: 'github-hosted'}, why: null, present: true})} = {}) {
   const calls = [];
   return {calls, files, io: {
-    env, platform: 'darwin', sleep: async () => {}, now: () => 1_000, nonce: () => 'n0nce',
+    env, platform: 'darwin', sleep: async () => {}, now: () => 1_000, nonce: () => 'n0nce', binding,
     helper: a => { calls.push(['helper', ...a]); return {trusted: true, closed: true}; },
     exists: path => { calls.push(['exists', path]); return path === TAP_EXECUTABLE; },
     mkdir: path => calls.push(['mkdir', path]), remove: path => { calls.push(['remove', path]); delete files[path]; },
@@ -228,6 +229,35 @@ test('off a hosted runner every device command refuses before it reads, compiles
   assert.match(cancelPanel(5, io).refused, /the key-route cancel: refused/);
   assert.deepEqual(calls, []);
   assert.throws(() => buildTapApp({env: {}, platform: 'darwin', exec: () => { throw new Error('ran'); }, fsys: {rmSync: () => { throw new Error('wrote'); }}}), /the key-route tap app: refused/);
+});
+
+// #560, ruling 1342: every device write (the tap built, launched, told to stop or killed, the panel cancelled, the control
+// posted) is bound to the machine and the boot the device's record names, not to the hosted marker alone: a record of
+// another VM or boot, an unread identity or none refuses before anything is built, written, opened, signalled or posted.
+test('#560: with the runner record not this machine\'s and this boot\'s the device writes nothing, refused at each write and at its command', async t => {
+  const {bound, unbound} = recordBindings(t);
+  const refused = what => new RegExp(`^${what}: refused: a hosted-only write is made only on the machine and in the boot the device's runner record names \\(#560\\): `);
+  for (const [name, binding] of unbound) {
+    const {io, calls} = deviceIo({binding, files: {[join('/r', 'key-route', 'tap.json')]: JSON.stringify({log: '/r/key-route/tap.jsonl', stop: '/r/key-route/tap.stop', pid: 41})}});
+    io.control = () => assert.fail('nothing posted');
+    assert.match((await startTap({run: '/r', targets: ['textedit:5']}, io)).refused, refused('the key-route tap'), name);
+    assert.match((await stopTap({run: '/r'}, io)).refused, refused('the key-route tap'), name);
+    assert.match(cancelPanel(5, io).refused, refused('the key-route cancel'), name);
+    assert.match(controlPost(5, io).refused, refused('the witness control'), name);
+    for (const argv of [['cancel', '--pid', '5'], ['tap', 'start', '--pid', 'textedit:5'], ['tap', 'stop'], ['control', '--pid', '5']])
+      assert.match((await deviceMain([...argv, '--run', '/r'], {io})).answer.refused, /\(#560\): /, `${name}: ${argv.join(' ')}`);
+    assert.deepEqual(calls, [], `${name}: nothing built, written, opened, signalled or posted`);
+    assert.throws(() => buildTapApp({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding, exec: () => assert.fail('ran'), fsys: {rmSync: () => assert.fail('wrote')}}),
+      {message: refused('the key-route tap app')}, name);
+  }
+  // The record of this machine and this boot: the tap launched, the panel cancelled, the app built.
+  const {io, calls} = deviceIo({binding: bound});
+  assert.equal((await startTap({run: '/r', targets: ['textedit:5']}, io)).launched, true);
+  assert.deepEqual(cancelPanel(5, io), {trusted: true, closed: true});
+  assert.ok(calls.some(c => c[0] === 'open'));
+  const ran = [];
+  buildTapApp({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: bound, exec: cmd => ran.push(cmd), fsys: {rmSync: () => ran.push('rm'), mkdirSync: () => {}, writeFileSync: () => {}}});
+  assert.deepEqual(ran, ['rm', '/usr/bin/swiftc', '/usr/bin/codesign']);
 });
 
 test('tap start admits its own launch: a fresh nonce in the run\'s admission file, written just before the app is opened and handed to it', async () => {
@@ -287,7 +317,7 @@ test('a tap that outlives its stop is killed, only when it is the tap; one never
 
 test('the tap app is built afresh, its Info.plist its own background-only identity, then ad-hoc signed under that identifier', () => {
   const ran = [], wrote = {};
-  const built = buildTapApp({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', exec: (cmd, a) => ran.push([cmd, ...a]),
+  const built = buildTapApp({env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true}), exec: (cmd, a) => ran.push([cmd, ...a]),
     fsys: {rmSync: path => ran.push(['rm', path]), mkdirSync: () => {}, writeFileSync: (path, text) => { wrote[path] = text; }}});
   assert.deepEqual(built, {app: TAP_APP, bundleId: TAP_BUNDLE_ID});
   assert.deepEqual(ran.map(r => r[0]), ['rm', '/usr/bin/swiftc', '/usr/bin/codesign']);

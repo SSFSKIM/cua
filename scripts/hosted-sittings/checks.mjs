@@ -46,7 +46,8 @@
 //                it never changes the sitting's verdict, whatever the engines did; a cleanup failure is a FAIL naming
 //                each, and a record not written is a FAIL too (its cleanup unconfirmed)
 //   witnessTap   R3's witness tap readied before C's matrix runs (ruling 1225, ./witness-tap.mjs): INFO, the tap ready or
-//                why not (its cells then NO VERDICT); FAIL when its record is missing or the engines' TCC rows changed
+//                why not (its cells then NO VERDICT); FAIL when its record is missing, the engines' TCC rows changed, or
+//                the device's runner record is not this VM's and boot's (#560)
 // deps: {exit, logText() (the step's log), readJson(path) (null when unreadable), exists(path)}. -> [status, reason].
 import {HOMES} from '../accept/macos-selection.mjs';
 import {isFixtureCheck} from '../accept/textedit.mjs';

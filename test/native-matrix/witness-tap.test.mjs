@@ -12,7 +12,7 @@ import {CONTROL_SCRIPT, controlPost, main as deviceMain, startTap, stopTap, TAP_
 function deviceIo({env = {RUNNER_ENVIRONMENT: 'github-hosted'}, files = {}} = {}) {
   const calls = [];
   return {calls, files, io: {
-    env, platform: 'darwin', sleep: async () => {}, now: () => 1_000, nonce: () => 'n0nce',
+    env, platform: 'darwin', sleep: async () => {}, now: () => 1_000, nonce: () => 'n0nce', binding: () => ({record: {kind: 'github-hosted'}, why: null, present: true}),
     exists: path => path === TAP_EXECUTABLE, mkdir: path => calls.push(['mkdir', path]), remove: path => { calls.push(['remove', path]); delete files[path]; },
     readText: path => files[path] ?? null, writeText: (path, text) => { calls.push(['write', path]); files[path] = text; },
     open: a => { calls.push(['open', ...a]); files[a[a.indexOf('--out') + 1]] = `${JSON.stringify({ready: true, pid: 41, listenAccess: true, at: 900, taps: [{label: 'textedit', pid: 5, created: true}]})}\n`; },

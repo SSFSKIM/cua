@@ -7,13 +7,15 @@ import assert from 'node:assert/strict';
 import {CHECKS} from '../../scripts/hosted-sittings/checks.mjs';
 import {sittingPlan} from '../../scripts/hosted-sittings/plan.mjs';
 import {runWitnessTap} from '../../scripts/hosted-sittings/witness-tap.mjs';
+import {recordBindings} from './record-bindings.mjs';
 
 const HOSTED = {RUNNER_ENVIRONMENT: 'github-hosted'};
 const rows = list => ({rows: list, bookkeeping: [], columns: ['service', 'client'], full: list.map(r => `${r} ()`)});
-function io({env = HOSTED, build = () => ({app: '/A/KeyRouteTap.app', bundleId: 'io.github.ssfskim.cua.key-route-tap'}), grant = () => ({granted: true}), after = rows(['r1'])} = {}) {
+function io({env = HOSTED, build = () => ({app: '/A/KeyRouteTap.app', bundleId: 'io.github.ssfskim.cua.key-route-tap'}), grant = () => ({granted: true}), after = rows(['r1']),
+  binding = () => ({record: {kind: 'github-hosted'}, why: null, present: true})} = {}) {
   const calls = [], written = {};
   let reads = 0;
-  return {calls, written, io: {env, platform: 'darwin',
+  return {calls, written, io: {env, platform: 'darwin', binding,
     engineRows: () => { calls.push('engineRows'); return reads++ ? after : rows(['r1']); },
     buildTap: () => { calls.push('build'); return build(); }, grantTap: app => { calls.push(['grant', app]); return grant(); },
     write: (path, text) => { written[path] = JSON.parse(text); }}};
@@ -57,6 +59,25 @@ test('off a GitHub-hosted runner the step refuses before it reads, builds or gra
   const {io: given, calls} = io({env: {}});
   assert.throws(() => runWitnessTap({out: '/o/w.json'}, given), /R3's witness tap: refused/);
   assert.deepEqual(calls, []);
+});
+
+// #560, ruling 1342: the build and the grant are writes after setup, bound to the machine and the boot the device's
+// record names, not to the hosted marker alone: a record of another VM or boot, an unread identity or none reads,
+// builds and grants nothing, and the step fails, its refusal recorded.
+test('#560: with the runner record not this machine\'s and this boot\'s nothing is read, built or granted, and the step fails', async t => {
+  const {bound, unbound} = recordBindings(t);
+  for (const [name, binding] of unbound) {
+    const {io: given, calls, written} = io({binding});
+    assert.equal(runWitnessTap({out: '/o/w.json'}, given), 1, name);
+    assert.deepEqual(calls, [], `${name}: no rows read, nothing built or granted`);
+    const report = written['/o/w.json'];
+    assert.match(report.tap.error, /^not built or granted: R3's witness tap: refused: a hosted-only write is made only on the machine and in the boot the device's runner record names \(#560\): /, name);
+    assert.deepEqual([report.tcc.engines, report.cleanup.ok, report.cleanup.failures.length], [null, false, 1], name);
+    assert.equal(CHECKS.witnessTap({report: '/o/w.json'}, {exit: 1, readJson: () => report})[0], 'FAIL', name);
+  }
+  const {io: given, calls} = io({binding: bound});
+  assert.equal(runWitnessTap({out: '/o/w.json'}, given), 0);
+  assert.deepEqual(calls, ['engineRows', 'build', ['grant', '/A/KeyRouteTap.app'], 'engineRows']);
 });
 
 test('sitting C builds and grants the witness tap before its first matrix run', () => {

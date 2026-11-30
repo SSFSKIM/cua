@@ -21,6 +21,7 @@
 // CDP expressions, telemetry spans and Sentry tags, and the extension's Page.navigationBlocked classification (the
 // browser_navigation_blocked reason is not kept; cua's host never sends the event). Changed: an onCDPDetach naming a
 // frame target drops that frame's session only, where the vendor forgets the whole tab (and with it an open dialog).
+import {Deadline} from './budgets.mjs';
 import {BrowserServiceError, DEADLINE_EXCEEDED, isDeadlineError, serviceError} from './errors.mjs';
 
 const UNATTACHED = 'Debugger unattached';
@@ -28,6 +29,23 @@ const RAW_EVENT_LIMIT = 1000;                 // yO
 const RETIRED_SCREENCAST_MS = 10000;          // XX
 const RETIRED_SCREENCAST_LIMIT = 32;          // JX
 const LOAD_CLASSIFICATION_MS = 250;
+// Readying a frame before input (readyInputFrames) is optional, so it has a budget of its own that always leaves the
+// input its time: at most 200 ms, and at most a quarter of what the input has left. A frame that answers does so in 1
+// to 2 ms on Linux (#620's evidence), so the ceiling loses nothing; a 3 s click spends at most 200 ms of it on a frame
+// that stalls, and a 150 ms one 37 ms. A frame that timed out is not asked again for 3 s, the default action budget,
+// and never again under the same action's deadline, so a gesture's later events never wait on it.
+const FRAME_READY_MS = 200;
+const FRAME_READY_SHARE = 4;
+const FRAME_READY_RETRY_MS = 3000;
+const frameReadyBudget = options => {
+  const left = options.deadline != null ? options.deadline.remaining() : options.timeoutMs;
+  return left == null ? FRAME_READY_MS : Math.min(FRAME_READY_MS, Math.floor(left / FRAME_READY_SHARE));
+};
+// Whether `promise` settles within `ms` (it is not cancelled when it does not).
+const settlesWithin = (promise, ms) => new Promise(resolve => {
+  const timer = setTimeout(() => resolve(false), ms);
+  promise.then(() => { clearTimeout(timer); resolve(true); }, () => { clearTimeout(timer); resolve(true); });
+});
 const DIALOG_TYPES = new Set(['alert', 'beforeunload', 'confirm', 'prompt']);
 
 const messageOf = error => (error instanceof Error ? error.message : typeof error === 'string' ? error : '');
@@ -165,7 +183,8 @@ export class CdpController extends Emitter {
   frameSessionsByTabId = new Map();             // tabId -> Map(frameId | targetId -> session)
   frameSessionsBySessionId = new Map();         // sessionId -> {frameId, sessionId, target, targetId}
   initializedFrameSessions = new WeakSet();
-  inputFramesByTabId = new Map();               // tabId -> Map(sessionId -> {target, readied, readying}) (#620)
+  inputFramesByTabId = new Map();               // tabId -> Map(sessionId -> frame): readyInputFrames' (#620)
+  frameReadyRetryMs = FRAME_READY_RETRY_MS;
   frameSessionInitializationPromises = new WeakMap();
   attachedFrameTargetIdsByTabId = new Map();
   oopifAutoAttachTabIds = new Set();
@@ -682,21 +701,32 @@ export class CdpController extends Emitter {
 
   // #620: a coordinate click can be the first thing sent into an out-of-process frame: Chrome routes the tab's mouse
   // event into the frame's own widget, whose flag the tab's Overlay does not set. So before the first Input of an
-  // action to a tab, every frame session that auto-attached in it and is not readied yet is readied, in parallel and
-  // within the action's budget; a refusal or a timeout is swallowed (a refusing frame is not asked again, a timed-out
-  // one is at the next input), and the input goes on. Readying runs only here, inside an action, never as a frame
+  // action to a tab, every frame session that auto-attached in it and is not readied yet is readied, in parallel,
+  // within the readying's own small budget (FRAME_READY_MS); a refusal or a timeout is swallowed (a refusing frame is
+  // not asked again, a timed-out one not under the same action nor for FRAME_READY_RETRY_MS), and the input goes on. A
+  // caller that joins a readying another started waits no longer than its own budget for it; the readying goes on for
+  // the other, and sends nothing after its own deadline. Readying runs only here, inside an action, never as a frame
   // attaches: the action already owns the tab, so nothing it sends can change which turn owns it. 2026-11-29 (#620's
-  // third review): readying sent in the background as each frame attached was dropped, after three reviews each
-  // found a way it changed a tab's owner (the host's touch moving an earlier turn's tab, a turn begun in the host or
-  // tracked by the service for its end, an older host ignoring a passive flag).
+  // third review): readying sent in the background as each frame attached was dropped, after three reviews each found a
+  // way it changed a tab's owner (the host's touch moving an earlier turn's tab, a turn begun in the host or tracked by
+  // the service for its end, an older host ignoring a passive flag).
   async readyInputFrames(tabId, options) {
     const frames = this.inputFramesByTabId.get(tabId);
     if (frames == null) return;
-    await Promise.all([...frames.values()].filter(frame => !frame.readied).map(frame => {
-      frame.readying ??= this.enableUnbufferedInput(frame.target, options)
-        .then(() => { frame.readied = true; }, () => {})
-        .finally(() => { frame.readying = null; });
-      return frame.readying;
+    const budget = frameReadyBudget(options);
+    const action = options.deadline;
+    const due = [...frames.values()]
+      .filter(frame => !frame.readied && Date.now() >= frame.retryAt && !(action != null && frame.gaveUp.has(action)));
+    if (budget <= 0 || due.length === 0) return;
+    await Promise.all(due.map(async frame => {
+      if (frame.readying == null) {
+        const deadline = new Deadline(budget);
+        frame.readying = deadline.race(this.enableUnbufferedInput(frame.target, {deadline}))
+          .then(() => { frame.readied = true; }, () => { frame.retryAt = Date.now() + this.frameReadyRetryMs; })
+          .finally(() => { frame.readying = null; });
+      }
+      await settlesWithin(frame.readying, budget);
+      if (!frame.readied && action != null) frame.gaveUp.add(action);
     }));
   }
 
@@ -920,7 +950,9 @@ export class CdpController extends Emitter {
     if (this.unbufferedInput) {
       const frames = this.inputFramesByTabId.get(tabId) ?? new Map();
       this.inputFramesByTabId.set(tabId, frames);
-      if (!frames.has(sessionId)) frames.set(sessionId, {target: {tabId, sessionId}, readied: false, readying: null});
+      // readying: the one in flight; retryAt: not asked before then; gaveUp: the action deadlines it gave up under.
+      const frame = {target: {tabId, sessionId}, readied: false, readying: null, retryAt: 0, gaveUp: new WeakSet()};
+      if (!frames.has(sessionId)) frames.set(sessionId, frame);
     }
     const known = this.frameSessionsBySessionId.get(sessionId);
     if (known != null) {

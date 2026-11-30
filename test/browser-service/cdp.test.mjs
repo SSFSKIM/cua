@@ -7,6 +7,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CdpController} from '../../src/browser-service/cdp.mjs';
 import {BrowserSession} from '../../src/browser-service/session.mjs';
+import {CuaInput} from '../../src/browser-service/input.mjs';
+import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {BackendApi, connect} from '../../src/browser-service/backend.mjs';
 import {Deadline, DEADLINE_EXCEEDED} from '../../src/browser-service/budgets.mjs';
 import {
@@ -176,7 +178,8 @@ test('unbufferedInput: an out-of-process frame\'s session is readied the same wa
 // it did), so nothing is sent until an action sends Input to the tab, which owns the tab already.
 const S2 = '2C4E6A8B0D1F3A5C7E9B1D3F5A7C9E0B';
 const T2 = '7F5D3B1A9E8C6A4F2D0B8E6C4A2F0D9B';
-const inputTo = (cdp, tab = TAB) => cdp.call(tab, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2, button: 'none', buttons: 0});
+const inputTo = (cdp, tab = TAB, options) => cdp.call(tab, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2, button: 'none', buttons: 0}, options);
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return {promise, resolve}; };
 
 test('unbufferedInput: an auto-attached frame is readied before the tab\'s first Input, once per session, kept on timeout; nothing before (#620)', async () => {
   const api = scriptedApi();
@@ -215,7 +218,7 @@ test('unbufferedInput: a detached frame session is dropped from the readying; a 
   assert.deepEqual(ops(api), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab']);
 });
 
-test('unbufferedInput: a frame\'s refused enable fails nothing and is not asked again; a timed-out one is, at the next input (#620)', async () => {
+test('unbufferedInput: a frame\'s refused enable fails nothing and is not asked again; a timed-out one is, once its cool-down is over (#620)', async () => {
   const api = scriptedApi();
   const cdp = new CdpController(api, {unbufferedInput: true});
   await cdp.attach(TAB);
@@ -239,7 +242,65 @@ test('unbufferedInput: a frame\'s refused enable fails nothing and is not asked 
   assert.equal(ops(slow).at(-1), 'Input.dispatchMouseEvent@tab', 'a frame that timed out does not fail the input');
   slow.calls.length = 0;
   await inputTo(again);
-  assert.deepEqual(ops(slow), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab'], 'it is asked again');
+  assert.deepEqual(ops(slow), ['Input.dispatchMouseEvent@tab'], 'within its cool-down it is not asked again');
+  const cooled = scriptedApi();
+  const later = new CdpController(cooled, {unbufferedInput: true});
+  later.frameReadyRetryMs = 0;
+  await later.attach(TAB);
+  cooled.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  cooled.fail('Overlay.enable', HOST_TIMEOUT(10000, 'Overlay.enable'));
+  await inputTo(later);
+  cooled.calls.length = 0;
+  await inputTo(later);
+  assert.deepEqual(ops(cooled), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`, 'Input.dispatchMouseEvent@tab'], 'after it, it is asked again');
+});
+
+// #620's fifth review: readying a frame is optional, so it has a small budget of its own that always leaves the input
+// its time, and a frame that stalls never holds up the rest of a gesture or a caller with a shorter budget.
+test('unbufferedInput: a frame that stalls holds the input at most the readying\'s own small budget, and none of the gesture\'s later events (#620)', async () => {
+  const api = scriptedApi({}, {});
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  api.calls.length = 0;
+  const hold = deferred();
+  api.answers['Overlay.enable'] = () => hold.promise;    // the frame's Overlay.enable never answers
+  const gesture = new Deadline(3000);
+  const timedMove = async () => { const started = Date.now(); await inputTo(cdp, TAB, {deadline: gesture}); return Date.now() - started; };
+  const first = await timedMove();
+  assert.ok(first >= 150 && first < 600, `the first event waited the readying's budget, at most 200 ms (${first} ms)`);
+  const later = [await timedMove(), await timedMove()];
+  assert.ok(later.every(ms => ms < 100), `the gesture's later events do not wait on the frame's 200 ms (${later} ms)`);
+  assert.deepEqual(ops(api).filter(o => o.includes(OOPIF_SESSION)), [`DOM.enable@${OOPIF_SESSION}`, `Overlay.enable@${OOPIF_SESSION}`], 'nor ask it again');
+  assert.equal(ops(api).filter(o => o === 'Input.dispatchMouseEvent@tab').length, 3);
+  const short = Date.now();
+  await inputTo(cdp, TAB, {deadline: new Deadline(80)});
+  assert.ok(Date.now() - short < 100, 'a later action within the cool-down does not wait either');
+  hold.resolve({});
+});
+
+test('unbufferedInput: a short input that joins a frame\'s readying waits no longer than its own share; the readying goes on for the other (#620)', async () => {
+  const api = scriptedApi();
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  await cdp.attach(TAB);
+  api.event({tabId: TAB}, 'Target.attachedToTarget', attachedToTarget());
+  await drain();
+  const hold = deferred();
+  api.answers['Overlay.enable'] = () => hold.promise;
+  const long = inputTo(cdp, TAB, {deadline: new Deadline(3000)});
+  await drain();
+  const started = Date.now();
+  await inputTo(cdp, TAB, {deadline: new Deadline(30)});
+  const waited = Date.now() - started;
+  assert.ok(waited < 100, `the 30 ms caller waited its own share (7 ms), not the 3 s caller's 200 ms (${waited} ms)`);
+  setTimeout(() => hold.resolve({}), 20);
+  await long;
+  assert.equal(ops(api).filter(o => o === `Overlay.enable@${OOPIF_SESSION}`).length, 1, 'one readying, shared');
+  api.calls.length = 0;
+  await inputTo(cdp);
+  assert.deepEqual(ops(api), ['Input.dispatchMouseEvent@tab'], 'the readying finished for the long caller, and the frame is readied');
 });
 
 test('unbufferedInput: a tab attached again forgets its frames; they are readied again as they attach again (#620)', async () => {
@@ -956,4 +1017,25 @@ test('real host: nothing reaches the host as a frame attaches; an earlier turn\'
   await cdp.call(next, 'Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: 2});
   assert.deepEqual(host.ext.calls.filter(c => c.params?.sessionId === S2).map(c => c.params.method), ['DOM.enable', 'Overlay.enable'],
     'readied by the input, in task-2\'s own action');
+});
+
+// #620's fifth review: an unrelated frame that stops answering (an ad) must not cost a click on the page its events.
+test('real host: a 150 ms click on the page sends all three events though a frame of the tab never answers its readying (#620)', async t => {
+  const host = await startRealHost(t);
+  const api = new BackendApi(await connect(host.socketPath, {nativePipe}), {getTurnMetadata: () => ({session_id: 'cdp-ad-frame', turn_id: 't1'})});
+  t.after(() => api.close());
+  const cdp = new CdpController(api, {unbufferedInput: true});
+  const {id: tabId} = await api.createTab();
+  await cdp.attach(tabId);
+  host.ext.holdCdp('Overlay.enable');
+  t.after(() => host.ext.releaseCdp('Overlay.enable'));
+  host.ext.cdpEvent({tabId}, 'Target.attachedToTarget', attachedToTarget());
+  await waitFor(() => cdp.frameSessionsBySessionId.has(OOPIF_SESSION), 'the service to hear of the frame');
+  const input = new CuaInput(cdp, new Cursor(api), null, {platform: 'linux'});
+  await input.clickPoint({clickCount: 1, modifiers: 0, point: {x: 7, y: 8}, tabId, timeoutMs: 150});
+  const sent = host.ext.calls.filter(c => c.params?.method === 'Input.dispatchMouseEvent').map(c => c.params.params.type);
+  assert.deepEqual(sent, ['mouseMoved', 'mousePressed', 'mouseReleased']);
+  assert.equal(host.ext.calls.filter(c => c.params?.method === 'Overlay.enable' && c.params.sessionId === OOPIF_SESSION).length, 1,
+    'asked once, not again for the press and release');
+  assert.equal(host.ext.state.held.has(`tab:${tabId}`), true, 'the tab keeps its debugger');
 });

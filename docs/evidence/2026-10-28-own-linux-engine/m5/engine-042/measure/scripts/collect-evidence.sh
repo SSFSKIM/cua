@@ -3,7 +3,7 @@
 # (gzipped), chain and sitting logs, the stopped :0 attempt's guard record, and the scripts.
 # usage: collect-evidence.sh <evidence dir>
 set -eu
-T=/Users/new/.local/share/cua-171/task116
+T=/Users/owner/.local/share/cua-171/task116
 E=$1
 mkdir -p "$E/x64" "$E/arm64" "$E/scripts" "$E/logs"
 cp "$T"/out/x64/*.md "$T/out/x64/join.log" "$E/x64/"

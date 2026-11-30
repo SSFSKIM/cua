@@ -19,7 +19,7 @@ run's meta row. The output is `rejudge-settle-rest.jsonl`, one line per run and 
 `private-run.mjs` runs one sitting on a private display: Xvfb, Openbox and a `person` xterm, through the gate's
 `runOnPrivateDisplay`. The command is:
 
-    CUA_HOME=/Users/new/.local/share/cua-171/m5/home-x64-043 locked.sh harness-487 timeout -s TERM -k 60 45m \
+    CUA_HOME=/Users/owner/.local/share/cua-171/m5/home-x64-043 locked.sh harness-487 timeout -s TERM -k 60 45m \
       node private-run.mjs <out> <label> --experiment drop-signals --family electron --plan t487-named --trials 5 \
       --cua <engine> --run <label>
 

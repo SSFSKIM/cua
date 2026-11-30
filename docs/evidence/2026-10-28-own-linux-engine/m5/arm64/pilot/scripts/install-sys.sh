@@ -10,7 +10,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 echo 'DPkg::Lock::Timeout "900";' >/etc/apt/apt.conf.d/90cua-provision-lock
 log() { echo "== $(date -u +%FT%TZ) $*"; }
-CO=/Users/new/Developer/GitHub/cua
+CO=/Users/owner/Developer/GitHub/cua
 log "head $(runuser -u new -- git -C $CO rev-parse HEAD); arch $(dpkg --print-architecture); $(lsb_release -ds)"
 
 log "2. Chrome 156.0.8078.73 arm64 from Google's pool"

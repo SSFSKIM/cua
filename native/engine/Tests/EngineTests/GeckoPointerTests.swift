@@ -180,7 +180,7 @@ final class GeckoPointerTests: XCTestCase {
     let firefox = Firefox()
     let link = Node("AXLink", actions: ["AXShowMenu", "AXScrollToVisible", "AXPress"], parent: Node("AXGroup", parent: firefox.page))
     let text = Node("AXStaticText", parent: link)
-    let plan = try elementClickPlan(forced: nil, button: .left, count: 1, role: "AXLink", actions: link.actions ?? []) { true }
+    let plan = try elementClickPlan(forced: nil, button: .left, count: 1, role: "AXLink", actions: link.actions ?? []) { .descendant }
     XCTAssertEqual(plan, .synthesized(.activation), "the ladder's gate: the point lands on a strict descendant")
     let resolved = try control(text).get()
     XCTAssertTrue(resolved.control === link)
@@ -337,8 +337,8 @@ final class GeckoPointerTests: XCTestCase {
   private func fallbackRoute(_ engine: PageEngine, _ ax: FakeAX, focuses: Bool = true) -> ((inout InputMeta) throws -> Void)? {
     guard refusedPointerCarrier(focusingFallback: true, engine: engine) == .focusPress else { return nil }
     let field = Engine.element(1)
-    return { _ in
-      try focusFallbackByPress(role: ax.roles[1] ?? "", actions: ax.actions[1], app: "Firefox", press: { action in
+    return { meta in
+      try focusFallbackByPress(role: ax.roles[1] ?? "", actions: ax.actions[1], app: "Firefox", effects: meta.effects, press: { action in
         _ = ax.ops.perform(field, action)
         if focuses { ax.values[1]?[kAXFocusedAttribute] = kCFBooleanTrue }
       }, focused: { bool(ax.ops.read(field, kAXFocusedAttribute)) }, now: { ax.clock }, sleep: { ax.clock += $0 })

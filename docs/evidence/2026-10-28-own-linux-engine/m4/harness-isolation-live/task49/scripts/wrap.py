@@ -14,7 +14,7 @@
 # usage: wrap.py <out> <tmproot> <command...>
 import ctypes, json, os, re, signal, socket, struct, subprocess, sys, threading, time
 
-HOME = '/Users/new'
+HOME = '/Users/owner'
 FORBID = [HOME + '/.config/google-chrome', HOME + '/.pki', HOME + '/.local/share/pki']
 PERSON_SOCKS = {'/run/user/501/bus', '/run/user/501/at-spi/bus_0'}
 X0_SOCKS = {'/tmp/.X11-unix/X0', '@/tmp/.X11-unix/X0'}

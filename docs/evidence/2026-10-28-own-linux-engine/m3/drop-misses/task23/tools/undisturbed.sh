@@ -2,7 +2,7 @@
 # undisturbed.sh <name> [trials]: task 20's undisturbed drags (pointer inside, five kinds, shared and dedicated) on a
 # private Xvfb (1280x800, as :0), the engine CUA_BIN (default task23/engine/cua-engine); output runs/<name>.jsonl.
 set -u
-T=/Users/new/.local/share/cua-171/task23
+T=/Users/owner/.local/share/cua-171/task23
 name=$1
 export CUA_BIN=${CUA_BIN:-$T/engine/cua-engine}
 rm -f "$T/runs/$name.jsonl"

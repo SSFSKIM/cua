@@ -3,7 +3,7 @@
 # matching a step's end ("after <step>"), a hold, a stop or the sitting's end, then prints the log's new lines.
 # usage: wait-zero.sh <out root name, e.g. out-arm64-h5> <lines already seen>
 set -u
-L=/Users/new/.local/share/cua-171/m5/$1/zero.log
+L=/Users/owner/.local/share/cua-171/m5/$1/zero.log
 n=$2
 while :; do
   out=$(ssh cua-171-arm64 "grep -cE ' after | hold-sittings| sitting done| stopped| refused|no command' $L 2>/dev/null")

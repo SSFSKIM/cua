@@ -11,7 +11,7 @@
 # The launcher exits with the first failing step's status once its steps are done, and with its own codes when it stops.
 # usage: sitting.sh <suffix> <out root> <label dir suffix> <step:minutes>...
 set -u
-D=${CUA171_DIR:-/Users/new/.local/share/cua-171}
+D=${CUA171_DIR:-/Users/owner/.local/share/cua-171}
 T=$D/task123
 suffix=$1; OUTROOT=$2; LABEL=$3; shift 3
 CMDS=$T/zero-commands$suffix.txt

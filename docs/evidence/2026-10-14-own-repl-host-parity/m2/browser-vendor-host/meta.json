@@ -1,6 +1,6 @@
 {
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/Library/Application Support/cua",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/Library/Application Support/cua",
   "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
   "dirty": false,
   "release": "26.928.40906-darwin-arm64",
@@ -8,7 +8,7 @@
   "runtimeNode": "v24.21.0",
   "platform": "darwin",
   "ownNode": {
-    "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+    "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
     "version": "v24.18.0"
   },
   "profile": "ssfs",
@@ -23,7 +23,7 @@
     "CUA_REPL_HOST": "vendor",
     "CUA_BROWSER_SERVICE": "cua",
     "CUA_SHIM_SURFACES": "browser",
-    "CUA_HOME": "/Users/new/Library/Application Support/cua"
+    "CUA_HOME": "/Users/owner/Library/Application Support/cua"
   },
   "started": "2026-10-15T06:08:27.442Z",
   "elicitations": [],
@@ -529,8 +529,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -538,7 +538,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -555,8 +555,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -564,7 +564,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -581,8 +581,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -590,7 +590,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -607,8 +607,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -616,7 +616,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -633,8 +633,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -642,7 +642,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -659,8 +659,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -668,7 +668,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -685,8 +685,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -694,7 +694,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -711,8 +711,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -720,7 +720,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -737,8 +737,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -746,7 +746,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -763,8 +763,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -772,7 +772,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -789,8 +789,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -798,7 +798,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -815,8 +815,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -824,7 +824,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -841,8 +841,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -850,7 +850,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -867,8 +867,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -876,7 +876,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -893,8 +893,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -902,7 +902,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -919,8 +919,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -928,7 +928,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -945,8 +945,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -954,7 +954,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -971,8 +971,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -980,7 +980,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -997,8 +997,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1006,7 +1006,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1023,8 +1023,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1032,7 +1032,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1049,8 +1049,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1058,7 +1058,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1075,8 +1075,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1084,7 +1084,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1101,8 +1101,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1110,7 +1110,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1127,8 +1127,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1136,7 +1136,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1153,8 +1153,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1162,7 +1162,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1179,8 +1179,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1188,7 +1188,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1205,8 +1205,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1214,7 +1214,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1231,8 +1231,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1240,7 +1240,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1257,8 +1257,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1266,7 +1266,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1283,8 +1283,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1292,7 +1292,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1309,8 +1309,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1318,7 +1318,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1335,8 +1335,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1344,7 +1344,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1361,8 +1361,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1370,7 +1370,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1387,8 +1387,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1396,7 +1396,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1413,8 +1413,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1422,7 +1422,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1439,8 +1439,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1448,7 +1448,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1465,8 +1465,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1474,7 +1474,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1491,8 +1491,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1500,7 +1500,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1517,8 +1517,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1526,7 +1526,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1543,8 +1543,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1552,7 +1552,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1569,8 +1569,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1578,7 +1578,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1595,8 +1595,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1604,7 +1604,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1621,8 +1621,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1630,7 +1630,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1647,8 +1647,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1656,7 +1656,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1673,8 +1673,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1682,7 +1682,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1699,8 +1699,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1708,7 +1708,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1725,8 +1725,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1734,7 +1734,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1751,8 +1751,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1760,7 +1760,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1777,8 +1777,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1786,7 +1786,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1803,8 +1803,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1812,7 +1812,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1829,8 +1829,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1838,7 +1838,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1855,8 +1855,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1864,7 +1864,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1881,8 +1881,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1890,7 +1890,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1907,8 +1907,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1916,7 +1916,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1933,8 +1933,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1942,7 +1942,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1959,8 +1959,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1968,7 +1968,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -1985,8 +1985,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -1994,7 +1994,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -2011,8 +2011,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2020,7 +2020,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -2037,8 +2037,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2046,7 +2046,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -2063,8 +2063,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2072,7 +2072,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },
@@ -2089,8 +2089,8 @@
         "version": "1.5.0"
       },
       "executionFacts": {
-        "checkout": "/Users/new/Developer/GitHub/cua-parity",
-        "home": "/Users/new/Library/Application Support/cua",
+        "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+        "home": "/Users/owner/Library/Application Support/cua",
         "commit": "e4ea7eb7b8f65e214f2ae01990ddb0a7279f8346",
         "dirty": false,
         "release": "26.928.40906-darwin-arm64",
@@ -2098,7 +2098,7 @@
         "runtimeNode": "v24.21.0",
         "platform": "darwin",
         "ownNode": {
-          "path": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
+          "path": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
           "version": "v24.18.0"
         }
       },

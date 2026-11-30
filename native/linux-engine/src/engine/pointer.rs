@@ -371,11 +371,135 @@ pub(super) struct ReleaseSync<'a> {
 }
 
 /// What the outlasted gate read of a drop's floor and decided (`release_sync::gate`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct GateRead {
     pub(super) open: bool,
     pub(super) keepalives: u32,
     pub(super) last_spaced: bool,
+    /// The path's last step went out after floor_until (`release_sync::overran`, #512): the tail runs after the path.
+    pub(super) overran: bool,
+    /// When that step went out, in ms after the take (negative: before it; None: no step after the press).
+    pub(super) last_step_after_take_ms: Option<f64>,
+}
+
+/// Whether, and why, a drop at the release sync's gate (`gate`; None: no take, or no Chrome drop the engine lets drop)
+/// is answered unconfirmed with option (c)'s notice (`release_sync::unconfirms`): its tail (`synced`) dropped a visit
+/// (#512, ruling 1142 (2)), or the gate opened with option (c) on (`unconfirm_outlasted`).
+pub(super) fn unconfirmed_at_gate(
+    gate: Option<GateRead>,
+    unconfirm_outlasted: bool,
+    synced: Option<&crate::release_sync::Synced>,
+) -> Option<crate::release_sync::Unconfirm> {
+    gate.and_then(|g| crate::release_sync::unconfirms(g.open, unconfirm_outlasted, synced))
+}
+
+/// What confirms a drag's drop at its release (`handle::confirming`: its drop window `confirm`, whether the window
+/// manager takes the activation request, the cursor an Electron source showed), after the hold's extension, and with
+/// `unconfirmed` ([`unconfirmed_at_gate`]) an activation-only drop becomes `Confirming::Outlasted`, answered unconfirmed
+/// with option (c)'s notice. Beside it, the cause that made it so, for the drop's `release_sync.unconfirmed`: None when
+/// the confirmation was not Chrome's activation request alone, which `unconfirmed` leaves as it was (#580).
+pub(super) fn drop_confirming(
+    confirm: Option<Window>,
+    supported: bool,
+    cursor: Option<Option<bool>>,
+    extended_take: bool,
+    unconfirmed: Option<crate::release_sync::Unconfirm>,
+) -> (super::handle::Confirming, Option<crate::release_sync::Unconfirm>) {
+    let judged = super::handle::confirming(confirm, supported, cursor).after_hold(extended_take);
+    let applied = unconfirmed.filter(|_| matches!(judged, super::handle::Confirming::Activation(_)));
+    (judged.after_outlasted(applied.is_some()), applied)
+}
+
+/// What the after-release watch does with a drag's drop once its release is known (`released`: the watch's
+/// `released_with_take`, None when the release never went up, as when the checked tail motion or the button release
+/// failed) and what confirms it (`confirming`): handed over to watch for Chrome's activation request (or a late take
+/// after a release with none), pending unconfirmed at once (`late_pending`, the reply's notice), or done with nothing
+/// to say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AfterRelease {
+    HandedOver,
+    Pending,
+    Done,
+}
+
+impl AfterRelease {
+    pub(super) fn of(released: Option<bool>, confirming: super::handle::Confirming) -> AfterRelease {
+        match (released, confirming) {
+            (Some(false), _) | (Some(true), super::handle::Confirming::Activation(_)) => AfterRelease::HandedOver,
+            (Some(true), confirming) if confirming.unconfirmed() => AfterRelease::Pending,
+            _ => AfterRelease::Done,
+        }
+    }
+
+    /// The cause a drop's `release_sync.unconfirmed` names (`gate_record`, #580): the one [`drop_confirming`] applied
+    /// (`applied`), only on a drop whose unconfirmed answer the release queued. A release that failed queues no notice,
+    /// and its reply is its error, so its record names no cause.
+    pub(super) fn recorded(
+        self,
+        applied: Option<crate::release_sync::Unconfirm>,
+    ) -> Option<crate::release_sync::Unconfirm> {
+        applied.filter(|_| self == AfterRelease::Pending)
+    }
+}
+
+/// The `release_sync` record (`--stats`) of a drop whose take was seen: how the gate decided (`read`), the step it ran
+/// (`synced`, past the path's end when it opened or the path overran, inside the floor otherwise), and where the path
+/// ended. Its `unconfirm_outlasted` is option (c)'s own word, as 0.4.4 recorded it: the gate open and option (c)'s
+/// switch (`unconfirm_outlasted`) on, whatever the tail dropped. Its `unconfirmed` is null here; it is named once the
+/// drop's confirmation is decided, and only on a drop that cause turned into `Confirming::Outlasted`
+/// ([`drop_confirming`]) and whose release queued that answer ([`AfterRelease::recorded`], #580).
+pub(super) fn gate_record(
+    read: GateRead,
+    synced: Option<&crate::release_sync::Synced>,
+    (form, when): (crate::release_sync::Form, crate::release_sync::When),
+    unconfirm_outlasted: bool,
+) -> Value {
+    let mut record = match synced {
+        Some(synced) => synced.record(when),
+        None => json!({ "form": form.name(), "when": when.name() }),
+    };
+    record["open"] = json!(read.open);
+    record["keepalives"] = json!(read.keepalives);
+    record["last_step_spaced"] = json!(read.last_spaced);
+    if !read.open {
+        record["skipped_for"] = json!({ "keepalives": read.keepalives, "last_step_spaced": read.last_spaced });
+    }
+    // the tail's schedule as it ran (`release_sync::Schedule`): inside the floor, or after the path
+    record["in_floor"] = json!(synced.is_some_and(|s| matches!(s.schedule, crate::release_sync::Schedule::InFloor(_))));
+    record["unconfirm_outlasted"] = json!(read.open && unconfirm_outlasted);
+    record["unconfirmed"] = Value::Null;
+    record["overran"] = json!(read.overran);
+    record["last_step_after_take_ms"] = json!(read.last_step_after_take_ms);
+    record
+}
+
+/// Where a drop's path ended against its take and floor_until (`release_sync::overran`, #512, ruling 1142 (1)).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct PathEnd {
+    pub(super) overran: bool,
+    pub(super) last_step_after_take_ms: Option<f64>,
+}
+
+impl PathEnd {
+    /// Where a drop's path ended: when the server acknowledged its last step (`last_sent`) against the take (`taken`),
+    /// and whether that step overran floor_until, the take plus the floor's steps (`floor`: the steps' share of the
+    /// floor, None when no floor ran, as with `--drag-dnd-after-take-ms 0`). A drop with no floor overran none: its
+    /// tail runs after the path for want of a floor (`release_sync::Schedule::of`), and its record says so (#580).
+    pub(super) fn of(taken: Option<Instant>, last_sent: Option<Instant>, floor: Option<Duration>) -> PathEnd {
+        match (taken, last_sent) {
+            (Some(at), Some(sent)) => PathEnd {
+                overran: floor.is_some_and(|floor| crate::release_sync::overran(at, floor, sent)),
+                last_step_after_take_ms: Some(match sent.checked_duration_since(at) {
+                    Some(after) => after.as_secs_f64() * 1000.0,
+                    None => -(at - sent).as_secs_f64() * 1000.0,
+                }),
+            },
+            _ => PathEnd {
+                overran: false,
+                last_step_after_take_ms: None,
+            },
+        }
+    }
 }
 
 impl ReleaseSync<'_> {
@@ -394,6 +518,7 @@ impl ReleaseSync<'_> {
         keepalives: u32,
         last_spaced: bool,
         (xtest_step, last): ((i16, i16), (i16, i16)),
+        path_end: PathEnd,
         floor_end: Option<Instant>,
         dwell: Duration,
     ) -> Result<()> {
@@ -402,9 +527,14 @@ impl ReleaseSync<'_> {
             open,
             keepalives,
             last_spaced,
+            overran: path_end.overran,
+            last_step_after_take_ms: path_end.last_step_after_take_ms,
         });
         let step = (!matches!(route, Route::Window(_))).then_some(xtest_step);
-        let schedule = match (self.form, crate::release_sync::Schedule::of(open, floor_end)) {
+        let schedule = match (
+            self.form,
+            crate::release_sync::Schedule::of(open, path_end.overran, floor_end),
+        ) {
             (crate::release_sync::Form::Tail, crate::release_sync::Schedule::InFloor(end)) => {
                 crate::release_sync::Schedule::InFloor(end + dwell)
             }
@@ -599,11 +729,17 @@ fn drag_along(
         // steps are scheduled to: the tail's earlier boundary is no evidence that the path outlasted the floor (ruling
         // 1001)
         let mut floor_spaced_last = false;
+        // when the server acknowledged the path's last step, which a drop's floor_until is held to (#512; F2 as ruled):
+        // the motion is stamped after its checked request returns, and the server dispatches it to the window before
+        // that reply, so the stamp is no earlier than when the window can have had it. A step acknowledged past
+        // floor_until takes the after-path tail, the safe side, though it went out a round trip before
+        let mut last_sent = None;
         // when the sample being sent was due
         let mut due = Instant::now();
         for (i, &(sx, sy)) in samples.iter().enumerate().skip(first) {
             route.place_again(x, sx, sy)?;
             let sent = Instant::now();
+            last_sent = Some(sent);
             // the cursors read as they come, so each one's image is fetched while it is shown (a read that fails leaves
             // the drag to its floor, `accept_shown`)
             if let Some(cursor) = accept.as_deref_mut() {
@@ -859,12 +995,19 @@ fn drag_along(
             && let Some(sync) = measure.release_sync.as_mut()
         {
             let floor_end = taken.map(|(at, _)| at + after_take).filter(|_| !after_take.is_zero());
+            // the path's last step against floor_until, the take plus the floor's steps (#512, ruling 1142 (1))
+            let path_end = PathEnd::of(
+                taken.map(|(at, _)| at),
+                last_sent,
+                (!after_take.is_zero()).then_some(steps_floor),
+            );
             sync.at_release(
                 x,
                 route,
                 floor_keepalives,
                 floor_spaced_last,
                 (xtest_step, last),
+                path_end,
                 floor_end,
                 dwell,
             )?;
@@ -1496,28 +1639,17 @@ impl Engine {
         if let Some(scheduled) = scheduled {
             self.extra.insert("after_take".into(), scheduled);
         }
-        // the outlasted gate's word on a drop whose take was seen (`--stats` `release_sync`): how it decided, the step it
-        // ran (past the path's end when it opened, inside the floor when it stayed shut), and whether option (c) answers
-        // the drop's activation unconfirmed
-        let outlasted = gate_read.is_some_and(|g| g.open) && self.cfg.dnd_unconfirm_outlasted;
+        // whether the drop is answered unconfirmed with option (c)'s notice when Chrome's activation request is its only
+        // confirmation: its tail dropped a visit (#512, ruling 1142 (2)), or option (c) is on and the gate opened
+        let unconfirmed = unconfirmed_at_gate(gate_read, self.cfg.dnd_unconfirm_outlasted, synced.as_ref());
+        // the outlasted gate's word on a drop whose take was seen (`--stats` `release_sync`)
         if let Some(read) = gate_read {
-            let mut record = match &synced {
-                Some(synced) => synced.record(sync_when),
-                None => json!({ "form": sync_form.name(), "when": sync_when.name() }),
-            };
-            record["open"] = json!(read.open);
-            record["keepalives"] = json!(read.keepalives);
-            record["last_step_spaced"] = json!(read.last_spaced);
-            if !read.open {
-                record["skipped_for"] = json!({ "keepalives": read.keepalives, "last_step_spaced": read.last_spaced });
-            }
-            // the tail's schedule as it ran (`release_sync::Schedule`): inside the floor, or after the path
-            record["in_floor"] = json!(
-                synced
-                    .as_ref()
-                    .is_some_and(|s| matches!(s.schedule, crate::release_sync::Schedule::InFloor(_)))
+            let record = gate_record(
+                read,
+                synced.as_ref(),
+                (sync_form, sync_when),
+                self.cfg.dnd_unconfirm_outlasted,
             );
-            record["unconfirm_outlasted"] = json!(outlasted);
             self.extra.insert("release_sync".into(), record);
         }
         if let Some((press, release)) = wall {
@@ -1614,9 +1746,14 @@ impl Engine {
                     over_aware = Some(over);
                     cursor = Some(Some(held && (settled == Some(true) || !drop_settle)));
                 }
-                let confirming = super::handle::confirming(confirm, supported, cursor)
-                    .after_hold(extended_take)
-                    .after_outlasted(outlasted);
+                let (confirming, unconfirmed) = drop_confirming(confirm, supported, cursor, extended_take, unconfirmed);
+                let disposition = AfterRelease::of(released, confirming);
+                // the cause, on the record of a drop whose unconfirmed answer the release queued (`gate_record`, #580)
+                if let (Some(cause), Some(record)) =
+                    (disposition.recorded(unconfirmed), self.extra.get_mut("release_sync"))
+                {
+                    record["unconfirmed"] = json!(cause.name());
+                }
                 // ruling 837: a drop handed to Chrome's activation though its Electron source's settle failed
                 let settle_failed_activation = super::handle::activation_over_failed_settle(
                     confirming,
@@ -1657,19 +1794,19 @@ impl Engine {
                     x.get_window(window)
                         .map_or_else(|_| format!("window {window}"), |w| w.app)
                 };
-                match (released, confirming) {
-                    (Some(false), _) | (Some(true), super::handle::Confirming::Activation(_)) => {
+                match disposition {
+                    AfterRelease::HandedOver => {
                         let mut after = after.handed_over(app(&mut self.x));
                         after.settle_failed = settle_failed_activation;
                         self.late_watch = Some(after);
                     }
-                    (Some(true), confirming) if confirming.unconfirmed() => {
+                    AfterRelease::Pending => {
                         after.done();
                         self.inputs.end_watched(&mut self.x);
                         let end = confirming.unconfirmed_end(settle.as_ref());
                         self.late_pending = Some((app(&mut self.x), end));
                     }
-                    _ => {
+                    AfterRelease::Done => {
                         after.done();
                         self.inputs.end_watched(&mut self.x);
                     }
@@ -2104,6 +2241,336 @@ mod tests {
         let settle = settle.expect("settled");
         assert_eq!(settle.rest, BROWSER_REST);
         assert_eq!(settle.record(&[], true)["rest_ms"], json!(30));
+    }
+
+    /// #512's item 1 through `drag_along` itself, on the X display (XTEST on the desktop route, a real `DndWatch`): a
+    /// Chrome drop whose path's last step goes out after floor_until takes the after-path tail, and its record says the
+    /// path overran. Its steps are paced 10 ms apart, slower than the floor schedules them (76 ms over 8 steps): the last
+    /// goes out no sooner than 80 ms after the take, past floor_until (76), whatever the scheduler adds. With no pause it
+    /// also comes short of the floor's end (100) by more than the keepalive, so the floor spaces it and the gate stays
+    /// shut; a pause can open the gate instead, which schedules the tail after the path too, so the test holds the
+    /// overrun and the schedule, not the gate (the gate shut is `release_sync`'s constructed rows).
+    /// `overran` stubbed false fails it either way.
+    #[test]
+    #[cfg_attr(not(feature = "live"), ignore = "needs an X display (--features live)")]
+    fn a_drag_s_overrun_is_its_last_sample_against_floor_until() {
+        use crate::release_sync::{Form, Schedule, When};
+        use x11rb::protocol::xproto::{CreateWindowAux, WindowClass};
+
+        let mut engine = Engine::new(crate::default_config()).unwrap();
+        let x = &mut engine.x;
+        let source = x.conn.generate_id().unwrap();
+        x.conn
+            .create_window(
+                x11rb::COPY_DEPTH_FROM_PARENT,
+                source,
+                x.root,
+                0,
+                0,
+                10,
+                10,
+                0,
+                WindowClass::INPUT_OUTPUT,
+                0,
+                &CreateWindowAux::new(),
+            )
+            .unwrap()
+            .check()
+            .unwrap();
+        let mut watch = DndWatch::start(x, source).unwrap();
+        let xdnd = x.atom("XdndSelection");
+        x.conn
+            .set_selection_owner(source, xdnd, x11rb::CURRENT_TIME)
+            .unwrap()
+            .check()
+            .unwrap();
+        let screen = {
+            let s = &x.conn.setup().roots[0];
+            (s.width_in_pixels, s.height_in_pixels)
+        };
+        let mut desktop = Desktop::new(Duration::ZERO, Duration::ZERO);
+        let mut route = Route::Desktop(&mut desktop, None);
+        let pressing = press_ack(None, None, x, &mut route, None).unwrap().unwrap();
+        let take_hold = TakeHold {
+            bound: Duration::from_millis(500),
+            source,
+            ping: false,
+            browser: Err("a test's source".into()),
+        };
+        let pacing = DragPacing {
+            step: Duration::from_millis(10),
+            elapsed: false,
+            rest: Duration::ZERO,
+            held_step: Duration::ZERO,
+            held_rest: Duration::ZERO,
+            press: Duration::ZERO,
+            release: Duration::ZERO,
+            held_lead_pause: false,
+        };
+        let after_take = Duration::from_millis(100);
+        let (mut wall, mut accept_record, mut at_release, mut gate, mut synced) = (None, None, None, None, None);
+        let (mut held_for_take, mut hold_way, mut scheduled) = (None, None, None);
+        drag_along(
+            x,
+            &mut route,
+            &[],
+            &[(100, 100), (108, 100)],
+            &pacing,
+            None,
+            Some(&mut watch),
+            Some(&take_hold),
+            &mut held_for_take,
+            &mut hold_way,
+            after_take,
+            &mut scheduled,
+            None,
+            pressing,
+            None,
+            None,
+            DragMeasure {
+                wall: &mut wall,
+                accept_record: &mut accept_record,
+                drop_cursor: None,
+                at_release: &mut at_release,
+                settle: None,
+                settle_rest: Duration::ZERO,
+                release_point: None,
+                drop_window_at_release: None,
+                release_sync: Some(ReleaseSync {
+                    form: Form::Tail,
+                    when: When::Outlasted,
+                    gate: &mut gate,
+                    synced: &mut synced,
+                    screen: Some(screen),
+                }),
+            },
+        )
+        .unwrap();
+        let _ = x.conn.destroy_window(source);
+        let held = held_for_take.expect("the hold's record");
+        assert_eq!(held["floor_until_ms"], json!(76.0), "{held}");
+        let gate = gate.expect("the gate read");
+        assert!(gate.overran, "{gate:?}");
+        let after = gate
+            .last_step_after_take_ms
+            .expect("the take came before the last step");
+        assert!(after > 76.0, "{after} ms");
+        let synced = synced.expect("the tail ran");
+        assert_eq!(synced.schedule, Schedule::AfterPath, "{synced:?}");
+        assert_eq!((synced.motions, synced.visits_dropped), (4, 0));
+    }
+
+    /// #512's fail-closed rule through the drag's own confirmation decision (ruling 1142 (2)): a Chrome drop whose
+    /// in-floor tail dropped a visit, its gate shut and option (c) off, whose only confirmation is Chrome's activation
+    /// request, is answered unconfirmed at once with option (c)'s notice; the same drop with no visit dropped is still
+    /// confirmed by the activation.
+    #[test]
+    fn a_dropped_visit_turns_an_activation_only_drop_into_option_c_s_unconfirmed_answer() {
+        use super::super::handle::Confirming;
+        use crate::release_sync::{Form, Schedule, Synced};
+        let shut = GateRead {
+            open: false,
+            keepalives: 0,
+            last_spaced: true,
+            overran: false,
+            last_step_after_take_ms: Some(320.0),
+        };
+        let tail = |visits_dropped| Synced {
+            form: Form::Tail,
+            schedule: Schedule::InFloor(Instant::now()),
+            motions: 4 - 2 * visits_dropped,
+            visits_dropped,
+            added: Duration::from_millis(24),
+            past_floor: Some(Duration::ZERO),
+        };
+        let chrome = Some(18_874_370);
+        let decide = |synced: &Synced| {
+            let unconfirmed = unconfirmed_at_gate(Some(shut), false, Some(synced));
+            drop_confirming(chrome, true, None, false, unconfirmed).0
+        };
+        let dropped = decide(&tail(1));
+        assert_eq!(dropped, Confirming::Outlasted);
+        assert!(dropped.unconfirmed(), "answered unconfirmed at once, not waited for");
+        let end = dropped.unconfirmed_end(None);
+        assert_eq!(end, crate::dnd::WatchEnd::Outlasted);
+        let notice = crate::dnd::pending_notice("Google Chrome", &end);
+        assert!(
+            notice.starts_with(
+                "Pending from your last drag, an unconfirmed drop: your drag into Google Chrome began a drag and drop \
+                 and went on past the engine's settle time"
+            ),
+            "{notice}"
+        );
+        // nothing dropped: the activation still confirms it, as in 0.4.4
+        assert_eq!(decide(&tail(0)), Confirming::Activation(18_874_370));
+        // and a drop with no gate read (no take) is left as it is
+        assert_eq!(
+            drop_confirming(
+                chrome,
+                true,
+                None,
+                false,
+                unconfirmed_at_gate(None, false, Some(&tail(1)))
+            )
+            .0,
+            Confirming::Activation(18_874_370)
+        );
+    }
+
+    /// #580: a drop's record names a dropped visit's cause only where it turned the drop's confirmation into option
+    /// (c)'s unconfirmed answer, and `unconfirm_outlasted` is option (c)'s own gate and switch again. On a window manager
+    /// without `_NET_ACTIVE_WINDOW` a Chrome drop stays unjudged whatever its tail dropped, so no cause is named; with
+    /// option (c) off a dropped visit still answers an activation-only drop unconfirmed, and `unconfirm_outlasted`
+    /// stays false, the gate open or shut.
+    #[test]
+    fn a_dropped_visit_is_recorded_unconfirmed_only_where_it_turned_the_answer() {
+        use super::super::handle::Confirming;
+        use crate::release_sync::{Form, Schedule, Synced, Unconfirm, When};
+        let gate = |open: bool| GateRead {
+            open,
+            keepalives: 0,
+            last_spaced: !open,
+            overran: false,
+            last_step_after_take_ms: Some(320.0),
+        };
+        let tail = |visits_dropped| Synced {
+            form: Form::Tail,
+            schedule: Schedule::InFloor(Instant::now()),
+            motions: 4 - 2 * visits_dropped,
+            visits_dropped,
+            added: Duration::from_millis(24),
+            past_floor: Some(Duration::ZERO),
+        };
+        let chrome = Some(18_874_370);
+        // what the release decides of a Chrome drop over `chrome`, and what its record says of option (c) before the
+        // cause is named
+        let decide = |open: bool, option_c: bool, supported: bool, dropped: u32| {
+            let (read, synced) = (gate(open), tail(dropped));
+            let unconfirmed = unconfirmed_at_gate(Some(read), option_c, Some(&synced));
+            let record = gate_record(read, Some(&synced), (Form::Tail, When::Outlasted), option_c);
+            assert_eq!(record["unconfirmed"], Value::Null, "{record}");
+            let (confirming, cause) = drop_confirming(chrome, supported, None, false, unconfirmed);
+            (confirming, cause, record["unconfirm_outlasted"].clone())
+        };
+        let off = json!(false);
+        // a window manager without `_NET_ACTIVE_WINDOW`: unjudged, no cause, whatever the gate and option (c) say
+        for open in [false, true] {
+            assert_eq!(
+                decide(open, false, false, 1),
+                (Confirming::Unjudged, None, off.clone()),
+                "gate open {open}"
+            );
+        }
+        assert_eq!(
+            decide(true, true, false, 1),
+            (Confirming::Unjudged, None, json!(true)),
+            "option (c)'s own word, though it answered nothing"
+        );
+        // option (c) off with a dropped visit: the activation-only drop is answered unconfirmed for the visit, and
+        // option (c) did not answer it, the gate open or shut
+        for open in [false, true] {
+            assert_eq!(
+                decide(open, false, true, 1),
+                (Confirming::Outlasted, Some(Unconfirm::VisitDropped), off.clone()),
+                "gate open {open}"
+            );
+        }
+        // option (c) on and the gate open: its own answer, and its own cause when no visit dropped
+        assert_eq!(
+            decide(true, true, true, 0),
+            (Confirming::Outlasted, Some(Unconfirm::Outlasted), json!(true))
+        );
+        // nothing dropped and option (c) off: the activation confirms it, as in 0.4.4
+        assert_eq!(
+            decide(false, false, true, 0),
+            (Confirming::Activation(18_874_370), None, off)
+        );
+        // an Electron source's accept over a window that is not Chrome's confirms its drop: a dropped visit names no
+        // cause
+        let unconfirmed = unconfirmed_at_gate(Some(gate(false)), false, Some(&tail(1)));
+        assert_eq!(unconfirmed, Some(Unconfirm::VisitDropped));
+        assert_eq!(
+            drop_confirming(None, true, Some(Some(true)), false, unconfirmed),
+            (Confirming::Cursor(true), None)
+        );
+    }
+
+    /// #580 (the review of task 176): a drop the gate opened on with option (c) on, Chrome's activation request its only
+    /// confirmation, is `Confirming::Outlasted`, but its record names the cause only when the release went up with
+    /// the take and queued the notice. A release that failed (the named window gone before the checked tail motion or
+    /// the button release) queues none, its reply is the X11 error, and its record names no cause; nor does a drop
+    /// handed over to the activation's watch.
+    #[test]
+    fn a_failed_release_records_no_cause_and_a_queued_notice_does() {
+        use super::super::handle::Confirming;
+        use crate::release_sync::{Form, Schedule, Synced, Unconfirm};
+        let open = GateRead {
+            open: true,
+            keepalives: 0,
+            last_spaced: false,
+            overran: false,
+            last_step_after_take_ms: Some(420.0),
+        };
+        let tail = |visits_dropped| Synced {
+            form: Form::Tail,
+            schedule: Schedule::AfterPath,
+            motions: 4 - 2 * visits_dropped,
+            visits_dropped,
+            added: Duration::from_millis(24),
+            past_floor: Some(Duration::from_millis(80)),
+        };
+        let chrome = Some(18_874_370);
+        for (dropped, cause) in [(0, Unconfirm::Outlasted), (1, Unconfirm::VisitDropped)] {
+            let unconfirmed = unconfirmed_at_gate(Some(open), true, Some(&tail(dropped)));
+            let (confirming, applied) = drop_confirming(chrome, true, None, false, unconfirmed);
+            assert_eq!((confirming, applied), (Confirming::Outlasted, Some(cause)));
+            let failed = AfterRelease::of(None, confirming);
+            assert_eq!(failed, AfterRelease::Done, "a failed release queues nothing");
+            assert_eq!(
+                failed.recorded(applied),
+                None,
+                "{cause:?}: a failed release names no cause"
+            );
+            let queued = AfterRelease::of(Some(true), confirming);
+            assert_eq!(queued, AfterRelease::Pending);
+            assert_eq!(queued.recorded(applied), Some(cause));
+        }
+        // a drop the activation's watch takes over: no cause, whatever was offered
+        let handed = AfterRelease::of(Some(true), Confirming::Activation(18_874_370));
+        assert_eq!(handed, AfterRelease::HandedOver);
+        assert_eq!(handed.recorded(Some(Unconfirm::VisitDropped)), None);
+        assert_eq!(
+            AfterRelease::of(Some(false), Confirming::Outlasted),
+            AfterRelease::HandedOver
+        );
+    }
+
+    /// #580: a floorless drag (`--drag-dnd-after-take-ms 0`, `cua:floor0`) overran no floor: its tail runs after the path
+    /// for want of one, and its last step is still recorded against the take. With a floor, the same step past
+    /// floor_until overran it, and one by it did not (#512).
+    #[test]
+    fn a_floorless_drag_overran_no_floor_and_still_records_its_last_step() {
+        use crate::release_sync::Schedule;
+        let ms = Duration::from_millis;
+        let taken = Instant::now();
+        let after = |end: PathEnd| end.last_step_after_take_ms.expect("a step after the press");
+        let floorless = PathEnd::of(Some(taken), Some(taken + ms(40)), None);
+        assert!(!floorless.overran, "{floorless:?}");
+        assert!((after(floorless) - 40.0).abs() < 1e-6, "{floorless:?}");
+        assert_eq!(Schedule::of(false, floorless.overran, None), Schedule::AfterPath);
+        // a last step before the take: before it, still recorded
+        let early = PathEnd::of(Some(taken + ms(15)), Some(taken), None);
+        assert!(!early.overran && (after(early) + 15.0).abs() < 1e-6, "{early:?}");
+        // a floor: past floor_until by any margin overran it, at it did not
+        assert!(PathEnd::of(Some(taken), Some(taken + ms(40)), Some(ms(39))).overran);
+        assert!(!PathEnd::of(Some(taken), Some(taken + ms(40)), Some(ms(40))).overran);
+        // no take, or no step: nothing to say
+        let none = PathEnd {
+            overran: false,
+            last_step_after_take_ms: None,
+        };
+        assert_eq!(PathEnd::of(None, Some(taken), Some(ms(40))), none);
+        assert_eq!(PathEnd::of(Some(taken), None, None), none);
     }
 
     #[test]

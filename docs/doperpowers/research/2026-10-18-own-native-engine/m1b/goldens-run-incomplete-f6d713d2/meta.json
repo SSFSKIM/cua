@@ -244,7 +244,7 @@
         }
       },
       "fixedAttempts": 1,
-      "fixedDigest": "ff62a333c93a36eaf4f8c3c75913492daec938db860f3c87dedf1a1b924d7fad",
+      "fixedDigest": "876e1cc035320498dc73ef755998a4d1290375f712d07617c8a9685fb12d53c7",
       "startAttempts": 1,
       "restarted": {
         "pid": 47670,
@@ -451,7 +451,7 @@
           }
         }
       ],
-      "app": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+      "app": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
       "pid": 47885,
       "window": {
         "number": 9894,
@@ -764,7 +764,7 @@
           }
         }
       ],
-      "app": "/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua Electron Fixture.app",
+      "app": "/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua Electron Fixture.app",
       "pid": 49643,
       "window": {
         "number": 9954,
@@ -776,7 +776,7 @@
         }
       },
       "fixedAttempts": 1,
-      "fixedDigest": "9e0dff0859554892607c2a2f01919a8701b4ffe0cc0d1466b64171e6e4c5ca1a",
+      "fixedDigest": "2790c71802393f9f1aaf96f5a8445f27da119594ac81b39978c0d5072c9c45c1",
       "startAttempts": 1,
       "restarted": {
         "pid": 50078,
@@ -861,7 +861,7 @@
     }
   ],
   "engine": {
-    "bundlePath": "/Users/new/Library/Application Support/cua/engine/cua Engine.app",
+    "bundlePath": "/Users/owner/Library/Application Support/cua/engine/cua Engine.app",
     "build": "ef32ba38c943da3cce83a95211c06f4e5176d2e2998dc7eb7815cc84aee045fa",
     "engineVersion": "0.1.0",
     "approvedAt": "2026-10-20T22:22:24.591Z",
@@ -882,12 +882,12 @@
   },
   "fixtures": {
     "chrome": {
-      "appPath": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+      "appPath": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
       "version": "155.0.8059.84",
       "reused": true
     },
     "electron": {
-      "appPath": "/Users/new/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua Electron Fixture.app",
+      "appPath": "/Users/owner/Library/Caches/cua-harness/electron-fixture/44.9.0-23c8b77691d0/cua Electron Fixture.app",
       "bundleId": "io.github.ssfskim.cua.fixture.electron",
       "electronVersion": "44.9.0",
       "sourceHash": "23c8b77691d0",
@@ -928,11 +928,11 @@
       ]
     }
   },
-  "runDir": "/Users/new/Library/Caches/cua-harness/native-goldens",
+  "runDir": "/Users/owner/Library/Caches/cua-harness/native-goldens",
   "vendor": {
-    "home": "/Users/new/Library/Application Support/cua-spike-vendor",
+    "home": "/Users/owner/Library/Application Support/cua-spike-vendor",
     "release": "26.928.40906-darwin-arm64",
-    "runtimeRoot": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64",
+    "runtimeRoot": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64",
     "hostAttestation": {
       "host": "vendor",
       "serverInfo": {
@@ -948,7 +948,7 @@
         },
         "cua/taskId": "50a7f2b6-8f70-40df-86ac-8668387e40a7",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {

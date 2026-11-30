@@ -22,5 +22,5 @@ case paste-target late_convert 2: PASS
 case paste-target unreadable 0: PASS
 case gnome-text-editor restore_refused 0: PASS
 run valid; release gate: every verdict PASS; text restores (the first word put back before a sample): pinned 0, newest 0, cua 0
-results: /Users/new/.local/share/cua-171/gate/out/V4.release-gate/run/results.jsonl
+results: /Users/owner/.local/share/cua-171/gate/out/V4.release-gate/run/results.jsonl
 {"exit": 0, "samples": 11967, "maps_samples": 3990, "flags": 0, "decoy_connections": 0, "leftovers": [], "processes": 4661, "browsers": 187}

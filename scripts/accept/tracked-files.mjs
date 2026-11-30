@@ -1,0 +1,51 @@
+// Acceptance 10's tracked-file checks (scripts/accept-native.mjs item 10), pure over a list of paths and a reader so a
+// harness can run them over any tree offline. Nothing tracked is an archive, runtime, build output, credential, socket,
+// pointer or log (./lib.mjs forbiddenPaths), save the logs under the evidence trees (ruling 1310: docs/evidence/ and
+// docs/doperpowers/research/, ./lib.mjs EVIDENCE_LOG_TREES); code and config never name this account's home or hold a
+// token-like string (./lib.mjs personalText). Being exempt from "no logs" is not being exempt from "nothing private":
+// every exempt log passes the evidence privacy scan (privacyRules), the patterns the evidence commits are scanned
+// with, and a hit fails the check, named by file and rule, never by the text it matched.
+import {EVIDENCE_LOG_TREES, forbiddenPaths, isExemptLog, MINI_LAYOUT_FILES, personalText} from './lib.mjs';
+import {homePathHits, RULES, ruleHits, RUNNER_HOMES as RUNNER_HOME_SET} from './privacy.mjs';
+
+export {isExemptLog};
+
+// The home-path rule is the evidence privacy scan's own (./privacy.mjs, ruling 1311): one definition for item 10 and the
+// evidence check. RUNNER_HOMES as a list, for the account-home comparisons below.
+export const RUNNER_HOMES = Object.freeze([...RUNNER_HOME_SET]);
+// Whether `text` names a home other than a runner's (a runner's is exempt only as a whole path component).
+export const namesOtherHome = text => homePathHits(text) > 0;
+
+// The rules `text` breaks, by label: the evidence privacy scan's own (./privacy.mjs RULES, ruleHits: all eight, with
+// their allowances), 'home path' also for `home`, this account's, wherever it lies, unless it is a runner's. -> [rule].
+export function privacyRules(text, home) {
+  const own = typeof home === 'string' && home.length > 1 && !RUNNER_HOMES.includes(home) && text.includes(`${home}/`);
+  const hits = ruleHits(text);
+  return RULES.filter(r => hits[r.id] || (r.id === 'home' && own)).map(r => r.label);
+}
+
+const check = (name, status, detail) => ({name, status, detail});
+
+// tracked: the tracked paths; read(path) -> its text; exists(path) -> whether it is in the working tree; home: this
+// account's. -> {checks: [the forbidden-and-personal check, the evidence logs' privacy check], code (the code and
+// config paths the personal rule read, for the item's other checks)}.
+export function trackedFileChecks({tracked, read, exists, home}) {
+  const badTracked = forbiddenPaths(tracked, {evidenceLogs: true});
+  const code = tracked.filter(p => !p.startsWith('docs/') && !/\.md$/.test(p) && exists(p));
+  // Each file by its rule (the home path or a token-like string), never the text itself.
+  // On a GitHub-hosted runner the account's home is the runner's, which names no person: tests that pin the runner's
+  // paths (/Users/runner/...) are no leak there, so the home rule reads only a person's home; tokens are read everywhere.
+  const personHome = RUNNER_HOMES.includes(home) ? null : home;
+  const personal = code.map(p => ({p, ...personalText(p, read(p), personHome)})).filter(r => r.home || r.token)
+    .map(r => `${r.p} (${[r.home && 'names this user\'s home', r.token && 'token-like string'].filter(Boolean).join(', ')})`);
+  // Every exempt tracked log, read whole: one that cannot be read (absent from the tree, or refused) fails by its name.
+  const logs = tracked.filter(isExemptLog);
+  const rulesOf = p => { try { return privacyRules(read(p), home); } catch { return ['unreadable']; } };
+  const hits = logs.map(p => ({p, rules: rulesOf(p)})).filter(h => h.rules.length).map(h => `${h.p} (${h.rules.join(', ')})`);
+  return {code, checks: [
+    check('nothing tracked is an archive, runtime, credential, log or machine-specific token', tracked.length && !badTracked.length && !personal.length ? 'PASS' : 'FAIL',
+      `${tracked.length} tracked files; forbidden: ${badTracked.join(', ') || 'none'} (logs under ${EVIDENCE_LOG_TREES.join(' and ')} are evidence, scanned below); code/config naming this user's home or holding token-like strings: ${personal.join(', ') || 'none'} (the mini's own layout is declared: ${MINI_LAYOUT_FILES.length} files, home rule only)`),
+    check('every tracked evidence log passes the privacy scan', hits.length ? 'FAIL' : 'PASS',
+      `${logs.length} exempt log${logs.length === 1 ? '' : 's'} scanned with the evidence privacy rules (${RULES.map(r => r.label).join(', ')}); ${hits.length ? `hits: ${hits.join(', ')}` : 'no hit'}`),
+  ]};
+}

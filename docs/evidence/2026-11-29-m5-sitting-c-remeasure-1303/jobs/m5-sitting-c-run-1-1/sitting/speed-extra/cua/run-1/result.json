@@ -1,0 +1,4447 @@
+{
+  "schema": "native-matrix-cell-1",
+  "cell": "speed-extra",
+  "device": "hosted-macos",
+  "started": "2026-11-29T19:28:43.095Z",
+  "finished": "2026-11-29T19:37:37.521Z",
+  "lanes": [
+    {
+      "host": "cua",
+      "engine": "cua",
+      "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+      "version": "0.3.4"
+    }
+  ],
+  "complete": true,
+  "verdict": "pass",
+  "judgesInterference": true,
+  "problems": [],
+  "rows": [
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 91.61220799999865,
+      "wallMs": 105.31645899999421,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 67.20620800000324,
+      "wallMs": 77.24645799999416,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 71.00445800000307,
+      "wallMs": 81.17920800000138,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 121.11362499999814,
+      "wallMs": 152.62416700000176,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 82.1842089999991,
+      "wallMs": 93.30791599999066,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 98.91108399999939,
+      "wallMs": 114.29349999999977,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 100.71220800000447,
+      "wallMs": 113.88983299999381,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 76.56145799999649,
+      "wallMs": 89.10170800000196,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 84.55354200000147,
+      "wallMs": 103.09712500000023,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getAXState",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 76.57191600000078,
+      "wallMs": 86.34429199999431,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 156.5069580000054,
+      "wallMs": 193.19958300000872,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 68.76837499999965,
+      "wallMs": 82.15291699999943,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 82.76079100000788,
+      "wallMs": 94.24841699999524,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 72.55420800000138,
+      "wallMs": 81.83987500000512,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 124.47904100001324,
+      "wallMs": 167.53850000000966,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 73.83858300000429,
+      "wallMs": 87.41179199999897,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 129.20424999999523,
+      "wallMs": 146.45887499999662,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 116.09408299998904,
+      "wallMs": 154.44724999999744,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 100.44558400000096,
+      "wallMs": 112.53608299999905,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "scene": "textedit",
+      "inCellMs": 90.48408299998846,
+      "wallMs": 106.81329099999857,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 90.76849999999104,
+      "wallMs": 109.24645799999416,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 357.80870900000446,
+      "wallMs": 392.7054170000047,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 10.480833000008715,
+      "wallMs": 33.733500000002095,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 96.24616700000479,
+      "wallMs": 152.42416699999012,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 95.41633400000865,
+      "wallMs": 116.48016700000153,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 175.9944589999941,
+      "wallMs": 184.8550830000022,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 4.643249999993714,
+      "wallMs": 15.791041999997105,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 25.793624999991152,
+      "wallMs": 36.9185839999991,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 75.83541699999478,
+      "wallMs": 98.11337499998626,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 310.065208,
+      "wallMs": 324.8755419999943,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 14.381499999988591,
+      "wallMs": 31.91641599999275,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 49.040042000007816,
+      "wallMs": 76.56099999998696,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 78.24016599997412,
+      "wallMs": 99.43429100001231,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 263.6398749999935,
+      "wallMs": 284.7427499999758,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 10.00562500001979,
+      "wallMs": 30.065999999991618,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 66.50149999998393,
+      "wallMs": 92.30120799998986,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 108.53195900001447,
+      "wallMs": 147.20295800000895,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 297.76479200000176,
+      "wallMs": 312.7296250000072,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 18.451417000003858,
+      "wallMs": 39.5732920000155,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 32.92083299998194,
+      "wallMs": 50.80533299999661,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 64.77499999999418,
+      "wallMs": 74.24291699999594,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 405.1365409999853,
+      "wallMs": 430.8822499999951,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 5.229082999983802,
+      "wallMs": 25.201915999990888,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 34.926416000002064,
+      "wallMs": 50.274042000004556,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 65.34270800001104,
+      "wallMs": 77.35441699999501,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 292.3129590000026,
+      "wallMs": 310.0993750000198,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 10.2494589999842,
+      "wallMs": 32.315833000000566,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 63.85841700001038,
+      "wallMs": 93.58866599999601,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 45.10175000000163,
+      "wallMs": 54.22654100001091,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 310.6847499999858,
+      "wallMs": 325.5029579999973,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 5.200374999985797,
+      "wallMs": 15.080709000001661,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 27.1473330000008,
+      "wallMs": 38.51566699999967,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 44.78500000000349,
+      "wallMs": 52.85929200000828,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 172.49191699997755,
+      "wallMs": 180.62570799997775,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 4.301791000005323,
+      "wallMs": 12.091499999980442,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 30.843332999997074,
+      "wallMs": 40.76479200000176,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.getAXState.tree",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 106.13412500001141,
+      "wallMs": 127.15170899999794,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 168.9369590000133,
+      "wallMs": 177.9558750000433,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.pressKey.selectAll",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 3.679249999986496,
+      "wallMs": 12.735500000009779,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.paste.replace",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 16.16441600001417,
+      "wallMs": 25.431207999994513,
+      "frontKey": {
+        "apps": [
+          "com.apple.TextEdit"
+        ],
+        "activate": {
+          "app": "com.apple.TextEdit",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        },
+        "after": {
+          "front": "com.apple.TextEdit",
+          "key": "com.apple.TextEdit"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 225.3130419999943,
+      "wallMs": 237.62016599997878,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 5.165374999982305,
+      "wallMs": 15.47074999997858,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 80.3262499999837,
+      "wallMs": 91.63474999996834,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 230.62408400001004,
+      "wallMs": 242.367957999988,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 8.788417000032496,
+      "wallMs": 29.678750000020955,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 53.961417000042275,
+      "wallMs": 63.70679199998267,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 166.28895799996099,
+      "wallMs": 176.12429100001464,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 5.528082999982871,
+      "wallMs": 20.1292919999687,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 47.53270899999188,
+      "wallMs": 58.20783400000073,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 208.97291700000642,
+      "wallMs": 220.4529169999878,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 12.32541599997785,
+      "wallMs": 29.26633299997775,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 58.67654200003017,
+      "wallMs": 73.14966599998297,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 222.0315830000327,
+      "wallMs": 235.39279200002784,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 5.863375000015367,
+      "wallMs": 18.46341600001324,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 62.494959000032395,
+      "wallMs": 73.54708300001221,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 236.86483400000725,
+      "wallMs": 252.1625420000055,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 8.545083000033628,
+      "wallMs": 22.976874999993015,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 54.415875000006054,
+      "wallMs": 67.02449999999953,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 226.49529200000688,
+      "wallMs": 237.38758300000336,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 7.815333000035025,
+      "wallMs": 28.70108299999265,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 51.568582999985665,
+      "wallMs": 64.26224999997066,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 179.84279099997366,
+      "wallMs": 191.6965419999906,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 4.358208000019658,
+      "wallMs": 13.878833999973722,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 43.53329200000735,
+      "wallMs": 53.85737500002142,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 207.35404200002085,
+      "wallMs": 217.2541669999482,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 5.425209000008181,
+      "wallMs": 14.767583000008017,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 60.01375000004191,
+      "wallMs": 72.56958299997495,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.typeText.replace",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 157.33083399996394,
+      "wallMs": 165.99166699999478,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 3.7715409999946132,
+      "wallMs": 11.77329100004863,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "chrome/method.paste.replace",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 57.76274999999441,
+      "wallMs": 66.4895409999881,
+      "frontKey": {
+        "apps": [
+          "com.google.chrome.for.testing"
+        ],
+        "activate": {
+          "app": "com.google.chrome.for.testing",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        },
+        "after": {
+          "front": "com.google.chrome.for.testing",
+          "key": "com.google.chrome.for.testing"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 8.40416599996388,
+      "wallMs": 19.562791000003926,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 1,
+      "ok": true,
+      "inCellMs": 88.89266700000735,
+      "wallMs": 98.90974999999162,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 8.38962500001071,
+      "wallMs": 24.079375000030268,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 2,
+      "ok": true,
+      "inCellMs": 62.15741699998034,
+      "wallMs": 76.16858300002059,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 6.023916999984067,
+      "wallMs": 16.989499999966938,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 3,
+      "ok": true,
+      "inCellMs": 47.989707999979146,
+      "wallMs": 69.97912500001257,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 8.727167000004556,
+      "wallMs": 22.198542000027373,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 4,
+      "ok": true,
+      "inCellMs": 70.75025000004098,
+      "wallMs": 86.68866599997273,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 13.664832999987993,
+      "wallMs": 28.616750000044703,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 5,
+      "ok": true,
+      "inCellMs": 50.40425000002142,
+      "wallMs": 64.11466600000858,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 4.447790999955032,
+      "wallMs": 13.965667000040412,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 6,
+      "ok": true,
+      "inCellMs": 64.79837500001304,
+      "wallMs": 82.147667000012,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 6.568749999976717,
+      "wallMs": 18.699459000024945,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 7,
+      "ok": true,
+      "inCellMs": 49.50645899999654,
+      "wallMs": 64.06487499998184,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 8.942416000005323,
+      "wallMs": 31.273125000006985,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 8,
+      "ok": true,
+      "inCellMs": 65.10433399997419,
+      "wallMs": 77.95620900002541,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 7.29487500002142,
+      "wallMs": 24.25395899999421,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 9,
+      "ok": true,
+      "inCellMs": 62.25050000002375,
+      "wallMs": 72.28433299995959,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.pressKey.tab",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 7.905957999988459,
+      "wallMs": 19.697959000011906,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    },
+    {
+      "section": "speed",
+      "id": "electron/method.paste.replace",
+      "engine": "cua",
+      "sample": 10,
+      "ok": true,
+      "inCellMs": 46.661000000021886,
+      "wallMs": 63.72041700000409,
+      "frontKey": {
+        "apps": [
+          "io.github.ssfskim.cua.fixture.electron"
+        ],
+        "activate": {
+          "app": "io.github.ssfskim.cua.fixture.electron",
+          "front": true,
+          "key": true
+        },
+        "before": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        },
+        "after": {
+          "front": "io.github.ssfskim.cua.fixture.electron",
+          "key": "io.github.ssfskim.cua.fixture.electron"
+        }
+      }
+    }
+  ],
+  "putBack": {
+    "ok": true,
+    "stopped": true,
+    "steps": {
+      "scenes-down": {
+        "ok": true,
+        "down": true,
+        "scenes": [
+          {
+            "scene": "electron",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0
+          },
+          {
+            "scene": "chrome",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0,
+            "page": {
+              "stopped": 1,
+              "remaining": 0
+            }
+          },
+          {
+            "scene": "finder",
+            "down": true,
+            "wasUp": false
+          },
+          {
+            "scene": "textedit",
+            "down": true,
+            "stopped": 1,
+            "remaining": 0
+          }
+        ]
+      },
+      "engine-stop": {
+        "ok": true,
+        "wasRunning": true,
+        "pid": 19045
+      },
+      "apps-check": {
+        "ok": true,
+        "running": {
+          "textedit": 0,
+          "chromeForTesting": 0,
+          "electronFixture": 0
+        }
+      },
+      "finder-check": {
+        "ok": true,
+        "runWindowGone": true,
+        "windowsAsAtBegin": true,
+        "keysAsSaved": true
+      },
+      "front-app": {
+        "ok": true,
+        "bundleId": "com.apple.UserNotificationCenter",
+        "reactivated": true,
+        "inFront": true
+      }
+    }
+  },
+  "meta": {
+    "run": 1,
+    "host": "cua",
+    "engine": "cua",
+    "samples": 10,
+    "sitting": "hosted-46290854952-1-c",
+    "planId": "speed-extra",
+    "plan": {
+      "frontmost": [
+        "textedit",
+        "chrome",
+        "electron"
+      ],
+      "background": [],
+      "launch": [],
+      "speed": true,
+      "finding": false,
+      "concurrent": [],
+      "sheet": false,
+      "intervention": [],
+      "unicode": null
+    },
+    "elicitations": [
+      {
+        "t": "2026-11-29T19:29:09.419Z",
+        "app": "com.apple.TextEdit",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-29T19:29:13.855Z",
+        "app": "com.google.chrome.for.testing",
+        "action": "accept"
+      },
+      {
+        "t": "2026-11-29T19:29:21.272Z",
+        "app": "io.github.ssfskim.cua.fixture.electron",
+        "action": "accept"
+      }
+    ],
+    "keySkipped": [],
+    "hosted": true,
+    "desktopMode": "shared",
+    "laneOrder": {
+      "first": "vendor",
+      "position": 2
+    },
+    "filter": [
+      "speed textedit/getAXState",
+      "speed textedit/getScreenshot",
+      "speed textedit/method.getAXState.tree",
+      "speed textedit/method.typeText.replace",
+      "speed textedit/method.pressKey.selectAll",
+      "speed textedit/method.paste.replace",
+      "speed chrome/method.typeText.replace",
+      "speed chrome/method.pressKey.tab",
+      "speed chrome/method.paste.replace",
+      "speed electron/method.pressKey.tab",
+      "speed electron/method.paste.replace"
+    ],
+    "speedExtraJudge": "n30",
+    "controller": {
+      "commit": "8fc17980ba957806fa465839d01b89341b5ed27c",
+      "dirty": false
+    },
+    "runDir": "/Users/runner/Library/Caches/cua-harness/native-matrix",
+    "load": {
+      "before": {
+        "loadavg": [
+          3.55,
+          3.2,
+          3.32
+        ],
+        "uptimeS": 4771,
+        "cpus": 3
+      },
+      "after": {
+        "loadavg": [
+          2.12,
+          2.72,
+          3.05
+        ],
+        "uptimeS": 5302,
+        "cpus": 3
+      }
+    },
+    "frontApp": {
+      "saved": "com.apple.UserNotificationCenter",
+      "now": "com.apple.UserNotificationCenter",
+      "same": true
+    },
+    "engineStopAtStart": {
+      "wasRunning": false
+    },
+    "nativeEngine": {
+      "requested": "cua",
+      "approved": {
+        "bundlePath": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+        "engineVersion": "0.3.4",
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "signature": {
+          "kind": "adhoc",
+          "identityMatches": null
+        }
+      },
+      "checkoutBuild": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+      "attested": [
+        {
+          "engine": "cua",
+          "version": "0.3.4",
+          "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+        }
+      ],
+      "unattested": 0
+    },
+    "runtime": {
+      "release": "26.928.40906-darwin-arm64"
+    },
+    "commit": "8fc17980ba957806fa465839d01b89341b5ed27c",
+    "hardware": {
+      "model": "VirtualMac2,1",
+      "chip": "Apple M1 (Virtual)",
+      "memoryBytes": 7516192768
+    },
+    "os": {
+      "name": "macOS",
+      "version": "27.0.1",
+      "build": "26A434"
+    },
+    "display": null,
+    "runner": {
+      "kind": "github-hosted",
+      "image": {
+        "name": "macos27",
+        "version": "20261123.0387.2"
+      },
+      "run": {
+        "id": "46290854952",
+        "attempt": "1"
+      },
+      "vm": {
+        "id": "f81e5f62-b6bc-4944-9950-e15c83e2b06a",
+        "platformUuid": "C5A3496E-6140-5911-9168-E007A05F9861",
+        "bootedAt": "2026-11-29T18:09:15.000Z"
+      },
+      "install": {
+        "home": "/Users/runner/Library/Application Support/cua",
+        "release": "26.928.40906-darwin-arm64"
+      },
+      "engine": {
+        "bundle": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "engineVersion": "0.3.4"
+      },
+      "writtenAt": "2026-11-29T18:15:01.951Z"
+    },
+    "venue": {
+      "alerts": [
+        {
+          "number": 56,
+          "bounds": {
+            "height": 364,
+            "width": 260,
+            "x": 893,
+            "y": 244
+          }
+        },
+        {
+          "number": 31,
+          "bounds": {
+            "height": 348,
+            "width": 260,
+            "x": 830,
+            "y": 188
+          }
+        }
+      ],
+      "display": {
+        "height": 1080,
+        "width": 1920,
+        "x": 0,
+        "y": 0
+      },
+      "frames": {
+        "chrome": {
+          "x": 22,
+          "y": 60,
+          "width": 800,
+          "height": 760
+        },
+        "electron": {
+          "x": 102,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "finder": {
+          "x": 22,
+          "y": 80,
+          "width": 800,
+          "height": 520
+        },
+        "openPanel": {
+          "x": 80,
+          "y": 80,
+          "width": 720,
+          "height": 440
+        }
+      },
+      "textEdit": {
+        "domain": "com.apple.TextEdit",
+        "container": "/Users/runner/Library/Containers/com.apple.TextEdit/Data/Library/Preferences/com.apple.TextEdit",
+        "writes": [
+          {
+            "key": "WidthInChars",
+            "value": "60",
+            "written": true,
+            "readBack": "60",
+            "container": {
+              "readBack": "60",
+              "readBackBefore": null,
+              "written": true
+            },
+            "matched": true
+          },
+          {
+            "key": "NSRequiresOpenUntitledWindowAtLaunch",
+            "value": "NO",
+            "readsAs": "0",
+            "written": true,
+            "readBack": "0",
+            "container": {
+              "readBack": "0"
+            },
+            "matched": true
+          },
+          {
+            "key": "ApplePersistenceIgnoreState",
+            "value": "YES",
+            "readsAs": "1",
+            "written": true,
+            "readBack": "1",
+            "container": {
+              "readBack": "1"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSWindow Frame NSNavPanelAutosaveName",
+            "value": "80 560 720 440 0 0 1920 1055 ",
+            "written": true,
+            "readBack": "80 560 720 440 0 0 1920 1055",
+            "container": {
+              "readBack": "80 560 720 440 0 0 1920 1055"
+            },
+            "matched": true
+          },
+          {
+            "key": "NSNavPanelExpandedSizeForOpenMode",
+            "value": "{720, 440}",
+            "written": true,
+            "readBack": "{720, 440}",
+            "container": {
+              "readBack": "{720, 440}"
+            },
+            "matched": true
+          }
+        ],
+        "ok": true,
+        "savedState": [
+          {
+            "path": "/Users/runner/Library/Saved Application State/com.apple.TextEdit.savedState",
+            "existed": false,
+            "removed": false
+          }
+        ]
+      },
+      "textEditDocument": {
+        "document": "cua-scene.rtf",
+        "view": {
+          "width": 480,
+          "height": 792
+        },
+        "controlWords": "\\vieww9600\\viewh15840",
+        "sha256": {
+          "default": {
+            "mini": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+            "hosted": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd"
+          },
+          "wide-page": {
+            "mini": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3",
+            "hosted": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+          }
+        }
+      },
+      "differences": [
+        {
+          "scene": "chrome",
+          "mini": {
+            "x": 80,
+            "y": 60,
+            "width": 1000,
+            "height": 760
+          },
+          "hosted": {
+            "x": 22,
+            "y": 60,
+            "width": 800,
+            "height": 760
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 56 (893,244 260x364), alert 31 (830,188 260x348); the mini's 80,60 1000x760 would overlap them; Chrome is 800x760 on a hosted runner (ruling 1169); the frame 22,60 800x760",
+          "grounding": "window points grounded on the notes field's frame as read in the run's window, toolbar and infobars whatever they are (../native-matrix/plan.mjs chromeDragFromField, ruling 1226); a frame not read leaves the drag invalid",
+          "cells": [
+            "chrome/frontmost/drag.select",
+            "chrome/background/drag.select@textedit",
+            "native-mac chrome (its tree: the page in the window, both lanes alike)"
+          ]
+        },
+        {
+          "scene": "electron",
+          "mini": {
+            "x": 140,
+            "y": 100,
+            "width": 720,
+            "height": 560
+          },
+          "hosted": {
+            "x": 102,
+            "y": 100,
+            "width": 720,
+            "height": 560
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 56 (893,244 260x364), alert 31 (830,188 260x348); the mini's 140,100 720x560 would overlap them; the frame 102,100 720x560",
+          "grounding": "window points on the fixture's size, unchanged at 720x560: its drag's layout (ELECTRON_FIELD_LAYOUT) holds as it is; #259's point is grounded on the field's frame as read (../native-matrix/plan.mjs electronPointFromField, ruling 1228); only the origin moved",
+          "cells": [
+            "electron/frontmost/drag.select",
+            "electron/frontmost/click.point",
+            "electron/background/drag.select@finder",
+            "native-mac electron (its tree)"
+          ]
+        },
+        {
+          "scene": "finder",
+          "mini": {
+            "x": 80,
+            "y": 80,
+            "width": 920,
+            "height": 520
+          },
+          "hosted": {
+            "x": 22,
+            "y": 80,
+            "width": 800,
+            "height": 520
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 56 (893,244 260x364), alert 31 (830,188 260x348); the mini's 80,80 920x520 would overlap them; the frame 22,80 800x520",
+          "grounding": "element-addressed rows; the height is the mini's, so the same rows are visible",
+          "cells": [
+            "finder/frontmost/click.row",
+            "finder/frontmost/pressKey.down",
+            "finder/frontmost/typeText.typeSelect",
+            "finder/frontmost/scroll.down",
+            "finder/frontmost/performSecondaryAction.down",
+            "finder/background/click.row@textedit",
+            "finder/background/pressKey.down@textedit",
+            "finder/background/typeText.typeSelect@textedit",
+            "finder/background/scroll.down@textedit",
+            "finder/background/performSecondaryAction.down@textedit",
+            "finder/background/click.row@electron",
+            "finder/background/pressKey.down@electron",
+            "finder/background/typeText.typeSelect@electron",
+            "finder/background/scroll.down@electron",
+            "finder/background/performSecondaryAction.down@electron",
+            "native-mac finder (its tree: the rows its height shows; the diff pairs equal frames only)"
+          ]
+        },
+        {
+          "scene": "textedit",
+          "mini": {
+            "WidthInChars": 75,
+            "NSRequiresOpenUntitledWindowAtLaunch": "YES (AppKit's default)",
+            "ApplePersistenceIgnoreState": "NO (AppKit's default: windows restored)"
+          },
+          "hosted": {
+            "WidthInChars": 60,
+            "NSRequiresOpenUntitledWindowAtLaunch": "NO",
+            "ApplePersistenceIgnoreState": "YES",
+            "saved application state": "to be removed after the warm-ups, outside the container (venue.textEdit.savedState says what was)"
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 56 (893,244 260x364), alert 31 (830,188 260x348); at 1920x1080 TextEdit's default width put its new document at 242,107 603x505 (pilot A, run 45252131587), over alert 31; its origin is AppKit's cascade, read back by each run; the untitled document AppKit opens at launch stood at 241,87 586x488 on the runner's first TextEdit launch and 213,78 387x505 on the next (pilot A, run 45272465181), so none is opened (the design session); vv-1's launch window again stood at 241,87 586x488 with that key in force and its new document took 603x505, the default width, though the domain read WidthInChars 60 back (pilot A's re-run, run 45277221729): a window the warm-ups' saved state restored, and a domain write the sandboxed TextEdit does not read, so restoration is turned off, removing the saved state outside the container is attempted (venue.textEdit.savedState records the outcome) and every key is read back from TextEdit's container",
+          "grounding": "fractions of the document window (its drag) and its own rows: valid at any width the text view fills, the prepare's clicks proving each end",
+          "cells": [
+            "textedit/frontmost/drag.select",
+            "textedit/background/drag.select@finder",
+            "textedit/background/drag.select@chrome",
+            "native-mac textedit (its tree)"
+          ]
+        },
+        {
+          "scene": "textedit document",
+          "mini": {
+            "view size": "none: TextEdit takes the paper's width",
+            "sha256 default": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+            "sha256 wide-page": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3"
+          },
+          "hosted": {
+            "view size": "480x792 (\\vieww9600\\viewh15840)",
+            "sha256 default": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd",
+            "sha256 wide-page": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+          },
+          "reason": "the scene's cua-scene.rtf, opened as a file with no view size, stood at 213,78 627x877 on both sides (pilot B, run 45274556933): the paper's width, which WidthInChars does not change, its right edge 840 over alert 31; a view 480 wide ends left of the strip's 822 from the cascade origins read so far, one step more; its origin is AppKit's cascade, read back by each run",
+          "grounding": "the window's size only: the file is the mini's with the view size inserted, so its text and attribute runs are the mini's (textutil's text and HTML of both files are equal, test/repl-parity/scenes-mac.test.mjs); the cells' fractions and rows hold as for TextEdit's preferences; the wide page stays wider than the window (its 200% zoom)",
+          "cells": [
+            "textedit/frontmost/drag.select",
+            "textedit/background/drag.select@finder",
+            "textedit/background/drag.select@chrome",
+            "native-mac textedit (its tree)",
+            "hscroll/textedit-wide-page/right (the wide-page layout: its page wider than the window)"
+          ]
+        },
+        {
+          "scene": "openPanel",
+          "mini": "AppKit's: centred on the screen",
+          "hosted": {
+            "x": 80,
+            "y": 80,
+            "width": 720,
+            "height": 440
+          },
+          "reason": "the capture alerts read fresh after the mode switch: alert 56 (893,244 260x364), alert 31 (830,188 260x348); the mini leaves the panel centred, where the alerts are; the frame 80,80 720x440",
+          "grounding": "element-addressed (its Cancel, its search field, the Save sheet's name field, A's New Document): the frame decides only whether the guard refuses them; on a hosted runner the matrix moves each opening into the strip by Accessibility (ruling 1195), and a read-back outside it is NO VERDICT venue",
+          "cells": [
+            "openPanel/frontmost/getAXState.panel",
+            "openPanel/frontmost/typeText.search",
+            "openPanel/frontmost/pressKey.escape",
+            "openPanel/frontmost/click.cancel",
+            "openPanel/background/getAXState.panel@finder",
+            "openPanel/background/click.cancel@finder",
+            "savePanel/frontmost/pressKey.escape",
+            "savePanel/frontmost/typeText.name",
+            "savePanel/frontmost/setValue.name",
+            "native-baseline setup.newDocument (the panel at TextEdit's launch, where one shows: the mini's)"
+          ]
+        }
+      ],
+      "inputSources": {
+        "via": "TISEnableInputSource (./input-sources.swift)",
+        "restored": "nothing: the VM is thrown away (ruling 1189)",
+        "sources": [
+          {
+            "id": "com.apple.keylayout.ABC",
+            "selects": true,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardLayout",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": true
+            },
+            "preference": true,
+            "held": true
+          },
+          {
+            "id": "com.apple.inputmethod.Korean",
+            "selects": false,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardInputMethodModeEnabled",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": false
+            },
+            "preference": true,
+            "held": true
+          },
+          {
+            "id": "com.apple.inputmethod.Korean.2SetKorean",
+            "selects": true,
+            "enable": {
+              "status": 0
+            },
+            "tis": {
+              "installed": true,
+              "type": "TISTypeKeyboardInputMode",
+              "enabled": true,
+              "listed": true,
+              "selectCapable": true
+            },
+            "preference": true,
+            "held": true
+          }
+        ],
+        "preference": [
+          {
+            "InputSourceKind": "Keyboard Layout",
+            "KeyboardLayout ID": 0,
+            "KeyboardLayout Name": "U.S."
+          },
+          {
+            "Bundle ID": "com.apple.CharacterPaletteIM",
+            "InputSourceKind": "Non Keyboard Input Method"
+          },
+          {
+            "InputSourceKind": "Keyboard Layout",
+            "KeyboardLayout ID": 252,
+            "KeyboardLayout Name": "ABC"
+          },
+          {
+            "Bundle ID": "com.apple.inputmethod.Korean",
+            "InputSourceKind": "Keyboard Input Method"
+          },
+          {
+            "Bundle ID": "com.apple.inputmethod.Korean",
+            "Input Mode": "com.apple.inputmethod.Korean.2SetKorean",
+            "InputSourceKind": "Input Mode"
+          }
+        ],
+        "missing": [],
+        "reads": 1
+      },
+      "keyWindowTrust": {
+        "trusted": true,
+        "via": "loopback ssh"
+      }
+    },
+    "fixtures": {
+      "chrome": {
+        "appPath": "/Users/runner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+        "version": "155.0.8059.84",
+        "reused": true
+      },
+      "electron": {
+        "appPath": "/Users/runner/Library/Caches/cua-harness/electron-fixture/44.9.0-1357256d7cf8/cua Electron Fixture.app",
+        "bundleId": "io.github.ssfskim.cua.fixture.electron",
+        "electronVersion": "44.9.0",
+        "sourceHash": "1357256d7cf8",
+        "reused": true
+      }
+    },
+    "placement": {
+      "alerts": [
+        {
+          "height": 364,
+          "width": 260,
+          "x": 893,
+          "y": 244
+        },
+        {
+          "height": 348,
+          "width": 260,
+          "x": 830,
+          "y": 188
+        }
+      ],
+      "scenes": {
+        "textedit": {
+          "from": {
+            "height": 877,
+            "width": 507,
+            "x": 213,
+            "y": 78
+          },
+          "moved": false
+        },
+        "chrome": {
+          "from": {
+            "height": 760,
+            "width": 800,
+            "x": 22,
+            "y": 60
+          },
+          "moved": false
+        },
+        "electron": {
+          "from": {
+            "height": 560,
+            "width": 720,
+            "x": 102,
+            "y": 100
+          },
+          "moved": false
+        }
+      }
+    },
+    "engineStopAfterSetup": {
+      "wasRunning": false
+    },
+    "hostAttestation": {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 7.522,
+        "codex/nodeReplExecutionDurationMs": 171,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.4",
+          "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+        },
+        "cua/taskId": "ed7be83f-dcab-4544-81c7-ed3e572935ba",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    "callTimes": {
+      "bind:textedit": [
+        804,
+        583
+      ],
+      "bind:chrome": [
+        3193
+      ],
+      "bind:electron": [
+        2867
+      ],
+      "warmup:prepare:textedit": [
+        212
+      ],
+      "warmup:textedit": [
+        153
+      ],
+      "warmup:prepare:chrome": [
+        142
+      ],
+      "warmup:chrome": [
+        196
+      ],
+      "warmup:prepare:electron": [
+        224
+      ],
+      "warmup:electron": [
+        103
+      ],
+      "select:textedit": [
+        182
+      ],
+      "cell": [
+        105,
+        77,
+        81,
+        153,
+        93,
+        114,
+        114,
+        89,
+        103,
+        86,
+        193,
+        82,
+        94,
+        82,
+        168,
+        87,
+        146,
+        154,
+        113,
+        107
+      ],
+      "textedit/scratch-guard": [
+        153
+      ],
+      "method textedit/frontmost/getAXState.tree prepare": [
+        112,
+        133,
+        86,
+        84,
+        87,
+        75,
+        76,
+        90,
+        68,
+        83
+      ],
+      "method textedit/frontmost/getAXState.tree act": [
+        109,
+        116,
+        98,
+        99,
+        147,
+        74,
+        77,
+        54,
+        53,
+        127
+      ],
+      "method textedit/frontmost/getAXState.tree check": [
+        33,
+        13,
+        20,
+        25,
+        18,
+        10,
+        16,
+        9,
+        8,
+        13
+      ],
+      "method textedit/frontmost/typeText.replace prepare": [
+        713,
+        538,
+        540,
+        714,
+        600,
+        499,
+        568,
+        476,
+        491,
+        476
+      ],
+      "method textedit/frontmost/typeText.replace act": [
+        393,
+        185,
+        325,
+        285,
+        313,
+        431,
+        310,
+        326,
+        181,
+        178
+      ],
+      "method textedit/frontmost/typeText.replace check": [
+        420,
+        400,
+        428,
+        431,
+        410,
+        429,
+        450,
+        437,
+        430,
+        400
+      ],
+      "method textedit/frontmost/pressKey.selectAll prepare": [
+        572,
+        495,
+        1006,
+        663,
+        687,
+        541,
+        617,
+        568,
+        485,
+        481
+      ],
+      "method textedit/frontmost/pressKey.selectAll act": [
+        34,
+        16,
+        32,
+        30,
+        40,
+        25,
+        32,
+        15,
+        12,
+        13
+      ],
+      "method textedit/frontmost/pressKey.selectAll check": [
+        644,
+        519,
+        563,
+        574,
+        512,
+        532,
+        558,
+        502,
+        481,
+        541
+      ],
+      "method textedit/frontmost/paste.replace prepare": [
+        1148,
+        1027,
+        1169,
+        1090,
+        1061,
+        968,
+        1038,
+        1041,
+        948,
+        942
+      ],
+      "method textedit/frontmost/paste.replace act": [
+        152,
+        37,
+        77,
+        92,
+        51,
+        50,
+        94,
+        39,
+        41,
+        25
+      ],
+      "method textedit/frontmost/paste.replace check": [
+        477,
+        433,
+        459,
+        463,
+        409,
+        380,
+        437,
+        390,
+        418,
+        419
+      ],
+      "method textedit/frontmost/setValue.document prepare": [
+        238,
+        138,
+        247,
+        260,
+        129,
+        198,
+        124,
+        108,
+        129,
+        120
+      ],
+      "method textedit/frontmost/setValue.document act": [
+        114,
+        45,
+        72,
+        71,
+        41,
+        28,
+        37,
+        41,
+        61,
+        47
+      ],
+      "method textedit/frontmost/setValue.document check": [
+        518,
+        404,
+        425,
+        413,
+        405,
+        397,
+        398,
+        390,
+        416,
+        382
+      ],
+      "method chrome/frontmost/typeText.replace prepare": [
+        1177,
+        886,
+        908,
+        839,
+        876,
+        951,
+        980,
+        940,
+        813,
+        844
+      ],
+      "method chrome/frontmost/typeText.replace act": [
+        238,
+        242,
+        176,
+        220,
+        235,
+        252,
+        237,
+        192,
+        217,
+        166
+      ],
+      "method chrome/frontmost/typeText.replace check": [
+        336,
+        441,
+        343,
+        377,
+        360,
+        349,
+        344,
+        417,
+        373,
+        360
+      ],
+      "method chrome/frontmost/pressKey.tab prepare": [
+        179,
+        218,
+        172,
+        220,
+        172,
+        149,
+        178,
+        175,
+        157,
+        119
+      ],
+      "method chrome/frontmost/pressKey.tab act": [
+        15,
+        30,
+        20,
+        29,
+        18,
+        23,
+        29,
+        14,
+        15,
+        12
+      ],
+      "method chrome/frontmost/pressKey.tab check": [
+        358,
+        365,
+        353,
+        358,
+        356,
+        364,
+        358,
+        350,
+        638,
+        361
+      ],
+      "method chrome/frontmost/paste.replace prepare": [
+        1488,
+        1418,
+        1388,
+        1569,
+        1402,
+        1387,
+        1415,
+        1355,
+        1388,
+        1568
+      ],
+      "method chrome/frontmost/paste.replace act": [
+        92,
+        64,
+        58,
+        73,
+        74,
+        67,
+        64,
+        54,
+        73,
+        66
+      ],
+      "method chrome/frontmost/paste.replace check": [
+        390,
+        339,
+        354,
+        356,
+        380,
+        361,
+        363,
+        345,
+        342,
+        339
+      ],
+      "method electron/frontmost/pressKey.tab prepare": [
+        3029,
+        78,
+        106,
+        137,
+        160,
+        100,
+        144,
+        111,
+        108,
+        118
+      ],
+      "method electron/frontmost/pressKey.tab act": [
+        20,
+        24,
+        17,
+        22,
+        29,
+        14,
+        19,
+        31,
+        24,
+        20
+      ],
+      "method electron/frontmost/pressKey.tab check": [
+        332,
+        347,
+        329,
+        348,
+        342,
+        346,
+        317,
+        334,
+        344,
+        323
+      ],
+      "method electron/frontmost/paste.replace prepare": [
+        1447,
+        1451,
+        1283,
+        1784,
+        1491,
+        1441,
+        1440,
+        1438,
+        1493,
+        1535
+      ],
+      "method electron/frontmost/paste.replace act": [
+        99,
+        76,
+        70,
+        87,
+        64,
+        82,
+        64,
+        78,
+        72,
+        64
+      ],
+      "method electron/frontmost/paste.replace check": [
+        329,
+        369,
+        333,
+        341,
+        329,
+        342,
+        323,
+        319,
+        333,
+        330
+      ]
+    },
+    "keyWindowRead": {
+      "warmup:prepare:textedit": 1,
+      "warmup:textedit": 1,
+      "warmup:prepare:chrome": 1,
+      "warmup:chrome": 1,
+      "warmup:prepare:electron": 1,
+      "warmup:electron": 1,
+      "row:21": 2,
+      "row:22": 2,
+      "row:23": 2,
+      "row:25": 2,
+      "row:26": 2,
+      "row:27": 2,
+      "row:29": 2,
+      "row:30": 2,
+      "row:31": 2,
+      "row:33": 2,
+      "row:34": 2,
+      "row:35": 2,
+      "row:37": 2,
+      "row:38": 2,
+      "row:39": 2,
+      "row:41": 2,
+      "row:42": 2,
+      "row:43": 2,
+      "row:45": 2,
+      "row:46": 2,
+      "row:47": 2,
+      "row:49": 2,
+      "row:50": 2,
+      "row:51": 2,
+      "row:53": 2,
+      "row:54": 2,
+      "row:55": 2,
+      "row:57": 2,
+      "row:58": 2,
+      "row:59": 2,
+      "row:60": 2,
+      "row:61": 2,
+      "row:62": 2,
+      "row:63": 2,
+      "row:64": 2,
+      "row:65": 2,
+      "row:66": 2,
+      "row:67": 2,
+      "row:68": 2,
+      "row:69": 2,
+      "row:70": 2,
+      "row:71": 2,
+      "row:72": 2,
+      "row:73": 2,
+      "row:74": 2,
+      "row:75": 2,
+      "row:76": 2,
+      "row:77": 2,
+      "row:78": 2,
+      "row:79": 2,
+      "row:80": 2,
+      "row:81": 2,
+      "row:82": 2,
+      "row:83": 2,
+      "row:84": 2,
+      "row:85": 2,
+      "row:86": 2,
+      "row:87": 2,
+      "row:88": 2,
+      "row:89": 2,
+      "row:90": 2,
+      "row:91": 2,
+      "row:92": 2,
+      "row:93": 2,
+      "row:94": 2,
+      "row:95": 2,
+      "row:96": 2,
+      "row:97": 2,
+      "row:98": 2,
+      "row:99": 2,
+      "row:100": 2,
+      "row:101": 2,
+      "row:102": 2,
+      "row:103": 2,
+      "row:104": 2,
+      "row:105": 2,
+      "row:106": 2,
+      "row:107": 2,
+      "row:108": 2,
+      "row:109": 2
+    },
+    "alertsHeld": [
+      {
+        "when": "before the warm-up's typing in textedit",
+        "count": 2,
+        "windows": [
+          {
+            "bundleId": "com.apple.UserNotificationCenter",
+            "layer": 8,
+            "titled": false,
+            "size": [
+              260,
+              364
+            ]
+          },
+          {
+            "bundleId": "com.apple.UserNotificationCenter",
+            "layer": 8,
+            "titled": false,
+            "size": [
+              260,
+              348
+            ]
+          }
+        ],
+        "checks": 106
+      }
+    ],
+    "warmUp": {
+      "steps": [
+        {
+          "venue": "textedit",
+          "kind": "typeText",
+          "at": [
+            1795980564884,
+            1795980582597
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 121,
+          "caret": {
+            "placed": true,
+            "count": 1,
+            "write": 0,
+            "caret": {
+              "location": 0,
+              "length": 0
+            },
+            "length": 514
+          },
+          "neutral": {
+            "restored": true,
+            "reopened": true,
+            "pressed": 0,
+            "moved": 0,
+            "count": 1,
+            "length": 514,
+            "window": {
+              "number": 1867
+            },
+            "previous": 1831,
+            "sheet": "none"
+          },
+          "confirmed": {
+            "ok": true,
+            "window": 1867,
+            "front": "com.apple.TextEdit",
+            "key": "com.apple.TextEdit",
+            "own": {
+              "number": 1867,
+              "ok": true,
+              "frontmost": true,
+              "focusedWindow": "run",
+              "mainWindow": "run"
+            }
+          },
+          "rebound": {
+            "front": true,
+            "bound": true
+          }
+        },
+        {
+          "venue": "chrome",
+          "kind": "typeText",
+          "at": [
+            1795980582976,
+            1795980588324
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 164,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        },
+        {
+          "venue": "electron",
+          "kind": "typeText",
+          "at": [
+            1795980588745,
+            1795980593885
+          ],
+          "sent": true,
+          "ok": true,
+          "errorName": null,
+          "actMs": 85,
+          "neutral": {
+            "emptied": true,
+            "count": 1,
+            "settable": true,
+            "write": 0,
+            "readBack": 0,
+            "reads": 2
+          }
+        }
+      ]
+    },
+    "probeReadings": {
+      "undoCount": "not readable: Accessibility exposes no undo count (the undo manager's levels are the app's own); Edit > Undo's title and enabled state stand for it",
+      "engineState": "not exposed: no cua-engine --probe mode (input-source, keystroke, focus, text-view, window-frame, watch-activations, cursor) and no engine method reports its observers or its typing latch; the latch shows only per call, in a typeText reply's cua/typeReadback",
+      "points": [
+        {
+          "point": "row 0",
+          "scene": "textedit",
+          "read": true,
+          "elements": 50,
+          "capped": false,
+          "valueMs": 0.41,
+          "valueLength": 514,
+          "undo": {
+            "item": "undo",
+            "action": null,
+            "enabled": false
+          }
+        },
+        {
+          "point": "speed-extra textedit",
+          "scene": "textedit",
+          "read": true,
+          "elements": 51,
+          "capped": false,
+          "valueMs": 0.23,
+          "valueLength": 514,
+          "undo": {
+            "item": "undo",
+            "action": null,
+            "enabled": false
+          }
+        }
+      ]
+    },
+    "activations": {
+      "accounted": [
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795980548101
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795980550349
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795980557787
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795980564991
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795980583084
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795980588902
+        },
+        {
+          "kind": "harness",
+          "key": "activate:textedit",
+          "bundleId": "com.apple.TextEdit",
+          "at": 1795980595109
+        },
+        {
+          "kind": "harness",
+          "key": "activate:chrome",
+          "bundleId": "com.google.chrome.for.testing",
+          "at": 1795980818035
+        },
+        {
+          "kind": "harness",
+          "key": "activate:electron",
+          "bundleId": "io.github.ssfskim.cua.fixture.electron",
+          "at": 1795980952897
+        }
+      ],
+      "unaccounted": []
+    },
+    "electronMode": {
+      "file": "electron-accessibility.jsonl",
+      "records": 99
+    },
+    "preparationCleanup": {
+      "removed": true,
+      "restored": [
+        "state",
+        "run"
+      ],
+      "helpersStopped": [],
+      "engineStop": {
+        "wasRunning": false
+      }
+    },
+    "service": {
+      "helpers": [
+        {
+          "path": "~/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine",
+          "kind": "cua",
+          "origin": "approved engine",
+          "ageSeconds": 15,
+          "startedDuringRun": true
+        }
+      ]
+    },
+    "finished": "2026-11-29T19:37:37.516Z"
+  }
+}

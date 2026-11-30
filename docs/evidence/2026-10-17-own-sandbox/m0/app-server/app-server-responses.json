@@ -205,7 +205,7 @@
       "method": "remoteControl/status/changed",
       "params": {
         "status": "disabled",
-        "serverName": "Mac-mini.local",
+        "serverName": "host.local",
         "installationId": "<withheld>",
         "environmentId": null
       }

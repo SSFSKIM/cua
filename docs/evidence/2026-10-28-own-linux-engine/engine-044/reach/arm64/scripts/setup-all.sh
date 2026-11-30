@@ -5,9 +5,9 @@
 # home-arm64-044 (its own `cua install --engine` from the pin, the engine's sha256 against H9's pin, `check --pinned`).
 # Item 9 and the doctor are not in the reach list (ruling 1102). It stops at the first part that fails.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-h9
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-h9
 H9=cd03a47bde2a484e1c3ecbf07cc97aada720fda7
 L="$D/locked.sh h9-arm64"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/setup-all.log"; }

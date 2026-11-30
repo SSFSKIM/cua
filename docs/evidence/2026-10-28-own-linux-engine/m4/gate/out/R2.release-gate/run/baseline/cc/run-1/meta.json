@@ -7,8 +7,8 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-171",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C.home",
     "token": "8f5b9f36-2bf3-41e5-bc53-c16fa485401d",
     "xSession": {
       "DISPLAY": ":1",
@@ -20,7 +20,7 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -35,7 +35,7 @@
       "count": 8
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C.home",
   "xSession": {
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-335420-223132c7a21c",
@@ -86,7 +86,7 @@
         },
         "cua/taskId": "b34fe1b7-7ea2-495a-acc7-4b7d3d588fbb",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         },
         "cua/taskId": "71f91385-10e3-447f-a7f8-fa88f8d94c43",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -132,7 +132,7 @@
         },
         "cua/taskId": "f21cc70a-9643-4667-85d1-2d07ae59a6b9",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -155,7 +155,7 @@
         },
         "cua/taskId": "7f478b56-3cb3-4c8d-a89d-092868e87056",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -178,7 +178,7 @@
         },
         "cua/taskId": "bf2d301e-af00-4296-b123-8cc5d423f7e4",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "40cb2859-886b-4668-8cd0-28ebfc0aa80a",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -273,11 +273,11 @@
   },
   "engineStop": {},
   "commit": "514f5c62dd6c74b1ed24c48f112ca9c35a70eece",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C",
   "node": "v24.22.1",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -385,7 +385,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-jCtW0C/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {

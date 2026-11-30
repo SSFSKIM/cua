@@ -7,11 +7,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CdpController} from '../../src/browser-service/cdp.mjs';
-import {Deadline} from '../../src/browser-service/budgets.mjs';
+import {Deadline, LATE_ANSWER_MS} from '../../src/browser-service/budgets.mjs';
 import {BrowserServiceError} from '../../src/browser-service/errors.mjs';
 import {InjectedScripts, WORLD_NAME} from '../../src/browser-service/injected.mjs';
 import {ENTER_FRAME, SELECTOR_DEADLINE_EXCEEDED, SelectorEngine, ElementHandle} from '../../src/browser-service/selectors.mjs';
 import {FAKE_INJECTED_SOURCE, el, iframe, pageWorld} from './support/page-world.mjs';
+
+const ATTACH_SETUP = new Set(['Emulation.setFocusEmulationEnabled', 'Page.enable', 'Target.setAutoAttach']);   // an attach's own commands
 
 const TAB = 7;
 const MAIN = `MAIN-${TAB}`;
@@ -66,8 +68,10 @@ test('resolve times out with the vendor\'s sentence and the timeout code; no cal
   const count = browser.calls.length;
   await sleep(150);
   assert.equal(browser.calls.length, count, 'nothing is left polling');
-  for (const call of browser.calls.filter(c => c.op === 'executeCdp' && c.method !== 'Runtime.releaseObject')) {
-    assert.ok(call.timeoutMs > 0 && call.timeoutMs <= 400, `${call.method} carried ${call.timeoutMs}`);
+  // What is left of the budget, and the late answer of a command already sent (#623); the attach's setup, no late answer.
+  for (const call of browser.calls.filter(c => c.op === 'executeCdp' && !/^Runtime\.release/.test(c.method))) {
+    const late = ATTACH_SETUP.has(call.method) ? 0 : LATE_ANSWER_MS;
+    assert.ok(call.timeoutMs > late && call.timeoutMs <= 400 + late, `${call.method} carried ${call.timeoutMs}`);
   }
 });
 
@@ -79,7 +83,10 @@ test('a zero budget makes one attempt, its dispatches bounded by the 3 s action 
   assert.equal(evaluations(browser).length, 1);
   const dispatched = browser.calls.filter(c => c.op === 'executeCdp' && c.method !== 'Runtime.releaseObject');
   assert.ok(dispatched.length > 0);
-  for (const call of dispatched) assert.ok(call.timeoutMs > 2000 && call.timeoutMs <= 3000, `${call.method} carried ${call.timeoutMs}`);
+  for (const call of dispatched) {
+    const late = ATTACH_SETUP.has(call.method) ? 0 : LATE_ANSWER_MS;
+    assert.ok(call.timeoutMs > 2000 + late && call.timeoutMs <= 3000 + late, `${call.method} carried ${call.timeoutMs}`);
+  }
   const found = await selectors.resolve('#here', TAB, {deadline: new Deadline(0)});
   assert.equal(await found.evaluate(e => e.textContent, {deadline: new Deadline(0)}), 'here');
   assert.deepEqual((await selectors.resolveAll('p', TAB, {deadline: new Deadline(0)})).handles.length, 1);

@@ -76,8 +76,9 @@ const GRANT_NAMES = Object.freeze({accessibility: 'Accessibility', screenRecordi
  * rather than its row's verdict: the hosted job signs ad hoc, which doctor's row always warns on (signatureWords), so
  * the row cannot pass there. A failing row is rejected as it stands. Otherwise the approved bundle must be this
  * checkout's build, the engine that answered at its socket that bundle, its three grants held (the hosted approval
- * grants all three) and doctor's launch of it clean; then a warning is accepted only when the bundle is signed ad hoc
- * and no other of the row's warnings (installedRow's: the source build, the grants, the launch, route 3's advice) holds.
+ * grants all three) and doctor's own launch of it, cold and stopped cleanly; then a warning is accepted only when the
+ * bundle is signed ad hoc and no other of the row's warnings (installedRow's: the source build, the grants, the launch,
+ * route 3's advice) holds.
  */
 function approvedInspectionProblem(report, sourceBuild) {
   const engine = row(report, 'engine'), facts = report.engine;
@@ -91,6 +92,9 @@ function approvedInspectionProblem(report, sourceBuild) {
   if (missing.length) return `cua Engine lacks ${missing.map(grant => GRANT_NAMES[grant]).join(', ')}, which the hosted approval grants`;
   const launched = facts.launched;
   if (launched?.replaced || launched?.error) return `doctor's launch of the approved bundle did not end cleanly: ${launched.error ?? launched.detail}`;
+  // The lane witnesses the cold launch and the clean stop: an engine already running is read without either.
+  if (!launched) return 'doctor did not launch the approved bundle (an engine was already running), so its cold launch and clean stop are not witnessed';
+  if (launched.stopped !== true) return `doctor launched the approved bundle (pid ${launched.pid}) but did not stop it${launched.detail ? `: ${launched.detail}` : ''}`;
   if (facts.routeAdvice?.length) return `doctor's engine row warns, route 3 advice for ${facts.routeAdvice.join(', ')}`;
   if (engine.status === 'warn' && facts.signature?.kind !== 'adhoc')
     return `doctor's engine row warns, and the bundle is not signed ad hoc (the one warning this lane expects): ${engine.detail}`;

@@ -9,9 +9,10 @@ import {validateCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {sha256Hex} from '../../scripts/native-matrix/matrix-text.mjs';
 import {emptyFieldCell} from '../../scripts/native-matrix/probe-plan.mjs';
 import {planOf} from '../../scripts/native-matrix/run.mjs';
-import {Stop} from '../../scripts/native-matrix/steps.mjs';
+import {sampleCause} from '../../scripts/native-matrix/front-key.mjs';
+import {HELD_INVALID, Stop} from '../../scripts/native-matrix/steps.mjs';
 import {KOREAN_2SET, MID_SWITCH, NOT_JUDGED, UNICODE_FIELDS, unicodeRowsOf} from '../../scripts/native-matrix/unicode-plan.mjs';
-import {HANGUL_LAYOUT, judgeMidSwitch} from '../../scripts/native-matrix/unicode-run.mjs';
+import {HANGUL_LAYOUT} from '../../scripts/native-matrix/unicode-run.mjs';
 import {matrixSteps, runWith} from './run-doubles.mjs';
 
 const tagOf = code => /cua-matrix-cell: ([\w.]+)/.exec(code)?.[1] ?? null;
@@ -21,10 +22,12 @@ const sources = steps => matrixSteps(steps, 'source').map(a => [a[1], ...(a.incl
 const ENTERED = 30;
 // A source reading as the device reports it: 2-Set engaged (its own layout), or Latin.
 const KOREAN = {current: KOREAN_2SET, layout: HANGUL_LAYOUT}, LATIN = {current: 'com.apple.keylayout.ABC', layout: 'com.apple.keylayout.ABC'};
-// The mid-switch: stopped by the switch after ENTERED units, the field holding exactly those.
+// The mid-switch: stopped by the switch after a key down, with no number (#616), the field holding the text's first
+// ENTERED units.
+const NO_NUMBER = 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
 const midSwitch = c => (tagOf(c) === 'unicode.midSwitch' ? {actMs: 900, callAt: atOf(c), endAt: atOf(c) + 900, late: 0, threw: true, errorName: 'Error',
-  message: `Computer Use server error -10005: The input source changed after ${ENTERED} of ${MID_SWITCH.text.length} characters were entered; get the app's state to see what was typed.`,
-  _meta: {'cua/actionInterval': {startedAt: atOf(c) + 50, endedAt: atOf(c) + 900}, 'cua/entered': ENTERED}}
+  message: `Computer Use server error -10005: ${NO_NUMBER}`,
+  _meta: {'cua/actionInterval': {startedAt: atOf(c) + 50, endedAt: atOf(c) + 900}, 'cua/enteredRange': {low: 0, high: MID_SWITCH.text.length}}}
   : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, ENTERED)), length: ENTERED} : null);
 // The driven scene's context reads Korean when it is brought back (the per-context preference held).
 const contextHeld = {matrix: (base, a) => { const out = base(a); return a[0] === 'source' && a[1] === 'current' ? {...out, answer: KOREAN} : out; }};
@@ -40,18 +43,21 @@ test('cell korean --scene textedit: every row in run order under its source, Acc
   // The run's Latin; then each target's source read with it in front (this double's context always reads Korean): the
   // Latin condition's and the mid-switch's selected there, the one after the switch; the Korean condition's read as
   // held, then read again after the refocus; the composition's Latin with its user window in front (ending any
-  // composition there), then Korean read as held and read again after the refocus; then the per-context condition's,
-  // read and read after the refocus, the user window's Latin, and the read-back after the driven scene came back.
-  assert.deepEqual(sources(steps), ['save', 'per-context off', 'select ABC', 'current', 'select ABC', 'current', 'select ABC', 'select ABC', 'current', 'current',
-    'select ABC', 'current', 'current', 'per-context on', 'current', 'current', 'select ABC', 'current', 'restore']);
+  // composition there), then Korean read as held and read again after the refocus, and the source read after the
+  // probe's key (ruling 1229's record); then the per-context condition's, read and read after the refocus, the user
+  // window's Latin, and the read-back after the driven scene came back.
+  assert.deepEqual(sources(steps), ['state', 'save', 'per-context off', 'select ABC', 'current', 'select ABC', 'current', 'select ABC', 'select ABC', 'current', 'current',
+    'select ABC', 'current', 'current', 'current', 'per-context on', 'current', 'current', 'select ABC', 'current', 'restore']);
   // The mid-switch: the probe's switch scheduled inside the typing, finished after it.
   assert.deepEqual(matrixSteps(steps, 'probe').map(a => a[1]), ['input-source', 'finish', 'keystroke', 'finish']);
   const mid = result.rows.find(r => r.condition === 'midSwitch');
-  assert.deepEqual([mid.outcome.stopped, mid.outcome.entered, mid.outcome.exact], [true, ENTERED, true]);
-  assert.match(mid.outcome.message, /The input source changed after 30 of/, 'the engine\'s sentence is kept on the row');
+  assert.deepEqual([mid.outcome.stopped, mid.outcome.answer, mid.outcome.entered, mid.outcome.length, mid.outcome.prefix], [true, 'none', null, ENTERED, true]);
+  assert.match(mid.outcome.message, /could not confirm how much was entered/, 'the engine\'s sentence is kept on the row');
   // The composition: the probe's ANSI r into the user window (the Electron fixture's field), read back as ㄱ.
   const composing = matrixSteps(steps, 'probe').find(a => a[1] === 'keystroke');
   assert.deepEqual([composing[composing.indexOf('--text') + 1], composing[composing.indexOf('--mode') + 1]], ['r', 'ansiKeys']);
+  // Ruling 1362: the title hash the focus probe read when the user window was selected.
+  assert.equal(composing[composing.indexOf('--title-hash') + 1], (await import('../../scripts/native-matrix/lane.mjs')).DRY_TITLE_HASH);
   assert.ok(result.rows.filter(r => r.condition === 'composing').every(r => r.user === 'electron' && r.outcome.userKept === true && r.interference?.ok === true));
   assert.equal(result.meta.unicode.unusedDeclarations, undefined, 'the run applies no declaration: the judge applies the departures file');
 });
@@ -62,31 +68,45 @@ test('the mid-switch row: a switch outside the typing is retried; a typing the s
   const row = notStopped.result.rows[0];
   assert.deepEqual([row.ok, row.invalid, row.outcome.stopped], [false, undefined, false]);
   const short = await runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex('x'), length: ENTERED} : midSwitch(c))});
-  assert.equal(short.result.rows[0].outcome.exact, false);
+  assert.deepEqual([short.result.rows[0].ok, short.result.rows[0].outcome.prefix], [false, false]);
   const outside = await runWith({plan, cellName: 'korean',
     cell: c => (tagOf(c) === 'unicode.midSwitch' ? {...midSwitch(c), _meta: {...midSwitch(c)._meta, 'cua/actionInterval': {startedAt: atOf(c) + 500, endedAt: atOf(c) + 900}}} : midSwitch(c))});
   assert.equal(outside.result.rows[0].attempts, 2, 'the second attempt aimed at the measured interval');
   assert.equal(outside.result.rows[0].invalid, undefined);
 });
 
-// #186's oracle: the count in the engine's own sentence, the meta's count and the field's committed prefix (its length,
-// and its hash against the text's first units) must all agree.
-test('the mid-switch judgement holds the sentence\'s count to the field-backed offset, and the meta\'s too', () => {
-  const text = MID_SWITCH.text;
-  const sentence = (n, of = text.length) => `Computer Use server error -10005: The input source changed after ${n} of ${of} characters were entered; get the app's state to see what was typed.`;
-  const field = n => ({length: n, hash: sha256Hex(text.slice(0, n))});
-  const judge = ({n = 30, said = n, of = text.length, entered = n, held = field(n), threw = true} = {}) =>
-    judgeMidSwitch({threw, message: sentence(said, of), entered, field: held, text});
-  assert.deepEqual(judge(), {stopped: true, exact: true, sentenceEntered: 30, sentenceAgrees: true, ok: true});
-  // The sentence one short of the field (#186's defect), the meta right: fails on the sentence.
-  assert.deepEqual(judge({said: 29}), {stopped: true, exact: true, sentenceEntered: 29, sentenceAgrees: false, ok: false});
-  // Both counts one short of what the field holds: not exact, and the sentence disagrees with the field.
-  assert.deepEqual(judge({said: 29, entered: 29}), {stopped: true, exact: false, sentenceEntered: 29, sentenceAgrees: false, ok: false});
-  assert.equal(judge({of: text.length + 1}).ok, false, 'the sentence names another request\'s length');
-  assert.equal(judge({held: {length: 30, hash: sha256Hex('x')}}).ok, false, 'the field holds other text');
-  assert.equal(judge({threw: false}).stopped, false);
-  assert.deepEqual(judgeMidSwitch({threw: true, message: 'Computer Use server error -10005: Timed out', entered: 30, field: field(30), text}),
-    {stopped: false, exact: true, sentenceEntered: null, sentenceAgrees: false, ok: false});
+test('#616 (ruling 1300): a mid-switch passes on no number after a key down, or on 0 with beforeInput and the field unchanged before any; a number anywhere else fails', async () => {
+  const plan = {...planOf('korean', {scene: 'textedit'}), unicode: {fields: ['textedit'], conditions: ['midSwitch']}};
+  const total = MID_SWITCH.text.length;
+  const answered = ({sentence, meta, length}) => runWith({plan, cellName: 'korean', cell: c => (tagOf(c) === 'unicode.midSwitch'
+    ? {...midSwitch(c), message: `Computer Use server error -10005: ${sentence}`, _meta: {'cua/actionInterval': midSwitch(c)._meta['cua/actionInterval'], ...meta}}
+    : tagOf(c) === 'unicode.midSwitch.check' ? {hash: sha256Hex(MID_SWITCH.text.slice(0, length)), length} : midSwitch(c))}).then(out => out.result.rows[0]);
+  const range = {'cua/enteredRange': {low: 0, high: total}};
+  const zero = `The input source changed after 0 of ${total} characters were entered.`;
+  const count = n => `The input source changed after ${n} of ${total} characters were entered, as the field reads back; type the rest from there.`;
+
+  // The hosted case, 70 in the field: no number passes.
+  const hosted = await answered({sentence: NO_NUMBER, meta: range, length: 70});
+  assert.deepEqual([hosted.ok, hosted.outcome.answer, hosted.outcome.sentenceAgrees, hosted.outcome.prefix, hosted.outcome.entered], [true, 'none', true, true, null]);
+  const before = await answered({sentence: zero, meta: {'cua/entered': 0, 'cua/beforeInput': true}, length: 0});
+  assert.deepEqual([before.ok, before.outcome.answer, before.outcome.beforeInput], [true, 'zero', true]);
+
+  for (const [label, answer] of [
+    ['the hosted 67 against 70', {sentence: count(67), meta: {'cua/entered': 67}, length: 70}],
+    ['a count the field agrees with', {sentence: count(70), meta: {'cua/entered': 70}, length: 70}],
+    ['a count beside no number', {sentence: NO_NUMBER, meta: {...range, 'cua/entered': 70}, length: 70}],
+    ['a low end that is not 0', {sentence: NO_NUMBER, meta: {'cua/enteredRange': {low: 28, high: total}}, length: 70}],
+    ['a high end that is not the whole text', {sentence: NO_NUMBER, meta: {'cua/enteredRange': {low: 0, high: 70}}, length: 70}],
+    ['no range beside no number', {sentence: NO_NUMBER, meta: {}, length: 70}],
+    ['no number with beforeInput', {sentence: NO_NUMBER, meta: {...range, 'cua/beforeInput': true}, length: 70}],
+    ['"at least" (withdrawn)', {sentence: NO_NUMBER.replace('entered;', `entered: at least 28 of ${total} characters;`), meta: range, length: 70}],
+    ['0 without beforeInput', {sentence: zero, meta: {'cua/entered': 0}, length: 0}],
+    ['0 with the field changed', {sentence: zero, meta: {'cua/entered': 0, 'cua/beforeInput': true}, length: 3}],
+    ['0 with a range beside it', {sentence: zero, meta: {'cua/entered': 0, 'cua/beforeInput': true, ...range}, length: 0}],
+  ]) {
+    const out = await answered(answer);
+    assert.deepEqual([out.ok, out.outcome.sentenceAgrees], [false, false], label);
+  }
 });
 
 test('a composition the user window did not show, or a per-context context that did not hold, leaves those rows invalid; a row that disturbed the composition fails and the rest are invalid', async () => {
@@ -97,7 +117,20 @@ test('a composition the user window did not show, or a per-context context that 
     return a[0] === 'read' && out.focus && out.focus.valueHash === sha256Hex('ㄱ') ? {...out, focus: {...out.focus, valueHash: sha256Hex('r')}} : out;
   }}});
   assert.ok(noComposition.result.rows.filter(r => r.condition === 'composing').every(r => /no composition in progress/.test(r.invalid)));
-  assert.ok(noComposition.result.rows.filter(r => r.condition === 'perContext').every(r => /did not read Korean afterwards/.test(r.invalid)), 'the dry context reads Latin when brought back');
+  // What the field read instead is named (pilot C-2: composing@textedit's rows said only that the jamo was not read).
+  // A field that never composed was given every attempt (ruling 1229).
+  assert.ok(noComposition.result.rows.filter(r => r.condition === 'composing').every(r => /\(it read the probe's raw key, uncomposed\); 3 attempts$/.test(r.invalid)));
+  assert.equal(noComposition.result.meta.unicode.readings.find(r => r.when === 'composing@textedit').read, 'raw key');
+  // A context that did not read Korean back: NO VERDICT `venue`, naming the read-back (pilot C-2 and the mini alike: the
+  // preference read on, the context read ABC after its reactivation), never a sample counted against an engine.
+  const perContext = noComposition.result.rows.filter(r => r.condition === 'perContext');
+  assert.ok(perContext.length > 0);
+  for (const r of perContext) {
+    assert.match(r.venueInput, /^the per-context preference read on, but the driven scene's context did not read Korean after its reactivation \(the source read com\.apple\.keylayout\.ABC/);
+    assert.match(r.venueInput, /\(#577: the scene apps launch before the per-context preference is written\)$/, 'its ticket cited');
+    assert.equal(r.invalid, r.venueInput);
+    assert.equal(sampleCause(r).category, 'venue');
+  }
   // The second composing row's act changes the user's field.
   let acts = 0, disturbed = false;
   const run = await runWith({plan: {...plan, unicode: {fields: ['chrome'], conditions: ['composing']}}, cellName: 'korean',
@@ -173,6 +206,29 @@ test('Korean counts only on its layout after the target is refocused: a selectio
     JSON.stringify(raw.result.rows[0]));
 });
 
+// Off a hosted runner nothing is selected, so a source that reads otherwise during the refocus is the owner's switch:
+// NO VERDICT ownerInput. A refocus whose activation failed is not: it stays a generic invalid row.
+test('off a hosted runner: a source switched during the Korean refocus is NO VERDICT ownerInput; a failed refocus activation stays invalid', async () => {
+  const plan = {...planOf('korean', {scene: 'textedit'}), unicode: {fields: ['textedit'], conditions: ['korean']}};
+  const owner = {writable: false, refused: 'off a GitHub-hosted runner … (ruling 1188)', ...KOREAN, perContext: false};
+  const run = ({readAfterRefocus = KOREAN, refocusFails = false}) => {
+    let reads = 0;
+    return runWith({plan, cellName: 'korean', ops: {matrix: (base, a) => {
+      if (a[0] === 'source' && a[1] === 'state') return {...base(a), answer: owner};
+      if (a[0] === 'source' && a[1] === 'current') { reads += 1; return {...base(a), answer: reads === 1 ? KOREAN : readAfterRefocus}; }
+      // Only the refocus fails: the activation away from textedit once its source was read.
+      if (refocusFails && reads > 0 && a[0] === 'step' && a[1] === 'activate' && a[2] !== 'textedit') { const out = base(a); return {...out, answer: {...out.answer, ok: false, reason: 'did not come to the front'}}; }
+      return base(a);
+    }}});
+  };
+  const switched = await run({readAfterRefocus: LATIN});
+  assert.ok(switched.result.rows.length > 0 && switched.result.rows.every(r => sampleCause(r).category === 'ownerInput'), JSON.stringify(switched.result.rows[0]));
+  assert.match(switched.result.rows[0].ownerInput, /ruling 1188.*; the row needs the input source com\.apple\.inputmethod\.Korean\.2SetKorean, and the source read com\.apple\.keylayout\.ABC in textedit after its refocus$/);
+  assert.deepEqual(sources(switched.steps).filter(s => !['current', 'state'].includes(s)), [], 'nothing selected');
+  const failed = await run({refocusFails: true});
+  assert.ok(failed.result.rows.length > 0 && failed.result.rows.every(r => !r.ownerInput && /^textedit could not be refocused after the Korean source was selected/.test(r.invalid)), JSON.stringify(failed.result.rows[0]));
+});
+
 test('the per-context condition reads the driven scene\'s source again for a while after bringing it back, since the switch follows the activation', async () => {
   const plan = {...planOf('korean', {scene: 'chrome'}), unicode: {fields: ['chrome'], conditions: ['perContext']}};
   // Chrome's context reads Latin on the first reading after it comes back, Korean on the second.
@@ -214,7 +270,7 @@ test('each target\'s source is read with the target in front and selected there 
     return out;
   }};
   const {steps, result} = await runWith({plan, cellName: 'korean', ops: drifted});
-  assert.deepEqual(sources(steps), ['save', 'per-context off', 'select ABC', 'current', 'select ABC', 'current', 'select Korean.2SetKorean', 'current', 'restore']);
+  assert.deepEqual(sources(steps), ['state', 'save', 'per-context off', 'select ABC', 'current', 'select ABC', 'current', 'select Korean.2SetKorean', 'current', 'restore']);
   assert.ok(result.rows.every(r => r.ok === true && !r.invalid));
   // The Korean source never holds in Chrome's context: its rows invalid, the Latin ones judged.
   const refused = {matrix: (base, a) => (a[0] === 'source' && a[1] === 'select' && a.includes(KOREAN_2SET) ? {answer: {selected: false, ...LATIN}, at: [1, 2]} : base(a))};
@@ -231,7 +287,8 @@ test('the pressKey row is read back as 가 under engaged Korean and rk under Lat
   const {result} = await runWith({plan, cellName: 'korean', calls});
   const keyed = result.rows.filter(r => r.method === 'pressKey');
   assert.deepEqual(keyed.map(r => [r.id, r.ok, r.invalid ?? null]), [...UNICODE_FIELDS.map(f => [`${f}/latin/pressKey.rk`, true, null]), ...UNICODE_FIELDS.map(f => [`${f}/korean/pressKey.rk`, true, null])]);
-  const checks = text => calls.filter(c => c.code.includes(`const exact = __hash === ${JSON.stringify(sha256Hex(text))}`)).length;
+  // The row's settling read-back (ruling 1197) holds the expected text's hash.
+  const checks = text => calls.filter(c => c.code.includes(`const __want = ${JSON.stringify(sha256Hex(text))}`)).length;
   assert.deepEqual([checks('가'), checks('rk')], [3, 3], 'each field\'s Korean row reads back 가, its Latin row rk');
   // 2-Set selected and read back as the source, its layout still ABC after the refocus: not engaged, so not counted.
   const raw = {matrix: (base, a) => {
@@ -309,4 +366,123 @@ test('a lane-integrity failure in the per-context setup is never recovered: afte
   assert.ok(result.problems.some(p => /a result attested the vendor engine, not the requested cua: the lane stopped/.test(p)), JSON.stringify(result.problems));
   assert.ok(!result.rows.some(r => r.condition === 'perContext'), 'no row is made up from a stopped lane');
   assert.ok(!result.meta.unicode.readings.some(r => r.setupError), 'not taken for the condition\'s own failure');
+});
+
+// The minor of fix wave 3: replayd's capture alert in front at the mid-switch's key guard on a hosted run. The typing is
+// never sent, the input-source probe is still finished, Latin is selected again, and the row is NO VERDICT `alert`.
+test('the mid-switch row on a hosted run: the typing the capture alert held is never sent; the probe finished, Latin restored, the row skipped', async () => {
+  const UNC = 'com.apple.UserNotificationCenter';
+  const plan = {...planOf('korean', {scene: 'chrome'}), unicode: {fields: ['chrome'], conditions: ['midSwitch']}};
+  let armed = false, pending = false;
+  const calls = [];
+  const {result, steps} = await runWith({plan, cellName: 'korean', calls, cell: midSwitch, env: {RUNNER_ENVIRONMENT: 'github-hosted'}, ops: {matrix: (base, a) => {
+    if (a[0] === 'probe' && a[1] === 'input-source') armed = true;
+    // The guard's read, the first after the probe was scheduled: UserNotificationCenter in front, then gone.
+    if (a[0] === 'read' && armed) {
+      armed = false; pending = true;
+      const x = base(a);
+      return {...x, reading: {...x.reading, frontmost: {pid: 77, bundleId: UNC, owned: false}}, frontKey: {front: UNC, key: UNC}};
+    }
+    if (a[0] === 'alerts' && a[1] === 'check' && pending) {
+      pending = false;
+      return {abort: false, export: {alerts: [], keywords: [], unknown: {count: 0, windows: []}, held: {count: 1, windows: [{bundleId: UNC, layer: 8, titled: null, size: null}]}}, at: base(a).at};
+    }
+    return base(a);
+  }}});
+  assert.equal(result.complete, true, JSON.stringify(result.problems));
+  assert.deepEqual(validateCellResult(result), []);
+  assert.ok(!calls.some(c => tagOf(c.code) === 'unicode.midSwitch'), 'the typing was never sent');
+  const probes = matrixSteps(steps, 'probe').map(a => a[1]);
+  assert.deepEqual(probes.slice(probes.indexOf('input-source')), ['input-source', 'finish'], 'the scheduled switch was finished');
+  const after = sources(steps).slice(sources(steps).lastIndexOf('select 2SetKorean') + 1);
+  assert.ok(after.includes('select ABC'), `Latin selected again after the switch: ${after.join(', ')}`);
+  const row = result.rows.find(r => r.condition === 'midSwitch');
+  assert.deepEqual([row.ok, row.invalid, row.frontKey.before.front], [false, HELD_INVALID, UNC]);
+  assert.equal(sampleCause({...row, hosted: true}).category, 'alert');
+  assert.equal(row.error, undefined, 'Latin read back');
+});
+
+// Ruling 1188: off a GitHub-hosted runner the device writes no input source or preference. The run reads the owner's
+// (here Korean 2-Set, the preference off): the Korean condition runs under it, and every row that needs another
+// source, or a switch during it, is NO VERDICT `ownerInput`, its cause naming what it needed. Nothing is saved,
+// selected, written or restored.
+test('off a hosted runner: the rows the owner\'s source allows run; the rest are NO VERDICT ownerInput, and nothing is switched', async () => {
+  const owner = {writable: false, refused: 'off a GitHub-hosted runner the harness never selects an input source or writes com.apple.HIToolbox (ruling 1188)', ...KOREAN, perContext: false};
+  const ops = {matrix: (base, a) => (a[0] === 'source' && a[1] === 'state' ? {...base(a), answer: owner} : a[0] === 'source' && a[1] === 'current' ? {...base(a), answer: KOREAN} : base(a))};
+  const {code, steps, result} = await runWith({plan: planOf('korean', {scene: 'textedit'}), cellName: 'korean', cell: midSwitch, ops});
+  assert.equal(code, 0, JSON.stringify(result.problems));
+  assert.deepEqual(validateCellResult(result), []);
+  assert.deepEqual(sources(steps).filter(s => !['current', 'state'].includes(s)), [], 'never saved, selected, written or restored: only read');
+  assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'input-source'), [], 'no switch scheduled');
+  assert.deepEqual(result.meta.inputSource, {written: false, refused: owner.refused, owner: {source: KOREAN_2SET, perContext: false}, perContextOff: true, latin: false});
+  const byCondition = c => result.rows.filter(r => r.condition === c);
+  assert.ok(byCondition('korean').length > 0 && byCondition('korean').every(r => r.ok === true && !r.invalid && !r.ownerInput), JSON.stringify(byCondition('korean')[0]));
+  for (const c of ['latin', 'midSwitch', 'composing', 'perContext']) {
+    assert.ok(byCondition(c).length > 0, c);
+    for (const r of byCondition(c)) {
+      assert.equal(sampleCause(r).category, 'ownerInput', `${c}: ${JSON.stringify(r)}`);
+      assert.match(r.ownerInput, /^off a GitHub-hosted runner .*ruling 1188.*; the row needs /);
+    }
+  }
+  assert.match(byCondition('latin')[0].ownerInput, /the row needs the input source com\.apple\.keylayout\.ABC, the owner's is com\.apple\.inputmethod\.Korean\.2SetKorean$/);
+  assert.match(byCondition('midSwitch')[0].ownerInput, /the row needs the input source switched to com\.apple\.inputmethod\.Korean\.2SetKorean during its typing$/);
+  assert.match(byCondition('perContext')[0].ownerInput, /the per-context input preference \(com\.apple\.HIToolbox AppleGlobalTextInputProperties TextInputGlobalPropertyPerContextInput\) on, the owner's is off, and /);
+});
+
+// The owner may switch during a run: off a hosted runner each field's rows are held against a reading taken at that
+// field, never the run's first. Here the owner is on Korean at the start and on ABC from the first field on: the Latin
+// rows run, the Korean ones are NO VERDICT ownerInput naming ABC, and the change is kept.
+test('off a hosted runner the owner\'s values are read again at each field: a change is followed and kept, and its rows are NO VERDICT ownerInput', async () => {
+  let reads = 0, current = KOREAN;
+  const ops = {matrix: (base, a) => {
+    if (a[0] === 'source' && a[1] === 'state') {
+      reads += 1;
+      if (reads > 1) current = LATIN;
+      return {...base(a), answer: {writable: false, refused: 'off a GitHub-hosted runner … (ruling 1188)', ...current, perContext: false}};
+    }
+    return a[0] === 'source' && a[1] === 'current' ? {...base(a), answer: current} : base(a);
+  }};
+  const {code, steps, result} = await runWith({plan: planOf('korean', {scene: 'textedit'}), cellName: 'korean', cell: midSwitch, ops});
+  assert.equal(code, 0, JSON.stringify(result.problems));
+  assert.deepEqual(validateCellResult(result), []);
+  const byCondition = c => result.rows.filter(r => r.condition === c);
+  const fields = new Set(result.rows.map(r => `${r.condition}:${r.scene}`)).size;
+  assert.equal(sources(steps).filter(s => s === 'state').length, 1 + fields, 'the start, then once at each condition\'s field');
+  assert.ok(byCondition('latin').length > 0 && byCondition('latin').every(r => r.ok === true && !r.ownerInput), JSON.stringify(byCondition('latin')[0]));
+  assert.ok(byCondition('korean').length > 0 && byCondition('korean').every(r => sampleCause(r).category === 'ownerInput'));
+  assert.match(byCondition('korean')[0].ownerInput, /the row needs the input source com\.apple\.inputmethod\.Korean\.2SetKorean, the owner's is com\.apple\.keylayout\.ABC$/);
+  assert.deepEqual(result.meta.inputSource.drift, [{at: `unicode latin:${byCondition('latin')[0].scene}`, from: {source: KOREAN_2SET, perContext: false}, to: {source: LATIN.current, perContext: false}}]);
+  assert.deepEqual(sources(steps).filter(s => !['current', 'state'].includes(s)), [], 'never saved, selected, written or restored');
+  // A change inside the field, after its boundary's reading: the source read with the field in front decides, and the
+  // rows are NO VERDICT ownerInput, not a generic invalid one.
+  const inside = {matrix: (base, a) => (a[0] === 'source' && a[1] === 'state' ? {...base(a), answer: {writable: false, refused: 'off a GitHub-hosted runner … (ruling 1188)', ...LATIN, perContext: false}}
+    : a[0] === 'source' && a[1] === 'current' ? {...base(a), answer: KOREAN} : base(a))};
+  const late = await runWith({plan: planOf('korean', {scene: 'textedit'}), cellName: 'korean', cell: midSwitch, ops: inside});
+  const latin = late.result.rows.filter(r => r.condition === 'latin');
+  assert.ok(latin.length > 0 && latin.every(r => sampleCause(r).category === 'ownerInput'), JSON.stringify(latin[0]));
+  assert.match(latin[0].ownerInput, /ruling 1188.*; the row needs the input source com\.apple\.keylayout\.ABC, and the source read com\.apple\.inputmethod\.Korean\.2SetKorean with textedit in front$/);
+});
+
+// Ruling 1189: a source the runner's setup could not enable is never selected; every row selecting it is NO VERDICT
+// `venue`, naming it, and never runs under the US layout to be judged.
+test('a source the venue could not enable: its rows are NO VERDICT venue naming it, never selected; the rest run', async () => {
+  const ops = {matrix: (base, a) => {
+    if (a[0] === 'source' && a[1] === 'state') { const out = base(a); return {...out, answer: {...out.answer, venueMissing: [KOREAN_2SET]}}; }
+    return base(a);
+  }};
+  const {code, steps, result} = await runWith({plan: planOf('korean', {scene: 'textedit'}), cellName: 'korean', cell: midSwitch, ops});
+  assert.equal(code, 0, JSON.stringify(result.problems));
+  assert.deepEqual(validateCellResult(result), []);
+  assert.ok(!sources(steps).some(s => s.includes('2SetKorean')), 'Korean 2-Set never selected');
+  assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'input-source'), [], 'no switch to it scheduled');
+  assert.deepEqual(result.meta.inputSource.venueMissing, [KOREAN_2SET]);
+  const byCondition = c => result.rows.filter(r => r.condition === c);
+  assert.ok(byCondition('latin').length > 0 && byCondition('latin').every(r => r.ok === true && !r.invalid), 'the Latin rows need ABC only');
+  for (const c of ['korean', 'midSwitch', 'composing', 'perContext']) {
+    assert.ok(byCondition(c).length > 0, c);
+    for (const r of byCondition(c)) {
+      assert.deepEqual(sampleCause(r), {category: 'venue', detail: r.venueInput}, c);
+      assert.match(r.venueInput, /^the runner's setup could not enable com\.apple\.inputmethod\.Korean\.2SetKorean \(TISEnableInputSource did not read it back as enabled and selectable in TIS's list; ruling 1189\): the row needs it, and is never run under the US layout$/);
+    }
+  }
 });

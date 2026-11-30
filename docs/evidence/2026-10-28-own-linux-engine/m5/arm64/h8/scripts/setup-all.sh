@@ -5,9 +5,9 @@
 # H8's pin, `check --pinned`), then item 9 (the fresh-home install and doctor) and the doctor on the pinned home, on a
 # private display. It stops at the first part that fails.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task136
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t136-h8
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t136-h8
 H8=048140a2bde0f6398cc910c1aa14ecf2e7e51004
 L="$D/locked.sh h8-arm64"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$T/setup-all.log"; }

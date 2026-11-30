@@ -60,7 +60,13 @@ function diagnostics(expected,context,origin){
   return isDeepStrictEqual(JSON.parse(match[1]),expected);
  };
 }
-supplements.set('click',[contract('diagnostics-sampling',scratch('/visible-dom-dense.html',`await scratch.playwright.locator(${JSON.stringify(sampleSelector)}).click({timeoutMs:1000});return true;`),diagnostics(sampling,'waiting on click for selector '+sampleSelector,/strict mode violation/i))]);
+// A strict-mode violation is thrown on the locator's first resolution, so the budget only bounds how long that first
+// resolution may take: 251 matches on a dense page, in a scratch tab opened inactive. At 1000 ms that resolution ran out on a
+// loaded hosted runner before it answered, a CDP Runtime.evaluate timeout instead of the violation (#606); 10000 ms, then
+// the host's own bound on a CDP command, leaves the answer unchanged and only stops the budget from being the tighter one.
+// Since #623 (ruling 1306) the host's bound is 20 s, the tab is readied ahead of the budget and a resolution command
+// already sent gets 10 s more; the cell's 10000 ms and its expected answer stand, declared unchanged.
+supplements.set('click',[contract('diagnostics-sampling',scratch('/visible-dom-dense.html',`await scratch.playwright.locator(${JSON.stringify(sampleSelector)}).click({timeoutMs:10000});return true;`),diagnostics(sampling,'waiting on click for selector '+sampleSelector,/strict mode violation/i))]);
 // The no-matches wait runs out of its 100 ms, and two deadlines race to name the error's first line: the locator's
 // ("Playwright selector deadline exceeded") or a CDP command's own ("Timed out after 1ms waiting for CDP command
 // Runtime.evaluate.", or Page.createIsolatedWorld's on a slow scratch tab), on either host and on load alone (#168). No
@@ -160,6 +166,9 @@ const boundaryMessage=emptyResponse+'\nwaiting on click for selector .row\nLocat
 // Author a stable observation before emitting raw MCP: generated projector spelling varies
 // across clients. The real-Chrome sampling cell proves its behavior; this trace retains
 // every non-script field and attests that the diagnostic command supplied nonempty code.
+// Declared (#623, fix wave 1, P1-2): cua's client marks its diagnostic read `diagnostic: true`, so that cua's service
+// bounds it hard at its 1 s (no readying, no late answer); the vendor's client sends no such field. The observation
+// leaves out exactly that marker; any other value of the field is kept, and fails the contract.
 const boundaryAction=boundaryContract('action-diagnostics',`
 await __boot('boundary-double');
 ${reply('playwright_locator_click',null)}
@@ -169,8 +178,8 @@ try{await tab.playwright.locator('.row').click({timeoutMs:88});error={rejected:f
 return {error,commands:(await __trace()).slice(before).map(command=>{
  const value=__command(command);
  if(value.type!=='playwright_evaluate')return value;
- const {script,...fields}=value;
- return {...fields,scriptPresent:typeof script==='string'&&script.trim().length>0};
+ const {script,diagnostic,...fields}=value;
+ return {...fields,...(diagnostic===undefined||diagnostic===true?{}:{diagnostic}),scriptPresent:typeof script==='string'&&script.trim().length>0};
 })};
 `,valueIs({error:{rejected:true,message:boundaryMessage},commands:[
  wire('playwright_locator_click',{selector:'.row',timeout_ms:88,client_timeout_ms:88}),

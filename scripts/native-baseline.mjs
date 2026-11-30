@@ -35,12 +35,13 @@
 //     cell that fails because the engine did not launch is recorded as that (meta.engineLaunch), never as a timing.
 //     TextEdit is brought to the front after the bind (setup.activate, not judged), and every key cell runs only while
 //     the run's TextEdit process is frontmost (#162, by pid).
-//     --engine vendor|cua [--engine-bin <path>] (required for a Linux computer run, #171;
+//     --engine cua [--engine-bin <path>] (required for a Linux computer run, #171;
 //     docs/doperpowers/specs/2026-10-28-own-linux-engine-design.md, The facade suites): the native engine on cua's own
-//     host, the only one Linux serves (CUA_NATIVE_ENGINE), and on the cua lane the cua-engine on the device to run in
+//     host, the only one Linux serves (CUA_NATIVE_ENGINE), and the cua-engine on the device to run in
 //     place of the one installed in the run's home (CUA_LINUX_ENGINE_BIN; before the first release, the local build).
-//     No approved engine: that is macOS's. The run is complete only when the requested engine, at the executable the
-//     lane names, was the only engine below the run's serves (read by /proc/<pid>/exe, ./native-baseline/linux.mjs).
+//     No approved engine: that is macOS's. --engine vendor is refused on Linux since #171 M6b (cua 0.30.0 removed
+//     the vendor's engine there), naming where the last vendor lanes are stored; compare --engines still judges them.
+//     The run is complete only when the requested engine, at the executable the lane names, was the only engine below the run's serves (read by /proc/<pid>/exe, ./native-baseline/linux.mjs).
 //     --pinned-check (the cua lane on its installed engine, #171 M5): after the preparation and before any session,
 //     the run's own home is checked by the pinned rule on the device (scripts/linux-engine-gate/gate.mjs check); a home
 //     it refuses ends the run, and the rule's record is the run's `pinnedEngine` (meta.json).
@@ -204,7 +205,7 @@ async function runPrepared({device, out, host, engine, approvedEngine, approvedR
   if (!ADAPTERS[pre.platform]) throw new Error(`the native baseline has no adapter for ${pre.platform}`);
   const adapter = surface === 'browser' ? browserAdapter(ADAPTERS[pre.platform]) : ADAPTERS[pre.platform];
   if (pre.dirty) throw new Error('the parity clone is dirty');
-  if (!pre.release) throw new Error('no runtime installed in the device home');
+  if (!pre.release) throw new Error(`no runtime installed in the device home${pre.runtimeError ? `: ${pre.runtimeError}` : ''}`);
   if (!pre.sandbox?.mode) throw new Error(`the serve's sandbox policy could not be resolved on the device (${pre.sandbox?.error ?? 'not reported'})`);
   const refusal = adapter.refuse(pre);
   if (refusal) throw new Error(refusal);
@@ -247,7 +248,7 @@ async function runPrepared({device, out, host, engine, approvedEngine, approvedR
     ...(nativeEngine ? {nativeEngine, engineStop: {start: prepared.engineStop}} : {}),
     ...(pinnedEngine ? {pinnedEngine} : {})};
   Object.assign(meta, {commit: pre.commit, checkout: pre.checkout, home: pre.home, node: pre.node, ...(pre.ownNode ? {ownNode: pre.ownNode} : {}), runtime: {release: pre.release}, sandbox: pre.sandbox, hardware: pre.hardware, os: pre.os, display: pre.display,
-    hosted: hostedRun.hosted, runner: hostedRun.runner});
+    hosted: hostedRun.hosted, runner: hostedRun.runner, ...(hostedRun.venue ? {venue: hostedRun.venue} : {})});
   adapter.start(meta, pre);
   log(`device ${device} (${pre.platform}): ${[pre.hardware?.model, pre.hardware?.chip].filter(Boolean).join(', ')} ${pre.os?.name ?? ''} ${pre.os?.version ?? ''}, runtime ${pre.release}, clone ${pre.commit.slice(0, 10)}, host ${host}${nativeEngine?.approved ? `, engine ${engine} (approved build ${nativeEngine.approved.build.slice(0, 12)})` : nativeEngine ? `, engine ${engine} (${nativeEngine.expected})` : ''}, ${surface} surface`);
   const ops = io.device ? io.device(adapter, {pre, display}) : adapter.device(remote, {pre, display});
@@ -337,10 +338,13 @@ async function runPrepared({device, out, host, engine, approvedEngine, approvedR
     if (r.timedOut) stop(`${what} timed out; no further input was sent (a prompt may be waiting on the device, never answered by the harness)`);
     return r;
   };
-  // `hold`: the rows are returned, not written, for a caller that validates the series afterwards.
-  const measure = async (op, n, code, {hold = false} = {}) => {
+  // `hold`: the rows are returned, not written, for a caller that validates the series afterwards. `before(sample,
+  // held)`: run before each sample's cell, outside its time (the alert guard's check, scripts/native-baseline/macos.mjs),
+  // which may refuse it by throwing; `held` is the series' rows taken and not yet written (none without `hold`).
+  const measure = async (op, n, code, {hold = false, before = null} = {}) => {
     const rows = [];
     for (let sample = 1; sample <= n; sample++) {
+      if (before) await before(sample, hold ? rows : []);
       const r = record(op, sample, guard(await js(warm, code), `${op} sample ${sample}`));
       rows.push(hold ? r : emit(r));
     }
@@ -463,7 +467,26 @@ export function summary(dir) {
 // failure (`UNDETERMINED AFTER TOP-UP ...`), or unproved under a declared gap (`UNPROVED ...`, not a pass). `declared`
 // replaces compare.mjs DECLARED_ENGINE_GAPS, for tests; the command line takes no declaration. -> 0 only on a PASS
 // verdict: an unproved series is reported from the comparison's list, never from this status.
+// A lane with no complete run to compare: none at all (a hosted sitting skips the runs after one the alert guard stopped,
+// scripts/hosted-sittings/plan.mjs), a run directory not whole, or only incomplete runs. -> why, or null when it has one.
+function noCompleteRun(dir) {
+  let runs;
+  try { runs = readRuns(dir); } catch (error) { return error.message; }
+  return runs.some(run => run.meta?.complete === true) ? null : `no complete run among ${runs.length} (${runs.map(run => run.name).join(', ')})`;
+}
+
 export function compareDirs(baselineDir, candidateDir, {out, sameHost = false, lanes, topUp, declared} = {}) {
+  // Missing proof, never a failure: the comparison has nothing to judge on such a lane, and says which.
+  const missing = Object.entries({baseline: baselineDir, candidate: candidateDir, ...(topUp ? {'top-up baseline': topUp.baseline, 'top-up candidate': topUp.candidate} : {})})
+    .map(([side, dir]) => [side, dir, noCompleteRun(resolve(dir))]).filter(([, , why]) => why);
+  if (missing.length) {
+    const lines = missing.map(([side, dir, why]) => `the ${side} lane (${resolve(dir)}) has no complete run to compare: ${why}`);
+    const text = `# Comparison not made\n\n${lines.map(line => `- ${line}`).join('\n')}\n\nVERDICT: NO VERDICT\n`;
+    if (out) writeFileSync(resolve(out), text); else process.stdout.write(text);
+    for (const line of lines) console.error(`problem: ${line}`);
+    console.error('VERDICT: NO VERDICT');
+    return 1;
+  }
   const [baseline, candidate] = [baselineDir, candidateDir].map(dir => readRuns(resolve(dir)));
   const extra = topUp && {baseline: readRuns(resolve(topUp.baseline)), candidate: readRuns(resolve(topUp.candidate))};
   const options = {...(extra ? {topUp: extra} : {}), ...(declared ? {declared} : {})};
@@ -496,7 +519,7 @@ export async function main(argv = process.argv.slice(2)) {
     if ((upB.length || upC.length) && (lanes !== 'engines' || upB.length !== 1 || upC.length !== 1)) throw new Error('compare --engines takes one top-up at most: --top-up-baseline and --top-up-candidate, one directory each (the gate\'s R2)');
     return compareDirs(dir, other, {out: values.out, sameHost: values['same-host'], lanes, ...(upB.length ? {topUp: {baseline: upB[0], candidate: upC[0]}} : {})});
   }
-  if (action !== 'run') throw new Error('Usage: native-baseline.mjs prepare --device <declared alias> --commit <SHA> | run --device <declared alias> --experiment <sitting-id> --host vendor|cua [--engine vendor|cua --approved-engine <cua Engine.app>, macOS computer runs] [--host cua --engine vendor|cua [--engine-bin <cua-engine on the device>], Linux computer runs] [--surfaces computer|browser] [--approved-runtime <CUA_HOME>, macOS computer runs] [--node <diagnostic override, cua only>] [--display <X display assertion>] --out <dir> | summary <dir> | compare <vendor-dir> <cua-dir> [--out <file>] | compare --same-host <before-dir> <after-dir> [--out <file>] | compare --engines <vv-dir> <vc-dir> | --hosts <vc-dir> <cc-dir> | --end-to-end <vv-dir> <cc-dir> [--out <file>] | compare --engines <cv-dir> <cc-dir> --top-up-baseline <cv-dir> --top-up-candidate <cc-dir> [--out <file>], Linux');
+  if (action !== 'run') throw new Error('Usage: native-baseline.mjs prepare --device <declared alias> --commit <SHA> | run --device <declared alias> --experiment <sitting-id> --host vendor|cua [--engine vendor|cua --approved-engine <cua Engine.app>, macOS computer runs] [--host cua --engine cua [--engine-bin <cua-engine on the device>], Linux computer runs] [--surfaces computer|browser] [--approved-runtime <CUA_HOME>, macOS computer runs] [--node <diagnostic override, cua only>] [--display <X display assertion>] --out <dir> | summary <dir> | compare <vendor-dir> <cua-dir> [--out <file>] | compare --same-host <before-dir> <after-dir> [--out <file>] | compare --engines <vv-dir> <vc-dir> | --hosts <vc-dir> <cc-dir> | --end-to-end <vv-dir> <cc-dir> [--out <file>] | compare --engines <cv-dir> <cc-dir> --top-up-baseline <cv-dir> --top-up-candidate <cc-dir> [--out <file>], Linux');
   if (!values.device || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(values.device)) throw new Error('run requires --device <ssh alias>');
   if (!HOSTS.includes(values.host)) throw new Error('run requires --host vendor|cua');
   if (!values.out) throw new Error('run requires --out');

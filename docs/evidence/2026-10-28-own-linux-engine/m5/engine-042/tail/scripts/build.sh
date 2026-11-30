@@ -4,7 +4,7 @@
 # copied out by its commit with its sha256 and --version. (task 116's build.sh, its holder and dirs changed)
 # usage: build.sh <checkout> <x64|arm64>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task118
 W=$1; arch=$2
 case $arch in x64) target=x86_64-unknown-linux-musl ;; arm64) target=aarch64-unknown-linux-musl ;; *) exit 2 ;; esac

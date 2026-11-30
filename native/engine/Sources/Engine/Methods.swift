@@ -61,6 +61,9 @@ final class Engine: @unchecked Sendable {
   /// The paste's effect reading of the application's focused element within a budget (Paste.swift `effectReading`): the
   /// live one when nil, replaced in the unit tests (#361's, whose fake fields have no process to read).
   let pasteEffectReading: ((AXUIElement, Double) -> EffectReading?)?
+  /// The paste's notification source (`pasteNotificationSource`), given the effect watch it reports to: the live rule
+  /// when nil, replaced in the unit tests (#600), which post the field's notifications to the watch themselves.
+  let pasteNotifications: ((PasteEffect) -> NotificationSource)?
   /// The agent cursor (Cursor/CursorHub.swift): the live one draws; the default keeps its state and draws nothing.
   let cursor: CursorHub
   /// The after-action watches of closed connections, still running (#237, Activation.swift).
@@ -73,15 +76,20 @@ final class Engine: @unchecked Sendable {
   /// ChromiumReadiness.swift), and the sleeper that wait runs on: the system's, replaced in the unit tests.
   let monotonicClock: () -> Double
   let pause: (Double) -> Void
+  /// The reads that place keyboard events (KeyTarget.swift, #582): the live ones, replaced in the unit tests.
+  let keyTargetReads: KeyTargetReads
   weak var server: Server?
 
   init(paths: ServerPaths, routes: [String: Int] = [:], intervention: InterventionMonitor = InterventionMonitor(),
        screenLocked: @escaping () -> Bool = screenIsLocked, pasteboard: @escaping () -> PasteboardAccess = SystemPasteboard.general,
        pasteActivation: ActivationSystem = ActivationSystem(), pasteEffectReading: ((AXUIElement, Double) -> EffectReading?)? = nil,
+       pasteNotifications: ((PasteEffect) -> NotificationSource)? = nil,
        cursor: CursorHub = CursorHub(), cursorEnabled: Bool = true,
        cursorDebug: CursorDebug? = nil, enablementRecord: EnablementRecord? = nil,
-       clock: @escaping () -> Double = monotonicMilliseconds, sleep: @escaping (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) }) {
+       clock: @escaping () -> Double = monotonicMilliseconds, sleep: @escaping (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) },
+       keyTargetReads: KeyTargetReads = .live()) {
     self.paths = paths
+    self.keyTargetReads = keyTargetReads
     self.monotonicClock = clock
     self.pause = sleep
     self.webAccessibility = WebAccessibility(record: enablementRecord, now: clock)
@@ -94,6 +102,7 @@ final class Engine: @unchecked Sendable {
     self.pasteboardAccess = pasteboard
     self.pasteActivation = pasteActivation
     self.pasteEffectReading = pasteEffectReading
+    self.pasteNotifications = pasteNotifications
     self.cursor = cursor
     // The person acting in an app a cursor acts in turns that cursor half-transparent: from the detector's own ledger.
     intervention.ledger.onRecord = { [cursor] pid in cursor.userActed(pid: pid) }
@@ -167,6 +176,9 @@ final class Engine: @unchecked Sendable {
       // The agent cursor's device switch as read at launch (`cursor` in engine.json).
       "cursor": cursorEnabled ? "on" : "off",
       "cursorDebug": cursorDebug?.rawValue ?? NSNull(),
+      // #582: whether `_AXUIElementGetActualPid` resolved, so keys reach a remote-view panel's service (an Open or Save
+      // panel); false, they go to the app as before, and doctor says so.
+      "actualPid": keyTargetReads.actualPid != nil,
     ]
   }
 
@@ -208,8 +220,8 @@ final class Engine: @unchecked Sendable {
 
   /// `execute`, its request's whole lifecycle. #212: a userIntervened answer of a request that ended a held activation
   /// (a menu span or a focus hold), as it began or while it unwound, names that end among what may have taken effect,
-  /// and so does one whose thread posted an activation or its click anywhere in the request, both read once every one
-  /// of the request's own cleanups has run.
+  /// and so does one whose thread posted an activation, its click or its deactivation anywhere in the request, both read
+  /// once every one of the request's own cleanups has run.
   func execute(_ params: [String: Any], _ connection: ConnectionState, _ receivedAt: Int64, dispatch: MethodDispatch? = nil) throws -> Any {
     let released = connection.menuSpan.released + connection.focusHold.released
     let activationPosts = ActivationPosts.reading
@@ -232,7 +244,14 @@ final class Engine: @unchecked Sendable {
     // The deadline first, before anything is dispatched (the vendor's order, F §8.9); a settle or a launch wait still
     // running when it passes is cancelled as timeoutReached (cua's addition, Skyshot.swift).
     let deadline = (params["deadlineUnixMilliseconds"] as? NSNumber)?.int64Value ?? receivedAt + 120_000
-    guard deadline > receivedAt else { throw EngineError(rpc: .deadlineExceeded, "Request deadline exceeded") }
+    guard deadline > receivedAt else {
+      let expired = EngineError(rpc: .deadlineExceeded, "Request deadline exceeded")
+      // #602: an input method's request refused here dispatched nothing, and its input meta records that, as the
+      // prologue's refusals' do.
+      guard let method = params["method"] as? String, inputMethods.contains(method) else { throw expired }
+      throw withMeta(expired, .beforeInput(ExecutionContext(connection: connection, receivedAt: receivedAt, hidIdleMs: hidIdleMilliseconds(),
+                                                            deadline: deadline, lineage: params["lineage"] as? String)))
+    }
     guard let method = params["method"] as? String else { throw EngineError(rpc: .invalidParams, "Invalid params: method is required") }
     let interval = timingSignposts.isEnabled ? timingSignposts.beginInterval("request", id: timingSignposts.makeSignpostID(), "\(method, privacy: .public)") : nil
     defer { if let interval { timingSignposts.endInterval("request", interval) } }
@@ -262,7 +281,7 @@ final class Engine: @unchecked Sendable {
       try signposted("prologue.lockCheck") { try refuseWhenLocked(isLocked: screenLocked) }
       if method != "list_apps" && (args["app"] != nil || args["pid"] != nil) { target = try signposted("prologue.resolveApp") { try resolveApp(args) } }
     } catch let error as EngineError where inputMethods.contains(method) {
-      throw withMeta(error, InputMeta(context))
+      throw withMeta(error, .beforeInput(context))
     }
     // The cursor's activity (the spec's Design, "Hooks"): every request counts, a keyboard-only one may bring a faded
     // cursor back at its last point in the app; the 5 s idle runs from the end of the last request.
@@ -292,7 +311,7 @@ final class Engine: @unchecked Sendable {
     do {
       try connection.enterMenuSpan(step)
     } catch let error as EngineError where inputMethods.contains(method) {
-      throw withMeta(error, InputMeta(context))
+      throw withMeta(error, .beforeInput(context))
     }
     // The focus hold ends before anything aimed at another app.
     if focusHoldEndsBefore(app: target?.key, heldApp: connection.focusHold.app) { connection.endFocusHold() }
@@ -306,7 +325,7 @@ final class Engine: @unchecked Sendable {
                                      connection: connection, budgetMs: Double(deadline - unixMilliseconds()))
         }
       } catch let error as EngineError {
-        throw withMeta(error, InputMeta(context))
+        throw withMeta(error, .beforeInput(context))
       }
     }
     let spanBefore = connection.menuSpan.serial

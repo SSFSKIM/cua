@@ -10,13 +10,13 @@
     "commit": "3e39d8189451d66bf890055d9439e1f904e21ad1",
     "dirty": false
   },
-  "runDir": "/Users/new/Library/Caches/cua-harness/native-live",
+  "runDir": "/Users/owner/Library/Caches/cua-harness/native-live",
   "checkout": {
     "commit": "3e39d8189451d66bf890055d9439e1f904e21ad1",
     "dirty": false
   },
   "engine": {
-    "bundlePath": "/Users/new/Library/Application Support/cua/engine/cua Engine.app",
+    "bundlePath": "/Users/owner/Library/Application Support/cua/engine/cua Engine.app",
     "build": "b74949b3c7f985c05495d95485a1fb210cf8ab02a575abd7213bba88d96a4875",
     "engineVersion": "0.1.0",
     "approvedAt": "2026-10-21T20:28:58.005Z",
@@ -32,7 +32,7 @@
     "wasRunning": false
   },
   "vendor": {
-    "home": "/Users/new/Library/Application Support/cua-spike-vendor",
+    "home": "/Users/owner/Library/Application Support/cua-spike-vendor",
     "release": "26.928.40906-darwin-arm64",
     "hostAttestation": {
       "host": "vendor",
@@ -50,7 +50,7 @@
         },
         "cua/taskId": "ef56a029-2604-4422-87a2-b18d8eabba1b",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {

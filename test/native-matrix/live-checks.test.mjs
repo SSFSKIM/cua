@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import {
   ABC, FIRST_LINE, KOREAN_2SET, LAST_LINE, NEVER_OBSERVED, allSelected, alertWatch, enablementOf, failureOf, finderCheck, firstLineBold,
   bundlePids, compositionGuard, compositionReading, frontAppAction, inputSourceVerdict, liveRefusals, menuBarItem, menuComparison, menuItemAt, menuItemLabel, minimizeButton, minimizedVerdict,
-  RECOVERY_BOUNDS, parseJournal, parseProcessTable, pendingLaunches, parsePerContext, putBackBoundMs, recoverBoundMs, recoveryPlan, pasteVerdict, perContextRestore, putBackPlan, restoreTarget, textArea, vendorMenuBarIndex, vendorMenuItem, vendorSelectedText, vendorTextAreaIndex,
+  RECOVERY_BOUNDS, parseJournal, parseProcessTable, pendingLaunches, putBackBoundMs, recoverBoundMs, recoveryPlan, pasteVerdict, putBackPlan, restoreTarget, textArea, vendorMenuBarIndex, vendorMenuItem, vendorSelectedText, vendorTextAreaIndex,
 } from '../../scripts/native-matrix/live-checks.mjs';
 import {SkyComputerUseError} from '../../src/services/engine/protocol.mjs';
 
@@ -334,16 +334,41 @@ test('inputSourceVerdict: selected, read back as Korean 2-Set, and the owner\'s 
   assert.deepEqual(notRestored.failed, ['sourceRestored']);
 });
 
-test('the per-context preference: parsed from defaults, restored only where it differs, never invented', () => {
-  assert.equal(parsePerContext('{\n    TextInputGlobalPropertyPerContextInput = 1;\n}\n'), true);
-  assert.equal(parsePerContext('{\n    TextInputGlobalPropertyPerContextInput = 0;\n}'), false);
-  assert.equal(parsePerContext('{\n    SomethingElse = 1;\n}'), null);
-  assert.equal(parsePerContext(null), null);
-  assert.deepEqual(perContextRestore(true, true), {write: false});
-  assert.deepEqual(perContextRestore(false, true), {write: true, value: false});
-  assert.deepEqual(perContextRestore(true, null), {write: true, value: true});
-  assert.match(perContextRestore(null, true).unrestorable, /System Settings/);
-  assert.deepEqual(perContextRestore(null, null), {write: false});
+// Ruling 1188: off a hosted runner nothing is written, so there is nothing to restore; a type_text the owner's input
+// source or preference did not allow is NO VERDICT with its cause, never a pass and never a failed expectation.
+test('pasteVerdict off a hosted runner: nothing written needs no restore; type_text the owner\'s values did not allow is NO VERDICT', () => {
+  const steps = {
+    userInFront: [true, true], text: {ok: true, route: 'paste', posted: true, lands: true}, markdown: {ok: true, route: 'paste', posted: true, lands: true, bold: true},
+    precondition: {selected: false, readBack: ABC, perContextOff: true, met: false}, inputSource: {written: false, owner: {source: ABC, perContext: false}},
+    typeText: {measured: false, ownerInput: 'off a GitHub-hosted runner …; the row needs the input source Korean', reason: 'off a GitHub-hosted runner …; the row needs the input source Korean'},
+    pasteAlert: false, clipboard: {typesUnchanged: true},
+  };
+  const out = pasteVerdict(steps);
+  assert.deepEqual([out.pass, out.failed, out.noVerdict], [false, [], 'off a GitHub-hosted runner …; the row needs the input source Korean']);
+  assert.equal(out.typeTextNoVerdict, out.noVerdict);
+  const met = pasteVerdict({...steps, precondition: {selected: false, readBack: KOREAN_2SET, perContextOff: true, met: true}, typeText: {measured: true, ok: true, route: 'paste', lands: true}});
+  assert.deepEqual([met.pass, met.failed, met.noVerdict], [true, [], undefined], 'the owner already on the window\'s values: measured, nothing to restore');
+  // A measured failure takes precedence: the check failed, and the Korean row's NO VERDICT stays beside it as a sub-result.
+  const failedToo = pasteVerdict({...steps, text: {ok: true, route: 'paste', posted: true, lands: false}, clipboard: {typesUnchanged: false}});
+  assert.deepEqual([failedToo.pass, failedToo.failed, failedToo.noVerdict, failedToo.typeTextNoVerdict],
+    [false, ['textLands', 'clipboardTypesUnchanged'], undefined, 'off a GitHub-hosted runner …; the row needs the input source Korean']);
+});
+
+// Ruling 1189: type_text unmeasured because the runner could not enable Korean is NO VERDICT venue, never a failure,
+// and it never hides a measured plain-text or Markdown failure.
+test('pasteVerdict on a hosted runner without Korean 2-Set: type_text is NO VERDICT venue; a plain-text or Markdown failure stays the headline', () => {
+  const cause = 'the runner\'s setup could not enable com.apple.inputmethod.Korean.2SetKorean (…; ruling 1189): the row needs it, and is never run under the US layout';
+  const steps = {
+    userInFront: [true, true], text: {ok: true, route: 'paste', posted: true, lands: true}, markdown: {ok: true, route: 'paste', posted: true, lands: true, bold: true},
+    precondition: {selected: false, readBack: null, perContextOff: null, met: false}, inputSource: {written: false, venueMissing: [KOREAN_2SET]},
+    typeText: {measured: false, venueInput: cause, reason: cause}, pasteAlert: false, clipboard: {typesUnchanged: true},
+  };
+  const out = pasteVerdict(steps);
+  assert.deepEqual([out.pass, out.failed, out.noVerdict, out.typeTextNoVerdict], [false, [], cause, cause]);
+  for (const [name, over] of [['textLands', {text: {ok: true, route: 'paste', posted: true, lands: false}}], ['markdownLands', {markdown: {ok: false, route: 'paste', posted: true, lands: false}}]]) {
+    const failed = pasteVerdict({...steps, ...over});
+    assert.deepEqual([failed.pass, failed.failed, failed.noVerdict, failed.typeTextNoVerdict], [false, [name], undefined, cause], name);
+  }
 });
 
 test('restoreTarget: the owner\'s saved source, ABC only when nothing was saved', () => {
@@ -478,4 +503,8 @@ test('bundlePids: the processes running from the bundle, by its path as given or
   assert.deepEqual(bundlePids(processes, ['/Users/x/Library/Application Support/cua/engine/cua Engine.app']), [31, 32]);
   assert.deepEqual(bundlePids(processes, ['/var/engine/cua Engine.app', '/private/var/engine/cua Engine.app/']), [35]);
   assert.deepEqual(bundlePids(processes, [null, '']), []);
+});
+
+test('#552: the selected text is read inside a fence longer than three as well', () => {
+  assert.equal(vendorSelectedText('x\nSelected text: ````\na\n```\nb\n````\n\nnote'), 'a\n```\nb');
 });

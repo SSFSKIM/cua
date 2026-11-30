@@ -5,7 +5,7 @@
 set -u
 ENGINE="${1:?engine}"
 export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority"
-XPROBE=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/xprobe/target/release/xprobe
+XPROBE=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/scripts/linux-engine-diff/xprobe/target/release/xprobe
 DIR="$(mktemp -d /tmp/cua171-c22-XXXXXX)"
 FILE="$DIR/c22-$$.txt"
 printf 'c22 probe\n' > "$FILE"

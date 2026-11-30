@@ -2,7 +2,8 @@
 //!
 //! One JSON object per line on stdin, `{id, command, input}`; one compact JSON line per request on stdout,
 //! `{id, ok, output, error, restart}` in that key order, with cua's `notice` after them only while a drag's watch left
-//! something pending (M4's T14). `output` is a JSON value, never a JSON-encoded string.
+//! something pending (M4's T14), and cua's `meta` last only on a failure that posted none of its input (#604). `output`
+//! is a JSON value, never a JSON-encoded string.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,6 +31,21 @@ pub struct Response {
     /// is refused with it. Absent otherwise, so the line is the vendor's; the vendor's JavaScript ignores the key.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
+    /// cua's addition after the notice (#604): the failure's input record, only on a failure that posted none of its
+    /// request's input ([`Response::before_input`]). Absent otherwise, so the line is what it was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<InputMeta>,
+}
+
+/// A failure's input record (#604), as cua's macOS engine sends its own beside an error: `{"beforeInput":true}`, the
+/// engine's positive record that none of the request's input went out (no key, no paste chord, no clipboard or
+/// selection ownership taken), on which cua's secret wrapper says "nothing was entered" (ruling 1260). Only
+/// [`Response::before_input`] makes it, so it is never `false` on the wire, and never a count, which would tell a
+/// secret's length.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct InputMeta {
+    #[serde(rename = "beforeInput")]
+    before_input: bool,
 }
 
 impl Response {
@@ -41,6 +57,7 @@ impl Response {
             error: None,
             restart: false,
             notice: None,
+            meta: None,
         }
     }
 
@@ -52,7 +69,14 @@ impl Response {
             error: Some(error),
             restart: false,
             notice: None,
+            meta: None,
         }
+    }
+
+    /// The failure carrying the record that none of its request's input was posted (#604).
+    pub fn before_input(mut self) -> Self {
+        self.meta = Some(InputMeta { before_input: true });
+        self
     }
 
     /// The response carrying `notice`, if there is one.
@@ -61,10 +85,38 @@ impl Response {
         self
     }
 
-    /// One line, no trailing newline.
+    /// One line, no trailing newline ([`jsonl`]).
     pub fn to_line(&self) -> String {
-        serde_json::to_string(self).expect("a response always serializes")
+        jsonl(self)
     }
+}
+
+/// One JSONL line of `value`, no trailing newline, as every line the engine writes is (its answers on stdout, its
+/// `--stats` lines on stderr): JSON with U+2028 and U+2029 written as the escapes `\u2028` and `\u2029`, the same JSON
+/// value. Node 24+'s `readline` ends a line at either character, so a reader built on it would cut a raw one's message
+/// in two (#572, #565, ruling 1192). Both can occur only inside a JSON string, where the escape is the same text.
+pub fn jsonl(value: &impl serde::Serialize) -> String {
+    escape_separators(serde_json::to_string(value).expect("a line always serializes"))
+}
+
+/// `line` with U+2028 and U+2029 escaped in one pass: the line itself, its buffer not copied, when neither occurs, as
+/// in nearly every line (a `get_window_state` reply can be over 4 MiB), else a copy made at the first (#580).
+fn escape_separators(line: String) -> String {
+    const SEPARATORS: [char; 2] = ['\u{2028}', '\u{2029}'];
+    let Some(first) = line.find(SEPARATORS) else {
+        return line;
+    };
+    // each 3-byte character becomes a 6-byte escape: room for a few without growing
+    let mut escaped = String::with_capacity(line.len() + 16);
+    let mut kept = 0;
+    for (at, separator) in line[first..].match_indices(SEPARATORS) {
+        let at = first + at;
+        escaped.push_str(&line[kept..at]);
+        escaped.push_str(if separator == "\u{2028}" { "\\u2028" } else { "\\u2029" });
+        kept = at + separator.len();
+    }
+    escaped.push_str(&line[kept..]);
+    escaped
 }
 
 /// What one stdin line means.
@@ -115,6 +167,17 @@ pub struct GetWindowStateInput {
     pub query: Option<String>,
     #[serde(default)]
     pub include_screenshot: Option<bool>,
+    /// cua's addition (#228): false when the caller throws the tree away (the facade's `getScreenshot`), so the
+    /// engine asks no application to turn its accessibility on for it (`ask.rs`). The tree is read and answered as
+    /// ever. Absent is true.
+    #[serde(default)]
+    tree_wanted: Option<bool>,
+}
+
+impl GetWindowStateInput {
+    pub fn tree_wanted(&self) -> bool {
+        self.tree_wanted.unwrap_or(true)
+    }
 }
 
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -360,6 +423,58 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// #572 (ruling 1192): a line holding U+2028 or U+2029 in a string writes each as its escape, so it is one line to
+    /// a reader that splits at them, and reads back as the same value: an answer, and a `--stats` line's value.
+    #[test]
+    fn every_jsonl_line_escapes_ls_and_ps_and_reads_back_the_same_value() {
+        let name = format!("a{}b{}c", '\u{2028}', '\u{2029}');
+        let answer = Response::success(json!(1), json!({ "name": name }));
+        let stats = json!({ "stats": { "id": 1, "window": { "title": name } } });
+        for (line, value) in [
+            (answer.to_line(), serde_json::to_value(&answer).unwrap()),
+            (jsonl(&stats), stats.clone()),
+        ] {
+            assert!(!line.contains('\u{2028}') && !line.contains('\u{2029}'), "{line:?}");
+            assert!(line.contains("a\\u2028b\\u2029c"), "{line:?}");
+            assert!(!line.contains('\n'), "{line:?}");
+            assert_eq!(serde_json::from_str::<Value>(&line).unwrap(), value);
+        }
+    }
+
+    /// #580: a line with neither U+2028 nor U+2029 is the serialized string itself, its buffer not copied, as a
+    /// `get_window_state` reply over 4 MiB is (`str::replace` copied it twice).
+    #[test]
+    fn a_line_with_nothing_to_escape_is_returned_as_it_was_serialized() {
+        let line = format!("{{\"text\":\"{}\u{e9}\u{2027}\u{202a}\"}}", "x".repeat(1 << 16));
+        let (at, capacity) = (line.as_ptr(), line.capacity());
+        let escaped = escape_separators(line.clone());
+        assert_eq!(escaped, line);
+        let kept = escape_separators(line);
+        assert_eq!(
+            (kept.as_ptr(), kept.capacity()),
+            (at, capacity),
+            "the same buffer, not a copy"
+        );
+    }
+
+    /// #580: the one-pass escape writes what `str::replace` wrote, wherever the characters fall: first, last, side by
+    /// side, between other multi-byte characters, and repeated.
+    #[test]
+    fn the_one_pass_escape_writes_what_two_replaces_wrote() {
+        let (ls, ps) = ('\u{2028}', '\u{2029}');
+        for line in [
+            format!("{ls}"),
+            format!("{ps}"),
+            format!("{ls}a{ps}"),
+            format!("{ls}{ps}{ps}{ls}"),
+            format!("\"\u{e9}{ls}\u{1f600}{ps}\u{2027}\u{202a}\""),
+            format!("{}{ps}{}", "x".repeat(1 << 16), "y".repeat(3)),
+        ] {
+            let two_replaces = line.replace(ls, "\\u2028").replace(ps, "\\u2029");
+            assert_eq!(escape_separators(line.clone()), two_replaces, "{line:?}");
+        }
+    }
+
     #[test]
     fn response_keys_are_in_the_vendor_order() {
         let ok = Response::success(json!(1), json!([{"a": 1}]));
@@ -385,6 +500,29 @@ mod tests {
             Response::success(json!(5), Value::Null).with_notice(None).to_line(),
             r#"{"id":5,"ok":true,"output":null,"error":null,"restart":false}"#,
             "no notice: the vendor's line, byte for byte"
+        );
+    }
+
+    /// #604: the record that none of a request's input was posted rides on the failure's `meta`, after the vendor's keys
+    /// and a pending notice, as `{"beforeInput":true}`; with no record there is no `meta` at all, never a false one.
+    #[test]
+    fn a_failure_that_posted_none_of_its_input_carries_its_record_after_every_other_key() {
+        let refused = Response::failure(json!(8), "window 9 is gone".into()).before_input();
+        assert_eq!(
+            refused.to_line(),
+            r#"{"id":8,"ok":false,"output":null,"error":"window 9 is gone","restart":false,"meta":{"beforeInput":true}}"#
+        );
+        let noticed = Response::failure(json!(9), "refused".into())
+            .with_notice(Some("Pending from your last drag".into()))
+            .before_input();
+        assert_eq!(
+            noticed.to_line(),
+            r#"{"id":9,"ok":false,"output":null,"error":"refused","restart":false,"notice":"Pending from your last drag","meta":{"beforeInput":true}}"#
+        );
+        assert_eq!(
+            Response::failure(json!(7), "typed".into()).to_line(),
+            r#"{"id":7,"ok":false,"output":null,"error":"typed","restart":false}"#,
+            "no record: no meta"
         );
     }
 
@@ -467,6 +605,17 @@ mod tests {
         .unwrap();
         assert_eq!(input.window.id, 18874616);
         assert_eq!(input.include_screenshot, Some(false));
+    }
+
+    #[test]
+    fn a_state_read_says_whether_its_tree_is_wanted_and_wants_it_unless_it_says_not() {
+        let window = json!({"id": 7});
+        let read = |input: Value| parse_input::<GetWindowStateInput>(Some(input)).unwrap().tree_wanted();
+        assert!(read(json!({"window": window})));
+        assert!(read(json!({"window": window, "tree_wanted": true})));
+        assert!(!read(
+            json!({"window": window, "include_screenshot": true, "tree_wanted": false})
+        ));
     }
 
     #[test]

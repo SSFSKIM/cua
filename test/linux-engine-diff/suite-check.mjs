@@ -8,7 +8,7 @@
 // "test/linux-engine-diff/*.test.mjs"`, a wrapper that runs `node --test` on its arguments and then checks what remains,
 // so it needs nothing beyond the Node range package.json declares (task 45's review: Node 24's global-setup flag, which
 // it replaced, is not in ^22.14). `npm test` keeps its plain `node --test "<pattern>"`, the form repl-parity's coverage
-// check reads (scripts/repl-parity/coverage.mjs), and ci-kit's `test` gate runs both.
+// check reads (scripts/repl-parity/coverage.mjs), and ci-kit's test shards (test-1, test-2) run both.
 //
 // What is the suite's: the wrapper makes a temporary directory of the suite's own, the suite's test root
 // (`/tmp/cua171-s-*`, test-root.mjs: short, so a test's run keeps its scratch in it rather than in /tmp's production
@@ -67,7 +67,14 @@ export function listProcesses(mark, { proc = '/proc', run = execFileSync } = {})
     }
     return out;
   }
-  const text = run('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' });
+  // The whole table, past execFileSync's 1 MiB default on a busy Mac. A failure is rethrown fresh, naming only the
+  // operation and its code: the error execFileSync throws carries what ps printed, every process's arguments.
+  let text;
+  try {
+    text = run('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch (error) {
+    throw new Error(`listing processes (ps) failed: ${error?.code ?? (Number.isInteger(error?.status) ? `exit ${error.status}` : 'error')}`);
+  }
   return text
     .split('\n')
     .map((line) => line.match(/^\s*(\d+)\s+(.*)$/))

@@ -2,7 +2,7 @@
   "name": "cua",
   "version": "0.1.0",
   "private": true,
-  "description": "Standalone MCP server for computer use on macOS and Linux: cua's own native engine, or OpenAI's computer-use runtime.",
+  "description": "Standalone MCP server for computer use: cua's own engine on macOS (or OpenAI's computer-use runtime), cua's own runtime and engine on Linux.",
   "type": "module",
   "engines": {
     "node": "^22.14 || >=23.7"
@@ -25,6 +25,8 @@
     "runtime/releases/",
     "runtime/sandbox/",
     "runtime/engine/",
+    "runtime/modules/",
+    "runtime/linux-runtime.json",
     "scripts/probe/lib.mjs",
     "scripts/probe/pinned-engine.mjs",
     "scripts/accept/window-close.mjs",

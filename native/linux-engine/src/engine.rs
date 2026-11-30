@@ -2,6 +2,8 @@
 //! input is in the child modules: keys (`keyboard`), the pointer (`pointer`, and `handle` for `drag_handle`), element
 //! actions (`elements`), the window and application requests (`windows`) and the clipboard's (`clipboard`).
 
+#[cfg(test)]
+mod ask_faults;
 mod clipboard;
 mod elements;
 mod handle;
@@ -15,6 +17,8 @@ mod paste;
 #[cfg(test)]
 mod paste_faults;
 mod pointer;
+#[cfg(test)]
+mod record_faults;
 #[cfg(test)]
 mod refusal_faults;
 #[cfg(test)]
@@ -169,7 +173,31 @@ pub struct Engine {
     drop_settles: crate::drop_settle::SettleCounts,
     /// What the current request's drag answers beside its ok: an extended hold with no take's notice (ruling 897).
     hold_notice: Option<&'static str>,
+    /// The applications asked to turn their accessibility on, and their toolkits, on this bus connection (`ask.rs`).
+    asked: crate::ask::Asked,
+    /// How far the current request's input went, for its failure's record (#604).
+    posted: Posted,
 }
+
+/// How far a request's input went (#604): a failure answers with the record that none of it was posted
+/// (`wire::Response::before_input`, `"meta":{"beforeInput":true}`) only while a text-input request is still at
+/// `Nothing`, on which cua's secret wrapper says "nothing was entered" (ruling 1260). Each input stretch marks `Begun`
+/// just before it starts: the paste's take of CLIPBOARD (`engine/paste.rs`; the one chord comes after it) and the first
+/// key of `type_characters` (`engine/keyboard.rs`). What comes before is no input of the text: parsing, resolving the
+/// target, reading AT-SPI, the settle, the window's activation or its input session's synthetic focus, a focusing click
+/// and the caret's restore, the clipboard lock (cua's own selections, never CLIPBOARD or PRIMARY) and its snapshot (a
+/// read). The restore of a selection the click moved is `Begun` too, since the toolkit may take PRIMARY with it. Every
+/// other request is `Untracked`, so its failures never carry the record.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Posted {
+    #[default]
+    Untracked,
+    Nothing,
+    Begun,
+}
+
+/// The requests whose input is text, which the record tracks (`Posted`): the paste route's two and the typed one.
+const TEXT_INPUT: [&str; 3] = ["type_text", "clipboard_write", "type_characters"];
 
 /// Whether a request sends input or changes state, and so is refused while a late drag and drop, an unconfirmed drop
 /// or a failed watch is unreported (the design session's rulings, 2026-10-31 and 2026-11-02). Reads run, their replies
@@ -289,6 +317,33 @@ fn own_route_read(
     }
 }
 
+/// A read of the frame made in the wait (`wait::Frame::read_by`), as the wait may take it: only once the window's
+/// association is confirmed again (`confirm`, by the deadline), as `own_route_read` takes the first read, so a frame
+/// chosen on evidence that has since changed never answers. A read the deadline cut, or a confirmation it outran, is no
+/// answer (None); a changed association ends the wait (an error), and the wait answers the read before it. A frame
+/// whose own role failed is passed on as it is, for the wait to end on.
+fn confirmed_by(
+    window: u32,
+    read: Option<(Option<tree::AxNode>, tree::ReadStats)>,
+    deadline: Instant,
+    now: impl Fn() -> Instant,
+    confirm: impl FnOnce() -> Result<bool>,
+) -> Result<Option<(Option<tree::AxNode>, tree::ReadStats)>> {
+    let Some((Some(tree), stats)) = read else {
+        return Ok(read);
+    };
+    let confirmed = confirm();
+    if now() >= deadline {
+        return Ok(None);
+    }
+    match confirmed? {
+        true => Ok(Some((Some(tree), stats))),
+        false => Err(anyhow!(
+            "window identity changed during the wait for X11 window {window}'s accessibility tree"
+        )),
+    }
+}
+
 /// A `--stats` line no request wrote (an idle handle's release): `record`'s fields, with the engine's settles over its
 /// life (`drop_settles`, every count), so a run's records tell whether a settle ran there too.
 pub(crate) fn standalone_stats_line(
@@ -338,6 +393,92 @@ fn late_stats(app: &str, end: &crate::dnd::WatchEnd) -> Value {
     }
 }
 
+/// How long the association's confirmation right before the request may take, its bus calls included: the wait's own
+/// bound, which the association's reads fit many times over.
+const ASK_CONFIRM_BOUND: Duration = crate::wait::BOUND;
+
+/// A frame's application as `ask::after_read` reaches it: on the bus connection whose read found it, never another
+/// (`Engine::on_this_connection`), and the window's role from the X server; and the window's association, whose frame
+/// the wait reads again on that connection and confirms again after each read.
+struct FrameApp<'a> {
+    engine: &'a mut Engine,
+    associated: &'a atspi::Associated,
+    window: u32,
+}
+
+impl crate::wait::Frame for FrameApp<'_> {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+
+    fn pause(&mut self, length: Duration) {
+        std::thread::sleep(length);
+    }
+
+    /// The frame read by `deadline`, kept only once its association is confirmed again by it (`confirmed_by`): on
+    /// cua's own routes (same-title duplicates, the caption) the whole association runs again, its calls on the
+    /// accessibility bus ending by the deadline (`Bus::by`); its X server replies are unbounded, as everywhere in the
+    /// engine (`tech-debt-tracker.md`). The vendor's own match is confirmed by nothing, as for the first read.
+    fn read_by(&mut self, deadline: Instant) -> Result<Option<(Option<tree::AxNode>, tree::ReadStats)>> {
+        let (associated, calls) = (self.associated, self.engine.cfg.window);
+        let read = self
+            .engine
+            .on_this_connection(|bus| atspi::read_by(bus, &associated.frame, calls, deadline))?;
+        let engine = &mut *self.engine;
+        confirmed_by(self.window, read, deadline, Instant::now, || {
+            engine.on_this_connection_with_x(|bus, x| bus.by(deadline, |bus| associated.confirm(bus, x)))
+        })
+    }
+}
+
+impl crate::ask::Application for FrameApp<'_> {
+    fn bus_name(&self) -> &str {
+        &self.associated.app.bus
+    }
+
+    fn asked(&mut self) -> &mut crate::ask::Asked {
+        &mut self.engine.asked
+    }
+
+    fn read_toolkit(&mut self) -> Result<Option<String>> {
+        let app = &self.associated.app;
+        self.engine.on_this_connection(|bus| atspi::toolkit_name(bus, app))
+    }
+
+    fn read_role(&mut self) -> Option<String> {
+        self.engine.x.role_exactly(self.window)
+    }
+
+    /// The association again, right before the request (the whole-change review of #228, P1; task 185's fix wave 2):
+    /// on every route, the vendor's title match included, the whole association runs again and must name the same
+    /// frame of the same application, unambiguously (`Associated::confirm_for_ask`), its bus calls ending by
+    /// [`ASK_CONFIRM_BOUND`].
+    fn confirm(&mut self) -> Result<bool> {
+        let deadline = Instant::now() + ASK_CONFIRM_BOUND;
+        let associated = self.associated;
+        let confirmed = self
+            .engine
+            .on_this_connection_with_x(|bus, x| bus.by(deadline, |bus| associated.confirm_for_ask(bus, x)));
+        if Instant::now() >= deadline {
+            return Ok(false);
+        }
+        confirmed
+    }
+
+    fn send(&mut self) -> Result<crate::ask::Delivery> {
+        use crate::ask::Delivery;
+        use crate::dbus::Answer;
+        let app = &self.associated.app;
+        Ok(
+            match self.engine.on_this_connection(|bus| atspi::ask_attributes(bus, app))? {
+                Answer::Replied(_) | Answer::Unreadable(_) => Delivery::Answered,
+                Answer::Refused(error) => Delivery::Rejected(error),
+                Answer::Unanswered(error) => Delivery::Unanswered(error),
+            },
+        )
+    }
+}
+
 fn merge(into: &mut BusStats, from: BusStats) {
     into.calls += from.calls;
     into.waits += from.waits;
@@ -377,10 +518,19 @@ impl Engine {
             idle_watchdog: None,
             drop_settles: Default::default(),
             hold_notice: None,
+            asked: Default::default(),
+            posted: Posted::Untracked,
         })
     }
 
     pub fn handle(&mut self, request: Request) -> Response {
+        // a text-input request has posted nothing until its input stretch begins: every refusal before then, the ones
+        // below that come before the method runs included, carries the record (#604)
+        self.posted = if TEXT_INPUT.contains(&request.command.as_str()) {
+            Posted::Nothing
+        } else {
+            Posted::Untracked
+        };
         self.x.drain_events();
         self.launched.reap();
         let started = Instant::now();
@@ -522,11 +672,20 @@ impl Engine {
                 result.is_ok(),
             ));
         }
-        match result {
+        let before_input = result.is_err() && self.posted == Posted::Nothing;
+        if before_input {
+            self.extra.insert("before_input".into(), json!(true));
+        }
+        let response = match result {
             Ok(output) => Response::success(request.id, output),
             Err(error) => Response::failure(request.id, format!("{error:#}")),
         }
-        .with_notice(notice)
+        .with_notice(notice);
+        if before_input {
+            response.before_input()
+        } else {
+            response
+        }
     }
 
     /// Collects the after-release watch when `acting` (stopping it) or once it has ended by itself: what it saw waits in
@@ -596,7 +755,10 @@ impl Engine {
         let sent = self.inputs.take_sent();
         if self.cfg.stats {
             for record in sent.iter().map(Sent::record) {
-                eprintln!("{}", json!({ "stats": { "id": null, "focus_out": [record] } }));
+                eprintln!(
+                    "{}",
+                    crate::wire::jsonl(&json!({ "stats": { "id": null, "focus_out": [record] } }))
+                );
             }
         }
     }
@@ -636,7 +798,7 @@ impl Engine {
         for (key, value) in std::mem::take(&mut self.extra) {
             line[key] = value;
         }
-        json!({ "stats": line }).to_string()
+        crate::wire::jsonl(&json!({ "stats": line }))
     }
 
     /// Once a response is out: the request's `--stats` line written, and work that can wait for the answer done
@@ -666,9 +828,33 @@ impl Engine {
     }
 
     fn drop_bus(&mut self) {
-        if let Some(mut bus) = self.bus.take() {
+        let bus = self.bus.take();
+        self.forget_bus(bus);
+    }
+
+    /// A connection that ended: its stats kept, and what the engine remembered of its applications forgotten.
+    fn forget_bus(&mut self, bus: Option<Bus>) {
+        if let Some(mut bus) = bus {
             merge(&mut self.bus_stats, bus.take_stats());
         }
+        self.asked.forget();
+    }
+
+    /// Runs `f` on the current connection and never on another (`dbus::on_this_connection`): for a call naming an
+    /// object that connection found. A broken connection is dropped, not replaced; the next observation connects and
+    /// associates again.
+    fn on_this_connection<T>(&mut self, f: impl FnOnce(&mut Bus) -> Result<T>) -> Result<T> {
+        self.on_this_connection_with_x(|bus, _| f(bus))
+    }
+
+    /// [`Engine::on_this_connection`], for a call that needs the X server too (an association confirmed again).
+    fn on_this_connection_with_x<T>(&mut self, f: impl FnOnce(&mut Bus, &mut X11) -> Result<T>) -> Result<T> {
+        let x = &mut self.x;
+        let (result, broken) = crate::dbus::on_this_connection(&mut self.bus, |bus| f(bus, x));
+        if broken.is_some() {
+            self.forget_bus(broken);
+        }
+        result
     }
 
     /// The family of a window (`families.rs`): by its X11 class, and where no class entry matches and some entry is
@@ -878,12 +1064,14 @@ impl Engine {
         let info = self.x.get_window(id)?;
         let window = self.cfg.window;
         let mut read_stats = tree::ReadStats::default();
+        let mut frame_app = None;
         let at_spi = self.with_bus(|bus, x| {
             let associated = match atspi::associate(bus, x, &info)? {
                 Association::Frame(associated) => associated,
                 Association::Identity(unassociated) => return Ok(Observed::Refused(unassociated)),
                 Association::NoMatch(leave) | Association::Refused(_, leave) => return Ok(Observed::Fallback(leave)),
             };
+            frame_app = Some(associated.clone());
             let read = tree::read(bus, &associated.frame, window).map(|(tree, stats)| {
                 read_stats = stats;
                 tree
@@ -899,6 +1087,7 @@ impl Engine {
                 None => Ok(own_route_read(id, associated.told, read, || associated.confirm(bus, x))),
             }
         });
+        let mut no_provider = false;
         let (tree, source, told) = match at_spi {
             Ok(Observed::Tree(tree, told)) => (tree, "at_spi", Some(told)),
             // never the X11 fallback, which would look like an empty window (Design, Window association)
@@ -907,7 +1096,10 @@ impl Engine {
                     .insert("tree".into(), json!({ "identity": unassociated.name() }));
                 return Err(unassociated.into_error());
             }
-            Ok(Observed::Fallback(leave)) => (self.x.fallback_tree(id, leave)?, "x11", None),
+            Ok(Observed::Fallback(leave)) => {
+                no_provider = leave.no_provider();
+                (self.x.fallback_tree(id, leave)?, "x11", None)
+            }
             // cua's own routes answer no error here (`atspi::associate`, `own_route_read`): this is the vendor's
             Err(_) => (
                 self.x.fallback_tree(id, atspi::Fallback::after_vendor_error())?,
@@ -915,6 +1107,34 @@ impl Engine {
                 None,
             ),
         };
+        // a bare frame of an Electron application is asked to turn its accessibility on (#228), and the frame read
+        // again until its content comes or the wait's bound passes (`wait.rs`)
+        let (tree, waited) = if source == "at_spi"
+            && let Some(associated) = frame_app.as_ref()
+        {
+            let mut on = FrameApp {
+                engine: self,
+                associated,
+                window: id,
+            };
+            let (tree, stats, outcome) = crate::ask::after_read(input.tree_wanted(), tree, read_stats, &mut on);
+            read_stats = stats;
+            if let Some(record) = outcome.record() {
+                self.extra.insert("ask".into(), record);
+            }
+            (tree, outcome.waited)
+        } else {
+            (tree, None)
+        };
+        // an Electron window's tree that is not there says why (#228, `unavailable.rs`): its process is not on the bus,
+        // or its application was asked and its frame was still alone at the wait's bound; the role is read only for a
+        // window whose process is not on the bus
+        let report = crate::unavailable::Report {
+            tree_wanted: input.tree_wanted(),
+            no_provider,
+            waited: waited.as_ref(),
+        };
+        let unavailable = crate::unavailable::reason(&report, || self.x.role_exactly(id));
         self.extra.insert(
             "tree".into(),
             json!({
@@ -958,6 +1178,9 @@ impl Engine {
             json!({ "ax_tree": tree, "ax_tree_source": source, "screenshots": screenshots, "window": info });
         if let Some(truncated) = reported_truncation(source, read_stats.truncated) {
             state["truncated"] = json!(truncated);
+        }
+        if let Some(reason) = unavailable {
+            state["tree_unavailable"] = reason.field();
         }
         Ok(state)
     }
@@ -1055,7 +1278,11 @@ impl Engine {
             let waited = until.map(|_| (started.elapsed().as_secs_f64() * 1000.0 * 1000.0).round() / 1000.0);
             eprintln!(
                 "{}",
-                exit_stats_line(waited, std::mem::take(&mut self.extra), &self.drop_settles)
+                crate::wire::jsonl(&exit_stats_line(
+                    waited,
+                    std::mem::take(&mut self.extra),
+                    &self.drop_settles
+                ))
             );
         }
         self.clipboard = None;
@@ -1197,6 +1424,20 @@ mod settle_mark_tests {
         )
     }
 
+    /// #572: a request's `--stats` line is one JSONL line whatever its records hold: U+2028 and U+2029 in a record's
+    /// string are written as their escapes, the value unchanged.
+    #[test]
+    #[cfg_attr(not(feature = "live"), ignore = "needs an X display (--features live)")]
+    fn a_stats_line_escapes_ls_and_ps() {
+        let mut engine = after_the_drag(drag_record());
+        let title = format!("a{}b{}c", '\u{2028}', '\u{2029}');
+        engine.extra.insert("window".into(), json!({ "title": title }));
+        let line = engine.stats_line(json!(1), "list_windows".into(), std::time::Duration::ZERO, true);
+        assert!(!line.contains('\u{2028}') && !line.contains('\u{2029}'), "{line:?}");
+        let read: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(read["stats"]["window"]["title"], json!(title));
+    }
+
     #[test]
     #[cfg_attr(not(feature = "live"), ignore = "needs an X display (--features live)")]
     fn an_activation_seen_before_the_reply_is_assembled_marks_the_drag_s_own_line() {
@@ -1232,11 +1473,13 @@ mod settle_mark_tests {
 #[cfg(test)]
 mod tests {
     use super::{
-        Observed, acts, input_window, minimized_sentence, modal_sentence, own_route_read, reported_truncation,
+        Observed, acts, confirmed_by, input_window, minimized_sentence, modal_sentence, own_route_read,
+        reported_truncation,
     };
     use crate::atspi::{Told, Unassociated};
-    use crate::tree::{AxNode, Truncated};
+    use crate::tree::{self, AxNode, Truncated};
     use serde_json::json;
+    use std::time::{Duration, Instant};
 
     fn node() -> AxNode {
         AxNode {
@@ -1294,6 +1537,45 @@ mod tests {
             Ok(true)
         });
         assert!(!asked, "no tree, nothing to confirm");
+    }
+
+    /// Fix wave 1 of #228 T2: a read the wait makes is the answer only once the association is confirmed again, by the
+    /// wait's deadline.
+    #[test]
+    fn a_read_in_the_wait_is_kept_only_once_its_frame_is_confirmed_again_by_the_deadline() {
+        let start = Instant::now();
+        let deadline = start + Duration::from_millis(100);
+        let read = || Some((Some(node()), tree::ReadStats::default()));
+        let before = || start + Duration::from_millis(50);
+        let after = || deadline + Duration::from_millis(1);
+        let kept = confirmed_by(7, read(), deadline, before, || Ok(true)).unwrap();
+        assert_eq!(kept.map(|(tree, _)| tree), Some(Some(node())));
+        let changed = confirmed_by(7, read(), deadline, before, || Ok(false)).unwrap_err();
+        assert!(
+            changed.to_string().contains("identity changed") && changed.to_string().contains("7"),
+            "{changed}"
+        );
+        assert!(confirmed_by(7, read(), deadline, before, || anyhow::bail!("bus timeout")).is_err());
+        // a confirmation that outran the deadline, whatever it said, is no answer: the wait ends at its bound
+        for said in [true, false] {
+            assert!(confirmed_by(7, read(), deadline, after, || Ok(said)).unwrap().is_none());
+        }
+        assert!(
+            confirmed_by(7, read(), deadline, after, || anyhow::bail!("past"))
+                .unwrap()
+                .is_none()
+        );
+        // a read cut by the deadline, or a frame whose role failed, has nothing to confirm
+        for nothing in [None, Some((None, tree::ReadStats::default()))] {
+            let mut asked = false;
+            let passed = confirmed_by(7, nothing.clone(), deadline, before, || {
+                asked = true;
+                Ok(true)
+            })
+            .unwrap();
+            assert_eq!(passed.map(|(tree, _)| tree.is_none()), nothing.map(|_| true));
+            assert!(!asked);
+        }
     }
 
     #[test]

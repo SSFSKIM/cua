@@ -49,17 +49,24 @@
 // cua serve then refuses a confined vendor-host launch (sandbox_unavailable). Linux: the pinned helper
 // (src/sandbox/linux.mjs) present at $CUA_HOME/sandbox/<tag>/ with the pinned SHA-256; `fail` names a missing or
 // tampered helper, which every confined launch refuses (sandbox_unavailable).
-// On Linux the release is trusted by its archive hash (runtime.signatures says so; no codesign runs), runtime.ipc does
-// not apply, the darwin helper.live and helper.permissions rows give way to display, accessibility.bus and
-// sandbox.userns (linux-desktop.mjs; the group-container socket, lsof and plutil are never consulted).
+// On Linux the runtime rows describe cua's own runtime, which every Linux session resolves (#171 M6a;
+// src/runtime/doctor-linux-runtime.mjs: platform, runtime.installed, runtime.modules, runtime.node); no row checks a
+// vendor runtime, whose engine cua 0.30.0 retired there (M6b); the darwin helper.live and helper.permissions rows give
+// way to display, accessibility.bus
+// and sandbox.userns (linux-desktop.mjs; the group-container socket, lsof and plutil are never consulted). The sandbox
+// row protects cua's module trees ($CUA_HOME/modules) there, which are no trusted code.
 // `run.stale` sweeps $CUA_HOME/run as `cua serve` does at start (src/runtime/run-dir.mjs), the one thing doctor
 // changes: the leftovers of sessions whose owning cua process is gone are removed and named. It is cua's own
 // housekeeping, never runtime health: `pass`, or `fail` when a stale session could not be removed.
 // `runtime.leftovers` (src/runtime/codex-leftovers.mjs, #115 M4) names what the Codex CLI left in the runtime's
-// CODEX_HOME and the unused CLI component in installed release trees, by name and path only, with the command that
-// removes them (`cua install --prune-leftovers`, once every cua using the home is updated): `warn` while any is there
-// (and, for a release's CLI, which sessions the sweep left that hold it back), else `pass`. They are dead weight to
-// this cua, never a health failure.
+// CODEX_HOME and, on macOS, the unused CLI component in installed release trees, by name and path only, with the
+// command that removes them (`cua install --prune-leftovers`, once every cua using the home is updated): `warn` while
+// any is there (and, for a release's CLI, which sessions the sweep left that hold it back), else `pass`. They are dead
+// weight to this cua, never a health failure. On Linux it looks inside no release (#171 M6b, N4).
+// `runtime.retired` (Linux, #171 M6b; src/runtime/retired-tree.mjs) is there only when the home holds a vendor's release
+// whose install record says an older cua's install placed it: `skip`, informational, its detail the sentence install
+// prints (the path, the size, the checks before deleting it by hand). It never fails and never warns, and nothing there
+// is changed. The report's `retired` lists what it names, on Linux.
 // The `agent.*` rows describe remote control (src/remote): the launchd job (`agent.installed`, `agent.running`), the
 // device enrolment (`agent.enrolled`) and whether this user's session is on the console and unlocked (`agent.console`,
 // the state in which remote js does nothing and is refused as console_locked). On a Mac never enrolled, with no job
@@ -78,17 +85,20 @@ import {pendingEngine} from './engine-minimum.mjs';
 import {engineFallbackFor, fallbackLine} from './engine-notice.mjs';
 import {defaultEngineRecords, defaultInspectEngine, engineCheck} from './doctor-engine.mjs';
 import {homeLayout, realHome} from './layout.mjs';
-import {BROWSER_SERVICE, BROWSER_SERVICE_IMPL_DIR, COMPAT_EXECUTABLE, compatExecutable, CUA_API_DIR, CUA_API_DOCS_DIR, REPL_HOST_DIR, SANDBOX_DIR, SERVICE_SUPPORT_DIRS, SKY_SERVICE, NODE_FLOOR, ownHostNode, replHostFor} from './launch.mjs';
-import {SANDBOX_CONFLICT_HINT, assertDenyListShape, describeConflicts, protectedPaths, sandboxConflicts, sandboxModeFrom, scopedWriteRoots} from './sandbox.mjs';
+import {BROWSER_SERVICE, BROWSER_SERVICE_IMPL_DIR, COMPAT_EXECUTABLE, compatExecutable, CUA_API_DIR, CUA_API_DOCS_DIR, REPL_HOST_DIR, SANDBOX_DIR, SERVICE_SUPPORT_DIRS, SKY_SERVICE, NODE_FLOOR, assertRunOutsideVendorTree, linuxDenyList, linuxHomeRoots, ownHostNode, replHostFor} from './launch.mjs';
+import {SANDBOX_CONFLICT_HINT, assertDenyListShape, describeConflicts, installedLinuxHelper, protectedPaths, sandboxConflicts, sandboxModeFrom, scopedWriteRoots} from './sandbox.mjs';
 import {xdgApplicationRoots} from '../repl-host/launch-services.mjs';
 import {denyListFor} from '../sandbox/policy.mjs';
 import {SEATBELT_EXEC} from '../sandbox/seatbelt.mjs';
-import {linuxHelper as verifiedLinuxHelper} from '../sandbox/linux.mjs';
-import {loadPins, selectPin, locateRuntime, recoveryHint} from './manifest.mjs';
+import {loadPins, selectPin, locateRuntime, ownInstaller, recoveryHint} from './manifest.mjs';
+import {linuxRuntimeChecks} from './doctor-linux-runtime.mjs';
 import {checkLayout, checkVendorManifest, checkIpc, verifyCodeSignatures, ipcVersionsIn} from './checks.mjs';
 import {inspectSecretStore, classifyStore} from '../secrets/check.mjs';
+import {storeDir} from '../secrets/store.mjs';
 import {describeSweep, sweepRun} from './run-dir.mjs';
 import {leftoversCheck, sessionsInUse} from './codex-leftovers.mjs';
+import {retiredTrees} from './retired-tree.mjs';
+import {outsideVendorTree} from './vendor-tree.mjs';
 import {chromeFacts} from '../profiles/chrome.mjs';
 import {chromeChecks, mawsHostCheck} from '../profiles/checks.mjs';
 import {linuxDesktopChecks, xDisplayCheck} from './linux-desktop.mjs';
@@ -107,13 +117,16 @@ const result = (name, status, detail) => ({name, status, detail});
 
 const executableFile = path => { try { accessSync(path, constants.X_OK); return statSync(path).isFile(); } catch { return false; } };
 // sandbox.launcher on Linux: the pinned helper for this home and architecture, verified (`verifyHelper`, injectable).
+// A failure names this cua's own installer, as every Linux runtime row does (#171 M6a, ruling 1110).
 function helperCheck({home, arch, linuxHelper}) {
   try {
     const helper = linuxHelper({home: realHome(home), arch});
     return result('sandbox.launcher', 'pass', `cua's own sandbox confines the children: the pinned helper ${helper.path} (SHA-256 ${helper.sha256}); no Codex CLI is launched`);
   } catch (error) {
     if (!(error instanceof CuaError)) throw error;
-    return result('sandbox.launcher', 'fail', `${error.message}${error.hint ? `; ${error.hint}` : ''}`);
+    if (error.context?.blocking) return result('sandbox.launcher', 'fail', `${error.message}; ${error.hint}`);
+    return result('sandbox.launcher', 'fail', `${error.message}; run \`${ownInstaller().command}\` to place the pinned helper (one there that is not the pinned helper is never `
+      + 'replaced in place: stop any `cua serve` using it and remove its directory first), or set CUA_SHIM_SANDBOX=disabled to run without a sandbox openly');
   }
 }
 
@@ -125,47 +138,56 @@ function launcherCheck({sandboxExec, compat, node}) {
   return result('sandbox.launcher', 'pass', `cua's own sandbox confines the children: ${sandboxExec} for cua's own host, and on the vendor host ${compat}${node ? ` on ${node}` : ''}; no Codex CLI is launched`);
 }
 
-export async function inspectRuntime({home, env = process.env, live = false, pins, host = {platform: process.platform, arch: process.arch}, verifySignatures = verifyCodeSignatures, inspectHelper = inspectNativeHelper, inspectSecrets = inspectSecretStore, inspectLinux = linuxDesktopChecks, inspectChrome = defaultInspectChrome, inspectAgent = defaultInspectAgent, sweep = sweepRun, resolveOwnNode, engine, inspectEngine = defaultInspectEngine, readEngineRecords = defaultEngineRecords, inspectLinuxEngine, readLinuxCapabilities, launcher = {sandboxExec: SEATBELT_EXEC, compat: COMPAT_EXECUTABLE}, linuxHelper = verifiedLinuxHelper}) {
+export async function inspectRuntime({home, env = process.env, live = false, pins, host = {platform: process.platform, arch: process.arch}, verifySignatures = verifyCodeSignatures, inspectHelper = inspectNativeHelper, inspectSecrets = inspectSecretStore, inspectLinux = linuxDesktopChecks, inspectChrome = defaultInspectChrome, inspectAgent = defaultInspectAgent, sweep = sweepRun, resolveOwnNode, engine, inspectEngine = defaultInspectEngine, readEngineRecords = defaultEngineRecords, inspectLinuxEngine, readLinuxCapabilities, launcher = {sandboxExec: SEATBELT_EXEC, compat: COMPAT_EXECUTABLE}, linuxHelper = installedLinuxHelper, linuxRuntime, loadPins: loadVendorPins = loadPins, retired: findRetired = retiredTrees}) {
   if (live) throw new Error(`inspectRuntime is passive; live probes are separate explicit scripts (${LIVE_PROBE})`);
-  pins ??= loadPins();
+  // On Linux no vendor pin is read (#171 M6b): no session there uses the vendor's tree, and no row looks inside it.
+  if (host.platform === 'linux') pins = undefined;
+  else pins ??= loadVendorPins();
   const checks = [];
-  let pin;
-  try {
-    pin = selectPin(pins, host);
-    checks.push(result('platform', 'pass', `${host.platform}-${host.arch} has pinned release ${pin.release}`));
-  } catch (error) {
-    if (!(error instanceof CuaError)) throw error;
-    checks.push(result('platform', 'fail', error.message));
-    return {ok: false, checks};
+  let pin, runtime;
+  // The own host's Node, resolved once as a connection resolves it (launch.mjs ownHostNode), for the runtime rows and
+  // repl.host alike. CUA_NODE's form is repl.host's to check first; an invalid one is that row's failure.
+  const resolveNode = resolvedOnce(resolveOwnNode ?? (() => ownHostNode({ambient: env, home, platform: host.platform, arch: host.arch})));
+  if (host.platform === 'linux') {
+    // cua's own runtime (#171 M6a; src/runtime/doctor-linux-runtime.mjs).
+    let sandboxMode = null;
+    try { sandboxMode = sandboxModeFrom(env); } catch (error) { if (!(error instanceof CuaError)) throw error; }
+    const own = linuxRuntimeChecks({home, env, host, resolveNode, linuxHelper, sandbox: sandboxMode, ...(linuxRuntime ? {linuxRuntime} : {})});
+    checks.push(...own.rows);
+    if (own.stop) return {ok: false, checks};
+    runtime = own.runtime;
+  } else {
+    try {
+      pin = selectPin(pins, host);
+      checks.push(result('platform', 'pass', `${host.platform}-${host.arch} has pinned release ${pin.release}`));
+    } catch (error) {
+      if (!(error instanceof CuaError)) throw error;
+      checks.push(result('platform', 'fail', error.message));
+      return {ok: false, checks};
+    }
+    try {
+      runtime = locateRuntime({home, pins, host});
+      checks.push(result('runtime.installed', 'pass', `active release ${runtime.release} at ${runtime.root}`));
+    } catch (error) {
+      if (!(error instanceof CuaError)) throw error;
+      checks.push(result('runtime.installed', 'fail', error.hint ? `${error.message}; ${error.hint}` : error.message));
+    }
   }
 
-  let runtime;
-  try {
-    runtime = locateRuntime({home, pins, host});
-    checks.push(result('runtime.installed', 'pass', `active release ${runtime.release} at ${runtime.root}`));
-  } catch (error) {
-    if (!(error instanceof CuaError)) throw error;
-    checks.push(result('runtime.installed', 'fail', error.hint ? `${error.message}; ${error.hint}` : error.message));
-  }
-
-  if (runtime) {
+  if (runtime && host.platform !== 'linux') {
     const {root, manifest} = runtime;
     const layout = checkLayout(root, manifest);
-    checks.push(result('runtime.files', layout.ok ? 'pass' : 'fail', layout.ok ? 'every pinned runtime path is present' : `missing ${layout.missing.join(', ')}; ${recoveryHint(root, manifest.platform)}`));
+    checks.push(result('runtime.files', layout.ok ? 'pass' : 'fail', layout.ok ? 'every pinned runtime path is present' : `missing ${layout.missing.join(', ')}; ${recoveryHint(root)}`));
     const vendor = checkVendorManifest(root, manifest);
     checks.push(result('runtime.vendor-manifest', vendor.ok ? 'pass' : 'fail', vendor.detail));
     const ipc = checkIpc(root, manifest);
     checks.push(result('runtime.ipc', ipc.ok ? 'pass' : 'fail', ipc.detail));
-    if (manifest.signing) {
-      const signatures = await verifySignatures(root, manifest);
-      const bad = signatures.filter(s => !s.valid);
-      const signed = !bad.length && signatures.length === manifest.signing.components.length;
-      checks.push(result('runtime.signatures', signed ? 'pass' : 'fail', signed
-        ? `${signatures.length} components signed by team ${manifest.signing.team}`
-        : `invalid vendor signature: ${bad.map(s => `${s.component} (${s.detail})`).join('; ') || 'unchecked components'}; ${recoveryHint(root)}`));
-    } else {
-      checks.push(result('runtime.signatures', 'pass', `archive hash is the trust root on ${manifest.platform}: install verified the pinned archive's length and SHA-256 before extracting it, and nothing here is code-signed`));
-    }
+    const signatures = await verifySignatures(root, manifest);
+    const bad = signatures.filter(s => !s.valid);
+    const signed = !bad.length && signatures.length === manifest.signing.components.length;
+    checks.push(result('runtime.signatures', signed ? 'pass' : 'fail', signed
+      ? `${signatures.length} components signed by team ${manifest.signing.team}`
+      : `invalid vendor signature: ${bad.map(s => `${s.component} (${s.detail})`).join('; ') || 'unchecked components'}; ${recoveryHint(root)}`));
   }
   const linuxRows = host.platform === 'linux' ? await inspectLinux({env}) : null;
   const sandbox = sandboxCheck({home, env, runtime, platform: host.platform, userns: linuxRows?.find(row => row.name === 'sandbox.userns')});
@@ -175,6 +197,8 @@ export async function inspectRuntime({home, env = process.env, live = false, pin
   const swept = runSweepCheck(home, sweep);
   checks.push(swept.row);
   checks.push(leftoversCheck({home, pins, inUse: sessionsInUse(home, () => { if (swept.error) throw swept.error; return swept.found; })}));
+  const retired = host.platform === 'linux' ? findRetired({home}) : null;
+  if (retired?.lines.length) checks.push(result('runtime.retired', 'skip', retired.lines.join('; ')));
 
   if (linuxRows) checks.push(...linuxRows.map(row => (row.name === 'sandbox.userns' ? usernsRow(row, {sandbox}) : row)));
   if (!linuxRows) {
@@ -189,8 +213,8 @@ export async function inspectRuntime({home, env = process.env, live = false, pin
   const secretsEnabled = (env.CUA_SHIM_SECRETS ?? 'on') !== 'off';
   checks.push(classifyStore(secretsInfo, {enabled: secretsEnabled}));
   if (secretsInfo.project) checks.push(classifyStore(secretsInfo.project, {enabled: secretsEnabled, project: secretsInfo.project.root}));
-  const engineInputs = host.platform === 'linux' ? engine ?? {} : sharedEngineInputs(engine, env);
-  const replHost = replHostCheck(home, env, host.platform, resolveOwnNode, engineInputs);
+  const engineInputs = host.platform === 'linux' ? engine : sharedEngineInputs(engine, env);
+  const replHost = replHostCheck(home, env, host, resolveNode, engineInputs);
   checks.push(replHost.row);
   const engineRow = await engineCheck({env, platform: host.platform, arch: host.arch, home, session: replHost.session, engine: engineInputs, inspect: inspectEngine, records: readEngineRecords,
     ...(inspectLinuxEngine ? {inspectLinux: inspectLinuxEngine} : {}), ...(readLinuxCapabilities ? {readCapabilities: readLinuxCapabilities} : {})});
@@ -199,8 +223,10 @@ export async function inspectRuntime({home, env = process.env, live = false, pin
   checks.push(...await inspectAgent({home, env, host}));
 
   const report = {ok: !checks.some(c => c.status === 'fail'), checks};
-  if (runtime) report.runtime = {release: runtime.release, root: runtime.root, paths: runtime.paths};
+  // On Linux also the record's parts (linuxRuntimeChecks shapes it).
+  if (runtime) report.runtime = host.platform === 'linux' ? runtime : {release: runtime.release, root: runtime.root, paths: runtime.paths};
   if (engineRow.report) report.engine = engineRow.report;
+  if (retired) report.retired = retired.trees;
   return report;
 }
 
@@ -247,13 +273,13 @@ function engineWords({engine, reason, app}) {
 }
 
 // The host a launch with `surfaces` here would run -> {host, reason, node?, nodeTried?, engine?} or, refused, {code,
-// message}. `resolveOwnNode` is the check's one Node resolution, shared by the session and the listing.
-function replHostSelection(home, env, platform, surfaces, resolveOwnNode, engine) {
+// message, hint?}. `resolveOwnNode` is the check's one Node resolution, shared by the session and the listing.
+function replHostSelection(home, env, {platform, arch}, surfaces, resolveOwnNode, engine) {
   try {
-    return replHostFor({platform, surfaces, ambient: env, home, resolveOwnNode, engine});
+    return replHostFor({platform, arch, surfaces, ambient: env, home, resolveOwnNode, engine});
   } catch (error) {
     if (!(error instanceof CuaError)) throw error;
-    return {code: error.code, message: error.message};
+    return {code: error.code, message: error.message, ...(error.hint ? {hint: error.hint} : {})};
   }
 }
 
@@ -268,7 +294,8 @@ function resolvedOnce(resolve) {
   };
 }
 
-function replHostCheck(home, env, platform, resolveOwnNode, engine) {
+function replHostCheck(home, env, host, resolve, engine) {
+  const {platform} = host;
   let surfaces;
   // CUA_NODE's form first, as `cua serve` checks it at start (settingsFrom) whatever the selection: an explicit vendor
   // host never asks for Node, but the connection is refused all the same.
@@ -276,15 +303,14 @@ function replHostCheck(home, env, platform, resolveOwnNode, engine) {
     if (!(error instanceof CuaError)) throw error;
     return {row: result('repl.host', 'fail', `${error.message}; every connection is refused`)};
   }
-  const resolve = resolvedOnce(resolveOwnNode ?? (() => ownHostNode({ambient: env, home})));
-  const session = replHostSelection(home, env, platform, surfaces, resolve, engine);
-  const listing = replHostSelection(home, env, platform, ['browser'], resolve, engine);
+  const session = replHostSelection(home, env, host, surfaces, resolve, engine);
+  const listing = replHostSelection(home, env, host, ['browser'], resolve, engine);
   // A Linux session's engine never changes its host (#171): the engine row names it, this one does not.
   const notice = r => {
     const fallback = platform === 'darwin' ? engineFallbackFor({selection: r.engine, env, engine}) : null;
     return fallback ? fallbackLine('this session keeps', fallback) : null;
   };
-  const words = r => (r.code ? `refused (${r.code}): ${r.message}`
+  const words = r => (r.code ? `refused (${r.code}): ${r.message}${r.hint ? `; ${r.hint}` : ''}`
     : `${r.host} host (${r.reason})${r.node ? ` on Node ${r.node}` : ''}: ${REPL_HOST_REASONS[r.reason]({...r, notice: notice(r)})}${r.engine && platform !== 'linux' ? `; ${engineWords(r.engine)}` : ''}`);
   const status = session.code || listing.code ? 'fail' : [session, listing].some(r => r.reason === 'own_host_node_unavailable' || r.engine?.status === 'warn') ? 'warn' : 'pass';
   // `session` is also the engine row's effective selection: the engine a session here actually drives.
@@ -323,11 +349,31 @@ function sandboxRow({home, env, runtime, platform, surfaces, userns, mode}) {
   // deny list its kernel would get: a layout whose deny targets overlap, or whose store cannot be listed, is refused in
   // scoped and default alike.
   const session = join(owned.run, 'session');
+  // On Linux every path of the home this row resolves by its real path is kept out of the vendor's tree before it is
+  // normalized, each where the check that resolves it runs. The run directory and the deny list's state/, remote/,
+  // chrome/ and run/ are resolved here, in scoped and default alike, by the launch's own guarded resolution
+  // (launch.mjs assertRunOutsideVendorTree and linuxDenyList), so the row refuses exactly what a launch refuses, in its
+  // words (#589). The scoped check's protected directories and state/codex are walked just before that check, which
+  // default mode never makes. One that leads there is named, and nothing there is resolved (#171 M6b).
+  const intoTree = (roots, said) => {
+    if (!linux) return null;
+    for (const root of roots) {
+      const at = outsideVendorTree(root, owned.home);
+      if (at.lead) return result('sandbox', 'fail', `CUA_SHIM_SANDBOX=${mode}: ${root} leads to ${at.lead}, under the vendor's tree, which is no part of cua's: ${said(root)}: `
+        + `move ${at.links[0] ?? root} aside, then run \`${ownInstaller().command}\``);
+    }
+    return null;
+  };
+  const unchecked = () => 'the sandbox\'s check takes it by its real path, which is not resolved there, so the sandbox is not checked';
   let deny;
   try {
+    if (linux) assertRunOutsideVendorTree(owned.home, 'session');
+    // the home's roots first: building the list discovers the store's tiers on the filesystem (launch.mjs linuxHomeRoots)
+    const roots = linux ? linuxHomeRoots(owned.home, 'session', join(session, 'tmp'), [storeDir(env)]) : null;
     const list = denyListFor({home: owned.home, env, sessionId: 'session', sessionTmp: join(session, 'tmp'), platform});
-    assertDenyListShape(list);
-    deny = list.deny;
+    const resolved = linux ? linuxDenyList(list, owned.home, roots) : list;
+    assertDenyListShape(resolved);
+    deny = resolved.deny;
   } catch (error) {
     if (!error.code) throw error;
     return result('sandbox', 'fail', `CUA_SHIM_SANDBOX=${mode}: ${error.message}. cua serve and the profile listing refuse to start like this (${error.code})${error.hint ? `: ${error.hint}` : ''}`);
@@ -338,9 +384,17 @@ function sandboxRow({home, env, runtime, platform, surfaces, userns, mode}) {
   const workerNetwork = ' (the trusted services do, so the computer-use helper reaches the X display and the session bus)';
   if (mode === 'default') return result('sandbox', 'pass', 'CUA_SHIM_SANDBOX=default: JavaScript cells and trusted services read everywhere but what cells may not read and write nowhere, so profile labels, screenshots and other features that need scratch space fail; '
     + (computer ? `cells have no network${workerNetwork}` : 'neither has the network'));
+  // The five a launch's preflight refuses in scoped mode (sandbox.mjs assertHomeRootsOutsideVendorTree), said as it says
+  // them, and state/codex.
+  const preflight = [owned.node, owned.staging, owned.sandbox, owned.engine, owned.modules];
+  const guarded = intoTree([...preflight, owned.codexHome], root => (preflight.includes(root)
+    ? 'the scoped sandbox protects it by its real path, which is not resolved there, so cua serve refuses to start like this (sandbox_conflict)' : unchecked()));
+  if (guarded) return guarded;
+  // On Linux the module tree is not trusted code (nothing trusted imports from it) but cua's module trees are protected
+  // all the same, as a launch protects them (#171 M6a).
   const conflicts = sandboxConflicts({
-    protectedPaths: protectedPaths({trustedCodePaths: [runtime?.paths.moduleDir, REPL_HOST_DIR, CUA_API_DIR, CUA_API_DOCS_DIR, SANDBOX_DIR, dirname(SKY_SERVICE), dirname(BROWSER_SERVICE), BROWSER_SERVICE_IMPL_DIR, ...SERVICE_SUPPORT_DIRS],
-      codexHome: owned.codexHome, managedNode: owned.node, staging: owned.staging, sandboxHelper: owned.sandbox, engines: linux ? [owned.engine] : [],
+    protectedPaths: protectedPaths({trustedCodePaths: [linux ? null : runtime?.paths.moduleDir, REPL_HOST_DIR, CUA_API_DIR, CUA_API_DOCS_DIR, SANDBOX_DIR, dirname(SKY_SERVICE), dirname(BROWSER_SERVICE), BROWSER_SERVICE_IMPL_DIR, ...SERVICE_SUPPORT_DIRS],
+      codexHome: owned.codexHome, managedNode: owned.node, staging: owned.staging, sandboxHelper: owned.sandbox, engines: linux ? [owned.engine] : [], modules: linux ? owned.modules : undefined,
       applications: linux ? xdgApplicationRoots({HOME: env.HOME, XDG_DATA_DIRS: env.XDG_DATA_DIRS}) : [],
       denied: deny, ownRoots: [session], ownHolders: [owned.home, owned.run]}),
     writeRoots: scopedWriteRoots({cwd: session, cwdLabel: 'a connection\'s run directory, $CUA_HOME/run/<session>'}),

@@ -68,7 +68,7 @@ test at test/linux-engine-diff/drop-signals.test.mjs:643:1
   + ]
   - []
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:666:12)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/drop-signals.test.mjs:666:12)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: false,
@@ -85,7 +85,7 @@ test at test/linux-engine-diff/late-bands.test.mjs:239:1
   
   0 !== 1
   
-      at TestContext.<anonymous> (file:///Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/late-bands.test.mjs:243:10)
+      at TestContext.<anonymous> (file:///Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h7-128/test/linux-engine-diff/late-bands.test.mjs:243:10)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)

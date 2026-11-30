@@ -2,7 +2,7 @@
 # Task 123: setup, each part its own hold of the host lock (holder task123-x64): the checkout's install, then the
 # acceptance home's own install. Logs beside this script.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task123
 L="$D/locked.sh task123-x64"
 [ -e "$D/hold-sittings" ] && { echo "hold-sittings present"; exit 5; }

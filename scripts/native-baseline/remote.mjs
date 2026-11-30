@@ -7,6 +7,11 @@
 import {remoteCommand, quote} from '../browser-parity/topology.mjs';
 import {SESSION_KEYS, sessionEnvironment} from '../repl-parity/devices.mjs';
 import {ENGINES} from './engine.mjs';
+import {join} from 'node:path';
+import {homeLayout, readPointer} from '../../src/runtime/layout.mjs';
+import {resolveRuntime} from '../../src/runtime/manifest.mjs';
+import {linuxEnginePath} from '../../src/runtime/linux-engine.mjs';
+import {realpathSync} from 'node:fs';
 
 export const PARITY_CHECKOUT = '$HOME/Developer/GitHub/cua-parity';
 // The MCP protocol version the harness asks for; the handshake record is kept per surface set and this version.
@@ -111,6 +116,25 @@ export function xDisplayFacts(text) {
   return {pixels: `${size[1]} x ${size[2]}`, resolution: `${size[1]} x ${size[2]}`, scale: 1, depth: Number(/depth of root window:\s+(\d+)/.exec(text)?.[1] ?? NaN) || null};
 }
 
+// The runtime a serve in the cua home `home` uses, as the preflight reports it. On Linux (#171 M6a) -> {release,
+// homeEngine, runtimeError?}: `release` is what cua's own runtime resolves to there (manifest.mjs resolveRuntime; the
+// pointer records and selects nothing), null with `runtimeError` when it does not resolve, and `homeEngine` the home's
+// engine by its real path (its lookup path while there is none), which the Linux helpers' classification names as the
+// run home's (./linux.mjs classifyLinuxHelpers); since #171 M6b no vendor tree is read. Elsewhere -> {release,
+// runtimeRoot}: the pointer's release and its tree.
+export function servedRuntime({home, host = {platform: process.platform, arch: process.arch}}) {
+  if (host.platform !== 'linux') {
+    const release = readPointer(home);
+    return {release, runtimeRoot: release ? join(homeLayout(home).runtimes, release) : null};
+  }
+  let release = null, runtimeError;
+  try { release = resolveRuntime({home, host}).release; } catch (error) { runtimeError = error.message; }
+  const engine = linuxEnginePath(home);
+  let homeEngine = engine;
+  try { homeEngine = realpathSync(engine); } catch { /* none installed: its lookup path, which no process runs from */ }
+  return {release, homeEngine, ...(runtimeError === undefined ? {} : {runtimeError})};
+}
+
 // One JSON line: the platform, the clone's commit and cleanliness, the Node that runs the serve (and, given `node`, the
 // own host's Node and the version it reports, null when it does not run), the home and runtime
 // release a serve there uses, the handshake record's path for the measured surface and the selected host
@@ -136,19 +160,20 @@ export function preflightScript({host, engine, approvedEngine, engineBin, displa
 import {existsSync, readFileSync} from 'node:fs';
 import {arch, cpus, homedir, hostname, release as kernel, totalmem} from 'node:os';
 import {join} from 'node:path';
-import {defaultHome, homeLayout, readPointer} from './src/runtime/layout.mjs';
+import {defaultHome, homeLayout} from './src/runtime/layout.mjs';
+import {servedRuntime} from './scripts/native-baseline/remote.mjs';
 import {hostIdentity} from './src/repl-host/identity.mjs';
 import {sandboxModeFrom} from './src/runtime/sandbox.mjs';
 import {ownNodeFacts} from './scripts/repl-parity/provenance.mjs';
 const sh = (c, a, env) => { try { return execFileSync(c, a, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30000, ...(env ? {env} : {})}).trim(); } catch { return ''; } };
 const read = path => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
 const ownNodePath = ${JSON.stringify(ownNode ?? null)};
-const home = defaultHome(), release = readPointer(home), id = hostIdentity({host: ${JSON.stringify(host)}, release: release ?? 'none'});
+const home = defaultHome(), {release, runtimeRoot, homeEngine, runtimeError} = servedRuntime({home}), id = hostIdentity({host: ${JSON.stringify(host)}, release: release ?? 'none'});
 const common = {
   platform: process.platform, node: process.version, arch: arch(), hostname: hostname(), cpu: {model: cpus()[0]?.model || arch(), count: cpus().length}, uptime: sh('uptime', []),
-  commit: sh('git', ['rev-parse', 'HEAD']), dirty: sh('git', ['status', '--porcelain']) !== '', checkout: process.cwd(), home, release,
+  commit: sh('git', ['rev-parse', 'HEAD']), dirty: sh('git', ['status', '--porcelain']) !== '', checkout: process.cwd(), home, release, ...(runtimeError ? {runtimeError} : {}),
   handshakeRecord: join(homeLayout(home).handshake, release ?? 'none', id.host + '@' + id.version, '${surface}@${PROTOCOL_VERSION}.json'),
-  runtimeRoot: release ? join(homeLayout(home).runtimes, release) : null,
+  runtimeRoot, ...(homeEngine ? {homeEngine} : {}),
   spikeRunning: sh('pgrep', ['-f', 'cua-116-[s]pike']) !== '',
   serves: sh('pgrep', ['-f', (${servePattern.toString()})(process.cwd())]).split('\\n').filter(Boolean).length,
   ownNode: ownNodePath === null ? ownNodeFacts(process.env, {home}) : {path: ownNodePath, version: sh(ownNodePath, ['--version']) || null},

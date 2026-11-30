@@ -7,9 +7,9 @@
 # judge's own table from the run's summary.
 # usage: w3-run.sh <044|043>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task147
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t147-w3
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t147-w3
 v=$1
 case $v in
   044) PIN=f54b2aeb8e00676a9f521410156c9bdd1b578e2308724013eef2eb6145c7da3e ;;
@@ -34,7 +34,7 @@ log "$v: queued at $(git -C "$G" rev-parse HEAD) ($(git -C "$G" status --porcela
 cd "$G" || exit 2
 CUA_LOCK_MAX=50m "$D/locked.sh" h9-arm64 bash -c '
   [ -e "'"$D"'/hold-sittings" ] && { echo "hold-sittings present at the hold: not started"; exit 5; }
-  exec env CUA_HOME="'"$ACC"'" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/new/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  exec env CUA_HOME="'"$ACC"'" PATH="'"$D"'/task59/bin:'"$D"'/node24/bin:/Users/owner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     timeout -s TERM -k 60 45m node "'"$P"'" "'"$OUT"'" "'"$LABEL"'" --experiment drop-signals --family electron --plan t487-named \
       --trials 100 --load-factor 2 --cua "'"$E"'" --run "'"$LABEL"'"' > "$T/out/w3-t487-named-$v.driver.out" 2>&1
 code=$?

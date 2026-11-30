@@ -573,8 +573,34 @@ pub struct Bus {
     /// The instant the next flush's writes must end by, when its caller has one (`calls_until`): None, the I/O timeout
     /// alone.
     write_by: Option<Instant>,
+    /// The instant every wait of the connection ends by, inside [`Bus::by`]: None, the I/O timeout alone.
+    deadline: Option<Instant>,
+    /// The serials among `ready` whose failure is not an error reply (`Bus::call_answered`): a silence, or a method
+    /// return whose body could not be read.
+    failed_how: HashMap<u32, Unrefused>,
     pub unique_name: String,
     pub stats: BusStats,
+}
+
+/// How a call failed other than by an error reply, for [`Bus::call_answered`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unrefused {
+    /// The silence timeout, or the deadline inside [`Bus::by`].
+    Silence,
+    /// A method return whose body could not be read.
+    Unreadable,
+}
+
+/// What became of one call that was written (`Bus::call_answered`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Answer {
+    Replied(Vec<Value>),
+    /// The application answered with an error.
+    Refused(String),
+    /// No answer came before the silence timeout or the deadline: the call was written and may have been taken.
+    Unanswered(String),
+    /// A method return whose body could not be read (over the size limit, or undecodable): the application answered.
+    Unreadable(String),
 }
 
 /// A failure of the connection itself (as opposed to one call): the caller reconnects or gives up.
@@ -697,6 +723,8 @@ impl Bus {
             skip: 0,
             io_timeout: timeout,
             write_by: None,
+            deadline: None,
+            failed_how: HashMap::new(),
             unique_name: String::new(),
             stats: BusStats::default(),
         })
@@ -756,14 +784,18 @@ impl Bus {
         };
         // by the caller's deadline: each write waits no longer than what is left of it (a write that blocks returns
         // what it wrote only at its timeout, so `write_all` could wait that long again), and a write that runs out
-        // leaves a message half sent: the connection is `Broken`, for the caller to drop
+        // leaves a message half sent: the connection is `Broken`, for the caller to drop. A deadline that passes
+        // before any byte was written cuts nothing: the calls are dropped unwritten, and their callers find them
+        // outstanding past the deadline (#228 T2, fix wave 1)
         let mut sent = 0;
+        let mut out_of_time = false;
         let written = loop {
             if sent == out.len() {
                 break Ok(());
             }
             let now = Instant::now();
             if now >= by {
+                out_of_time = true;
                 break Err("the accessibility bus did not take the calls in time".to_string());
             }
             if let Err(e) = self.stream.set_write_timeout(Some((by - now).min(self.io_timeout))) {
@@ -773,11 +805,19 @@ impl Bus {
                 Ok(0) => break Err("the accessibility bus closed".to_string()),
                 Ok(n) => sent += n,
                 Err(e) if e.kind() == ErrorKind::Interrupted => {}
-                Err(e) => break Err(e.to_string()),
+                Err(e) => {
+                    out_of_time = matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut);
+                    break Err(e.to_string());
+                }
             }
         };
         self.stream.set_write_timeout(Some(self.io_timeout))?;
-        written.map_err(|e| Broken(format!("failed to write to the accessibility bus: {e}")).into())
+        match written {
+            // only inside the wait's deadline (`Bus::by`): everywhere else a batch the deadline caught unwritten fails
+            // `Broken` as it did in 0.4.6, which a paste's field read counts on (the whole-change review, P2)
+            Err(_) if out_of_time && sent == 0 && self.deadline.is_some() => Ok(()),
+            written => written.map_err(|e| Broken(format!("failed to write to the accessibility bus: {e}")).into()),
+        }
     }
 
     /// Calls sent whose replies have not been handed out.
@@ -813,6 +853,67 @@ impl Bus {
         }
     }
 
+    /// Runs `f` with every wait of this connection ending by `deadline`, however its silence timeout is set: a call
+    /// still outstanding then fails as a call, and the connection stays (unless a write the deadline cut left a
+    /// message half sent, which is `Broken`). For a confirmation inside the wait (`engine.rs`, `confirmed_by`).
+    pub fn by<T>(&mut self, deadline: Instant, f: impl FnOnce(&mut Bus) -> T) -> T {
+        let (outer_deadline, outer_write_by) = (self.deadline, self.write_by);
+        let deadline = outer_deadline.map_or(deadline, |outer| outer.min(deadline));
+        self.deadline = Some(deadline);
+        self.write_by = Some(outer_write_by.map_or(deadline, |outer| outer.min(deadline)));
+        let result = f(self);
+        (self.deadline, self.write_by) = (outer_deadline, outer_write_by);
+        result
+    }
+
+    /// [`Bus::recv`], waiting no later than `deadline`: None when it passes first, before or while it waits, even with
+    /// replies already in. Every outstanding call is then abandoned ([`Bus::abandon`]), so this is for a caller whose
+    /// calls are all that is outstanding (`atspi::read_by`). A bus silent for its I/O timeout before the deadline fails
+    /// every outstanding call, as [`Bus::recv`] does.
+    pub fn recv_until(&mut self, deadline: Instant) -> Result<Option<(u32, CallResult)>> {
+        if Instant::now() >= deadline {
+            self.abandon();
+            return Ok(None);
+        }
+        let got = self.by(deadline, Bus::recv)?;
+        if Instant::now() >= deadline {
+            self.abandon();
+            return Ok(None);
+        }
+        Ok(Some(got))
+    }
+
+    /// Drops every outstanding call, its reply discarded when it comes, every reply not yet handed out, and every call
+    /// not yet written (whole messages: a write is all or `Broken`). The connection stays as it was.
+    pub fn abandon(&mut self) {
+        self.pending.clear();
+        self.ready.clear();
+        self.out.clear();
+    }
+
+    /// [`Bus::call`], its answer told apart (the whole-change review of #228, P2): only an `ERROR` message is the
+    /// application's refusal. A method return is its answer whatever its body, one that could not be read included
+    /// (`Unreadable`), and a call the bus's silence (or the deadline inside [`Bus::by`]) failed after it was written is
+    /// unanswered, as the application may have taken it. An error is a call that was not written, or a connection that
+    /// broke meanwhile (`Broken`), which the caller drops.
+    pub fn call_answered(&mut self, call: &MethodCall) -> Result<Answer> {
+        // inside `Bus::by` a call the deadline caught unwritten would read as unanswered
+        debug_assert!(
+            self.deadline.is_none(),
+            "a call answered is told apart outside a deadline"
+        );
+        let serial = self.send(call)?;
+        self.flush()?;
+        let result = self.reply_to(serial)?;
+        let how = self.failed_how.remove(&serial);
+        Ok(match (result, how) {
+            (Ok(values), _) => Answer::Replied(values),
+            (Err(error), Some(Unrefused::Silence)) => Answer::Unanswered(error),
+            (Err(error), Some(Unrefused::Unreadable)) => Answer::Unreadable(error),
+            (Err(error), None) => Answer::Refused(error),
+        })
+    }
+
     /// A reply that has already arrived, without waiting for the bus.
     pub fn try_recv(&mut self) -> Result<Option<(u32, CallResult)>> {
         if self.ready.is_empty() {
@@ -825,6 +926,11 @@ impl Bus {
     pub fn call(&mut self, call: &MethodCall) -> Result<CallResult> {
         let serial = self.send(call)?;
         self.flush()?;
+        self.reply_to(serial)
+    }
+
+    /// The reply to `serial`, a call already written, keeping any other replies for [`Bus::recv`].
+    fn reply_to(&mut self, serial: u32) -> Result<CallResult> {
         let mut waited = false;
         loop {
             if let Some(index) = self.ready.iter().position(|(s, _)| *s == serial) {
@@ -851,12 +957,15 @@ impl Bus {
             refuse_text_mutator(call)?;
         }
         let serials = calls.iter().map(|c| self.send(c)).collect::<Result<Vec<u32>>>()?;
+        // inside `Bus::by`, its deadline too
+        let deadline = self.deadline.map_or(deadline, |outer| outer.min(deadline));
         // the writes wait no later than the deadline either (the final review of wave 5: a bus that stopped reading
         // held the flush for the whole IO_TIMEOUT). A write that runs out may leave a message half sent, so it fails
         // as `Broken`, and the caller drops the connection and makes a new one
-        self.write_by = Some(deadline);
+        let outer_write_by = self.write_by;
+        self.write_by = Some(outer_write_by.map_or(deadline, |outer| outer.min(deadline)));
         let flushed = self.flush();
-        self.write_by = None;
+        self.write_by = outer_write_by;
         flushed?;
         loop {
             if serials.iter().all(|s| self.ready.iter().any(|(r, _)| r == s)) {
@@ -954,11 +1063,15 @@ impl Bus {
                     if buf.len() < 16 + fields_len {
                         return Ok(());
                     }
+                    let returned = buf[1] == METHOD_RETURN;
                     if let Some(serial) = decode_fields(buf, fields_len).ok().and_then(|f| reply_serial_of(&f))
                         && self.pending.remove(&serial).is_some()
                     {
-                        self.ready
-                            .push_back((serial, Err("D-Bus message exceeds the maximum size".into())));
+                        let sentence = "D-Bus message exceeds the maximum size".to_string();
+                        match returned {
+                            true => self.fail_unrefused(serial, sentence, Unrefused::Unreadable),
+                            false => self.ready.push_back((serial, Err(sentence))),
+                        }
                     }
                     self.skip = (16 + fields_len).div_ceil(8) * 8 + body_len;
                     continue;
@@ -970,6 +1083,7 @@ impl Bus {
                 return Ok(());
             }
             let decoded = decode_message(&buf[..len]);
+            let returned = buf[1] == METHOD_RETURN;
             let fields_len = u32::from_le_bytes(buf[12..16].try_into().unwrap()) as usize;
             let serial_on_error = decoded
                 .is_err()
@@ -985,7 +1099,11 @@ impl Bus {
                         return Err(Broken(error.to_string()).into());
                     };
                     if self.pending.remove(&serial).is_some() {
-                        self.ready.push_back((serial, Err(error.to_string())));
+                        // a method return answered, whatever its body; only an error message refuses
+                        match returned {
+                            true => self.fail_unrefused(serial, error.to_string(), Unrefused::Unreadable),
+                            false => self.ready.push_back((serial, Err(error.to_string()))),
+                        }
                     }
                     continue;
                 }
@@ -1011,7 +1129,25 @@ impl Bus {
         }
     }
 
+    /// Reads what the bus has sent, waiting no longer than its silence timeout, nor than the deadline inside
+    /// [`Bus::by`]: once the deadline has passed every outstanding call fails, as at the silence timeout.
     fn read_more(&mut self) -> Result<()> {
+        let Some(deadline) = self.deadline else {
+            return self.read_more_within_silence();
+        };
+        let now = Instant::now();
+        if now >= deadline {
+            self.fail_unanswered("the call passed its deadline");
+            return Ok(());
+        }
+        self.stream
+            .set_read_timeout(Some((deadline - now).min(self.io_timeout)))?;
+        let read = self.read_more_within_silence();
+        self.stream.set_read_timeout(Some(self.io_timeout))?;
+        read
+    }
+
+    fn read_more_within_silence(&mut self) -> Result<()> {
         let start = self.inbuf.len();
         let want = 64 * 1024;
         self.inbuf.resize(start + want, 0);
@@ -1030,13 +1166,7 @@ impl Bus {
                 // The bus stayed silent for IO_TIMEOUT: every outstanding call fails with the I/O error, as each
                 // of the vendor's calls fails on its socket timeout (behaviour §19). Late replies are discarded.
                 self.inbuf.truncate(start);
-                let sentence = error.to_string();
-                let mut serials: Vec<u32> = self.pending.keys().copied().collect();
-                serials.sort_unstable();
-                for serial in serials {
-                    self.pending.remove(&serial);
-                    self.ready.push_back((serial, Err(sentence.clone())));
-                }
+                self.fail_unanswered(&error.to_string());
                 Ok(())
             }
             Err(error) if error.kind() == ErrorKind::Interrupted => {
@@ -1050,10 +1180,61 @@ impl Bus {
         }
     }
 
+    /// Fails every outstanding call with `sentence`, each one remembered as unanswered (`Bus::call_answered`), in serial
+    /// order. Late replies are discarded.
+    fn fail_unanswered(&mut self, sentence: &str) {
+        let mut serials: Vec<u32> = self.pending.keys().copied().collect();
+        serials.sort_unstable();
+        for serial in serials {
+            self.pending.remove(&serial);
+            self.ready.push_back((serial, Err(sentence.to_string())));
+            self.failed_how.insert(serial, Unrefused::Silence);
+        }
+        self.trim_failed_how();
+    }
+
+    /// Fails `serial`'s call locally with `sentence`, as no error reply did, so [`Bus::call_answered`] can tell it apart.
+    fn fail_unrefused(&mut self, serial: u32, sentence: String, how: Unrefused) {
+        self.ready.push_back((serial, Err(sentence)));
+        self.failed_how.insert(serial, how);
+        self.trim_failed_how();
+    }
+
+    /// Drops what `failed_how` keeps for replies already handed out by a path that does not tell failures apart (only
+    /// `call_answered` takes its own entry out): only the failures still waiting to be handed out are worth telling
+    /// apart. It runs only once the map holds more than twice the queue, so each trim at least halves it and the cost
+    /// is linear in the failures over time (task 185's fix wave 3: a scan per failure made a silence quadratic).
+    fn trim_failed_how(&mut self) {
+        if self.failed_how.len() <= 2 * self.ready.len() + 16 {
+            return;
+        }
+        let waiting: std::collections::HashSet<u32> = self.ready.iter().map(|(serial, _)| *serial).collect();
+        self.failed_how.retain(|serial, _| waiting.contains(serial));
+    }
+
     /// Takes the counters and starts new ones.
     pub fn take_stats(&mut self) -> BusStats {
         std::mem::take(&mut self.stats)
     }
+}
+
+/// Runs `f` on `slot`'s connection and never on another: with no connection it fails, sending nothing, and a
+/// connection `f` finds broken is taken out of `slot` (and given back, for its stats) without a new one made. For a
+/// call that names an object the connection found: on a new connection, after a bus restart, the same unique name may
+/// be another application's, and a request whose reply was lost may already have been delivered.
+pub fn on_this_connection<T>(
+    slot: &mut Option<Bus>,
+    f: impl FnOnce(&mut Bus) -> Result<T>,
+) -> (Result<T>, Option<Bus>) {
+    let Some(bus) = slot.as_mut() else {
+        return (Err(anyhow!("no accessibility bus connection")), None);
+    };
+    let result = f(bus);
+    let broken = match &result {
+        Err(error) if error.downcast_ref::<Broken>().is_some() => slot.take(),
+        _ => None,
+    };
+    (result, broken)
 }
 
 fn reply_serial_of(fields: &[Value]) -> Option<u32> {
@@ -1534,6 +1715,74 @@ mod tests {
         drop(theirs);
     }
 
+    /// #228 T1's review: the request and the toolkit read name an object of the connection that found it, so they are
+    /// never sent again on another. No connection sends nothing; a broken one is taken out, not replaced.
+    #[test]
+    fn a_call_on_this_connection_is_never_made_on_another() {
+        let mut none: Option<Bus> = None;
+        let mut called = 0;
+        let (result, broken) = on_this_connection(&mut none, |_| {
+            called += 1;
+            Ok(())
+        });
+        assert!(result.is_err() && broken.is_none() && none.is_none());
+        assert_eq!(called, 0);
+
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        drop(theirs);
+        let mut slot = Some(Bus::over(ours, Duration::from_secs(5)).unwrap());
+        let (result, broken) = on_this_connection(&mut slot, |bus| {
+            called += 1;
+            bus.call(&call("GetAttributes"))
+        });
+        assert!(result.unwrap_err().downcast_ref::<Broken>().is_some());
+        assert!(broken.is_some(), "the broken connection is given back for its stats");
+        assert!(slot.is_none(), "and not replaced");
+        assert_eq!(called, 1);
+
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let server = std::thread::spawn(move || {
+            for (serial, _) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, "fine")).unwrap();
+            }
+        });
+        let mut slot = Some(Bus::over(ours, Duration::from_secs(5)).unwrap());
+        let (result, broken) = on_this_connection(&mut slot, |bus| bus.call(&call("GetAttributes")));
+        assert_eq!(result.unwrap(), Ok(vec![Value::Str("fine".into())]));
+        assert!(broken.is_none() && slot.is_some());
+        server.join().unwrap();
+    }
+
+    /// #228 T1's review: a `ToolkitName` read the bus timed out is a failure of the read, never "no toolkit", so it is
+    /// not kept for the connection (`ask::Asked`) and the next read answers.
+    #[test]
+    fn a_toolkit_read_that_timed_out_fails_and_the_next_one_answers() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            read_calls(&mut theirs, 1); // the first is left unanswered
+            wait.recv().unwrap();
+            for (serial, _) in read_calls(&mut theirs, 1) {
+                theirs
+                    .write_all(&answer(METHOD_RETURN, serial, None, "Chromium"))
+                    .unwrap();
+            }
+        });
+        let mut bus = Bus::over(ours, Duration::from_millis(100)).unwrap();
+        let app = crate::tree::ObjRef {
+            bus: ":1.9".into(),
+            path: "/org/a11y/atspi/accessible/root".into(),
+        };
+        let timed_out = crate::atspi::toolkit_name(&mut bus, &app);
+        assert!(timed_out.is_err(), "{timed_out:?}");
+        go.send(()).unwrap();
+        assert_eq!(
+            crate::atspi::toolkit_name(&mut bus, &app).unwrap(),
+            Some("Chromium".into())
+        );
+        server.join().unwrap();
+    }
+
     /// The final review of wave 5: a bus that has stopped reading holds a write once its queue is full. With a deadline
     /// the batch's flush waits no later than it, and fails as `Broken` (a message may be half sent: the caller drops
     /// the connection), not after the connection's 2 s I/O timeout; the connection's own timeouts are put back.
@@ -1600,6 +1849,304 @@ mod tests {
         // the late reply is discarded when it comes: the next call gets its own
         assert_eq!(bus.call(&call("Next")).unwrap(), Ok(vec![Value::Str("Next".into())]));
         server.join().unwrap();
+    }
+
+    #[test]
+    fn a_receive_with_a_deadline_ends_at_it_abandoning_every_outstanding_call() {
+        // one reply in time, one after the deadline: the bus's silence timeout (5 s here) restarting at each reply must
+        // not stretch the wait, and the late reply is not handed to the next caller
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let server = std::thread::spawn(move || {
+            let calls = read_calls(&mut theirs, 3);
+            theirs
+                .write_all(&answer(METHOD_RETURN, calls[0].0, None, &calls[0].1))
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(400));
+            for (serial, member) in &calls[1..] {
+                theirs.write_all(&answer(METHOD_RETURN, *serial, None, member)).unwrap();
+            }
+            for (serial, member) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+        });
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        let first = bus.send(&call("A")).unwrap();
+        bus.send(&call("B")).unwrap();
+        bus.send(&call("C")).unwrap();
+        let started = Instant::now();
+        let deadline = started + Duration::from_millis(300);
+        assert_eq!(
+            bus.recv_until(deadline).unwrap(),
+            Some((first, Ok(vec![Value::Str("A".into())])))
+        );
+        assert_eq!(
+            bus.recv_until(deadline).unwrap(),
+            None,
+            "B and C came after the deadline"
+        );
+        let waited = started.elapsed();
+        assert!(
+            waited >= Duration::from_millis(290) && waited < Duration::from_millis(390),
+            "{waited:?}"
+        );
+        assert_eq!(bus.in_flight(), 0, "the calls are abandoned");
+        assert_eq!(bus.call(&call("Next")).unwrap(), Ok(vec![Value::Str("Next".into())]));
+        server.join().unwrap();
+    }
+
+    /// Fix wave 1: replies that are already in, or already read into the buffer, do not outrun a deadline that has
+    /// passed; the calls are abandoned and the connection stays.
+    #[test]
+    fn a_receive_past_its_deadline_abandons_replies_already_in_and_keeps_the_connection() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let server = std::thread::spawn(move || {
+            for (serial, member) in read_calls(&mut theirs, 2) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+            for (serial, member) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+        });
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        bus.send(&call("A")).unwrap();
+        bus.send(&call("B")).unwrap();
+        bus.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(100)); // both replies are on the socket
+        // one of them read into the buffer, then the deadline passes
+        let deadline = Instant::now() + Duration::from_millis(20);
+        assert!(bus.recv_until(deadline).unwrap().is_some());
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(
+            bus.recv_until(deadline).unwrap(),
+            None,
+            "expiry wins over a reply already in"
+        );
+        assert_eq!(bus.in_flight(), 0);
+        assert_eq!(bus.call(&call("Next")).unwrap(), Ok(vec![Value::Str("Next".into())]));
+        server.join().unwrap();
+    }
+
+    /// Fix wave 1: a tree read (`atspi::read_by`) whose deadline passed before its first call was written sends
+    /// nothing, answers no tree, and leaves the connection whole. Here, as the send boundary keeps sockets in `dbus.rs`.
+    #[test]
+    fn a_tree_read_past_its_deadline_writes_nothing_and_keeps_the_connection() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        let past = Instant::now();
+        std::thread::sleep(Duration::from_millis(5));
+        let root = crate::tree::ObjRef {
+            bus: ":1.7".into(),
+            path: "/org/a11y/atspi/accessible/1".into(),
+        };
+        let read = crate::atspi::read_by(&mut bus, &root, crate::tree::WINDOW, past).unwrap();
+        assert!(read.is_none());
+        assert_eq!(bus.in_flight(), 0);
+        assert_eq!(peer_received(&mut theirs), 0, "nothing reached the bus");
+    }
+
+    /// Fix wave 1: calls queued after the deadline passed are dropped unwritten, which leaves the connection whole: not
+    /// `Broken`.
+    #[test]
+    fn calls_queued_past_a_deadline_are_dropped_unwritten_and_the_connection_stays() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        bus.send(&call("A")).unwrap();
+        bus.send(&call("B")).unwrap();
+        let past = Instant::now();
+        std::thread::sleep(Duration::from_millis(5));
+        assert_eq!(bus.recv_until(past).unwrap(), None);
+        assert_eq!(bus.in_flight(), 0);
+        assert_eq!(peer_received(&mut theirs), 0, "nothing reached the bus");
+        // inside the wait's deadline (`Bus::by`), a batch past it is not written either, and is not Broken
+        let got = bus.by(past, |bus| bus.calls_until(&[call("C")], past)).unwrap();
+        assert_eq!(got, None);
+        assert_eq!(peer_received(&mut theirs), 0);
+        theirs.set_nonblocking(false).unwrap();
+        let server = std::thread::spawn(move || {
+            for (serial, member) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+        });
+        assert_eq!(bus.call(&call("Next")).unwrap(), Ok(vec![Value::Str("Next".into())]));
+        server.join().unwrap();
+    }
+
+    /// The whole-change review, P2: outside the wait, a batch whose deadline passes before any byte is written fails
+    /// `Broken`, as in 0.4.6, so the pre-paste field read (`field::read`, which a paste calls with `?`) stops the paste
+    /// rather than going on without the field's text.
+    #[test]
+    fn the_paste_s_field_read_past_its_deadline_fails_broken_as_before() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        let past = Instant::now();
+        std::thread::sleep(Duration::from_millis(5));
+        let element = crate::tree::ObjRef {
+            bus: ":1.7".into(),
+            path: "/org/a11y/atspi/accessible/9".into(),
+        };
+        let error = crate::field::read(&mut bus, &element, 0, 4, past).unwrap_err();
+        assert!(error.downcast_ref::<Broken>().is_some(), "{error:#}");
+        assert_eq!(peer_received(&mut theirs), 0);
+        let error = bus.calls_until(&[call("C")], past).unwrap_err();
+        assert!(error.downcast_ref::<Broken>().is_some(), "{error:#}");
+    }
+
+    /// The whole-change review, P2: a call that was written is told from one the application refused: an error reply
+    /// is `Refused`, a silence that fails the call is `Unanswered`, and a call not written is an error.
+    #[test]
+    fn a_written_call_s_answer_is_told_from_its_silence_and_from_a_refusal() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let server = std::thread::spawn(move || {
+            let (a, _) = read_calls(&mut theirs, 1).remove(0);
+            theirs.write_all(&answer(METHOD_RETURN, a, None, "fine")).unwrap();
+            let (b, _) = read_calls(&mut theirs, 1).remove(0);
+            theirs
+                .write_all(&answer(
+                    ERROR,
+                    b,
+                    Some("org.freedesktop.DBus.Error.UnknownMethod"),
+                    "no",
+                ))
+                .unwrap();
+            read_calls(&mut theirs, 1); // never answered
+            for (serial, member) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+            theirs
+        });
+        let mut bus = Bus::over(ours, Duration::from_millis(150)).unwrap();
+        assert_eq!(
+            bus.call_answered(&call("A")).unwrap(),
+            Answer::Replied(vec![Value::Str("fine".into())])
+        );
+        assert!(matches!(bus.call_answered(&call("B")).unwrap(), Answer::Refused(_)));
+        assert!(matches!(
+            bus.call_answered(&call("Silent")).unwrap(),
+            Answer::Unanswered(_)
+        ));
+        // the silence is forgotten with its call: the next answered call is Replied
+        assert!(matches!(bus.call_answered(&call("Next")).unwrap(), Answer::Replied(_)));
+        drop(server.join().unwrap());
+        // a call that cannot be written is an error
+        let error = bus.call_answered(&call("Gone")).unwrap_err();
+        assert!(error.downcast_ref::<Broken>().is_some(), "{error:#}");
+    }
+
+    /// Task 185's fix wave 2: a method return whose body cannot be read fails its call locally, the connection kept,
+    /// and it is still the application's answer, never its refusal; only a real `ERROR` message is a refusal, readable
+    /// or not.
+    #[test]
+    fn a_method_return_whose_body_cannot_be_read_is_answered_and_only_an_error_message_refuses() {
+        /// `answer`'s message with its string body's length claiming more than the body holds: undecodable.
+        fn unreadable(kind: u8, reply_serial: u32, error_name: Option<&str>) -> Vec<u8> {
+            let mut message = answer(kind, reply_serial, error_name, "body");
+            let at = message.len() - "body".len() - 1 - 4;
+            message[at..at + 4].copy_from_slice(&1000u32.to_le_bytes());
+            message
+        }
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let server = std::thread::spawn(move || {
+            let (a, _) = read_calls(&mut theirs, 1).remove(0);
+            theirs.write_all(&unreadable(METHOD_RETURN, a, None)).unwrap();
+            let (b, _) = read_calls(&mut theirs, 1).remove(0);
+            theirs
+                .write_all(&unreadable(ERROR, b, Some("org.freedesktop.DBus.Error.Failed")))
+                .unwrap();
+            for (serial, member) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+        });
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        assert!(
+            matches!(bus.call_answered(&call("A")).unwrap(), Answer::Unreadable(_)),
+            "a method return, its body unread"
+        );
+        assert!(
+            matches!(bus.call_answered(&call("B")).unwrap(), Answer::Refused(_)),
+            "an ERROR message"
+        );
+        assert_eq!(
+            bus.call_answered(&call("Next")).unwrap(),
+            Answer::Replied(vec![Value::Str("Next".into())]),
+            "the connection stays"
+        );
+        server.join().unwrap();
+    }
+
+    /// Task 185's fix wave 3: failing a large batch at a silence is linear, so a provider that stops answering an
+    /// association's unbounded batch cannot hold the engine past the confirmation's deadline; each failure is still told
+    /// apart as a silence.
+    #[test]
+    fn a_silence_fails_ten_thousand_calls_at_once_each_told_apart() {
+        let (ours, _theirs) = UnixStream::pair().unwrap();
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        let serials: Vec<u32> = (0..10_000).map(|_| bus.send(&call("A")).unwrap()).collect();
+        let started = Instant::now();
+        bus.fail_unanswered("silent");
+        let took = started.elapsed();
+        assert!(took < Duration::from_millis(250), "failing 10,000 calls took {took:?}");
+        assert_eq!(bus.pending.len(), 0);
+        assert_eq!(bus.ready.len(), 10_000);
+        assert!(
+            serials
+                .iter()
+                .all(|s| bus.failed_how.get(s) == Some(&Unrefused::Silence)),
+            "every one a silence"
+        );
+        // handed out by a path that does not tell them apart, they are dropped from the bookkeeping in time
+        bus.ready.clear();
+        let one = bus.send(&call("B")).unwrap();
+        bus.fail_unanswered("silent");
+        assert_eq!(bus.failed_how.get(&one), Some(&Unrefused::Silence));
+        assert!(
+            bus.failed_how.len() <= 2 * bus.ready.len() + 16,
+            "{} kept",
+            bus.failed_how.len()
+        );
+    }
+
+    /// Fix wave 1: every call made inside `Bus::by` ends by its deadline, however the bus's silence timeout is set, and
+    /// fails as a call (not the connection); the connection's own timeout comes back afterwards.
+    #[test]
+    fn calls_inside_a_deadline_fail_at_it_and_the_connection_stays() {
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let server = std::thread::spawn(move || {
+            let unanswered = read_calls(&mut theirs, 1);
+            for (serial, member) in read_calls(&mut theirs, 1) {
+                theirs.write_all(&answer(METHOD_RETURN, serial, None, &member)).unwrap();
+            }
+            unanswered
+        });
+        let mut bus = Bus::over(ours, Duration::from_secs(5)).unwrap();
+        let started = Instant::now();
+        let deadline = started + Duration::from_millis(100);
+        let result = bus.by(deadline, |bus| bus.call(&call("Silent"))).unwrap();
+        let waited = started.elapsed();
+        assert!(result.is_err(), "{result:?}");
+        assert!(
+            waited >= Duration::from_millis(95) && waited < Duration::from_millis(300),
+            "{waited:?}"
+        );
+        assert_eq!(bus.stream.read_timeout().unwrap(), Some(Duration::from_secs(5)));
+        assert_eq!(bus.call(&call("Next")).unwrap(), Ok(vec![Value::Str("Next".into())]));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_receive_with_a_deadline_beyond_the_silence_timeout_fails_the_calls_as_a_receive_does() {
+        // a bus silent for its I/O timeout fails every outstanding call (behaviour §19), deadline or not
+        let (ours, mut theirs) = UnixStream::pair().unwrap();
+        let mut bus = Bus::over(ours, Duration::from_millis(100)).unwrap();
+        let serial = bus.send(&call("A")).unwrap();
+        let started = Instant::now();
+        let (failed, result) = bus
+            .recv_until(started + Duration::from_secs(5))
+            .unwrap()
+            .expect("the silence fails the call before the deadline");
+        assert_eq!(failed, serial);
+        assert!(result.is_err());
+        assert!(started.elapsed() < Duration::from_millis(400));
+        assert_eq!(read_calls(&mut theirs, 1)[0].1, "A");
     }
 
     #[test]

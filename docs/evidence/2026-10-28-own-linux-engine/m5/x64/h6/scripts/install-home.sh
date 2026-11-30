@@ -5,8 +5,8 @@
 # sha256, its --version, `file`, the install record, and the pinned rule alone (gate.mjs check --pinned). Under the
 # host lock.
 set -euo pipefail
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64
-D=/Users/new/.local/share/cua-171/m5
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64
+D=/Users/owner/.local/share/cua-171/m5
 ACC=$D/home-x64-042
 R=$D/install-home-x64-042
 WANT=a1314106a388167191670d38c0b67292617fe0f7e929f133ff7343b4a8a85a78

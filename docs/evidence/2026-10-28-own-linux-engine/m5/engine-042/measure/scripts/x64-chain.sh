@@ -11,9 +11,9 @@
 #                    At load 2 the harness's own load (--load-factor 2, 40 drags a side), lanes pinned and cua; idle,
 #                    lanes pinned, newest and cua (the cost cells, judged as D1 and D2 judge them)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task116
-export CHECKOUT=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-ae5bb3b56e0e54cba
+export CHECKOUT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-ae5bb3b56e0e54cba
 export VENDOR=$D/m5/home-x64-041/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 export NEWEST=$D/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
 NODE=/usr/bin/node

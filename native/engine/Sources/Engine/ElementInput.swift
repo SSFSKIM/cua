@@ -211,7 +211,8 @@ func scrolledIntoView(_ target: ElementTarget, ax: AXOps, beforeMutating: () thr
 /// has posted, the app counts as acted on (`acted`, arming the settle) whatever follows, a refusal of the action
 /// included, and the method's interval spans the click's; its guard time, `pointUnconfirmed`, `routeAdvice` and its
 /// delivery guard's record (`delivery`, #324: without it the click's raise reads as one outside any hold, #315's misread)
-/// ride in the method's meta, which keeps the method's own route. A click refused or failed reports the meta it reached.
+/// and #538's `pointerRefusal` (a click refused and carried by the field's press) ride in the method's meta, which keeps
+/// the method's own route. A click refused or failed reports the meta it reached.
 /// #212: the click's events are noted as the focus's click, not the method's input (its activation's own posts are read
 /// as they went, `InputEffects`).
 func focusingClick(_ meta: inout InputMeta, acted: () -> Void, click: (inout InputMeta) throws -> Void) throws {
@@ -229,6 +230,7 @@ func focusingClick(_ meta: inout InputMeta, acted: () -> Void, click: (inout Inp
   meta.pointUnconfirmed = clickMeta.pointUnconfirmed
   meta.routeAdvice = clickMeta.routeAdvice
   meta.delivery = clickMeta.delivery
+  meta.pointerRefusal = clickMeta.pointerRefusal
 }
 
 extension Engine {
@@ -319,6 +321,24 @@ extension Engine {
     }
   }
 
+  /// #258's plain click on a web page's text field in the frontmost app (ElementClickCarrier `frontmostField`, ruling
+  /// 1171): refused as a synthesized click is when its window is minimized or nothing of it shows, then posted at its
+  /// clickable point to its serving process by `deliverFrontmostFieldClick`, the front read again just before the events.
+  func frontmostFieldClick(_ pointing: ElementPointing, app: ResolvedApp, appPid: pid_t, guarding: InterventionGuard, context: ExecutionContext,
+                           meta: inout InputMeta) throws -> FrontmostFieldDelivery {
+    try refuseMinimizedWindow(minimized: pointing.window.map(isMinimized) ?? false, app: app.displayName)
+    guard let point = pointing.point, !pointing.relation.covered else {
+      throw EngineError(name: "cannotClickOffscreenElement", "The element is not visible on screen.")
+    }
+    meta.pointUnconfirmed = pointing.relation.unconfirmed
+    let owner = pointing.owner
+    let connection = context.connection.id
+    return try deliverFrontmostFieldClick(ClickTarget(point: point, windowFrame: pointing.windowFrame, windowID: pointing.windowID, pid: owner),
+                                          appPid: appPid, frontmost: frontmostPid, beforePosting: guarding.checkInFlight,
+                                          announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },
+                                          pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) }, post: gatedPost, meta: &meta)
+  }
+
   /// A synthesized click on an element at its clickable point: refused as not visible when nothing of it shows, its
   /// frame cannot be read now, or the hit-test there answers something unrelated to it (something covers it), reported
   /// `pointUnconfirmed` when the hit-test answers nothing or only a container; route 3's activation for the element's
@@ -337,7 +357,7 @@ extension Engine {
       throw EngineError(name: "cannotClickOffscreenElement", "The element is not visible on screen.")
     }
     meta.pointUnconfirmed = pointing.relation.unconfirmed
-    var pointer = PointerTarget.acceptingFirstMouse
+    var pointer = PointerTarget.acceptingFirstMouse(in: app)
     var pointerHit = pointing.hitElement
     if route == .activation && button == .left {
       let owner = pointing.owner
@@ -359,7 +379,7 @@ extension Engine {
           try refuseForbiddenOwner(owner)
           actionTargets(owner, app: app, connection: context.connection)
           try focusFallbackByPress(role: attribute(field, kAXRoleAttribute) as? String ?? "", actions: establishedActionNames(of: field),
-                                   app: app.displayName, press: { action in
+                                   app: app.displayName, effects: meta.effects, press: { action in
             try elementActionClick(field, owner: owner, action: action, route: actionRoute(owner: owner, app: app, connection: context.connection),
                                    point: point, windowID: pointing.windowID, app: app, appPid: appPid, guarding: guarding, context: context,
                                    meta: &meta)

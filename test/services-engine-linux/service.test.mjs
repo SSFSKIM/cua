@@ -8,6 +8,10 @@ import {createService, kernelReset as linuxKernelReset, LINUX_METHODS} from '../
 import {createSkyService, kernelReset as skyKernelReset} from '../../src/services/sky.mjs';
 import {ANIMATED_ACTION, ActionSettler, SETTLE_MS} from '../../src/services/engine/linux/settle.mjs';
 import {fakeLinuxEngine, SHOT_BYTES, TREE, WINDOWS} from '../helpers/fake-linux-engine.mjs';
+import {ownInstaller} from '../../src/runtime/installer.mjs';
+
+// The service's remedy: this cua's own installer by its absolute path, with --engine (F9; task 153).
+const REMEDY = `run \`${ownInstaller().command} --engine\``;
 
 const W = WINDOWS[0];
 const JPEG_URL = `data:image/jpeg;base64,${SHOT_BYTES.toString('base64')}`;
@@ -50,7 +54,7 @@ test('setup answers the vendor\'s target and its 20 methods in order, starting t
 });
 
 test('an engine the service cannot drive: setup still answers the methods, every method then refuses with the sentence before anything is sent, and the next call retries', async t => {
-  const OLD = 'cua-engine 0.3.0 is older than 0.4.4, which this cua needs; run cua install --engine';
+  const OLD = `cua-engine 0.3.0 is older than 0.4.7, which this cua needs; ${REMEDY}`;
   const old = fakeLinuxEngine(t, {version: 'cua-engine 0.3.0 (cd4c929758ca)'});
   const svc = service(t, old);
   assert.deepEqual(await svc.handleRpc({type: 'setup'}), {target: 'linux', methods: LINUX_METHODS}, 'the facade gets its methods, never a rejected setup');
@@ -59,14 +63,14 @@ test('an engine the service cannot drive: setup still answers the methods, every
   await assert.rejects(svc.handleRpc({type: 'drag_start', handle_id: 'h', point: {x: 1, y: 1}}), {message: OLD});
   assert.deepEqual(old.spawns(), [], 'no server was started, so nothing was sent');
   // Installing the right engine needs no new session: the next call checks the version again and starts it.
-  old.setVersion('cua-engine 0.4.4 (fixed000)');
+  old.setVersion('cua-engine 0.4.7 (fixed000)');
   assert.deepEqual(await execute(svc, 'list_windows'), WINDOWS);
   assert.equal(old.spawns().length, 1);
 
   const missing = `${old.dir}/absent`;
   const unspawnable = service(t, {path: missing});
   assert.deepEqual((await unspawnable.handleRpc({type: 'setup'})).methods, LINUX_METHODS);
-  await assert.rejects(execute(unspawnable, 'press_key', {key: 'a'}), {message: `cua-engine at ${missing} could not be run (ENOENT); run cua install --engine`});
+  await assert.rejects(execute(unspawnable, 'press_key', {key: 'a'}), {message: `cua-engine at ${missing} could not be run (ENOENT); ${REMEDY}`});
 
   const unconfigured = createService({env: {}});
   assert.deepEqual((await unconfigured.handleRpc({type: 'setup'})).methods, LINUX_METHODS);
@@ -84,7 +88,7 @@ test('a 0.3.0 engine, which names no animated action, is refused before any sett
   // T8 (Decision Log, 2026-11-07, binding on T18): `animated_action` is new in 0.4.0, so a 0.3.0 engine answers an
   // element action with null, and GTK 4's and Qt's actions would settle as a plain element click. No fallback is built;
   // the version gate refuses that engine instead, before anything is sent and before the settler defers anything.
-  const OLD = 'cua-engine 0.3.0 is older than 0.4.4, which this cua needs; run cua install --engine';
+  const OLD = `cua-engine 0.3.0 is older than 0.4.7, which this cua needs; ${REMEDY}`;
   const old = fakeLinuxEngine(t, {version: 'cua-engine 0.3.0 (cd4c929758ca)'});
   const events = [];
   const svc = service(t, old, {settler: recordingSettler(events)});
@@ -97,7 +101,7 @@ test('a 0.3.0 engine, which names no animated action, is refused before any sett
   await assert.rejects(svc.handleRpc({type: 'drag_start', handle_id: 'h', point: {x: 1, y: 1}}), {message: OLD});
   assert.deepEqual(old.spawns(), [], 'no server was started, so nothing was sent');
   // the same service with a current engine settles the element action as T8 measured it
-  old.setVersion('cua-engine 0.4.4 (23f342178d94)');
+  old.setVersion('cua-engine 0.4.8 (8660584eaaf1)');
   events.length = 0;
   await execute(svc, 'click', {window: W, element_id: 'n'});
   assert.deepEqual(events, ['wait', 'defer click_element']);
@@ -107,10 +111,10 @@ test('a 0.3.0 engine, which names no animated action, is refused before any sett
 // answers, then a drag, an element click, an element's secondary action, a coordinate click and list_windows are each
 // refused with the version sentence with nothing deferred, and so is drag_start, with no server started; installing
 // the current engine (`CURRENT`) needs no new session, and the next drag is sent and settles as before.
-const CURRENT = 'cua-engine 0.4.4 (23f342178d94)';
+const CURRENT = 'cua-engine 0.4.8 (8660584eaaf1)';
 async function assertRefusedBeforeAnything(t, versionLine) {
   const found = versionLine.split(' ')[1];
-  const OLD = `cua-engine ${found} is older than 0.4.4, which this cua needs; run cua install --engine`;
+  const OLD = `cua-engine ${found} is older than 0.4.7, which this cua needs; ${REMEDY}`;
   const old = fakeLinuxEngine(t, {version: versionLine});
   const events = [];
   const svc = service(t, old, {settler: recordingSettler(events)});
@@ -167,6 +171,31 @@ test('a 0.4.3 engine, whose Electron drop on a drag named to a window that rests
   await assertRefusedBeforeAnything(t, 'cua-engine 0.4.3 (ba5b043834ce)');
 });
 
+test('a 0.4.4 engine, whose Chrome drag released in the floor after its path had run past it can answer ok on a drop the page did not take, is refused before anything is sent: no input, drag or drag handle reaches it', async t => {
+  // #171 (#512; rulings 1140, 1142, 1193, 1194): under load 0.4.4's in-floor Chrome drag could finish its path after
+  // floor_until and still release on the floor's schedule; Chrome kept its in-zone accept, and its activation confirmed
+  // a drop the page did not take, so the drag answered ok. 0.4.5 sends such a drag, overrun by any margin as the X
+  // server acknowledged its last motion, through the after-path tail, and answers a tail that dropped a visit
+  // unconfirmed (release_sync.rs `overran`, `unconfirms`). The service cannot tell 0.4.4's ok from a real drop, so the
+  // version gate refuses 0.4.4, before anything is sent and before the settler defers anything.
+  await assertRefusedBeforeAnything(t, 'cua-engine 0.4.4 (23f342178d94)');
+});
+
+test('a 0.4.5 or 0.4.6 engine, which refuses the tree_wanted a screenshot sends as an unknown field, is refused before anything is sent: no screenshot, input, drag or drag handle reaches it', async t => {
+  // #228 (T1, T4; rulings 1261, 1279): getScreenshot sends get_window_state with `tree_wanted: false`, so that no
+  // Electron app is asked to turn its accessibility on for a picture, and an engine before 0.4.7 refuses the field it
+  // does not know: every screenshot would fail. The version gate refuses both, before anything is sent.
+  for (const line of ['cua-engine 0.4.5 (77ed101d43ea)', 'cua-engine 0.4.6 (61c97dda619f)']) {
+    await assertRefusedBeforeAnything(t, line);
+    const old = fakeLinuxEngine(t, {version: line});
+    const svc = service(t, old);
+    await svc.handleRpc({type: 'setup'});
+    await assert.rejects(execute(svc, 'get_window_state', {window: W, include_screenshot: true, tree_wanted: false}),
+      {message: `cua-engine ${line.split(' ')[1]} is older than 0.4.7, which this cua needs; ${REMEDY}`}, line);
+    assert.deepEqual([old.spawns(), old.requests()], [[], []], `${line}: no server was started, so the screenshot reached nothing`);
+  }
+});
+
 test('the capability is checked against the engine that receives the command: one restarted while a call waits for the settle is judged by its own report', async t => {
   // The first engine reports background input and dies on clipboard_release; the one started after it reports none.
   const engine = fakeLinuxEngine(t);
@@ -177,7 +206,7 @@ test('the capability is checked against the engine that receives the command: on
         const first = !existsSync(marker);
         if (first) writeFileSync(marker, String(ctx.pid));
         return {output: {backend: first ? 'x11' : 'later', tree: 'at_spi', input: {background: first, desktop: true}, capture: {window: 'retained', desktop: true},
-          text: {paste: 'verified'}, desktop: ctx.desktop}};
+          text: {paste: 'verified'}, desktop: ctx.desktop, version: '0.4.7'}};
       }
       if (command === 'clipboard_release') return {exit: 1};
     }`);
@@ -215,6 +244,24 @@ test('get_window_state numbers the tree as the vendor does, keeps the native ids
   const truncated = await execute(svc, 'get_window_state', {window: W, query: 'trunc'});
   assert.deepEqual(truncated.truncated, {nodes: 12, depth: 0, failed: 1});
   assert.deepEqual(sent(engine), [['get_window_state', {window: W}], ['get_window_state', {window: W, include_screenshot: false}], ['get_window_state', {window: W, query: 'trunc'}]]);
+});
+
+// #228 (the pre-flight's E1 and E3): a screenshot's `tree_wanted: false` reaches cua-engine as the facade sent it, and
+// the engine's `tree_unavailable` {reason} reaches the facade on the window state, for its sentence
+// (src/cua-api/bind-linux-app.mjs); a state without it has no such field.
+test('get_window_state sends tree_wanted as given and passes tree_unavailable through to the window state', async t => {
+  const engine = fakeLinuxEngine(t, {behaviour: `export function answer(command, input) {
+    if (command === 'get_window_state' && input.query === 'bare') return {output: {window: ${JSON.stringify(W)}, ax_tree: ${JSON.stringify({...TREE, children: []})}, ax_tree_source: 'at_spi',
+      screenshots: [], truncated: {nodes: 0, depth: 0, failed: 1}, tree_unavailable: {reason: 'asked'}}};
+  }`});
+  const svc = service(t, engine);
+  const shot = await execute(svc, 'get_window_state', {window: W, include_screenshot: true, tree_wanted: false});
+  assert.deepEqual(shot.screenshots, [{filepath: engine.shot, data_url: JPEG_URL}]);
+  assert.equal('tree_unavailable' in shot, false, 'no tree_unavailable, no field');
+  const bare = await execute(svc, 'get_window_state', {window: W, query: 'bare'});
+  assert.deepEqual(bare.tree_unavailable, {reason: 'asked'});
+  assert.deepEqual(bare.truncated, {nodes: 0, depth: 0, failed: 1});
+  assert.deepEqual(sent(engine), [['get_window_state', {window: W, include_screenshot: true, tree_wanted: false}], ['get_window_state', {window: W, query: 'bare'}]]);
 });
 
 // The pending drag notice (#171 M4 T14): cua-engine puts it beside every reply's output while a drag's watch left
@@ -692,7 +739,7 @@ test('each gated method names the capability it needs', async t => {
 
 test('a window\'s screenshot needs capture.window; the tree alone does not', async t => {
   const engine = fakeLinuxEngine(t, {behaviour: `export function answer(command, input, ctx) {
-    if (command === 'capabilities') return {output: {backend: 'x', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: false, desktop: true}, desktop: ctx.desktop}};
+    if (command === 'capabilities') return {output: {backend: 'x', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: false, desktop: true}, desktop: ctx.desktop, version: '0.4.7'}};
   }`});
   const svc = service(t, engine);
   await assert.rejects(execute(svc, 'get_window_state', {window: W}), {message: 'cua-engine cannot capture a window on this desktop: its x backend reports no capture.window capability'});

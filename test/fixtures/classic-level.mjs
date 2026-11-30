@@ -1,8 +1,11 @@
 // A real classic-level for fixture extension stores: the one the installed runtime ships (the active release in the
 // default CUA_HOME), else the one inside an installed ChatGPT.app. The suites that need it say so and skip without it;
-// nothing here is vendored into the repo.
+// nothing here is vendored into the repo. The account's home is its passwd entry's, not $HOME: a test file that points
+// HOME at a scratch directory before importing this (test/helpers/scratch-home.mjs) still finds the installed runtime
+// (D's attempt 2, 46329433396: serve-cli's directory-placement test skipped on a hosted runner, which has no ChatGPT.app).
+// The module is only loaded from there, never written.
 import {existsSync} from 'node:fs';
-import {homedir} from 'node:os';
+import {userInfo} from 'node:os';
 import {join} from 'node:path';
 import {defaultHome} from '../../src/runtime/layout.mjs';
 import {resolveRuntime} from '../../src/runtime/manifest.mjs';
@@ -10,7 +13,7 @@ import {loadClassicLevel} from '../../src/profiles/directory-map.mjs';
 
 function candidates() {
   const dirs = [];
-  try { dirs.push(resolveRuntime({home: defaultHome({HOME: homedir()})}).paths.moduleDir); } catch {}
+  try { dirs.push(resolveRuntime({home: defaultHome({HOME: userInfo().homedir})}).paths.moduleDir); } catch {}
   dirs.push('/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules');
   return dirs;
 }

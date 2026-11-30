@@ -1,0 +1,1461 @@
+{
+  "kind": "hosted-onboarding",
+  "hosted": true,
+  "startedAt": "2026-11-30T06:02:02.253Z",
+  "finishedAt": "2026-11-30T06:02:55.766Z",
+  "complete": true,
+  "problem": null,
+  "app": "com.apple.TextEdit",
+  "expected": {
+    "engine": "cua",
+    "version": "0.3.4",
+    "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+  },
+  "bundlePath": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+  "selection": {
+    "host": "cua",
+    "reason": "cua_engine"
+  },
+  "decision": {
+    "entry": "Decision (2026-11-23, the owner: TCC rows may be written by kits on GitHub-hosted runners only, never on any of the owner's Macs (O0; ruling 1111)), docs/doperpowers/specs/2026-10-18-own-native-engine-design.md",
+    "commit": "db775127652ebae5e0c7d90b5f5e2785f8e5711e"
+  },
+  "elicitations": {
+    "accepted": 3,
+    "declined": 0
+  },
+  "cleanup": {
+    "code": 0,
+    "signal": null,
+    "disposed": true,
+    "exited": true
+  },
+  "stages": [
+    {
+      "id": "none",
+      "rows": {
+        "set": [],
+        "removed": {
+          "client": "io.github.ssfskim.cua.engine",
+          "removed": [
+            "accessibility",
+            "screenRecording",
+            "inputMonitoring",
+            "postEvent"
+          ],
+          "remaining": [],
+          "sqlite": [
+            {
+              "op": "delete io.github.ssfskim.cua.engine kTCCServiceAccessibility kTCCServiceScreenCapture kTCCServiceListenEvent kTCCServicePostEvent",
+              "attempts": 1
+            },
+            {
+              "op": "read back",
+              "attempts": 1
+            }
+          ]
+        },
+        "granted": null,
+        "problem": null
+      },
+      "relaunch": {
+        "method": "engine stop",
+        "stop": {
+          "ok": true,
+          "wasRunning": true,
+          "pid": 28938,
+          "code": null,
+          "attempts": 1
+        }
+      },
+      "relaunched": true,
+      "calls": [
+        {
+          "id": "accessibility",
+          "sent": true,
+          "skipped": null,
+          "completion": "error",
+          "resultPresent": true,
+          "isError": true,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": null,
+          "metadata": {
+            "permission": "accessibility",
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": null,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": "permissionsPending",
+          "guidance": true,
+          "errorText": "Computer Use server error -10014: cua Engine needs Accessibility: at the console, open System Settings → Privacy & Security → Accessibility, click \"+\", press ⌘⇧G and enter /Users/runner/Library/Application Support/cua/engine/cua Engine.app, then switch it on, then retry.\n## Computer Use\n\nControl native apps and browsers on the user’s computer by reading or operating UI. Prefer purpose-built connectors, APIs, or CLIs when available.\n\n- Use `cua_repl` (JavaScript) for all UI actions.\n- Do not use other technologies besides `cua_repl` for computer interactions, unless specifically requested by th",
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": true
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 15565,
+              "keyOwnerBundleId": "com.apple.TextEdit",
+              "keyOwnerNumber": 79,
+              "keyOwnerBounds": {
+                "x": 213,
+                "y": 41,
+                "width": 435,
+                "height": 439
+              },
+              "appPid": 15565,
+              "state": "clear"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 15565,
+              "keyOwnerBundleId": "com.apple.TextEdit",
+              "keyOwnerNumber": 79,
+              "keyOwnerBounds": {
+                "x": 213,
+                "y": 41,
+                "width": 435,
+                "height": 439
+              },
+              "appPid": 15565,
+              "state": "clear"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 46321,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": false,
+            "screenRecording": false,
+            "inputMonitoring": false,
+            "canPostHid": false
+          }
+        },
+        {
+          "id": "screenRecording",
+          "sent": true,
+          "skipped": null,
+          "completion": "error",
+          "resultPresent": true,
+          "isError": true,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": null,
+          "metadata": {
+            "permission": "accessibility",
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": null,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": "permissionsPending",
+          "guidance": true,
+          "errorText": "Computer Use server error -10014: cua Engine needs Accessibility: at the console, open System Settings → Privacy & Security → Accessibility, click \"+\", press ⌘⇧G and enter /Users/runner/Library/Application Support/cua/engine/cua Engine.app, then switch it on, then retry.",
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": true
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 15565,
+              "keyOwnerBundleId": "com.apple.TextEdit",
+              "keyOwnerNumber": 79,
+              "keyOwnerBounds": {
+                "x": 213,
+                "y": 41,
+                "width": 435,
+                "height": 439
+              },
+              "appPid": 15565,
+              "state": "clear"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 15565,
+              "keyOwnerBundleId": "com.apple.TextEdit",
+              "keyOwnerNumber": 79,
+              "keyOwnerBounds": {
+                "x": 213,
+                "y": 41,
+                "width": 435,
+                "height": 439
+              },
+              "appPid": 15565,
+              "state": "clear"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 46321,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": false,
+            "screenRecording": false,
+            "inputMonitoring": false,
+            "canPostHid": false
+          }
+        }
+      ],
+      "status": {
+        "read": true,
+        "running": true,
+        "pid": 46321,
+        "connections": 1,
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "accessibility": false,
+        "screenRecording": false,
+        "inputMonitoring": false,
+        "canPostHid": false
+      },
+      "doctor": {
+        "received": true,
+        "permissions": {
+          "accessibility": false,
+          "screenRecording": false,
+          "inputMonitoring": false
+        },
+        "engineRow": {
+          "present": true,
+          "status": "fail",
+          "interventionOff": true
+        }
+      },
+      "problem": null,
+      "closed": null
+    },
+    {
+      "id": "accessibility",
+      "rows": {
+        "set": [
+          "accessibility"
+        ],
+        "removed": null,
+        "granted": {
+          "rows": [
+            {
+              "client": "io.github.ssfskim.cua.engine",
+              "granted": [
+                "accessibility"
+              ]
+            }
+          ],
+          "missing": [],
+          "sqlite": [
+            {
+              "op": "insert kTCCServiceAccessibility io.github.ssfskim.cua.engine",
+              "attempts": 1
+            },
+            {
+              "op": "read back",
+              "attempts": 1
+            }
+          ]
+        },
+        "problem": null
+      },
+      "relaunch": {
+        "method": "engine stop",
+        "stop": {
+          "ok": true,
+          "wasRunning": true,
+          "pid": 46321,
+          "code": null,
+          "attempts": 1
+        }
+      },
+      "relaunched": true,
+      "calls": [
+        {
+          "id": "accessibility",
+          "sent": true,
+          "skipped": null,
+          "completion": "error",
+          "resultPresent": true,
+          "isError": true,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": null,
+          "metadata": {
+            "permission": "screenRecording",
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": null,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": "permissionsPending",
+          "guidance": true,
+          "errorText": "Computer Use server error -10014: cua Engine needs Screen & System Audio Recording: at the console, open System Settings → Privacy & Security → Screen & System Audio Recording, click \"+\", press ⌘⇧G and enter /Users/runner/Library/Application Support/cua/engine/cua Engine.app, then switch it on; a relaunch of the engine is pending before screenshots can use it. Retry after granting it.\n## Computer Use\n\nControl native apps and browsers on the user’s computer by reading or operating UI. Prefer purpose-built connectors, APIs, or CLIs when available.\n\n- Use `cua_repl` (JavaScript) for all UI action",
+          "keyException": {
+            "ruling": 1316,
+            "bundleId": "com.apple.accessibility.universalAccessAuthWarn",
+            "number": 197,
+            "bounds": {
+              "x": 729,
+              "y": 229,
+              "width": 461,
+              "height": 181
+            },
+            "textEditFrames": [
+              {
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ],
+            "untouched": true,
+            "at": "dispatch",
+            "allowed": true
+          },
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": false
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 46913,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": true,
+            "screenRecording": false,
+            "inputMonitoring": true,
+            "canPostHid": true
+          }
+        },
+        {
+          "id": "screenRecording",
+          "sent": true,
+          "skipped": null,
+          "completion": "error",
+          "resultPresent": true,
+          "isError": true,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": null,
+          "metadata": {
+            "permission": "screenRecording",
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": null,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": "permissionsPending",
+          "guidance": true,
+          "errorText": "Computer Use server error -10014: cua Engine needs Screen & System Audio Recording: at the console, open System Settings → Privacy & Security → Screen & System Audio Recording, click \"+\", press ⌘⇧G and enter /Users/runner/Library/Application Support/cua/engine/cua Engine.app, then switch it on; a relaunch of the engine is pending before screenshots can use it. Retry after granting it.",
+          "keyException": {
+            "ruling": 1316,
+            "bundleId": "com.apple.accessibility.universalAccessAuthWarn",
+            "number": 197,
+            "bounds": {
+              "x": 729,
+              "y": 229,
+              "width": 461,
+              "height": 181
+            },
+            "textEditFrames": [
+              {
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ],
+            "untouched": true,
+            "at": "dispatch",
+            "allowed": true
+          },
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": false
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 47415,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": true,
+            "screenRecording": false,
+            "inputMonitoring": true,
+            "canPostHid": true
+          }
+        }
+      ],
+      "status": {
+        "read": true,
+        "running": true,
+        "pid": 47415,
+        "connections": 1,
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "accessibility": true,
+        "screenRecording": false,
+        "inputMonitoring": true,
+        "canPostHid": true
+      },
+      "doctor": {
+        "received": true,
+        "permissions": {
+          "accessibility": true,
+          "screenRecording": false,
+          "inputMonitoring": true
+        },
+        "engineRow": {
+          "present": true,
+          "status": "fail",
+          "interventionOff": false
+        }
+      },
+      "problem": null,
+      "closed": {
+        "code": 0,
+        "signal": null,
+        "disposed": true,
+        "exited": true
+      }
+    },
+    {
+      "id": "screenRecording",
+      "rows": {
+        "set": [
+          "accessibility",
+          "screenRecording"
+        ],
+        "removed": null,
+        "granted": {
+          "rows": [
+            {
+              "client": "io.github.ssfskim.cua.engine",
+              "granted": [
+                "screenRecording"
+              ]
+            }
+          ],
+          "missing": [],
+          "sqlite": [
+            {
+              "op": "insert kTCCServiceScreenCapture io.github.ssfskim.cua.engine",
+              "attempts": 1
+            },
+            {
+              "op": "read back",
+              "attempts": 1
+            }
+          ]
+        },
+        "problem": null
+      },
+      "relaunch": {
+        "method": "product",
+        "refusedBy": 47415,
+        "before": {
+          "pid": 47415,
+          "connections": 1
+        },
+        "atDispatch": {
+          "pids": [
+            47415
+          ]
+        }
+      },
+      "relaunched": true,
+      "calls": [
+        {
+          "id": "accessibility",
+          "sent": true,
+          "skipped": null,
+          "completion": "returned",
+          "resultPresent": true,
+          "isError": false,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": null,
+          "metadata": {
+            "permission": null,
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": true,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": null,
+          "guidance": null,
+          "errorText": null,
+          "keyException": {
+            "ruling": 1316,
+            "bundleId": "com.apple.accessibility.universalAccessAuthWarn",
+            "number": 197,
+            "bounds": {
+              "x": 729,
+              "y": 229,
+              "width": 461,
+              "height": 181
+            },
+            "textEditFrames": [
+              {
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ],
+            "untouched": true,
+            "at": "dispatch",
+            "allowed": true
+          },
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": false
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 47548,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": true,
+            "screenRecording": true,
+            "inputMonitoring": true,
+            "canPostHid": true
+          }
+        },
+        {
+          "id": "screenRecording",
+          "sent": true,
+          "skipped": null,
+          "completion": "returned",
+          "resultPresent": true,
+          "isError": false,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": 15426,
+          "metadata": {
+            "permission": null,
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": null,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": null,
+          "guidance": null,
+          "errorText": null,
+          "keyException": {
+            "ruling": 1316,
+            "bundleId": "com.apple.accessibility.universalAccessAuthWarn",
+            "number": 197,
+            "bounds": {
+              "x": 729,
+              "y": 229,
+              "width": 461,
+              "height": 181
+            },
+            "textEditFrames": [
+              {
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ],
+            "untouched": true,
+            "at": "dispatch",
+            "allowed": true
+          },
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": false
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 47548,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": true,
+            "screenRecording": true,
+            "inputMonitoring": true,
+            "canPostHid": true
+          }
+        }
+      ],
+      "status": {
+        "read": true,
+        "running": true,
+        "pid": 47548,
+        "connections": 1,
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "accessibility": true,
+        "screenRecording": true,
+        "inputMonitoring": true,
+        "canPostHid": true
+      },
+      "doctor": {
+        "received": true,
+        "permissions": {
+          "accessibility": true,
+          "screenRecording": true,
+          "inputMonitoring": true
+        },
+        "engineRow": {
+          "present": true,
+          "status": "warn",
+          "interventionOff": false
+        }
+      },
+      "problem": null,
+      "closed": null
+    },
+    {
+      "id": "full",
+      "rows": {
+        "set": [
+          "accessibility",
+          "screenRecording",
+          "inputMonitoring",
+          "postEvent"
+        ],
+        "removed": null,
+        "granted": {
+          "rows": [
+            {
+              "client": "io.github.ssfskim.cua.engine",
+              "granted": [
+                "inputMonitoring",
+                "postEvent"
+              ]
+            }
+          ],
+          "missing": [],
+          "sqlite": [
+            {
+              "op": "insert kTCCServiceListenEvent io.github.ssfskim.cua.engine",
+              "attempts": 1
+            },
+            {
+              "op": "insert kTCCServicePostEvent io.github.ssfskim.cua.engine",
+              "attempts": 1
+            },
+            {
+              "op": "read back",
+              "attempts": 1
+            }
+          ]
+        },
+        "problem": null
+      },
+      "relaunch": {
+        "method": "engine stop",
+        "stop": {
+          "ok": true,
+          "wasRunning": true,
+          "pid": 47548,
+          "code": null,
+          "attempts": 1
+        }
+      },
+      "relaunched": true,
+      "calls": [
+        {
+          "id": "accessibility",
+          "sent": true,
+          "skipped": null,
+          "completion": "returned",
+          "resultPresent": true,
+          "isError": false,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": null,
+          "metadata": {
+            "permission": null,
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": true,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": null,
+          "guidance": null,
+          "errorText": null,
+          "keyException": {
+            "ruling": 1316,
+            "bundleId": "com.apple.accessibility.universalAccessAuthWarn",
+            "number": 197,
+            "bounds": {
+              "x": 729,
+              "y": 229,
+              "width": 461,
+              "height": 181
+            },
+            "textEditFrames": [
+              {
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ],
+            "untouched": true,
+            "at": "dispatch",
+            "allowed": true
+          },
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": false
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 48591,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": true,
+            "screenRecording": true,
+            "inputMonitoring": true,
+            "canPostHid": true
+          }
+        },
+        {
+          "id": "screenRecording",
+          "sent": true,
+          "skipped": null,
+          "completion": "returned",
+          "resultPresent": true,
+          "isError": false,
+          "transportError": false,
+          "typed": null,
+          "screenshotBytes": 15414,
+          "metadata": {
+            "permission": null,
+            "interventionPresent": true,
+            "intervention": null,
+            "inputRoute": null,
+            "actionInterval": {
+              "startedAt": null,
+              "endedAt": null
+            },
+            "receivedAt": null,
+            "hidIdleMs": null,
+            "entered": null
+          },
+          "waited": false,
+          "waitedBy": null,
+          "bound": null,
+          "nativeEngine": {
+            "engine": "cua",
+            "version": "0.3.4",
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+          },
+          "errorName": null,
+          "guidance": null,
+          "errorText": null,
+          "keyException": {
+            "ruling": 1316,
+            "bundleId": "com.apple.accessibility.universalAccessAuthWarn",
+            "number": 197,
+            "bounds": {
+              "x": 729,
+              "y": 229,
+              "width": 461,
+              "height": 181
+            },
+            "textEditFrames": [
+              {
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ],
+            "untouched": true,
+            "at": "dispatch",
+            "allowed": true
+          },
+          "finalGuard": {
+            "at": "dispatch",
+            "alerts": [
+              {
+                "number": 73,
+                "layer": 8,
+                "bounds": {
+                  "x": 440,
+                  "y": 488,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 58,
+                "layer": 8,
+                "bounds": {
+                  "x": 893,
+                  "y": 244,
+                  "width": 260,
+                  "height": 364
+                }
+              },
+              {
+                "number": 32,
+                "layer": 8,
+                "bounds": {
+                  "x": 830,
+                  "y": 188,
+                  "width": 260,
+                  "height": 348
+                }
+              }
+            ],
+            "windows": [
+              {
+                "scene": "textedit",
+                "number": 79,
+                "bounds": {
+                  "x": 213,
+                  "y": 41,
+                  "width": 435,
+                  "height": 439
+                }
+              }
+            ]
+          },
+          "frontKey": {
+            "activate": {
+              "app": "com.apple.TextEdit",
+              "front": true,
+              "key": false
+            },
+            "before": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            },
+            "after": {
+              "front": "com.apple.TextEdit",
+              "keyOwnerPid": 46322,
+              "keyOwnerBundleId": "com.apple.accessibility.universalAccessAuthWarn",
+              "keyOwnerNumber": 197,
+              "keyOwnerBounds": {
+                "x": 729,
+                "y": 229,
+                "width": 461,
+                "height": 181
+              },
+              "appPid": 15565,
+              "state": "alert"
+            }
+          },
+          "statusAfter": {
+            "read": true,
+            "running": true,
+            "pid": 48591,
+            "connections": 1,
+            "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+            "accessibility": true,
+            "screenRecording": true,
+            "inputMonitoring": true,
+            "canPostHid": true
+          }
+        }
+      ],
+      "status": {
+        "read": true,
+        "running": true,
+        "pid": 48591,
+        "connections": 1,
+        "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2",
+        "accessibility": true,
+        "screenRecording": true,
+        "inputMonitoring": true,
+        "canPostHid": true
+      },
+      "doctor": {
+        "received": true,
+        "permissions": {
+          "accessibility": true,
+          "screenRecording": true,
+          "inputMonitoring": true
+        },
+        "engineRow": {
+          "present": true,
+          "status": "warn",
+          "interventionOff": false
+        }
+      },
+      "problem": null,
+      "closed": {
+        "code": 0,
+        "signal": null,
+        "disposed": true,
+        "exited": true
+      }
+    }
+  ]
+}

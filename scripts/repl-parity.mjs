@@ -26,8 +26,8 @@ import {runBrowserApiScenario} from './repl-parity/browser-api.mjs';
 import {fixtureProcess} from './browser-parity/resources.mjs';
 import {LINUX_COMPUTER_DEFAULT,compareParityRuns,validateAttestations} from './repl-parity/compare.mjs';
 import {DEVICES,isDeclaredDevice} from './repl-parity/devices.mjs';
-import {laneEngineProblem} from './repl-parity/engine-answered.mjs';
-import {checkEnginePair,declarationsFor,validateNativeLinuxExpected} from './repl-parity/native-linux.mjs';
+import {LINUX_VENDOR_LANE_RETIRED,laneEngineProblem} from './repl-parity/engine-answered.mjs';
+import {checkEnginePair,declarationsFor,validateNativeLinuxExpected,vendorReleaseOf} from './repl-parity/native-linux.mjs';
 const json=p=>JSON.parse(readFileSync(p,'utf8'));
 const state=device=>join(root,'.doperpowers/sde/repl-parity',`${device}.json`);
 const save=(p,value)=>writeFileSync(p,JSON.stringify(value,null,2)+'\n');
@@ -46,13 +46,15 @@ export function parseSelection(argv){
  if(v.suite==='native-mac'&&v['engine-bin']!==undefined)throw new Error('--engine-bin names a Linux cua-engine; the native-mac suite serves the approved engine');
  return {action,v,a,b};
 }
-// The Linux native cases' engine lanes (#171, docs/doperpowers/specs/2026-10-28-own-linux-engine-design.md, The facade
-// suites): `--engine vendor|cua` on cua's own host (the only one Linux serves), and `--engine-bin` (the cua lane only)
-// naming a cua-engine on the device, which the serve runs through CUA_LINUX_ENGINE_BIN instead of the installed one.
+// The Linux native cases' engine lane (#171, docs/doperpowers/specs/2026-10-28-own-linux-engine-design.md, The facade
+// suites): `--engine cua` on cua's own host (the only one Linux serves), and `--engine-bin` naming a cua-engine on the
+// device, which the serve runs through CUA_LINUX_ENGINE_BIN instead of the installed one. The vendor lane is refused
+// since #171 M6b, saying where its last runs are stored, which `diff` still judges (./repl-parity/native-linux.mjs).
 function linuxEngineSelection(v){
  if(v['engine-bin']!==undefined&&v.engine!=='cua')throw new Error('--engine-bin names the engine of the cua lane: it needs --engine cua');
  if(v.engine===undefined)return;
- if(!['vendor','cua'].includes(v.engine))throw new Error('a Linux native run names its engine: --engine vendor|cua');
+ if(v.engine==='vendor')throw new Error(LINUX_VENDOR_LANE_RETIRED);
+ if(v.engine!=='cua')throw new Error('a Linux native run names its engine: --engine cua');
  if(v.host!=='cua')throw new Error('a Linux native engine lane runs on cua\'s own host, the only one Linux serves: --host cua');
  if(v['engine-bin']!==undefined&&!/^\/[^\0\n]*$/.test(v['engine-bin']))throw new Error('--engine-bin needs the absolute path of the cua-engine on the device');
 }
@@ -64,7 +66,7 @@ export function assertPreparationServes(prepared,suite){
 // A run whose selection holds native cases names its engine (the lane is never left to a default or to the device's
 // engine.json); the selection is known only once the prepared platform has chosen the cases.
 export function assertNativeEngine(selected,v){
- if(selected.some(s=>s.backend==='native')&&v.engine===undefined)throw new Error('a run of the Linux native cases names its engine: --engine vendor|cua (and, on the cua lane, --engine-bin <path> for a cua-engine that is not installed)');
+ if(selected.some(s=>s.backend==='native')&&v.engine===undefined)throw new Error('a run of the Linux native cases names its engine: --engine cua (and --engine-bin <path> for a cua-engine that is not installed)');
 }
 // The native-mac suite (#117; docs/doperpowers/specs/2026-10-18-own-native-engine-design.md, Verification system part 3)
 // and its prepare: on a declared macOS device, over the runtime and the engine the owner approved there, served in place
@@ -101,8 +103,9 @@ export async function main(argv=process.argv.slice(2)){
   // The Linux engine lanes (#171): two runs that name their engine pair by engine, against the Linux native expected
   // file's declarations (./repl-parity/native-linux.mjs), never the host comparison's allowances.
   if(left.meta.engine!==undefined||right.meta.engine!==undefined){
-   // each architecture's own declarations, by the vendor release the runs served (M5's T4)
-   const declarations=v.expected?declarationsFor(validateNativeLinuxExpected(json(v.expected)),left.meta.runtimeRelease):[];
+   // each architecture's own declarations, by the vendor release the runs served (M5's T4; since #171 M6a recorded apart
+   // from the run's own runtime, native-linux.mjs vendorReleaseOf)
+   const declarations=v.expected?declarationsFor(validateNativeLinuxExpected(json(v.expected)),vendorReleaseOf(left.meta)):[];
    checkEnginePair(left.meta,right.meta,{declarations});
    const selected=selectScenarios(scenarios,inventory,{suite:v.suite??left.meta.suite,through:v.through??left.meta.through??undefined,platform:left.meta.platform}).scenarios;
    const result=compareParityRuns(documentComparisonRun(left),documentComparisonRun(right),{engineDeclarations:declarations,caseIds:selected.map(s=>s.id),caseCells:Object.fromEntries(selected.map(s=>[s.id,scenarioCellLabels(s)]))});
@@ -188,6 +191,8 @@ export async function main(argv=process.argv.slice(2)){
     }
     const assertion=await runRawScenario(scenario,{client,checkout:prepared.checkout,emit,context:{host:v.host}});if(!assertion.ok)failed=true;
   }
+  // the connections' recorded provenance first (a stored Linux run's vendor release was borne out by it, ./repl-parity/vendor-release.mjs)
+  Object.assign(meta,pool.metadata());
   const assertions=assessAssertions(meta,runRows);failed=assertions.unexpectedFailures.length>0;Object.assign(meta,{vendorDefects:assertions.vendorDefects,coveredCases:assertions.coveredCases,recordedCases:assertions.recordedCases});
   const ended=await client.call('end_task');if(ended.isError)throw new Error('Task cleanup failed');
   // Which engine answered every native case (./repl-parity/engine-answered.mjs): a lane anything else answered is incomplete.

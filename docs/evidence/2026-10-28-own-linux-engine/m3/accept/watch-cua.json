@@ -20,14 +20,14 @@
  "cuaEngines": [
   {
    "pid": "2680575",
-   "exe": "/Users/new/.local/share/cua-171/task19/engine/cua-engine",
+   "exe": "/Users/owner/.local/share/cua-171/task19/engine/cua-engine",
    "args": [
     "server",
     "--desktop",
     "shared"
    ],
    "parent": "node --experimental-vm-modules",
-   "service": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/src/services/engine/linux/service.mjs"
+   "service": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/src/services/engine/linux/service.mjs"
   }
  ]
 }

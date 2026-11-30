@@ -6,7 +6,7 @@
 # exits nonzero stops it (the brief: a failure comes to the controller at once, never run around).
 # usage: drive.sh <step>...   (log: <outroot>/driver.log)
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
 OUT=${OUT_ROOT:-$D/m5/out-arm64-h6}
 HOLD=$D/hold-sittings

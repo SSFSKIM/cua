@@ -15,7 +15,7 @@ const noChange = full => `There has been no change in the accessibility tree for
 // The no-change answer an observation of `after`'s scene gives when nothing moved: the sentence, then `after`'s trailer
 // (the renderer appends the current selection or focus to it, src/services/engine/diff.mjs).
 export function settledAfter(after, full) {
-  const lines = after.split('\n'), at = lines.findIndex(line => /^(The focused UI element is |Selected:$|Selected text: ```$)/.test(line));
+  const lines = after.split('\n'), at = lines.findIndex(line => /^(The focused UI element is |Selected:$|Selected text: `{3,}$)/.test(line));
   return `${noChange(full)}${at < 0 ? '' : `\n${lines.slice(at).join('\n')}`}`;
 }
 
@@ -34,8 +34,12 @@ export function laneTexts(engine) {
 export const FRAMES = Object.freeze({textedit: {x: 60, y: 40, width: 640, height: 720}, finder: {x: 100, y: 80, width: 920, height: 640},
   chrome: {x: 80, y: 60, width: 1000, height: 760}, electron: {x: 140, y: 100, width: 720, height: 560}});
 export const APPROVED = {build: 'b'.repeat(64), engineVersion: '0.1.0', signature: {kind: 'identity', identityMatches: true}};
+const RUNTIME_RELEASE = '26.928.40906-darwin-arm64';
+// The attestation a lane's every result carried (the runner's meta.engineAttestation, attestEngine's record).
+export const ATTESTED = Object.freeze({cua: {engine: 'cua', version: APPROVED.engineVersion, build: APPROVED.build}, vendor: {engine: 'vendor', version: '26.924.1001281', build: RUNTIME_RELEASE}});
 export const lanesMeta = engine => ({schema: 'native-mac-1', suite: 'native-mac', device: 'mini', platform: 'darwin', host: engine, engine, sitting: 'hold-2b',
-  commit: 'c'.repeat(40), harness: {commit: 'd'.repeat(40), dirty: false}, runtimeRelease: '26.928.40906-darwin-arm64', approved: APPROVED, checkoutBuild: APPROVED.build,
+  commit: 'c'.repeat(40), harness: {commit: 'd'.repeat(40), dirty: false}, runtimeRelease: RUNTIME_RELEASE, approved: APPROVED, checkoutBuild: APPROVED.build,
+  engineAttestation: {attested: [ATTESTED[engine]], unattested: 0},
   scenes: Object.fromEntries(SCENE_IDS.map(scene => [scene, {recorded: true, frame: FRAMES[scene]}])), plan: {scenes: [...SCENE_IDS]}, problems: [], complete: true});
 
 // A run directory as the runner writes it. `texts` per scene (missing kinds are cells that did not answer), `rows`

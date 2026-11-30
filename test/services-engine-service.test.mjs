@@ -109,7 +109,7 @@ async function session(t, {handlers = {}, answer = () => ({action: 'accept', con
   // that took its time would show.
   const timed = {get identity() { return client.identity; }, execute: async (method, args, options) => ({...await client.execute(method, args, options), engineMs: ENGINE_MS[method] ?? 7.25})};
   const service = createService({nodeRepl, client: timed});
-  const wrapper = createSkyService({loadVendor: async () => service, secrets: {read: async label => secrets[label]}, platform: 'darwin'});
+  const wrapper = createSkyService({loadVendor: async () => service, secrets: {read: async label => secrets[label]}, platform: 'darwin', cuaEngine: true});
   const saved = globalThis.nodeRepl;
   globalThis.nodeRepl = {rpc: async (name, request) => { assert.equal(name, 'sky'); return wrapper.handleRpc(request); }};
   let sky;
@@ -369,7 +369,8 @@ test('#187: pasteUnconfirmed and its type_text count reach the model in the mess
   assert.equal(meta['cua/paste'], null, 'none left standing after a call off the paste route');
 });
 
-test('#187, #283: a paste or type_text success the engine could not confirm, and a focusing click, put their note in the tool result\'s text; a confirmed paste adds nothing', async t => {
+test('#187, #283, #582: a paste or type_text success the engine could not confirm, a focusing click and a press_key whose panel check was cut off put their note in the tool result\'s text; a confirmed paste and a drag add nothing', async t => {
+  const cutOffNote = 'The check for an Open or Save panel timed out, so the keys went to TextEdit by ordinary routing and may not have reached such a panel.';
   const focusNote = 'Chrome\'s text field was focused through accessibility, with the caret at the point. No mouse event was sent, so the page saw no click.';
   const pasteNote = 'Pasted, unconfirmed: the app read the text after ⌘V, but this field can\'t be read back, so the change couldn\'t be seen. Observe the field if the next step depends on it.';
   const typedNote = '3 lines pasted, 1 unconfirmed: the app read each after ⌘V, but this field can\'t be read back, so the change couldn\'t be seen. Observe the field if the next step depends on it.';
@@ -382,7 +383,8 @@ test('#187, #283: a paste or type_text success the engine could not confirm, and
       : {meta: {...INPUT_META, inputRoute: 'paste', paste: unconfirmed}, note: pasteNote}),
     'execute:type_text': () => ({meta: {...INPUT_META, inputRoute: 'paste', entered: 8, paste: {...unconfirmed, line: 3, lines: 3, confirmed: true}}, note: typedNote}),
     'execute:click': () => ({meta: INPUT_META, note: focusNote}),
-    'execute:press_key': () => ({meta: INPUT_META, note: 'not a noted method'}),
+    'execute:press_key': () => ({meta: {...INPUT_META, keyTargetCutOff: {pid: 4242}}, note: cutOffNote}),
+    'execute:drag': () => ({meta: INPUT_META, note: 'not a noted method'}),
   }});
   const {app} = await getApp('TextEdit');
   await call(() => app.paste('x'));
@@ -394,10 +396,15 @@ test('#187, #283: a paste or type_text success the engine could not confirm, and
   assert.equal(meta['cua/entered'], 8);
   confirmedPaste = true;
   await call(() => app.paste('y'));
-  await call(() => app.pressKey('a'));
+  await call(() => app.drag([1, 2], [3, 4]));
   assert.deepEqual(record.items, [pasteNote, typedNote], 'nothing for a confirmed paste, nor for another method');
   await call(() => app.click(1));
   assert.deepEqual(record.items, [pasteNote, typedNote, focusNote], 'a focusing click\'s note (#283)');
+  await call(() => app.pressKey('a'));
+  assert.deepEqual(record.items, [pasteNote, typedNote, focusNote, cutOffNote], 'press_key\'s cut-off notice (#582)');
+  assert.deepEqual(meta['cua/keyTargetCutOff'], {pid: 4242}, 'and its meta');
+  await call(() => app.paste('z'));
+  assert.equal(meta['cua/keyTargetCutOff'], null, 'reset on the next call');
 });
 
 test('intervention, entered and routeAdvice ride as cua/ meta on results and on the userIntervened error that stopped a type_text; the next call starts over', async t => {
@@ -438,7 +445,8 @@ for (const concealed of [false, true]) test(`#212: the interrupted action's snap
   let phase;
   const effects = () => phase === 'beforeAction' ? [] : ['focus', 'focusClick'];
   const {getApp, call, meta} = await session(t, {secrets: {fixture: 'private-value'}, handlers: {
-    'execute:set_value': () => { throw new EngineFailure(-10016, engineText(phase), 'userIntervened', {meta: {...INPUT_META, startedAt: null, endedAt: null,
+    // Stopped before its value write either way, so the engine's record that nothing was posted rides beside the account (#602).
+    'execute:set_value': () => { throw new EngineFailure(-10016, engineText(phase), 'userIntervened', {meta: {...INPUT_META, startedAt: null, endedAt: null, beforeInput: true,
       ...(phase === 'beforeAction' ? {inputRoute: null, activationClick: undefined, activationClickKind: undefined, activationJoin: undefined, activationGuardMs: undefined} : {}),
       interruption: {phase, effects: effects()}}}); },
     'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'", receivedAt: 2000}}),
@@ -455,7 +463,7 @@ for (const concealed of [false, true]) test(`#212: the interrupted action's snap
       await assert.rejects(app.setValue(1, concealed ? '{{secret:fixture}}' : 'report.txt'), error => { caught = error; return true; });
       const at = `${phase}, concealed=${concealed}`;
       if (concealed) {
-        assert.match(caught.message, phase === 'beforeAction' ? /it was refused before its first step; nothing was entered/ : /it was stopped part-way/, at);
+        assert.match(caught.message, phase === 'beforeAction' ? /nothing was entered; it was refused before its first step\./ : /nothing was entered; it was stopped part-way/, at);
         assert.doesNotMatch(caught.message, /private-value|TextEdit\.app/, at);
       } else assert.equal(caught.message, `Computer Use server error -10016: ${engineText(phase)}`, at);
       assert.deepEqual(meta['cua/interruption'], interrupted, at);
@@ -470,6 +478,31 @@ for (const concealed of [false, true]) test(`#212: the interrupted action's snap
     await call(() => app.getAXState({emit: false}));
     assert.equal(meta['cua/interruption'], undefined, 'a new execution does not inherit an old interruption');
   }
+});
+
+test('#616: an inputSourceChanged stop carries cua/enteredRange {0, total} and no count after a key down, or cua/entered 0 with cua/beforeInput before any; the next call starts over', async t => {
+  const none = 'The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing.';
+  const before = 'The input source changed after 0 of 1079 characters were entered.';
+  let keyed = true;
+  const {getApp, call, meta} = await session(t, {handlers: {
+    'execute:type_text': () => {
+      if (keyed) throw new EngineFailure(-10005, none, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", enteredRange: {low: 0, high: 1079}}});
+      throw new EngineFailure(-10005, before, 'inputSourceChanged', {meta: {...INPUT_META, inputRoute: "2'", startedAt: null, endedAt: null, entered: 0, beforeInput: true}});
+    },
+    'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'"}}),
+  }});
+  const {app} = await getApp('TextEdit');
+  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${none}` && error.errorName === 'inputSourceChanged');
+  assert.equal(meta['cua/entered'], null, 'no number after a key down');
+  assert.deepEqual(meta['cua/enteredRange'], {low: 0, high: 1079});
+  assert.equal(meta['cua/beforeInput'], null);
+  keyed = false;
+  await assert.rejects(call(() => app.typeText('x')), error => error.message === `Computer Use server error -10005: ${before}`);
+  assert.equal(meta['cua/entered'], 0);
+  assert.equal(meta['cua/beforeInput'], true);
+  assert.equal(meta['cua/enteredRange'], null);
+  await call(() => app.pressKey('a'));
+  for (const key of ['cua/enteredRange', 'cua/beforeInput', 'cua/entered']) assert.equal(meta[key], null, `${key}: none left standing`);
 });
 
 test('cua/settle rides on the observation whose settle hit its cap, and on no other', async t => {
@@ -649,6 +682,24 @@ test('#453: an overlay row\'s click rides as cua/overlayClick, carried or with #
   assert.deepEqual(meta['cua/overlayClick'], refused);
 });
 
+test('#538: a pointer refused in the key-focus-only state rides as cua/pointerRefusal, with its sentence and name, reset by the next call', async t => {
+  const record = {reason: 'keyFocusOnly', frontmostPid: 501, keyFocusPid: 777, keyFocusIsTarget: true};
+  const sentence = 'Another app is in front of TextEdit while TextEdit holds keyboard focus, so nothing was sent: a click sent now could bring TextEdit\'s window over the person\'s. Act on TextEdit through its elements\' own actions (performSecondaryAction, setValue) or keys (typeText, pressKey), or ask the person to bring TextEdit to the front.';
+  const {getApp, call, meta} = await session(t, {handlers: {'execute:click': () => {
+    throw new EngineFailure(-10005, sentence, 'backgroundClickRefused', {meta: {...INPUT_META, startedAt: null, endedAt: null, pointerRefusal: record}});
+  }}});
+  const {app} = await getApp('TextEdit');
+  await assert.rejects(call(() => app.click([300, 120])), error => {
+    assert.equal(error.message, `Computer Use server error -10005: ${sentence}`);
+    assert.equal(error.errorName, 'backgroundClickRefused');
+    return true;
+  });
+  assert.deepEqual(meta['cua/pointerRefusal'], record);
+  assert.deepEqual(meta['cua/actionInterval'], {startedAt: null, endedAt: null}, 'nothing posted');
+  await call(() => app.getAXState({emit: false}));
+  assert.equal(meta['cua/pointerRefusal'], null, 'reset by the next call');
+});
+
 test('#328: a scroll\'s confirmation rides as cua/scroll, its at-end note reaches the tool result\'s text, and scrollUnconfirmed and the out-of-screenshot refusal reach the model with their sentence, name and meta', async t => {
   const moved = {container: 'scrollArea', outcome: 'moved', moved: 120, by: 'content', polls: 3, readMs: 4.1, ms: 49.2, walked: 61};
   const atEnd = {container: 'scrollArea', outcome: 'atEnd', atEnd: true, endBefore: true, barBefore: 1, polls: 0, readMs: 3, ms: 3.2, walked: 40};
@@ -733,6 +784,28 @@ test('#414: a password field\'s length confirmation rides as cua/typeReadback wi
   await call(() => app.typeText('abc'));
   assert.deepEqual(meta['cua/typeReadback'], exact, 'a plain field\'s exact read-back names no strength');
   assert.deepEqual(record.items, [lengthNote], 'and adds no text');
+});
+
+test('#587, #590: a type_text into a focused element that is not a text field answers with its note in the tool result\'s text, and a failed read\'s record rides as cua/typeReadback', async t => {
+  const unreadNote = 'The text was typed, but the focused element is not a text field, so the text could not be read back to confirm it. Observe the app (take a screenshot or call getAXState()) before relying on it or typing it again.';
+  const notTextField = {confirmed: false, reason: 'notTextField', snapshotMs: 0.3, pollMs: 0, reads: 0};
+  const readFailure = {phase: 'poll', read: 'role', axError: -25204, retries: 2, msSinceLastKey: 230.4, role: 'AXTextArea'};
+  const unreadable = {confirmed: false, reason: 'fieldUnreadable', snapshotMs: 1.1, pollMs: 230.4, reads: 0, readFailure};
+  let target = 'outline';
+  const {getApp, call, meta, record} = await session(t, {handlers: {
+    'execute:type_text': () => {
+      if (target === 'outline') return {meta: {...INPUT_META, inputRoute: "2'", entered: 4, typeReadback: notTextField}, note: unreadNote};
+      throw new EngineFailure(-10005, 'The text was typed, but the field\'s text could not be read back, so it is not confirmed and some or all of it may have gone in. Observe the field with getAXState() before going on, then use setValue to put it right; do not type the text again.',
+        'typeUnconfirmed', {meta: {...INPUT_META, inputRoute: "2'", entered: 3, typeReadback: unreadable}});
+    },
+  }});
+  const {app} = await getApp('Finder');
+  await call(() => app.typeText('Docs'));
+  assert.deepEqual(meta['cua/typeReadback'], notTextField);
+  assert.deepEqual(record.items, [unreadNote], 'the note in the text the model reads');
+  target = 'field';
+  await assert.rejects(call(() => app.typeText('abc')), /could not be read back/);
+  assert.deepEqual(meta['cua/typeReadback'], unreadable, 'the failed read named, never its value');
 });
 
 test('#374: a Show Menu\'s confirmation rides as cua/menu, and menuUnconfirmed reaches the model with its sentence, name and meta', async t => {
@@ -933,7 +1006,8 @@ test('the kept identity: a new pid drops it so the next call resolves again; a n
 
 test('a secret typed through the wrapper reaches the engine concealed; the engine\'s concealedInputUnavailable is the wrapper\'s own sentence, unchanged', async t => {
   const {getApp, call, engine} = await session(t, {secrets: {WORK_PASSWORD: 'hunter2-value'}, handlers: {'execute:type_text': ({args}) => {
-    if (args.concealed) throw new EngineFailure(-10005, 'Concealed text is keyed only under a reliable Latin input source.', 'concealedInputUnavailable', {meta: {...INPUT_META, startedAt: null, endedAt: null}});
+    // The engine's refusal before anything is entered, with its record that nothing was posted (#602).
+    if (args.concealed) throw new EngineFailure(-10005, 'Concealed text is keyed only under a reliable Latin input source.', 'concealedInputUnavailable', {meta: {...INPUT_META, startedAt: null, endedAt: null, beforeInput: true}});
     return {meta: INPUT_META};
   }}});
   const {app} = await getApp('TextEdit');

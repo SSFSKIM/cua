@@ -137,8 +137,9 @@ enum InputEffect: String, CaseIterable {
   case value
   /// The action's own input: its events, or its accessibility action or write.
   case input
-  /// A held activation (a menu span or a focus hold) ended by the request, which may send the app a deactivation (none
-  /// when another holder keeps the activation).
+  /// An activation ended by the request, which may send the app a deactivation (none when another holder keeps it): a
+  /// held one's (a menu span or a focus hold) by its release, or any one's deactivation posted on the request's thread
+  /// (`ActivationPosts`), a per-action lease's as it unwinds included.
   case activationRelease
 
   /// Its phrase in the answer, after "What may have taken effect: ".
@@ -165,8 +166,13 @@ struct Interruption {
   let phase: InterruptionPhase
   let sentence: String
   var effects: [InputEffect] = []
+  /// A sentence the answer ends with, kept through every restatement: a key input's cut-off notice (`keyInputError`).
+  var notice: String? = nil
 
-  var message: String {
+  var message: String { notice.map { "\(account) \($0)" } ?? account }
+
+  /// The message without the notice.
+  private var account: String {
     if phase == .beforeAction && effects.isEmpty { return "\(sentence) The requested input was refused before its first step." }
     let opening = phase == .beforeAction ? "The action was refused before its first step." : "The action was stopped part-way."
     let reached = effects.isEmpty ? "Any step it had begun may have taken effect." :

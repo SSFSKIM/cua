@@ -39,7 +39,7 @@ Both pass on the controller (10 of 10) from a `git archive` export of 94366c1, w
 
 The two failing checks in item 10:
 - **Clean clone tests.** "git clone failed: fatal: Remote branch HEAD not found in upstream origin". The scratch clone is a detached checkout of 94366c1, so the clean clone the check makes from it has no HEAD branch to follow. This comes from how the item runs, not from main's code.
-- **Code naming this user's home.** The check uses the rule in `scripts/accept-native.mjs:409`: a tracked file fails if its text contains the account's home followed by `/`, or matches a `TOKEN_PATTERNS` credential pattern (`scripts/accept/lib.mjs:196`). Every match here is the home-path rule (`/Users/new/`, which is the mini's account home too); none matches a credential pattern:
+- **Code naming this user's home.** The check uses the rule in `scripts/accept-native.mjs:409`: a tracked file fails if its text contains the account's home followed by `/`, or matches a `TOKEN_PATTERNS` credential pattern (`scripts/accept/lib.mjs:196`). Every match here is the home-path rule (`/Users/owner/`, which is the mini's account home too); none matches a credential pattern:
   - scripts/accept/linux-chrome-features.mjs:8
   - test/secrets-project.test.mjs:30, :33
   - tests/mods/secrets.test.ts:210, :213

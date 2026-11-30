@@ -1,6 +1,6 @@
 # Two services, one engine: every step passes
 
-Engine: `cua-engine 0.3.0 (7b2077e4bfd4)` (/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine/target/x86_64-unknown-linux-musl/release/cua-engine); checkout 7b2077e4bfd436f8d5b3fc929e84f7cf95192f26; scenes gedit, chrome, over-budget; 2026-11-02T03:09:51.954Z.
+Engine: `cua-engine 0.3.0 (7b2077e4bfd4)` (/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/native/linux-engine/target/x86_64-unknown-linux-musl/release/cua-engine); checkout 7b2077e4bfd436f8d5b3fc929e84f7cf95192f26; scenes gedit, chrome, over-budget; 2026-11-02T03:09:51.954Z.
 
 A step passes when the two lanes are equal and each gives the step's expected outcome: the ordinary steps succeed with their window, state, tree or screenshot present; `unknown-id` and `unknown-action` fail with the sentence they exist to reach. The truncation line is set aside before the lanes are compared and judged in each lane: its count is the `truncated` that lane's service returned for the read, and the cua lane's reads carry the `truncated` declared for the scene (the over-budget page cut by both limits) and none elsewhere.
 

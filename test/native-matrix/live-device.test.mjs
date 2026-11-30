@@ -21,6 +21,9 @@ const scratches = [];
 const scratch = () => { const dir = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'cua-live-device-'))); scratches.push(dir); return dir; };
 after(() => { for (const dir of scratches) fs.rmSync(dir, {recursive: true, force: true}); });
 
+// A GitHub-hosted runner's environment, where the harness may write the input source (ruling 1188); the owner's Mac's.
+const HOSTED = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+const OWNERS_MAC = {env: {}, platform: 'darwin'};
 const TEXTEDIT = {scene: 'textedit', app: '/System/Applications/TextEdit.app', pid: 600, window: {number: 41, bounds: {x: 0, y: 0, width: 610, height: 860}}};
 const FINDER = {scene: 'finder', app: '/System/Library/CoreServices/Finder.app', pid: 700, window: {number: 42, bounds: {x: 0, y: 0, width: 900, height: 600}}};
 const engineError = (errorName, reason, meta = {inputRoute: null, startedAt: null, endedAt: null}) => new SkyComputerUseError({code: -10005, reason, errorName, meta});
@@ -297,11 +300,16 @@ test('menuCheck: refuses to send anything unless the user window is in front', a
   assert.deepEqual(client.calls, []);
 });
 
-// A fake probe and HIToolbox: the source the probe selects is the current one until another is selected.
-function fakeInput({current = ABC, perContext = false, select = id => id, saved} = {}) {
-  const state = {current, perContext, probes: [], writes: []};
+// A fake probe and HIToolbox on a hosted runner (`at`): the source the probe selects is the current one until another
+// is selected; the per-context preference in its dictionary (`dict`: whether the dictionary exists), unset by
+// removing its key. `settle(state)` runs at each restore settle: a late writer.
+function fakeInput({current = ABC, perContext = false, dict = true, select = id => id, saved, at = HOSTED, settle = () => {}} = {}) {
+  const state = {current, perContext, dict, probes: [], writes: [], sleeps: 0};
   return {state, io: {
-    savedInputSource: saved,
+    savedInputSource: saved, ...at,
+    sleep: async () => { state.sleeps += 1; settle(state); },
+    readPerContextState: () => ({dict: state.dict, value: state.perContext}),
+    unsetPerContext: ({dictBefore}) => { state.writes.push(`unset (dictBefore ${dictBefore})`); state.perContext = null; if (dictBefore === false) state.dict = false; },
     probe: args => {
       state.probes.push(args.join(' '));
       if (args[1] === 'current') return {id: state.current, perContextInput: state.perContext};
@@ -310,7 +318,7 @@ function fakeInput({current = ABC, perContext = false, select = id => id, saved}
       return {previous: {id: previous}, current: {id: state.current}, selected: state.current === args[1]};
     },
     readPerContext: () => state.perContext,
-    writePerContext: value => { state.writes.push(value); state.perContext = value; },
+    writePerContext: value => { state.writes.push(value); state.perContext = value; state.dict = true; },
   }};
 }
 
@@ -320,7 +328,8 @@ test('inputSourceCheck: the owner\'s source and preference saved first, Korean 2
   io.savedInputSource = file;
   const out = await inputSourceCheck({io});
   assert.equal(out.verdict.pass, true, JSON.stringify(out));
-  assert.deepEqual(state.probes, ['input-source current', `input-source ${KOREAN_2SET}`, 'input-source current', 'input-source current', `input-source ${ABC}`, 'input-source current']);
+  // The restore's rounds: ABC selected, read after the settle, then one more settled reading that needs no write.
+  assert.deepEqual(state.probes, ['input-source current', `input-source ${KOREAN_2SET}`, 'input-source current', 'input-source current', `input-source ${ABC}`, 'input-source current', 'input-source current']);
   assert.equal(state.current, ABC);
   assert.equal(fs.existsSync(file), true, 'the put-back verifies the restore and removes the record');
   assert.deepEqual(state.writes, [], 'an unchanged preference is never written');
@@ -350,7 +359,28 @@ test('restoreInputSource: nothing saved is nothing to restore; a restore that do
   stuck.io.savedInputSource = file;
   const out = await restoreInputSource({io: stuck.io});
   assert.equal(out.sourceRestored, false);
+  assert.ok(out.reason.includes(`the input source did not read back as the owner's, ${ABC}`), out.reason);
   assert.equal(fs.existsSync(file), true);
+});
+
+// Every preference the harness changes is restored and read back; one that does not read back fails naming the
+// preference and the owner's value, so a person can set it.
+test('restoreInputSource: the per-context preference read back as the owner\'s value, or failing with its name and that value', async () => {
+  for (const owner of [true, false]) {
+    const file = join(scratch(), 'input-source.json');
+    fs.writeFileSync(file, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: owner}));
+    const held = fakeInput({perContext: !owner});
+    held.io.savedInputSource = file;
+    const ok = await restoreInputSource({io: held.io, keep: true});
+    assert.deepEqual([ok.perContextRestored, ok.reason], [true, undefined]);
+    const stuck = fakeInput({perContext: !owner});
+    stuck.io.writePerContext = value => { stuck.state.writes.push(value); };
+    stuck.io.savedInputSource = file;
+    const out = await restoreInputSource({io: stuck.io});
+    assert.equal(out.perContextRestored, false);
+    assert.ok(out.reason.includes(`the per-context input preference (com.apple.HIToolbox AppleGlobalTextInputProperties TextInputGlobalPropertyPerContextInput) did not read back as the owner's value, ${owner ? 'on' : 'off'}`), out.reason);
+    assert.equal(fs.existsSync(file), true, 'the record stays for the put-back');
+  }
 });
 
 test('saveInputSource: the record is written owner-only and first wins', async () => {
@@ -363,6 +393,234 @@ test('saveInputSource: the record is written owner-only and first wins', async (
   const again = saveInputSource({io: {...io, probe: () => ({id: KOREAN_2SET})}});
   assert.equal(again.kept, true);
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).source.id, 'com.apple.keylayout.US');
+});
+
+// Ruling 1181: "unset" is the owner's value too. Removing just the nested key puts it back (./hitoolbox.mjs
+// unsetPerContext), with the dictionary deleted only when the run created it; read back after a settle.
+test('restoreInputSource: an owner\'s unset preference is restored by removing its key and read back; the dictionary goes only when the run created it', async () => {
+  for (const dictBefore of [true, false]) {
+    const file = join(scratch(), 'input-source.json');
+    const {state, io} = fakeInput({perContext: false});
+    io.savedInputSource = file;
+    fs.writeFileSync(file, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: null, perContextDict: dictBefore}));
+    const out = await restoreInputSource({io});
+    assert.deepEqual([out.perContextRestored, out.perContextWritten, out.reason, out.unrestorable], [true, true, undefined, undefined], JSON.stringify(out));
+    assert.deepEqual(state.writes, [`unset (dictBefore ${dictBefore})`]);
+    assert.deepEqual([state.perContext, state.dict], [null, dictBefore]);
+    assert.equal(fs.existsSync(file), false, 'restored and read back: the record is cleared');
+  }
+});
+
+// The text input system can write after the restore's write landed: the reading after a settle decides, and a value
+// that came back is written again (as Finder's keys, scenes-mac restoreFinder).
+test('restoreInputSource: a late writer after the restore\'s write is caught by the settled reading and written again', async () => {
+  for (const owner of [true, false, null]) {
+    const file = join(scratch(), 'input-source.json');
+    fs.writeFileSync(file, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: owner, perContextDict: true}));
+    const run = owner === false;
+    const {state, io} = fakeInput({perContext: run});
+    io.savedInputSource = file;
+    // The system writes the run's value back once, just after the first read that follows the restore's write.
+    let lateDone = false;
+    const read = io.readPerContext;
+    io.readPerContext = () => { const value = read(); if (state.writes.length === 1 && !lateDone) { lateDone = true; state.perContext = run; } return value; };
+    const out = await restoreInputSource({io});
+    assert.equal(state.perContext, owner, `the owner's value (${owner}) holds after the restore`);
+    assert.deepEqual([out.perContextRestored, out.reason], [true, undefined], JSON.stringify(out));
+    assert.equal(state.writes.length, 2, 'written again after the late writer');
+    assert.equal(fs.existsSync(file), false);
+  }
+});
+
+test('restoreInputSource: a value that will not stay fails after the bounded rounds, naming the preference, the owner\'s value and the command that sets it', async () => {
+  const commands = {
+    on: 'defaults write com.apple.HIToolbox AppleGlobalTextInputProperties -dict-add TextInputGlobalPropertyPerContextInput -bool true',
+    off: 'defaults write com.apple.HIToolbox AppleGlobalTextInputProperties -dict-add TextInputGlobalPropertyPerContextInput -bool false',
+    unset: 'sh scripts/native-matrix/unset-per-context.sh --manual-recovery (in the harness checkout)',
+  };
+  for (const [name, owner] of [['on', true], ['off', false], ['unset', null]]) {
+    const file = join(scratch(), 'input-source.json');
+    fs.writeFileSync(file, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: owner, perContextDict: true}));
+    const stuck = owner !== true;
+    const {state, io} = fakeInput({perContext: stuck});
+    io.writePerContext = value => { state.writes.push(value); };
+    io.unsetPerContext = () => { state.writes.push('unset'); };
+    io.savedInputSource = file;
+    const out = await restoreInputSource({io});
+    assert.deepEqual([out.perContextRestored, out.rounds, state.writes.length], [false, 3, 3]);
+    assert.ok(out.reason.includes(`the per-context input preference (com.apple.HIToolbox AppleGlobalTextInputProperties TextInputGlobalPropertyPerContextInput) did not read back as the owner's value, ${name} (it reads after 3 rounds ${stuck ? 'on' : 'off'}): set it back with ${commands[name]}`), out.reason);
+    assert.doesNotMatch(out.reason, /System Settings/);
+    assert.equal(fs.existsSync(file), true, 'the record stays, so the next run refuses naming it');
+  }
+});
+
+// A restore whose read, write or probe throws keeps the record and still names the owner's values and the commands.
+test('restoreInputSource: a restore that throws keeps the record and names the owner\'s source, value and the command that sets it', async () => {
+  for (const [what, breakIo] of [['the unset', io => { io.unsetPerContext = () => { throw new Error('could not unset the per-context input preference: exit 1'); }; }],
+    ['the read', io => { io.readPerContext = () => { throw new Error('could not read the per-context input preference: cfprefsd'); }; }]]) {
+    const file = join(scratch(), 'input-source.json');
+    fs.writeFileSync(file, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: null, perContextDict: false}));
+    const {io} = fakeInput({perContext: true});
+    io.savedInputSource = file;
+    breakIo(io);
+    const out = await restoreInputSource({io});
+    assert.deepEqual([out.sourceRestored, out.perContextRestored], [false, false], what);
+    assert.match(out.error, /could not (unset|read) the per-context input preference/);
+    assert.ok(out.reason.includes(`the owner's input source is ${ABC}: select it in the menu bar's input menu; the per-context input preference (com.apple.HIToolbox AppleGlobalTextInputProperties TextInputGlobalPropertyPerContextInput) is the owner's unset: set it back with sh scripts/native-matrix/unset-per-context.sh --manual-recovery --delete-if-empty (in the harness checkout)`), out.reason);
+    assert.equal(fs.existsSync(file), true, `${what}: the record stays`);
+  }
+});
+
+// A value saved malformed (a string where the dictionary belongs) is never "unset" and never written: it holds only as
+// it was read.
+test('restoreInputSource: an owner\'s malformed value is never written; it holds only while it reads as saved', async () => {
+  const malformed = {malformed: 'AppleGlobalTextInputProperties is a string, not a dictionary'};
+  const file = join(scratch(), 'input-source.json');
+  fs.writeFileSync(file, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: malformed, perContextDict: true}));
+  const changed = fakeInput({perContext: false});
+  changed.io.savedInputSource = file;
+  const out = await restoreInputSource({io: changed.io});
+  assert.deepEqual([out.perContextRestored, out.perContextWritten, changed.state.writes], [false, false, []]);
+  assert.match(out.reason, /owner's value, malformed \(AppleGlobalTextInputProperties is a string, not a dictionary\) \(it reads after 3 rounds off\): set it back with none: .* by hand/);
+  const held = fakeInput({perContext: {...malformed}});
+  held.io.savedInputSource = file;
+  const ok = await restoreInputSource({io: held.io});
+  assert.deepEqual([ok.perContextRestored, ok.reason, held.state.writes, fs.existsSync(file)], [true, undefined, [], false]);
+});
+
+test('saveInputSource: the record keeps whether the preference\'s dictionary existed; off a hosted runner nothing is saved', async () => {
+  for (const dict of [true, false]) {
+    const file = join(scratch(), 'input-source.json');
+    const {io} = fakeInput({perContext: dict ? false : null, dict});
+    io.savedInputSource = file;
+    saveInputSource({io});
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).perContextDict, dict);
+  }
+  // The value and the dictionary's presence are saved from one typed read, never two separate exports.
+  const once = join(scratch(), 'input-source.json');
+  const {io: single} = fakeInput({perContext: null, dict: false});
+  let reads = 0;
+  Object.assign(single, {savedInputSource: once, readPerContext: () => { throw new Error('a second, separate read'); },
+    readPerContextState: () => { reads += 1; return {dict: false, value: null}; }});
+  saveInputSource({io: single});
+  const record = JSON.parse(fs.readFileSync(once, 'utf8'));
+  assert.deepEqual([reads, record.perContext, record.perContextDict], [1, null, false]);
+  // A malformed preference is no baseline a restore can put back: refused, no record, so nothing is switched behind it.
+  const bad = join(scratch(), 'input-source.json');
+  const {io: malformed} = fakeInput({perContext: {malformed: 'AppleGlobalTextInputProperties is a string, not a dictionary'}});
+  malformed.savedInputSource = bad;
+  const refused = saveInputSource({io: malformed});
+  assert.match(refused.refused, /reads malformed \(AppleGlobalTextInputProperties is a string, not a dictionary\): a restore could not put it back/);
+  assert.equal(fs.existsSync(bad), false);
+  const file = join(scratch(), 'input-source.json');
+  const {io} = fakeInput({at: OWNERS_MAC});
+  io.savedInputSource = file;
+  assert.throws(() => saveInputSource({io}), /GitHub-hosted runner/);
+  assert.equal(fs.existsSync(file), false);
+});
+
+// Ruling 1188: on the owner's Mac nothing is selected or written; what needs another value is NO VERDICT, named.
+test('off a hosted runner: the input-source check selects nothing and is NO VERDICT; a restore only reads, clearing a record that reads back and naming one that does not', async () => {
+  const {state, io} = fakeInput({at: OWNERS_MAC, current: 'com.apple.keylayout.US', perContext: true});
+  io.savedInputSource = join(scratch(), 'input-source.json');
+  const check = await inputSourceCheck({io});
+  assert.equal(check.verdict.pass, false);
+  assert.match(check.verdict.noVerdict, /ruling 1188.*the row needs com\.apple\.inputmethod\.Korean\.2SetKorean selected through the probe/);
+  assert.deepEqual(check.owner, {source: 'com.apple.keylayout.US', perContext: true});
+  assert.deepEqual([state.probes, state.writes, fs.existsSync(io.savedInputSource)], [['input-source current'], [], false]);
+  // A record there (one a run left before the ruling): read only.
+  fs.writeFileSync(io.savedInputSource, JSON.stringify({savedAt: 't0', source: {id: ABC}, perContext: null}));
+  const differs = await restoreInputSource({io});
+  assert.deepEqual([differs.sourceRestored, differs.perContextRestored, differs.perContextWritten], [false, false, false]);
+  assert.match(differs.skipped, /ruling 1188/);
+  assert.match(differs.reason, /did not read back as the owner's, com\.apple\.keylayout\.ABC .*owner's value, unset \(it reads on\): set it back with sh scripts\/native-matrix\/unset-per-context\.sh --manual-recovery \(in the harness checkout\)/);
+  assert.equal(fs.existsSync(io.savedInputSource), true);
+  Object.assign(state, {current: ABC, perContext: null});
+  const holds = await restoreInputSource({io});
+  assert.deepEqual([holds.sourceRestored, holds.perContextRestored, holds.reason], [true, true, undefined]);
+  assert.equal(fs.existsSync(io.savedInputSource), false);
+  assert.deepEqual([state.probes.filter(p => p !== 'input-source current'), state.writes], [[], []], 'never a selection or a write');
+});
+
+test('pasteCheck off a hosted runner: the Korean window reads the owner\'s values and writes nothing; type_text runs only when they are the window\'s', async () => {
+  const unmet = pasteDevice({at: OWNERS_MAC, current: ABC, perContext: true});
+  const out = await pasteRun(unmet);
+  assert.equal(out.verdict.pass, false);
+  assert.deepEqual(out.verdict.failed, []);
+  assert.match(out.verdict.noVerdict, /ruling 1188.*per-context input preference .* off, the owner's is on, and the input source com\.apple\.inputmethod\.Korean\.2SetKorean, the owner's is com\.apple\.keylayout\.ABC/);
+  assert.deepEqual(out.steps.inputSource, {written: false, owner: {source: ABC, perContext: true}});
+  assert.equal(unmet.client.calls.some(c => c.method === 'type_text'), false);
+  assert.deepEqual([unmet.input.probes.filter(p => p !== 'input-source current'), unmet.input.writes, fs.existsSync(unmet.file)], [[], [], false]);
+  const met = pasteDevice({at: OWNERS_MAC, current: KOREAN_2SET, perContext: false});
+  const measured = await pasteRun(met);
+  assert.equal(measured.verdict.pass, true, JSON.stringify(measured.verdict));
+  assert.equal(measured.verdict.typeText, 'measured');
+  assert.deepEqual([met.input.probes.filter(p => p !== 'input-source current'), met.input.writes, met.input.current], [[], [], KOREAN_2SET]);
+});
+
+// Ruling 1189 on the live device: a hosted runner whose setup could not enable Korean 2-Set skips the Korean window
+// before anything is saved or selected; type_text is NO VERDICT venue, and a measured paste failure still fails.
+test('pasteCheck and inputSourceCheck on a hosted runner without Korean 2-Set: nothing saved or selected, NO VERDICT venue; a measured failure still fails', async () => {
+  const lacking = pasteDevice({venueMissing: [KOREAN_2SET]});
+  const out = await pasteRun(lacking);
+  assert.deepEqual([out.verdict.pass, out.verdict.failed], [false, []]);
+  assert.match(out.verdict.noVerdict, /could not enable com\.apple\.inputmethod\.Korean\.2SetKorean .*ruling 1189/);
+  assert.deepEqual(out.steps.inputSource, {written: false, venueMissing: [KOREAN_2SET]});
+  assert.equal(out.steps.typeText.venueInput, out.verdict.noVerdict);
+  assert.equal(lacking.client.calls.some(c => c.method === 'type_text'), false);
+  assert.deepEqual([lacking.input.probes, lacking.input.writes, fs.existsSync(lacking.file)], [[], [], false], 'nothing read, saved, selected or written for Korean');
+  const alsoFailed = await pasteRun(pasteDevice({venueMissing: [KOREAN_2SET], clipboardAfter: 'another digest'}));
+  assert.deepEqual([alsoFailed.verdict.pass, alsoFailed.verdict.failed, alsoFailed.verdict.noVerdict], [false, ['clipboardTypesUnchanged'], undefined]);
+  assert.match(alsoFailed.verdict.typeTextNoVerdict, /ruling 1189/);
+  const {state, io} = fakeInput();
+  Object.assign(io, {savedInputSource: join(scratch(), 'input-source.json'), venueInputMissing: () => [KOREAN_2SET]});
+  const check = await inputSourceCheck({io});
+  assert.deepEqual([check.verdict.pass, check.verdict.failed], [false, []]);
+  assert.match(check.verdict.noVerdict, /could not enable com\.apple\.inputmethod\.Korean\.2SetKorean .*ruling 1189/);
+  assert.deepEqual([state.probes, state.writes, fs.existsSync(io.savedInputSource)], [[], [], false]);
+});
+
+// A baseline the save refuses (malformed) leaves the live Korean checks unswitched: NO VERDICT venue, nothing selected.
+test('pasteCheck and inputSourceCheck on a hosted runner whose per-context baseline reads malformed: nothing selected or written, NO VERDICT venue', async () => {
+  const malformed = {malformed: 'AppleGlobalTextInputProperties is a string, not a dictionary'};
+  const device = pasteDevice({perContext: malformed});
+  const out = await pasteRun(device);
+  assert.deepEqual([out.verdict.pass, out.verdict.failed], [false, []]);
+  assert.match(out.verdict.noVerdict, /reads malformed .*: a restore could not put it back/);
+  assert.equal(out.steps.typeText.venueInput, out.verdict.noVerdict);
+  assert.deepEqual([device.input.probes.filter(p => p !== 'input-source current'), device.input.writes, fs.existsSync(device.file)], [[], [], false]);
+  const {state, io} = fakeInput({perContext: malformed});
+  io.savedInputSource = join(scratch(), 'input-source.json');
+  const check = await inputSourceCheck({io});
+  assert.match(check.verdict.noVerdict, /reads malformed/);
+  assert.deepEqual([state.probes.filter(p => p !== 'input-source current'), state.writes, fs.existsSync(io.savedInputSource)], [[], [], false]);
+});
+
+test('launchProbe: an input-source selection off a hosted runner is refused before anything is launched; a reading is not a selection', () => {
+  const run = scratch(), device = probeDevice();
+  for (const args of [['input-source', ABC], ['input-source', KOREAN_2SET, '--at', '1700000000000']]) {
+    assert.throws(() => launchProbe(BUNDLE, args, {...device.options, ...OWNERS_MAC, run}), /GitHub-hosted runner/);
+  }
+  assert.deepEqual(device.launched, []);
+  const handle = launchProbe(BUNDLE, ['input-source', 'current'], {...device.options, ...OWNERS_MAC, run});
+  assert.deepEqual(awaitProbe(handle, device.options), {id: 'com.apple.keylayout.ABC'});
+});
+
+test('begin: an input-source record a run left unrestored refuses the next run, naming it, the owner\'s values and how to resolve it', async () => {
+  const run = scratch(), calls = [];
+  const savedInputSource = join(scratch(), 'input-source.json');
+  fs.writeFileSync(savedInputSource, JSON.stringify({savedAt: 't0', source: {id: 'com.apple.keylayout.US'}, perContext: null, perContextDict: false}));
+  const io = {preflight: () => ({refusals: []}), gitState: () => ({commit: 'c1', dirty: false}), engineCheck: () => ({ok: true, engine: {build: 'b'}, problems: []}),
+    frontmost: () => ({pid: 77, bundleId: 'com.apple.Terminal'}), stop: async () => { calls.push('stop'); return {wasRunning: false}; },
+    finderWindows: () => [], finderPreferences: () => ({ShowSidebar: true}), finderSavedPreferences: () => null, savedInputSource};
+  const out = await begin({run, commit: 'c1', io});
+  assert.equal(out.refusals.length, 1);
+  assert.ok(out.refusals[0].startsWith(`an input-source record a run left unrestored, ${savedInputSource}: the owner's input source com.apple.keylayout.US and the per-context input preference (com.apple.HIToolbox AppleGlobalTextInputProperties TextInputGlobalPropertyPerContextInput) unset; before begin, run on the device: node scripts/native-matrix/live-device.mjs input-source-restore`), out.refusals[0]);
+  assert.match(out.refusals[0], /set the preference with sh scripts\/native-matrix\/unset-per-context\.sh --manual-recovery --delete-if-empty \(in the harness checkout\), then remove the record/);
+  assert.deepEqual(calls, [], 'nothing saved, the engine untouched');
+  assert.equal(fs.existsSync(join(run, 'live-frontmost.json')), false);
+  fs.rmSync(savedInputSource);
+  assert.deepEqual((await begin({run, commit: 'c1', io})).refusals, []);
 });
 
 test('begin: refusals stop it before the front app is saved or the engine stopped; otherwise both, the front app\'s pid kept on the device only', async () => {
@@ -562,7 +820,7 @@ function putBackIo(run, extra = {}) {
     watch: {stop: watch => { order.push(`watch-stop ${watch?.pid}`); return []; }}, processRuns: () => false,
     journal: () => [], processes: () => [], identity: () => ({self: 200, ancestors: [], uid: 501, checkout: '/c', bundle: BUNDLE}), signal: () => {},
     client: () => { throw new Error('the put-back observes nothing through the engine'); },
-    sleep: async () => {}, now: (() => { let t = 0; return () => (t += 100); })(), ...extra};
+    sleep: async () => {}, now: (() => { let t = 0; return () => (t += 100); })(), ...HOSTED, ...extra};
   return io;
 }
 const FINDER_BASELINE = {windows: [], keys: {ShowSidebar: true, ShowStatusBar: false, ShowPathbar: false}};
@@ -844,7 +1102,7 @@ function probeDevice({identified = true, answers = true, exits = true, killable 
     table: () => [older, ...(running && identified ? [probeRow] : []), ...(running ? alongside : [])],
     alive: pid => pid === 900 && running && !(exits && ++polls > 2),
     kill: (pid, signal) => { killed.push(`${signal} ${pid}`); if (killable) running = false; },
-    sleep: () => {}, now: (() => { let t = 0; return () => (t += 1_000); })()}};
+    sleep: () => {}, now: (() => { let t = 0; return () => (t += 1_000); })(), ...HOSTED}};
 }
 
 const journalOf = run => parseJournal(fs.readFileSync(join(run, JOURNAL_FILE), 'utf8'));
@@ -959,9 +1217,9 @@ const ENGINE_PID = 31;
 const CURSOR_WINDOW = {ownerPid: ENGINE_PID, ownerName: 'cua Engine', ownerBundleId: 'io.github.ssfskim.cua.engine', layer: 0, number: 990, name: 'cua Agent Cursor',
   bounds: {x: 0, y: 0, width: 1512, height: 982}};
 function pasteDevice({clipboardAfter = null, selectKorean = true, perContext = false, alertAfter = null, compose = keys => (keys === 'rk' ? '가' : keys), frontStaysFinder = false, pressFlags = 0,
-  cursor = false, enginePids = cursor ? [ENGINE_PID] : []} = {}) {
+  cursor = false, enginePids = cursor ? [ENGINE_PID] : [], at = HOSTED, current = ABC, venueMissing = []} = {}) {
   const file = join(scratch(), 'input-source.json');
-  const {state: input, io: inputIo} = fakeInput({perContext, select: id => (id === KOREAN_2SET && !selectKorean ? ABC : id)});
+  const {state: input, io: inputIo} = fakeInput({current, perContext, at, select: id => (id === KOREAN_2SET && !selectKorean ? ABC : id)});
   let clipboard = 'owner digest';
   const screen = {windows: [...OWNER_WINDOWS], front: FINDER};
   // Under the per-context preference the probe's selection stays in the probe's own context: the engine still reads ABC.
@@ -981,7 +1239,7 @@ function pasteDevice({clipboardAfter = null, selectKorean = true, perContext = f
     frontmost: () => ({pid: screen.front.pid, bundleId: screen.front === TEXTEDIT ? 'com.apple.TextEdit' : 'com.apple.finder'}),
     frontWindow: ({skipPids = []} = {}) => (screen.cursor && !skipPids.includes(ENGINE_PID) ? {topWindow: {ownerPid: ENGINE_PID, number: CURSOR_WINDOW.number, bounds: CURSOR_WINDOW.bounds}}
       : {topWindow: {ownerPid: screen.front.pid, number: screen.front.window.number, bounds: screen.front.window.bounds}}),
-    enginePids: () => enginePids,
+    enginePids: () => enginePids, venueInputMissing: () => venueMissing,
     keyboardLayout: () => ({inputSourceId: input.current, keyboardLayoutId: 'com.apple.keylayout.2SetHangul'})});
   const execute = client.execute.bind(client);
   client.execute = async (method, args, options) => {
@@ -1281,7 +1539,7 @@ test('restoreInputSource behind a launch with no outcome in the journal restores
   fs.writeFileSync(saved, JSON.stringify({source: {id: 'com.apple.keylayout.ABC'}, perContext: null}));
   const probes = [];
   const journal = [{kind: 'probe', pid: null, start: null, label: 'input-source#d', pending: true}];
-  const io = {savedInputSource: saved, probe: args => { probes.push(args); return {id: 'com.apple.keylayout.ABC'}; }, readPerContext: () => null, writePerContext: () => assert.fail('nothing is written'),
+  const io = {savedInputSource: saved, ...HOSTED, probe: args => { probes.push(args); return {id: 'com.apple.keylayout.ABC'}; }, readPerContext: () => null, writePerContext: () => assert.fail('nothing is written'),
     probeStuck: () => probeBarrier(run, {journal: () => journal, processes: () => [], identity: () => ({self: 200, ancestors: [], uid: 501, checkout: '/c', bundle: BUNDLE})})};
   const out = await restoreInputSource({io});
   assert.equal(out.sourceRestored, false);
@@ -1441,4 +1699,52 @@ test('recover: a pending launch it cannot establish restores nothing', async () 
   assert.equal(out.ok, false);
   assert.equal(out.putBack, null);
   assert.match(out.manual, /input-source#p/);
+});
+
+// Run 46183449035 (#612): the put-back's scenes-down quit TextEdit without saying per app what it found, so whether
+// TextEdit was already gone could not be answered. The step keeps each scene's answer: down, whether it was up, how many
+// of its processes were stopped and remained, and why it skipped one ("gone or no longer the run's launch"); counts and
+// fixed sentences only, never a pid of an app the run does not own or a window's text.
+test('putBack: scenes-down keeps each scene\'s answer, so a scene already gone before the quit is on the record', async () => {
+  const run = scratch();
+  fs.writeFileSync(join(run, 'scenes.json'), JSON.stringify({scenes: {textedit: TEXTEDIT}}));
+  const answers = {down: false, scenes: [
+    {scene: 'finder', down: true, wasUp: false},
+    {scene: 'textedit', down: true, stopped: {stopped: [], remaining: [], skipped: 'gone or no longer the run\'s launch'}},
+    {scene: 'chrome', down: false, stopped: {stopped: [4100], remaining: [4101]}, page: {stopped: [4200], remaining: []}},
+    {scene: 'savePanel', down: false, windowOpen: true, residue: [12, 13], reason: 'Finder has a window on screen that is not the run\'s (a title)'}]};
+  const io = putBackIo(run, {scenes: async args => { io.order.push(args.join(' ')); return answers; }});
+  const out = await putBack({run, io});
+  assert.deepEqual(out.steps['scenes-down'], {ok: false, down: false, scenes: [
+    {scene: 'finder', down: true, wasUp: false},
+    {scene: 'textedit', down: true, stopped: 0, remaining: 0, skipped: 'gone or no longer the run\'s launch'},
+    {scene: 'chrome', down: false, stopped: 1, remaining: 1, page: {stopped: 1, remaining: 0}},
+    {scene: 'savePanel', down: false, windowOpen: true, residue: 2}]});
+});
+
+// The review's Minor: each scene's answer is journaled as it completes (scenes-mac.mjs downAll), so a later scene's
+// throw, or a step cut off at its bound, loses none of the earlier ones; the aggregate stays the answer.
+test('scenes-down: each scene journaled as it completes; a throw or a cut-off step keeps the ones before it', async () => {
+  const {downAll, readScenesDown} = await import('../../scripts/repl-parity/scenes-mac.mjs');
+  const run = scratch();
+  const order = [];
+  const down = async id => { order.push(id); if (order.length === 3) throw new Error('a scene would not answer'); return {scene: id, down: true, stopped: {stopped: [4100], remaining: []}}; };
+  await assert.rejects(downAll(run, {down}), /would not answer/);
+  assert.deepEqual(readScenesDown(run), order.slice(0, 2).map(scene => ({scene, down: true, stopped: 1, remaining: 0})));
+  const all = await downAll(run, {down: async id => ({scene: id, down: true, wasUp: false})});
+  assert.equal(all.down, true);
+  assert.equal(readScenesDown(run).length, all.scenes.length, 'a new down starts a new journal');
+  // The step: the whole threw, the journal's scenes kept with its error.
+  await downAll(run, {down: async id => ({scene: id, down: true, wasUp: false})}).catch(() => {});
+  fs.writeFileSync(join(run, 'scenes-down.jsonl'), `${JSON.stringify({scene: 'chrome', down: true, stopped: 1, remaining: 0})}\nnot json\n`);
+  fs.writeFileSync(join(run, 'scenes.json'), JSON.stringify({scenes: {textedit: TEXTEDIT}}));
+  const io = putBackIo(run, {scenes: async () => { throw new Error('scenes-mac.mjs down: a scene would not answer'); }});
+  const out = await putBack({run, io});
+  assert.deepEqual(out.steps['scenes-down'], {ok: false, error: 'scenes-mac.mjs down: a scene would not answer', scenes: [{scene: 'chrome', down: true, stopped: 1, remaining: 0}]});
+  // A step cut off at its bound: the journal's scenes beside its error.
+  const cut = await putBack({run, io: putBackIo(run, {startStep: step => (step === 'scenes-down'
+    ? (() => { let gone = false; return {result: new Promise(() => {}), running: () => !gone, kill: () => { gone = true; }}; })()
+    : {result: Promise.resolve({ok: true}), running: () => false, kill: () => {}})}), bounds: SCALED});
+  assert.match(cut.steps['scenes-down'].error, /did not finish within/);
+  assert.deepEqual(cut.steps['scenes-down'].scenes, [{scene: 'chrome', down: true, stopped: 1, remaining: 0}]);
 });

@@ -4,9 +4,9 @@
 # directories of the run's with an empty secret store. Then the engine's hash against the pin and the brief's digest,
 # its --version, `file`, the install record, and the pinned rule alone (gate.mjs check --pinned). Under the host lock.
 set -euo pipefail
-export PATH=/Users/new/.local/share/cua-171/node24/bin:$PATH
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6
-D=/Users/new/.local/share/cua-171/m5
+export PATH=/Users/owner/.local/share/cua-171/node24/bin:$PATH
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6
+D=/Users/owner/.local/share/cua-171/m5
 ACC=$D/home-arm64-042
 R=$D/install-home-arm64-042
 WANT=25035ca1b4c8f2c4dd42568e570f54f5994da0f894a84c036d59eedc58f1092f

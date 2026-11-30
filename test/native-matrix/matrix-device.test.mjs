@@ -6,7 +6,10 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {alerts, compiled, executablePaths, deviceLoad, isWatcher, launchIntent, ownedFocus, PROBE_FILE, probeFinish, probeStart, quitLaunched, read, recordLaunch, settleLaunches, source, WINDOWLESS, windowlessUp} from '../../scripts/native-matrix/matrix-device.mjs';
+import {alerts, compiled, documentState, executablePaths, fieldFrame, focusedText, deviceLoad, isWatcher, launchIntent, ownedFocus, PROBE_FILE, probeFinish, probeStart, quitLaunched, read, recordLaunch, settleLaunches, source, WINDOWLESS, windowlessUp} from '../../scripts/native-matrix/matrix-device.mjs';
+
+// A GitHub-hosted runner's environment, where the input source may be written (ruling 1188); the owner's Mac's.
+const HOSTED = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'}, OWNERS_MAC = {env: {}, platform: 'darwin'};
 
 const state = {scenes: {textedit: {pid: 11}, finder: {pid: 7}}};
 const bounds = {x: 0, y: 25, width: 900, height: 700};
@@ -34,6 +37,10 @@ test('read: the run\'s own pids and bounds, another app by bundle id only, the w
   // The value's hash leaves only for the named window, which read() allows only when it is the run's own.
   assert.deepEqual(ownedFocus({focusedApp: {pid: 7}, named: true, valueHash: 'ab'.repeat(32)}, [7]).valueHash, 'ab'.repeat(32));
   assert.equal(ownedFocus({focusedApp: {pid: 7}, named: false, valueHash: 'ab'.repeat(32)}, [7]).valueHash, null, 'never another window\'s');
+  // Ruling 1362 (r6 item 4): the named window's title leaves as its hash, the identity the keystroke probe is handed.
+  assert.equal(ownedFocus({focusedApp: {pid: 7}, named: true, titleHash: 'cd'.repeat(32)}, [7]).titleHash, 'cd'.repeat(32));
+  assert.equal(ownedFocus({focusedApp: {pid: 7}, named: false, titleHash: 'cd'.repeat(32)}, [7]).titleHash, undefined, 'never another window\'s');
+  assert.equal(ownedFocus({focusedApp: {pid: 7}, named: true, titleHash: 'not a hash'}, [7]).titleHash, undefined);
   assert.equal(isWatcher([{pid: 5, command: '/A/cua Engine.app/Contents/MacOS/cua-engine --probe watch-activations'}], 5), true);
 });
 
@@ -309,39 +316,43 @@ test('a Swift reader is compiled once per source and reused', () => {
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
+const TITLE = 'cd'.repeat(32);
 test('probe start and finish: a scheduled keystroke or switch launched on the run\'s own window and awaited in a second command; one at a time', () => {
   const dir = tmp();
   try {
     const launched = [], awaited = [];
-    const io = {dir, state: () => state, launched: () => [], now: () => 1_000_000,
+    const io = {dir, state: () => state, launched: () => [], now: () => 1_000_000, ...HOSTED,
       probeLaunch: args => { launched.push(args); return {command: args[0], label: 'x', pid: 901, start: 'T', scratch: '/tmp/s', out: '/tmp/s/out.json', launchedAt: 1_000_000}; },
       probeAwait: handle => { awaited.push(handle.pid); return {pid: 901, postedAt: 1_003_001, units: 2, chars: 2, mode: 'typed', layout: 'com.apple.keylayout.ABC', presses: []}; }};
-    const started = probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io);
+    // Ruling 1362 (r6 item 4): the window's title as the harness read it when it selected the window (its hash), or no probe.
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io), /--title-hash needs the SHA-256 of the window's title read when it was selected/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: 'x', text: 'qz', lead: 3000}, io), /--title-hash/);
+    const started = probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io);
     assert.equal(started.scheduled, 1_003_000);
-    assert.deepEqual(launched[0], ['keystroke', '--user-pid', '11', '--user-bounds', '0,25,900,700', '--at', '1003000', 'qz']);
+    assert.deepEqual(launched[0], ['keystroke', '--user-pid', '11', '--user-bounds', '0,25,900,700', '--user-title-hash', TITLE, '--at', '1003000', 'qz']);
     assert.ok(fs.existsSync(join(dir, PROBE_FILE)));
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io), /a probe is already pending/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io), /a probe is already pending/);
     // A handle past the probe's bound (a run that died before its finish) is dropped, not a refusal.
     const later = {...io, now: () => 1_000_000 + 61_000};
-    assert.equal(probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, later).scheduled, 1_064_000);
+    assert.equal(probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, later).scheduled, 1_064_000);
     assert.deepEqual(probeFinish(io).answer.postedAt, 1_003_001);
     assert.deepEqual(awaited, [901]);
     assert.ok(!fs.existsSync(join(dir, PROBE_FILE)), 'the handle goes once awaited');
     assert.throws(() => probeFinish(io), /no probe is pending/);
-    probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'r', lead: 3000, mode: 'ansiKeys'}, io);
+    probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'r', lead: 3000, mode: 'ansiKeys'}, io);
     assert.deepEqual(launched[2].slice(0, 2), ['keystroke', '--ansi-keys']);
     probeFinish(io);
     probeStart({kind: 'input-source', id: 'com.apple.inputmethod.Korean.2SetKorean', lead: 1500}, io);
     assert.deepEqual(launched[3], ['input-source', 'com.apple.inputmethod.Korean.2SetKorean', '--at', '1001500']);
     probeFinish(io);
-    assert.throws(() => probeStart({kind: 'keystroke', window: '99,0,25,900,700', text: 'qz', lead: 3000}, io), /does not own/, 'a keystroke is gated only on the run\'s own window');
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 90_000}, io), /--lead/);
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'q z', lead: 3000}, io), /text/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '99,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io), /does not own/, 'a keystroke is gated only on the run\'s own window');
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 90_000}, io), /--lead/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'q z', lead: 3000}, io), /text/);
     // Acceptance 3's witness types a run-owned file's name (dashes inside it), never something the probe could read as a flag.
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: '--at', lead: 3000}, io), /text/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: '--at', lead: 3000}, io), /text/);
     assert.throws(() => probeStart({kind: 'focus', lead: 3000}, io), /keystroke or input-source/);
     assert.equal(launched.length, 4, 'nothing launched on a refusal');
-    probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'scene-file-007', lead: 1500}, io);
+    probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'scene-file-007', lead: 1500}, io);
     assert.equal(launched[4].at(-1), 'scene-file-007');
     probeFinish(io);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
@@ -353,8 +364,10 @@ test('source: the owner\'s source and preference saved before the first switch (
   let perContext = false, current = 'com.apple.keylayout.ABC';
   const layout = 'com.apple.keylayout.ABC';
   const io = {probe: args => { calls.push(args.join(' ')); if (args[1] === 'current') return {id: current, layout}; current = args[1]; return {selected: true, current: {id: current, layout}}; },
-    readPerContext: () => perContext, writePerContext: value => { perContext = value; },
+    readPerContext: () => perContext, writePerContext: value => { perContext = value; }, ...HOSTED,
     saveInput: () => ({kept: false, saved: {source: {id: 'com.apple.keylayout.ABC'}, perContext: false}}), restoreInput: async ({keep}) => ({keep, sourceRestored: true, perContextRestored: true})};
+  assert.deepEqual(await source('state', {}, io), {writable: true, current: 'com.apple.keylayout.ABC', layout: 'com.apple.keylayout.ABC', perContext: false, venueMissing: []});
+  assert.deepEqual((await source('state', {}, {...io, venueInputMissing: () => ['com.apple.inputmethod.Korean.2SetKorean']})).venueMissing, ['com.apple.inputmethod.Korean.2SetKorean'], 'the sources the runner could not enable (ruling 1189)');
   assert.deepEqual(await source('save', {}, io), {kept: false, saved: {source: 'com.apple.keylayout.ABC', perContext: false}});
   assert.deepEqual(await source('select', {id: 'com.apple.inputmethod.Korean.2SetKorean'}, io),
     {selected: true, current: 'com.apple.inputmethod.Korean.2SetKorean', layout: 'com.apple.keylayout.ABC'}, 'the layout read beside the source');
@@ -367,12 +380,34 @@ test('source: the owner\'s source and preference saved before the first switch (
   await assert.rejects(() => source('select', {id: 'com.apple.keylayout.ABC'}, {...io, probeStuck: () => 'the probe input-source#a is still running'}), /may still act: the probe input-source#a/);
 });
 
+// Ruling 1188: off a GitHub-hosted runner the device says so and reads the owner's values; every write is refused
+// before the probe, defaults or the record is touched.
+test('source and probe off a hosted runner: state reads the owner\'s values and says no write; save, select, per-context and a scheduled switch are refused untouched', async () => {
+  const dir = tmp();
+  try {
+    const touched = [];
+    const io = {dir, state: () => state, launched: () => [], now: () => 1_000_000, ...OWNERS_MAC,
+      probe: args => { if (args[1] !== 'current') touched.push(args.join(' ')); return {id: 'com.apple.keylayout.US', layout: 'com.apple.keylayout.US'}; },
+      readPerContext: () => null, writePerContext: value => touched.push(`write ${value}`), saveInput: () => touched.push('save'),
+      restoreInput: async () => ({sourceRestored: true, perContextRestored: true}), probeLaunch: args => touched.push(args.join(' '))};
+    const read = await source('state', {}, io);
+    assert.deepEqual({...read, refused: undefined}, {writable: false, refused: undefined, current: 'com.apple.keylayout.US', layout: 'com.apple.keylayout.US', perContext: null, venueMissing: []});
+    assert.match(read.refused, /ruling 1188/);
+    await assert.rejects(() => source('save', {}, io), /source save: refused: .*ruling 1188/);
+    await assert.rejects(() => source('select', {id: 'com.apple.keylayout.ABC'}, io), /source select: refused/);
+    await assert.rejects(() => source('per-context', {value: 'off'}, io), /source per-context: refused/);
+    assert.throws(() => probeStart({kind: 'input-source', id: 'com.apple.inputmethod.Korean.2SetKorean', lead: 1500}, io), /probe input-source: refused/);
+    assert.deepEqual(touched, []);
+    assert.equal(fs.existsSync(join(dir, PROBE_FILE)), false);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('a probe whose await is stuck keeps its handle, marked; nothing starts while the journal shows it running, and it is dropped once it has exited', () => {
   const dir = tmp();
   try {
     let running = 'the probe input-source#a is still running';
     const launched = [];
-    const io = {dir, state: () => state, launched: () => [], now: () => 1_000_000, probeStuck: () => running,
+    const io = {dir, state: () => state, launched: () => [], now: () => 1_000_000, probeStuck: () => running, ...HOSTED,
       probeLaunch: args => { launched.push(args); return {command: args[0], label: 'input-source#a', pid: 901, start: 'T', scratch: '/tmp/s', out: '/tmp/s/out.json', launchedAt: 1_000_000}; },
       probeAwait: () => { throw Object.assign(new Error('the input-source probe (pid 901) did not exit after SIGKILL'), {stuck: true}); }};
     running = null;
@@ -381,10 +416,10 @@ test('a probe whose await is stuck keeps its handle, marked; nothing starts whil
     assert.throws(() => probeFinish(io), /did not exit after SIGKILL/);
     const kept = JSON.parse(fs.readFileSync(join(dir, PROBE_FILE), 'utf8'));
     assert.match(kept.stuck, /did not exit after SIGKILL/, 'the stuck handle stays on the device for the next command');
-    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io), /may still act: the probe input-source#a/);
+    assert.throws(() => probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io), /may still act: the probe input-source#a/);
     assert.equal(launched.length, 1);
     running = null;
-    probeStart({kind: 'keystroke', window: '11,0,25,900,700', text: 'qz', lead: 3000}, io);
+    probeStart({kind: 'keystroke', window: '11,0,25,900,700', titleHash: TITLE, text: 'qz', lead: 3000}, io);
     assert.equal(launched.length, 2, 'once the journal shows it exited, the stuck handle is dropped');
     // An await that failed otherwise (the probe stopped): the handle goes.
     const plain = {...io, probeAwait: () => { throw new Error('the keystroke probe did not finish within 60 s; its process was stopped'); }};
@@ -495,8 +530,116 @@ test('the activate step\'s own check: front and key read after the scene\'s acti
     assert.deepEqual(out.answer, {scene: 'textedit', ok: true});
     assert.deepEqual(out.frontKey, {front: 'com.apple.TextEdit', key: 'com.apple.TextEdit'});
     assert.ok(out.at[0] <= out.at[1]);
+    // Fix wave I5: the scenes command is handed the engine under test's pids by both roots, as `read` skips them, and the
+    // harness's raise.
+    let handed = null;
+    const raiseWindow = () => ({raised: 0});
+    await main(['step', 'activate', 'textedit', '--top-window', 'yes', '--run', dir, '--approved-runtime', '/R', '--approved-engine', '/E'],
+      {io: {...io, raiseWindow, enginePids: bundles => (bundles.join() === '/R,/E' ? [900, 901] : []), scenes: async (args, extra) => { handed = extra; return {scene: args[1], ok: true}; }}});
+    assert.deepEqual([handed.enginePids(), handed.raiseWindow], [[900, 901], raiseWindow]);
+    // #560 (the whole-branch review's scalpel-2#5): the device's own raise, a write after setup, refuses on a hosted
+    // runner whose record is not this VM's and boot's, before its helper is compiled or run.
+    let raised = null;
+    await main(['step', 'activate', 'textedit', '--top-window', 'yes', '--run', dir], {io: {...io, env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin',
+      binding: () => ({record: null, why: 'written on another VM or in another boot', present: true}),
+      scenes: async (args, extra) => { try { extra.raiseWindow(300, '0,0,10,10'); } catch (error) { raised = error.message; } return {scene: args[1], ok: true}; }}});
+    assert.match(raised, /^the raise of the run's window: refused: .*\(#560\): written on another VM or in another boot$/);
     const down = await main(['step', 'down', 'textedit', '--run', dir], {io: {...io, scenes: async () => ({down: true})}});
     assert.equal('frontKey' in down, false, 'only an activation is checked');
     await assert.rejects(main(['read', '--run', dir, '--with', 'front-key,titles']), /--with/);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+// The matrix's adapter builds the same argv (re-review of 671c8f5bb): #212's save sheet is read through its parent only
+// when the sheet's bounds reach ax-state.
+test('the matrix device forwards the sheet\'s bounds to ax-state window: the argv it builds', async () => {
+  const {axStateOf} = await import('../../scripts/native-matrix/matrix-device.mjs');
+  const ran = [];
+  const axState = axStateOf('/run', {compile: (script, dir) => `${dir}/${script.split('/').at(-1)}.bin`, exec: (path, args) => { ran.push([path, ...args]); return '{"trusted":true}'; }});
+  axState(600, '262,127,603,505', '323,149,480,300');
+  axState(600, '262,127,603,505');
+  assert.deepEqual(ran, [['/run/ax-state.swift.bin', 'window', '600', '262,127,603,505', '323,149,480,300'], ['/run/ax-state.swift.bin', 'window', '600', '262,127,603,505']]);
+});
+
+// Ruling 1219 (h3): the front-window read passes over the engine under test's own windows on either lane alike: cua's
+// engine bundle and the vendor's runtime home (its overlay and helper, com.openai.sky.CUAService /
+// SkyComputerUseService), as the alert watch does. Every window passed over is recorded (bundle, number, layer), and the
+// top window the read names (its bundle and number, its owner's pid for the run's own or on a hosted runner).
+test('read: the vendor\'s overlay is passed over as cua\'s cursor is; each skip and the top window named are recorded', () => {
+  const overlay = {ownerPid: 41, number: 77, bundleId: 'com.openai.sky.CUAService', layer: 0};
+  const user = {ownerPid: 7, number: 3, bounds, onScreen: true};
+  const asked = [];
+  const io = (env = {RUNNER_ENVIRONMENT: 'github-hosted'}) => ({state: () => state, launched: () => [], watcherRuns: () => true, env, platform: 'darwin',
+    enginePids: roots => { asked.push(roots); return [41]; },
+    executablePaths: list => new Map(list.map(p => [p, '/R/runtime/SkyComputerUseService'])),
+    frontWindow: ({skipPids = []} = {}) => (skipPids.includes(41)
+      ? {at: 5, frontmost: {pid: 7, bundleId: 'com.apple.finder'}, topWindow: user, topBundleId: 'com.apple.finder', skipped: [overlay]}
+      : {at: 5, frontmost: {pid: 7, bundleId: 'com.apple.finder'}, topWindow: {ownerPid: 41, number: 77, bounds, onScreen: true}, topBundleId: 'com.openai.sky.CUAService', skipped: []})});
+  const r = read({approvedRuntime: '/R', approvedEngine: '/A/cua Engine.app'}, io());
+  assert.deepEqual(asked, [['/R', '/A/cua Engine.app']], 'both roots of the engine under test, as the alert watch reads them');
+  assert.deepEqual(r.reading.topWindow, {ownerPid: 7, number: 3, bounds, owned: true});
+  assert.deepEqual(r.frontWindow, {top: {owned: true, bundleId: 'com.apple.finder', number: 3, ownerPid: 7, layer: 0},
+    skipped: [{bundleId: 'com.openai.sky.CUAService', number: 77, layer: 0}]});
+  // Another app's top window: named by its bundle; its number and pid only on a hosted runner, never on an owner's Mac.
+  const unowned = {...io(), enginePids: () => []};
+  assert.deepEqual(read({approvedRuntime: '/R'}, unowned).frontWindow, {top: {owned: false, bundleId: 'com.openai.sky.CUAService', number: 77, ownerPid: 41, layer: 0}, skipped: []});
+  assert.deepEqual(read({approvedRuntime: '/R'}, {...unowned, env: {}}).frontWindow, {top: {owned: false, bundleId: 'com.openai.sky.CUAService', number: null, ownerPid: null, layer: 0}, skipped: []});
+});
+
+// Ruling 1221 (F2): #212's unsaved proof reads TextEdit's own window through Accessibility (ax-state document), never a
+// folder: whether a document on disk is behind it and whether its edits are unsaved.
+test('document: the window the run opened read by Accessibility at its bounds, booleans only; not taken when it is not on screen', () => {
+  const asked = [];
+  const windows = [{ownerPid: 11, number: 70, layer: 0, bounds}, {ownerPid: 11, number: 71, layer: 0, bounds: {x: 40, y: 60, width: 500, height: 400}}];
+  const io = {state: () => state, windows: () => windows,
+    axDocument: (pid, rect) => { asked.push([pid, rect]); return {trusted: true, ok: true, failed: [], found: true, document: false, edited: true, editedFrom: 'window'}; }};
+  assert.deepEqual(documentState({scene: 'textedit', window: '71'}, io), {ok: true, number: 71, found: true, document: false, edited: true, editedFrom: 'window'});
+  assert.deepEqual(asked, [[11, '40,60,500,400']]);
+  assert.deepEqual(documentState({scene: 'textedit', window: '72'}, io), {ok: false, number: 72, reason: 'window 72 is not on screen'});
+  const saved = {...io, axDocument: () => ({trusted: true, ok: true, failed: [], found: true, document: true, edited: false, editedFrom: 'window'})};
+  assert.deepEqual(documentState({scene: 'textedit', window: '70'}, saved), {ok: true, number: 70, found: true, document: true, edited: false, editedFrom: 'window'});
+  const unread = {...io, axDocument: () => ({trusted: true, ok: false, failed: ['edited'], found: true, document: false, edited: null, editedFrom: null})};
+  assert.deepEqual(documentState({scene: 'textedit', window: '70'}, unread), {ok: false, number: 70, found: true, document: false, edited: null, editedFrom: null, reason: 'a read failed: edited'});
+  assert.deepEqual(documentState({scene: 'textedit', window: '70'}, {...io, axDocument: () => ({trusted: false})}), {ok: false, number: 70, reason: 'the reader is not trusted for Accessibility'});
+  // Fix wave M1: two windows at the bounds (the saved scene document's among them) leave the read unread, never a "saved".
+  const twin = {...io, axDocument: () => ({trusted: true, ok: false, failed: ['ambiguous'], found: true, atBounds: 2, document: null, edited: null, editedFrom: null})};
+  assert.deepEqual(documentState({scene: 'textedit', window: '70'}, twin), {ok: false, number: 70, found: true, document: null, edited: null, editedFrom: null,
+    reason: 'Accessibility lists 2 windows at its bounds: which one is the run\'s cannot be told'});
+  assert.throws(() => documentState({scene: 'textedit', window: 'x'}, io), /--window/);
+});
+
+// #590 (ruling 1223, R5 ii): right after a typeUnconfirmed the harness reads the scene's focused text element itself
+// (ax-state text), outside either engine: its role, character count and selected range, each read that
+// failed named with its AXError. Numbers and a role only.
+test('focused-text: the scene\'s focused text element read by the harness, each failed read with its AXError', () => {
+  const asked = [];
+  const io = {state: () => state, axText: pid => { asked.push(pid); return {trusted: true, ok: true, failed: [], errors: {}, role: 'AXTextArea', frame: null, characters: 44, selected: {location: 44, length: 0}, bounds: []}; }};
+  assert.deepEqual(focusedText({scene: 'textedit'}, io), {ok: true, role: 'AXTextArea', characters: 44, selected: {location: 44, length: 0}, failed: [], errors: {}});
+  assert.deepEqual(asked, [11]);
+  const failed = {...io, axText: () => ({trusted: true, ok: false, failed: ['selected'], errors: {selected: -25212}, role: 'AXTextArea', characters: 44, selected: null})};
+  assert.deepEqual(focusedText({scene: 'textedit'}, failed), {ok: false, role: 'AXTextArea', characters: 44, selected: null, failed: ['selected'], errors: {selected: -25212}});
+  assert.deepEqual(focusedText({scene: 'textedit'}, {...io, axText: () => ({trusted: false})}), {ok: false, reason: 'the reader is not trusted for Accessibility'});
+  assert.deepEqual(focusedText({scene: 'textedit'}, {...io, axText: () => { throw new Error('the reader did not run'); }}), {ok: false, reason: 'the reader did not run'});
+  assert.deepEqual(focusedText({scene: 'finder'}, {...io, state: () => ({scenes: {}})}), {ok: false, reason: 'the scene is not up in this run'});
+});
+
+// Ruling 1226: Chrome's drag grounds its points on its notes field's own frame, read by Accessibility outside either
+// engine (ax-state field): the one element of the role in the scene's window, its frame in that window's points.
+test('field-frame: the one element of a role in the scene\'s window, its frame in window points; unread when it is not exactly one', () => {
+  const asked = [];
+  const chromeState = {scenes: {chrome: {pid: 31, window: {number: 90}}}};
+  const windows = [{ownerPid: 31, number: 90, layer: 0, bounds: {x: 22, y: 60, width: 800, height: 760}}];
+  const answer = over => ({trusted: true, ok: true, failed: [], found: true, count: 1, walked: 140, frame: {x: 38, y: 247, width: 444, height: 126}, ...over});
+  const io = (over = {}) => ({state: () => chromeState, windows: () => windows, axField: (pid, rect, role) => { asked.push([pid, rect, role]); return answer(over); }});
+  assert.deepEqual(fieldFrame({scene: 'chrome', role: 'AXTextArea'}, io()), {ok: true, window: {width: 800, height: 760}, field: {x: 16, y: 187, width: 444, height: 126}});
+  assert.deepEqual(asked, [[31, '22,60,800,760', 'AXTextArea']]);
+  const reason = over => fieldFrame({scene: 'chrome', role: 'AXTextArea'}, io(over)).reason;
+  assert.equal(reason({count: 2}), 'Accessibility lists 2 elements of role AXTextArea in the window: which one is the field cannot be told');
+  assert.equal(reason({count: 0, frame: null}), 'Accessibility lists no element of role AXTextArea in the window');
+  assert.equal(reason({found: false, ok: false, count: 0, frame: null}), 'Accessibility lists no window at its bounds');
+  assert.equal(reason({ok: false, failed: ['frame'], frame: null}), 'a read failed: frame');
+  assert.equal(fieldFrame({scene: 'chrome', role: 'AXTextArea'}, {...io(), axField: () => ({trusted: false})}).reason, 'the reader is not trusted for Accessibility');
+  assert.equal(fieldFrame({scene: 'chrome', role: 'AXTextArea'}, {...io(), windows: () => []}).reason, 'window 90 is not on screen');
+  assert.equal(fieldFrame({scene: 'electron', role: 'AXTextArea'}, io()).reason, 'the scene is not up in this run');
+  assert.throws(() => fieldFrame({scene: 'chrome', role: 'textarea'}, io()), /--role takes an AX role/);
 });

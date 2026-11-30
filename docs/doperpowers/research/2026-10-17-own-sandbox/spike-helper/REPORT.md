@@ -61,7 +61,7 @@
 4. **The policy is read through cua's CODEX_HOME.** This confirms the earlier evidence that a helper keeps its launcher's configuration: a bad `config.toml` there would surface as a -10005 on every call.
 
 ### Artifacts
-Copied to `/Users/new/.claude/jobs/1ea561bc/tmp/115/spike-helper/` on this Mac:
+Copied to `/Users/owner/.claude/jobs/1ea561bc/tmp/115/spike-helper/` on this Mac:
 - `driver.mjs`
 - `serve-spike.mjs`
 - `codex` (the shim; the app-server branch logs method names and response key names only)

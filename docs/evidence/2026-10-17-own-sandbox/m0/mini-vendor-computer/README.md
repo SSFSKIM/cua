@@ -4,7 +4,7 @@ This is acceptance 11's first configuration (spec `docs/doperpowers/specs/2026-1
 
 ```sh
 node scripts/native-baseline.mjs prepare --device mini --commit 90cbfe0
-node scripts/mini-rules.mjs vendor      # = native-baseline run --device mini --experiment 115-m0 --host vendor --approved-runtime /Users/new/cua-115/home --out …/run-N, three times, each behind the mini rules
+node scripts/mini-rules.mjs vendor      # = native-baseline run --device mini --experiment 115-m0 --host vendor --approved-runtime /Users/owner/cua-115/home --out …/run-N, three times, each behind the mini rules
 ```
 
 ## Result

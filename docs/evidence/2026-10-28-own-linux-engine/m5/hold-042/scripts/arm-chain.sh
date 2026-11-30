@@ -6,9 +6,9 @@
 # cap, hold-sittings checked before each; a run that fails is logged and the chain goes on.
 # usage: arm-chain.sh <candidate engine> <part>...   parts: zero-<k> (idle, :0), load-<k> (2x, private), cost
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task113
-CHECKOUT=/Users/new/Developer/GitHub/cua/.claude/worktrees/t113-hold042
+CHECKOUT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t113-hold042
 NODE=$D/node24/bin/node
 VENDOR=$D/m5/home-arm64-041/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64
 NEWEST=$D/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64

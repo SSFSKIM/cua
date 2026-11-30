@@ -612,7 +612,15 @@ test('serve with no store yet still serves, and secrets_list lists no keys', {sk
   // No `project` is passed, so serve takes the project of its own working directory; a store variable planted in the
   // session's environment never reaches the launch.
   const env = {...process.env, HOME: empty.dir, CUA_SHIM_SECRETS: 'on', CUA_SECRETS_PROJECT_DIR: '/tmp/planted', CUA_SECRETS_DIR: '/tmp/planted-global'};
-  const served = serve({home, env, input, output, diagnostics: () => {}});
+  // Its working directory a scratch one, for the call alone: the project store it names is derived from no real
+  // checkout (a slug of the owner's home), so neither side of the comparison below names a person.
+  const checkout = scratch();
+  t.after(checkout.cleanup);
+  const was = process.cwd();
+  process.chdir(checkout.dir);
+  const cwd = process.cwd();
+  let served;
+  try { served = serve({home, env, input, output, diagnostics: () => {}}); } finally { process.chdir(was); }
   t.after(async () => { input.end(); await served; });
   input.write(JSON.stringify({jsonrpc: '2.0', id: 1, method: 'initialize', params: {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'e2e', version: '0'}}}) + '\n');
   input.write(JSON.stringify({jsonrpc: '2.0', id: 2, method: 'tools/call', params: {name: 'secrets_list', arguments: {}}}) + '\n');
@@ -620,7 +628,8 @@ test('serve with no store yet still serves, and secrets_list lists no keys', {sk
   assert.deepEqual(frames.find(f => f.id === 2).result.structuredContent, {status: 'ok', labels: []});
   const [{start}] = records(home);
   assert.equal(start.env.CUA_SECRETS_DIR, join(empty.dir, '.config', 'claude-secrets'));
-  assert.equal(start.env.CUA_SECRETS_PROJECT_DIR, projectStoreDir(projectRoot(process.cwd()), {HOME: empty.dir}));
+  assert.equal(start.env.CUA_SECRETS_PROJECT_DIR, projectStoreDir(projectRoot(cwd), {HOME: empty.dir}));
+  assert.ok(!start.env.CUA_SECRETS_PROJECT_DIR.includes(was.replaceAll('/', '-')), 'the project is the scratch directory\'s, not the checkout\'s');
   input.end();
   assert.equal(await served, 0);
 });

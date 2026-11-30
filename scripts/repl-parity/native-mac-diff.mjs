@@ -33,6 +33,7 @@ import {compare, parse} from '../../test/native-goldens/compare.mjs';
 import {allowsAddedLines} from '../../test/native-goldens/goldens.mjs';
 import {LIST_BEARING_SCENES, SCENE_IDS} from './scenes-mac.mjs';
 import {runnerKey, runnerProblems} from '../hosted-sittings/runner.mjs';
+import {classifyAttestedRecord} from '../probe/lib.mjs';
 
 export const EXPECTED_FILE = fileURLToPath(new URL('./expected/native-mac.json', import.meta.url));
 export const GOLDENS = Object.freeze(['full', 'before', 'diff', 'settle']);
@@ -42,7 +43,7 @@ const TEXT_OF = Object.freeze({full: ['fixed', 'full'], before: ['action', 'befo
 // two lanes' actions left differently, or cua's departure from the vendor that a Decision Log entry records. An engine
 // or renderer fault of cua's is a defect to fix, never a declaration.
 export const FAULTS = Object.freeze(['vendor', 'scene state', 'departure']);
-const LINE_KINDS = ['missing', 'added', 'part', 'header', 'trailer', 'subsetCount', 'addedOverTenPercent'];
+const LINE_KINDS = ['missing', 'added', 'part', 'header', 'trailer', 'subsetCount', 'addedOverTenPercent', 'lineBreaks'];
 const NEEDS = {
   missing: rule => typeof rule.head === 'string' && rule.head !== '' || 'a missing line names its matching `head`',
   added: rule => (typeof rule.head !== 'string' || rule.head === '' ? 'an added line names its matching `head`'
@@ -52,6 +53,8 @@ const NEEDS = {
   trailer: rule => (typeof rule.vendor === 'string' || rule.vendor === null) && (typeof rule.cua === 'string' || rule.cua === null) || 'a trailer names both sides\' exact text',
   subsetCount: rule => typeof rule.identifier === 'string' && Number.isInteger(rule.cap) && rule.cap > 0 || 'a subsetCount names the element\'s `identifier` and the vendor\'s `cap`',
   addedOverTenPercent: rule => citesDecisionLog(rule.decisionLog) || 'addedOverTenPercent cites a Decision Log entry by its dated opening',
+  // A rendering rule of cua's on every line, not an instance: every scene, no count (test/native-goldens/compare.mjs).
+  lineBreaks: rule => (rule.scene === '*' && rule.count === undefined && rule.fault === 'departure') || 'lineBreaks is a departure for every scene (`*`), with no count',
   settle: rule => ['vendor', 'cua'].includes(rule.lane) || 'a settle declaration names the `lane` that did not settle, vendor or cua',
 };
 // The spec's Decision Log entry a declaration cites, by its dated opening (`- Decision (<YYYY-MM-DD>…`), as the goldens'
@@ -98,7 +101,23 @@ export function loadNativeMacRun(dir) {
   return {dir, meta, rows, row, text};
 }
 
-// Whether two runs may be compared: both complete runs of this suite on macOS, from one sitting (one hold, named by both
+// Ruling 1149: whether a run's kept attestations (meta.engineAttestation, ./native-mac.mjs) prove its engine: every
+// result its requested engine's, cua's at the approved version and the checkout's build, the vendor's at the run's
+// runtime release (laneAttestationProblem's rule, ./native-mac.mjs). -> null, or the gap (the cua lane answered by the
+// vendor's engine is state 1; scripts/probe/lib.mjs classifyAttestedRecord). An identity the run does not name proves
+// nothing: an absent one would match an attestation that leaves it out too.
+function attestationGap(meta) {
+  if (!meta.engineAttestation) return 'it keeps no engine attestation (meta.engineAttestation)';
+  const named = meta.engine === 'cua'
+    ? [['approved engine version', 'version', meta.approved?.engineVersion], ['checkout build', 'build', meta.checkoutBuild]]
+    : [['runtime release', 'build', meta.runtimeRelease]];
+  const unnamed = named.find(([, , value]) => typeof value !== 'string' || !value);
+  if (unnamed) return `it names no ${unnamed[0]} to hold its attestation to`;
+  return classifyAttestedRecord(meta.engineAttestation, {engine: meta.engine, ...Object.fromEntries(named.map(([, key, value]) => [key, value]))}).problem;
+}
+
+// Whether two runs may be compared: both complete runs of this suite on macOS whose attestations prove their engine
+// (attestationGap), from one sitting (one hold, named by both
 // runs; one device, the harness checkout at one commit, one approved engine, one vendor runtime) with the same cells
 // (one controller commit), each list-bearing scene read in one window frame on both (within FRAME_TOLERANCE_PT on every
 // edge: a list's visible rows follow its window's height, so two frames make the pair invalid, not a difference). With
@@ -108,6 +127,8 @@ export function checkPair(vendor, cua, {declarations = []} = {}) {
     if (run.meta.suite !== 'native-mac') throw new Error(`${run.dir} is not a native-mac run`);
     if (run.meta.complete !== true) throw new Error(`${run.dir} is an incomplete run${run.meta.error ? ` (${run.meta.error})` : ''}: rerun it`);
     if (run.meta.platform !== 'darwin') throw new Error(`${run.dir} is not a macOS run`);
+    const unproven = attestationGap(run.meta);
+    if (unproven) throw new Error(`${run.dir}'s lane is unproven: ${unproven}: rerun it`);
   }
   const [a, b] = [vendor.meta, cua.meta];
   if (a.engine === b.engine) { if (declarations.length) throw new Error('two runs of the same engine are a determinism check: same-engine runs take no expected differences'); }
@@ -189,7 +210,9 @@ export function diffNativeMac(vendor, cua, {declarations = []} = {}) {
       if (as === 'full' && result.added > result.lines * 0.1 && !allowsAddedLines(rules)) found.push({scene, golden, kind: 'addedOverTenPercent', added: result.added, lines: result.lines});
       out[golden] = {compared: true, added: result.added, lines: result.lines, differences: found};
       differences.push(...found);
-      declared.push(...rules.map(rule => ({scene, golden, kind: rule.kind, fault: rule.fault, cause: rule.cause, ...(rule.count ? {count: rule.count} : {})})));
+      // The lineBreaks rule (no count) is listed where it made lines equal, with how many.
+      declared.push(...rules.filter(rule => rule.kind !== 'lineBreaks' || result.lineBreaks > 0)
+        .map(rule => ({scene, golden, kind: rule.kind, fault: rule.fault, cause: rule.cause, ...(rule.kind === 'lineBreaks' ? {count: result.lineBreaks} : rule.count ? {count: rule.count} : {})})));
     }
     // The settle cell, on both engines.
     const settleRules = applies(scene, 'settle').map(rule => ({...rule, left: rule.count ?? 1}));

@@ -25,15 +25,19 @@ export const MATRIX_CELLS = Object.freeze({
   matrix: {section: 'method', plan: 'matrix', describe: 'the whole matrix: both regimes, the speed and finding-elements cells, the probe cells, the Korean matrix, the launch path (what run runs)'},
   method: {section: 'method', plan: 'method', describe: 'the method cases in both regimes (--scene narrows to one scene\'s targets, --user to one pairing)'},
   speed: {section: 'speed', plan: 'speed', describe: 'getAXState, getScreenshot and listApps in-cell, --samples each (--scene narrows)'},
+  'speed-extra': {section: 'speed', plan: 'speed-extra', describe: 'ruling 1228 (F): the method timings sitting C missed (paste.replace in TextEdit and the Electron fixture, typeText.replace in TextEdit and, ruling 1278, Chrome), --samples each on its own prepare, judged on these samples alone (ruling 1232); beside them, as controls never judged, the most narrowly passing timings the cell can host (Chrome\'s paste.replace, the Electron fixture\'s pressKey.tab, TextEdit\'s getAXState.tree)'},
   finding: {section: 'finding', plan: 'finding', describe: 'the finding-elements scorer: ten targets per scene resolved by name, the titled share, the ID count (--scene narrows)'},
   'non-interference': {section: 'method', plan: 'background', describe: 'the background regime\'s cells under the oracle: --scene <driven> [--user <user window\'s scene>]'},
   launch: {section: 'launch', plan: 'launch', describe: 'the launch path: TextEdit and the Electron fixture resolved while not running, behind the user window (--scene narrows)'},
   'concurrent-use': {section: 'concurrent', plan: 'concurrent-use', describe: 'a probe keystroke into TextEdit\'s document during a long typeText into Finder or Chrome behind it (--scene narrows)'},
   'concurrent-use-sheet': {section: 'concurrent', plan: 'concurrent-use-sheet', describe: 'the concurrent-use cell with TextEdit opening its keep-or-delete sheet, the Electron fixture\'s field the user window'},
   'intervention-fires': {section: 'intervention', plan: 'intervention-fires', describe: 'a probe keystroke into TextEdit during its typeText: userIntervened, the next action refused until a get_app_state'},
+  'intervention-fires-paste': {section: 'intervention', plan: 'intervention-fires-paste', describe: 'ruling 1341: a probe keystroke into Chrome during a typeText cua pastes (a text outside the BMP, line by line): userIntervened in flight, no ⌘V or Return after the keystroke by the engine\'s per-post times, the next action refused until a get_app_state; an observation, never judged (rulings 1355 and 1358)'},
   'pre-action-refusal': {section: 'intervention', plan: 'pre-action-refusal', describe: 'a probe keystroke into TextEdit just before its typeText: refused with the still-interacting sentence, nothing posted'},
-  'intervention-save-sheet': {section: 'intervention', plan: 'intervention-save-sheet', describe: '#212: a probe keystroke into TextEdit during set_value on its Save sheet\'s name field: stopped part-way, what may have taken effect named, the sheet not committed'},
+  'intervention-save-sheet': {section: 'intervention', plan: 'intervention-save-sheet', describe: '#212: a probe keystroke into TextEdit just before set_value on its Save sheet\'s name field (ruling 1228): cua refuses before it acts, and nothing is saved on either lane'},
   korean: {section: 'unicode', plan: 'korean', describe: 'the Korean and Unicode matrix (part 6): typeText and paste of each string under each source and condition (--scene narrows to a field)'},
+  // A diagnostic, never judged: it writes no row, only its run's meta (sitting C's last step reads it).
+  'key-route': {section: 'method', plan: 'key-route', describe: 'ruling 1198\'s diagnostic: where one pressKey("Escape") lands while TextEdit\'s Open panel is focused (the AX ancestors, the taps\' fields 40 and 41); no row'},
 });
 
 // M2a's residue cells on the live harness (M2b.1b: scripts/native-matrix/residue-checks.mjs RESIDUE_CELLS, run by

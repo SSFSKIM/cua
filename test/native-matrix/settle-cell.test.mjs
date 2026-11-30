@@ -23,7 +23,9 @@ test('a native-mac lane\'s settle rows as the matrix\'s rows: one per scene, a l
   const declared = settleResult({meta: meta(), rows, declarations: [{scene: '*', golden: 'settle', kind: 'settle', lane: 'cua', fault: 'scene state', cause: 'the page animates'}]});
   assert.deepEqual(declared.rows[2].declared, {kind: 'settle', cause: 'the page animates'});
   assert.equal(declared.verdict, 'pass');
-  assert.equal(settleResult({meta: meta({complete: false, error: 'stopped'}), rows}).verdict, 'no-verdict');
+  // Stopped part-way: the lane that moved still fails it (ruling 1355); with none that moved, no verdict.
+  assert.equal(settleResult({meta: meta({complete: false, error: 'stopped'}), rows}).verdict, 'fail');
+  assert.equal(settleResult({meta: meta({complete: false, error: 'stopped'}), rows: rows.filter(r => r.settled !== false)}).verdict, 'no-verdict');
   assert.equal(settleResult({meta: meta({refused: ['dirty']}), rows: []}).verdict, 'refused');
 });
 

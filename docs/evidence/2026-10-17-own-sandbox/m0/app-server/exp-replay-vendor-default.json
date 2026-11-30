@@ -2,7 +2,7 @@
   "label": "replay-vendor-default",
   "host": "vendor",
   "mode": "default",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "replay",
   "native": true,
   "started": "2026-10-17T08:06:44.199Z",
@@ -91,7 +91,7 @@
     "version": "1.5.0"
   },
   "helperCodexCliPath": [
-    "/Users/new/cua-115/scratch/replay-vendor-default-Fse4R2/codex"
+    "/Users/owner/cua-115/scratch/replay-vendor-default-Fse4R2/codex"
   ],
   "serveExit": {
     "code": 0,
@@ -242,6 +242,6 @@
       ]
     }
   ],
-  "rawLogDir": "/Users/new/cua-115/scratch/replay-vendor-default-Fse4R2/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/replay-vendor-default-Fse4R2/slot",
   "finished": "2026-10-17T08:06:46.885Z"
 }

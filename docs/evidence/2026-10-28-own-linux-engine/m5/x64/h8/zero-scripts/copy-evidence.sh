@@ -7,9 +7,9 @@
 # its test's sources and the test's records (outside the tree; their sha256 is kept); task 136's originals. Each file
 # over 1 MB gzipped; every .log kept as .log.txt, since the repository ignores *.log.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/v5h8
-DST=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h8-x64-v5/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h8
+DST=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-h8-x64-v5/docs/evidence/2026-10-28-own-linux-engine/m5/x64/h8
 [ -d "$(dirname "$DST")" ] || { echo "no m5-h8-x64-v5 worktree"; exit 2; }
 rm -rf "${DST:?}/zero" "${DST:?}/zero-scripts"; mkdir -p "$DST/zero" "$DST/zero-scripts"
 rsync -a --no-specials --no-devices --exclude 'decoy/' --exclude '*.sock' --exclude '*.pid' "$D/m5/zero-x64-h8/" "$DST/zero/"

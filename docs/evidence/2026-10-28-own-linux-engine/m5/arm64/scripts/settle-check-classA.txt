@@ -1,4 +1,4 @@
-/Users/new/.local/share/cua-171/m5/out-arm64-h4/D1.pinned-release: unknown: 32 of 34 cua engines (34 unidentified, held to the counter as cua lanes) not recorded; 2 of them with no counter were sent no drag or drag_handle
+/Users/owner/.local/share/cua-171/m5/out-arm64-h4/D1.pinned-release: unknown: 32 of 34 cua engines (34 unidentified, held to the counter as cua lanes) not recorded; 2 of them with no counter were sent no drag or drag_handle
   cua 1492688: no stats: not recorded
   cua:0ms 1492951: no stats: not recorded
   cua 1493024: no stats: not recorded
@@ -33,7 +33,7 @@
   cua 1495995: no stats: not recorded
   reader 1491504: no counter; sent no drag or drag_handle (not a measured zero)
   stub-activating 1492239: no counter; sent no drag or drag_handle (not a measured zero)
-/Users/new/.local/share/cua-171/m5/out-arm64-h4/D2.pinned-release: unknown: 30 of 32 cua engines (32 unidentified, held to the counter as cua lanes) not recorded; 2 of them with no counter were sent no drag or drag_handle
+/Users/owner/.local/share/cua-171/m5/out-arm64-h4/D2.pinned-release: unknown: 30 of 32 cua engines (32 unidentified, held to the counter as cua lanes) not recorded; 2 of them with no counter were sent no drag or drag_handle
   cua 1497555: no stats: not recorded
   cua:0ms 1497612: no stats: not recorded
   cua 1497920: no stats: not recorded
@@ -66,7 +66,7 @@
   cua:0ms 1501524: no stats: not recorded
   reader 1496210: no counter; sent no drag or drag_handle (not a measured zero)
   stub-activating 1496897: no counter; sent no drag or drag_handle (not a measured zero)
-/Users/new/.local/share/cua-171/m5/out-arm64-h4/S1.pinned-release: unknown: 1 of 139 cua engines (139 unidentified, held to the counter as cua lanes) not recorded; 139 of them with no counter were sent no drag or drag_handle
+/Users/owner/.local/share/cua-171/m5/out-arm64-h4/S1.pinned-release: unknown: 1 of 139 cua engines (139 unidentified, held to the counter as cua lanes) not recorded; 139 of them with no counter were sent no drag or drag_handle
   no cua engine recorded its counter
   reader 1501833: no counter; sent no drag or drag_handle (not a measured zero)
   settle-seed 1502454: no counter; sent no drag or drag_handle (not a measured zero)
@@ -207,7 +207,7 @@
   settle-top 1526974: no counter; sent no drag or drag_handle (not a measured zero)
   settle-top 1526979: no counter; sent no drag or drag_handle (not a measured zero)
   settle-top 1526984: no counter; sent no drag or drag_handle (not a measured zero)
-/Users/new/.local/share/cua-171/m5/out-arm64-h4/H1.pinned-release: TAKEN (entered 560, second_rest 0, skipped 0, unsettled 0, settle_failed_activation_confirmed 0; 57 cua engines (1 unidentified, held to the counter as cua lanes); 1 of them with no counter were sent no drag or drag_handle): reruns as class A
+/Users/owner/.local/share/cua-171/m5/out-arm64-h4/H1.pinned-release: TAKEN (entered 560, second_rest 0, skipped 0, unsettled 0, settle_failed_activation_confirmed 0; 57 cua engines (1 unidentified, held to the counter as cua lanes); 1 of them with no counter were sent no drag or drag_handle): reruns as class A
   reader 1531027: no counter; sent no drag or drag_handle (not a measured zero)
-/Users/new/.local/share/cua-171/m5/out-arm64-h4/H2.pinned-release: TAKEN (entered 560, second_rest 15, skipped 0, unsettled 0, settle_failed_activation_confirmed 0; 57 cua engines (1 unidentified, held to the counter as cua lanes); 1 of them with no counter were sent no drag or drag_handle): reruns as class A
+/Users/owner/.local/share/cua-171/m5/out-arm64-h4/H2.pinned-release: TAKEN (entered 560, second_rest 15, skipped 0, unsettled 0, settle_failed_activation_confirmed 0; 57 cua engines (1 unidentified, held to the counter as cua lanes); 1 of them with no counter were sent no drag or drag_handle): reruns as class A
   reader 1546604: no counter; sent no drag or drag_handle (not a measured zero)

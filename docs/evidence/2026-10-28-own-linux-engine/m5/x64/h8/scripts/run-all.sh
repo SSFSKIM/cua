@@ -7,7 +7,7 @@
 #   6. the doctor on the pinned home (item9.sh home), after the steps.
 # Logs beside this script (run-all.log).
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task135
 OUT=$D/m5/out-x64-h8
 L="$D/locked.sh h8-x64"

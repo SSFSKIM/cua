@@ -1,6 +1,6 @@
-   Compiling cua-linux-engine v0.4.2 (/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine)
+   Compiling cua-linux-engine v0.4.2 (/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-p459/native/linux-engine)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 4.11s
-     Running unittests src/main.rs (/Users/new/.local/share/cua-171/task126/target/debug/deps/cua_engine-abbd1217e3f611a1)
+     Running unittests src/main.rs (/Users/owner/.local/share/cua-171/task126/target/debug/deps/cua_engine-abbd1217e3f611a1)
 
 running 10 tests
 test release_sync::tests::a_motion_that_fails_ends_the_step_with_its_error ... ok

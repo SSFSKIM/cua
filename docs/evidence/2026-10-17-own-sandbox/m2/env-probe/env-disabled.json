@@ -2,7 +2,7 @@
   "label": "m2-env-disabled",
   "host": "vendor",
   "mode": "disabled",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "forward",
   "native": false,
   "envProbe": true,
@@ -50,10 +50,10 @@
   "launches": [
     {
       "t": "2026-10-18T05:20:23.168Z",
-      "cwd": "/Users/new/cua-115/home/run/5869832c-8929-45af-8e79-3258adff4667",
-      "sessionTmp": "/Users/new/cua-115/home/run/5869832c-8929-45af-8e79-3258adff4667/tmp",
-      "TMPDIR": "/Users/new/cua-115/home/run/5869832c-8929-45af-8e79-3258adff4667/tmp",
-      "CODEX_HOME": "/Users/new/cua-115/home/state/codex"
+      "cwd": "/Users/owner/cua-115/home/run/5869832c-8929-45af-8e79-3258adff4667",
+      "sessionTmp": "/Users/owner/cua-115/home/run/5869832c-8929-45af-8e79-3258adff4667/tmp",
+      "TMPDIR": "/Users/owner/cua-115/home/run/5869832c-8929-45af-8e79-3258adff4667/tmp",
+      "CODEX_HOME": "/Users/owner/cua-115/home/state/codex"
     }
   ],
   "launchEnv": {
@@ -65,6 +65,6 @@
     "unmatched": 0
   },
   "appServers": [],
-  "rawLogDir": "/Users/new/cua-115/scratch/m2-env-disabled-yuF1qg/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/m2-env-disabled-yuF1qg/slot",
   "finished": "2026-10-18T05:20:23.708Z"
 }

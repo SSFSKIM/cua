@@ -16,6 +16,7 @@ import {laneAttestationProblem, nativeMacOps, runNativeMac} from '../../scripts/
 import {diffNativeMac, loadNativeMacRun, validateDeclarations, EXPECTED_FILE} from '../../scripts/repl-parity/native-mac-diff.mjs';
 import {ACTION, FIXED, PRIME, laneFileName} from './scenarios/native-mac.mjs';
 import {laneTexts, sha} from './native-mac-fixtures.mjs';
+import {CHECKS} from '../../scripts/hosted-sittings/checks.mjs';
 
 const scratches = [];
 after(() => { for (const dir of scratches) fs.rmSync(dir, {recursive: true, force: true}); });
@@ -31,7 +32,7 @@ const ATTEST = {vendor: {engine: 'vendor', version: '1.0.744', build: RELEASE}, 
 // The device: the scenes' CLI, cua's side reads (goldens-device.mjs), preparation, the lane's preflight, the files.
 // `teardown(scene, n)` and `down(scene, n)` (the n-th call for the scene) answer a failure: a message the teardown steps
 // throw, or the down's answer.
-function fakeDevice({verify = () => null, preflight = {}, frontmost = {pid: 321, bundleId: 'com.apple.Terminal'}, teardown = () => null, down = () => null} = {}) {
+function fakeDevice({verify = () => null, preflight = {}, frontmost = {pid: 321, bundleId: 'com.apple.Terminal'}, teardown = () => null, down = () => null, guard = clearGuard} = {}) {
   const calls = [], files = new Map(), taken = [], discarded = [];
   let pid = 100;
   const ops = {
@@ -71,9 +72,22 @@ function fakeDevice({verify = () => null, preflight = {}, frontmost = {pid: 321,
     take: path => { taken.push(path); const text = files.get(path); files.delete(path); return text; },
     discard: path => { discarded.push(path); files.delete(path); },
     serveSpec: lane => { calls.push(['serve', lane.host, lane.engine]); return {command: 'ssh', args: ['mini', 'serve']}; },
+    guard(args) {
+      calls.push(['guard', ...args]);
+      if (args[0] === 'place') { const f = args.at(-1).split(',').map(Number); return {requested: null, readBack: {x: f[0], y: f[1], width: f[2], height: f[3]}, matched: true, exitStatus: 0, pid: 1}; }
+      const target = args[2].split(':');
+      return guard({scene: target[0], pid: Number(target[1]), number: Number(target[2]), key: args.includes('--key'), keyWindow: args.includes('--key-window')}, calls.filter(c => c[0] === 'guard' && c[1] === 'read').length);
+    },
   };
   return {ops, calls, files, taken, discarded};
 }
+// The shared alert guard's device reading (scripts/hosted-sittings/guard-device.mjs read): the scene's window clear of
+// the one alert by default, its app front and key.
+const rect = (x, y, width, height) => ({x, y, width, height});
+const ALERT = rect(382, 118, 260, 348);
+const guardWith = bounds => ({scene, number, key}) => ({bounds: {alerts: [{number: 90, layer: 8, bounds: ALERT}], windows: [{scene, number, recorded: true, bounds}], displays: [rect(0, 0, 1920, 1080)]},
+  front: SCENES[scene].bundleId, key: key ? SCENES[scene].bundleId : null, ...(key ? {keyWindow: {owned: true, bounds}} : {}), at: [1, 2]});
+const clearGuard = guardWith(rect(700, 60, 600, 500));
 
 // The lane's MCP connection: each cell answered by its tag, the texts written into the device's files; every result
 // carries `attest` (the lane's engine by default; a function of the cell count to change it mid-run).
@@ -124,6 +138,11 @@ test('a lane through the facade on the four scenes: texts kept only after cua\'s
   assert.deepEqual(vendor.meta.engineAttestation, {attested: [ATTEST.vendor], unattested: 0});
   assert.equal(vendor.meta.approved.build, BUILD);
   assert.equal(vendor.meta.sitting, 'hold-2b', 'the hold the diff pairs the lanes by');
+  // The sitting's Finder snapshot is read for this lane's sitting only (ruling 1181): the scenes' preflight and every up
+  // name it; down judges by the windows of each scene's up.
+  const named = vendor.device.calls.filter(c => c[0] === 'scenes' && ['preflight', 'up'].includes(c[1]));
+  assert.equal(named.length, 1 + SCENE_IDS.length);
+  for (const call of named) assert.deepEqual(call.slice(-2), ['--finder-baseline', 'hold-2b'], call.join(' '));
   // The serve's lane pins the engine; only the scenes' approvals were accepted.
   assert.deepEqual(vendor.device.calls.find(c => c[0] === 'serve'), ['serve', 'vendor', 'vendor']);
   assert.deepEqual(vendor.lane.elicitations.map(e => e.action), ['accept', 'accept', 'accept', 'accept']);
@@ -202,6 +221,22 @@ test('refused on the attestation, never on the selection: the first result names
   assert.equal(laneAttestationProblem({attested: [ATTEST.vendor], unattested: 0}, {engine: 'vendor', release: RELEASE}), null);
 });
 
+// Ruling 1149: a cua lane that fell back to the vendor's engine (state 1) answers from the vendor's host as well; the
+// engine is named as the cause, not hidden behind the host, and the lane is incomplete: its settle cell NO VERDICT.
+test('ruling 1149: a cua lane answered by the vendor engine and host stops incomplete naming the engine, its settle cell no-verdict; never a pass', async () => {
+  const device = fakeDevice();
+  const lane = fakeLane(device, {engine: 'vendor', host: 'vendor'});
+  const run = await runLane({engine: 'cua', device, lane});
+  assert.equal(run.code, 1);
+  assert.match(run.meta.error, /the vendor engine answered, not the requested cua/);
+  assert.equal(run.meta.hostAttestation.host, 'vendor', 'the host is still recorded');
+  assert.deepEqual(run.meta.engineAttestation.attested, [ATTEST.vendor]);
+  assert.equal(run.device.calls.some(c => c[1] === 'up'), false);
+  const result = JSON.parse(fs.readFileSync(join(run.out, 'result.json'), 'utf8'));
+  assert.deepEqual([result.verdict, result.complete], ['no-verdict', false]);
+  assert.ok(result.problems.some(p => /the vendor engine answered, not the requested cua/.test(p)), result.problems.join('; '));
+});
+
 test('an engine that changes mid-run stops the run at that result, incomplete, with the scenes put back', async () => {
   const device = fakeDevice();
   const lane = fakeLane(device, {engine: 'cua', attest: n => (n > 6 ? {...ATTEST.cua, build: 'e'.repeat(64)} : ATTEST.cua)});
@@ -244,6 +279,22 @@ test('a scene that would not come down: its down is tried whatever its teardown 
   assert.deepEqual([journal.device, journal.prepared.home, journal.frontmost.bundleId], ['mini', '/h', 'com.apple.Terminal']);
   assert.equal(stuck.lane.closed, true);
   assert.deepEqual(stuck.device.calls.at(-1).slice(0, 2), ['scenes', 'reactivate']);
+});
+
+// Ruling 1181: a Finder window minimized or on another Space is not activated (the activation would open a window of
+// Finder's own), so its take-down cannot finish; the lane ends incomplete with that cause named, never skipped silently.
+test('a Finder window off screen at the take-down ends the lane incomplete, naming the activation\'s refusal', async () => {
+  const offScreen = 'the run\'s Finder window is not on screen (closed, minimized or on another Space): Finder is not activated, since an activated Finder with no window on screen opens a new one';
+  const run = await runLane({engine: 'vendor', device: fakeDevice({
+    teardown: scene => (scene === 'finder' ? `goldens-device.mjs steps finder: finder did not come to the front: ${offScreen}` : null),
+    down: scene => (scene === 'finder' ? {scene, down: false, windowOpen: true, reason: 'the run\'s Finder window is still open; send the teardown steps (teardown-steps finder), then run down again'} : null)})});
+  assert.equal(run.code, 1);
+  assert.equal(run.meta.complete, false);
+  assert.equal(run.meta.problems.length, 1);
+  assert.ok(run.meta.problems[0].startsWith('finder: could not be brought down (its teardown steps stopped: '), run.meta.problems[0]);
+  assert.ok(run.meta.problems[0].includes(offScreen), 'the cause is named');
+  assert.match(run.meta.problems[0], /still open/);
+  assert.match(run.meta.preparationCleanup.deferred, /finder/);
 });
 
 test('an engine that will not stop when the run ends: the run is incomplete and its journal stays, the home recorded as given back', async () => {
@@ -485,6 +536,139 @@ test('ACTION clicks the scene\'s target, keeps the diff right after and the obse
   });
 });
 
+// #528's diagnostics, inside the cell: what the click returned and the focused element the diff right after it names,
+// value-free (the index, never the line).
+test('ACTION reports what the click returned and the focused element right after it, by index only', async () => {
+  await withTemp(async () => {
+    const texts = laneTexts('vendor').electron;
+    const untrailed = texts.diff.replace(/\nThe focused UI element is[^\n]*/g, '');
+    const diff = `${untrailed}\nThe focused UI element is 25 text Pressed 1 time`;
+    const answers = [texts.before, diff, texts.later];
+    globalThis.__apps = {electron: {getAXState: async () => answers.shift(), click: async () => undefined}};
+    const action = await runCell(ACTION('electron', 'cua Electron fixture', SCENES.electron.action, {settleMs: 1}));
+    assert.equal(action.ok, true, action.error);
+    assert.deepEqual(action.value.click, {returned: 'undefined', keys: []});
+    assert.deepEqual(action.value.focusAfterClick, {named: true, index: 25});
+    assert.ok(!JSON.stringify({click: action.value.click, focus: action.value.focusAfterClick}).includes('Pressed'), 'no text of the element');
+    for (const f of action.value.files) fs.rmSync(f.path);
+    answers.push(texts.before, untrailed, texts.later);
+    globalThis.__apps.electron.click = async () => ({route: 'ax', ok: true});
+    const other = await runCell(ACTION('electron', 'cua Electron fixture', SCENES.electron.action, {settleMs: 1}));
+    assert.deepEqual([other.value.click, other.value.focusAfterClick], [{returned: 'object', keys: ['ok', 'route']}, {named: false, index: null}]);
+    for (const f of other.value.files) fs.rmSync(f.path);
+  });
+});
+
+// ---- the alert guard (rulings 1154, 1160, 1164; scripts/hosted-sittings/alert-guard.mjs) --------------------------------
+
+const results = out => fs.readFileSync(join(out, 'results.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+const recordCheck = (meta, engine) => CHECKS.record({record: 'meta.json', engine}, {exit: 1, readJson: () => meta});
+
+test('sitting B: under an overlapping alert a scene\'s action is refused on both lanes: no click sent, NO VERDICT alert to the hosted check', async () => {
+  // The Chrome scene's window lies under the alert; every other scene's is clear.
+  const under = rect(80, 60, 1000, 760);
+  const guard = (target, n) => (target.scene === 'chrome' ? guardWith(under) : clearGuard)(target, n);
+  const lanes = [];
+  for (const engine of ['vendor', 'cua']) {
+    const lane = await runLane({engine, device: fakeDevice({guard})});
+    lanes.push(lane);
+    assert.equal(lane.meta.complete, false);
+    assert.ok(!lane.lane.cells.includes('action chrome'), 'the click was never sent');
+    assert.ok(lane.lane.cells.includes('action textedit') && lane.lane.cells.includes('action electron'), 'the scenes clear of it ran');
+    const refused = results(lane.out).find(row => row.scene === 'chrome' && row.cell === 'action');
+    assert.deepEqual([refused.ok, refused.alertGuard.cause], [false, 'alert']);
+    assert.match(refused.alertGuard.detail, /alert window 90 \(382,118 260x348\) overlaps the chrome window 7/);
+    assert.deepEqual(lane.meta.alertGuardStop, {cause: 'alert', detail: refused.alertGuard.detail, at: 'chrome/action'});
+    assert.deepEqual(lane.meta.alertGuardCounts, {'chrome/action': {alert: 1, unread: 0}});
+    assert.deepEqual(recordCheck(lane.meta, engine)[0], 'NO VERDICT');
+    // The placement read first, from its own fresh reading: the frame probe moves Finder windows only, so Chrome's
+    // window (launched at the venue's frame on a runner) is recorded where it stands, not moved, with why.
+    const placed = lane.meta.scenes.chrome.placement.windows[0];
+    assert.deepEqual([placed.from, placed.moved], [under, false]);
+    assert.match(placed.reason, /the frame probe moves Finder windows only: the chrome window stays where it was read/);
+    assert.ok(!lane.device.calls.some(c => c[0] === 'guard' && c[1] === 'place'), 'nothing asked of the probe');
+  }
+  assert.deepEqual(lanes[0].meta.scenes.chrome.placement, lanes[1].meta.scenes.chrome.placement, 'the same placement on both lanes');
+  assert.deepEqual(lanes[0].meta.alertGuards, lanes[1].meta.alertGuards, 'the same refusal on both lanes');
+});
+
+test('sitting B: an unread screen refuses the click NO VERDICT unread; a clear one places nothing and records #528\'s readings on the action row', async () => {
+  const unread = await runLane({engine: 'cua', device: fakeDevice({guard: () => null})});
+  assert.equal(unread.meta.alertGuardStop.cause, 'unread');
+  assert.equal(recordCheck(unread.meta, 'cua')[0], 'NO VERDICT');
+  assert.deepEqual(unread.meta.scenes.textedit.placement, {unread: true});
+  const clear = await runLane({engine: 'cua'});
+  assert.equal(clear.code, 0, clear.meta.error ?? clear.meta.problems.join('; '));
+  assert.ok(!clear.device.calls.some(c => c[0] === 'guard' && c[1] === 'place'), 'nothing to move');
+  assert.deepEqual(clear.meta.scenes.finder.placement.windows.map(w => w.moved), [false]);
+  // Finder's target is its one recorded window; every other scene's, its process's windows.
+  const targets = clear.device.calls.filter(c => c[0] === 'guard' && c[1] === 'read').map(c => c[3]);
+  assert.ok(targets.includes('finder:101:7:only') && targets.includes('textedit:100:7'), targets.join(' '));
+  const action = results(clear.out).find(row => row.scene === 'electron' && row.cell === 'action');
+  assert.deepEqual(action.diagnostics.before, {front: SCENES.electron.bundleId, key: SCENES.electron.bundleId, keyWindow: {owned: true, bounds: rect(700, 60, 600, 500)}, activate: {ok: true, front: null}});
+  // The click's own route cannot be read from the cell: the service resets its per-call keys at every later call in it
+  // (src/services/engine/service.mjs PER_CALL), so the cell's _meta is the last observation's, and none is kept.
+  assert.deepEqual(Object.keys(action.diagnostics).sort(), ['before', 'click', 'focusAfterClick']);
+});
+
+test('sitting B: a refusal ends only its scene, so another scene\'s real failure in the same lane stays FAIL, named; refusals alone stay NO VERDICT', async () => {
+  const under = rect(80, 60, 1000, 760);
+  const guard = (target, n) => (target.scene === 'chrome' ? guardWith(under) : clearGuard)(target, n);
+  // TextEdit's fixed state never holds: a SceneProblem of the harness's, not the guard's.
+  const wrong = (scene, n, command) => (scene === 'textedit' && command === 'verify' ? {scene, build: BUILD, skyshot: {nodes: []}, timings: null, frame: null, problems: [{code: 'not-the-scene'}]} : null);
+  const both = await runLane({engine: 'cua', device: fakeDevice({guard, verify: wrong})});
+  assert.equal(both.meta.alertGuardStop.at, 'chrome/action');
+  assert.ok(both.meta.problems.some(p => p.startsWith('textedit: the fixed state did not hold')), both.meta.problems.join('; '));
+  assert.ok(!both.meta.problems.some(p => p.startsWith('chrome:')), 'the refusal is kept apart from the problems');
+  assert.deepEqual(both.meta.guardRefused, ['chrome/action']);
+  const [status, reason] = recordCheck(both.meta, 'cua');
+  assert.equal(status, 'FAIL');
+  assert.match(reason, /textedit: the fixed state did not hold/);
+  assert.match(reason, /the alert guard also refused chrome\/action/);
+
+  const alone = await runLane({engine: 'cua', device: fakeDevice({guard})});
+  assert.deepEqual([alone.meta.problems, alone.meta.guardRefused], [[], ['chrome/action']]);
+  assert.equal(recordCheck(alone.meta, 'cua')[0], 'NO VERDICT');
+});
+
+// The key-window requirement (the design session's addition to ruling 1169; pilot B, run 45254955711): before the
+// action's click the scene's app holds the scene window as its own key window (guard-device read --key-window).
+test('sitting B: an action whose app holds no key window of its own is refused on both lanes, NO VERDICT keyWindow; unread is counted', async () => {
+  const own = focusedWindow => (target, n) => ({...clearGuard(target, n), ...(target.keyWindow ? {ownKey: {scene: target.scene, number: target.number, trusted: true, ok: true, frontmost: true,
+    focusedWindow: target.scene === 'electron' ? focusedWindow : 'run', mainWindow: 'run'}} : {})});
+  const lanes = [];
+  for (const engine of ['vendor', 'cua']) {
+    const lane = await runLane({engine, device: fakeDevice({guard: own('none')})});
+    lanes.push(lane);
+    assert.ok(!lane.lane.cells.includes('action electron'), 'the click was never sent');
+    assert.ok(lane.lane.cells.includes('action chrome'), 'the scenes whose app holds its window ran');
+    const refused = results(lane.out).find(row => row.scene === 'electron' && row.cell === 'action');
+    assert.equal(refused.alertGuard.cause, 'keyWindow');
+    assert.match(refused.alertGuard.detail, /the electron app holds no key window/);
+    assert.deepEqual(lane.meta.alertGuardCounts, {'electron/action': {alert: 0, unread: 0, keyWindow: 1}});
+    assert.deepEqual(lane.meta.guardRefused, ['electron/action']);
+    assert.equal(recordCheck(lane.meta, engine)[0], 'NO VERDICT');
+    assert.equal(lane.meta.keyWindowUnread, undefined);
+  }
+  assert.deepEqual(lanes[0].meta.alertGuards, lanes[1].meta.alertGuards, 'the same refusal on both lanes');
+  const kept = await runLane({engine: 'cua', device: fakeDevice({guard: own('run')})});
+  assert.equal(kept.code, 0, kept.meta.error ?? kept.meta.problems.join('; '));
+  // Not read: every action sent, each counted.
+  const unread = await runLane({engine: 'cua'});
+  assert.equal(unread.code, 0);
+  assert.deepEqual(Object.keys(unread.meta.keyWindowUnread).sort(), ['chrome/action', 'electron/action', 'finder/action', 'textedit/action']);
+});
+
+test('#528: a failed action\'s row carries its diagnostics too, taken once the lane answered', async () => {
+  const device = fakeDevice();
+  const lane = fakeLane(device, {engine: 'cua', fail: (kind, scene) => (kind === 'action' && scene === 'electron' ? 'activationFailed' : null)});
+  const run = await runLane({engine: 'cua', device, lane});
+  const action = results(run.out).find(row => row.scene === 'electron' && row.cell === 'action');
+  assert.equal(action.ok, false);
+  assert.deepEqual(action.diagnostics, {before: {front: SCENES.electron.bundleId, key: SCENES.electron.bundleId, keyWindow: {owned: true, bounds: rect(700, 60, 600, 500)}, activate: {ok: true, front: null}},
+    click: null, focusAfterClick: null});
+});
+
 test('native-mac holds per-scene and final restoration behind probe settlement after setup or controller abort', async () => {
   for (const abort of [false, true]) {
     const interrupt = {signal: null}, device = fakeDevice(), goldens = device.ops.goldens;
@@ -522,4 +706,42 @@ test('native-mac barriers precede every teardown and failed final settlement hol
   assert.equal(out.meta.complete, false);
   assert.equal(fs.existsSync(join(out.out, 'preparation.json')), true);
   assert.match(out.meta.probeSettlement.error, /SSH/);
+});
+
+// #526 (ruling 1183, P1-1): the parity runner's bind names the lane's engine, so on a fresh cua lane the action cell
+// finds TextEdit's target in cua's escaped rendering. The runner's own bind and action cells run here for real, on the
+// checked-in cua TextEdit golden.
+test('#526: on a cua lane the runner\'s bind records cua\'s rendering, and its action finds TextEdit\'s target in cua\'s golden', async () => {
+  const device = fakeDevice(), base = fakeLane(device, {engine: 'cua'}), codes = [];
+  const lane = {...base, connect: (spec, given) => {
+    const client = base.connect(spec, given), request = client.request;
+    client.request = async (method, params) => { if (method === 'tools/call') codes.push(params.arguments.code); return request.call(client, method, params); };
+    return client;
+  }};
+  await runLane({engine: 'cua', device, lane});
+  const bind = codes.find(c => c.includes('/* goldens:bind textedit */')), action = codes.find(c => c.includes('/* native-mac:action textedit */'));
+  assert.match(bind, /globalThis\.__axRendering = "cua";/);
+  // The two cells as the REPL runs them: the bind (cua.getApp answering a TextEdit that shows cua's golden), then the
+  // action; the bind's globals (`__apps`, `__axRendering`) stay the REPL's between them.
+  const golden = fs.readFileSync(new URL('../native-goldens/textedit/cua.txt', import.meta.url), 'utf8');
+  assert.match(golden, /Value: cua scene document\\n/, 'the golden prints the document escaped');
+  const clicked = [], app = {getAXState: async () => golden, click: async index => { clicked.push(index); }};
+  const runCell = async code => {
+    const writes = [], saved = {cua: globalThis.cua, repl: globalThis.nodeRepl};
+    Object.assign(globalThis, {cua: {getApp: async () => app}, nodeRepl: {write: text => { writes.push(String(text)); }}});
+    try { await new (async () => {}).constructor(code)(); } finally { Object.assign(globalThis, {cua: saved.cua, nodeRepl: saved.repl}); }
+    return parseCell(writes.join('\n'));
+  };
+  // The action writes its texts into the run's temp directory: a scratch one here (withTemp), never the shared one.
+  await withTemp(async temp => {
+    try {
+      assert.equal((await runCell(bind)).ok, true);
+      assert.equal(globalThis.__axRendering, 'cua');
+      const acted = await runCell(action);
+      assert.equal(acted.ok, true, JSON.stringify(acted));
+      assert.equal(acted.value.index, 2);
+      assert.deepEqual(clicked, [2]);
+      assert.ok(acted.value.files.every(f => f.path.startsWith(`${temp}/`)), JSON.stringify(acted.value.files.map(f => f.path)));
+    } finally { delete globalThis.__axRendering; }
+  });
 });

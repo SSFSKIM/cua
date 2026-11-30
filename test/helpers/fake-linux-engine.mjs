@@ -6,10 +6,11 @@
 //
 // Answers come from `behaviour`, the source of a module exporting `answer(command, input, ctx)` (ctx: {pid, desktop,
 // count}, count being the requests this process received so far); it returns, or resolves to, undefined for the default
-// answer, or one of {output}, {error, restart?}, {raw: <a line written as is>}, {exit: <code>, stderr?: <text>}. The
+// answer, or one of {output}, {error, restart?, meta?}, {raw: <a line written as is>}, {exit: <code>, stderr?: <text>}. The
 // defaults: capabilities is the X11 report with the started mode; list_windows two gedit windows (7, 8); list_apps
 // their app; get_window_state a three-node tree of window 7 with one screenshot unless include_screenshot is false;
 // get_screenshot that screenshot; clipboard_read a handle; every other command null.
+import {createHash} from 'node:crypto';
 import {chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -40,7 +41,7 @@ const shot = dir + '/shot.jpg';
 function fallback(command, input) {
   switch (command) {
     case 'capabilities': return {output: {backend: 'x11', tree: 'at_spi', input: {background: true, desktop: true}, capture: {window: 'retained', desktop: true},
-      text: {paste: 'verified', literal: true}, desktop, version: '0.4.4', build: 'fake'}};
+      text: {paste: 'verified', literal: true}, desktop, version: '0.4.7', build: 'fake'}};
     case 'list_windows': return {output: WINDOWS};
     case 'list_apps': return {output: [{id: 'org.gnome.gedit', name: 'Text Editor', windows: WINDOWS}]};
     case 'get_window_state': return {output: {window: WINDOWS[0], ax_tree: TREE, ax_tree_source: 'at_spi',
@@ -59,16 +60,17 @@ createInterface({input: process.stdin}).on('line', async line => {
   if ('exit' in result) { if (result.stderr) process.stderr.write(result.stderr); setTimeout(() => process.exit(result.exit), 20); return; }
   if ('raw' in result) { process.stdout.write(result.raw + '\\n'); return; }
   const answerLine = {...('error' in result
-    ? {id: request.id, ok: false, error: result.error, ...(result.restart ? {restart: true} : {})}
+    ? {id: request.id, ok: false, error: result.error, ...(result.restart ? {restart: true} : {}), ...('meta' in result ? {meta: result.meta} : {})}
     : {id: request.id, ok: true, output: result.output ?? fallback(request.command, request.input).output}), ...('notice' in result ? {notice: result.notice} : {})};
   process.stdout.write(JSON.stringify(answerLine) + '\\n');
 });
 `;
 
-// -> {path, dir, shot, spawns(), requests(), behave(source), setVersion(line)}. `version` is the line `--version` prints
-// (setVersion changes it, as installing another engine would); `behaviour` the answer module's source (see above);
-// behave() replaces it for processes started afterwards.
-export function fakeLinuxEngine(t, {version = 'cua-engine 0.4.4 (fake0000)', behaviour = 'export function answer() {}'} = {}) {
+// -> {path, dir, shot, spawns(), requests(), behave(source), setVersion(line), sha256()}. `version` is the line
+// `--version` prints (setVersion changes it, as installing another engine would); `behaviour` the answer module's source
+// (see above); behave() replaces it for processes started afterwards. sha256() is the SHA-256 of the file now at `path`,
+// the digest a launch verified for an installed engine (CUA_ENGINE_SHA256).
+export function fakeLinuxEngine(t, {version = 'cua-engine 0.4.7 (fake0000)', behaviour = 'export function answer() {}'} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'cua-fake-linux-engine-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
   const path = join(dir, 'cua-engine.mjs');
@@ -80,5 +82,6 @@ export function fakeLinuxEngine(t, {version = 'cua-engine 0.4.4 (fake0000)', beh
   const behave = source => writeFileSync(join(dir, 'behaviour.mjs'), source);
   behave(behaviour);
   const lines = name => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : []);
-  return {path, dir, shot: join(dir, 'shot.jpg'), spawns: () => lines('spawns.jsonl'), requests: () => lines('requests.jsonl'), behave, setVersion};
+  const sha256 = () => createHash('sha256').update(readFileSync(path)).digest('hex');
+  return {path, dir, shot: join(dir, 'shot.jpg'), spawns: () => lines('spawns.jsonl'), requests: () => lines('requests.jsonl'), behave, setVersion, sha256};
 }

@@ -1,6 +1,6 @@
 # Two services, one engine: FAILURES
 
-Engine: `cua-engine 0.3.0 (cd4c929758ca)` (/Users/new/.local/share/cua/engine/linux/cua-engine); checkout 402be2ec2fc6fcac023391410c8da4b30c21667d; scenes gedit, chrome, over-budget; 2026-11-02T02:36:12.641Z.
+Engine: `cua-engine 0.3.0 (cd4c929758ca)` (/Users/owner/.local/share/cua/engine/linux/cua-engine); checkout 402be2ec2fc6fcac023391410c8da4b30c21667d; scenes gedit, chrome, over-budget; 2026-11-02T02:36:12.641Z.
 
 A step passes when the two lanes are equal and each gives the step's expected outcome: the ordinary steps succeed with their window, state, tree or screenshot present; `unknown-id` and `unknown-action` fail with the sentence they exist to reach. The truncation line is set aside before the lanes are compared and judged in each lane: its count is the `truncated` that lane's service returned for the read, and the cua lane's reads carry the `truncated` declared for the scene (the over-budget page cut by both limits) and none elsewhere.
 

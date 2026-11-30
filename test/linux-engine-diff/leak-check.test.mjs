@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { missingTools } from '../../scripts/accept/host-tools.mjs';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -49,7 +50,7 @@ test("a leak is a process naming the suite's directory, or one of the suite's na
   assert.deepEqual(findLeaks({ processes, suiteDir, prefixes: scratchPrefixes('/tmp') }).map((p) => p.pid), [10, 11, 16]);
 });
 
-test('a live stand-in of the suite is seen with its pid and command line', { skip: !HAS_PROC && 'no /proc here' }, async () => {
+test('a live stand-in of the suite is seen with its pid and command line', { skip: !HAS_PROC && 'Linux only: the suite\'s mark is read from /proc/<pid>/environ' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-leakcheck-'));
   const mark = `${SUITE_MARK}=leakcheck${process.pid}`;
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', join(dir, 'profile')], { stdio: 'ignore', env: { ...process.env, [SUITE_MARK]: mark.split('=')[1] } });
@@ -100,7 +101,7 @@ async function written(file) {
   return text;
 }
 
-test('a suite that leaves a stand-in behind fails, naming its pid and command line, and the stand-in is ended', { skip: !HAS_PROC && 'no /proc here' }, async () => {
+test('a suite that leaves a stand-in behind fails, naming its pid and command line, and the stand-in is ended', { skip: !HAS_PROC && 'Linux only: the suite\'s mark is read from /proc/<pid>/environ' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-leakcheck-nested-'));
   const pidFile = join(dir, 'pid');
   let pid = null;
@@ -119,8 +120,8 @@ test('a suite that leaves a stand-in behind fails, naming its pid and command li
 // The run's org.a11y.Bus stand-in (a11y-stub.mjs, task 48) ends with its bus; one that outlives it (here held stopped, so
 // it cannot see the bus end) is a process of the run's left behind, which the check names and ends. It needs a
 // dbus-daemon: skipped where there is none, except under CUA171_DBUS_TESTS=required (ci-kit's harness-dbus gate).
-const DBUS_TOOLS = ['dbus-daemon', 'busctl'].filter((tool) => spawnSync('sh', ['-c', `command -v ${tool}`]).status !== 0);
-const onBus = { skip: (!HAS_PROC && 'no /proc here') || (DBUS_TOOLS.length > 0 && process.env.CUA171_DBUS_TESTS !== 'required' && `no ${DBUS_TOOLS.join(', ')} here (ci-kit's harness-dbus gate runs this on Linux, where it is required)`) };
+const DBUS_TOOLS = missingTools(['dbus-daemon', 'busctl']);
+const onBus = { skip: (!HAS_PROC && 'Linux only: the suite\'s mark is read from /proc/<pid>/environ') || (DBUS_TOOLS.length > 0 && process.env.CUA171_DBUS_TESTS !== 'required' && 'needs dbus-daemon and busctl on PATH (ci-kit\'s harness-dbus gate runs this on Linux, where it is required)') };
 
 test("a suite that leaves the run's org.a11y.Bus stand-in behind its bus fails, naming it, and the stand-in is ended", onBus, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-leakcheck-stub-'));
@@ -197,15 +198,16 @@ test("a suite whose tests fail fails the check too, whatever it left", () => {
   assert.doesNotMatch(run.stderr, /SUITE LEAK/);
 });
 
-// The design session's ruling (task 47, B3): the cleanup check gates CI. ci-kit's `test` gate runs the harness suite
-// through it, after `npm test`, whose plain `node --test "<pattern>"` form repl-parity's coverage check reads.
-test("ci-kit's test gate runs the harness suite through its cleanup check, and npm test keeps the form coverage.mjs reads", () => {
+// The design session's ruling (task 47, B3): the cleanup check gates CI. One of ci-kit's test shards runs the harness
+// suite through it, after its share of `npm test`, whose plain `node --test "<pattern>"` form repl-parity's coverage
+// check and the shards (scripts/test-shard.mjs) read.
+test("a ci-kit test shard runs the harness suite through its cleanup check, and npm test keeps the form coverage.mjs reads", () => {
   const config = readFileSync(join(REPO, '.github', 'ci-kit.yml'), 'utf8');
-  const gate = config.match(/^ {2}- name: test\n((?: {4}.*\n)+)/m)?.[1];
-  assert.ok(gate, 'the test gate');
-  assert.match(gate, /^ {4}run: npm test && npm run test:linux-engine-diff$/m);
+  const gates = [...config.matchAll(/^ {2}- name: (test-\d+)\n((?: {4}.*\n)+)/gm)];
+  const withHarness = gates.filter(([, , body]) => /^ {4}run: node scripts\/test-shard\.mjs \d+\/\d+ && npm run test:linux-engine-diff$/m.test(body));
+  assert.equal(withHarness.length, 1, `the test shards: ${gates.map(([, name]) => name).join(', ')}`);
   const pkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8'));
-  // scripts/repl-parity/coverage.mjs's own reading of npm test
+  // scripts/test-shard.mjs's reading of npm test, which coverage.mjs takes from it
   assert.match(pkg.scripts.test, /^node --test ["']?([^"'\s]+)["']?$/);
 });
 
@@ -228,4 +230,21 @@ test("no test npm runs needs a flag the declared Node range lacks: the cleanup c
       assert.ok(!text.includes(flag), `test/${file} uses ${flag}`);
     }
   }
+});
+
+// A process listing that fails (ENOBUFS on a busy Mac, whose error carries the whole table: every process's arguments)
+// is rethrown as a fresh error naming only the operation and its code: no stream, no cause, so no other process's
+// arguments reach a suite's stderr, and from there an assertion message or acceptance's record.
+test('a process listing that fails names only the operation and its code, never the table it read', () => {
+  const table = '  4242 /usr/bin/some-tool --password hunter2-private-argument\n';
+  const failing = () => { throw Object.assign(new Error(`spawnSync ps ENOBUFS`), { code: 'ENOBUFS', stdout: table, stderr: '', output: [null, table, ''] }); };
+  let thrown;
+  try { listProcesses('M=1', { proc: '/nonexistent', run: failing }); } catch (error) { thrown = error; }
+  assert.equal(thrown?.message, 'listing processes (ps) failed: ENOBUFS');
+  for (const key of ['stdout', 'stderr', 'output', 'cause']) assert.equal(key in thrown, false, key);
+  assert.ok(!String(thrown.stack).includes('hunter2'));
+  // and the whole table fits: the listing is read with a buffer far past execFileSync's 1 MiB default
+  let options;
+  listProcesses('M=1', { proc: '/nonexistent', run: (_cmd, _args, given) => { options = given; return table; } });
+  assert.ok(options.maxBuffer >= 64 * 1024 * 1024, String(options.maxBuffer));
 });

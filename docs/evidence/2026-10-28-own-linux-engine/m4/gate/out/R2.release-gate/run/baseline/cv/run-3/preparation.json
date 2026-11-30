@@ -1,7 +1,7 @@
 {
   "device": "cua-171",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-96Gryv",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-96Gryv.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-96Gryv",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-96Gryv.home",
   "token": "a4e06191-f544-4373-aaff-6f4a46d49e44",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-96Gryv/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-96Gryv/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

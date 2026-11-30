@@ -3,8 +3,8 @@
 # the owner-side Chrome (owner-check.sh's own rule), the host lock's last line, the load, :0's pointer, leftovers,
 # Firefox and Chrome on PATH, and the run's Node.
 set -u
-D=/Users/new/.local/share/cua-171
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64
+D=/Users/owner/.local/share/cua-171
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64
 echo "time $(date -u +%FT%TZ)"
 [ -e "$D/hold-sittings" ] && echo "hold-sittings: PRESENT" || echo "hold-sittings: absent"
 pgrep -x stress-ng > /dev/null && echo "stress-ng: RUNNING" || echo "stress-ng: none"

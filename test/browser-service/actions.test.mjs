@@ -279,7 +279,8 @@ test('a zero-budget shortcut queued behind another focuses within the shortcut\'
   await busy;
   const settledAt = Date.now() - started;
   assert.equal(error.code, 'timeout');
-  assert.ok(settledAt < 3150, `ended with the shortcut's attempt budget (${settledAt} ms)`);
+  // The focusing sent just before the attempt budget ran out is waited for (its late answer, #623), and nothing after.
+  assert.ok(settledAt < 3150 + 350, `ended with the shortcut's attempt budget and the focusing's answer (${settledAt} ms)`);
   const late = browser.dispatchedAt.filter(d => d.at - started > 3050 && d.method !== 'Runtime.releaseObject');
   assert.deepEqual(late, [], 'nothing dispatched after the attempt budget');
   await new Promise(resolve => setTimeout(resolve, 400));
@@ -331,7 +332,9 @@ test('pressSequentially types each character as a key into the focused field, ch
     'playwright_locator_press_sequentially requires string value');
 });
 
-test('pressSequentially stops when the field loses focus, and its budget is capped at 5 s', async () => {
+// How long typing may run (the field's readiness within 5 s, the characters until the action's cap) is
+// chrome-time.test.mjs's, on a fake clock.
+test('pressSequentially stops when the field loses focus; a zero budget leaves it no time', async () => {
   const other = el('input', {id: 'other', type: 'text'});
   const {run, keys} = setup([el('input', {id: 'text', type: 'text', value: ''}), other], {onInput: (target, params) => {
     if (params.type === 'keyUp' && params.key === 'a') other.focus();
@@ -339,11 +342,6 @@ test('pressSequentially stops when the field loses focus, and its budget is capp
   assert.equal((await rejection(run('playwright_locator_press_sequentially', {selector: '#text', value: 'abc'}))).message,
     'pressSequentially target changed or lost focus while typing');
   assert.deepEqual(keys(), ['keyDown a', 'keyUp a']);
-  const slow = setup([el('input', {id: 'text', type: 'text', value: ''})]);
-  const started = Date.now();
-  const error = await rejection(slow.run('playwright_locator_press_sequentially', {selector: '#text', value: 'x'.repeat(200), timeout_ms: 60000}));
-  assert.equal(error.code, 'timeout');
-  assert.ok(Date.now() - started < 6500, `stopped at the 5 s cap (${Date.now() - started} ms)`);
   const zero = setup([el('input', {id: 'text', type: 'text'})]);
   assert.equal((await rejection(zero.run('playwright_locator_press_sequentially', {selector: '#text', value: 'x', timeout_ms: 0}))).message,
     'Playwright selector deadline exceeded', 'a zero budget leaves pressSequentially no time, as the vendor\'s');

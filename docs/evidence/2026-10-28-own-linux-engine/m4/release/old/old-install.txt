@@ -1,4 +1,4 @@
-== old-install: checkout /Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171 at 4d3085b3718654027dbac62ac647c95b88765e88, pin linux-engine-v0.3.0 5f4a1600e66b7f7b458948462fc4701942583af9674ad41798188d1312687b60; home <home>
+== old-install: checkout /Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171 at 4d3085b3718654027dbac62ac647c95b88765e88, pin linux-engine-v0.3.0 5f4a1600e66b7f7b458948462fc4701942583af9674ad41798188d1312687b60; home <home>
 installing 26.928.40906-linux-x64 from https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_26.928.40906_amd64.deb
 installed and activated 26.928.40906-linux-x64 at <home>/cua/runtimes/26.928.40906-linux-x64
 installed cua's sandbox helper at <home>/cua/sandbox/rust-v0.163.0/codex-linux-sandbox

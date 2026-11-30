@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "release": "26.928.40906-darwin-arm64",
+  "root": "/Users/runner/work/_temp/hosted-sittings-scratch/cua-accept/runtimes/26.928.40906-darwin-arm64",
+  "changed": true,
+  "source": "download",
+  "engine": {
+    "skipped": "not_selected"
+  },
+  "node": {
+    "version": "24.22.0",
+    "root": "/Users/runner/work/_temp/hosted-sittings-scratch/cua-accept/node/24.22.0",
+    "node": "/Users/runner/work/_temp/hosted-sittings-scratch/cua-accept/node/24.22.0/bin/node",
+    "changed": true,
+    "activated": true,
+    "source": "download"
+  }
+}

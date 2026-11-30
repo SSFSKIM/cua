@@ -12,6 +12,7 @@ import {
   diffSnapshots, forbiddenPaths, isTextEditApproval, missingFromPackage, PACKAGE_REQUIRED, rollup, snapshotTree, suiteVerdict, testReporterEnv, testSummary, tokenLike, MINI_LAYOUT_FILES, DECLARED_SKIPS, judgeSkips, skipReasons, personalText, researchTreeLines,
 } from '../scripts/accept/lib.mjs';
 import {scratch} from './fixtures/runtime-fixture.mjs';
+import {HOST_CHECKS, missingTools, proofShellUsable} from '../scripts/accept/host-tools.mjs';
 import {agentChecks} from '../src/runtime/doctor.mjs';
 import {enrollDevice} from '../src/remote/device.mjs';
 import {UID, fakeLaunchctl} from './fixtures/fake-launchctl.mjs';
@@ -47,6 +48,7 @@ test('the node:test summary is read whole or not at all', () => {
 const NODE26_SPEC = '✔ first (0.406334ms)\n﹣ second (0.060667ms) # SKIP\nℹ tests 2\nℹ suites 0\nℹ pass 1\n'
   + 'ℹ fail 0\nℹ cancelled 0\nℹ skipped 1\nℹ todo 0\nℹ duration_ms 58.145083\n';
 const SUMMARY_SUITE = fileURLToPath(new URL('./fixtures/summary-suite.mjs', import.meta.url));
+const SUITE_REPORTER = fileURLToPath(new URL('../scripts/accept/suite-reporter.mjs', import.meta.url));
 // A child `node --test` must not see this runner's NODE_TEST_CONTEXT, or it reports to this runner instead of stdout.
 const outsideRunner = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'NODE_OPTIONS' && key !== 'NODE_TEST_CONTEXT'));
 
@@ -172,6 +174,8 @@ test('a tree snapshot notices added, removed and rewritten entries, and an untou
   mkdirSync(join(s.dir, 'a', 'b'), {recursive: true});
   writeFileSync(join(s.dir, 'a', 'b', 'file'), 'one');
   symlinkSync('b/file', join(s.dir, 'a', 'link'));
+  // ext4 stamps times from a coarse clock, so an add straight after the link can leave `a`'s mtime where it was (#595).
+  utimesSync(join(s.dir, 'a'), 1, 1);
   const before = snapshotTree(s.dir);
   assert.equal(diffSnapshots(before, snapshotTree(s.dir)).same, true);
   writeFileSync(join(s.dir, 'a', 'b', 'file'), 'two');
@@ -392,19 +396,122 @@ test('the prompting Accessibility skip is accepted off hosted runners, never whe
   const totals = {tests: 2, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0};
   for (const env of [{}, {GITHUB_ACTIONS: 'true'}, {GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'self-hosted'}]) {
     const skips = judgeSkips(tally, {env, platform: 'darwin'});
-    assert.deepEqual(skips, {accepted: [{reason, count: 1}], other: []});
+    assert.deepEqual(skips, {accepted: [{reason, count: 1}], acceptedSuites: [], other: []});
     assert.deepEqual(suiteVerdict({code: 0, totals, skips}), {
       status: 'PASS', reason: `1/2 passed; declared skips not applicable on this host: 1 × "${reason}"`,
     });
     assert.equal(suiteVerdict({code: 0, totals: {...totals, tests: 1, pass: 0}, skips}).status, 'BLOCKED', 'a declared skip alone is not executed coverage');
   }
   const hosted = judgeSkips(tally, {env: {GITHUB_ACTIONS: 'true', RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'});
-  assert.deepEqual(hosted, {accepted: [], other: [{reason, count: 1}]});
+  assert.deepEqual(hosted, {accepted: [], acceptedSuites: [], other: [{reason, count: 1}]});
   assert.equal(suiteVerdict({code: 0, totals, skips: hosted}).status, 'BLOCKED');
   for (const unknownReason of [reason + ' changed', 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here']) {
     const skips = judgeSkips(skipReasons(`ok 1 - untrusted engine # SKIP ${unknownReason}`), {env: {}, platform: 'darwin'});
     assert.equal(suiteVerdict({code: 0, totals, skips}).status, 'BLOCKED', 'no broader Accessibility exemption');
   }
+});
+
+// D's attempt 2 (46329433396), ruling 1316 (1): every skip npm test showed on the hosted macOS runner, declared by its
+// exact reason where it cannot run on macOS, each gated by what keeps it from running there.
+const oneSkip = (reason, opts) => suiteVerdict({code: 0, totals: {tests: 2, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0},
+  skips: judgeSkips(skipReasons(`ok 1 - a\nok 2 - b # SKIP ${reason}\n`), opts)}).status;
+const LINUX_ONLY = DECLARED_SKIPS.filter(d => d.onlyOn === 'linux' && d.kind === undefined).map(d => d.reason);
+test('Linux-only skips are declared on every other host, by their exact reason, each naming its own prerequisite; on Linux each is missing coverage', () => {
+  for (const reason of LINUX_ONLY) {
+    assert.equal(oneSkip(reason, {env: {}, platform: 'darwin'}), 'PASS', reason);
+    assert.equal(oneSkip(reason, {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'}), 'PASS', reason);
+    assert.equal(oneSkip(reason, {env: {}, platform: 'linux'}), 'BLOCKED', reason);
+  }
+  // No bare platform word a runnable test could borrow (the review of 3a6d41f5c..acd00f8a8: wrap71's scripted reads hid
+  // behind "Linux only"), and no two declarations alike.
+  for (const generic of ['Linux only', 'Linux only: /proc', 'no /proc here', 'reads /proc', 'Linux only (/proc)', 'Linux only (/proc, the subreaper)'])
+    assert.equal(LINUX_ONLY.includes(generic), false, generic);
+  assert.equal(new Set(DECLARED_SKIPS.map(d => d.reason)).size, DECLARED_SKIPS.length);
+  for (const near of ['Linux only: the fixture scope reads the real /proc.', 'linux only', 'the real installers run here', '']) assert.equal(oneSkip(near, {env: {}, platform: 'darwin'}), 'BLOCKED', JSON.stringify(near));
+});
+
+test('a skip for a missing tool is declared only while the shared lookup misses a tool it needs; with every tool there it is missing coverage', () => {
+  const calls = [];
+  const lookup = (...present) => ({missingTools: (tools, env) => { calls.push([tools, env.PATH]); return tools.filter(t => !present.includes(t)); }, HOST_CHECKS: {}});
+  const ffmpeg = 'needs ffmpeg and ffprobe on PATH';
+  assert.equal(oneSkip(ffmpeg, {env: {PATH: '/a'}, platform: 'darwin', tools: lookup()}), 'PASS');
+  assert.equal(oneSkip(ffmpeg, {env: {PATH: '/a'}, platform: 'darwin', tools: lookup('ffmpeg')}), 'PASS', 'ffprobe missing: the test needs both');
+  assert.equal(oneSkip(ffmpeg, {env: {PATH: '/a'}, platform: 'darwin', tools: lookup('ffmpeg', 'ffprobe')}), 'BLOCKED');
+  assert.deepEqual(calls.at(-1), [['ffmpeg', 'ffprobe'], '/a'], 'looked up with the suite\'s environment');
+  const bus = 'needs dbus-daemon, busctl, dbus-send and dbus-monitor on PATH (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)';
+  assert.equal(oneSkip(bus, {env: {}, platform: 'darwin', tools: lookup('dbus-daemon', 'dbus-send', 'dbus-monitor')}), 'PASS', 'no busctl (systemd\'s)');
+  assert.equal(oneSkip(bus, {env: {}, platform: 'linux', tools: lookup('dbus-daemon', 'busctl', 'dbus-send', 'dbus-monitor')}), 'BLOCKED');
+  for (const pair of ['needs dbus-daemon and busctl on PATH for a real session bus', 'needs dbus-daemon and busctl on PATH (ci-kit\'s harness-dbus gate runs this on Linux, where it is required)']) {
+    assert.equal(oneSkip(pair, {env: {}, platform: 'darwin', tools: lookup('dbus-daemon')}), 'PASS', pair);
+    assert.equal(oneSkip(pair, {env: {}, platform: 'linux', tools: lookup('dbus-daemon', 'busctl')}), 'BLOCKED', pair);
+  }
+  // The real lookup is `command -v`: a shell builtin's name is found, a made-up tool is not.
+  assert.deepEqual(missingTools(['sh', 'cua-no-such-tool-1316']), ['cua-no-such-tool-1316']);
+});
+
+test('a skip whose test makes a host check is declared only while the same check fails here, with the suite\'s environment', () => {
+  const proof = 'needs bash 4.4 or later and timeout on PATH';
+  const seen = [];
+  const check = ok => ({missingTools: () => [], HOST_CHECKS: {proofShell: env => { seen.push(env.PATH); return ok; }}});
+  assert.equal(oneSkip(proof, {env: {PATH: '/bin:/usr/bin'}, platform: 'darwin', tools: check(false)}), 'PASS', 'macOS\'s bash 3.2 first on PATH');
+  assert.deepEqual(seen, ['/bin:/usr/bin']);
+  assert.equal(oneSkip(proof, {env: {PATH: '/opt/homebrew/bin:/usr/bin'}, platform: 'darwin', tools: check(true)}), 'BLOCKED', 'a bash 5 and a timeout here: missing coverage');
+  assert.equal(HOST_CHECKS.proofShell, proofShellUsable, 'the test\'s own check');
+  // The real check: macOS's own bash 3.2 refuses the empty array under set -u.
+  if (process.platform === 'darwin') {
+    assert.equal(proofShellUsable({PATH: '/bin:/usr/bin'}), false);
+    assert.equal(oneSkip(proof, {env: {PATH: '/bin:/usr/bin'}, platform: 'darwin'}), 'PASS');
+  }
+});
+
+test('the untrusted engine\'s skip is declared only on a GitHub-hosted macOS runner, whose grants make that path unreachable; anywhere else it is missing coverage', () => {
+  const granted = 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here';
+  assert.equal(oneSkip(granted, {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'}), 'PASS');
+  for (const [env, platform] of [[{}, 'darwin'], [{RUNNER_ENVIRONMENT: 'self-hosted'}, 'darwin'], [{RUNNER_ENVIRONMENT: 'github-hosted'}, 'linux']])
+    assert.equal(oneSkip(granted, {env, platform}), 'BLOCKED', `${JSON.stringify(env)} ${platform}`);
+});
+
+// A skipped describe is reported, but node:test counts only tests among the skipped (Node 22 and 26 alike): the review
+// of 3a6d41f5c..acd00f8a8 saw declared skipped suites read BLOCKED.
+test('skipped suites under the acceptance reporter: each needs a declaration, none counts against the skipped tests, an undeclared one blocks', t => {
+  const {dir, cleanup} = scratch('cua-suites-');
+  t.after(cleanup);
+  const fixture = join(dir, 'suites.test.mjs');
+  writeFileSync(fixture, [
+    "import {describe, it, test} from 'node:test';",
+    "test('runs', () => {});",
+    "test('a skipped test', {skip: process.env.TEST_REASON}, () => {});",
+    "describe('a wrapper', {skip: 'declared suite reason'}, () => { it('one', () => {}); it('two', () => {}); });",
+    "describe('outer', () => { describe('inner', {skip: process.env.SUITE_REASON}, () => { it('x', () => {}); }); });",
+  ].join('\n'));
+  const declared = [{reason: 'declared test reason', onlyOn: 'linux'}, {reason: 'declared suite reason', kind: 'suite', onlyOn: 'linux'}, {reason: 'declared inner reason', kind: 'suite', onlyOn: 'linux'}];
+  const verdict = (innerReason, testReason = 'declared test reason') => {
+    const r = spawnSync(process.execPath, ['--test', `--test-reporter=${SUITE_REPORTER}`, fixture], {encoding: 'utf8', cwd: dir, env: {...outsideRunner(), SUITE_REASON: innerReason, TEST_REASON: testReason}});
+    const summary = testSummary(r.stdout);
+    const skips = judgeSkips(skipReasons(r.stdout), {suites: skipReasons(r.stdout, {suites: true}), env: {}, platform: 'darwin', declared});
+    return {totals: summary.totals, skips, ...suiteVerdict({code: r.status, ...summary, skips})};
+  };
+  const ok = verdict('declared inner reason');
+  assert.equal(ok.totals.skipped, 1, 'node:test counts the skipped test alone');
+  assert.deepEqual(ok.skips.acceptedSuites, [{reason: 'declared suite reason', count: 1}, {reason: 'declared inner reason', count: 1}]);
+  assert.equal(ok.status, 'PASS', ok.reason);
+  assert.match(ok.reason, /declared skipped suites: 1 × "declared suite reason"; 1 × "declared inner reason"/);
+  const bad = verdict('an undeclared suite reason');
+  assert.equal(bad.status, 'BLOCKED');
+  assert.match(bad.reason, /not declared: 1 × "an undeclared suite reason" \(a suite\)/);
+  // A declaration excuses its own kind alone (review round 2): a test borrowing a suite's reason, or a suite a test's,
+  // is not declared.
+  const testBorrows = verdict('declared inner reason', 'declared suite reason');
+  assert.equal(testBorrows.status, 'BLOCKED');
+  assert.match(testBorrows.reason, /not declared: 1 × "declared suite reason"(?! \(a suite\))/);
+  const suiteBorrows = verdict('declared test reason');
+  assert.equal(suiteBorrows.status, 'BLOCKED');
+  assert.match(suiteBorrows.reason, /not declared: 1 × "declared test reason" \(a suite\)/);
+  assert.deepEqual(DECLARED_SKIPS.filter(d => d.kind === 'suite').map(d => d.reason).length, 3, 'the three wrap71 subreaper groups');
+  assert.ok(DECLARED_SKIPS.every(d => d.kind === undefined || d.kind === 'suite'));
+  // With no test skipped at all, an undeclared suite still blocks.
+  const onlySuite = judgeSkips(new Map(), {suites: new Map([['nothing declares this', 1]]), env: {}, platform: 'darwin', declared});
+  assert.equal(suiteVerdict({code: 0, totals: {tests: 1, pass: 1, fail: 0, cancelled: 0, skipped: 0, todo: 0}, skips: onlySuite}).status, 'BLOCKED');
 });
 
 test('declared skips (#157): exact reasons, only while their gate is absent, listed with counts; any other skip blocks', () => {
@@ -435,7 +542,7 @@ test('declared skips (#157): exact reasons, only while their gate is absent, lis
   assert.match(blocked.reason, /not declared: 1 × "the own kernel needs Node 24/);
   assert.equal(suiteVerdict({code: 0, totals: {...totals, skipped: 4, pass: 1}, skips: onMac}).status, 'BLOCKED');
   assert.equal(suiteVerdict({code: 0, totals: {...totals, todo: 1, pass: 1}, skips: onMac}).status, 'BLOCKED');
-  assert.ok(DECLARED_SKIPS.every(d => [d.researchTree, d.onlyOn, d.dependency, d.onlyRunnerEnvironment].filter(Boolean).length === 1));
+  assert.ok(DECLARED_SKIPS.every(d => [d.researchTree, d.onlyOn, d.dependency, d.onlyRunnerEnvironment, d.toolsAbsent, d.hostLacks, d.unreachableOn].filter(Boolean).length === 1));
   // A package-gated skip: accepted only in a checkout without that package.
   const ws = skipReasons('ok 1 - relay # SKIP needs the ws package: run npm ci');
   const wsTotals = {tests: 2, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0};

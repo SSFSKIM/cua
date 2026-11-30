@@ -1,6 +1,6 @@
 # proto-edit3.py: the stray watch sees through Chrome's pointer grab: XInput 2 raw motion and button events on the root
 # (delivered to every client that selects them, grab or not), besides the core crossing and motion on the window.
-root = '/Users/new/.local/share/cua-171/task20/proto/linux-engine/'
+root = '/Users/owner/.local/share/cua-171/task20/proto/linux-engine/'
 
 def sub(path, old, new):
     s = open(root + path).read()

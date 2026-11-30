@@ -23,13 +23,16 @@ The design and its status are in `docs/doperpowers/specs/2026-10-02-standalone-c
 - macOS on Apple silicon, or Linux on x64 or arm64 with an X11 desktop (see Linux; other platforms get
   `unsupported_platform`), and Node matching `^22.14 || >=23.7` as `node` on `PATH` for cua itself (the plugin starts
   the server with `--disable-sigusr1`, which those versions introduced). cua's own REPL host needs Node 24 or later:
-  `cua install` places a pinned official Node 24 for it under `$CUA_HOME/node`, and `CUA_NODE`, the node running cua or
-  `PATH` can supply one too (see Use); sessions on the vendor host keep the pinned vendor Node. The one npm dependency,
+  `cua install` places a pinned official Node 24 for it under `$CUA_HOME/node`, and `CUA_NODE` can name another; on
+  macOS the node running cua or `PATH` can supply one too (see Use), on Linux nothing else does (see Linux). Sessions
+  on the vendor host keep the pinned vendor Node. The one npm dependency,
   `ws`, is needed only for remote control through a relay (`npm ci`); everything else runs without `node_modules`.
 - The pinned runtime, installed into `CUA_HOME` (default `~/Library/Application Support/cua`) by `cua install`: it
   downloads OpenAI's pinned ChatGPT archive from its official URL (about 690 MB), or takes a local copy with
   `--archive <zip>`, and refuses anything whose length, SHA-256, layout or OpenAI code signatures (team `2DC432GLL2`)
-  differ from `runtime/releases/*.json`. Vendor files are never modified or re-signed.
+  differ from `runtime/releases/*.json`. Vendor files are never modified or re-signed. On Linux `cua install` places
+  cua's own runtime instead and downloads no OpenAI package: cua 0.30.0 removed the vendor's engine there (see Linux,
+  cua's own Linux runtime).
 - For cua's own macOS engine, the default (#117): `cua Engine.app` approved on this Mac at version 0.2.0 or later. It
   needs Xcode's Swift toolchain to build it and an Apple Development signing identity in the login keychain; it is
   built with `cua install --engine` and approved with `cua engine approve` by the owner at the console, who grants
@@ -66,8 +69,11 @@ node bin/cua.mjs doctor                    # --json for the structured checks; e
 
 `cua install` is idempotent for a verified release and never repairs one in place; `cua runtime use <release>`
 switches between verified installed releases. A release that no longer verifies is reported with its offline recovery:
-stop the servers using it, remove its directory, install again. On Linux it also fetches cua's sandbox helper (see
-Linux).
+stop the servers using it, remove its directory, install again. On Linux it installs cua's own runtime (its module
+tree, sandbox helper, Node and engine), each step tried on its own, and fetches no OpenAI package since cua 0.30.0; it
+says where an older cua's install left one, and leaves it alone. `cua runtime use` names only cua's own runtime (see
+Linux, cua's own Linux runtime). There, run it as `node <this checkout>/bin/cua.mjs install`: a `cua` on `PATH` from
+another checkout installs that checkout's runtime.
 
 **Removing the Codex CLI's leftovers.** This cua no longer uses what the Codex CLI left in its home (#115), but an
 older cua sharing the same `CUA_HOME` may: an earlier plugin version, a long-running `cua serve` or agent from an
@@ -114,10 +120,60 @@ This repository is its own marketplace, so the installed plugin follows `main` (
 picks up a new version). The plugin runs `node --disable-sigusr1 cua-shim.mjs`, which is `cua serve`, as the MCP server
 `plugin:cua:cua_repl` with `CUA_SHIM_SURFACES=computer,browser`; its tools are `mcp__plugin_cua_cua_repl__*`. The
 installed copy needs no `npm ci`: `ws`, the one dependency, is loaded only on the relay path of `cua agent`, never by
-`serve` (the suite checks that; a copy without `node_modules` reaches the runtime check). The plugin cannot install the runtime: run
-`cua install` from a checkout once (Install, above), into the same `CUA_HOME`. If you registered `cua serve` yourself
+`serve` (the suite checks that; a copy without `node_modules` reaches the runtime check). Claude Code never installs
+the runtime for you. On macOS, run `cua install` from a checkout once (Install, above), into the same `CUA_HOME`. On
+Linux, run the plugin copy's own installer, which needs no `npm ci` either:
+`node ~/.claude/plugins/cache/cua/cua/<version>/bin/cua.mjs install`, where `<version>` is the plugin version Claude
+Code runs (the newest directory there). If you registered `cua serve` yourself
 before (Plain MCP server, below), remove that registration under the name you gave it (`claude mcp remove cua -s user`
 for the example there, or `cua_repl`), or two servers drive the same Mac.
+
+**Updating on Linux: one install per home.** Since the release that brought cua's own Linux runtime (#171 M6a), every
+Linux session, browser-only ones included, runs from parts that `cua install` places in the home, and none from
+OpenAI's package (Linux, cua's own Linux runtime). After the update, each Linux home needs one install before any
+session opens there: until then `cua serve` refuses to start (`runtime_not_installed`), and its error and `cua
+doctor`'s `runtime.installed` row print the command to run. That command is always the updated cua's own installer,
+named by its absolute path, `node <that cua>/bin/cua.mjs install`. Never use a bare `cua install` for this: a `cua` on
+`PATH` from another checkout installs that checkout's runtime, succeeds, and leaves the updated cua refused. A later
+update asks for the install again when it changes the module tree or the sandbox helper, or raises the engine's
+minimum; a Node or an engine behind the new pin keeps running until then, and doctor warns. The Linux homes this
+touches:
+
+- **A machine where Claude Code runs the plugin**, a devcloud VM for one: once the plugin has updated, the plugin
+  copy's installer above, with the new version's directory.
+- **A Linux cua device** (`cua agent` from a checkout as a systemd user unit; Remote control): update the checkout,
+  run `node <checkout>/bin/cua.mjs install`, then `node <checkout>/bin/cua.mjs agent install`, which restarts the agent
+  on the updated code.
+- **A device made by `deploy/cloud-vm/`**: from your checkout of the commit to deploy,
+  `deploy/cloud-vm/update.sh root@<vm> [--ref <ref>]`. It binds the VM to that one commit: it installs the commit's
+  provisioner on the VM, sets `CUA_REF` in `/etc/cua-provision.conf` to the commit's ID and runs the provisioner, which
+  moves the VM's checkout there, runs that checkout's `cua install` and, with a relay, restarts the agent. The
+  provisioner itself stops before `cua install` when its bytes are not the checkout's own
+  `deploy/cloud-vm/cua-provision.sh`. What a provisioner from before 0.30.0 does on the new checkout is in
+  `deploy/cloud-vm/README.md`.
+
+**Updating to cua 0.30.0 (#171 M6b): the vendor's engine is retired on Linux.** The update moves none of the runtime's
+pins, so a home that already ran its sessions on cua's own runtime needs no install to keep them. One kind of home is
+refused at once: one with a vendor selection in effect. A valid, nonempty `CUA_NATIVE_ENGINE` wins over the file, so
+`CUA_NATIVE_ENGINE=vendor`, or `"engine": "vendor"` in `~/.config/cua/engine.json` while the variable is unset or empty,
+now refuses a Linux computer session as `engine_retired` once it reaches engine selection (a `CUA_REPL_HOST=vendor` that
+is also set is refused first, as `repl_host_refused`). The sentence names what selected it (the file too, when
+the variable decided and the file also says vendor) and says what to undo, then gives one command,
+`node <checkout>/bin/cua.mjs install --engine`. A browser-only session asks for no engine, so this setting does not
+refuse it. And `cua install` no longer downloads OpenAI's package on Linux (`--archive` and `--release` are macOS-only
+flags there).
+
+A home an older cua installed in may still hold that package, the vendor's release under `$CUA_HOME/runtimes/`. cua
+never deletes it. `cua install` and `cua doctor` name it, with its path and its size (the size is left out when it could
+not be measured), when the release's install record is the one an older cua's install wrote for it, and leave it where
+it is. In doctor it is the `runtime.retired` row,
+informational: it is `skip` whatever it finds, so it never fails doctor and never counts as a warning. `--json` carries
+the same in `retired`, `[{release, path, bytes, installedAt, source}]`, in install's report and in doctor's. Deleting it
+is yours to do, by hand, once you have checked two things: that no older cua (another checkout, or a plugin that has
+not updated, sharing this home) still runs from it, since a cua from before cua's own Linux runtime (#171 M6a) runs
+every session from that tree, and one from M6a up to 0.30.0 runs a vendor-selected computer session from it; and that nothing
+was added to it, since cua knows only that an install recorded placing that release there, not what the directory holds
+now. A removal that cua does on request is a later ticket (#586).
 
 The same server drives other machines too: `devices_list` and `devices_use` switch its tools to a device you
 registered with `cua devices` (Remote control, 4), with no registration in Claude Code per device. The plugin also
@@ -292,9 +348,8 @@ row is `skip`, launches nothing, and says how to select cua's and what the appro
 Apart from Claude Code's tool permission, a computer session asks before an app is first used, `Allow Computer Use to
 use "X"?`, as an MCP elicitation that Claude Code shows as a dialog. Who asks follows the engine: on cua's own engine
 (macOS's default, and Linux's) cua's engine service asks it per app with the vendor's message and lists
-(`src/services/engine/policy.mjs`; Linux's by window, see Linux). On macOS's vendor engine OpenAI's stack asks it; on
-Linux cua's same policy asks for the vendor's engine too. An app declined is remembered for the connection; whether
-one accepted is depends on `CUA_SHIM_PERSIST`:
+(`src/services/engine/policy.mjs`; Linux's by window, see Linux). On macOS's vendor engine OpenAI's stack asks it. An
+app declined is remembered for the connection; whether one accepted is depends on `CUA_SHIM_PERSIST`:
 
 - `session` (the default): the connection remembers it until it closes, through the runtime's idle stops, so every
   new connection asks once more per app. (The vendor's host, which macOS computer sessions on the vendor engine run, also writes
@@ -346,7 +401,7 @@ With `CUA_REPL_HOST` unset or empty, the defaults are:
 
 | session | REPL host | why |
 |---|---|---|
-| Linux | `cua`, with Node 24+ | The owned host serves Linux computer and browser sessions (`linux`); it is the only host there: the vendor host is retired on Linux (#115), so `CUA_REPL_HOST=vendor` is refused (`repl_host_refused`) and a missing Node 24 refuses (`repl_host_node`) |
+| Linux | `cua`, with Node 24+ | The owned host serves Linux computer and browser sessions (`linux`); it is the only host there: the vendor host is retired on Linux (#115), so `CUA_REPL_HOST=vendor` is refused (`repl_host_refused`); without the Node `cua install` places, or `CUA_NODE`, a session is refused (`runtime_not_installed`) |
 | macOS, browser only (MAWS and profile listing included) | `cua`, with Node 24+ | No native-helper peer is needed (`browser_only`) |
 | macOS, computer enabled, cua's engine (the default; Native engine, below) | `cua`, with Node 24+ | cua's engine runs on cua's own host (`cua_engine`). Where the default cannot take it, the vendor host and engine with a warning: no approved engine (`engine_not_installed`), one older than this cua drives (`engine_outdated`), or no Node 24 (`own_host_node_unavailable`). An explicit selection of cua's engine with no Node 24 is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which loads cua's engine service in the vendor host instead |
 | macOS, computer enabled, the vendor engine (`CUA_NATIVE_ENGINE=vendor`) | `vendor` | The vendor's helper accepts only the vendor host's `node_repl` as a peer (`macos_native_peer_requires_vendor`); MAWS does not override this |
@@ -396,27 +451,29 @@ stays until #117's M6 retires the vendor engine. Where `CUA_REPL_HOST=cua` is se
 `vendor`: cua's own host does not run the vendor engine, and a computer session that asks for both is refused
 (`repl_host_refused`).
 
-The own host takes the first Node 24 or later it finds through `CUA_NODE` (an absolute path), the Node `cua install`
-placed under `$CUA_HOME/node`, the node running cua, then the first `node` on `PATH`, never the vendor's pinned Node.
-cua itself keeps running on your Node; only the own host's processes use the installed one. After the runtime,
-`cua install` downloads the official nodejs.org tarball of the pinned Node 24 for this platform (or takes a local copy
-with `--node-archive <tarball>`), refuses it unless its length and SHA-256 match `runtime/releases/node/*.json` (on
-macOS also unless `bin/node` carries the OpenJS Foundation's Developer ID signature, team `HX7739G8FX`) and its
-`--version` is the pinned one, and keeps only `bin/node` and its licence in `$CUA_HOME/node/<version>`, recording the
-binary's SHA-256: a `bin/node` that no longer matches its record is never run, neither by a later install nor as a
-candidate. Like the runtime, a verified Node makes it a no-op, and a damaged one is reported, never repaired in place. If that step fails,
-the command fails after the runtime is in place and says so; `--no-node` skips it, as for an offline install without
-the tarball. If no candidate qualifies, a macOS session that selects nothing (browser-only, or a computer session on
-the default engine, with `CUA_REPL_HOST` unset) keeps the vendor host with reason `own_host_node_unavailable`, a
-computer session the vendor engine too, and a Linux session is refused: run `cua install`, install Node 24 or later
-yourself, or set `CUA_NODE` to one. A macOS computer session that selects cua's engine explicitly
-(`CUA_NATIVE_ENGINE=cua` or `"engine": "cua"`) is refused instead (`repl_host_node`), never moved to the vendor engine,
-and the sentence names `CUA_REPL_HOST=vendor`, which runs cua's engine on the vendor host instead, changing the host and
-not the engine. This is selection before launch, not a retry on another host after a failed launch. On macOS
-`CUA_REPL_HOST=vendor` is the rollback for the host. An explicit `CUA_REPL_HOST=cua` instead refuses when no suitable
-Node is found (`repl_host_node`), when the computer surface on macOS runs the vendor engine (`repl_host_refused`, naming
-`CUA_NATIVE_ENGINE=cua`), or when cua's engine is not approved here (`engine_not_installed`, `engine_outdated`); it is
-never silently downgraded. This replaces the host and facade on supported sessions, not the installed vendor runtime.
+On macOS the own host takes the first Node 24 or later it finds through `CUA_NODE` (an absolute path), the Node `cua
+install` placed under `$CUA_HOME/node`, the node running cua, then the first `node` on `PATH`, never the vendor's pinned
+Node. On Linux it takes `CUA_NODE` when set, else the Node `cua install` placed, and nothing else (Linux, cua's own
+Linux runtime). cua itself keeps running on your Node; only the own host's processes use the installed one. After the
+runtime, `cua install` downloads the official nodejs.org tarball of the pinned Node 24 for this platform (or takes a
+local copy with `--node-archive <tarball>`), refuses it unless its length and SHA-256 match
+`runtime/releases/node/*.json` (on macOS also unless `bin/node` carries the OpenJS Foundation's Developer ID signature,
+team `HX7739G8FX`) and its `--version` is the pinned one, and keeps only `bin/node` and its licence in
+`$CUA_HOME/node/<version>`, recording the binary's SHA-256: a `bin/node` that no longer matches its record is never run,
+neither by a later install nor as a candidate. Like the runtime, a verified Node makes it a no-op, and a damaged one is
+reported, never repaired in place. If that step fails, the command fails after the runtime is in place and says so;
+`--no-node` skips it, as for an offline install without the tarball. If no candidate qualifies, a macOS session that
+selects nothing (browser-only, or a computer session on the default engine, with `CUA_REPL_HOST` unset) keeps the
+vendor host with reason `own_host_node_unavailable`, a computer session the vendor engine too, and a Linux session is
+refused (`runtime_not_installed`), naming this cua's installer, or `CUA_NODE` for a Node 24 or later of your own. A
+macOS computer session that selects cua's engine explicitly (`CUA_NATIVE_ENGINE=cua` or `"engine": "cua"`) is refused
+instead (`repl_host_node`), never moved to the vendor engine, and the sentence names `CUA_REPL_HOST=vendor`, which runs
+cua's engine on the vendor host instead, changing the host and not the engine. This is selection before launch, not a
+retry on another host after a failed launch. On macOS `CUA_REPL_HOST=vendor` is the rollback for the host. An explicit
+`CUA_REPL_HOST=cua` instead refuses when no suitable Node is found (`repl_host_node`), when the computer surface on
+macOS runs the vendor engine (`repl_host_refused`, naming `CUA_NATIVE_ENGINE=cua`), or when cua's engine is not
+approved here (`engine_not_installed`, `engine_outdated`); it is never silently downgraded. This replaces the host and
+facade on supported sessions, not the installed vendor runtime.
 
 `cua doctor`'s `repl.host` row names the host and reason for the configured session and the separate browser-only
 profile listing. It reads `pass` for usable selections, and `fail` when either of them is refused: a setting or
@@ -574,7 +631,7 @@ value, so it is an interrupted write) or cannot be read (`secret_unreadable`), s
 (`CUA_SHIM_SECRETS=off`: `secrets_disabled`), or the command is not in its pinned shape (`unsupported_secret_shape`).
 Exactly one trailing newline is dropped from a file's contents, so a file written with `echo` works. If the native command fails after substitution, the error is a fixed diagnostic
 (`secret_input_failed`, with the runtime's error name when it is one of its fixed codes); the runtime's own message is
-withheld because it can contain the value, and the input may have been partly entered. On macOS cua's engine never
+withheld because it can contain the value, and some or all of the input may have been entered. On macOS cua's engine never
 pastes a secret: a substituted `paste` is refused, and a substituted `typeText` is keyed only under a Latin keyboard
 layout it reads reliably (Install, cua's own macOS engine, Typing), else refused, both before anything is entered
 (`concealed_input_unavailable`, naming `setValue`, which needs no keystrokes or clipboard). It reads a keyed `typeText`
@@ -1292,50 +1349,53 @@ rest.
 
 ## Linux
 
-The Linux computer surface runs on one of two native engines, selected per session, cua's own by default (cua's own
-engine, below):
+The Linux computer surface runs on one native engine, cua's own (cua's own engine, below):
 
 - **cua's own engine, `cua-engine`** (#171; `docs/doperpowers/specs/2026-10-28-own-linux-engine-design.md`): a
   static binary built from `native/linux-engine/` for x86-64 and arm64, with no shared libraries. The release workflow
   `.github/workflows/linux-engine.yml` builds it, tests it and attests its build provenance, and
-  `runtime/engine/linux-engine.json` pins its version (0.4.4), URLs and SHA-256s. `cua install` fetches the asset for
-  this machine into `$CUA_HOME/engine/linux/cua-engine` and checks its hash; `cua install --engine` installs or
-  replaces it on its own. cua's own Linux service (`src/services/engine/linux/`) drives it, so no OpenAI JavaScript
-  runs for the computer surface. It is the default.
-- **The vendor engine,** OpenAI's computer-use helper `sky_linux` behind the vendor's `@oai/sky` service, from
-  OpenAI's official Linux package of the same ChatGPT release, the `chatgpt` deb for amd64 or arm64 (pins
-  `26.928.40906-linux-x64` and `26.928.40906-linux-arm64`). The `@oai/*` JavaScript is the macOS release's byte for
-  byte (the deb's `codex` and its Chrome native host are no longer installed: #115, #79). It is the rollback,
-  `CUA_NATIVE_ENGINE=vendor` or `"engine": "vendor"` (below), and what a home keeps until it holds an engine of cua's
-  that this cua can drive.
+  `runtime/engine/linux-engine.json` pins its version (0.4.8), URLs and SHA-256s. `cua install` fetches the asset for
+  this machine into `$CUA_HOME/engine/linux/cua-engine` and checks its hash; `cua install --engine` makes that step
+  required, so a failed engine download fails the command (cua's own Linux runtime, below). cua's own Linux service
+  (`src/services/engine/linux/`) drives it, so no OpenAI JavaScript runs for the computer surface.
 
-Either way `cua install` still installs that package: until #171's M6a, the module tree the cells import from and the
-runtime record that names the installed release come from it. With cua's engine nothing of it drives the computer
-surface: `ps` shows `cua-engine` as the trusted worker's child and no `sky_linux`. cua's engine
-passed its release gate on x64 (`docs/evidence/2026-10-28-own-linux-engine/m4/gate/README.md`); its acceptance on the
-pinned release on both architectures is recorded under `docs/evidence/2026-10-28-own-linux-engine/m5/x64/` and
-`…/m5/arm64/`.
+**The vendor's engine is retired on Linux (cua 0.30.0).** OpenAI's computer-use helper `sky_linux` behind the vendor's
+`@oai/sky` service, from OpenAI's official Linux package (the `chatgpt` deb), was the rollback, selected by
+`CUA_NATIVE_ENGINE=vendor` or `"engine": "vendor"`. cua 0.30.0 removed it: nothing fetches, unpacks or runs that package,
+and a vendor selection is refused as `engine_retired` (cua's own engine, below). cua's engine was measured against the
+vendor's before it went: its acceptance on the pinned release on both architectures is recorded under
+`docs/evidence/2026-10-28-own-linux-engine/m5/x64/` and `…/m5/arm64/`, and M6a's comparison of the two engines through
+the parity suite (34 cases each, no differences once three declared x64 defects of the vendor's are applied) in `…/m6a/README.md`.
+No home falls back to the vendor's engine.
+
+Every Linux session, browser-only ones included, runs from cua's own runtime: a module tree, a Node, the sandbox helper
+and, for the computer surface, `cua-engine`, all placed by `cua install` (cua's own Linux runtime, below). No session
+loads or runs anything under `$CUA_HOME/runtimes/`, and `cua install` and `cua doctor` look there only to say where an
+older cua's install left OpenAI's package (Install, Updating on Linux). With cua's engine `ps` shows `cua-engine` as
+the trusted worker's child and no `sky_linux`. cua's engine passed its release gate on x64
+(`docs/evidence/2026-10-28-own-linux-engine/m4/gate/README.md`).
 
 Every Linux session runs cua's own REPL host on Node 24 or later (Use): the vendor host is retired on Linux,
-`CUA_REPL_HOST=vendor` is refused (`repl_host_refused`), and a machine with no Node 24 is refused (`repl_host_node`)
-until `cua install` places one. The own host drives the selected engine and confines its children with cua's sandbox
-helper (below). The vendor engine's computer surface under that sandbox is shown on an Ubuntu 24.04 arm64 GCE box
-with Xvfb and Openbox
-(`docs/evidence/2026-10-17-own-sandbox/m3/`: gedit through `sky_linux` with the kernel confined, the #116 parity
-suites). The vendor host was shown earlier on an Ubuntu 24.04 arm64 VM with Xorg and Openbox
+`CUA_REPL_HOST=vendor` is refused (`repl_host_refused`), and a home without the Node `cua install` places, or
+`CUA_NODE`, is refused (`runtime_not_installed`). The own host drives the selected engine and confines its children with
+cua's sandbox helper (below). The vendor engine's computer surface under that sandbox was shown, while it existed, on an
+Ubuntu 24.04 arm64 GCE box with Xvfb and Openbox (`docs/evidence/2026-10-17-own-sandbox/m3/`: gedit through `sky_linux`
+with the kernel confined, the #116 parity suites). The vendor host was shown earlier on an Ubuntu 24.04 arm64 VM with Xorg and Openbox
 (`docs/evidence/2026-10-06-linux-acceptance.md`), and the x64 pin and the agent as a systemd user unit, driven through
 the hosted relay, in `docs/evidence/2026-10-06-linux-agent-and-x64.md`.
 
 **A cloud VM in one step.** `deploy/cloud-vm/` turns a fresh Ubuntu 24.04 cloud VM into such a machine from user data:
-the X11 desktop with autologin, deb Chrome with the extension by policy and AT-SPI on, Node 22, a checkout with the
-pinned runtime installed, the host registered and a profile `me` bound, the user-namespace sysctl, and with a relay the
+the X11 desktop with autologin, deb Chrome with the extension by policy and AT-SPI on, Node 22, a checkout with cua's
+own runtime installed, the host registered and a profile `me` bound, the user-namespace sysctl, and with a relay the
 enrolment and the agent unit; it prints doctor's summary and the steps left to you (with a relay, the relay's table;
 nobody signs in to anything). `deploy/cloud-vm/create-hetzner.sh` does it on Hetzner Cloud in about four minutes;
 `deploy/cloud-vm/render.sh` prints the user data for any other provider. See `deploy/cloud-vm/README.md` and
-`docs/evidence/2026-10-07-cloud-vm-provisioning.md`. Its `cua install` also places the pinned Node 24 the own host
-runs on. A Node 22-only machine installed with `--no-node` has its sessions refused (`repl_host_node`) until `cua
-install` runs again, Node 24 or later is installed, or its absolute path is passed as `CUA_NODE` when installing the
-agent.
+`docs/evidence/2026-10-07-cloud-vm-provisioning.md`. Its `cua install` places the pinned Node 24 the own host runs on;
+the machine's Node 22 runs only cua itself. It fetches no OpenAI package and takes no `--deb`. It provisions cua 0.30.0
+or later, from a template rendered from the ref it provisions, and an existing VM moves to another commit with
+`deploy/cloud-vm/update.sh` (Updating on Linux, above). A home installed with `--no-node` has its sessions refused (`runtime_not_installed`) until the
+installer runs again without it, or a Node 24 or later is named by its absolute path as `CUA_NODE` (for the agent, when
+installing it).
 
 What it needs:
 
@@ -1351,30 +1411,32 @@ What it needs:
 - **Packages.** On Debian or Ubuntu:
 
   ```sh
-  sudo apt-get install binutils xz-utils x11-utils dbus-x11 at-spi2-core bubblewrap
+  sudo apt-get install x11-utils dbus-x11 at-spi2-core bubblewrap
   ```
 
-  `ar`, `tar` and `xz` unpack the deb, `xdpyinfo` and `dbus-send` are doctor's probes, and `bwrap` is what cua's
-  sandbox helper runs (the system's, from a fixed `PATH`).
-  `cua install` refuses with `missing_tool`, naming the package, when one is absent.
+  `xdpyinfo` and `dbus-send` are doctor's probes, and `bwrap` is what cua's sandbox helper runs (the system's, from a
+  fixed `PATH`). A step of `cua install` that needs a tool which is absent fails with `missing_tool`, naming the
+  package.
 - **Google Chrome as a deb or rpm, never Flatpak or snap.** A Flatpak or snap Chrome cannot start a native host outside
   its own sandbox. Put the cua extension in each profile you want to use: loaded unpacked as on macOS, or by policy
   as the cloud template does (`ExtensionInstallForcelist` naming its id and an update URL, in one file under
   `/etc/opt/chrome/policies/managed/`: Chrome does not merge that policy across files there).
 
-Install and register from a checkout. The default `CUA_HOME` is `${XDG_DATA_HOME:-~/.local/share}/cua`:
+Install and register from a checkout, naming its own `bin/cua.mjs` (cua's own Linux runtime, below). The default
+`CUA_HOME` is `${XDG_DATA_HOME:-~/.local/share}/cua`:
 
 ```sh
-node bin/cua.mjs install --archive ~/mirror/chatgpt_26.928.40906_arm64.deb   # or no --archive: download the pinned deb
+node bin/cua.mjs install            # cua's own runtime and engine
 node bin/cua.mjs doctor
 node bin/cua.mjs chrome register    # writes ~/.config/google-chrome/NativeMessagingHosts/io.github.ssfskim.cua.json
 ```
 
-**Keep a copy of the deb.** The repository's signed `Packages` index lists only the newest version, and keeping old
-pool files is not promised (the pinned file still downloaded on 2026-10-06). `--archive` takes the copy and checks it
-against the pin as it would a download. Trust is the archive's pinned length and SHA-256, because nothing in the deb
-is code-signed. Doctor's `runtime.signatures` says so. Each deb's own OpenPGP signature (`_gpgorigin`) was checked
-against OpenAI's repository key when the pin was written; the pin's `notes` record the check.
+**No OpenAI deb.** Since cua 0.30.0 `cua install` downloads, unpacks and runs nothing of OpenAI's Linux package, so
+neither `ar` nor `xz` is needed, and `--archive` and `--release` are refused there (`install takes --archive and
+--release on macOS only`). The two pins of the deb that were the vendor engine's are kept only as provenance for the
+module tree's lockfile (`runtime/provenance/`, read by `scripts/modules-pin.mjs` when a pin is written, and by no
+install, doctor or session). A home that an older cua installed in may still hold the package's tree, which cua
+reports and never deletes (Install, Updating on Linux).
 
 **The sandbox.** cua confines both of the own host's children with its sandbox helper, `codex-linux-sandbox`: OpenAI's
 open-source Linux sandbox (openai/codex `rust-v0.163.0`, Apache-2.0), unmodified, built by this repository's GitHub
@@ -1392,11 +1454,15 @@ computer surface defaulted to `disabled`). The cells' kernel gets no socket of a
 every family), so a cell can no longer reach the X display, the session bus or the network directly, and it is denied
 the secret store, `~/.config/cua` and cua's `state/`, `remote/`, `chrome/` and `run/` but its own run directory (on
 Linux the denial is per directory: `profiles.json`, `current.json`, `staging/` and `bin/` stay readable). With the
-computer surface the trusted worker has the network, so `sky_linux`, its child, reaches X and the session bus; it
+computer surface the trusted worker has the network, so the engine, its child, reaches X and the session bus; it
 keeps the same filesystem limits. `launch_app` on Linux starts the application outside the sandbox: cua checks the id
-against `sky_linux`'s own `list_apps`, resolves it to a desktop entry outside every sandbox write root, and runs it
-with `gio launch` in the desktop session, so the application is not confined with the worker. A connection's own
-`profiles_list` check runs under the connection's mode. `CUA_SHIM_SANDBOX=disabled`, set in `cua serve`'s environment,
+against the engine's own `list_apps`, resolves it to a desktop entry outside every sandbox write root, and runs it
+with `gio launch` in the desktop session, so the application is not confined with the worker. That launch passes the
+application `ACCESSIBILITY_ENABLED=1`, beside the desktop session's own variables and nothing else of cua's
+environment (#228). A fresh process `gio` starts then puts its Chromium accessibility bridge on the bus, whatever the
+session's accessibility switch says, and what that process starts inherits the variable. A desktop entry the session
+bus starts itself (`DBusActivatable=true`) and an instance that is already running take the launch without it. A
+connection's own `profiles_list` check runs under the connection's mode. `CUA_SHIM_SANDBOX=disabled`, set in `cua serve`'s environment,
 is the operator's explicit opt-out: nothing is confined and cells reach X and the network again (doctor's `sandbox`
 row says which applies).
 
@@ -1454,44 +1520,134 @@ lack of `DISPLAY`.
   id (so a launch and the first action on its window are two approvals), and "the whole desktop" for input that names
   no window. `DISPLAY` and `XAUTHORITY` reach the runtime; under `scoped` and `default` a model cell has no socket to
   use them with, but under `disabled` it can talk to X directly, and the trusted wrapper is then not a boundary.
-- **Typing.** It depends on the engine. With cua's engine, `typeText` and `paste` insert exact Unicode text (Korean,
-  emoji, combining marks, several lines) through one paste the engine verifies by reading the field back, and answer
-  whether the text was applied, was not applied (nothing was sent) or was sent once and could not be confirmed
-  (cua's own engine, below). The vendor engine's `typeText` and `paste` insert text through AT-SPI: in GTK3 text views
-  (gedit, mousepad) they crashed the app on arm64, and on x64 failed without inserting ("editable Paste did not insert
-  text"); `pressKey`, one X keysym per character, types there on both. In GTK4 they inserted the text and then threw.
-  The `js` tool's rules say which applies, for the engine the session selected.
+- **Typing.** `typeText` and `paste` insert exact Unicode text (Korean, emoji, combining marks, several lines) through
+  one paste the engine verifies by reading the field back, and answer whether the text was applied, was not applied
+  (nothing was sent) or was sent once and could not be confirmed (cua's own engine, below). The `js` tool's rules say
+  what a session sees.
 - **Secrets.** The same file store as on macOS (see Secrets): `secrets_list` lists `~/.config/claude-secrets` and the project's tier, and a
   `{{secret:KEY}}` reference is substituted as the whole text of `typeText` or `paste` (both arrive as `type_text
-  {window, text}`). The typing caveat above applies to the vendor engine: in a GTK3 text view the substituted
-  `type_text` is what crashes. With cua's engine the value is pasted like any other text.
-- **Doctor's rows.** `display`, `accessibility.bus` and `sandbox.userns` replace the macOS helper rows, and
-  `sandbox.launcher` checks the placed helper against its pin.
+  {window, text}`), and the value is pasted like any other text.
+- **Doctor's rows.** The runtime rows describe cua's own Linux runtime (below). `platform` names its release.
+  `runtime.installed` checks that the module tree, the Node and the sandbox helper a session resolves are installed and
+  that `current.json` names this release: `warn` when it names OpenAI's release (an older cua's install wrote it) or
+  another runtime, since then no install of this cua has completed there. `runtime.modules` hashes every file of the
+  module tree against its install record, and `runtime.node` names the Node sessions run on, with `warn` for one behind
+  or ahead of the pin or for `CUA_NODE`. No row checks a vendor runtime, so the macOS rows `runtime.files`,
+  `runtime.vendor-manifest`, `runtime.ipc` and `runtime.signatures` have no Linux counterpart. `runtime.retired` is there
+  only when the home holds a release of OpenAI's Linux package that an older cua's install recorded (Install, Updating on
+  Linux): informational (`skip`), naming its path and size, never a failure or a warning. Every `fail`, and every `warn`
+  for a part behind its pin, names this cua's installer by its absolute path. `display`, `accessibility.bus` and
+  `sandbox.userns` replace the macOS helper rows, and `sandbox.launcher` checks the placed helper against its pin.
 - **Remote control.** `cua remote enroll`, `cua agent run` and the relay work as on macOS, and `cua agent install`
   runs the agent as a systemd user unit (below). The agent reads no console state on Linux: there is no portable
   screen-lock signal, so `console_locked` is never answered, and doctor's `agent.console` checks instead that the
   agent's X display answers with the extensions the helper needs.
 
 - **Chrome's own window.** Read through the native route, it exposes no accessibility tree by default. Chrome joins
-  AT-SPI when toolkit accessibility is on (`gsettings set org.gnome.desktop.interface toolkit-accessibility true`).
-  Web content appears only when Chrome is also started with `--force-renderer-accessibility`. The browser surface
-  needs neither.
+  AT-SPI when toolkit accessibility is on (`gsettings set org.gnome.desktop.interface toolkit-accessibility true`),
+  or, in a Debian or Ubuntu X session, whatever that setting says. Joined without
+  `--force-renderer-accessibility`, it still shows frames and nothing under them: no toolbar, no tabs, no page.
+  Once Chrome is on the bus, the flag is what shows its toolbar and its pages (it does not itself put Chrome on the
+  bus). The VM's `google-chrome` is the wrapper cua's provisioning writes, which adds the flag
+  (`deploy/cloud-vm/cua-provision.sh`), which is why Chrome showed its tree there. cua does not ask Chrome to turn its
+  accessibility on, as it does an Electron app (the Electron limitation below). The browser surface needs neither.
+
+### cua's own Linux runtime
+
+Since #171 M6a every Linux session, browser-only ones included, runs from four parts that `cua install` places under
+`CUA_HOME`, none of them OpenAI's. `runtime/linux-runtime.json` names them, and the runtime's release is made from
+them, `cua-linux-x64-e0.4.8-n24.22.0-s0.163.0-mb71dc1f8185d` on x64 today, so a change to any part is a new release.
+
+| Part | In `CUA_HOME` | Pinned in | Needed by | What a session accepts | Named stand-in |
+|---|---|---|---|---|---|
+| The module tree: the packages cells import (`playwright`, `sharp`, `pngjs`, `jpeg-js`, `pixelmatch`) and `classic-level`, which `cua profiles bind` loads, with their dependencies: 23 packages | `modules/<lock hash>/` | `runtime/modules/` | every session | this cua's tree, whole | none |
+| Node 24.22.0, which cua's own REPL host runs on | `node/<version>/` | `runtime/releases/node/` | every session | a Node cua installed, its bytes as recorded, at 24 or later | `CUA_NODE` |
+| The sandbox helper, `codex-linux-sandbox` (`rust-v0.163.0`; The sandbox, above) | `sandbox/<tag>/` | `runtime/sandbox/linux-sandbox.json` | every session but a `CUA_SHIM_SANDBOX=disabled` one | the pinned helper's bytes, checked at every launch | `CUA_SHIM_SANDBOX=disabled`, which runs none |
+| cua's engine, `cua-engine` 0.4.8 | `engine/linux/cua-engine` | `runtime/engine/linux-engine.json` | computer sessions on cua's engine | a release cua installed, at 0.4.7 or later | `CUA_LINUX_ENGINE_BIN`, for the development harnesses; a local build from `cua engine build` |
+
+A part that is missing, damaged or below that minimum refuses the session when it opens, and the refusal names this
+cua's installer by its absolute path: `runtime_not_installed` (no module tree of this cua's lock, or no Node),
+`layout_invalid` (a module tree with a file missing), `sandbox_unavailable` (the helper), or `engine_not_installed`,
+`engine_outdated` and `engine_unrecorded` (the engine; cua's own engine, below). A Node or an engine that cua
+installed at another version than this cua pins, at or above its minimum, still runs, and `cua doctor` warns. Nothing
+else stands in: on Linux the node running cua and `node` on `PATH` are not used, and a `CUA_NODE` or
+`CUA_LINUX_ENGINE_BIN` that is, or leads, under `$CUA_HOME/runtimes/` (where an older cua's install left OpenAI's
+package) is refused (`invalid_setting`), as is an installed engine whose path leads there (`engine_not_installed`).
+
+**What cells can import.** cua's module tree replaced the one in OpenAI's package, and carries
+none of OpenAI's own packages: `@oai/*` (OpenAI's code), `@statsig/*` (its telemetry client) and `corepack` (its
+Node's tool) are no longer importable in cells. `playwright`, which the `js` tool's description names, still is.
+
+**How `cua install` places it.** The runtime's parts come first, so a browser-only session needs nothing from the
+engine's server, then the engine on its own. Every step is tried whatever happened before:
+
+1. It checks that `runtime/linux-runtime.json` agrees with the four pins, before anything is fetched.
+2. The module tree. Each package's tarball comes from the npm registry, its length and SHA-512 are checked against
+   `runtime/modules/` before anything reads it, and cua unpacks it itself (files and directories only; no npm, `tar`
+   or package script runs) and records every file, then moves the tree into place in one step. `--modules-dir <dir>`
+   takes local copies of the tarballs, checked the same way.
+3. The sandbox helper (`--sandbox-helper <file>` takes a local copy).
+4. Node (`--node-archive <tarball>` takes a local copy; `--no-node` places none, and sessions then need `CUA_NODE`).
+5. `current.json`, once steps 2 to 4 are in place, names this runtime's release. On Linux it records the last install
+   that completed and selects nothing, so an older cua's install that writes OpenAI's release there changes no session
+   of this cua.
+6. cua's engine.
+7. The vendor's release an older cua's install placed, reported and left in place (Install, Updating on Linux): one
+   sentence for each release whose install record says an older cua's install placed it, with its path and its size
+   and what to check before deleting it by hand. Nothing is fetched, unpacked, changed or removed.
+8. The Codex CLI's leftovers in `state/codex` (Install, above); nothing inside a release is looked at.
+
+A part already installed and verified makes its step a no-op; one that no longer verifies is never repaired in place,
+and its message names what to stop and remove or move aside before the installer runs again. The command fails when a
+runtime part (steps 2 to 4) failed, or when the engine failed and the home asks for it: its setting names cua's engine
+(the default included) or the retired vendor's, whose home needs cua's once the setting is undone, or `--engine` is
+given. An engine nobody asked for that fails is said in one line, and the command succeeds. A vendor selection fails
+the command last, once every step has run: with `engine_retired`, its sentence ending with what to unset and that the
+install otherwise completed, and promising nothing of the next open (a malformed `engine.json`, or an outdated
+`CUA_LINUX_ENGINE_BIN` that is still set, can still refuse it). When a step that the command needs failed, that step's
+error is the install's instead, and the last line still names the selection. The last line says which sessions now open, resolved as `cua serve` would resolve
+them; with `--json` the report's `sessions` is `{browser, computer, engine, why}`, where `why` holds each refusal in its
+own words, and `retired` lists the vendor releases step 7 names.
+
+**Installing while a session is open.** The module tree, the Node and the sandbox helper sit in directories named by
+their lock hash, version or tag, which an install never replaces, so an open session keeps those it opened with. The
+engine is one file, `engine/linux/cua-engine`, which an install of another version replaces in one rename: a running
+engine keeps running, but an open session runs whichever file is there the next time it starts its engine, after an
+idle stop for one. cua's service asks every engine it starts for its version first and refuses one older than 0.4.7,
+so what runs is always an engine this cua can drive, though not always the one the session opened with.
+
+**Updating.** The update that brought this runtime, and any later one that moves the module tree or the sandbox
+helper or raises the engine's minimum, needs one install in each Linux home, with the updated cua's own installer
+(Install, Updating on Linux).
 
 ### cua's own engine
 
 **Selecting it.** `CUA_NATIVE_ENGINE=cua` in `cua serve`'s environment selects cua's engine for that server's
 sessions, and `"engine": "cua"` in `~/.config/cua/engine.json` selects it for every session of the account; the
-variable wins over the file. `vendor` in either selects the vendor engine. With neither set, a session gets the default,
-which is cua's engine. The default takes the installed engine only when it is at least the version this cua needs
-(0.4.4), read from the bytes, not by running it: the pinned asset's version, or `install.json`'s while its SHA-256 is the
-file's. A home with no engine of cua's, with an older one, or with one its `install.json` does not match keeps the
-vendor engine, and `cua doctor`'s `engine` row warns, naming which (`engine_not_installed`, `engine_outdated`,
-`engine_unrecorded`) and that `cua install --engine` replaces it. A connection resolves its engine once, when it opens, and keeps it for every launch after.
-An explicit selection of cua's engine with none installed is refused (`engine_not_installed`, naming `cua install
---engine`). cua's service checks the engine's version before a session's first request: one older than this cua needs
-is refused there, with `cua-engine <found> is older than 0.4.4, which this cua needs; run cua install --engine`, and `cua install
---engine` fixes it. `CUA_LINUX_ENGINE_BIN` names another engine file in place of the installed one, for the
-development harnesses only.
+variable wins over the file. With neither set, a session gets the default, which is the same engine. A vendor selection
+in effect is refused since cua 0.30.0 (`engine_retired`): the sentence names what selected it (the file too, when the
+variable decided and the file also says vendor), then what to undo (unset `CUA_NATIVE_ENGINE`, remove `"engine"` from
+the file, or both) and the one command, `node <this cua>/bin/cua.mjs install --engine`; any other value is
+`invalid_setting`. cua's engine runs only when the
+installed one is at least the version this cua needs (0.4.7), read from the bytes, not by running it: the pinned asset's
+version, or `install.json`'s while its SHA-256 is the file's (a file that is the pinned asset needs no `install.json`).
+A home with no engine of cua's, or with an older one, has its computer sessions refused when they open
+(`engine_not_installed`, `engine_outdated`); so has one whose engine neither matches the current pin nor is identified by
+its `install.json` (`engine_unrecorded`). `cua doctor`'s `engine` row fails the same way. Each of these sentences says what was selected and why it cannot run, then, after a
+colon, what to undo first where a setting selected it (unset `CUA_LINUX_ENGINE_BIN` for an override's; move aside a link
+that leads the installed engine or its record into the vendor's tree, which the installer would refuse as well), then
+that one command, with `--engine`. No session falls back to another engine. A connection resolves its engine once, when it opens, and keeps it for every launch
+after (an install in between may still replace the file: cua's own Linux runtime, above). cua's service checks the
+version again each time it starts the engine: one older than this cua needs is refused there, with ``cua-engine
+<found> is older than 0.4.7, which this cua needs; run `node <this cua>/bin/cua.mjs install --engine` ``, where `<this
+cua>` is the checkout or plugin copy that runs the session. `CUA_LINUX_ENGINE_BIN` names another engine file
+in place of the installed one, for the development harnesses only: its `--version` is read once when a session opens
+and held to the same minimum.
+
+**Building it from source.** For work on the engine itself, `node bin/cua.mjs engine build` builds it from this
+checkout (`cargo build --release` of `native/linux-engine/`) and installs the result in `CUA_HOME` as a local build,
+which `cua engine status` and doctor's `engine` row say is not the pinned release. It is for people building from
+source: no refusal asks for it, and the command that remedies one is always `cua install --engine`.
 
 **The device mode** says whom the desktop belongs to. `shared` (the default) means a person may be using it: input to a
 background window changes neither the active window, the stacking order, the keyboard focus nor the pointer, and input
@@ -1504,7 +1660,7 @@ with the run that showed it). Element actions, such as a click on an element by 
 own input, and leaves the window active. `CUA_DESKTOP_MODE=shared|dedicated` sets it per server, `"desktop"` in
 `~/.config/cua/engine.json` per account; the cloud template writes `"desktop": "dedicated"` (`deploy/cloud-vm/`).
 
-**What a session sees that the vendor engine does not answer:**
+**What a session sees:**
 
 - **Text** is applied (success, once the field shows it), not applied (`… nothing was sent`: the field, its selection
   or the focus changed, the clipboard was busy, or the input was refused outright) or unconfirmed (`Paste was sent once
@@ -1512,26 +1668,40 @@ own input, and leaves the window active. `CUA_DESKTOP_MODE=shared|dedicated` set
   AT-SPI's `PasteText`, `InsertText` or `SetTextContents`, and the clipboard holds what it held before.
 - **Minimized windows** are listed by `listWindows()` with `minimized: true`, and a window the person minimizes stays
   bound: its tree still reads, its screenshot is unavailable, and input to it answers `Window <id> is minimized;
-  activate it first` with nothing sent. The vendor engine omits such windows.
+  activate it first` with nothing sent.
 - **A cut tree** says so. A read that hits the element limit (5,000) or the depth limit (63), or loses an element it
-  could not read, ends with `Accessibility tree truncated: at least <n> elements not shown (<reason>)`, where the
-  vendor engine omits them silently.
+  could not read, ends with `Accessibility tree truncated: at least <n> elements not shown (<reason>)`.
 - **Duplicate windows** of one application with one title and one size that the engine cannot tell apart answer
   `Window <id> matches several accessibility windows; close or retitle the duplicates`, never a one-node fallback tree.
 
 The model reads the same in cua's Linux document (`docs/cua-api/linux-engine.md`), which the first call returns after
-the API document on every Linux computer session, under either engine, and in the `js` tool's rules, which follow the
-selected engine.
+the API document on every Linux computer session, and in the `js` tool's rules.
 
 **Doctor.** The `engine` row reports the selected engine, its version and SHA-256 against the pin (or a local build
 from `cua engine build`, an older release or an unknown file), the service that drives it, the device mode and the
 engine's capability report (`backend`, `tree`, `input`, `capture`, `text`), read from the engine started for the check
-and stopped. `accessibility.enabled` checks `IsEnabled`. While the vendor engine is selected the row is `skip`.
+and stopped. It warns for a release behind or ahead of the pin, a local build or `CUA_LINUX_ENGINE_BIN`, and fails
+where computer sessions are refused. `accessibility.enabled` checks `IsEnabled`. A vendor selection in effect fails the row when `repl.host` reports `engine_retired`, since every Linux computer session
+is then refused: the row gives the selection's sentence and what the home holds, and the two rows share the refusal.
+Where host selection refuses first (`CUA_REPL_HOST=vendor`), or with the computer surface off (`CUA_SHIM_SURFACES`), the
+row is `skip`.
 
 ### Known limitations (cua's engine)
 
-- **Electron.** An Electron application exposes its tree only when started with `--force-renderer-accessibility`
-  (#228). Without it cua sees one X11 node. cua does not add the flag.
+- **Electron** (#228). Three things, in order. A fresh `launch_app` puts an Electron app on the accessibility bus, and
+  there it shows only its window until its accessibility is turned on. A read of such a window that finds the window
+  alone can ask the app to turn its accessibility on; once the app answers, cua waits up to 2 s for the elements, so that
+  read can take longer than later ones, and the elements come with it when they arrive in time. A screenshot never
+  asks, cua adds no flag to any command line, and only Electron's windows are asked: Chrome, CEF apps and NW.js are read
+  as before. Two answers, at the end of the observation, say there is still no tree:
+  `No accessibility tree: <app>, an Electron app by its window's role, is not on the accessibility bus, which it joins only as it starts; start it again with launch_app to get its elements.`
+  (an app that is not on the bus cannot be reached from outside; starting it again with `launch_app` is a remedy), and
+  `No accessibility tree yet: <app> was asked to turn its accessibility on and has not shown its elements; observe again.`
+  (the wait ended with the window still bare). **What it costs the app.** Where cua's request turned accessibility on,
+  it stays on until the app exits, so the app does more work when its page changes, and one that asks for its
+  accessibility features sees them on. In an Electron 37 or later app, Orca started after that request gets a lesser
+  mode (no inline text boxes, no screen-reader flag) until the app is restarted, which resolves it; Orca already running
+  when cua asks is not affected.
 - **GTK 4 needs `dedicated` mode for input.** Clicks at coordinates, keys, text, scroll, move and drag are refused in
   `shared` mode with `<App> does not accept background input; use a dedicated desktop or activate the window first`.
   Element actions work in both modes.
@@ -1724,7 +1894,8 @@ The opt-in flags add live scenarios:
 
 On Linux, `scripts/accept/linux-secret.mjs --key KEY [--app zenity|gedit]` is the same check against a key in your
 store: it types `{{secret:KEY}}` into a zenity entry dialog (whose printed answer is compared outside the MCP stream)
-or a gedit window (whose GTK3 text view the vendor engine's text input crashes on arm64; the fixture records it).
+or a gedit window (whose GTK3 text view crashed under the vendor engine's text input on arm64 in Phase F; the fixture
+records whether the window survives).
 
 For cua's Linux engine, two fixtures run over `cua serve` in the X session's environment, each printing a JSON report
 and exiting 0 when every step passes:
@@ -1786,12 +1957,12 @@ The ChatGPT extension route's whole-phase runner (`--all`: C1–C7 with the host
 
 | variable | default | meaning |
 |---|---|---|
-| `CUA_HOME` | `~/Library/Application Support/cua`; on Linux `${XDG_DATA_HOME:-~/.local/share}/cua` | the installed runtime (`runtimes/`), the Node `cua install` places for cua's own host (`node/`), on Linux cua's sandbox helper (`sandbox/<tag>/`), on macOS the vendor host's config and approvals (`state/codex`, its `CODEX_HOME`) and its per-session compat settings (`state/compat`), the runtime's recorded handshake answers (`state/handshake`), and per-connection directories (`run/`: each connection's working directory, with its session temp `run/<session>/tmp`, which is the connection's `TMPDIR`, and a record of the process that owns it; on Linux under `default` also `kernel/<session>`; a process killed before it could remove them is found dead by the next `cua serve` or `cua doctor`, which removes its entries and says so, `doctor` in its `run.stale` row). JavaScript cells cannot read it under `scoped` or `default` but the runtime, the Node and their own run directory (see below) |
+| `CUA_HOME` | `~/Library/Application Support/cua`; on Linux `${XDG_DATA_HOME:-~/.local/share}/cua` | the installed vendor runtime (`runtimes/`, macOS's; on Linux no session loads or runs anything there, and an older cua's install may have left OpenAI's package there), the Node `cua install` places for cua's own host (`node/`), on Linux cua's module tree (`modules/<lock hash>/`), sandbox helper (`sandbox/<tag>/`) and engine (`engine/linux/`), on macOS the vendor host's config and approvals (`state/codex`, its `CODEX_HOME`) and its per-session compat settings (`state/compat`), the runtime's recorded handshake answers (`state/handshake`), and per-connection directories (`run/`: each connection's working directory, with its session temp `run/<session>/tmp`, which is the connection's `TMPDIR`, and a record of the process that owns it; on Linux under `default` also `kernel/<session>`; a process killed before it could remove them is found dead by the next `cua serve` or `cua doctor`, which removes its entries and says so, `doctor` in its `run.stale` row). JavaScript cells cannot read it under `scoped` or `default` but the runtime, the Node and their own run directory (see below) |
 | `CUA_SHIM_SURFACES` | `computer` | `computer`, `browser` or `computer,browser`: with `browser` the agent also gets the browser API for your existing Chrome profiles (through cua's own extension and host and cua's own browser service, no login needed), the `profiles_list` tool and `{{secret:…}}` in Chrome fills; registered with `cua profiles add`/`bind` |
 | `CUA_BROWSER_BACKENDS` | unset | with the browser surface: MAWS's in-app browser sockets, absolute paths separated by `:` (MAWS sets it for its sessions' engines; see For MAWS) |
-| `CUA_REPL_HOST` | per session and Node availability (Use) | `cua` or `vendor`: selects the JavaScript host and facade, not the browser service (either host runs cua's). Unset or empty, Linux and browser-only macOS use cua's host when Node 24+ resolves; macOS computer sessions take the host their native engine needs, cua's for cua's engine (the default) and the vendor's for the vendor engine (`CUA_NATIVE_ENGINE`). If only Node is missing, a macOS session that selects nothing keeps the vendor host, and with the default engine the vendor engine too (`own_host_node_unavailable`); a macOS computer session that selects cua's engine explicitly is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which runs cua's engine on the vendor host (the host changes, not the engine); Linux refuses (`repl_host_node`). `vendor` forces the vendor host as the rollback on macOS (with cua's engine, its service loaded in the vendor host) and is refused on Linux, where that host is retired (`repl_host_refused`, #115); explicit `cua` refuses the computer surface on macOS with the vendor engine (`repl_host_refused`) or with no approved engine this cua drives (`engine_not_installed`, `engine_outdated`), or missing Node 24 (`repl_host_node`), never downgrades. Other nonempty values refuse (`invalid_setting` at start). `cua serve` and the independent profile listing use the same rule; `cua doctor` reports it in `repl.host`. `cua agent install` stores only an explicit nonempty value, never the resolved default |
-| `CUA_NODE` | unset | absolute path to a Node executable to try first for cua's own host (24+), before the Node `cua install` placed under `$CUA_HOME/node`, the node running cua and the first `node` on `PATH`. A missing, unreadable or older candidate falls through to the next; a relative path refuses (`invalid_setting` at start). Never selects the vendor's pinned Node. `cua agent install` stores an explicit nonempty path as given, validated as absolute but not resolved or probed; unset or empty is omitted, so each later connection resolves afresh |
-| `CUA_NATIVE_ENGINE` | `cua` | `vendor` or `cua`: the native engine of computer sessions, on macOS (#117; Use, Native engine) and on Linux (#171; Linux, cua's own engine). Unset or empty, `"engine"` in `~/.config/cua/engine.json` decides, else the default, cua's engine where one this cua can drive is installed, else the vendor engine with a warning in `cua doctor` (on macOS with the vendor host too). cua's engine needs one installed: on Linux `cua-engine` (`cua install --engine`), on macOS an approved engine (`cua install --engine` or `cua engine build`, then `cua engine approve` with the owner at the console; Install, cua's own macOS engine). An explicit selection with none installed is refused (`engine_not_installed`, naming the remedy). On macOS the approved engine must be at least the version this cua drives (0.2.0; every engine built before it reports 0.1.0): an older one is refused when selected explicitly and passed over by the default, with a warning in `cua doctor` (`engine_outdated`), naming `cua engine approve` for a pending build that meets it, else `cua install --engine` then `cua engine approve`. `vendor` is the rollback on macOS until #117's M6: `CUA_NATIVE_ENGINE=vendor` for a session, `"engine": "vendor"` in `~/.config/cua/engine.json` for the Mac. Any other value refuses (`invalid_setting`). Each connection resolves it once at its open; `cua doctor`'s `engine` row reports it |
+| `CUA_REPL_HOST` | per session and Node availability (Use) | `cua` or `vendor`: selects the JavaScript host and facade, not the browser service (either host runs cua's). Unset or empty, Linux and browser-only macOS use cua's host when Node 24+ resolves; macOS computer sessions take the host their native engine needs, cua's for cua's engine (the default) and the vendor's for the vendor engine (`CUA_NATIVE_ENGINE`). If only Node is missing, a macOS session that selects nothing keeps the vendor host, and with the default engine the vendor engine too (`own_host_node_unavailable`); a macOS computer session that selects cua's engine explicitly is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which runs cua's engine on the vendor host (the host changes, not the engine); Linux refuses (`runtime_not_installed`, or `repl_host_node` for a `CUA_NODE` that is missing or older than 24). `vendor` forces the vendor host as the rollback on macOS (with cua's engine, its service loaded in the vendor host) and is refused on Linux, where that host is retired (`repl_host_refused`, #115); explicit `cua` refuses the computer surface on macOS with the vendor engine (`repl_host_refused`) or with no approved engine this cua drives (`engine_not_installed`, `engine_outdated`), or missing Node 24 (`repl_host_node`), never downgrades. Other nonempty values refuse (`invalid_setting` at start). `cua serve` and the independent profile listing use the same rule; `cua doctor` reports it in `repl.host`. `cua agent install` stores only an explicit nonempty value, never the resolved default |
+| `CUA_NODE` | unset | absolute path to a Node executable for cua's own host (24+). On macOS it is tried first, before the Node `cua install` placed under `$CUA_HOME/node`, the node running cua and the first `node` on `PATH`, and a missing, unreadable or older candidate falls through to the next. On Linux it replaces the Node `cua install` placed and nothing falls through: one that is missing or older than 24 refuses (`repl_host_node`), and doctor's `runtime.node` warns while it is set (Linux, cua's own Linux runtime). A relative path refuses (`invalid_setting` at start). Never selects the vendor's pinned Node: on Linux a path that is, or leads, under `$CUA_HOME/runtimes/` refuses (`invalid_setting`). `cua agent install` stores an explicit nonempty path as given, validated as absolute but not resolved or probed; unset or empty is omitted, so each later connection resolves afresh |
+| `CUA_NATIVE_ENGINE` | `cua` | `vendor` or `cua`: the native engine of computer sessions, on macOS (#117; Use, Native engine); on Linux only `cua` (#171; Linux, cua's own engine), and `vendor` is refused there since cua 0.30.0 (`engine_retired`: unset it, or remove `"engine"` from the file, then `node <checkout>/bin/cua.mjs install --engine`). Unset or empty, `"engine"` in `~/.config/cua/engine.json` decides, else the default, cua's engine: on Linux the installed one, on macOS the approved one where one this cua can drive is approved, else the vendor engine and host with a warning in `cua doctor`. cua's engine needs one installed: on Linux `cua-engine` at 0.4.5 or later (this cua's `node <checkout>/bin/cua.mjs install --engine`), on macOS an approved engine (`cua install --engine` or `cua engine build`, then `cua engine approve` with the owner at the console; Install, cua's own macOS engine). On Linux every selection of cua's engine, the default included, is refused without one (`engine_not_installed`, `engine_outdated`, `engine_unrecorded`, naming the remedy); on macOS an explicit selection with none installed is refused (`engine_not_installed`, naming the remedy). On macOS the approved engine must be at least the version this cua drives (0.2.0; every engine built before it reports 0.1.0): an older one is refused when selected explicitly and passed over by the default, with a warning in `cua doctor` (`engine_outdated`), naming `cua engine approve` for a pending build that meets it, else `cua install --engine` then `cua engine approve`. `vendor` is the rollback on macOS until #117's M6: `CUA_NATIVE_ENGINE=vendor` for a session, `"engine": "vendor"` in `~/.config/cua/engine.json` for the Mac. Any other value refuses (`invalid_setting`). Each connection resolves it once at its open; `cua doctor`'s `engine` row reports it |
 | `CUA_SIGNING_IDENTITY` | `"signingIdentity"` in `~/.config/cua/engine.json` | macOS, cua's own engine: the Apple Development identity that `cua install --engine` and `cua engine build` sign it with, its SHA-1 or common name as `security find-identity -v -p codesigning` lists it; wins over the file. Never printed: reports say only whether a signature matches it. With neither set a build refuses (`engine_identity_missing`); `--engine-sign adhoc` or `--sign adhoc` is for CI only |
 | `CUA_SIGN_WAIT_MS` | `45000` | macOS, cua's own engine: how long a build waits for `codesign`, a keychain prompt included, in milliseconds from 1 to 1800000; `--sign-wait` wins. 600000 leaves the owner time to answer the first sign's prompt. Read only by a build that runs |
 | `CUA_DESKTOP_MODE` | `shared` | `shared` or `dedicated`: the device mode cua's engine runs in (Linux, cua's own engine; macOS since #282). `shared`: a person may be using this desktop, so input an application ignores in the background is refused with nothing sent. `dedicated`: the desktop is the agent's, so such input brings its window forward. Unset or empty, `"desktop"` in `~/.config/cua/engine.json` decides, else `shared`; the cloud template writes `dedicated`. Any other value refuses (`invalid_setting`) |
@@ -1840,7 +2011,8 @@ through the host's trusted pipes.
 
 `scoped` places requirements on where things live. Nothing of cua's may sit under `$CUA_HOME/run`: a checkout there
 would make cua's trusted code writable, and a write root over the runtime's configuration and approvals, the Node
-`cua install` placed under `$CUA_HOME/node`, its sandbox helper or what it verifies in `$CUA_HOME/staging` would let
+`cua install` placed under `$CUA_HOME/node`, its sandbox helper, on Linux its module trees (`$CUA_HOME/modules`) and
+engine, or what it verifies in `$CUA_HOME/staging` would let
 cells choose what later runs outside the sandbox. On macOS, under `scoped` and `default` alike, `CUA_HOME`, the secret
 store and `~/.config/cua` must not lie inside one another (a custom `CUA_HOME` under `~/.config`, say): the kernel's
 denial of one would cut through the other. `cua serve` and the profile listing refuse such a layout with
@@ -1853,7 +2025,8 @@ since its tiers could not be denied.
 `disabled` permission profile, so cells and trusted services can read and write wherever your account can, the secret
 store included, and the sandbox no longer refuses their network connections. This fits the trust model (the agent is
 trusted, and cua adds no policy against exfiltration), but it also lets a cell write cua's trusted code roots, the
-runtime's configuration and approvals in `state/codex` and the vendor's modules in the installed release; you accept
+runtime's configuration and approvals in `state/codex`, the vendor's modules in the installed release and, on Linux,
+cua's module tree and engine; you accept
 that cua no longer protects the integrity of that code from the agent. With `default`, cua sends no sandbox state;
 either host then allows reads but the denied ones and denies all writes, including to `$TMPDIR` and `/tmp`, as well as
 network connections, and the features that need scratch space fail.
@@ -1874,10 +2047,19 @@ variables (`HOME`, `USER`, `TMPDIR`, locale), nothing else in the server's envir
 
 ## Licences and sources
 
-- **The installed runtime** is OpenAI's: `cua install` downloads the pinned ChatGPT archive from its official URL (or
-  takes your copy) and places it under `CUA_HOME` unmodified; this repository does not contain or redistribute it.
-  The native engine and the vendor host still use that tree; `cua install` removes only the unused Codex CLI from it
-  (see Install).
+- **The installed vendor runtime** is OpenAI's: on macOS `cua install` downloads the pinned ChatGPT archive from its
+  official URL (or takes your copy) and places it under `CUA_HOME` unmodified; this repository does not contain or
+  redistribute it. On macOS the native engine and the vendor host still use that tree; `cua install --prune-leftovers`
+  removes only the unused Codex CLI from it, and only while no session of the home holds it (see Install). On Linux cua 0.30.0 downloads and uses none: a tree an older cua's install
+  placed is reported and left alone (Install, Updating on Linux).
+- **cua's Linux module tree** (Linux, cua's own Linux runtime) is not in this repository either, and cua does not
+  redistribute it: `cua install` fetches each package from the npm registry and checks its length and SHA-512 against
+  `runtime/modules/package-lock.json`. When that lock was written, every name, version and SHA-512 in it was checked
+  against the lockfile inside OpenAI's pinned Linux packages, for both architectures (`scripts/modules-pin.mjs`, which
+  records the check in `runtime/modules/provenance.json`). Each package keeps its own licence: among them `sharp` is
+  Apache-2.0, `classic-level` MIT, and the prebuilt libvips `sharp` loads (`@img/sharp-libvips-linux-<arch>`)
+  LGPL-3.0-or-later. The Node `cua install` places is the official nodejs.org build, downloaded from there and checked
+  against its pin.
 - **cua's sandbox** is ported from, or built unmodified from, OpenAI's open-source Codex (`openai/codex`,
   **Apache-2.0**, with its NOTICE): `src/sandbox/seatbelt.mjs` and its `.sbpl` files (byte copies) from `rust-v0.159.2`,
   with `src/sandbox/LICENSE` and `NOTICE` beside them and a provenance header naming every source range; the Linux

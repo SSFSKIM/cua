@@ -444,12 +444,12 @@
   "scale": 2,
   "height": 1520,
   "width": 2000,
-  "url": "file:///Users/new/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-44701-1-DADF26F4.jpg"
+  "url": "file:///Users/owner/Library/Caches/cua-harness/native-goldens/goldens-screenshots/cua-engine-44701-1-DADF26F4.jpg"
  },
  "app": {
   "pid": 46777,
   "displayName": "Google Chrome for Testing",
-  "appPath": "/Users/new/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
+  "appPath": "/Users/owner/Library/Caches/cua-harness/chrome-for-testing/155.0.8059.84/chrome-mac-arm64/Google Chrome for Testing.app",
   "bundleIdentifier": "com.google.chrome.for.testing",
   "catalyst": false
  },

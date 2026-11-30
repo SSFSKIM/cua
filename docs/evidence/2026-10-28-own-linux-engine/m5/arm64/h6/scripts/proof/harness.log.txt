@@ -391,14 +391,14 @@
 ✔ H2's root: an ok on an unverified end is listed per lane with its settle outcome, never fails, and the verdict line says so (0.741458ms)
 ✔ ruling 838 leaves the other cells as they were: an unverified end elsewhere is not counted, and a verified root's false ok still fails (0.306964ms)
 ▶ on a private display every engine, however the harness starts it, reads the run's accessibility bus, never an inherited AT_SPI_BUS_ADDRESS
-  ﹣ cua over the wire (0.732631ms) # not on this machine: /Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
-  ﹣ cua through OpenAI's JavaScript client (0.094385ms) # not on this machine: /Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
+  ﹣ cua over the wire (0.732631ms) # not on this machine: /Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
+  ﹣ cua through OpenAI's JavaScript client (0.094385ms) # not on this machine: /Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
   ✔ pinned over the wire (6.057446ms)
   ✔ pinned through OpenAI's JavaScript client (44.480467ms)
   ✔ newest over the wire (4.41083ms)
   ✔ newest through OpenAI's JavaScript client (29.48009ms)
-  ﹣ cua behind the vendor service (0.200644ms) # not on this machine: /Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
-  ﹣ cua behind the cua service (0.088361ms) # not on this machine: /Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
+  ﹣ cua behind the vendor service (0.200644ms) # not on this machine: /Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
+  ﹣ cua behind the cua service (0.088361ms) # not on this machine: /Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h6/native/linux-engine/target/release/cua-engine
 ✔ on a private display every engine, however the harness starts it, reads the run's accessibility bus, never an inherited AT_SPI_BUS_ADDRESS (1186.872374ms)
 ✔ a sandboxed engine is the worker's launch of its own command line, with the trusted services' network (1.340972ms)
 ✔ an unparseable --stats line leaves its request without stats, and the engine's later lines still count (2030.172301ms)

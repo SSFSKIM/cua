@@ -10,12 +10,16 @@ import Foundation
 // AXManualAccessibility on the named pid and waits up to 1 s for the focused element to carry a value, as the engine
 // waits for an AXWebArea, since a Chromium or Electron window exposes no value until an assistive client asks (the
 // fixture must not enable itself, which would bypass the engine path the scene proves). No title, name or value is ever
-// printed; a value is read only inside the named window and leaves as its hash.
+// printed; a value is read only inside the named window and leaves as its hash. The named window's title leaves as its
+// hash too (`titleHash`, null when the focused window is not the named one or its title is unread): the identity the
+// harness hands the keystroke probe for the window it selected (ruling 1362).
 
-/// The window `--window` names: its owner pid and its bounds in global points.
+/// The window `--window` names: its owner pid and its bounds in global points; the keystroke probe adds its title, read
+/// once before anything is sent (`namedWindowTitle`), so two windows of one app at the same bounds are told apart.
 struct NamedWindow: Equatable {
   let pid: pid_t
   let bounds: CGRect
+  var title: String? = nil
 
   /// `pid,x,y,w,h`: a positive pid and four numbers.
   static func parse(_ text: String) -> NamedWindow? {
@@ -34,12 +38,14 @@ struct NamedWindow: Equatable {
   }
 }
 
-/// What the probe read of the system's focus: pids, the bundle id and the window's frame only.
+/// What the probe read of the system's focus: pids, the bundle id, the window's frame and its title (compared by the
+/// keystroke probe's checks, never printed).
 struct FocusReading {
   let appPid: pid_t?
   let bundleIdentifier: String?
   let windowPid: pid_t?
   let windowFrame: CGRect?
+  var windowTitle: String? = nil
 }
 
 /// The SHA-256 of a value's UTF-8, lowercase hex.
@@ -106,6 +112,7 @@ func focusReport(named: NamedWindow?, source: FocusSource, timeoutMs: Double = 1
     "focusedWindow": reading.windowPid.map { ["pid": Int($0), "bounds": rectWire(reading.windowFrame)] as [String: Any] } ?? NSNull(),
     "named": isNamed,
     "valueHash": NSNull(),
+    "titleHash": (isNamed ? reading.windowTitle.map(valueHash) : nil) ?? NSNull(),
   ]
   if isNamed, let named, let value = awaitValue(timeoutMs: timeoutMs, now: now, sleep: sleep, read: { pollNamedValue(named, source: source) }) {
     report["valueHash"] = valueHash(value)
@@ -135,8 +142,8 @@ extension Probe {
   }
 
   /// The system-wide focus through the Accessibility API, read afresh on every call (a Chromium window may name its
-  /// focused element only once it is enabled).
-  private static func liveFocusSource() -> FocusSource {
+  /// focused element only once it is enabled); the keystroke probe's gate reads who holds the keyboard through it too.
+  static func liveFocusSource() -> FocusSource {
     let system = prepare(AXUIElementCreateSystemWide())
     func application() -> AXUIElement? { elementAttribute(system, kAXFocusedApplicationAttribute) }
     return FocusSource(
@@ -145,7 +152,8 @@ extension Probe {
         let window = application.flatMap { elementAttribute($0, kAXFocusedWindowAttribute) }
         let appPid = application.map { pid(of: $0) }
         return FocusReading(appPid: appPid, bundleIdentifier: appPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
-                            windowPid: window.map { pid(of: $0) }, windowFrame: window.flatMap { frame(of: $0) })
+                            windowPid: window.map { pid(of: $0) }, windowFrame: window.flatMap { frame(of: $0) },
+                            windowTitle: window.flatMap { stringAttribute($0, kAXTitleAttribute) })
       },
       focusedElement: {
         guard let focused = application().flatMap({ elementAttribute($0, kAXFocusedUIElementAttribute) }) else { return nil }

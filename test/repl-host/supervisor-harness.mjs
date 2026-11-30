@@ -49,9 +49,16 @@ export function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { if (error.code === 'ESRCH') return false; throw error; }
 }
 
-// Every live process below `pid` with its command line.
-export function descendants(pid) {
-  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], {encoding: 'utf8'}).trim().split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
+// Every live process below `pid` with its command line. `run`: execFileSync, a test's double.
+export function descendants(pid, {run = execFileSync} = {}) {
+  // The whole process table: past execFileSync's 1 MB default on a busy Mac (ENOBUFS, and then no teardown). A failure
+  // is rethrown fresh, naming only the operation and its code: the error execFileSync throws carries what ps printed,
+  // every process's arguments, and a teardown's error becomes the test's failure message.
+  let listing;
+  try { listing = run('ps', ['-axo', 'pid=,ppid=,command='], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024}); } catch (error) {
+    throw new Error(`listing processes (ps) failed: ${error?.code ?? (Number.isInteger(error?.status) ? `exit ${error.status}` : 'error')}`);
+  }
+  const rows = listing.trim().split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
     .map(m => ({pid: Number(m[1]), ppid: Number(m[2]), command: m[3]}));
   const owned = new Set([pid]);
   for (let changed = true; changed;) {

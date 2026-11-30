@@ -8,9 +8,9 @@
 # 1-minute load below 1.0) runs before the printed gate command, which runs unchanged. hold-sittings and the disk
 # (ruling 937) are checked first. Never rerun.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task122
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t122-h71
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t122-h71
 H7=96fa1fd3
 ACC=$D/m5/home-arm64-042
 OUT=$D/m5/out-arm64-h71

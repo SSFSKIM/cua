@@ -51,7 +51,10 @@
 //   "early" | "release" | "consumedByAction"}), cua/activationJoin (how the request came by a held activation: "fresh" |
 //   "shared" | "rearmed" | "replacedSpent"), cua/pointUnconfirmed, cua/intervention ("off": intervention detection is not running,
 //   no Input Monitoring grant), cua/entered (the UTF-16 units a type_text entered, on its result and on the error that
-//   stopped it), cua/routeAdvice (the per-app route-4 override, once route 3's guard has failed three actions in a
+//   stopped it; on an inputSourceChanged stop only 0, before any key down went out, #616), cua/enteredRange
+//   ({low: 0, high: the whole text} in its place on an inputSourceChanged stop after a key down went out: no number,
+//   #616), cua/beforeInput (true on an input error that stopped before any of its input went out, #602; the matrix's
+//   mid-switch judge reads it, #616), cua/routeAdvice (the per-app route-4 override, once route 3's guard has failed three actions in a
 //   row for the app) and cua/delivery (route 3's delivery guard after a pointer action's events, #200: the restores it
 //   made, whether it brought the user's app back to the front, the latency of the first, its own time, the screen hold's,
 //   whether it reached the hold's cap and left a raise, when the events were posted, the hold's real span to its
@@ -133,17 +136,19 @@ const FIELDS = {
 // The keys a call sets only sometimes, reset at its start (all but cua/interruption, the execution's, #212).
 const PER_CALL = {
   'cua/engineMs': null, 'cua/settle': null, 'cua/screenshotOmitted': null, 'cua/inputRoute': null, 'cua/actionInterval': null, 'cua/receivedAt': null, 'cua/hidIdleMs': null,
-  'cua/activationGuardMs': null, 'cua/activationClick': null, 'cua/activationClickKind': null, 'cua/activationJoin': null, 'cua/pointUnconfirmed': null, 'cua/intervention': null, 'cua/entered': null, 'cua/routeAdvice': null, 'cua/observation': null,
+  'cua/activationGuardMs': null, 'cua/activationClick': null, 'cua/activationClickKind': null, 'cua/activationJoin': null, 'cua/pointUnconfirmed': null, 'cua/intervention': null, 'cua/entered': null, 'cua/enteredRange': null, 'cua/beforeInput': null, 'cua/routeAdvice': null, 'cua/observation': null,
   'cua/delivery': null, 'cua/afterActionRepairs': null, 'cua/paste': null, 'cua/elementClick': null, 'cua/coordinateClick': null,
   'cua/pointerEstablish': null, 'cua/stalePoint': null, 'cua/scroll': null, 'cua/typeReadback': null, 'cua/keyEffect': null, 'cua/menu': null,
-  'cua/overlayClick': null, 'cua/approval': null, 'cua/permission': null,
+  'cua/overlayClick': null, 'cua/pointerRefusal': null, 'cua/approval': null, 'cua/permission': null, 'cua/keyTargetCutOff': null,
 };
 // The grants a permissionsPending names in `meta.permission`, carried as cua/permission.
 const PERMISSIONS = new Set(['accessibility', 'screenRecording']);
 // The methods whose success may carry the engine's `note` (the paste route's unconfirmed paste, #187; a click into a
 // background web page's text field that focused it instead, #283; a scroll whose content was already at its end, #328;
-// a keyed type_text into a password field confirmed by its length alone, #414), and its bound.
-const NOTED_METHODS = new Set(['paste', 'type_text', 'click', 'scroll']);
+// a keyed type_text into a password field confirmed by its length alone, #414; keys whose remote-view panel check was
+// cut off at its time budget, on press_key, type_text and paste, #582; a literal type_text into a focused element that
+// is not a text field, whose text could not be read back, #587), and its bound.
+const NOTED_METHODS = new Set(['paste', 'type_text', 'press_key', 'click', 'scroll']);
 const NOTE_CHARS = 500;
 // The engine's optional input meta keys, carried under cua/<key> when it sends them (`paste`: the paste route's
 // value-free diagnostics, #187; `elementClick`: an element click's plan, the ladder's reason and the hit-test's answer,
@@ -152,13 +157,18 @@ const NOTE_CHARS = 500;
 // `stalePoint`: the stale-point guard's verdict at a coordinate pointer's point, #296; `scroll`: a scroll's confirmation,
 // the container under the point read before and after the wheel, the move seen, the end, the fallback's bar write, #328;
 // `typeReadback`: a type_text's read-back of the focused field (keyed or, #361, pasted), confirmed or why not, its
-// cost, and on a mismatch both lengths, value-free, #354; `keyEffect`: "unconfirmed" on a press_key that posted, whose keys' effect is not
+// cost, and on a mismatch both lengths, value-free, #354, and the read whose failure an unreadable reason answers,
+// {phase, read, axError, retries?, msSinceLastKey?, role?, subrole?}, #590; `keyEffect`: "unconfirmed" on a press_key that posted, whose keys' effect is not
 // confirmed, #354; `menu`: a Show Menu's confirmation, where the new menu was seen or that none was, and the wait, #374;
 // `overlayClick`: a coordinate click on a row of the app's own overlay, carried by the row's AXPress and whether the
 // overlay closed, or why #452's refusal stood, {window, by, kind?, route?, confirmed?, refused?, row? {role, frame},
-// refusedBy? {role, reason}, ...}, #453).
-const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
-  'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick'];
+// refusedBy? {role, reason}, ...}, #453; `pointerRefusal`: a shared pointer refused before its events because no route-3
+// activation stood for it while another app was in front, {reason "keyFocusOnly", frontmostPid, keyFocusPid,
+// keyFocusIsTarget}, on the refusal and on the element route that carried it instead, #538; `keyTargetCutOff`: {pid}, the
+// process a press_key's, type_text's or paste's keys went to by ordinary routing when the check for a remote-view panel
+// was cut off at its time budget, #582).
+const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
+  'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff'];
 
 // The Skyshot timings the native matrix keeps per call (scripts/native-matrix/lane.mjs engineMetaOf), so a row on a
 // web-shaped app shows how its observations went: whether the app is web-shaped and Chromium's, the application

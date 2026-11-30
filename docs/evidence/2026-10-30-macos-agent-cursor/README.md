@@ -86,7 +86,7 @@ What only the owner does, all of it at the MacBook's console:
 ## Paths
 
 ```sh
-REPO=/Users/new/Developer/GitHub/cua-235        # the worktree on feat/235-macos-cursor
+REPO=/Users/owner/Developer/GitHub/cua-235        # the worktree on feat/235-macos-cursor
 DATE=2026-10-30                                 # the sitting's date
 SIT="$HOME/.local/share/cua-235/sitting-$DATE"  # outside /tmp (macOS sweeps it)
 RUN="$SIT/run"                                  # the harness scenes' run directory: their documents and profiles
@@ -557,7 +557,7 @@ Electron fixture's where TextEdit's is; then Chrome is activated. TextEdit's doc
 typed into it): the word and line checks read the run's own document.
 
 ```sh
-REPO=/Users/new/Developer/GitHub/cua/.claude/worktrees/fix-200; cd "$REPO"
+REPO=/Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-200; cd "$REPO"
 S="node scripts/cursor-sitting.mjs"; SC="node scripts/repl-parity/scenes-mac.mjs"; GD="node scripts/native-matrix/goldens-device.mjs"
 RUN="$HOME/.local/share/cua-200/run"; OUT200="$REPO/docs/evidence/2026-10-30-macos-agent-cursor/item-200"
 # before (unattended, nothing drawn): the Swift tools compiled into the harness cache, every step printed
@@ -613,7 +613,7 @@ fixture down and up again for every variant, and each `up` refuses while TextEdi
 window that is not the run's, or Finder is hidden: quit TextEdit and close Finder's windows first.
 
 ```sh
-REPO=/Users/new/Developer/GitHub/cua/.claude/worktrees/fix-244; cd "$REPO"
+REPO=/Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-244; cd "$REPO"
 S="node scripts/cursor-sitting.mjs"; SC="node scripts/repl-parity/scenes-mac.mjs"
 RUN="$HOME/.local/share/cua-244/run"; OUT244="$REPO/docs/evidence/2026-10-30-macos-agent-cursor/item-244"
 # before (unattended, nothing drawn): the fixture built, the target guard's probe compiled, every step printed
@@ -701,7 +701,7 @@ screen, the operator sends the only message allowed besides a stop: one line say
 owner's "done".
 
 ```sh
-REPO=/Users/new/Developer/GitHub/cua/.claude/worktrees/fix-187b; cd "$REPO"
+REPO=/Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-187b; cd "$REPO"
 S="node scripts/cursor-sitting.mjs"; SC="node scripts/repl-parity/scenes-mac.mjs"
 SLOT="$HOME/.local/share/cua-187"; RUN="$SLOT/run"; OUT187="$REPO/docs/evidence/2026-10-30-macos-agent-cursor/item-187-reslot2"
 SAVED="$SLOT/engine-before-reslot"; ASIDE="$SLOT/engine-reslot"
@@ -895,7 +895,7 @@ appears, and on 11-05 none did). This takes about 10–16 minutes:
 `control-build --dry-run` prints the two build ids that the `engine status` readings below must show.
 
 ```sh
-REPO=/Users/new/Developer/GitHub/cua/.claude/worktrees/fix-187b; cd "$REPO"
+REPO=/Users/owner/Developer/GitHub/cua/.claude/worktrees/fix-187b; cd "$REPO"
 S="node scripts/cursor-sitting.mjs"; SC="node scripts/repl-parity/scenes-mac.mjs"
 SLOT="$HOME/.local/share/cua-187-isolate"; RUN="$SLOT/run"; OUTI="$REPO/docs/evidence/2026-10-30-macos-agent-cursor/item-187-isolate"
 $S save --home "$HOME" --to "$SLOT/engine-owner"                                   # the owner's engine first

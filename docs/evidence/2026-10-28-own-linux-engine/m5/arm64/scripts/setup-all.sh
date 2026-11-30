@@ -3,7 +3,7 @@
 # main's comparison checkout (for ruling 743's npm test comparison; no xprobe), the acceptance home's own install, then
 # Chrome (F2) read. Logs beside this script.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task99
 H3=f6275fb600ae719f29cf32b206676e1a70a02e26
 L="$D/locked.sh t7-arm64"

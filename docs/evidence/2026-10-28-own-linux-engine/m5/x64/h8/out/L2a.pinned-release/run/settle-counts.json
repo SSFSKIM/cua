@@ -12,7 +12,7 @@
      "lane": "reader",
      "pid": 3716329,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -33,7 +33,7 @@
      "lane": "stub-activating",
      "pid": 3717224,
      "build": "unidentified",
-     "bin": "/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64/scripts/linux-engine-diff/stub-activating.mjs",
+     "bin": "/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/t129-x64/scripts/linux-engine-diff/stub-activating.mjs",
      "argv": [
       "server"
      ],
@@ -53,7 +53,7 @@
      "lane": "pinned",
      "pid": 3718362,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -73,7 +73,7 @@
      "lane": "newest",
      "pid": 3719456,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -93,7 +93,7 @@
      "lane": "cua",
      "pid": 3720596,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -113,7 +113,7 @@
      "lane": "cua:0ms",
      "pid": 3721705,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -139,7 +139,7 @@
      "lane": "newest",
      "pid": 3722938,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -159,7 +159,7 @@
      "lane": "cua",
      "pid": 3723821,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -179,7 +179,7 @@
      "lane": "cua:0ms",
      "pid": 3724553,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -205,7 +205,7 @@
      "lane": "pinned",
      "pid": 3725130,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -225,7 +225,7 @@
      "lane": "cua",
      "pid": 3725843,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -245,7 +245,7 @@
      "lane": "cua:0ms",
      "pid": 3726290,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -271,7 +271,7 @@
      "lane": "pinned",
      "pid": 3726669,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -291,7 +291,7 @@
      "lane": "newest",
      "pid": 3727020,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -311,7 +311,7 @@
      "lane": "cua:0ms",
      "pid": 3727283,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -337,7 +337,7 @@
      "lane": "pinned",
      "pid": 3727661,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -357,7 +357,7 @@
      "lane": "newest",
      "pid": 3727935,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -377,7 +377,7 @@
      "lane": "cua",
      "pid": 3728372,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -397,7 +397,7 @@
      "lane": "newest",
      "pid": 3728740,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -417,7 +417,7 @@
      "lane": "cua",
      "pid": 3729106,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -437,7 +437,7 @@
      "lane": "cua:0ms",
      "pid": 3729492,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -463,7 +463,7 @@
      "lane": "pinned",
      "pid": 3729881,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -483,7 +483,7 @@
      "lane": "cua",
      "pid": 3730270,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -503,7 +503,7 @@
      "lane": "cua:0ms",
      "pid": 3730652,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -529,7 +529,7 @@
      "lane": "pinned",
      "pid": 3731086,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -549,7 +549,7 @@
      "lane": "newest",
      "pid": 3731499,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -569,7 +569,7 @@
      "lane": "cua:0ms",
      "pid": 3731867,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -595,7 +595,7 @@
      "lane": "pinned",
      "pid": 3732255,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -615,7 +615,7 @@
      "lane": "newest",
      "pid": 3732691,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -635,7 +635,7 @@
      "lane": "cua",
      "pid": 3733101,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -655,7 +655,7 @@
      "lane": "pinned",
      "pid": 3733611,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -675,7 +675,7 @@
      "lane": "newest",
      "pid": 3734031,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -695,7 +695,7 @@
      "lane": "cua",
      "pid": 3734407,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -715,7 +715,7 @@
      "lane": "cua:0ms",
      "pid": 3734791,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -741,7 +741,7 @@
      "lane": "cua",
      "pid": 3735177,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -761,7 +761,7 @@
      "lane": "cua:0ms",
      "pid": 3735540,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -787,7 +787,7 @@
      "lane": "pinned",
      "pid": 3735917,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -807,7 +807,7 @@
      "lane": "newest",
      "pid": 3736283,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -827,7 +827,7 @@
      "lane": "cua:0ms",
      "pid": 3736730,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -853,7 +853,7 @@
      "lane": "pinned",
      "pid": 3737104,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -873,7 +873,7 @@
      "lane": "newest",
      "pid": 3737472,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -893,7 +893,7 @@
      "lane": "cua",
      "pid": 3737824,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -913,7 +913,7 @@
      "lane": "pinned",
      "pid": 3738194,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -933,7 +933,7 @@
      "lane": "newest",
      "pid": 3738559,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -953,7 +953,7 @@
      "lane": "cua",
      "pid": 3738913,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -973,7 +973,7 @@
      "lane": "cua:0ms",
      "pid": 3739278,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -999,7 +999,7 @@
      "lane": "newest",
      "pid": 3739573,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],
@@ -1019,7 +1019,7 @@
      "lane": "cua",
      "pid": 3739918,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server"
      ],
@@ -1039,7 +1039,7 @@
      "lane": "cua:0ms",
      "pid": 3740284,
      "build": "unidentified",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/engine/linux/cua-engine",
      "argv": [
       "server",
       "--drag-step-ms",
@@ -1065,7 +1065,7 @@
      "lane": "pinned",
      "pid": 3740661,
      "build": "vendor",
-     "bin": "/Users/new/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
+     "bin": "/Users/owner/.local/share/cua-171/m5/home-x64-043/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64",
      "argv": [
       "server"
      ],

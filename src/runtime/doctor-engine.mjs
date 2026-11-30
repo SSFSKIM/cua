@@ -11,7 +11,7 @@
 // When cua's engine is preferred, the row reads the approved location through engine.mjs inspectEngine: the bundle and
 // its records, the signature as a match and a kind (never the identity), and an engine's `status`, which gives the
 // three grants (Input Monitoring the intervention tap's), whether the socket's owner is the approved bundle, the probe
-// mode's ability, the route-4 overrides the engine read at launch, the apps `routeAdvice` names and the agent cursor's
+// mode's ability, whether keys reach remote-view panels (`actualPid`, #582), the route-4 overrides the engine read at launch, the apps `routeAdvice` names and the agent cursor's
 // device switch (`cursor: on`, or `cursor: off (engine.json)`; #235), the running engine's, else engine.json's, and the
 // device mode sessions here run it in (#282: launch.mjs desktopModeFor, as on Linux; an invalid one fails the row). An
 // engine already running is read and left alone. Only when sessions do drive cua's engine does inspectEngine launch the approved bundle
@@ -23,7 +23,8 @@
 // unknown setting, an engine.json the engine refuses to start with, a bundle that is not cua's engine, the engine
 // unreadable or unlaunchable, another engine at the socket, Accessibility or Screen Recording not granted); `warn`
 // where sessions run with less than the design means (the default's fallback to the vendor engine, Input Monitoring
-// missing so intervention detection is off, the signature not the configured identity's, route 3 advising an override,
+// missing so intervention detection is off, `_AXUIElementGetActualPid` unavailable so keys never reach a remote-view
+// panel, the signature not the configured identity's, route 3 advising an override,
 // an engine doctor launched and could not stop, the approved build not this plugin's engine source); `skip` where cua's
 // engine is not preferred; else `pass`. The probe's ability is reported, not judged.
 // The service's minimum (#117 M5, R4; src/services/engine/client.mjs MIN_ENGINE_VERSION): an approved engine older
@@ -39,17 +40,20 @@
 // engine, cua-engine in the cua home: the engine sessions here run (the installed one, or what CUA_LINUX_ENGINE_BIN
 // names), its version, release and SHA-256 against this cua's pin, or that it is a local build (`cua engine build`), an
 // older release or an unknown file; the service that drives it (`cua`, cua's own Linux service, src/services/engine/
-// linux; the vendor's engine runs behind the vendor's); the device mode; and the engine's capability report. For the
-// report doctor starts the engine as a session's service does (the version check, `server --desktop <mode>`,
-// `capabilities` first), with the session's display and bus, and stops it once it has answered; it starts nothing
-// while cua's engine is not what sessions run, no file it does not recognize, and nothing without a display, since the
-// engine starts only on one (the report is then unread, and the display row says why). `pass` for the pinned engine
-// with every capability; `warn` for a local build, an older release, CUA_LINUX_ENGINE_BIN, the default's fallback (no
-// engine installed, or, #171 M5's F5, one older than this cua needs or whose record does not match it: the row says
-// which, and that `cua install --engine` replaces it), an unread report for want of a display, or a capability the
-// backend lacks; `fail` for refused sessions, an unknown or unexecutable file, an invalid device mode, or an engine
-// whose report fails as a session's start would; `skip` while the vendor's engine is preferred.
+// linux); the device mode; and the engine's capability report. For the report doctor starts the engine as a session's
+// service does (the version check, `server --desktop <mode>`, `capabilities` first), with the session's display and
+// bus, and stops it once it has answered; it starts nothing while cua's engine is not what sessions run, no file it does
+// not recognize, and nothing without a display, since the engine starts only on one (the report is then unread, and the
+// display row says why). `pass` for the pinned engine with every capability; `warn` for a local build, a recorded
+// release behind or ahead of the pin, CUA_LINUX_ENGINE_BIN, an unread report for want of a display, or a capability the
+// backend lacks; `fail` for sessions refused while cua's engine is preferred, by the default too (since #171 M6a's F3 no
+// other engine stands in: none installed, one older than this cua needs or whose record does not match it), a vendor
+// selection, which cua 0.30.0 retired on Linux (M6b: engine_retired, with the selection's sentence and what the home
+// holds), an unknown or unexecutable file, an invalid device mode, or an engine whose report fails as a session's start
+// would. Every remedy names this cua's own installer by its absolute path, `node <this cua>/bin/cua.mjs install
+// --engine` (ruling 1110).
 import {realpathSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {homedir} from 'node:os';
 import {CuaError} from './errors.mjs';
 import {BUNDLE_ID, engineBuild} from './engine-bundle.mjs';
@@ -60,8 +64,10 @@ import {readEngineSettings} from './engine-sign.mjs';
 import {desktopModeFor, nativeEngineSetting} from './launch.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION} from '../services/engine/client.mjs';
 import {desktopSessionEnv} from './linux-desktop.mjs';
-import {inspectLinuxEngine, loadEnginePin} from './linux-engine.mjs';
-import {MIN_ENGINE_VERSION} from '../services/engine/linux/client.mjs';
+import {ENGINE_BINARY, ENGINE_RECORD, inspectLinuxEngine, linuxEngineDir, loadEnginePin} from './linux-engine.mjs';
+import {realHome} from './layout.mjs';
+import {outsideVendorTree} from './vendor-tree.mjs';
+import {ownInstaller} from './manifest.mjs';
 import {surfacesFrom} from '../mcp/surface.mjs';
 
 const result = (name, status, detail) => ({name, status, detail});
@@ -79,14 +85,19 @@ export const defaultSourceBuild = () => { try { return engineBuild(); } catch { 
 export const defaultPendingEngine = ({env}) => pendingEngine({dir: engineDirectory(env.HOME || homedir())});
 
 // The Linux engine placed in the cua home, against this cua's pin (src/runtime/linux-engine.mjs inspectLinuxEngine); a
-// pin this checkout cannot parse is reported as none, with why (`pinProblem`).
+// pin this checkout cannot parse is reported as none, with why (`pinProblem`). The engine and its record are read where
+// the selection reads them (launch.mjs linuxEngineFor): resolved by vendor-tree.mjs outsideVendorTree, so one that leads
+// into the vendor's tree, or does not resolve, reads as absent, and nothing under that tree is read.
 export function defaultInspectLinuxEngine({home, arch}) {
+  const real = realHome(home);
+  const resolved = name => outsideVendorTree(join(linuxEngineDir(real), name), real).real ?? null;
+  const at = {engine: resolved(ENGINE_BINARY), record: resolved(ENGINE_RECORD)};
   let pin = null, pinProblem = null;
   try { pin = loadEnginePin(); } catch (error) {
     if (!(error instanceof CuaError)) throw error;
     pinProblem = error.message;
   }
-  return {...inspectLinuxEngine({home, arch, pin}), ...(pinProblem ? {pinProblem} : {})};
+  return {...inspectLinuxEngine({home, arch, pin, at}), ...(pinProblem ? {pinProblem} : {})};
 }
 
 // The capability report of the Linux engine at `path`, started as cua's service starts it (its client: the version
@@ -134,10 +145,10 @@ export async function engineCheck({env, platform, arch = process.arch, home, ses
   try { preferred = nativeEngineSetting({env, platform, config, ...(engine.defaultEngine ? {defaultEngine: engine.defaultEngine} : {})}); } catch (error) {
     if (!(error instanceof CuaError)) throw error;
     const refused = {code: error.code, message: error.message};
-    return {row: result('engine', 'fail', `${error.message}; every ${linux ? 'Linux' : 'macOS'} computer session is refused (${error.code})`),
+    return {row: result('engine', 'fail', `${error.message}; every ${linux ? 'Linux' : 'macOS'} computer session is refused (${error.code})${linux ? `: ${SETTING_FIX.engine}` : ''}`),
       report: linux ? {...linuxReport({refused, preferred: null}), reason: error.code} : {...notApplicable(error.code), refused}};
   }
-  const refused = session.code ? {code: session.code, message: session.message} : null;
+  const refused = session.code ? {code: session.code, message: session.message, ...(session.hint ? {hint: session.hint} : {})} : null;
   const selection = {selected: refused ? null : session.engine?.engine ?? null, reason: refused ? refused.code : session.engine?.reason ?? null, refused,
     preferred: {engine: preferred.engine, reason: preferred.reason}};
   if (linux) return linuxRow(selection, {env, config, session, facts: inspectLinux({home, arch}), readCapabilities});
@@ -172,7 +183,7 @@ const SOURCE_WORDS = {
 
 function notApplicable(reason) {
   return {selected: null, reason, refused: null, preferred: null, bundle: null, exists: null, version: null, build: null, approved: null, approvedBuild: null, approvedAt: null,
-    pending: null, signature: null, running: null, launched: null, statusError: null, socket: null, permissions: UNREAD, probe: {canPostHid: null}, routes: null, routeAdvice: null};
+    pending: null, signature: null, running: null, launched: null, statusError: null, socket: null, permissions: UNREAD, probe: {canPostHid: null}, actualPid: null, routes: null, routeAdvice: null};
 }
 
 // ---- the vendor's engine preferred ----
@@ -199,37 +210,52 @@ function vendorRow(selection, records, builds) {
 // ---- Linux (#171) ----
 
 // The report's facts on Linux: the selection; `runs`, the engine sessions here run ({path, source: 'installed' |
-// 'override'}, null when they run the vendor's); `installed`, what the cua home holds (inspectLinuxEngine's facts, null
-// when unread); `pinned`, this cua's pin for this machine; `service`, what drives the engine (`cua`, cua's own Linux
-// service, or `vendor`; null when refused); and where cua's engine runs, the device mode and its capability report
-// (`capabilities`, or why it is unread, `capabilitiesUnread`).
+// 'override'}, null when refused); `installed`, what the cua home holds (inspectLinuxEngine's facts, null when unread);
+// `pinned`, this cua's pin for this machine; `service`, what drives the engine (`cua`, cua's own Linux service; null
+// when refused); and where cua's engine runs, the device mode and its capability report (`capabilities`, or why it is
+// unread, `capabilitiesUnread`).
 function linuxReport({selected = null, reason = null, refused = null, preferred = null, facts = null, runs = null, desktop = null}) {
-  const service = selected === null ? null : selected === 'cua' ? 'cua' : 'vendor';
+  const service = selected === 'cua' ? 'cua' : null;
   const installed = facts && {path: facts.path, exists: facts.exists, executable: facts.executable, sha256: facts.sha256, version: facts.version, build: facts.build,
     release: facts.release, current: facts.current};
   return {selected, reason, refused, preferred, service, runs, installed, pinned: facts?.pinned ?? null, desktop, capabilities: null, capabilitiesUnread: null};
 }
 
 const PIN_NOTE = 'runtime/engine/linux-engine.json comes with the engine\'s first release';
+// The remedy every Linux engine sentence names: this cua's own installer by its absolute path, with --engine (#171 M6a,
+// ruling 1110; manifest.mjs ownInstaller).
+const engineInstall = () => `\`${ownInstaller().command} --engine\``;
 // What the cua home holds, judged against this cua's pin: `say(status, text)` records a verdict where it is short of the
 // pinned engine.
 function linuxHeld(facts, say) {
   const {path, pinned} = facts;
+  const install = engineInstall();
   const pinWords = facts.pinProblem ? `this cua's pin cannot be read (${facts.pinProblem})` : `this cua pins none yet (${PIN_NOTE})`;
-  if (!facts.exists) return pinned ? `no engine is installed in this cua home (${path}): cua install --engine installs the pinned cua-engine ${pinned.version} (${pinned.release})`
+  if (!facts.exists) return pinned ? `no engine is installed in this cua home (${path}): ${install} installs the pinned cua-engine ${pinned.version} (${pinned.release})`
     : `no engine is installed in this cua home (${path}), and ${pinWords}: cua engine build installs a local build`;
   const words = facts.build === 'pinned' && facts.current ? `the pinned cua-engine ${facts.version} (${facts.release}) at ${path}, SHA-256 ${facts.sha256}`
-    : facts.build === 'pinned' ? say('warn', `cua-engine ${facts.version} from ${facts.release} at ${path} (SHA-256 ${facts.sha256}), ${pinned ? `which is not this cua's pinned ${pinned.version}: cua install --engine replaces it` : `and ${pinWords}`}`)
-    : facts.build === 'local' ? say('warn', `a local build of cua-engine ${facts.version} at ${path} (cua engine build), SHA-256 ${facts.sha256}, not the pinned engine (${pinned ? `${pinned.version}; cua install --engine puts it back` : 'this cua pins none yet'})`)
-    : say('fail', `the file at ${path} (SHA-256 ${facts.sha256}) is neither this cua's pinned engine nor a build cua recorded: cua install --engine replaces it`);
-  return facts.executable ? words : `${words}; ${say('fail', 'it is not executable, so no session runs it: cua install --engine places it again')}`;
+    : facts.build === 'pinned' ? say('warn', `cua-engine ${facts.version} from ${facts.release} at ${path} (SHA-256 ${facts.sha256}), ${pinned ? `which is not this cua's pinned ${pinned.version}: ${install} replaces it` : `and ${pinWords}`}`)
+    : facts.build === 'local' ? say('warn', `a local build of cua-engine ${facts.version} at ${path} (cua engine build), SHA-256 ${facts.sha256}, not the pinned engine (${pinned ? `${pinned.version}; ${install} puts it back` : 'this cua pins none yet'})`)
+    : say('fail', `the file at ${path} (SHA-256 ${facts.sha256}) is neither this cua's pinned engine nor a build cua recorded: ${install} replaces it`);
+  return facts.executable ? words : `${words}; ${say('fail', `it is not executable, so no session runs it: ${install} places it again`)}`;
+}
+// What the cua home holds, as facts alone, for a row whose one remedy is another sentence's (a vendor selection's,
+// #171 M6b's §2.3): never a command.
+function linuxHeldFacts(facts) {
+  const {path, pinned} = facts;
+  if (!facts.exists) return `no engine is installed in this cua home (${path})`;
+  const words = facts.build === 'pinned' && facts.current ? `the pinned cua-engine ${facts.version} (${facts.release}) at ${path}, SHA-256 ${facts.sha256}`
+    : facts.build === 'pinned' ? `cua-engine ${facts.version} from ${facts.release} at ${path} (SHA-256 ${facts.sha256})${pinned ? `, which is not this cua's pinned ${pinned.version}` : ''}`
+    : facts.build === 'local' ? `a local build of cua-engine ${facts.version} at ${path}, SHA-256 ${facts.sha256}, not the pinned engine`
+    : `the file at ${path} (SHA-256 ${facts.sha256}), neither this cua's pinned engine nor a build cua recorded`;
+  return facts.executable ? words : `${words}, not executable`;
 }
 
-// Why the default keeps the vendor's engine though one of cua's is installed (launch.mjs nativeEngineFor; #171 M5, F5
-// and F5a), from what the inspection read.
-const DEFAULT_FALLBACK = {
-  engine_outdated: facts => `the installed cua-engine ${facts.version} is older than ${MIN_ENGINE_VERSION}, which this cua needs, so`,
-  engine_unrecorded: () => 'the installed engine\'s install.json does not match its file, so its version is unknown and',
+// The correction of a Linux setting no installer can fix: where it is set, what it may name (cua alone there since
+// 0.30.0, which retired the vendor's engine).
+const SETTING_FIX = {
+  engine: 'name cua there, or remove the setting for the default',
+  desktop: 'name shared or dedicated there, or remove the setting for shared',
 };
 
 const DESKTOP_WORDS = {
@@ -241,30 +267,38 @@ const DESKTOP_WORDS = {
 async function linuxRow(selection, {env, config, session, facts, readCapabilities}) {
   const verdicts = [];
   const say = (status, text) => { verdicts.push(status); return text; };
-  const held = linuxHeld(facts, say);
   const source = SOURCE_WORDS[selection.preferred.reason];
   const report = linuxReport({...selection, facts});
+  const {refused} = selection;
   if (selection.preferred.engine === 'vendor') {
-    const why = selection.preferred.reason === 'default' ? 'the default engine is the vendor\'s' : source('vendor');
-    const serves = selection.refused ? `; sessions here are refused (${selection.refused.code}; see repl.host)` : ', so Linux computer sessions use the vendor\'s sky_linux helper behind the vendor\'s service';
-    return {row: result('engine', 'skip', `cua's engine is not selected: ${why}${serves}. CUA_NATIVE_ENGINE=cua, or "engine": "cua" in ${SETTINGS}, selects cua's own: ${held}`), report};
+    // The vendor's engine, retired on Linux by cua 0.30.0 (#171 M6b): every computer session is refused at the open
+    // (launch.mjs linuxEngineFor), in the selection's own words. A session refused before its engine is asked for is
+    // repl.host's to fail. What the home holds is said as facts: the selection's sentence is the row's one remedy.
+    const selected = `the vendor's engine is selected (${source('vendor')})`;
+    if (refused?.code !== 'engine_retired') return {row: result('engine', 'skip', `${selected}; sessions here are refused (${refused?.code}; see repl.host)`), report};
+    return {row: result('engine', 'fail', `${selected}, and every Linux computer session is refused (${refused.code}; see repl.host): ${refused.message}; ${refused.hint}; `
+      + `in this home: ${linuxHeldFacts(facts)}`), report};
   }
-  if (selection.refused) return {row: result('engine', 'fail', `cua's engine is preferred (${source('cua')}), but sessions here are refused (${selection.refused.code}; see repl.host): ${held}`), report};
-  if (selection.selected !== 'cua') {
-    const fallback = DEFAULT_FALLBACK[selection.reason];
-    return {row: result('engine', 'warn', fallback ? `cua's engine is the default, but ${fallback(facts)} Linux computer sessions keep the vendor's sky_linux helper until cua install --engine replaces it (${selection.reason}): ${held}`
-      : `cua's engine is the default, but none is installed, so Linux computer sessions keep the vendor's sky_linux helper (${selection.reason}): ${held}`), report};
-  }
+  // cua's engine preferred, by the default too, runs or is refused at the open (#171 M6a, F3): no other engine stands
+  // in for it.
+  // The selection's own sentence and remedy (an engine's refusal names the engine's installer; a Node's or a setting's,
+  // their own), never the installed engine's facts in its place.
+  if (refused)
+    return {row: result('engine', 'fail', `cua's engine is preferred (${source('cua')}), but sessions here are refused (${refused.code}): ${refused.message}${refused.hint ? `; ${refused.hint}` : ''}`), report};
+
   const bin = session.engine.bin;
-  const runs = bin.source === 'override'
-    ? say('warn', `${bin.path}, which CUA_LINUX_ENGINE_BIN names in place of the installed engine (a harness setting), ${SERVICE_WORDS}; installed: ${held}`)
-    : `${held}, ${SERVICE_WORDS}`;
   const device = deviceMode({env, config});
   const desktop = device.desktop;
-  const mode = device.verdict ? say(device.verdict, device.words) : device.words;
+  const mode = device.verdict ? say(device.verdict, `${device.words}: ${SETTING_FIX.desktop}`) : device.words;
   // An invalid device mode has failed the row already, and no session starts the engine in it.
   const caps = desktop ? await linuxCapabilities({bin, facts, desktop: desktop.mode, env, readCapabilities}) : {report: null, unread: 'the device mode is invalid', words: ''};
   if (caps.verdict) verdicts.push(caps.verdict);
+  // A start that failed as a session's would carries the row's one remedy (#171 M6b, fix wave 2), so what the home holds
+  // is then said as facts alone.
+  const held = caps.startFailed ? linuxHeldFacts(facts) : linuxHeld(facts, say);
+  const runs = bin.source === 'override'
+    ? say('warn', `${bin.path}, which CUA_LINUX_ENGINE_BIN names in place of the installed engine (a harness setting), ${SERVICE_WORDS}; installed: ${held}`)
+    : `${held}, ${SERVICE_WORDS}`;
   return {row: result('engine', worst(verdicts), `cua's engine is selected (${source('cua')}): sessions here run ${runs}; ${mode}${caps.words}`),
     report: {...report, service: 'cua', runs: {path: bin.path, source: bin.source}, desktop, capabilities: caps.report, capabilitiesUnread: caps.unread}};
 }
@@ -275,7 +309,7 @@ const NO_DISPLAY = /failed to connect to the X server/;
 const noDisplay = why => ({verdict: 'warn', words: `; its capability report is unread: no X display is reachable here (${why}; see display), and cua-engine starts only on one`});
 
 // The capability report of the engine sessions here run, read as a session's start reads it, with the desktop session
-// the launch hands a session -> {report, unread, verdict?, words}. The engine is started only where a session would
+// the launch hands a session -> {report, unread, verdict?, startFailed?, words}. The engine is started only where a session would
 // start it: a file cua placed or recorded, or the one CUA_LINUX_ENGINE_BIN names, on a display.
 async function linuxCapabilities({bin, facts, desktop, env, readCapabilities}) {
   if (bin.source !== 'override' && facts.build !== 'pinned' && facts.build !== 'local') {
@@ -288,7 +322,16 @@ async function linuxCapabilities({bin, facts, desktop, env, readCapabilities}) {
     report = await readCapabilities({path: bin.path, desktop, env: {...desktopSessionEnv(env), ...(env.HOME ? {HOME: env.HOME} : {})}});
   } catch (error) {
     if (NO_DISPLAY.test(error.message)) return {report: null, unread: error.message, ...noDisplay(error.message)};
-    return {report: null, unread: error.message, verdict: 'fail', words: `; its capability report could not be read, and sessions here fail the same way: ${error.message}`};
+    // The remedy, in the selection's form (#171 M6b, §2.1), one for the whole row: for an engine CUA_LINUX_ENGINE_BIN
+    // names, its unset as the prerequisite, then the one command, since the home may hold no engine to fall back to; an
+    // installed one may be placed again, and the session's environment (display, bus, sandbox) is what doctor's other
+    // rows describe. The client's own sentence stays as it is (N5): where it already names the installer, the row adds
+    // only the prerequisite.
+    const named = error.message.includes(ownInstaller().command);
+    const remedy = bin.source === 'override' ? (named ? 'unset CUA_LINUX_ENGINE_BIN before running it' : `unset CUA_LINUX_ENGINE_BIN, then run ${engineInstall()}`)
+      : `${named ? '' : `if the engine is at fault, run ${engineInstall()} to place the pinned one again; `}the display, accessibility and sandbox rows describe the session's environment`;
+    return {report: null, unread: error.message, verdict: 'fail', startFailed: true,
+      words: `; its capability report could not be read, and sessions here fail the same way: ${error.message}; ${remedy}`};
   }
   const {CANNOT} = await import('../services/engine/linux/methods.mjs');   // the service's words, loaded only on Linux
   const lacking = Object.keys(CANNOT).filter(key => [undefined, null, false].includes(key.split('.').reduce((at, part) => at?.[part], report)));
@@ -316,6 +359,9 @@ function factsReport(selection, facts, settings) {
     signature: facts.signature, running: facts.running, launched: facts.launch, statusError: facts.statusError,
     socket: {path: status?.socket ?? null, ownerIsApproved: status ? ownsSocket(facts) : null},
     permissions, probe: {canPostHid: owned ? status.canPostHid === true : null},
+    // #582: whether the engine resolved _AXUIElementGetActualPid (keys reach a remote-view panel's service); null when
+    // unread, or for an engine older than the field.
+    actualPid: owned && typeof status.actualPid === 'boolean' ? status.actualPid : null,
     routes: status ? status.routes ?? {} : settings.routes, routeAdvice: status ? status.routeAdvice ?? [] : null,
     // The agent cursor's device switch: the running engine's ('on' | 'off'; null for one with no cursor), else engine.json's.
     cursor: status ? (status.cursor === 'on' || status.cursor === 'off' ? status.cursor : null) : settings.cursor === false ? 'off' : 'on',
@@ -355,16 +401,27 @@ function notInUseRow(selection, facts, settings, builds, fallback) {
 }
 
 // Why the bundle at the approved location is not the approved engine, and what to run. A build pending beside it is
-// what approve takes first, unless it is older than the minimum, when approving it would not be used. The pending build
-// is `builds.pending` (engine-minimum.mjs pendingEngine, the slot authoritative): the one answer the session's notice and
-// this row's opening line read too (ruling 1148).
-function installState(facts, builds) {
+// what approve takes first, unless it is older than the minimum, when approving it would not be used (the whole-branch
+// review's scalpel-3#5): install builds this plugin's engine pending in its place, unless the bundle at the approved path
+// already is this plugin's engine source signed by the configured identity, which install leaves as it is, pending build
+// and all (engine.mjs buildEngine: the same build signed as asked); one unsigned, unreadably signed or signed otherwise
+// install rebuilds pending, and approve would refuse it, so then nothing is advised removed. The pending build is
+// `builds.pending` (engine-minimum.mjs pendingEngine, the slot authoritative): the one answer the session's notice and
+// this row's opening line read too (ruling 1148); only a build in the pending slot (`facts.pending`) is advised removed.
+function installState(facts, {pending: found, source, minimum}) {
   const at = facts.bundlePath;
-  const pending = builds.pending?.bundlePath ? builds.pending : null;
-  const here = facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`;
-  if (pending && !pendingMeetsMinimum(pending, builds.minimum))
-    return `${here}, and build ${shortBuild(pending.build)} is pending beside it (${pending.bundlePath}), but its version ${pending.engineVersion} is older than ${builds.minimum}, the oldest this cua drives, so approving it would not be used: ${outdatedRemedy(pending, builds.minimum)}`;
-  if (pending) return `${here}, and build ${shortBuild(pending.build)} is pending beside it (${pending.bundlePath}): cua engine approve, with the owner at the console, puts it in place and approves it`;
+  // The slot's own read stands in when pendingEngine names no bundle; a build whose version is not read is still the one
+  // to approve.
+  const pending = found?.bundlePath ? found : facts.pending ?? null;
+  if (pending) {
+    const state = `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(pending.build)} is pending beside it (${pending.bundlePath})`;
+    if (pending !== found || pendingMeetsMinimum(pending, minimum)) return `${state}: cua engine approve, with the owner at the console, puts it in place and approves it`;
+    const stale = `${state}, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
+    if (!(facts.pending?.bundlePath === pending.bundlePath && facts.exists && source && facts.build === source && facts.signature?.identityMatches === true)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
+    const slot = dirname(pending.bundlePath);
+    return `${stale}, and the bundle at ${at} already is this plugin's engine source, which cua install --engine leaves as it is: `
+      + `remove ${slot} and ${join(dirname(slot), 'pending.json')}, then cua engine approve (the owner at the console) approves that bundle`;
+  }
   if (!facts.exists) return `no bundle at ${at}: build it with cua install --engine, then approve it with cua engine approve (the owner at the console)`;
   if (facts.approved === null) return `the signature of the bundle at ${at} could not be read (${facts.signature?.reason ?? 'unknown'}), so it is not taken as approved; codesign may be waiting behind a prompt at the console`;
   if (facts.approvedBuild && facts.approvedBuild !== facts.build) return `the bundle at ${at} is build ${shortBuild(facts.build)}, but approved.json approves build ${shortBuild(facts.approvedBuild)}: run cua engine approve with the owner at the console`;
@@ -384,6 +441,9 @@ function installedRow(selection, facts, settings, device, builds) {
   if (report.socket.ownerIsApproved) {
     parts.push(...grantWords(facts.status, facts.bundlePath, say));
     parts.push(facts.status.canPostHid === true ? 'the probe mode can post HID events (cua-engine --probe keystroke)' : 'the probe mode cannot post HID events, so the harnesses\' keystroke cells refuse');
+    if (report.actualPid === true) parts.push('keys reach remote-view panels such as Open and Save (_AXUIElementGetActualPid)');
+    if (report.actualPid === false)
+      parts.push(say('warn', '_AXUIElementGetActualPid is unavailable on this macOS, so keys for a remote-view panel (an Open or Save panel) go to its app, which never passes them on: pressKey and typeText there do nothing'));
   }
   parts.push(...routeWords(report, settings, facts.status, say));
   parts.push(...cursorWords(report, settings, facts.status));
@@ -400,8 +460,14 @@ function buildWords(approvedBuild, {pending, source, minimum}, say) {
   const words = [];
   if (pending && pendingMeetsMinimum(pending, minimum))
     words.push(`a new build is pending; cua engine approve to use it (pending build ${shortBuild(pending.build)}, version ${pending.engineVersion}, built ${pending.builtAt ?? 'at an unknown time'})`);
-  else if (pending?.bundlePath)
-    words.push(`build ${shortBuild(pending.build)} is pending beside it, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used: cua install --engine builds this plugin's engine pending in its place`);
+  else if (pending?.bundlePath) {
+    // Install replaces it only when the approved build is not this plugin's source already; where it is, install is a
+    // no-op that keeps the pending build (engine.mjs buildEngine), and there is nothing to approve (scalpel-3#6).
+    const stale = `build ${shortBuild(pending.build)} is pending beside it, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
+    words.push(source && approvedBuild === source
+      ? `${stale}; the approved build already is this plugin's engine source, so nothing needs approving (cua install --engine leaves this pending build as it is)`
+      : `${stale}: cua install --engine builds this plugin's engine pending in its place`);
+  }
   else if (pending)
     words.push(`pending.json names build ${shortBuild(pending.build)}, which no bundle here holds: cua install --engine builds this plugin's engine pending`);
   const approvable = pending && pendingMeetsMinimum(pending, minimum) && pending.build === source;

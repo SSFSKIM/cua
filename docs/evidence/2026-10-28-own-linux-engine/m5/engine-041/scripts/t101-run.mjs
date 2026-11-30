@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [root, dir, name, ...args] = process.argv.slice(2);
-const HOLD = '/Users/new/.local/share/cua-171/hold-sittings';
+const HOLD = '/Users/owner/.local/share/cua-171/hold-sittings';
 const label = 'development run, not a release gate (task 101)';
 const refuse = (why) => {
   console.error(`refused: ${why}`);
@@ -34,7 +34,7 @@ const log = (file) => {
   return openSync(join(dir, file), 'a');
 };
 const { runOnPrivateDisplay } = await import(join(root, 'scripts/linux-engine-gate/display.mjs'));
-const firefox = '/Users/new/.local/share/cua-171/task59/bin';
+const firefox = '/Users/owner/.local/share/cua-171/task59/bin';
 const env = { ...process.env, PATH: existsSync(firefox) ? `${firefox}:${process.env.PATH}` : process.env.PATH };
 const result = await runOnPrivateDisplay({ dir, label, script: join(root, 'scripts/linux-engine-diff.mjs'), args: argv, cwd: root, env, out: log('stdout.log'), err: log('stderr.log') });
 const exit = result.code === 0 && result.clean ? 0 : 1;

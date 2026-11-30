@@ -9,7 +9,7 @@
 # CMDS names the commands file (default commands.txt; L4d at H7.1: commands-l4d.txt).
 # usage: [CMDS=<file name>] step.sh <step>
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task129
 step=$1
 LOCKED="$D/locked.sh task129-x64 "

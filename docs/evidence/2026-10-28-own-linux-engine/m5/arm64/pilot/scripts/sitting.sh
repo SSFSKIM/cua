@@ -11,7 +11,7 @@
 # launcher wrote it: the all-clear failed), every later :0 step is stopped.
 # usage: sitting.sh <suffix> <out root> <label dir suffix> <step:minutes>...
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task96
 suffix=$1; OUTROOT=$2; LABEL=$3; shift 3
 CMDS=$T/zero-commands$suffix.txt

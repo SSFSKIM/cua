@@ -1,0 +1,711 @@
+{
+  "ruling": 1198,
+  "approvedRuntime": "/Users/runner/Library/Application Support/cua",
+  "approvedEngine": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+  "sitting": "hosted-46204340204-2-c",
+  "started": "2026-11-29T04:42:36.951Z",
+  "clock": {
+    "jobStartedMs": 1795927138000,
+    "deadlineMs": 1795930956951
+  },
+  "tap": {
+    "app": "/Users/runner/Library/Caches/cua-harness/key-route/KeyRouteTap.app",
+    "bundleId": "io.github.ssfskim.cua.key-route-tap",
+    "grant": {
+      "decision": {
+        "entry": "Decision (2026-11-23, the owner: TCC rows may be written by kits on GitHub-hosted runners only, never on any of the owner's Macs (O0; ruling 1111)), docs/doperpowers/specs/2026-10-18-own-native-engine-design.md",
+        "commit": "db775127652ebae5e0c7d90b5f5e2785f8e5711e"
+      },
+      "client": "io.github.ssfskim.cua.key-route-tap",
+      "service": "kTCCServiceListenEvent",
+      "granted": true,
+      "sqlite": [
+        {
+          "op": "insert kTCCServiceListenEvent io.github.ssfskim.cua.key-route-tap",
+          "attempts": 1
+        },
+        {
+          "op": "read back",
+          "attempts": 1
+        }
+      ]
+    }
+  },
+  "inventory": {
+    "ready": true
+  },
+  "tcc": {
+    "engines": {
+      "unchanged": true,
+      "rows": 8,
+      "bookkeepingColumns": [
+        "last_modified",
+        "pid",
+        "pid_version",
+        "boot_uuid",
+        "last_reminded"
+      ]
+    }
+  },
+  "engines": {
+    "vendor": {
+      "exit": 1,
+      "complete": true,
+      "verdict": "no-verdict",
+      "problems": [],
+      "putBack": {
+        "ok": true,
+        "stopped": true,
+        "steps": {
+          "scenes-down": {
+            "ok": true,
+            "down": true,
+            "scenes": [
+              {
+                "scene": "electron",
+                "down": true,
+                "wasUp": false
+              },
+              {
+                "scene": "chrome",
+                "down": true,
+                "wasUp": false
+              },
+              {
+                "scene": "finder",
+                "down": true,
+                "wasUp": false
+              },
+              {
+                "scene": "textedit",
+                "down": true,
+                "stopped": 1,
+                "remaining": 0
+              }
+            ]
+          },
+          "engine-stop": {
+            "ok": true,
+            "wasRunning": false
+          },
+          "apps-check": {
+            "ok": true,
+            "running": {
+              "textedit": 0,
+              "chromeForTesting": 0,
+              "electronFixture": 0
+            }
+          },
+          "finder-check": {
+            "ok": true,
+            "runWindowGone": true,
+            "windowsAsAtBegin": true,
+            "keysAsSaved": true
+          },
+          "front-app": {
+            "ok": true,
+            "bundleId": "com.apple.UserNotificationCenter",
+            "reactivated": true,
+            "inFront": true
+          }
+        }
+      },
+      "capture": {
+        "state": "seen",
+        "window": [
+          1795927430537,
+          1795927431097
+        ],
+        "failures": [],
+        "events": [
+          {
+            "label": "panelService",
+            "tapPid": 12763,
+            "target": 12763,
+            "source": 13770,
+            "at": 1795927430597
+          }
+        ],
+        "unmatched": []
+      },
+      "keyRoute": {
+        "engine": "vendor",
+        "opened": {
+          "ok": true
+        },
+        "ax": {
+          "actualPid": 12763,
+          "actualPidAvailable": true,
+          "chain": [
+            {
+              "actualPid": 12763,
+              "depth": 0,
+              "pid": 12602,
+              "role": "AXList"
+            },
+            {
+              "actualPid": 12763,
+              "depth": 1,
+              "pid": 12602,
+              "role": "AXScrollArea"
+            },
+            {
+              "actualPid": 12763,
+              "depth": 2,
+              "pid": 12602,
+              "role": "AXScrollArea"
+            },
+            {
+              "actualPid": 12763,
+              "depth": 3,
+              "pid": 12602,
+              "role": "AXBrowser"
+            },
+            {
+              "actualPid": 12763,
+              "depth": 4,
+              "pid": 12602,
+              "role": "AXSplitGroup"
+            },
+            {
+              "actualPid": 12763,
+              "depth": 5,
+              "pid": 12602,
+              "role": "AXSplitGroup"
+            },
+            {
+              "actualPid": 12602,
+              "depth": 6,
+              "pid": 12602,
+              "role": "AXWindow"
+            },
+            {
+              "actualPid": 12602,
+              "depth": 7,
+              "pid": 12602,
+              "role": "AXApplication"
+            }
+          ],
+          "cuaKeyboardTarget": 12763,
+          "cuaPublicPidTarget": 12602,
+          "focused": {
+            "found": true,
+            "status": 0
+          },
+          "panel": {
+            "frame": {
+              "height": 448,
+              "width": 880,
+              "x": 520,
+              "y": 162
+            },
+            "up": true
+          },
+          "pid": 12602,
+          "processes": {
+            "12602": {
+              "activationPolicy": "regular",
+              "bundleId": "com.apple.TextEdit",
+              "finishedLaunching": true,
+              "running": true
+            },
+            "12763": {
+              "activationPolicy": "prohibited",
+              "bundleId": "com.apple.appkit.xpc.openAndSavePanelService",
+              "finishedLaunching": true,
+              "running": true
+            }
+          },
+          "routes": [
+            {
+              "how": "kCGWindowOwnerPID of each on-screen window whose bounds are the panel's AX frame (within 2 pt)",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "windowListAtPanelFrame"
+            },
+            {
+              "how": "kCGWindowOwnerPID of the frontmost layer-0 window under the panel's centre",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "windowListTopAtPanelCenter"
+            },
+            {
+              "how": "kCGWindowOwnerPID of the frontmost layer-0 on-screen window",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "frontmostWindowOwner"
+            },
+            {
+              "how": "NSRunningApplication.runningApplications(withBundleIdentifier: com.apple.appkit.xpc.openAndSavePanelService)",
+              "matchesActual": true,
+              "matchesSelected": true,
+              "pids": [
+                12763
+              ],
+              "read": true,
+              "route": "runningApplicationsPanelService"
+            },
+            {
+              "how": "AXUIElementGetPid of the focused element's AXWindow",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [],
+              "read": true,
+              "route": "axWindowPid"
+            },
+            {
+              "how": "AXUIElementGetPid of the app's AXFocusedWindow",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "appFocusedWindowPid"
+            },
+            {
+              "how": "AXUIElementGetPid of the system-wide AXFocusedUIElement",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "systemWideFocusedElementPid"
+            },
+            {
+              "how": "AXUIElementGetPid of the system-wide AXFocusedApplication",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "systemWideFocusedApplicationPid"
+            },
+            {
+              "how": "NSWorkspace.shared.frontmostApplication",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                12602
+              ],
+              "read": true,
+              "route": "frontmostApplication"
+            }
+          ],
+          "selectedAncestor": {
+            "depth": 0,
+            "pid": 12763
+          },
+          "staticReadingTarget": 12763,
+          "trusted": true
+        },
+        "tap": {
+          "start": {
+            "launched": true,
+            "ready": true,
+            "pid": 15175,
+            "listenAccess": true,
+            "taps": [
+              {
+                "created": true,
+                "label": "textedit",
+                "pid": 12602
+              },
+              {
+                "created": true,
+                "label": "panelService",
+                "pid": 12763
+              }
+            ]
+          },
+          "stop": {
+            "exited": true,
+            "killed": false,
+            "why": "stop",
+            "logRead": true,
+            "ready": true,
+            "rawEvents": [
+              {
+                "label": "panelService",
+                "tapPid": 12763,
+                "target": 12763,
+                "source": 13770,
+                "at": 1795927430597
+              }
+            ]
+          }
+        },
+        "press": {
+          "sent": true,
+          "at": [
+            1795927430587,
+            1795927430597
+          ],
+          "threw": null,
+          "closedByEngineView": true,
+          "route": null
+        },
+        "after": {
+          "ax": false,
+          "frame": null,
+          "trusted": true,
+          "unread": [],
+          "up": false,
+          "windowAtFrame": false
+        },
+        "cancel": null,
+        "closed": true,
+        "cleanup": []
+      }
+    },
+    "cua": {
+      "exit": 1,
+      "complete": true,
+      "verdict": "no-verdict",
+      "problems": [],
+      "putBack": {
+        "ok": true,
+        "stopped": true,
+        "steps": {
+          "scenes-down": {
+            "ok": true,
+            "down": true,
+            "scenes": [
+              {
+                "scene": "electron",
+                "down": true,
+                "wasUp": false
+              },
+              {
+                "scene": "chrome",
+                "down": true,
+                "wasUp": false
+              },
+              {
+                "scene": "finder",
+                "down": true,
+                "wasUp": false
+              },
+              {
+                "scene": "textedit",
+                "down": true,
+                "stopped": 1,
+                "remaining": 0
+              }
+            ]
+          },
+          "engine-stop": {
+            "ok": true,
+            "wasRunning": true,
+            "pid": 17191
+          },
+          "apps-check": {
+            "ok": true,
+            "running": {
+              "textedit": 0,
+              "chromeForTesting": 0,
+              "electronFixture": 0
+            }
+          },
+          "finder-check": {
+            "ok": true,
+            "runWindowGone": true,
+            "windowsAsAtBegin": true,
+            "keysAsSaved": true
+          },
+          "front-app": {
+            "ok": true,
+            "bundleId": "com.apple.UserNotificationCenter",
+            "reactivated": true,
+            "inFront": true
+          }
+        }
+      },
+      "capture": {
+        "state": "seen",
+        "window": [
+          1795927475754,
+          1795927476327
+        ],
+        "failures": [],
+        "events": [
+          {
+            "label": "panelService",
+            "tapPid": 16883,
+            "target": 16883,
+            "source": 17191,
+            "at": 1795927475827
+          }
+        ],
+        "unmatched": []
+      },
+      "keyRoute": {
+        "engine": "cua",
+        "opened": {
+          "ok": true
+        },
+        "ax": {
+          "actualPid": 16883,
+          "actualPidAvailable": true,
+          "chain": [
+            {
+              "actualPid": 16883,
+              "depth": 0,
+              "pid": 16742,
+              "role": "AXList"
+            },
+            {
+              "actualPid": 16883,
+              "depth": 1,
+              "pid": 16742,
+              "role": "AXScrollArea"
+            },
+            {
+              "actualPid": 16883,
+              "depth": 2,
+              "pid": 16742,
+              "role": "AXScrollArea"
+            },
+            {
+              "actualPid": 16883,
+              "depth": 3,
+              "pid": 16742,
+              "role": "AXBrowser"
+            },
+            {
+              "actualPid": 16883,
+              "depth": 4,
+              "pid": 16742,
+              "role": "AXSplitGroup"
+            },
+            {
+              "actualPid": 16883,
+              "depth": 5,
+              "pid": 16742,
+              "role": "AXSplitGroup"
+            },
+            {
+              "actualPid": 16742,
+              "depth": 6,
+              "pid": 16742,
+              "role": "AXWindow"
+            },
+            {
+              "actualPid": 16742,
+              "depth": 7,
+              "pid": 16742,
+              "role": "AXApplication"
+            }
+          ],
+          "cuaKeyboardTarget": 16883,
+          "cuaPublicPidTarget": 16742,
+          "focused": {
+            "found": true,
+            "status": 0
+          },
+          "panel": {
+            "frame": {
+              "height": 448,
+              "width": 880,
+              "x": 520,
+              "y": 162
+            },
+            "up": true
+          },
+          "pid": 16742,
+          "processes": {
+            "16742": {
+              "activationPolicy": "regular",
+              "bundleId": "com.apple.TextEdit",
+              "finishedLaunching": true,
+              "running": true
+            },
+            "16883": {
+              "activationPolicy": "prohibited",
+              "bundleId": "com.apple.appkit.xpc.openAndSavePanelService",
+              "finishedLaunching": true,
+              "running": true
+            }
+          },
+          "routes": [
+            {
+              "how": "kCGWindowOwnerPID of each on-screen window whose bounds are the panel's AX frame (within 2 pt)",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "windowListAtPanelFrame"
+            },
+            {
+              "how": "kCGWindowOwnerPID of the frontmost layer-0 window under the panel's centre",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "windowListTopAtPanelCenter"
+            },
+            {
+              "how": "kCGWindowOwnerPID of the frontmost layer-0 on-screen window",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "frontmostWindowOwner"
+            },
+            {
+              "how": "NSRunningApplication.runningApplications(withBundleIdentifier: com.apple.appkit.xpc.openAndSavePanelService)",
+              "matchesActual": true,
+              "matchesSelected": true,
+              "pids": [
+                16883
+              ],
+              "read": true,
+              "route": "runningApplicationsPanelService"
+            },
+            {
+              "how": "AXUIElementGetPid of the focused element's AXWindow",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [],
+              "read": true,
+              "route": "axWindowPid"
+            },
+            {
+              "how": "AXUIElementGetPid of the app's AXFocusedWindow",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "appFocusedWindowPid"
+            },
+            {
+              "how": "AXUIElementGetPid of the system-wide AXFocusedUIElement",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "systemWideFocusedElementPid"
+            },
+            {
+              "how": "AXUIElementGetPid of the system-wide AXFocusedApplication",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "systemWideFocusedApplicationPid"
+            },
+            {
+              "how": "NSWorkspace.shared.frontmostApplication",
+              "matchesActual": false,
+              "matchesSelected": false,
+              "pids": [
+                16742
+              ],
+              "read": true,
+              "route": "frontmostApplication"
+            }
+          ],
+          "selectedAncestor": {
+            "depth": 0,
+            "pid": 16883
+          },
+          "staticReadingTarget": 16883,
+          "trusted": true
+        },
+        "tap": {
+          "start": {
+            "launched": true,
+            "ready": true,
+            "pid": 18111,
+            "listenAccess": true,
+            "taps": [
+              {
+                "created": true,
+                "label": "textedit",
+                "pid": 16742
+              },
+              {
+                "created": true,
+                "label": "panelService",
+                "pid": 16883
+              }
+            ]
+          },
+          "stop": {
+            "exited": true,
+            "killed": false,
+            "why": "stop",
+            "logRead": true,
+            "ready": true,
+            "rawEvents": [
+              {
+                "label": "panelService",
+                "tapPid": 16883,
+                "target": 16883,
+                "source": 17191,
+                "at": 1795927475827
+              }
+            ]
+          }
+        },
+        "press": {
+          "sent": true,
+          "at": [
+            1795927475804,
+            1795927475827
+          ],
+          "threw": null,
+          "closedByEngineView": true,
+          "route": null
+        },
+        "after": {
+          "ax": false,
+          "frame": null,
+          "trusted": true,
+          "unread": [],
+          "up": false,
+          "windowAtFrame": false
+        },
+        "cancel": null,
+        "closed": true,
+        "cleanup": []
+      }
+    }
+  },
+  "leftovers": {
+    "tap": [],
+    "textedit": [],
+    "panels": 0
+  },
+  "cleanup": {
+    "ok": true,
+    "failures": []
+  },
+  "finished": "2026-11-29T04:44:43.522Z"
+}

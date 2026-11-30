@@ -1,7 +1,7 @@
 {
   "device": "cua-171-arm64",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-SsPLyu",
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-SsPLyu.home",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-SsPLyu",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-SsPLyu.home",
   "token": "f4aa8711-70f7-474f-830b-11220c603a05",
   "xSession": {
     "DISPLAY": ":1",
@@ -13,7 +13,7 @@
   "nodeMode": "managed",
   "nodeOverride": null,
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-SsPLyu/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-SsPLyu/node/24.22.0/bin/node",
     "version": "v24.22.0"
   }
 }

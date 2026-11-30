@@ -3,12 +3,12 @@
 # take the lock first (the coordinator's fairness request, 2026-11-11).
 #   usage: queue.sh <pid of the block now running, or 0>
 set -u
-d=/Users/new/.local/share/cua-171/task75
-L=/Users/new/.local/share/cua-171/locked.sh
+d=/Users/owner/.local/share/cua-171/task75
+L=/Users/owner/.local/share/cua-171/locked.sh
 while [ "$1" != 0 ] && kill -0 "$1" 2>/dev/null; do sleep 5; done
 block() {
   sleep 120
-  [ -e /Users/new/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings: stopped before $*" >> "$d/queue-status.txt"; exit 3; }
+  [ -e /Users/owner/.local/share/cua-171/hold-sittings ] && { echo "hold-sittings: stopped before $*" >> "$d/queue-status.txt"; exit 3; }
   "$@"
   echo "$(date -u +%FT%TZ) block ended: $*" >> "$d/queue-status.txt"
 }

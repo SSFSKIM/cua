@@ -1,0 +1,27 @@
+{
+  "runId": "46204340204",
+  "attempt": 2,
+  "workflow": ".github/workflows/m5-sittings.yml",
+  "status": "completed",
+  "drawing": "ff1920e7d1de2a681cc9bd735cffedc96e328161",
+  "judging": "c4b9ed8d9c40508e15d08c733a612dbdcbe06dc0",
+  "picked": [
+    {
+      "run": 1,
+      "name": "m5-sitting-c-run-1-2",
+      "attempt": 2
+    },
+    {
+      "run": 2,
+      "name": "m5-sitting-c-run-2-1",
+      "attempt": 1
+    },
+    {
+      "run": 3,
+      "name": "m5-sitting-c-run-3-1",
+      "attempt": 1
+    }
+  ],
+  "compared": "the runs, filter and speed_extra against the run jobs' own records (meta.run, the matrix records' meta.filter, the save-sheet and speed-extra records)",
+  "refused": []
+}

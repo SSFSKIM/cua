@@ -5,37 +5,37 @@
     "freshInstall": false
   },
   "runtimeReuse": {
-    "approvedHome": "/Users/new/Library/Application Support/cua-spike-vendor",
+    "approvedHome": "/Users/owner/Library/Application Support/cua-spike-vendor",
     "release": "26.928.40906-darwin-arm64",
-    "runtimeRoot": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64",
-    "helper": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
-    "executable": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+    "runtimeRoot": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64",
+    "helper": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+    "executable": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
     "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
   },
   "nodeMode": "managed",
   "preparation": {
     "device": "mini",
-    "home": "/Users/new/Library/Application Support/cua-spike-vendor",
-    "userHome": "/Users/new",
-    "configHome": "/Users/new/.local/share/cua-native-baseline/run-spJiqT/config",
-    "tmpdir": "/Users/new/.local/share/cua-native-baseline/run-spJiqT/tmp",
-    "scratch": "/Users/new/.local/share/cua-native-baseline/run-spJiqT",
+    "home": "/Users/owner/Library/Application Support/cua-spike-vendor",
+    "userHome": "/Users/owner",
+    "configHome": "/Users/owner/.local/share/cua-native-baseline/run-spJiqT/config",
+    "tmpdir": "/Users/owner/.local/share/cua-native-baseline/run-spJiqT/tmp",
+    "scratch": "/Users/owner/.local/share/cua-native-baseline/run-spJiqT",
     "token": "4328ee0e-4c7c-4d01-84ad-50ee6aa2c434",
     "admission": "4328ee0e-4c7c-4d01-84ad-50ee6aa2c434",
     "xSession": {},
     "nodeMode": "managed",
     "nodeOverride": null,
     "runtimeReuse": {
-      "approvedHome": "/Users/new/Library/Application Support/cua-spike-vendor",
+      "approvedHome": "/Users/owner/Library/Application Support/cua-spike-vendor",
       "release": "26.928.40906-darwin-arm64",
-      "runtimeRoot": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64",
-      "helper": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
-      "executable": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+      "runtimeRoot": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64",
+      "helper": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+      "executable": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
       "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
     },
     "stashed": [],
     "ownNode": {
-      "path": "/Users/new/Library/Application Support/cua-spike-vendor/node/24.22.0/bin/node",
+      "path": "/Users/owner/Library/Application Support/cua-spike-vendor/node/24.22.0/bin/node",
       "version": "v24.22.0"
     },
     "engineStop": {
@@ -44,7 +44,7 @@
     }
   },
   "controllerIdentity": {
-    "hostname": "SK.local",
+    "hostname": "host.local",
     "platform": "darwin",
     "arch": "arm64",
     "os": "25.6.0",
@@ -54,12 +54,12 @@
       "count": 10
     }
   },
-  "userHome": "/Users/new",
+  "userHome": "/Users/owner",
   "xSession": {},
   "deviceIdentity": {
     "alias": "mini",
     "arch": "arm64",
-    "hostname": "Mac-mini.local",
+    "hostname": "host.local",
     "os": {
       "name": "macOS",
       "version": "27.0",
@@ -101,7 +101,7 @@
         },
         "cua/taskId": "7e139284-af78-48be-a666-62384de21b2b",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -126,7 +126,7 @@
         },
         "cua/taskId": "a20ccf52-eeb9-41e3-9cd3-eba7f93be86d",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -151,7 +151,7 @@
         },
         "cua/taskId": "1aa184e8-1da2-4da6-81f2-6aaf76b519ea",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -176,7 +176,7 @@
         },
         "cua/taskId": "5dcb4453-7633-431a-a73e-7564a9eacdf8",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "867c092a-c73b-4c68-a92b-1015d32b8a82",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -226,7 +226,7 @@
         },
         "cua/taskId": "f88f07bd-7c67-44fd-8135-7ea88a5140d4",
         "cua/nativeExecution": {
-          "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+          "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
           "version": "v24.21.0"
         },
         "cua/sandboxLaunch": {
@@ -271,7 +271,7 @@
   "nativeEngine": {
     "requested": "vendor",
     "approved": {
-      "bundlePath": "/Users/new/Library/Application Support/cua/engine/cua Engine.app",
+      "bundlePath": "/Users/owner/Library/Application Support/cua/engine/cua Engine.app",
       "engineVersion": "0.1.0",
       "build": "1ec58faab897338ed3fca9fab7855e2774e435b759ac300eb6c64d095cd49b15",
       "signature": {
@@ -299,11 +299,11 @@
     }
   },
   "commit": "e57aa75cfa9f5b8ad2a5b1252e9d27ce096dcfb7",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/Library/Application Support/cua-spike-vendor",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/Library/Application Support/cua-spike-vendor",
   "node": "v24.18.0",
   "ownNode": {
-    "path": "/Users/new/Library/Application Support/cua-spike-vendor/node/24.22.0/bin/node",
+    "path": "/Users/owner/Library/Application Support/cua-spike-vendor/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -342,7 +342,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+    "path": "/Users/owner/Library/Application Support/cua-spike-vendor/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
     "version": "v24.21.0"
   },
   "sandboxLaunch": {

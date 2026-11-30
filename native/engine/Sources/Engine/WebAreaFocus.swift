@@ -638,10 +638,18 @@ enum TextEntryClickRoute: Equatable {
 /// WebKit process (`engine` .other), its parents up to an AXWebArea (`webAreaAncestry`), which a native field lacks.
 func textEntryClickRoute<Element>(_ element: Element, role: String, engine: PageEngine, roleOf: (Element) -> String?,
                                   parent: (Element) -> Element?) -> TextEntryClickRoute {
+  textEntryClickRoute(role: role, engine: engine) {
+    if case .success = webAreaAncestry(above: element, role: roleOf, parent: parent) { return true }
+    return false
+  }
+}
+
+/// `textEntryClickRoute` with the web-area read given (`insideWebArea`, read only for a text-entry role in a WebKit
+/// process), so an element click shares it with its ladder's gate (`elementClickRoutes`).
+func textEntryClickRoute(role: String, engine: PageEngine, insideWebArea: () -> Bool) -> TextEntryClickRoute {
   guard webAreaEditableRoles.contains(role) else { return .press }
   guard engine == .other else { return .pressConfirmingFocus(selecting: false) }
-  if case .success = webAreaAncestry(above: element, role: roleOf, parent: parent) { return .pressConfirmingFocus(selecting: true) }
-  return .pressConfirmingFocus(selecting: false)
+  return .pressConfirmingFocus(selecting: insideWebArea())
 }
 
 /// What a text field's focus read-back found (`elementClick.focus`).
@@ -832,11 +840,14 @@ func refusedPointerCarrier(focusingFallback: Bool, engine: PageEngine) -> Refuse
 /// through `press`, then its focus read back as #313's is (`readingFocus`, `textEntryFocusSettleMs`), so set_value or
 /// select_text proceeds once it reads focused. Nothing writes AXFocused or a selection here. A field advertising neither
 /// action is refused with nothing done (`focusFallbackUnfocusable`); one whose focus never reads back answers
-/// `focusFallbackUnconfirmed`. Neither names an element click on the field, which would take the same press.
-func focusFallbackByPress(role: String, actions: [String]?, app: String, press: (String) throws -> Void, focused: () -> Bool?,
-                          now: () -> Double, sleep: (Double) -> Void) throws {
+/// `focusFallbackUnconfirmed`. Neither names an element click on the field, which would take the same press. The press
+/// is noted in `effects` (#212) as the field's focus.
+func focusFallbackByPress(role: String, actions: [String]?, app: String, effects: InputEffects, press: (String) throws -> Void,
+                          focused: () -> Bool?, now: () -> Double, sleep: (Double) -> Void) throws {
   guard let action = webAreaAction(role: role, actions: actions) else { throw focusFallbackUnfocusable(app) }
-  let found = try readingFocus(after: { try press(action) }, focused: focused, now: now, sleep: sleep)
+  // The press is the field's focus, not a click (the whole-branch review's scalpel-5#4): noted so, inside the fallback
+  // click's own relabelling (`focusingClick`), which then finds nothing of its own to name.
+  let found = try readingFocus(after: { try effects.posting(as: .focus) { try press(action) } }, focused: focused, now: now, sleep: sleep)
   if found != .readBack { throw focusFallbackUnconfirmed(app) }
 }
 

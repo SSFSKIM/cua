@@ -3,8 +3,8 @@
 # time or removed. A copy of native/linux-engine (the worktree's own is never changed), mutated, the two live tests run
 # as ci-gate's engine-linux runs them (--features live, a private Xvfb, its own session bus). The output is the record.
 set -u
-repo=/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80
-T=/Users/new/.local/share/cua-171/task121
+repo=/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a4d8cf4660dd54f80
+T=/Users/owner/.local/share/cua-171/task121
 M=$T/mutation
 rm -rf "$M/src-copy"
 mkdir -p "$M"

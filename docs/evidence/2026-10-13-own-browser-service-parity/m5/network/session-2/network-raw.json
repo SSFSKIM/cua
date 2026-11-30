@@ -24,48 +24,48 @@
     {
       "pid": 47964,
       "ppid": 47946,
-      "executable": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
-      "args": "/Users/new/.nvm/versions/node/v24.18.0/bin/node --disable-sigusr1 /Users/new/Developer/GitHub/cua-parity/src/mcp/anchor.mjs",
+      "executable": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
+      "args": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node --disable-sigusr1 /Users/owner/Developer/GitHub/cua-parity/src/mcp/anchor.mjs",
       "first": "2026-10-14T15:35:19.846Z",
       "last": "2026-10-14T15:35:52.342Z"
     },
     {
       "pid": 47965,
       "ppid": 47964,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node /Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node /Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs",
       "first": "2026-10-14T15:35:19.846Z",
       "last": "2026-10-14T15:35:52.342Z"
     },
     {
       "pid": 47966,
       "ppid": 47965,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
       "first": "2026-10-14T15:35:19.846Z",
       "last": "2026-10-14T15:35:52.342Z"
     },
     {
       "pid": 48013,
       "ppid": 47946,
-      "executable": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
-      "args": "/Users/new/.nvm/versions/node/v24.18.0/bin/node --disable-sigusr1 /Users/new/Developer/GitHub/cua-parity/src/mcp/anchor.mjs",
+      "executable": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
+      "args": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node --disable-sigusr1 /Users/owner/Developer/GitHub/cua-parity/src/mcp/anchor.mjs",
       "first": "2026-10-14T15:35:20.100Z",
       "last": "2026-10-14T15:35:20.100Z"
     },
     {
       "pid": 48014,
       "ppid": 48013,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node /Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node /Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs",
       "first": "2026-10-14T15:35:20.100Z",
       "last": "2026-10-14T15:35:20.100Z"
     },
     {
       "pid": 48015,
       "ppid": 48014,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node_repl",
       "first": "2026-10-14T15:35:20.100Z",
       "last": "2026-10-14T15:35:20.100Z"
     },
@@ -80,32 +80,32 @@
     {
       "pid": 48125,
       "ppid": 47966,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex sandbox -c shell_environment_policy.inherit=\"all\" -c default_permissions=\"node_repl\" -c permissions.node_repl={filesystem = {\"/Users/new/Library/Application Support/cua/runtimes/26.928.409",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex sandbox -c shell_environment_policy.inherit=\"all\" -c default_permissions=\"node_repl\" -c permissions.node_repl={filesystem = {\"/Users/owner/Library/Application Support/cua/runtimes/26.928.409",
       "first": "2026-10-14T15:35:20.856Z",
       "last": "2026-10-14T15:35:52.342Z"
     },
     {
       "pid": 48126,
       "ppid": 47966,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex sandbox -c shell_environment_policy.inherit=\"all\" -c default_permissions=\"node_repl\" -c permissions.node_repl={filesystem = {\"/Users/new/Developer/GitHub/cua-parity/src/services\" = \"read\",",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex sandbox -c shell_environment_policy.inherit=\"all\" -c default_permissions=\"node_repl\" -c permissions.node_repl={filesystem = {\"/Users/owner/Developer/GitHub/cua-parity/src/services\" = \"read\",",
       "first": "2026-10-14T15:35:20.856Z",
       "last": "2026-10-14T15:35:52.342Z"
     },
     {
       "pid": 48127,
       "ppid": 48125,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node --experimental-vm-modules /var/folders/c1/l4z5k02n2779byvnymzxsvth0000gn/T/.tmp6o1Ouh/kernel.js --session-id 9fe1aa2e95ef46d6a554cdd89de5b94c --working-dir /Users/new/Library/Application Support/cua/run/9",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node --experimental-vm-modules /var/folders/c1/l4z5k02n2779byvnymzxsvth0000gn/T/.tmp6o1Ouh/kernel.js --session-id 9fe1aa2e95ef46d6a554cdd89de5b94c --working-dir /Users/owner/Library/Application Support/cua/run/9",
       "first": "2026-10-14T15:35:20.856Z",
       "last": "2026-10-14T15:35:52.342Z"
     },
     {
       "pid": 48128,
       "ppid": 48126,
-      "executable": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
-      "args": "/Users/new/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node --experimental-vm-modules /var/folders/c1/l4z5k02n2779byvnymzxsvth0000gn/T/.tmp6o1Ouh/trusted-worker.js /Users/new/Library/Application Support/cua/run/91dc8a66-a391-4b03-bf74-be85032422f7",
+      "executable": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node",
+      "args": "/Users/owner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/bin/node --experimental-vm-modules /var/folders/c1/l4z5k02n2779byvnymzxsvth0000gn/T/.tmp6o1Ouh/trusted-worker.js /Users/owner/Library/Application Support/cua/run/91dc8a66-a391-4b03-bf74-be85032422f7",
       "first": "2026-10-14T15:35:20.856Z",
       "last": "2026-10-14T15:35:52.342Z"
     }
@@ -275,7 +275,7 @@
       "peer": {
         "pid": 66707,
         "command": "node",
-        "name": "/Users/new/Library/Application Support/cua/chrome/b/d7060f0099ce.sock"
+        "name": "/Users/owner/Library/Application Support/cua/chrome/b/d7060f0099ce.sock"
       }
     },
     {
@@ -284,7 +284,7 @@
       "kind": "codex-state",
       "type": "REG",
       "fd": "3u",
-      "name": "/Users/new/Library/Application Support/cua/state/codex/tmp/arg0/codex-arg0lGGfDG/.lock",
+      "name": "/Users/owner/Library/Application Support/cua/state/codex/tmp/arg0/codex-arg0lGGfDG/.lock",
       "first": "2026-10-14T15:35:21.825Z",
       "last": "2026-10-14T15:35:51.898Z"
     },
@@ -324,7 +324,7 @@
       "kind": "codex-state",
       "type": "REG",
       "fd": "3u",
-      "name": "/Users/new/Library/Application Support/cua/state/codex/tmp/arg0/codex-arg0TVFZPV/.lock",
+      "name": "/Users/owner/Library/Application Support/cua/state/codex/tmp/arg0/codex-arg0TVFZPV/.lock",
       "first": "2026-10-14T15:35:21.825Z",
       "last": "2026-10-14T15:35:51.898Z"
     },
@@ -364,8 +364,8 @@
       "pid": 66707,
       "ppid": 68127,
       "parentExecutable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "executable": "/Users/new/.nvm/versions/node/v24.18.0/bin/node",
-      "args": "/Users/new/.nvm/versions/node/v24.18.0/bin/node /Users/new/Developer/GitHub/cua/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
+      "executable": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node",
+      "args": "/Users/owner/.nvm/versions/node/v24.18.0/bin/node /Users/owner/Developer/GitHub/cua/src/chrome/host.mjs chrome-extension://jkejaaijdfpohkdhankllbekkhmnippb/"
     }
   ],
   "aliveAtEnd": []

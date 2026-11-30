@@ -2,8 +2,8 @@
 # Task 147: the evidence's scans saved beside it (token-shaped strings; key codes, with no :0 title list since nothing
 # connected to :0), and item 1's settle rests tallied per step from the committed rows.
 set -u
-T=/Users/new/.local/share/cua-171/task147
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/h9-reach-arm64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/arm64
+T=/Users/owner/.local/share/cua-171/task147
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/h9-reach-arm64/docs/evidence/2026-10-28-own-linux-engine/engine-044/reach/arm64
 bash "$T/scan-evidence.sh" "$E" > "$T/scan-token.txt"; echo "token scan exit $?"
 printf '' | node "$T/privacy-scan.mjs" "$E" > "$T/privacy-scan.txt"
 cp "$T/scan-token.txt" "$T/privacy-scan.txt" "$E/scripts/"

@@ -26,7 +26,8 @@ import Foundation
 // first mouse answers clickUnconfirmed after its events.
 // A type_text, keyed or pasted (#361, Paste.swift), reads the focused field back and answers `typeUnconfirmed` unless
 // it holds the text (#354, TypeReadback.swift, meta `typeReadback`), a password field by its length, its success with a
-// note (#414, TypeReadbackLength.swift); press_key answers once posted, its meta `keyEffect: "unconfirmed"`.
+// note (#414, TypeReadbackLength.swift); a focused element that is not a text field, or none, answers success with a
+// note that the text is not confirmed (#587); press_key answers once posted, its meta `keyEffect: "unconfirmed"`.
 // The settle an action arms runs at the next get_app_state (markActed).
 // Spike-only arguments, which the facade never sends: `spikeRoute` ("1"|"2'"|"2"|"3", force one route; route 2, the ⌘
 // post, is reachable only this way), `spikeEventSource` ("private", post keys from a private event source instead of
@@ -121,17 +122,30 @@ struct InputMeta {
   /// Intervention detection is off for this request (no Input Monitoring grant, or no tap): `intervention: "off"`.
   var interventionOff = false
   /// A type_text's UTF-16 units entered, on its result and on an error that stopped it; never for a concealed request,
-  /// whose count would tell a secret's length.
+  /// whose count would tell a secret's length. On an `inputSourceChanged` stop (#616, rulings 1291 and 1299) it is 0
+  /// before any key down went out and absent after (`enteredRange`).
   var entered: Int?
   /// Why a concealed type_text was refused before anything was posted (`ConcealedRefusal`, ruling 1128), so the wrapper
   /// names the cause found; a cause only, never a character, a position or a length.
   var concealedRefusal: ConcealedRefusal?
+  /// #616 (rulings 1291, 1299): an `inputSourceChanged` stop after a key down went out: {0, the whole text}, no number
+  /// cua could confirm. `entered` is then absent. Never for a concealed request.
+  var enteredRange: (low: Int, high: Int)?
+  /// #602 (ruling 1260): the engine's positive record that the request stopped before any of its input went out: no key,
+  /// no ⌘V or Return, no value write (a scroll, an activation or a focus step may have run). Set only where the engine
+  /// knows it, by the stretch of the request that threw, never inferred from a null `startedAt`, which also reads null on
+  /// a path that posts nothing it stamps. Sent as `beforeInput: true` only when set; the secret wrapper says nothing was
+  /// entered only on it (src/services/sky.mjs).
+  var beforeInput = false
   /// The per-app route-4 override named once route 3's guard has failed three actions in a row for the app.
   var routeAdvice: String?
   /// Route 4 only: whether the user's key window is the one it was before the foreground assist (ForegroundAssist).
   var keyWindowRestored: Bool?
   /// Route 3's pointer actions: what the delivery guard after the action's events saw and did (#200); nil when none ran.
   var delivery: DeliveryGuardOutcome?
+  /// #538: a shared pointer refused before its events, no activation standing and another app in front, with the
+  /// readings (`PointerRefusalRecord`), on the refusal and on the element route that carried it instead.
+  var pointerRefusal: PointerRefusalRecord?
   /// The paste route's value-free diagnostics of its last line (#187, Paste.swift `PasteDiagnostics`); nil off it.
   var paste: PasteDiagnostics?
   /// An element click's plan, the ladder's reason and the hit-test's answer (#188, Routes.swift ElementClickRecord).
@@ -141,6 +155,9 @@ struct InputMeta {
   var fieldFocus: TextEntryFocusRecord?
   /// The sentence a success carries to the model beside the meta (the result's `note`; a focusing click's, #283).
   var note: String? = nil
+  /// #582 (rulings 1207 and 1210): the pid the keys went to when their final read's walk was cut off at its time budget;
+  /// their result, or an error after they were posted, carries the notice (`keyTargetCutOffNotice`).
+  var keyTargetCutOff: pid_t? = nil
   /// A coordinate click's placement, from the screenshot point to the posted events (#259, Routes.swift).
   var coordinateClick: CoordinateClickRecord?
   /// #288's establishment of a page tree not yet seen, before a left click's walk (Routes.swift `establishedPointerView`).
@@ -182,6 +199,13 @@ struct InputMeta {
     hidIdleMs = context.hidIdleMs
   }
 
+  /// The meta of an input request refused in the request's prologue, before its method ran (#602).
+  static func beforeInput(_ context: ExecutionContext) -> InputMeta {
+    var meta = InputMeta(context)
+    meta.beforeInput = true
+    return meta
+  }
+
   /// What the request's intervention guard says about it: detection off, or the idle time since the app's last
   /// attributed event.
   mutating func apply(_ guarding: InterventionGuard) {
@@ -195,9 +219,9 @@ struct InputMeta {
   /// The action interval's one rule, for every method that posts events: `post` posts one event (or one group posted
   /// back to back) and answers whether it was posted. `startedAt` is stamped as the first post that succeeds begins and
   /// `endedAt` after the last one that succeeded, so a request that posts nothing (refused, stopped before its first
-  /// event, empty, or whose first event could not be created) keeps both null, which is how the service and the wrapper
-  /// know nothing was entered. A post is noted as `effect`, the action's own input unless a preparation step says
-  /// otherwise (#212).
+  /// event, empty, or whose first event could not be created) keeps both null (`cua/actionInterval`). The secret wrapper
+  /// does not read "nothing entered" from that: only from `beforeInput`, which the stretch that knows sets (#602). A post
+  /// is noted as `effect`, the action's own input unless a preparation step says otherwise (#212).
   @discardableResult
   mutating func posting(as effect: InputEffect = .input, _ post: () -> Bool) -> Bool {
     let begun = unixMilliseconds()
@@ -224,9 +248,14 @@ struct InputMeta {
     if interventionOff { wire["intervention"] = "off" }
     if let entered { wire["entered"] = entered }
     if let concealedRefusal { wire["concealedRefusal"] = concealedRefusal.rawValue }
+    if let enteredRange { wire["enteredRange"] = ["low": enteredRange.low, "high": enteredRange.high] }
+    if beforeInput { wire["beforeInput"] = true }
+    // Only once keys were posted: a refusal before them claims nothing about where keys went.
+    if let keyTargetCutOff, startedAt != nil { wire["keyTargetCutOff"] = ["pid": Int(keyTargetCutOff)] }
     if let routeAdvice { wire["routeAdvice"] = routeAdvice }
     if let keyWindowRestored { wire["keyWindowRestored"] = keyWindowRestored }
     if let delivery { wire["delivery"] = delivery.wire }
+    if let pointerRefusal { wire["pointerRefusal"] = pointerRefusal.wire }
     if let paste { wire["paste"] = paste.wire }
     if let elementClick { wire["elementClick"] = elementClick.wire }
     if let fieldFocus {
@@ -283,6 +312,35 @@ func deliverClick(_ target: ClickTarget, route: InputRoute, button: MouseButton,
   }
 }
 
+/// What `deliverFrontmostFieldClick` did (#258, ruling 1171).
+enum FrontmostFieldDelivery: Equatable {
+  case posted
+  /// Another app was frontmost just before the events: nothing posted, for main's action route to carry the click.
+  case frontmostLost
+}
+
+/// #258's carrier for a web page's text field in the frontmost app (ElementClickCarrier `frontmostField`): a plain left
+/// click (route 2′) posted to the field's serving process with no activation and no foreground assist, since the app
+/// is in front by the gate's own identity (`frontmostIsTarget`: the serving process or the app, never key focus alone),
+/// so a helper-served field gets the plain click too. `beforePosting` (the in-flight check) runs first, then the front
+/// is read again, immediately before the events: if another app has come forward since the plan, nothing is posted and
+/// the answer is `.frontmostLost`, with no route recorded.
+func deliverFrontmostFieldClick(_ target: ClickTarget, appPid: pid_t, frontmost: () -> pid_t?, beforePosting: () throws -> Void = {},
+                                announce: () -> Void = {}, pointerPosted: () -> Void = {}, post: (CGEvent, pid_t) -> Void,
+                                meta: inout InputMeta) throws -> FrontmostFieldDelivery {
+  struct FrontmostLost: Error {}
+  do {
+    try deliverClick(target, route: .plainPost, button: .left, count: 1, activation: nil, targetActive: { true }, beforePosting: {
+      try beforePosting()
+      guard frontmostIsTarget(frontmost(), pid: target.pid, appPid: appPid) else { throw FrontmostLost() }
+    }, announce: announce, pointerPosted: pointerPosted, post: post, meta: &meta)
+  } catch is FrontmostLost {
+    meta.inputRoute = nil
+    return .frontmostLost
+  }
+  return .posted
+}
+
 /// What a left pointer action aims at, for #282's rules (Routes.swift): the view its point hits, the app's name for the
 /// sentences, the action's noun, and the element route a refused plain click takes instead (the hit's own action, which
 /// fills the meta it is given; nil where there is none, and the action is refused).
@@ -304,6 +362,9 @@ struct PointerTarget {
 
   /// The unit tests' default: a view known to accept first mouse, where a pointer's path is the one before #282.
   static var acceptingFirstMouse: PointerTarget { PointerTarget(view: .acceptsFirstMouse, app: "the app") }
+  /// A pointer into a view known to accept first mouse in `app`, named in its sentences: every button's before #282's
+  /// left-pointer reading, so a right or middle click's refusal names the app (#538, ruling 1174).
+  static func acceptingFirstMouse(in app: ResolvedApp) -> PointerTarget { PointerTarget(view: .acceptsFirstMouse, app: app.displayName) }
 }
 
 /// A synthesized pointer action's delivery (a click's, a drag's), as `deliverClick` describes it: `events` makes the
@@ -332,6 +393,11 @@ struct PointerTarget {
 /// #296: a pointer whose point the stale-point guard refused (`pointer.staleRefusal`) throws that refusal before anything
 /// is posted, activated, withdrawn or pressed, #282's element route included (the design session's ruling 1ea561bc
 /// ca82a6f4); a kept point's element route checks again what it presses (StalePoint.swift `StalePointGate`).
+///
+/// #538 (ruling 1173): in shared mode, a pointer with no activation standing (the app believed it had focus: key focus
+/// with another app frontmost, or a front lost since) is refused by the delivery guard's front read just before its
+/// events when another app is in front, nothing posted, and answers as #282's refusal does: by `pointer.elementRoute`
+/// when it has one, else as `keyFocusOnlyRefused`; the meta's `pointerRefusal` carries the readings either way.
 ///
 /// #359: `pointerPosted` runs once the action's own events are posted (ClickOrdering.swift: the window in which an
 /// accessibility action on the process's text waits for them to land); never on #282's element route, which posts none.
@@ -384,53 +450,124 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     try beforePosting()
     let made = events()
     guard !made.isEmpty else { throw EngineError(name: "eventCreationFailed", "The mouse events could not be created.") }
-    announce()
     // The interval is the events' own posting, inside the delivery guard's hold when one stands: the guard's setup and its
     // samples after the events are its own time (`delivery.guardMs`), not the action's.
     func postAll() {
       meta.posting { _ = postToProcess(made, pid: pid, post: post); return true }
       pointerPosted()
     }
+    // The agent cursor is told only once the events are sure to go out: inside the delivery guard's `post`, after its
+    // refusal (#538, ruling 1174: a refused pointer moves no cursor, and its element route announces its own action).
     func postEvents() {
+      announce()
       if let standing { if standing.postAction(made, postAll) { reportsArm = true; consumedArm = true } } else { postAll() }
     }
     // Dedicated mode puts nothing back: no delivery guard, no after-action watch (the Linux foreground route's choice).
     if let standing, shared {
-      meta.delivery = standing.deliver(window: stampedWindow(of: made), watches: watches, pointer: true, ranBy: activation, postEvents)
+      meta.delivery = try standing.deliver(window: stampedWindow(of: made), watches: watches, pointer: true, ranBy: activation, postEvents)
     } else { postEvents() }
   }
   if route == .foreground, let foreground {
     defer { meta.keyWindowRestored = foreground.keyWindowRestored }  // on a restore failure too
     try foreground.run(send)
-  } else { try send() }
+  } else {
+    do {
+      try send()
+    } catch let refused as PointerRefused {
+      // #538: refused by the delivery guard, nothing posted. The lease of an activation that never ran is given back
+      // first, so the element route starts from what #282's refusal before the activation leaves.
+      guard let record = refused.keyFocusOnly else { throw refused }
+      meta.pointerRefusal = record
+      _ = release?()
+      release = nil
+      guard let elementRoute = pointer.elementRoute else { throw keyFocusOnlyRefused(pointer.app, noun: pointer.noun, record) }
+      try elementRoute(&meta)
+      return
+    }
+  }
   if consumedArm, pointer.view != .acceptsFirstMouse { throw clickUnconfirmed(pointer.app, noun: pointer.noun) }
 }
 
 /// Typed text keyed unit by unit (the spec's Design, "Text"): the input source checked before every event and after the
 /// last, the intervention guard between units (never between a key down and its key up), `pause` after every event. The
 /// meta's interval runs from the first event to the last one posted, and `entered` counts the UTF-16 units entered,
-/// stopped or not, unless the request is concealed. A unit is entered once its key down is posted, the event the app
-/// inserts its text on (#186): a source switch seen before that unit's key up or flags restore counts it, so the count
-/// is the field's committed prefix and a model resuming from it types nothing twice. `beforeUnit` runs before each
-/// unit's guard (#354's checkpoint before a key, TypeReadback.swift), so a stop there leaves the unit unsent and the
-/// guard runs after its wait.
+/// stopped or not, unless the request is concealed. `beforeUnit` runs before each unit's guard (#354's checkpoint before
+/// a key, TypeReadback.swift), so a stop there leaves the unit unsent and the guard runs after its wait. Anything it
+/// throws before its first key event is posted (a checkpoint, the guard, the source check, a first event that could not
+/// be created) marks the meta `beforeInput` (#602): an intervention then is `userIntervened` as one between keys is, and
+/// only the mark tells the two apart.
+///
+/// #616 (rulings 1291, 1299): the source check stops the keys by throwing `InputSourceChange`, which this answers as
+/// `inputSourceChanged` (`inputSourceChanged(_:total:concealed:)`), reading nothing. Keys posted before the check that
+/// saw the switch can land after it, a unit whose key down went out (its text rides on it) may be in the field while
+/// its key up was never sent, and no read-back of the field can be relied on to tell how far it got, so once any key
+/// down has gone out the stop states no number: meta `enteredRange` {0, the whole text}, no `entered`. Only a stop
+/// before any key down went out says 0. A concealed request carries neither.
 func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int, _ total: Int) throws -> Void,
              beforeUnit: (_ index: Int) throws -> Void = { _ in },
              checkIntervention: () throws -> Void, post: (KeyEvent) -> Bool, pause: () -> Void, meta: inout InputMeta) throws {
   let total = units.reduce(0) { $0 + $1.consumed }
   var entered = 0
-  defer { if !concealed { meta.entered = entered } }
-  for (index, unit) in units.enumerated() {
-    try beforeUnit(index)
-    try checkIntervention()
-    for spec in unit.events {
-      try checkSource(entered, total)
-      guard meta.posting({ post(spec) }) else { throw EngineError(name: "eventCreationFailed", "A key event could not be created.") }
-      if spec.kind == .down { entered += unit.consumed }
-      pause()
+  var downPosted = false  // the current unit's key down went out
+  var keyed = false
+  var stop: EnteredCount?
+  defer {
+    if !concealed {
+      switch stop {
+      case .unconfirmed?: meta.entered = nil; meta.enteredRange = (0, total)
+      case .nothing?: meta.entered = 0
+      case nil: meta.entered = entered
+      }
     }
   }
-  try checkSource(entered, total)
+  do {
+    for (index, unit) in units.enumerated() {
+      try beforeUnit(index)
+      try checkIntervention()
+      for spec in unit.events {
+        try checkSource(entered, total)
+        guard meta.posting({ post(spec) }) else { throw EngineError(name: "eventCreationFailed", "A key event could not be created.") }
+        keyed = true
+        if spec.kind == .down { downPosted = true }
+        pause()
+      }
+      entered += unit.consumed
+      downPosted = false
+    }
+    try checkSource(entered, total)
+  } catch is InputSourceChange {
+    if !keyed { meta.beforeInput = true }
+    stop = entered == 0 && !downPosted ? .nothing : .unconfirmed
+    throw inputSourceChanged(stop!, total: total, concealed: concealed)
+  } catch {
+    if !keyed { meta.beforeInput = true }
+    throw error
+  }
+}
+
+/// #616: the source check's stop (`Engine.checkInputSource`), answered by keyText as `inputSourceChanged`.
+struct InputSourceChange: Error {}
+
+/// #616 (rulings 1291, 1299): what an `inputSourceChanged` stop can say was entered: nothing (no key down went out), or
+/// no number at all.
+enum EnteredCount: Equatable {
+  case nothing
+  case unconfirmed
+}
+
+/// #616 (rulings 1291, 1299): the `inputSourceChanged` sentence: 0 before any key down went out, otherwise no number,
+/// and the field to be read before going on. A concealed request's tells no count (it would tell the secret's
+/// length), and once anything may have gone in it advises no observation (ruling 1247, d).
+func inputSourceChanged(_ count: EnteredCount, total: Int, concealed: Bool) -> EngineError {
+  let message: String
+  switch (count, concealed) {
+  case (.nothing, true): message = "The input source changed before the text was typed; nothing was entered."
+  case (.unconfirmed, true): message = "The input source changed while the text was typed, so some or all of it may have been entered. " + readbackConcealedRemedy
+  case (.nothing, false): message = "The input source changed after 0 of \(total) characters were entered."
+  case (.unconfirmed, false):
+    message = "The input source changed part-way, so cua could not confirm how much was entered; read the field before continuing."
+  }
+  return EngineError(name: "inputSourceChanged", message)
 }
 
 /// A key sequence's presses, each its four events with no gap (F §6.4), the intervention guard between presses. Answered
@@ -473,7 +610,9 @@ extension Engine {
   /// service's translation of the facade's element_index). An element is first scrolled into view (positionElement,
   /// Positioning.swift). An element click takes route 1 (AXPick, else AXPress) for a plain left click on an element
   /// that advertises the action and whose clickable point does not land on a strict descendant of it (the vendor's
-  /// nested-content gate, applied to every element by cua); every other element click is synthesized by route 3 at the
+  /// nested-content gate, applied to every element by cua), nor, for a text-entry role in a web page of the frontmost
+  /// app, on the element itself (#258, `elementClickGate`), which is carried by a plain click, the front read again just
+  /// before its events, main's action where it was lost (ruling 1171); every other element click is synthesized by route 3 at the
   /// midpoint of the element's visible frame (`synthesizedClick`), its activation click sparing the element for any
   /// button but the left; its meta records the plan, the ladder's reason and the hit-test's answer (`elementClick`,
   /// ElementClickRecord). Where the ladder chose the action for a text-entry element (#313, `textEntryClickRoute`), the action
@@ -529,24 +668,30 @@ extension Engine {
         }
         let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
         let pointing = ElementPointing(target.element, owner: target.owner, ax: ax)
-        let plan = try elementClickPlan(forced: forced, button: button, count: count, role: target.entry.identity.role, actions: target.entry.actions,
-                                        synthesized: synthesizedClickRoute(forced: nil, foreground: foreground)) {
-          pointing.relation == .descendant  // no point, or no answer: the action needs no point
+        // #258 (ruling 1170): in the frontmost app, a web page's text field whose point hits the field itself is synthesized
+        // there, as the vendor's click is; behind another app it keeps main's route. The field's web-area ancestry is read
+        // at most once for the gate and #313's route together.
+        let routes = try elementClickRoutes(
+          forced: forced, button: button, count: count, role: target.entry.identity.role, actions: target.entry.actions,
+          synthesized: synthesizedClickRoute(forced: nil, foreground: foreground), engine: webAccessibility.pageEngine(app.appPath),
+          frontmost: { frontmostIsTarget(frontmostPid(), pid: target.owner, appPid: appPid) },
+          insideWebArea: {
+            elementInsideWebArea(target.element, role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) })
+          }) {
+          pointing.relation  // no point, or no answer: the action needs no point
         }
-        meta.elementClick = elementClickRecord(plan, forced: forced, button: button, count: count, actions: target.entry.actions, hit: pointing.taken)
+        let entry = routes.textEntry
+        meta.elementClick = elementClickRecord(routes.plan, forced: forced, button: button, count: count, actions: target.entry.actions,
+                                               hit: pointing.taken)
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           // A synthesized click takes its reach check's hit-test itself: recorded on a refusal too.
           defer { meta.elementClick?.hit = pointing.taken }
-          switch plan {
-          case .action(let action):
+          func carryAction(_ action: String, _ meta: inout InputMeta) throws {
             // Route 3's held activation first when the app does not believe it has focus (FocusHold.swift); the cursor at
             // the element's clickable point, as the action goes out.
             // #313: a text-entry element's action answers success only once its focus reads back, and on a WebKit page a
             // field still unfocused gets its caret written and is read again. Nothing writes AXFocused.
             let element = target.element
-            let entry: TextEntryClickRoute = forced != nil ? .press : textEntryClickRoute(
-              element, role: target.entry.identity.role, engine: webAccessibility.pageEngine(app.appPath),
-              roleOf: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) })
             // #359: a text field's action, within the window of a pointer press posted to the app, after its range settles.
             if entry != .press { awaitPendingClick(on: element, pids: [appPid, target.owner], meta: &meta) }
             try carryActionClick(entry, app: app.displayName, press: {
@@ -578,9 +723,20 @@ extension Engine {
               }
               meta.note = caretFocusNote(app.displayName, caret)
             }, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) })
+          }
+          switch routes.carrier {
+          case .action(let action):
+            try carryAction(action, &meta)
           case .synthesized(let route):
             try synthesizedClick(pointing, route: route, button: button, count: count, app: app, appPid: appPid, guarding: guarding,
                                  context: context, meta: &meta)
+          case .frontmostField(let fallback):
+            // #258 (ruling 1171): the plain click while the app is in front, read again just before the events; an app
+            // that lost the front by then gets main's action, nothing posted, and the record says so.
+            if try frontmostFieldClick(pointing, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta) == .frontmostLost {
+              meta.elementClick = ElementClickRecord(plan: .action(fallback), reason: .webTextEntryFrontmostLost, hit: pointing.taken)
+              try carryAction(fallback, &meta)
+            }
           }
         }
         context.connection.clearMenuRecord(app: app.key)
@@ -613,7 +769,7 @@ extension Engine {
         }
         // What a left click by route 3 points into (#282, #315): in shared mode a Chromium or Gecko web area's plain click
         // takes the hit's own action when it has one, any other is refused, before anything is posted.
-        var pointer = PointerTarget.acceptingFirstMouse
+        var pointer = PointerTarget.acceptingFirstMouse(in: app)
         var pointerHit = hit
         // #452: the hit-test whose hit the guard judges, #288's last re-hit when it ran (the review of 023a3bee, P1).
         let latest = LatestHit(hitOutcome) { hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds) }
@@ -808,17 +964,18 @@ extension Engine {
     let forced = try spikeRouteArg(args, usable: InputRoute.synthesized)
 
     var meta = InputMeta(context)
+    var named: (pid: pid_t, name: String)?
     do {
       let app = try resolveApp(args)
       guard let pid = app.pid else { throw EngineError(.runningApplicationNotFound, "Running application not found: \(app.displayName)") }
+      named = (pid, app.displayName)  // an error after the keys were posted names where they went
       try requireAccessibility()
       let guarding = interventionGuard(app: app, pid: pid, requestApp: args["app"] as? String, connection: context.connection)
       meta.apply(guarding)
       try guarding.checkBeforePosting()
       let application = prepare(AXUIElementCreateApplication(pid))
-      let target = signposted("pressKey.keyboardTarget") { keyboardTarget(application, fallback: pid) }
-      try refuseForbiddenOwner(target)
-      actionTargets(target, app: app, connection: context.connection)
+      // The forbidden list on the keys' process before anything is touched; read again after any activation (below).
+      try signposted("pressKey.keyboardTarget") { try earlyKeyTarget(application, pid: pid, app: app, context: context) }
       try signposted("pressKey.minimizedCheck") {  // keys land nowhere (Minimized.swift)
         try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
       }
@@ -829,13 +986,17 @@ extension Engine {
       }
       let release = try forcedActivation(forced, pid: pid, application: application, guarding: guarding, meta: &meta)
       defer { _ = release?() }  // every path out of the posting, error or success, ends a forced activation's lease
-      let poster = EventPoster.toProcess(target, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
+      // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run.
+      let keys = try signposted("pressKey.finalKeyTarget") { try finalKeyTarget(application, pid: pid, app: app, context: context) }
+      meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
+      let poster = EventPoster.toProcess(keys.pid, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
       defer { context.connection.markActed(app) }  // a sequence stopped midway changed the app too
       defer { if meta.startedAt != nil { recentKeys.record(pid: pid) } }  // its effect may land after a type_text's snapshot
+      try refuseLateKeys(deadline: context.deadline)  // past the deadline nothing is posted late
       try signposted("pressKey.post") { try keyPresses(presses, checkIntervention: guarding.checkInFlight, post: { poster.post($0) }, meta: &meta) }
-      return ["meta": meta.wire]
+      return keyInputResult(meta, note: nil, appPid: pid, appName: app.displayName)
     } catch let error as EngineError {
-      throw withMeta(error, meta)
+      throw named.map { keyInputError(error, meta, appPid: $0.pid, appName: $0.name) } ?? withMeta(error, meta)
     }
   }
 
@@ -856,18 +1017,21 @@ extension Engine {
     let forced = try spikeRouteArg(args, usable: InputRoute.synthesized)
 
     var meta = InputMeta(context)
+    var named: (pid: pid_t, name: String)?
+    // #602: until a route's text stretch begins (the paste route's operation, or the keys), nothing of the text has gone
+    // out; from then on the stretch marks the meta `beforeInput` itself when it knows.
+    var textBegun = false
     do {
       let app = try resolveApp(args)
       guard let pid = app.pid else { throw EngineError(.runningApplicationNotFound, "Running application not found: \(app.displayName)") }
+      named = (pid, app.displayName)  // an error after the keys were posted names where they went
       try requireAccessibility()
       let guarding = interventionGuard(app: app, pid: pid, requestApp: args["app"] as? String, connection: context.connection)
       meta.apply(guarding)
       try guarding.checkBeforePosting()
       // The forbidden list on the process the keys would reach comes before anything else is decided.
       let application = prepare(AXUIElementCreateApplication(pid))
-      let target = keyboardTarget(application, fallback: pid)
-      try refuseForbiddenOwner(target)
-      actionTargets(target, app: app, connection: context.connection)
+      let early = try earlyKeyTarget(application, pid: pid, app: app, context: context)
       // Neither route reaches a minimized window (Minimized.swift); a concealed request is refused the same way.
       try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
 
@@ -881,13 +1045,16 @@ extension Engine {
                                 chromiumFamily: webAccessibility.isChromiumFamily(app.appPath), spikeKeyed: spikeKeyed, meta: &meta) {
       case .paste:
         // #361: read back as the keyed route is, over the same live reads, its snapshot taken after the paste's activation.
-        let note = try typeTextByPaste(text, PasteTarget(app: app, pid: pid, application: application, keyboard: target, guarding: guarding),
+        // The paste reads the keys' process again once its activation has run (`PasteTarget.reread`).
+        textBegun = true
+        let note = try typeTextByPaste(text, PasteTarget(app: app, pid: pid, application: application, keyboard: early, guarding: guarding,
+                                                         reread: { try self.finalKeyTarget(application, pid: pid, app: app, context: context) }),
                                        context, selection: selection, settle: { self.recentKeys.settles(pid: pid) },
-                                       pointerPending: { self.clickOrdering.pointerPending(pids: [pid, target]) },
+                                       pointerPending: { self.clickOrdering.pointerPending(pids: [pid, early]) },
                                        reads: .live(pid: pid, markerRoute: readbackMarkerRoute(
                                          bundleIdentifier: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)),
                                        meta: &meta)
-        return pasteResult(meta, note: note)
+        return keyInputResult(meta, note: note, appPid: pid, appName: app.displayName)
       case .keyed: break
       }
       guard let layout = KeyLayout.current() else {
@@ -896,7 +1063,12 @@ extension Engine {
       meta.inputRoute = keyRoute(forced: forced)
       let release = try forcedActivation(meta.inputRoute, pid: pid, application: application, guarding: guarding, meta: &meta)
       defer { _ = release?() }  // an inputSourceChanged mid-typing ends a forced activation's lease too
+      // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run.
+      let keys = try finalKeyTarget(application, pid: pid, app: app, context: context)
+      meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
+      let target = keys.pid
       let poster = EventPoster.toProcess(target, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
+      var posted = false
       let initialSource = currentInputSourceID()
       defer { context.connection.markActed(app) }  // text stopped midway changed the app too
       // #354: the focused field snapshotted here, the last thing before the first event, and read back after the last;
@@ -904,21 +1076,25 @@ extension Engine {
       // for select_text's range or, within a posted click's window, a stable range (ruling 1ea561bc:785). In Safari, by
       // the bundle identifier of the process read, a field no focus attribute names is found by WebKit's text-marker
       // route before the walk (#395, ruling 1ea561bc:824).
+      textBegun = true
       try keyTextReadBack(typedUnits(text, press: layout.press(for:)), concealed: concealed,
                           settle: recentKeys.settles(pid: pid),
                           baseline: baselineWait(selection: selection, pointerPending: clickOrdering.pointerPending(pids: [pid, target])),
                           reads: .live(pid: pid, markerRoute: readbackMarkerRoute(
                             bundleIdentifier: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)),
-                          checkSource: { try self.checkInputSource(initialSource, entered: $0, total: $1) },
-                          checkIntervention: guarding.checkInFlight, post: { poster.post($0) },
+                          remainingMs: { Double(context.deadline - unixMilliseconds()) },  // as the paste route's (P2-7)
+                          checkSource: { _, _ in
+                            if !posted { try refuseLateKeys(deadline: context.deadline) }  // before the first event, not late
+                            try self.checkInputSource(initialSource)
+                          },
+                          checkIntervention: guarding.checkInFlight, post: { posted = true; return poster.post($0) },
                           pause: { usleep(250) },  // the vendor's gap between typed-text events (F §12)
                           meta: &meta)
       // #414: a password field's success carries what its length confirmation proves (`readbackLengthNote`).
-      var result: [String: Any] = ["meta": meta.wire]
-      if let note = meta.note { result["note"] = note }
-      return result
+      return keyInputResult(meta, note: meta.note, appPid: pid, appName: app.displayName)
     } catch let error as EngineError {
-      throw withMeta(error, meta)
+      if !textBegun { meta.beforeInput = true }
+      throw named.map { keyInputError(error, meta, appPid: $0.pid, appName: $0.name) } ?? withMeta(error, meta)
     }
   }
 
@@ -933,20 +1109,10 @@ extension Engine {
     }, meta: &meta)
   }
 
-  /// The process keyboard events go to: the owner of the app's focused element, which for a sheet or an open panel is
-  /// not the app (F §5.7's targetForKeyboardEvent), else the app.
-  func keyboardTarget(_ application: AXUIElement, fallback pid: pid_t) -> pid_t {
-    guard let focused = elementAttribute(application, kAXFocusedUIElementAttribute) else { return pid }
-    return ownerPid(of: focused, fallback: pid)
-  }
-
-  /// The source check before every event and after the last (the spec's Design, "Text"): a switch mid-request stops it
-  /// with how much was entered, rather than letting another input method compose the remaining keys.
-  private func checkInputSource(_ initial: String, entered: Int, total: Int) throws {
-    guard currentInputSourceID() == initial else {
-      throw EngineError(name: "inputSourceChanged",
-                        "The input source changed after \(entered) of \(total) characters were entered; get the app's state to see what was typed.")
-    }
+  /// The source check before every event and after the last (the spec's Design, "Text"): a switch mid-request stops it,
+  /// rather than letting another input method compose the remaining keys; keyText answers how much was entered (#616).
+  private func checkInputSource(_ initial: String) throws {
+    guard currentInputSourceID() == initial else { throw InputSourceChange() }
   }
 }
 

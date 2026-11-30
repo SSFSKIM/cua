@@ -7,7 +7,7 @@
 {"item":"187-B","at":1793557371762,"step":6,"kind":"task","task":"187-order-start","args":["187-B","chrome-composing"],"result":{"ok":true,"pid":81362,"state":"front-above"}}
 {"item":"187-B","at":1793557371922,"step":7,"kind":"task","task":"187-activations-start","args":["187-B"],"result":{"ok":true,"item":"187-B"}}
 {"item":"187-B","at":1793557371923,"step":8,"kind":"say","text":"187-B#0: chrome/composing@textedit, arm A (engine.json pasteFocusEnforcement false), 9 rows"}
-{"item":"187-B","at":1793557371923,"step":9,"kind":"task","task":"engine-json-paste","args":["off"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":false}}
+{"item":"187-B","at":1793557371923,"step":9,"kind":"task","task":"engine-json-paste","args":["off"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":false}}
 {"item":"187-B","at":1793557372033,"step":10,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":31838}}
 {"item":"187-B","at":1793557378235,"step":11,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-B","at":1793557378573,"step":12,"kind":"task","task":"187-arm","args":["187-B#0","A"],"result":{"ok":true,"tag":"187-B#0","expected":"A","reading":"A","value":false,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}
@@ -102,7 +102,7 @@
 {"item":"187-B","at":1793557469936,"step":101,"kind":"task","task":"engine-json-restore","args":[],"result":{"ok":true,"removed":true}}
 {"item":"187-B","at":1793557470454,"step":102,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":82190}}
 {"item":"187-B","at":1793557470454,"step":103,"kind":"say","text":"187-B#1: chrome/composing@textedit, arm B (engine.json pasteFocusEnforcement true), 9 rows"}
-{"item":"187-B","at":1793557470468,"step":104,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
+{"item":"187-B","at":1793557470468,"step":104,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
 {"item":"187-B","at":1793557470805,"step":105,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"187-B","at":1793557481446,"step":106,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-B","at":1793557482294,"step":107,"kind":"task","task":"187-arm","args":["187-B#1","B"],"result":{"ok":true,"tag":"187-B#1","expected":"B","reading":"B","value":true,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}
@@ -197,7 +197,7 @@
 {"item":"187-B","at":1793557565712,"step":196,"kind":"task","task":"engine-json-restore","args":[],"result":{"ok":true,"removed":true}}
 {"item":"187-B","at":1793557566181,"step":197,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":6810}}
 {"item":"187-B","at":1793557566182,"step":198,"kind":"say","text":"187-B#2: chrome/composing@textedit, arm A (engine.json pasteFocusEnforcement false), 9 rows"}
-{"item":"187-B","at":1793557566183,"step":199,"kind":"task","task":"engine-json-paste","args":["off"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":false}}
+{"item":"187-B","at":1793557566183,"step":199,"kind":"task","task":"engine-json-paste","args":["off"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":false}}
 {"item":"187-B","at":1793557566559,"step":200,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"187-B","at":1793557572987,"step":201,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-B","at":1793557573353,"step":202,"kind":"task","task":"187-arm","args":["187-B#2","A"],"result":{"ok":true,"tag":"187-B#2","expected":"A","reading":"A","value":false,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}
@@ -292,7 +292,7 @@
 {"item":"187-B","at":1793557651596,"step":291,"kind":"task","task":"engine-json-restore","args":[],"result":{"ok":true,"removed":true}}
 {"item":"187-B","at":1793557651723,"step":292,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":29055}}
 {"item":"187-B","at":1793557651723,"step":293,"kind":"say","text":"187-B#3: chrome/composing@textedit, arm B (engine.json pasteFocusEnforcement true), 9 rows"}
-{"item":"187-B","at":1793557651724,"step":294,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
+{"item":"187-B","at":1793557651724,"step":294,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
 {"item":"187-B","at":1793557651838,"step":295,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"187-B","at":1793557654193,"step":296,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-B","at":1793557654349,"step":297,"kind":"task","task":"187-arm","args":["187-B#3","B"],"result":{"ok":true,"tag":"187-B#3","expected":"B","reading":"B","value":true,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}
@@ -387,7 +387,7 @@
 {"item":"187-B","at":1793557685166,"step":386,"kind":"task","task":"engine-json-restore","args":[],"result":{"ok":true,"removed":true}}
 {"item":"187-B","at":1793557685337,"step":387,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":48570}}
 {"item":"187-B","at":1793557685338,"step":388,"kind":"say","text":"187-B#4: chrome/composing@textedit, arm A (engine.json pasteFocusEnforcement false), 9 rows"}
-{"item":"187-B","at":1793557685338,"step":389,"kind":"task","task":"engine-json-paste","args":["off"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":false}}
+{"item":"187-B","at":1793557685338,"step":389,"kind":"task","task":"engine-json-paste","args":["off"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":false}}
 {"item":"187-B","at":1793557685457,"step":390,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"187-B","at":1793557687883,"step":391,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-B","at":1793557688015,"step":392,"kind":"task","task":"187-arm","args":["187-B#4","A"],"result":{"ok":true,"tag":"187-B#4","expected":"A","reading":"A","value":false,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}
@@ -482,7 +482,7 @@
 {"item":"187-B","at":1793557746144,"step":481,"kind":"task","task":"engine-json-restore","args":[],"result":{"ok":true,"removed":true}}
 {"item":"187-B","at":1793557746322,"step":482,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":true,"pid":56910}}
 {"item":"187-B","at":1793557746324,"step":483,"kind":"say","text":"187-B#5: chrome/composing@textedit, arm B (engine.json pasteFocusEnforcement true), 9 rows"}
-{"item":"187-B","at":1793557746333,"step":484,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/new/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
+{"item":"187-B","at":1793557746333,"step":484,"kind":"task","task":"engine-json-paste","args":["on"],"result":{"ok":true,"file":"/Users/owner/.config/cua/engine.json","existed":false,"pasteFocusEnforcement":true}}
 {"item":"187-B","at":1793557746520,"step":485,"kind":"task","task":"engine-stop","args":[],"result":{"ok":true,"wasRunning":false}}
 {"item":"187-B","at":1793557750413,"step":486,"kind":"open","session":"s","env":{},"engine":"cua"}
 {"item":"187-B","at":1793557750853,"step":487,"kind":"task","task":"187-arm","args":["187-B#5","B"],"result":{"ok":true,"tag":"187-B#5","expected":"B","reading":"B","value":true,"build":"6226f2698ab0f6809ad185a7647d7d37375ef37c34d6b4c11616eb0d97a3314e"}}

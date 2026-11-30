@@ -7,7 +7,7 @@
 # (the design session, 2026-11-13), before anything runs. Prints the step's outcome and its guard records.
 # usage: run-zero2.sh <V1..V5|Z0> [out root, default gate/out] [commands file suffix, e.g. -rerun1]
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 step=$1
 OUTROOT=${2:-$D/gate/out-c2}
 CMDS=$D/task77/zero-commands${3:-}.txt

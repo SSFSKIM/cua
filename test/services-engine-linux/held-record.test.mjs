@@ -12,7 +12,7 @@ import {ENGINE_HELD_FD, HELD_RECORD_ENV, heldRecordStdio, takeHeldRecord} from '
 import {createEngineClient} from '../../src/services/engine/linux/client.mjs';
 import {fakeLinuxEngine} from '../helpers/fake-linux-engine.mjs';
 
-const linuxOnly = {skip: process.platform !== 'linux' && 'Linux only (/proc)'};
+const linuxOnly = {skip: process.platform !== 'linux' && 'Linux only: the held record\'s descriptors are read from /proc/<pid>/fd'};
 const MODULE = pathToFileURL(join(import.meta.dirname, '../../src/services/engine/linux/held-record.mjs')).href;
 
 // A worker stand-in: it inherited a pipe's write end at 5, named in the environment, as the shim hands it down

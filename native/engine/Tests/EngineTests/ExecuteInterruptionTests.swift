@@ -63,6 +63,36 @@ final class ExecuteInterruptionTests: XCTestCase {
     XCTAssertTrue(next?.message.contains("The requested input was refused before its first step.") == true, next?.message ?? "")
   }
 
+  /// The whole-branch review's scalpel-5#3: a key input stopped in flight after keys went out following a cut-off final
+  /// read answers with the destination notice (`keyInputError`), and still names a focus hold the request's prologue
+  /// ended; the notice survives that restatement.
+  func testAKeyInputStoppedAfterACutOffReadKeepsTheNoticeAndNamesTheHoldsEnd() throws {
+    let engine = engine(), connection = ConnectionState(id: 212, fd: -1, focusHold: ActivationSpan(label: "focus", schedule: { _, _ in }))
+    engine.apps.cache.store("fixture", app)
+    var released = 0
+    connection.focusHold.hold(app: "another-app", release: { released += 1; return true })
+    let keys: pid_t = 990_077
+    let notice = keyTargetCutOffNotice(destination: "Helper")
+    var answered: EngineError?
+    do {
+      _ = try engine.execute(["method": "press_key", "args": ["app": "fixture", "key": "a"]], connection, unixMilliseconds()) { _, _, context, _ in
+        var meta = InputMeta(context)
+        meta.keyTargetCutOff = keys
+        meta.startedAt = 1  // the fallback's keys went out
+        throw keyInputError(userChanged("fixture"), meta, appPid: 990_001, appName: "Fixture", running: { _ in ("Helper", nil) })
+      }
+      XCTFail("the request must fail")
+    } catch {
+      answered = error as? EngineError
+    }
+    XCTAssertEqual(released, 1)
+    XCTAssertEqual(answered?.errorName, "userIntervened")
+    XCTAssertEqual(interruption(answered).phase, "inFlight")
+    XCTAssertEqual(interruption(answered).effects, ["activationRelease"], "the hold's end the prologue made")
+    XCTAssertTrue(answered?.message.contains("which may have sent the app a deactivation") == true, answered?.message ?? "")
+    XCTAssertTrue(answered?.message.hasSuffix(" " + notice) == true, "the notice survives: \(answered?.message ?? "")")
+  }
+
   func testAMenuSpanEndedBeforeTheRefusalAndOneEndedWhileItUnwindsAreBothNamed() throws {
     let engine = engine(), connection = ConnectionState(id: 212, fd: -1, menuSpan: ActivationSpan(schedule: { _, _ in }))
     engine.apps.cache.store("fixture", app)

@@ -7,7 +7,7 @@
 import { mkdirSync, openSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const G = '/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d';
+const G = '/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-a458977939f1feb0d';
 const { parseGateArgs, stepEndCheck } = await import(`${G}/scripts/linux-engine-gate/gate.mjs`);
 const { stepArgs, stepLabel, stepNamed } = await import(`${G}/scripts/linux-engine-gate/steps.mjs`);
 const { runOnPrivateDisplay } = await import(`${G}/scripts/linux-engine-gate/display.mjs`);

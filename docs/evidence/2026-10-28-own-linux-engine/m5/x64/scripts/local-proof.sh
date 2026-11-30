@@ -10,9 +10,9 @@
 #   engine-live                 engine-linux: cargo test --features live under xvfb-run -a dbus-run-session, GTK required
 #   two-screens                 engine-linux: tests/two-screens.sh
 set -u
-T=/Users/new/.local/share/cua-171/task89
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/t5-x64
-export PATH=/Users/new/.local/share/cua-171/bin:/Users/new/.cargo/bin:$PATH
+T=/Users/owner/.local/share/cua-171/task89
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t5-x64
+export PATH=/Users/owner/.local/share/cua-171/bin:/Users/owner/.cargo/bin:$PATH
 part=$1
 echo "== $part start $(date -u +%FT%TZ) load $(cut -d' ' -f1-3 /proc/loadavg)"
 case "$part" in

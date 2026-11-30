@@ -1,0 +1,166 @@
+{
+  "refused": [],
+  "jobs": [
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-1-1/sitting",
+      "runs": [
+        1
+      ],
+      "runId": "46290854952",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "f81e5f62-b6bc-4944-9950-e15c83e2b06a",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "8fc17980ba957806fa465839d01b89341b5ed27c"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+      ],
+      "scenes": [
+        "textedit",
+        "finder",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": [],
+      "lanes": {
+        "scheduled": [
+          "matrix-vendor-1",
+          "matrix-cua-1",
+          "speed-extra-vendor-1",
+          "speed-extra-cua-1"
+        ],
+        "missing": []
+      },
+      "stopped": [],
+      "slow": []
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-2-1/sitting",
+      "runs": [
+        2
+      ],
+      "runId": "46290854952",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "2cfc3412-be27-48e7-a832-d5635f3e435a",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "8fc17980ba957806fa465839d01b89341b5ed27c"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+      ],
+      "scenes": [
+        "textedit",
+        "finder",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": [],
+      "lanes": {
+        "scheduled": [
+          "matrix-cua-2",
+          "matrix-vendor-2",
+          "speed-extra-cua-2",
+          "speed-extra-vendor-2"
+        ],
+        "missing": []
+      },
+      "stopped": [],
+      "slow": []
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-3-1/sitting",
+      "runs": [
+        3
+      ],
+      "runId": "46290854952",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "8b864306-373e-4df8-9049-aa9fb77516cd",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "8fc17980ba957806fa465839d01b89341b5ed27c"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+      ],
+      "scenes": [
+        "textedit",
+        "finder",
+        "chrome",
+        "electron"
+      ],
+      "saveSheet": [],
+      "lanes": {
+        "scheduled": [
+          "matrix-vendor-3",
+          "matrix-cua-3",
+          "speed-extra-vendor-3",
+          "speed-extra-cua-3"
+        ],
+        "missing": []
+      },
+      "stopped": [],
+      "slow": []
+    }
+  ],
+  "base": null,
+  "commits": {
+    "jobs": [
+      "8fc17980ba957806fa465839d01b89341b5ed27c"
+    ],
+    "base": null
+  },
+  "lastJudged": {
+    "dir": "docs/evidence/2026-11-29-m5-sitting-c-full-1288",
+    "cua": [
+      "0.3.3 build 30101ea8bbe09a50f5c0de23c390b2918bd8bf4156b38dd4c09865607c56204a"
+    ],
+    "jobs": [
+      "0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+    ],
+    "same": false
+  }
+}

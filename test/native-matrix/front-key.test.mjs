@@ -53,7 +53,7 @@ test('sampleCause: the readings first, then the harness\'s own invalid reason, t
   assert.equal(sampleCause({...row, hosted: true}).category, 'unread', 'the judge tags a hosted run\'s rows');
   assert.equal(sampleCause({...row, section: 'speed', id: 'textedit/getAXState', ok: false}).category, 'unmeasured');
   assert.equal(sampleCause({...row, ok: false}), null, 'a method sample that failed has a verdict: it failed');
-  for (const category of ['unread', 'activation', 'alert', 'invalid', 'unmeasured', 'unpaired']) assert.ok(NO_VERDICT_CAUSES[category], category);
+  for (const category of ['unread', 'activation', 'alert', 'keyWindow', 'venue', 'invalid', 'unmeasured', 'unpaired']) assert.ok(NO_VERDICT_CAUSES[category], category);
 });
 
 test('the shape: what does not conform is named, field by field', () => {
@@ -69,4 +69,12 @@ test('a hosted sample the harness left invalid before anything was read keeps it
   assert.deepEqual(sampleCause({...row, invalid: 'not prepared: the field is not in the text'}), {category: 'invalid', detail: 'not prepared: the field is not in the text'});
   assert.equal(sampleCause(row).category, 'unread', 'a sample with nothing to say why stays unread');
   assert.equal(sampleCause({...row, invalid: 'x', frontKey: readings({before: {front: ALERT, key: ALERT}})}).category, 'alert', 'readings, when there are some, still come first');
+});
+
+test('a sample whose guarded key the capture alert held is NO VERDICT \'alert\' by its own mark, whatever its readings say', () => {
+  const held = {alertHeld: {keys: ['super+o'], front: ALERT}, invalid: 'the key guard held the action\'s keys: replayd\'s capture alert in front'};
+  // The alert left the front before the re-read: the readings alone would let the unexecuted row count.
+  assert.equal(sampleCause({section: 'method', ok: false, frontKey: readings()}), null);
+  assert.deepEqual(sampleCause({section: 'method', ok: false, frontKey: readings(), ...held}), {category: 'alert', detail: `${ALERT} in front at the key guard; super+o held`});
+  assert.deepEqual(sampleCause({section: 'method', ok: false, hosted: true, ...held}), {category: 'alert', detail: `${ALERT} in front at the key guard; super+o held`});
 });

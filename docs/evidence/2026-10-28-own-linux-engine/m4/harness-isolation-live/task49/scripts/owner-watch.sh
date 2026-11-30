@@ -6,7 +6,7 @@
 # usage: owner-watch.sh <out> <owner pid> <owner start ticks> <:0 window count> <:0 WM_CLASS digest>
 set -u
 out=$1; pid=$2; start=$3; count=$4; digest=$5
-H=/Users/new
+H=/Users/owner
 log="$out/owner-watch.log"
 n=0
 while [ ! -e "$out/session.done" ]; do

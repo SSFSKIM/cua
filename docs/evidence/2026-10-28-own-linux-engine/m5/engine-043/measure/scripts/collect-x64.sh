@@ -3,8 +3,8 @@
 # runner's step record, and the step table (d1-tables.mjs) of every run.
 # usage: collect-x64.sh <run>...
 set -u
-T=/Users/new/.local/share/cua-171/task132
-E=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-measure-043/docs/evidence/2026-10-28-own-linux-engine/m5/engine-043/measure/x64
+T=/Users/owner/.local/share/cua-171/task132
+E=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171/.claude/worktrees/m5-measure-043/docs/evidence/2026-10-28-own-linux-engine/m5/engine-043/measure/x64
 mkdir -p "$E"
 cp "$T/x64/d1.log" "$E/d1.log"
 for r in "$@"; do

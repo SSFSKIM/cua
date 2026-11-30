@@ -28,6 +28,8 @@
 //   unread      a hosted run's sample without readings, or any sample whose readings hold a null (an act that ran
 //               with `after` null among them)
 //   alert       an application outside `apps` front or key, before or after the act (1136)
+//   ownerInput  off a GitHub-hosted runner, a row that needs another input source or per-context preference than the
+//               owner's (Row.ownerInput, ./owner-input.mjs; ruling 1188: the harness never changes them there)
 //   invalid     the harness's own reason (Row.invalid: its target was not in front, its probe post fell outside the
 //               action's interval)
 //   unmeasured  a speed or finding sample not measured: its `ok` false, or a speed sample without a numeric duration
@@ -36,14 +38,23 @@
 //               Unicode row's failure, the pressKey row, a declared departure) with no vendor sample with a verdict
 //               from the same eligible run (ruling 1116: no valid pair, no verdict); a speed or finding sample outside
 //               the complete run pairs (./cell-verdict.mjs).
+//   vendorStopped  as unpaired, where the vendor's sample of that run was never run because the vendor's run stopped
+//               part-way (its row marked `unrun` by ./run.mjs recordUnrun; ruling 1214's put-back gate lets the cua run
+//               go on after it): the proof missing is the vendor's. A row alone never says it; the judge does.
 
 export const NO_VERDICT_CAUSES = Object.freeze({
-  unread: 'front/key readings missing (hosted) or unread',
+  unread: 'front/key readings missing (hosted) or unread, or the alert guard could not read the alert windows\' bounds',
   activation: 'the activate step did not take front and key',
-  alert: 'an app other than the cell\'s front or key (an alert)',
+  alert: 'an app other than the cell\'s front or key (an alert), or the alert guard refused the cell unsent (an alert over the run\'s window, or holding the front or key)',
+  venue: 'the run\'s vendor and cua runs did not stand on one frame (ruling 1169): no sample of that run, on either side, is judged; or an input source the row selects that the runner\'s setup could not enable (ruling 1189), or a hosted runner\'s per-context preference read malformed, a baseline no restore could put back, so nothing was written',
+  keyWindow: 'a click or key cell refused unsent because its scene\'s app did not hold the window the cell acts in as its own key window (ruling 1169\'s addition)',
+  ownerInput: 'off a GitHub-hosted runner, the owner\'s input source or per-context preference was not the row\'s, and the harness never changes them there (ruling 1188)',
+  ownerSitting: 'a pointer cell on the Open panel a hosted runner left unsent, the panel\'s x clamped short of the strip left of the capture alerts: the owner\'s sitting judges it (ruling 1203)',
   invalid: 'the harness\'s own invalid reason',
   unmeasured: 'a speed or finding sample not measured (no numeric duration)',
   unpaired: 'no vendor sample with a verdict from the same eligible run (ruling 1116); for speed and finding, outside the complete run pairs',
+  vendorStopped: 'a cua sample judged against the vendor\'s whose vendor sample was never run, the vendor\'s run having stopped part-way before it (ruling 1214): the missing proof is the vendor\'s, never cua\'s failure',
+  reference: 'the vendor\'s sample of the run could not be the reference (ruling 1168\'s pointerdown cell: the vendor\'s click did not raise the count by exactly one)',
 });
 
 const isBundle = value => typeof value === 'string' && value.length > 0;
@@ -84,8 +95,27 @@ export function frontKeyCause(frontKey, {hosted = false} = {}) {
 
 // Why a judged row's sample has no verdict, from the row alone (the judge tags each full run's rows with `hosted` from
 // its meta). A row the harness left invalid before it read anything (its prepare failed, say) carries no readings: its
-// own reason is why it has no verdict, not the readings it never needed. -> {category, detail?} | null.
+// own reason is why it has no verdict, not the readings it never needed. A row whose guarded key replayd's capture alert
+// held (`alertHeld`: {keys, front}, ./steps.mjs AlertHeld) is `alert` by that mark alone: the guard saw the alert in
+// front, so the act never ran, whatever a later reading shows. So is a row the alert guard refused (`alertGuard`: {cause,
+// detail}, ./steps.mjs AlertGuarded; ruling 1154), by its own cause, `alert` or `unread`. A row of a run whose pair did
+// not stand on one frame (`frameSplit`, which the judge tags, ./summary.mjs splitFrameRuns) is `venue` before anything
+// else: the pair was no measurement. A row whose input source or preference the owner's Mac did not allow
+// (`ownerInput`, ruling 1188), or whose source the runner could not enable (`venueInput`, `venue`, ruling 1189), was
+// never sent: that is its cause; so was one a hosted runner left to the owner's sitting (`ownerSitting`, ruling 1203).
+// -> {category, detail?} | null.
 export function sampleCause(row) {
+  // A row left unsent to the owner's sitting keeps that cause even where its opening's frames split (one lane clamped,
+  // the other placed): it was never a measurement on either frame (review finding 6). The other side's row is the split's.
+  if (row.ownerSitting) return {category: 'ownerSitting', detail: row.ownerSitting};
+  if (row.frameSplit) return {category: 'venue', detail: `the run's pair did not stand on one frame (${row.frameSplit})`};
+  if (row.venueInput) return {category: 'venue', detail: row.venueInput};
+  if (row.ownerInput) return {category: 'ownerInput', detail: row.ownerInput};
+  if (row.alertHeld) return {category: 'alert', detail: `${row.alertHeld.front} in front at the key guard; ${row.alertHeld.keys.join(', ')} held`};
+  if (row.alertGuard) return {category: row.alertGuard.cause, detail: `the alert guard: ${row.alertGuard.detail}`};
+  // A row of a panel's opening whose close did not take (./panels.mjs closePanel, ruling 1195): by the refusal's cause,
+  // or `invalid` when the close was merely ineffective.
+  if (row.panelClose) return {category: row.panelClose.cause, detail: `the panel's close: ${row.panelClose.detail}`};
   const readings = row.frontKey === undefined && row.invalid ? null : frontKeyCause(row.frontKey, {hosted: row.hosted === true});
   if (readings) return readings;
   if (row.invalid) return {category: 'invalid', detail: row.invalid};

@@ -2,7 +2,7 @@
   "label": "signed-cua-default",
   "host": "cua",
   "mode": "default",
-  "cli": "/Users/new/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
+  "cli": "/Users/owner/cua-115/home/runtimes/26.928.40906-darwin-arm64/CodexCLI.app/Contents/MacOS/codex",
   "appServer": "forward",
   "native": false,
   "started": "2026-10-17T07:59:10.630Z",
@@ -114,6 +114,6 @@
     ]
   },
   "appServers": [],
-  "rawLogDir": "/Users/new/cua-115/scratch/signed-cua-default-4SAGIB/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/signed-cua-default-4SAGIB/slot",
   "finished": "2026-10-17T07:59:12.611Z"
 }

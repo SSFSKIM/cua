@@ -60,7 +60,7 @@ placed host, and `codex.login: pass`. Never kill the running desktop hosts; Chro
 extension's next connection.
 
 ```sh
-cd /Users/new/Developer/GitHub/cua
+cd /Users/owner/Developer/GitHub/cua
 node bin/cua.mjs chrome register --replace     # prints the two consequences, backs up the 5 desktop manifests to
                                                # ~/Library/Application Support/cua/chrome/manifest-backup/<browser>.json,
                                                # then writes cua's manifest (chrome, edge, brave, opera, vivaldi)

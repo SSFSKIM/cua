@@ -4,9 +4,9 @@
 # step's two decoy socket paths (wrap71: <step dir>/decoy/{session,a11y}.sock) under 108 bytes, and scenes.mjs's own
 # scratchRoot keeping the scratch under a run71-shaped TMPDIR. Exits nonzero if any check fails.
 set -u
-T=/Users/new/.local/share/cua-171/task96
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t96-arm64
-OUTR=/Users/new/.local/share/cua-171/m5/pa/z1
+T=/Users/owner/.local/share/cua-171/task96
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t96-arm64
+OUTR=/Users/owner/.local/share/cua-171/m5/pa/z1
 "$T/print-zero.sh" -z1-printed "$OUTR" V5 Z0 || exit 1
 sed -E 's/--run m5-pinned-dev-([A-Za-z0-9]+)-pilot /--run pdev-\1 /' "$T/zero-commands-z1-printed.txt" > "$T/zero-commands-z1.txt"
 echo "--- the one change, per step:"
@@ -18,7 +18,7 @@ for s in V5 Z0; do for n in session.sock a11y.sock; do
   echo "$l $p"; [ "$l" -lt 108 ] || bad=1
 done; done
 echo "--- scratchRoot under a run71-shaped TMPDIR:"
-cd "$G" && /Users/new/.local/share/cua-171/node24/bin/node --input-type=module -e "
+cd "$G" && /Users/owner/.local/share/cua-171/node24/bin/node --input-type=module -e "
 import { scratchRoot } from './scripts/linux-engine-diff/scenes.mjs';
 let bad = 0;
 for (const run of ['pdev-V5', 'pdev-Z0']) { const r = scratchRoot(run, '/tmp/c71-XXXXXX'); console.log(run, '->', r); if (r !== '/tmp/c71-XXXXXX') bad = 1; }

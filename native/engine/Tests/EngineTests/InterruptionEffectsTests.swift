@@ -79,6 +79,40 @@ final class InterruptionEffectsTests: XCTestCase {
     XCTAssertEqual(marks, 1, "the posted preparation still arms the observation's settle")
   }
 
+  /// The whole-branch review's scalpel-5#4: on a Gecko page the fallback click is carried by the field's own press
+  /// (`focusFallbackByPress`, its action delivered as `deliverAction` delivers it), so a stop before the value write
+  /// names moving focus to the field, never a click: no pointer event went.
+  func testAGeckoFocusPressThenAnInterventionNamesTheFocusNotAClick() throws {
+    let ax = FakeAX()
+    ax.roles = [1: kAXTextAreaRole]
+    ax.settable = [1: [kAXValueAttribute]]
+    ax.values = [1: [kAXValueAttribute: "default" as CFString]]
+    var latest: AttributedEvent?
+    let guarding = InterventionGuard.reading(app: "fixture", cleared: 0, now: 10, latest: { latest })
+    var metadata = meta()
+    var focused = false
+    XCTAssertThrowsError(try setElementValue("intended", on: Engine.element(1), role: kAXTextAreaRole, ax: ax.ops, meta: &metadata,
+                                             focus: { meta in
+                                               try focusingClick(&meta, acted: {}) { click in
+                                                 try focusFallbackByPress(role: kAXTextAreaRole, actions: ["AXPress"], app: "Firefox",
+                                                                          effects: click.effects, press: { action in
+                                                   try deliverAction(action, perform: { _ in
+                                                     focused = true
+                                                     latest = AttributedEvent(sequence: 1, at: 11)
+                                                     return .success
+                                                   }, meta: &click)
+                                                 }, focused: { focused }, now: { 0 }, sleep: { _ in })
+                                               }
+                                             }, checkInFlight: guarding.checkInFlight, acted: {})) { error in
+      let answer = answered(error, metadata)
+      XCTAssertEqual(answer.phase, "inFlight")
+      XCTAssertEqual(answer.effects, ["focus"], "the press moved focus; no click was posted")
+      XCTAssertTrue(answer.message.contains("moving focus to the field"), answer.message)
+      XCTAssertFalse(answer.message.contains("a click to focus the field"), answer.message)
+    }
+    XCTAssertTrue(ax.writes.isEmpty, "stopped before the value write")
+  }
+
   func testAFocusWriteThenAnInterventionStopsTheFallbackClickAndTheValueWrite() throws {
     for takesFocus in [false, true] {
       let ax = FakeAX()
@@ -185,6 +219,54 @@ final class InterruptionEffectsTests: XCTestCase {
     let other = withMeta(EngineError(name: "actionFailed", "The element did not accept the value."), metadata)
     XCTAssertEqual(other.message, "The element did not accept the value.")
     XCTAssertNil((other.wire["meta"] as? [String: Any])?["interruption"])
+  }
+
+  /// #602 beside #212: type_text's in-flight guard stopping keyText before its first key answers `userChanged` part-way,
+  /// as a stop between keys does, and only the record `beforeInput: true`, carried beside the account, tells the two
+  /// apart; whatever preparation posted first (here a forced activation and its click, counted as FakeActivation counts
+  /// what it posts on the request's thread, `ActivationPosts`, and outside the action's interval) is named in the account
+  /// and leaves the record. Engine.execute's restatement, which adds a request's ended activation, keeps the record.
+  func testKeyTextsGuardStopBeforeTheFirstKeyCarriesTheRecordBesideTheAccount() {
+    let units = [TypedUnit](repeating: TypedUnit(press: KeyPress(keyCode: 0, modifiers: []), text: [0x61], consumed: 1), count: 2)
+    for activated in [false, true] {
+      let label = activated ? "after an activation click" : "nothing posted"
+      var latest: AttributedEvent?
+      let guarding = InterventionGuard.reading(app: "fixture", cleared: 0, now: 10, latest: { latest })
+      var metadata = meta()
+      if activated { ActivationPosts.current.activations += 1; ActivationPosts.current.clicks += 1 }
+      latest = AttributedEvent(sequence: 1, at: 11)
+      var keys = 0
+      var caught: Error?
+      XCTAssertThrowsError(try keyText(units, concealed: true, checkSource: { _, _ in }, checkIntervention: guarding.checkInFlight,
+                                       post: { _ in keys += 1; return true }, pause: {}, meta: &metadata), label) { caught = $0 }
+      XCTAssertEqual(keys, 0, label)
+      guard let caught else { continue }
+      let answer = answered(caught, metadata)
+      XCTAssertEqual(answer.phase, "inFlight", label)
+      XCTAssertEqual(answer.effects, activated ? ["activation", "activationClick"] : [], label)
+      XCTAssertNil(metadata.startedAt, "\(label): outside the action's interval")
+      let wrapped = withMeta(caught as! EngineError, metadata)
+      XCTAssertEqual((wrapped.wire["meta"] as? [String: Any])?["beforeInput"] as? Bool, true, label)
+      let restated = wrapped.interrupted(adding: [.activationRelease]).wire["meta"] as? [String: Any]
+      XCTAssertEqual(restated?["beforeInput"] as? Bool, true, "\(label): kept by the restatement")
+      XCTAssertEqual((restated?["interruption"] as? [String: Any])?["effects"] as? [String],
+                     (activated ? ["activation", "activationClick"] : []) + ["activationRelease"], label)
+    }
+
+    // The same guard after the first unit's keys: the account names the input, and there is no record.
+    var latest: AttributedEvent?
+    let guarding = InterventionGuard.reading(app: "fixture", cleared: 0, now: 10, latest: { latest })
+    var metadata = meta()
+    var checks = 0
+    var caught: Error?
+    XCTAssertThrowsError(try keyText(units, concealed: true, checkSource: { _, _ in },
+                                     checkIntervention: { checks += 1; if checks == 2 { latest = AttributedEvent(sequence: 1, at: 11) }; try guarding.checkInFlight() },
+                                     post: { _ in true }, pause: {}, meta: &metadata)) { caught = $0 }
+    guard let caught else { return }
+    let answer = answered(caught, metadata)
+    XCTAssertEqual(answer.phase, "inFlight")
+    XCTAssertEqual(answer.effects, ["input"])
+    XCTAssertNil((withMeta(caught as! EngineError, metadata).wire["meta"] as? [String: Any])?["beforeInput"], "a key was posted")
   }
 }
 
@@ -297,7 +379,8 @@ final class ActivationEffectsTests: XCTestCase {
     }
     XCTAssertEqual(seam.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2)],
                    "the activation and its click went, then its deactivation; the action's own click never started")
-    XCTAssertEqual(effects(metadata), ["activation", "activationClick"])
+    // The whole-branch review's scalpel-5#2: the per-action lease's deactivation as it unwound is named too.
+    XCTAssertEqual(effects(metadata), ["activation", "activationClick", "activationRelease"])
     XCTAssertNil(metadata.startedAt, "outside the action's interval")
   }
 
@@ -352,6 +435,6 @@ final class ActivationEffectsTests: XCTestCase {
     let ending = meta()
     _ = release()
     XCTAssertEqual(unwinding.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2)])
-    XCTAssertEqual(effects(ending), ["activationClick"], "the click posted as the hold unwound")
+    XCTAssertEqual(effects(ending), ["activationClick", "activationRelease"], "the click and the deactivation posted as the hold unwound")
   }
 }

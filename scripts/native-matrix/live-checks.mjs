@@ -79,7 +79,7 @@ const ALERT_PROCESSES = Object.freeze({
   'com.apple.UserNotificationCenter': 'UserNotificationCenter',
   'com.apple.coreservices.uiagent': 'CoreServicesUIAgent',
   'com.apple.SecurityAgent': 'SecurityAgent',
-  'com.apple.universalAccessAuthWarn': 'universalAccessAuthWarn',
+  'com.apple.accessibility.universalAccessAuthWarn': 'universalAccessAuthWarn',
 });
 const ALERT_KEYWORDS = Object.freeze(['pasteboard', 'paste', 'clipboard', '붙여넣', '클립보드']);
 // The layer below which a new window of another process counts as a possible alert (the Dock, the menu bar, status
@@ -194,10 +194,10 @@ export function vendorMenuItem(ax, path) {
   }
   return {index: found.line.index, enabled: !found.flags.includes('disabled')};
 }
-// The trailer's selected text (`Selected text: ``` … ```), or null.
+// The trailer's selected text (`Selected text: ``` … ```), or null; cua's fence may be longer (#552).
 export function vendorSelectedText(ax) {
-  const match = /\nSelected text: ```\n([\s\S]*?)\n```/.exec(String(ax));
-  return match ? match[1] : null;
+  const match = /\nSelected text: (`{3,})\n([\s\S]*?)\n\1(?=\n|$)/.exec(String(ax));
+  return match ? match[2] : null;
 }
 // The index of the text area whose value begins with `firstLine` (`… Value: <firstLine>` on its first line).
 export function vendorTextAreaIndex(ax, firstLine) {
@@ -309,12 +309,16 @@ export function menuComparison(cua, vendor) {
 export function pasteVerdict(steps) {
   const {userInFront, text, markdown, typeText, inputSource, pasteAlert, clipboard} = steps ?? {};
   const measured = typeText?.measured === true;
+  // type_text unmeasured because the owner's input values are not the window's (ruling 1188, `ownerInput`) or the
+  // runner's setup could not enable Korean 2-Set (ruling 1189, `venueInput`): never a pass, never a failure.
+  const typeTextNoVerdict = typeText?.ownerInput ?? typeText?.venueInput ?? null;
   const expectations = {
     textLands: text?.ok === true && text.route === 'paste' && text.lands === true,
     markdownLands: markdown?.ok === true && markdown.route === 'paste' && markdown.lands === true,
-    ...(measured ? {typeTextPasteRoute: typeText.route === 'paste', typeTextLands: typeText.ok === true && typeText.lands === true} : {typeTextMeasured: false}),
+    ...(measured ? {typeTextPasteRoute: typeText.route === 'paste', typeTextLands: typeText.ok === true && typeText.lands === true} : typeTextNoVerdict ? {} : {typeTextMeasured: false}),
     userStaysInFront: Array.isArray(userInFront) && userInFront.length > 0 && userInFront.every(Boolean),
-    inputSourceRestored: inputSource?.restored === true,
+    // Off a hosted runner nothing was written (ruling 1188), so there is nothing to restore.
+    inputSourceRestored: inputSource?.written === false || inputSource?.restored === true,
     noPasteAlert: pasteAlert === false,
     clipboardTypesUnchanged: clipboard?.typesUnchanged === true,
   };
@@ -322,7 +326,10 @@ export function pasteVerdict(steps) {
   const finding = measured && typeText.ok === true && typeText.route !== 'paste'
     ? `engine finding: type_text keyed (route ${typeText.route}) with Korean 2-Set selected and read back and the per-context preference off; the engine reports no source on the wire, and the probe read ${typeText.sourceAfter ?? 'nothing'} right after`
     : null;
-  return {pass: failed.length === 0, failed, typeText: measured ? 'measured' : typeText?.reason ?? 'not reached', finding,
+  // Unmeasured type_text is the check's NO VERDICT only when nothing measured failed; beside a failure it stays a
+  // sub-result (`typeTextNoVerdict`), and the failure is the headline.
+  const noVerdict = failed.length ? null : typeTextNoVerdict;
+  return {pass: failed.length === 0 && !noVerdict, failed, ...(noVerdict ? {noVerdict} : {}), ...(typeTextNoVerdict ? {typeTextNoVerdict} : {}), typeText: measured ? 'measured' : typeText?.reason ?? 'not reached', finding,
     recorded: {markdownBold: markdown?.bold ?? null, entered: typeText?.entered ?? null, perContext: inputSource?.perContext ?? null, sourceAfter: typeText?.sourceAfter ?? null}};
 }
 
@@ -349,20 +356,6 @@ export function inputSourceVerdict({saved, selected, readBack, restored}) {
   return {pass: failed.length === 0, failed};
 }
 
-// `defaults read com.apple.HIToolbox AppleGlobalTextInputProperties` (old-style text): the per-context input preference
-// ("Automatically switch to a document's input source"), true or false, or null when it is not set.
-export function parsePerContext(text) {
-  const match = /TextInputGlobalPropertyPerContextInput\s*=\s*(\d+);/.exec(String(text ?? ''));
-  return match ? match[1] !== '0' : null;
-}
-// What restores the per-context preference to `saved` from `current`: nothing when equal, a write of the saved Boolean,
-// or, for a preference that was unset and is now set, nothing the harness can write back (defaults cannot remove a key
-// inside the dictionary without rewriting the rest), named for the owner.
-export function perContextRestore(saved, current) {
-  if (saved === current) return {write: false};
-  if (saved === null) return {unrestorable: 'the per-context input preference was unset before the run and is set now; set "Automatically switch to a document\'s input source" in System Settings → Keyboard → Input Sources as the owner had it'};
-  return {write: true, value: saved};
-}
 // The source a restore selects: the owner's, saved before the switch; ABC when no record was saved.
 export const restoreTarget = saved => saved?.source?.id || ABC;
 

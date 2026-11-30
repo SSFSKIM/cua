@@ -7,8 +7,8 @@
   "nodeMode": "managed",
   "preparation": {
     "device": "cua-171-arm64",
-    "home": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH",
-    "userHome": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH.home",
+    "home": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH",
+    "userHome": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH.home",
     "token": "93e9a484-aa1f-42de-b18a-6a4424c8467a",
     "xSession": {
       "DISPLAY": ":1",
@@ -20,7 +20,7 @@
     "nodeMode": "managed",
     "nodeOverride": null,
     "ownNode": {
-      "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+      "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
       "version": "v24.22.0"
     }
   },
@@ -35,7 +35,7 @@
       "count": 8
     }
   },
-  "userHome": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH.home",
+  "userHome": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH.home",
   "xSession": {
     "DISPLAY": ":1",
     "XAUTHORITY": "/tmp/cua171-no-xauthority-60024-7865d2adbfb7",
@@ -86,7 +86,7 @@
         },
         "cua/taskId": "c6cac1d0-7a34-4db5-bbe7-2f02676bbad7",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -109,7 +109,7 @@
         },
         "cua/taskId": "c5074b2c-8a69-4339-a0da-cb79380968a0",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -132,7 +132,7 @@
         },
         "cua/taskId": "283ebce5-54e4-486f-82bc-8525df852f00",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -155,7 +155,7 @@
         },
         "cua/taskId": "f0dc84f4-24d9-4f0d-b847-b395892872a6",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -178,7 +178,7 @@
         },
         "cua/taskId": "49fdf39c-0a50-4956-a2b1-28e6c9631144",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -201,7 +201,7 @@
         },
         "cua/taskId": "bc92e5a2-e389-4530-a7db-e8e2f348c78f",
         "cua/nativeExecution": {
-          "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+          "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
           "version": "v24.22.0"
         },
         "cua/sandboxLaunch": {
@@ -251,11 +251,11 @@
   "nativeEngine": {
     "requested": "vendor",
     "bin": null,
-    "expected": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+    "expected": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
     "error": null,
     "observed": [
       {
-        "exe": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+        "exe": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
         "kind": "vendor",
         "parent": "trusted-worker.mjs",
         "service": "vendor"
@@ -264,11 +264,11 @@
   },
   "engineStop": {},
   "commit": "da306cc6319e7e9da282812402308c074b872dee",
-  "checkout": "/Users/new/Developer/GitHub/cua-parity",
-  "home": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH",
+  "checkout": "/Users/owner/Developer/GitHub/cua-parity",
+  "home": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH",
   "node": "v26.13.1",
   "ownNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "runtime": {
@@ -376,7 +376,7 @@
     "helpers": []
   },
   "answeringNode": {
-    "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
+    "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/node/24.22.0/bin/node",
     "version": "v24.22.0"
   },
   "sandboxLaunch": {
@@ -387,7 +387,7 @@
     "helper": "pinned runtime",
     "helpers": [
       {
-        "path": "/Users/new/.local/share/cua-native-baseline/run-pZGKnH/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
+        "path": "/Users/owner/.local/share/cua-native-baseline/run-pZGKnH/runtimes/26.928.40906-linux-arm64/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_arm64",
         "origin": "pinned runtime",
         "ageSeconds": 1,
         "startedDuringRun": true

@@ -3,6 +3,7 @@
 // definitions with fixed states, setup and teardown steps, action targets and ten finding-elements targets each, the
 // pairings of the non-interference and concurrent-use cells, and the refusal preconditions, judged on injected process,
 // window and preference reads. Nothing here launches an app, reads this Mac's windows or writes its preferences.
+import {spawnSync} from 'node:child_process';
 import {test, after} from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -12,14 +13,16 @@ import {
   SCENE_IDS, SCENES, PAIRS, BACKGROUND_PAIRINGS, CONCURRENT_USE, CONCURRENT_USE_SHEET, userWindowFor, refusals,
   ownedProcesses, documentWindows, refusingWindows, finderFolderFiles, textEditDocument, describeScenes, FINDER_TYPING_NAME, TEXTEDIT_STYLED_LINE, TEXTEDIT_MARKDOWN_CAP,
   upScene, downScene, preflight, readState, TEXTEDIT_HOLD_MS, reactivateApp, chromeArgs, chromeArgsProblems, chromePreferences, electronArgs, sceneCommand, exitCodeFor,
-  setupSteps, teardownSteps, teardownFor, activateScene, restoreFinder, fixedStateProblems, finderOwned, isSceneWindow, FINDER_FILES_MODIFIED, readPageLoaded, parse,
+  setupSteps, teardownSteps, teardownFor, activateScene, restoreFinder, finderBaseline, RESTORE_ROUNDS, RESTORE_SETTLE_MS, fixedStateProblems, finderOwned, isSceneWindow, FINDER_FILES_MODIFIED, readPageLoaded, parse, defaultIo,
 } from '../../scripts/repl-parity/scenes-mac.mjs';
 import {indexOfTarget, indexOfRowCell, actionIndex, windowTitleOf} from '../../scripts/repl-parity/scenes-mac-text.mjs';
 import {parseAsns, parseAppInfo, awaitOwnLaunch, stopRecorded, readFinderPreferences, writeFinderPreference, openApp, activateApp, activateProcess, enginePids, ACTIVATE_PROCESS_SCRIPT} from '../../scripts/repl-parity/scenes-mac-device.mjs';
 import {isSameLaunch} from '../../scripts/accept/fixture-app.mjs';
+import {readRunnerRecord, runnerRecord, venueInputMissingOf} from '../../scripts/hosted-sittings/runner.mjs';
 import {FINDER_RECORD_SCHEMA, markVisibleRestored, readSavedPreferences, recordVisibleState} from '../../scripts/repl-parity/scenes-mac-finder.mjs';
-import {FIXTURE_BUNDLE_ID, FIXTURE_CONTROLS} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
-import {PAGE_CONTROLS, PAGE_HTML} from '../../scripts/native-matrix/fixtures/scene-page.mjs';
+import {newFinderWindows, readFinderBaseline} from '../../scripts/repl-parity/finder-baseline.mjs';
+import {FIXTURE_BUNDLE_ID, FIXTURE_CONTROLS, POINTERDOWN_SWITCH} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
+import {PAGE_CONTROLS, PAGE_HTML, POINTERDOWN} from '../../scripts/native-matrix/fixtures/scene-page.mjs';
 
 const CFT = 'com.google.chrome.for.testing', TEXTEDIT = 'com.apple.TextEdit';
 
@@ -150,6 +153,111 @@ test('refusals: a foreign Chrome for Testing or fixture process, a TextEdit, or 
   assert.deepEqual(refusals({running: [{pid: 20, bundleId: 'com.google.Chrome'}, {pid: 21, bundleId: 'com.github.Electron'}], finderWindows: [], owned: {pids: new Set(), finderWindow: null}}), []);
 });
 
+// Ruling 1181: the owner keeps Finder windows open on the MacBook, which the harness may neither close nor move. The
+// sitting's snapshot (finder-baseline.mjs) holds them, read for a lane naming its sitting only; the preflight counts
+// only windows new since, and down finder those Finder did not have at the scene's up, by number alone.
+const W = (number, x, onScreen = true) => ({number, bounds: {x, y: 80, width: 700, height: 400}, onScreen});
+const SITTING = '2026-11-23T23:08:05.415Z';
+test('a Finder window is new since the snapshot unless it was there by number, or reopened at the exact frame of one Finder no longer has', () => {
+  const baseline = {preparedAt: SITTING, bootedAt: 'B0', takenAt: 'T0', windows: [W(5, 100), W(6, 300), W(7, 500, false)]};
+  assert.deepEqual(newFinderWindows([W(5, 100), W(6, 300)], baseline), [], 'the snapshot\'s windows by number');
+  assert.deepEqual(newFinderWindows([W(5, 140), W(7, 500)], baseline), [], 'by number wherever they moved; an off-screen one come on screen');
+  // The owner closed 6 and reopened it: a new number at 6's saved frame is 6. A second window at that frame is new.
+  assert.deepEqual(newFinderWindows([W(5, 100), W(61, 300), W(62, 300)], baseline).map(w => w.number), [62]);
+  // A frame matches only a window Finder no longer has: beside 6 itself, a window at 6's frame is new.
+  assert.deepEqual(newFinderWindows([W(6, 300), W(63, 300)], baseline).map(w => w.number), [63]);
+  // The review's case: 5 still exists off screen (minimized, hidden, another Space), so it lends no frame, and a new
+  // window at its frame (Finder's default for a never-resized window) is new.
+  assert.deepEqual(newFinderWindows([W(212, 100)], baseline, [5, 212]).map(w => w.number), [212]);
+  assert.deepEqual(newFinderWindows([W(64, 900)], baseline).map(w => w.number), [64]);
+  assert.deepEqual(newFinderWindows([W(64, 900)], null).map(w => w.number), [64], 'no snapshot: every window counts');
+});
+
+test('the sitting\'s preflight passes the owner\'s windows of its snapshot and refuses, naming it, a window new since', async () => withRun(async run => {
+  const owner = W(5, 100);
+  const io = fakeDevice({windows: {736: [owner]}});
+  // Before any snapshot (the goldens recorder, the matrix): the owner's window refuses as before.
+  assert.deepEqual(preflight({run, io}).refusals.map(r => [r.code, r.windows]), [['finder_window', [5]]]);
+  const taken = finderBaseline('take', {io, preparedAt: SITTING});
+  assert.deepEqual([taken.preparedAt, taken.bootedAt, taken.windows], [SITTING, 'B0', [owner]]);
+  assert.deepEqual(readFinderBaseline(io.finderBaselineFile).windows, [owner]);
+  assert.throws(() => finderBaseline('take', {io}), /prepared sitting/, 'a snapshot is always a sitting\'s');
+  const read = preflight({run, io, sitting: SITTING});
+  assert.deepEqual([read.refusals, read.finderBaseline], [[], {takenAt: taken.takenAt}], 'the owner\'s window, there when the sitting began, is not refused');
+  assert.deepEqual(preflight({run, io}).refusals.map(r => r.windows), [[5]], 'a driver naming no sitting reads no snapshot');
+  const finder = await upScene('finder', {run, io, sitting: SITTING});
+  assert.notEqual(finder.window.number, 5, 'the run\'s window is the new one, never the owner\'s');
+  assert.deepEqual(finder.finderBefore, [5], 'the windows Finder had at up');
+  // The run's window closed by its teardown, the owner's still open: down finder is down.
+  io.windows[736] = io.windows[736].filter(w => w.number !== finder.window.number);
+  assert.equal((await downScene('finder', {run, io})).down, true);
+  // A window new since the snapshot is refused and named, the owner's still passed.
+  io.windows[736].push(W(77, 400));
+  const [refusal] = preflight({run, io, sitting: SITTING}).refusals;
+  assert.deepEqual(refusal.windows, [77]);
+  assert.match(refusal.message, /not the run's and was not there when the sitting began \(77 at 400,80 700x400\)/);
+  assert.deepEqual(finderBaseline('clear', {io}), {cleared: true});
+  assert.equal(readFinderBaseline(io.finderBaselineFile), null);
+}));
+
+// A snapshot binds to its sitting and its boot: a stale file (a sitting whose cleanup never ran, another sitting's, a
+// snapshot from before a reboot, whose window numbers recur) excuses nothing, so every Finder window on screen refuses.
+test('a stale snapshot is ignored: another sitting\'s, another boot\'s, or none taken, and every Finder window refuses', async () => withRun(async run => {
+  const io = fakeDevice({windows: {736: [W(5, 100)]}});
+  const none = preflight({run, io, sitting: SITTING});
+  assert.deepEqual([none.refusals.map(r => r.windows), none.finderBaseline.ignored], [[[5]], 'no snapshot was taken for this sitting']);
+  finderBaseline('take', {io, preparedAt: '2026-11-20T10:00:00.000Z'});
+  const other = preflight({run, io, sitting: SITTING});
+  assert.deepEqual(other.refusals.map(r => r.windows), [[5]]);
+  assert.match(other.finderBaseline.ignored, /prepared at 2026-11-20T10:00:00.000Z, not 2026-11-23/);
+  finderBaseline('take', {io, preparedAt: SITTING});
+  io.bootedAt = () => 'B1';
+  const rebooted = preflight({run, io, sitting: SITTING});
+  assert.deepEqual(rebooted.refusals.map(r => r.windows), [[5]]);
+  assert.match(rebooted.finderBaseline.ignored, /boot of B0, not this one \(B1\)/);
+  io.bootedAt = () => null;
+  assert.deepEqual(preflight({run, io, sitting: SITTING}).refusals.map(r => r.windows), [[5]], 'an unread boot binds nothing');
+}));
+
+// down finder judges by number alone against the windows Finder had at the scene's up: no frame excuses a window there.
+test('down finder holds a window the scene\'s up did not see as left, even at the frame of an owner window that is gone or off screen', async () => withRun(async run => {
+  const owner = W(5, 100), away = W(6, 300, false);
+  const io = fakeDevice({windows: {736: [owner, away]}});
+  finderBaseline('take', {io, preparedAt: SITTING});
+  const finder = await upScene('finder', {run, io, sitting: SITTING});
+  assert.deepEqual(finder.finderBefore, [5, 6]);
+  // The run's window closed; the owner closed 5; a window of Finder's own came up at 5's frame, another at 6's.
+  io.windows[736] = [away, W(212, 100), W(213, 300)];
+  const down = await downScene('finder', {run, io});
+  assert.deepEqual([down.down, down.residue], [false, [212, 213]]);
+  assert.match(down.reason, /was not there when the scene came up \(212 at 100,80 700x400; 213 at 300,80 700x400\)/);
+}));
+
+// The snapshot is the sitting's, taken before the first lane: a window the first lane leaves is new to the second's.
+test('the sitting\'s snapshot carried into the next lane: the first lane\'s leftover is refused, the owner\'s window is not', async () => {
+  const owner = W(5, 100);
+  const io = fakeDevice({windows: {736: [owner]}});
+  finderBaseline('take', {io, preparedAt: SITTING});   // repl-parity prepare, before the first lane
+  await withRun(async first => {
+    const finder = await upScene('finder', {run: first, io, sitting: SITTING});
+    // The first lane's take-down closed its window, but a window of Finder's own came up (pilot B's reopen window).
+    io.windows[736] = [owner, W(212, 60)];
+    const down = await downScene('finder', {run: first, io});
+    assert.deepEqual([down.down, down.residue], [false, [212]]);
+    assert.notEqual(finder.window.number, 212);
+  });
+  await withRun(async second => {
+    const checked = preflight({run: second, io, sitting: SITTING});
+    assert.deepEqual(checked.refusals.map(r => [r.code, r.windows]), [['finder_window', [212]]]);
+    await assert.rejects(upScene('finder', {run: second, io, sitting: SITTING}), error => error.refusals?.[0]?.windows?.[0] === 212);
+  });
+  // On a hosted runner the snapshot holds no window on screen, so B behaves as before the ruling.
+  const hosted = fakeDevice({windows: {736: [W(4, 0, false)]}});
+  finderBaseline('take', {io: hosted, preparedAt: SITTING});
+  hosted.windows[736].push(W(212, 60));
+  await withRun(async run => assert.deepEqual(preflight({run, io: hosted, sitting: SITTING}).refusals.map(r => r.windows), [[212]]));
+});
+
 test('owned processes: a recorded pid counts only while it is the same launch', () => {
   const state = {scenes: {
     textedit: {pid: 12, at: 1000}, chrome: {pid: 10, at: 2000, page: {pid: 30, at: 2500}}, electron: {pid: 11, at: 3000},
@@ -215,7 +323,7 @@ function fakeDevice({running = [], windows = {}, finderPid = 736, finderHidden =
   let nextPid = 500, clock = 1_000_000, nextWindow = 900;
   const io = {
     calls, running, windows, created, preferences, writes, front: null,
-    savedPreferencesFile: join(PREFS_ROOT, `${prefsFiles++}`, 'finder-preferences.json'),
+    savedPreferencesFile: join(PREFS_ROOT, `${prefsFiles}`, 'finder-preferences.json'), finderBaselineFile: join(PREFS_ROOT, `${prefsFiles++}`, 'finder-baseline.json'), bootedAt: () => 'B0',
     finderPreferences: () => ({...preferences}),
     writeFinderPreference: (key, value) => { writes.push([key, value]); if (!stuck.includes(key)) preferences[key] = value; },
     frontmostProcess: () => (io.front ? {pid: io.front.pid, bundleId: io.front.bundleId} : null),
@@ -223,8 +331,8 @@ function fakeDevice({running = [], windows = {}, finderPid = 736, finderHidden =
     enginePids: () => [],
     windowOrder: () => {
       const top = io.front?.topWindow;
-      if (!top) return [];
       const own = (windows[finderPid] ?? []).filter(w => w.onScreen !== false).map(w => ({...w, ownerPid: finderPid}));
+      if (!top) return own;
       return top.ownerPid === finderPid ? own : [top, ...own];
     },
     activateApp: app => {
@@ -307,6 +415,16 @@ test('up records the run\'s own launch with its window; a second up of the same 
   assert.deepEqual(preflight({run, io}).refusals, []);
 }));
 
+// Pilot B (run 45274556933): the vendor side's key-window reading found its recorded Electron window nowhere on screen
+// while the fixture's one window stood at the venue's frame. The fixture is Chromium: like Chrome for Testing (#187), it
+// can list a document-size window that is never shown ahead of the one it shows, so up records the window on screen.
+test('up electron records the window the fixture shows, passing over a document-size window it lists off screen', async () => withRun(async run => {
+  const io = fakeDevice(), list = io.appWindows;
+  io.appWindows = pid => [{number: 41, bounds: {x: 0, y: 0, width: 800, height: 600}, onScreen: false}, ...list(pid)];
+  const record = await upScene('electron', {run, io});
+  assert.equal(record.window.number, 900);
+}));
+
 test('up electron takes extra switches after the fixture\'s own, kept in its record; anything else is refused before a launch', async () => withRun(async run => {
   const io = fakeDevice(), extra = ['--enable-features=SonomaAccessibilityActivationRefinements'];
   const record = await upScene('electron', {run, io, electronExtra: extra});
@@ -375,12 +493,74 @@ test('up textedit --layout wide-page: the same document in page layout, zoomed t
   await assert.rejects(upScene('finder', {run, io, layout: 'wide-page'}), /textedit scene only/);
 }));
 
+// Ruling 1169's TextEdit document (scripts/hosted-sittings/venue.mjs TEXTEDIT_DOCUMENT_VIEW): on a hosted runner the
+// opened RTF carries TextEdit's own saved view size, so its window opens inside the strip clear of the alerts. The
+// control words change the view size only: the patched file is the original with `\viewwN\viewhN` inserted, in each
+// layout, and nothing else; with no view the bytes are the mini's.
+test('a view size adds TextEdit\'s own \\vieww and \\viewh (twips) to the document and nothing else, in each layout; none leaves the mini\'s bytes', () => {
+  const view = {width: 480, height: 792};
+  for (const layout of ['default', 'wide-page']) {
+    const original = textEditDocument({layout}), patched = textEditDocument({layout, view});
+    assert.ok(patched.rtf.includes('\\vieww9600\\viewh15840'), layout);
+    assert.equal(patched.rtf.replace('\\vieww9600\\viewh15840', ''), original.rtf, `${layout}: only the view size is inserted`);
+    assert.deepEqual(patched.lines, original.lines);
+    assert.equal(textEditDocument({layout, view: null}).rtf, original.rtf, `${layout}: no view, the mini's bytes`);
+  }
+  assert.match(textEditDocument({layout: 'wide-page', view}).rtf, /\\viewkind1\\viewscale200\\f0/, 'the zoom that makes the page wider than the window stays');
+  for (const bad of [{width: 0, height: 792}, {width: 480.5, height: 792}, {width: 480}, {width: '480', height: 792}]) {
+    assert.throws(() => textEditDocument({view: bad}), /view size/, JSON.stringify(bad));
+  }
+});
+
+// What the cells read of the document is its text and its attributes: native-mac's textedit tree (the text area's
+// AXValue, and the engine's valueMarkdown, which renders the bold line), the matrix's text fields (plan.mjs TEXT_FIELDS:
+// the selected text, the value, the description's alignment), the typing read-back and cursor-sitting's DOCUMENT_TEXT.
+// AppKit's own converter renders both files to plain text (the text) and to HTML (each run's font, size and bold): equal
+// outputs prove the view size changed none of what those cells read. What it does change, the window's size, is the
+// venue's declared difference. textutil is a command-line tool: no window, nothing launched.
+test('the patched document renders to the same text and attribute runs as the original, in each layout (AppKit\'s textutil)', {skip: process.platform !== 'darwin' && 'textutil is macOS\'s: the structural test above covers the bytes elsewhere'}, () => withRun(async run => {
+  const convert = (file, to) => {
+    const out = spawnSync('/usr/bin/textutil', ['-convert', to, '-stdout', file]);
+    assert.equal(out.status, 0, String(out.stderr));
+    return out.stdout.toString('utf8');
+  };
+  for (const layout of ['default', 'wide-page']) {
+    const original = join(run, `${layout}.rtf`), patched = join(run, `${layout}-view.rtf`);
+    fs.writeFileSync(original, textEditDocument({layout}).rtf);
+    fs.writeFileSync(patched, textEditDocument({layout, view: {width: 480, height: 792}}).rtf);
+    const text = convert(original, 'txt');
+    assert.equal(convert(patched, 'txt'), text, `${layout}: the text`);
+    assert.ok(text.startsWith(`${textEditDocument().lines[0]}\n`), `${layout}: the text is the document's`);
+    const html = convert(original, 'html');
+    assert.equal(convert(patched, 'html'), html, `${layout}: the attribute runs`);
+    assert.match(html, new RegExp(`<b>${TEXTEDIT_STYLED_LINE}</b>`), `${layout}: the bold line is an attribute run`);
+    // AppKit's reader takes the view size as a document attribute (its writer gives it back): TextEdit's to honour.
+    assert.match(convert(patched, 'rtf'), /\\vieww9600\\viewh15840/);
+    assert.doesNotMatch(convert(original, 'rtf'), /\\vieww/);
+  }
+}));
+
+test('up textedit on a hosted runner writes the venue\'s view size into the run\'s document and records it; off a runner, the mini\'s bytes', async () => {
+  await withRun(async run => {
+    const io = Object.assign(fakeDevice(), {venueTextEditView: () => ({width: 480, height: 792})});
+    const record = await upScene('textedit', {run, io, layout: 'wide-page'});
+    assert.equal(fs.readFileSync(record.document, 'utf8'), textEditDocument({layout: 'wide-page', view: {width: 480, height: 792}}).rtf);
+    assert.deepEqual(record.documentView, {view: {width: 480, height: 792}, from: 'venue'});
+  });
+  await withRun(async run => {
+    const io = Object.assign(fakeDevice(), {venueTextEditView: () => null});
+    const record = await upScene('textedit', {run, io});
+    assert.equal(fs.readFileSync(record.document, 'utf8'), textEditDocument().rtf);
+    assert.equal('documentView' in record, false);
+  });
+});
+
 test('up of each scene: TextEdit on the run\'s document in English, Chrome on the page with its own profile, Finder on the run\'s folder', async () => withRun(async run => {
   const io = fakeDevice();
   const textedit = await upScene('textedit', {run, io});
   assert.equal(fs.readFileSync(textedit.document, 'utf8'), textEditDocument().rtf);
   assert.deepEqual(io.calls[0][1].files, [textedit.document]);
-  assert.deepEqual(io.calls[0][1].args, ['-AppleLanguages', '(en)', '-ApplePersistenceIgnoreState', 'YES', '-NSRequiresOpenUntitledWindowAtLaunch', 'NO']);
+  assert.deepEqual(io.calls[0][1].args, ['-AppleLanguages', '(en)', '-ApplePersistenceIgnoreState', 'YES', '-NSRequiresOpenUntitledWindowAtLaunch', 'NO', '-NSCloseAlwaysConfirmsChanges', 'NO']);
   const chrome = await upScene('chrome', {run, io});
   assert.equal(chrome.page.url, 'http://127.0.0.1:4000/');
   assert.deepEqual(io.calls[1][1].args, chromeArgs({userDataDir: chrome.userDataDir, url: chrome.page.url}));
@@ -814,6 +994,161 @@ test('setup: Finder in front, list view, nothing selected, the owner\'s visible 
   }
   for (const id of ['textedit', 'chrome', 'electron']) assert.deepEqual(setupSteps(id, {pid: 5, bundleId: SCENES[id].bundleId}), [], `${id} comes up in its fixed state`);
 });
+// Ruling 1169: on a GitHub-hosted runner the device's runner record names the venue setup chose clear of the alerts;
+// every scene brought up there is launched at its frame (Chrome's switches, the fixture's bounds, Finder's pin), with no
+// Accessibility write but Finder's existing probe. Off a runner (no record) each scene keeps its own frame.
+test('up on a hosted runner launches each scene at the venue\'s frame and records it; off a runner each keeps its own', async () => {
+  const venue = {chrome: {x: 22, y: 60, width: 800, height: 760}, electron: {x: 102, y: 100, width: 720, height: 560}, finder: {x: 22, y: 80, width: 800, height: 520}};
+  await withRun(async run => {
+    const io = Object.assign(fakeDevice(), {venueFrames: () => venue});
+    const chrome = await upScene('chrome', {run, io});
+    const chromeLaunch = io.calls[0][1];
+    assert.ok(chromeLaunch.args.includes('--window-position=22,60') && chromeLaunch.args.includes('--window-size=800,760'), JSON.stringify(chromeLaunch.args));
+    assert.deepEqual(chromeLaunch.args, chromeArgs({userDataDir: chrome.userDataDir, url: chrome.page.url, placement: venue.chrome}));
+    assert.deepEqual(chrome.launchFrame, {frame: venue.chrome, from: 'venue'});
+    const electron = await upScene('electron', {run, io});
+    assert.deepEqual(io.calls.at(-1)[1].args, electronArgs({userDataDir: join(run, 'electron-user-data'), placement: venue.electron}));
+    assert.ok(io.calls.at(-1)[1].args.includes('--cua-fixture-bounds=102,100,720,560'));
+    assert.deepEqual(electron.launchFrame, {frame: venue.electron, from: 'venue'});
+    const finder = await upScene('finder', {run, io});
+    assert.deepEqual(finder.setup.at(-1), {finderFrame: venue.finder});
+    assert.deepEqual(finder.setup, setupSteps('finder', finder, {finderFrame: venue.finder}));
+  });
+  await withRun(async run => {
+    const io = Object.assign(fakeDevice(), {venueFrames: () => null});
+    const chrome = await upScene('chrome', {run, io});
+    assert.ok(io.calls.at(-1)[1].args.includes('--window-size=1000,760'));
+    assert.deepEqual(chrome.launchFrame, {frame: SCENES.chrome.placement, from: 'scene'});
+    assert.deepEqual((await upScene('finder', {run, io})).setup.at(-1), {finderFrame: {x: 80, y: 80, width: 920, height: 520}});
+  });
+});
+// The default io reads the venue from the device's own runner record (../hosted-sittings/runner.mjs), under $HOME, with
+// nothing injected: a real `up` on a runner and on the mini (no record) alike.
+// A record that attests a GitHub-hosted runner, as setup writes it (../../scripts/hosted-sittings/runner.mjs runnerRecord).
+const attestedRecord = venue => runnerRecord({RUNNER_ENVIRONMENT: 'github-hosted', ImageOS: 'macos26', ImageVersion: '1', GITHUB_RUN_ID: '1', GITHUB_RUN_ATTEMPT: '1'},
+  {install: {home: '/Users/runner/Library/Application Support/cua', release: 'r1'}, engine: {bundle: '/e/cua Engine.app', build: 'b', engineVersion: '0.3.0'},
+    vm: {id: 'v', platformUuid: 'u', bootedAt: '2026-11-23T00:00:00.000Z'}, venue});
+// The machine attestedRecord names: its platform UUID and boot time.
+const RECORDED_VM = {platformUuid: 'u', bootedAt: '2026-11-23T00:00:00.000Z'};
+test('the default io reads the venue from the runner record under $HOME, only one attesting a hosted runner; with none, each scene keeps its own frame and TextEdit the mini\'s bytes', async () => {
+  const home = fs.mkdtempSync(join(tmpdir(), 'scenes-home-')), saved = process.env.HOME;
+  process.env.HOME = home;
+  try {
+    assert.equal('venueFrames' in fakeDevice(), false, 'the double leaves the venue to the default io');
+    const HOSTED_DEVICE = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'};
+    await withRun(async run => {
+      const io = Object.assign(defaultIo(HOSTED_DEVICE), fakeDevice());
+      assert.equal(io.venueFrames(), null, 'no runner record: no venue');
+      assert.equal(io.venueTextEditView(), null, 'no runner record: the mini\'s document');
+      assert.deepEqual((await upScene('electron', {run, io})).launchFrame, {frame: SCENES.electron.placement, from: 'scene'});
+    });
+    const electron = {x: 102, y: 100, width: 720, height: 560}, venue = {frames: {electron}, textEditDocument: {view: {width: 480, height: 792}}};
+    fs.mkdirSync(join(home, '.local/share/cua-hosted'), {recursive: true});
+    // Unattested (a hand-made record, say on the mini): no venue, the mini's document byte for byte.
+    fs.writeFileSync(join(home, '.local/share/cua-hosted/runner.json'), JSON.stringify({venue}));
+    await withRun(async run => {
+      const io = Object.assign(defaultIo(HOSTED_DEVICE), fakeDevice());
+      assert.deepEqual([io.venueFrames(), io.venueTextEditView()], [null, null]);
+      assert.equal(fs.readFileSync((await upScene('textedit', {run, io})).document, 'utf8'), textEditDocument().rtf);
+    });
+    fs.writeFileSync(join(home, '.local/share/cua-hosted/runner.json'), JSON.stringify(attestedRecord(venue)));
+    // An attested record on a device whose own environment is not a hosted runner's (the mini's sshd session): no venue,
+    // the mini's frames and document byte for byte.
+    await withRun(async run => {
+      const io = Object.assign(defaultIo({env: {}, platform: 'darwin'}), fakeDevice());
+      assert.deepEqual([io.venueFrames(), io.venueTextEditView()], [null, null]);
+      assert.equal(fs.readFileSync((await upScene('textedit', {run, io})).document, 'utf8'), textEditDocument().rtf);
+      assert.deepEqual((await upScene('electron', {run, io})).launchFrame, {frame: SCENES.electron.placement, from: 'scene'});
+    });
+    await withRun(async run => {
+      const io = Object.assign(defaultIo({...HOSTED_DEVICE, vm: () => RECORDED_VM}), fakeDevice());
+      assert.deepEqual(io.venueFrames(), {electron});
+      assert.deepEqual(io.venueTextEditView(), {width: 480, height: 792});
+      assert.deepEqual((await upScene('electron', {run, io})).launchFrame, {frame: electron, from: 'venue'});
+    });
+  } finally {
+    process.env.HOME = saved;
+    fs.rmSync(home, {recursive: true, force: true});
+  }
+});
+// #560: a record is the venue's only on the machine and the boot it names (runner.mjs boundVenue). A record copied,
+// restored or left over (another VM, the same VM booted again, or a machine whose identity cannot be read) gives no
+// venue: TextEdit's document keeps the mini's bytes, every scene its own frame, and nothing is written under $HOME
+// (TextEdit's preferences, its saved state: only setup writes those, before any record exists).
+// $HOME's files and their bytes.
+const filesUnder = dir => Object.fromEntries(fs.readdirSync(dir, {recursive: true}).filter(name => fs.statSync(join(dir, name)).isFile()).sort()
+  .map(name => [name, fs.readFileSync(join(dir, name), 'utf8')]));
+// TextEdit's state on the machine, seeded: its container's preferences and its saved application state.
+const SEEDED_TEXTEDIT = {
+  [join('Library', 'Containers', 'com.apple.TextEdit', 'Data', 'Library', 'Preferences', 'com.apple.TextEdit.plist')]: 'sentinel preferences',
+  [join('Library', 'Saved Application State', 'com.apple.TextEdit.savedState', 'data.data')]: 'sentinel saved state',
+};
+async function upAgainstRecord(vm) {
+  const home = fs.mkdtempSync(join(tmpdir(), 'scenes-home-')), saved = process.env.HOME;
+  const frames = {electron: {x: 102, y: 100, width: 720, height: 560}, finder: {x: 22, y: 80, width: 800, height: 520}};
+  const venue = {frames, textEditDocument: {view: {width: 480, height: 792}}, inputSources: {missing: ['com.apple.inputmethod.Korean.2SetKorean']}};
+  const at = {env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin', vm};
+  let seen;
+  process.env.HOME = home;
+  try {
+    for (const [path, text] of Object.entries(SEEDED_TEXTEDIT)) { fs.mkdirSync(join(home, path, '..'), {recursive: true}); fs.writeFileSync(join(home, path), text); }
+    fs.mkdirSync(join(home, '.local/share/cua-hosted'), {recursive: true});
+    fs.writeFileSync(join(home, '.local/share/cua-hosted/runner.json'), JSON.stringify(attestedRecord(venue)));
+    const before = filesUnder(home);
+    await withRun(async run => {
+      const io = Object.assign(defaultIo(at), fakeDevice());
+      const textedit = await upScene('textedit', {run, io}), electron = await upScene('electron', {run, io}), finder = await upScene('finder', {run, io});
+      seen = {frames, read: [io.venueFrames(), io.venueTextEditView(), venueInputMissingOf(readRunnerRecord(home), at)],
+        rtf: fs.readFileSync(textedit.document, 'utf8'), documentView: textedit.documentView ?? null,
+        electron: electron.launchFrame, finder: finder.setup.at(-1), homeUnchanged: JSON.stringify(filesUnder(home)) === JSON.stringify(before), seeded: Object.keys(before)};
+    });
+  } finally {
+    process.env.HOME = saved;
+    fs.rmSync(home, {recursive: true, force: true});
+  }
+  return seen;
+}
+function assertRefused(seen) {
+  assert.deepEqual(seen.read, [null, null, null], 'no venue: frames, view and input sources alike');
+  assert.equal(seen.rtf, textEditDocument().rtf, 'no RTF view: the mini\'s document byte for byte');
+  assert.equal(seen.documentView, null);
+  assert.deepEqual(seen.electron, {frame: SCENES.electron.placement, from: 'scene'}, 'no move to a venue frame');
+  assert.deepEqual(seen.finder, {finderFrame: {x: 80, y: 80, width: 920, height: 520}}, 'Finder pinned at its own frame');
+  assert.ok(seen.homeUnchanged, 'TextEdit\'s preferences and saved state as seeded, nothing added under $HOME');
+  for (const path of Object.keys(SEEDED_TEXTEDIT)) assert.ok(seen.seeded.includes(path), path);
+}
+test('#560: a record from another VM (another platform UUID) gives no venue, and nothing is written', async () => {
+  assertRefused(await upAgainstRecord(() => ({...RECORDED_VM, platformUuid: 'another'})));
+});
+test('#560: a record from another boot of the same VM (another boot time) gives no venue, and nothing is written', async () => {
+  assertRefused(await upAgainstRecord(() => ({...RECORDED_VM, bootedAt: '2026-11-24T00:00:00.000Z'})));
+});
+test('#560: a machine whose identity cannot be read (vmIdentity null) gives no venue, and nothing is written', async () => {
+  assertRefused(await upAgainstRecord(() => null));
+});
+test('#560: the record of this machine and this boot gives its venue: the view, the frames, the input sources; nothing written under $HOME', async () => {
+  const seen = await upAgainstRecord(() => ({...RECORDED_VM}));
+  assert.deepEqual(seen.read, [seen.frames, {width: 480, height: 792}, ['com.apple.inputmethod.Korean.2SetKorean']]);
+  assert.equal(seen.rtf, textEditDocument({view: {width: 480, height: 792}}).rtf);
+  assert.deepEqual(seen.documentView, {view: {width: 480, height: 792}, from: 'venue'});
+  assert.deepEqual(seen.electron, {frame: seen.frames.electron, from: 'venue'});
+  assert.deepEqual(seen.finder, {finderFrame: seen.frames.finder});
+  assert.ok(seen.homeUnchanged, 'TextEdit\'s preferences and saved state as seeded, nothing added under $HOME');
+});
+// Ruling 1168's pointerdown variants (the matrix's MATRIX_SCENE_ARGS) come up at the venue's frames as the shared
+// scenes do: the variant is a page or a switch beside the frame, never instead of it.
+test('the matrix\'s pointerdown variants come up at the venue\'s frames: Chrome\'s page and the fixture\'s switch beside its bounds', async () => {
+  const venue = {chrome: {x: 22, y: 60, width: 800, height: 760}, electron: {x: 102, y: 100, width: 720, height: 560}};
+  await withRun(async run => {
+    const io = Object.assign(fakeDevice(), {venueFrames: () => venue});
+    const chrome = await upScene('chrome', {run, io, page: POINTERDOWN.variant});
+    assert.ok(io.calls[0][1].args.includes('--window-size=800,760') && io.calls[0][1].args.includes('--window-position=22,60'));
+    assert.deepEqual(chrome.launchFrame, {frame: venue.chrome, from: 'venue'});
+    const electron = await upScene('electron', {run, io, electronExtra: [POINTERDOWN_SWITCH]});
+    assert.deepEqual(io.calls.at(-1)[1].args, ['--cua-fixture-user-data=' + join(run, 'electron-user-data'), '--cua-fixture-bounds=102,100,720,560', '--cua-fixture-focus', POINTERDOWN_SWITCH]);
+    assert.deepEqual([electron.launchFrame, electron.extraArgs], [{frame: venue.electron, from: 'venue'}, [POINTERDOWN_SWITCH]]);
+  });
+});
 test('teardown: Finder in front, each part brought back by observation to the owner\'s saved visible state, then the run\'s window closed', () => {
   const record = {pid: 736, bundleId: FINDER, window: {number: 901}};
   const guard = {pid: 736, bundleId: FINDER, window: 901};
@@ -913,8 +1248,10 @@ test('a key Finder will not take back keeps the scene down false and the saved r
   io.windows[736] = [];
   const down = await downScene('finder', {run, io});
   assert.equal(down.down, false);
-  assert.deepEqual(down.preferences, {restored: false, wrote: ['ShowSidebar'], remaining: ['ShowSidebar'], savedAt, visibleRestored: true});
-  assert.match(down.reason, /ShowSidebar/);
+  const {reason, ...preferences} = down.preferences;
+  assert.deepEqual(preferences, {restored: false, wrote: ['ShowSidebar'], remaining: ['ShowSidebar'], savedAt, visibleRestored: true});
+  assert.equal(down.reason, reason);
+  assert.equal(io.writes.length, RESTORE_ROUNDS, 'written again each round, RESTORE_ROUNDS times');
   assert.ok(readSavedPreferences(io.savedPreferencesFile));
   assert.equal(exitCodeFor(down), 1);
   io.preferences.ShowSidebar = true;   // the owner, or Finder, put it back
@@ -938,7 +1275,8 @@ test('down finder and restore-finder with no Finder record still restore what an
 test('activate brings the run\'s process to the front and checks it by pid; Finder also needs the run\'s window on top', async () => withRun(async run => {
   const io = fakeDevice();
   const chrome = await upScene('chrome', {run, io});
-  assert.deepEqual(await activateScene('chrome', {run, io}), {scene: 'chrome', ok: true, frontmost: {pid: chrome.pid, bundleId: CFT}});
+  // `reads`: the frontmost reads the poll took (ruling 1219, h2: a user window not in front keeps what its activation saw).
+  assert.deepEqual(await activateScene('chrome', {run, io}), {scene: 'chrome', ok: true, frontmost: {pid: chrome.pid, bundleId: CFT}, reads: 1});
   assert.deepEqual(io.calls.filter(c => c[0] === 'activate'), [['activate', chrome.app]]);
   const finder = await upScene('finder', {run, io});
   const front = await activateScene('finder', {run, io});
@@ -976,7 +1314,9 @@ test('activate says why the run\'s Finder window is not on top, and raises it on
   const io = fakeDevice();
   const finder = await upScene('finder', {run, io});
   io.showFolder = (...args) => io.calls.push(['show', ...args]);
-  // Another process's window above Finder's: attempt the exact folder raise, but do not exempt the blocker.
+  // Another process's window above Finder's, before the activation as after it: attempt the exact folder raise, but do
+  // not exempt the blocker.
+  io.front = {pid: 736, bundleId: 'com.apple.finder', topWindow: {ownerPid: 4242, number: 77}};
   io.activateApp = app => { io.calls.push(['activate', app]); io.front = {pid: 736, bundleId: 'com.apple.finder', topWindow: {ownerPid: 4242, number: 77}}; };
   const overlay = await activateScene('finder', {run, io});
   assert.equal(overlay.ok, false);
@@ -992,9 +1332,235 @@ test('activate says why the run\'s Finder window is not on top, and raises it on
   // The run's window off screen (minimized, another Space) or gone: opening the folder would open a new window, so no raise.
   io.windows[736] = io.windows[736].filter(w => w.number !== finder.window.number);
   const gone = await activateScene('finder', {run, io});
-  assert.match(gone.reason, /not in the on-screen layer-0 snapshot/);
+  assert.match(gone.reason, /not on screen/);
   assert.equal(gone.runWindow, null);
   assert.equal(io.calls.filter(c => c[0] === 'show').length, 2, 'no raise without the run\'s window on screen');
+}));
+
+// Pilot B (run 45285337366): the Finder scene's first take-down closed the run's window, its down failed on a key, and
+// the retry's teardown activated Finder (`open -a Finder`). Finder, with no window on screen, answered that reopen with
+// a new window of its own, which the take-down then left behind and the next lane's preflight refused. Finder is never
+// activated without the run's window on screen, so nothing of the harness can make a window that is not the run's.
+test('activate finder sends nothing while the run\'s window is not on screen: gone, minimized or on another Space', async () => withRun(async run => {
+  const io = fakeDevice();
+  const finder = await upScene('finder', {run, io});
+  const mine = () => io.windows[736].find(w => w.number === finder.window.number);
+  mine().onScreen = false;
+  const off = await activateScene('finder', {run, io});
+  assert.deepEqual([off.ok, off.runWindow], [false, null]);
+  assert.match(off.reason, /the run's Finder window is not on screen.*not activated/);
+  io.windows[736] = io.windows[736].filter(w => w !== mine());
+  const gone = await activateScene('finder', {run, io});
+  assert.equal(gone.ok, false);
+  assert.match(gone.reason, /not on screen/);
+  assert.deepEqual(io.calls.filter(c => c[0] === 'activate' || c[0] === 'show'), [], 'Finder was neither activated nor asked to show a folder');
+  assert.equal(exitCodeFor(gone), 1);
+  // The refusal keeps the same device-side evidence as every activation: the on-screen order it read.
+  const logged = fs.readFileSync(join(run, 'activation-guards.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line)).at(-1);
+  assert.deepEqual([logged.ok, logged.reason, logged.windowOrder.runWindowFound], [false, gone.reason, false]);
+}));
+
+// One on-screen reading before Finder's activation decides whether to activate, and stands for the first poll: an
+// activation that holds at once reads the window order once, as before the check was added.
+test('activate finder reads the window order once when the run\'s window is already in front', async () => withRun(async run => {
+  const io = fakeDevice();
+  await upScene('finder', {run, io});
+  const order = io.windowOrder;
+  let reads = 0;
+  io.windowOrder = args => { reads++; return order(args); };
+  const front = await activateScene('finder', {run, io});
+  assert.equal(front.ok, true);
+  assert.equal(reads, 1);
+}));
+
+test('teardown steps for finder are none once the run\'s window is gone: nothing to toggle, nothing to close, nothing activated', async () => withRun(async run => {
+  const io = fakeDevice();
+  const finder = await upScene('finder', {run, io});
+  recordVisibleState(io.savedPreferencesFile, {sidebar: true, statusBar: false, pathBar: false});
+  assert.deepEqual(teardownFor('finder', {run, io}).map(s => s.chrome ?? s.visibleState ?? s.pressKey ?? 'activate'), ['activate', 'sidebar', 'statusBar', 'pathBar', 'restored', 'super+w']);
+  io.windows[736] = io.windows[736].filter(w => w.number !== finder.window.number);
+  assert.deepEqual(teardownFor('finder', {run, io}), []);
+}));
+
+// The take-down's last word on Finder: once the run's window is gone, no window of Finder's may be on screen. The
+// preflight refused any at up, so one now is a window the run left (or the owner opened mid-run): the scene stays up,
+// named, and the next lane is never started into it. The harness never closes it: only the run's window is the run's.
+test('down finder stays false while Finder shows a window on screen that is not the run\'s, naming it', async () => withRun(async run => {
+  const io = fakeDevice();
+  await upScene('finder', {run, io});
+  io.windows[736] = [{number: 4, bounds: {x: 0, y: 0, width: 1000, height: 700}, onScreen: false},   // Finder's own off-screen window
+    {number: 212, bounds: {x: 60, y: 90, width: 920, height: 436}, onScreen: true}];
+  const left = await downScene('finder', {run, io});
+  assert.equal(left.down, false);
+  assert.deepEqual(left.residue, [212]);
+  assert.match(left.reason, /Finder has a window on screen that is not the run's and was not there when the scene came up \(212 at 60,90 920x436\).*close it/);
+  assert.ok(readState(run).scenes.finder, 'kept, so a later down finishes it');
+  assert.equal(exitCodeFor(left), 1);
+  io.windows[736] = io.windows[736].filter(w => w.number !== 212);
+  assert.equal((await downScene('finder', {run, io})).down, true);
+}));
+
+// Every Finder key the scene changes is written back and read back after a settle: Finder writes its own keys from its
+// process, later than the toggle that changed them, so a read straight after the write can pass while Finder's own
+// write is still to land, or fail while it is landing (pilot B's first take-down: ShowSidebar, right after the
+// teardown's toggle-back; its retry seconds later read back).
+const savedRecord = (io, saved, extra = {}) => {
+  fs.mkdirSync(join(io.savedPreferencesFile, '..'), {recursive: true});
+  fs.writeFileSync(io.savedPreferencesFile, JSON.stringify({saved: {ShowSidebar: saved, ShowStatusBar: null, ShowPathbar: null}, savedAt: 'T0', schema: FINDER_RECORD_SCHEMA, ...extra}));
+};
+test('restore-finder reads each key back after a settle, writing again what Finder\'s own late write undid', async () => {
+  // A record with no visible state, and a trusted one whose window chrome a teardown restored: both end once read back.
+  for (const extra of [{}, {visible: {sidebar: true, statusBar: false, pathBar: false}, visibleRestoredAt: 'T1'}]) for (const saved of [true, false, null]) {
+    const runs = saved === true ? false : true;
+    // Finder's own write of the run's value lands once, after the restore's first write.
+    const io = fakeDevice({preferences: {ShowSidebar: runs, ShowStatusBar: null, ShowPathbar: null}});
+    savedRecord(io, saved, extra);
+    let late = true;
+    const sleep = io.sleep, slept = [];
+    io.sleep = async ms => { slept.push(ms); await sleep(ms); if (late && io.writes.length) { io.preferences.ShowSidebar = runs; late = false; } };
+    const out = await restoreFinder({io});
+    assert.equal(out.preferences.restored, true, `saved ${saved}`);
+    if (extra.visible) assert.equal(out.preferences.visibleRestored, true);
+    assert.deepEqual(io.writes, [['ShowSidebar', saved], ['ShowSidebar', saved]], `written again after Finder's late write (saved ${saved})`);
+    assert.deepEqual(slept, [RESTORE_SETTLE_MS, RESTORE_SETTLE_MS, RESTORE_SETTLE_MS], 'a settle after each write and one confirming round');
+    assert.equal(io.preferences.ShowSidebar, saved);
+    assert.equal(readSavedPreferences(io.savedPreferencesFile), null, 'the record is cleared once every key reads back');
+    // A key that reads as the owner's at first, which Finder's pending write then changes, is caught by the settle.
+    const quiet = fakeDevice({preferences: {ShowSidebar: saved, ShowStatusBar: null, ShowPathbar: null}});
+    savedRecord(quiet, saved);
+    let pending = true;
+    const quietSleep = quiet.sleep;
+    quiet.sleep = async ms => { await quietSleep(ms); if (pending) { quiet.preferences.ShowSidebar = runs; pending = false; } };
+    assert.equal((await restoreFinder({io: quiet})).preferences.restored, true);
+    assert.deepEqual(quiet.writes, [['ShowSidebar', saved]]);
+  }
+});
+
+// A restore that does not read back fails loudly, naming each key and the owner's value, so a person can set it.
+test('a Finder key that does not read back fails naming the key and the owner\'s value, for a Boolean and an unset one', async () => {
+  for (const [saved, says] of [[true, /ShowSidebar: the owner's value is true \(defaults write com\.apple\.finder ShowSidebar -bool true\)/],
+    [false, /ShowSidebar: the owner's value is false \(defaults write com\.apple\.finder ShowSidebar -bool false\)/],
+    [null, /ShowSidebar: the owner's value is unset \(defaults delete com\.apple\.finder ShowSidebar\)/]]) {
+    await withRun(async run => {
+      const io = fakeDevice({preferences: {ShowSidebar: saved === true ? false : true, ShowStatusBar: null, ShowPathbar: null}, stuck: ['ShowSidebar']});
+      savedRecord(io, saved);
+      const out = await restoreFinder({io});
+      assert.equal(out.preferences.restored, false);
+      assert.match(out.preferences.reason, says);
+      assert.equal(exitCodeFor(out), 1);
+      const down = await downScene('finder', {run, io});
+      assert.equal(down.down, false);
+      assert.match(down.reason, says);
+    });
+  }
+});
+
+// Ruling 1221 (H2): a user window's activation (`top`) waits within its bound for the run's window on top, as Finder's
+// does; only when the wait misses, and only on a hosted runner, is that window raised (AXRaise, the harness's own
+// helper). The path taken, its time and the top window before are kept.
+const topOrder = te => {
+  const own = {ownerPid: te.pid, ownerBundleId: TEXTEDIT, ownerName: 'TextEdit', number: te.window.number, layer: 0, bounds: {x: 140, y: 100, width: 720, height: 560}};
+  const blocker = {ownerPid: 77, ownerBundleId: 'com.example.other', ownerName: 'Other', number: 31, layer: 0, bounds: {x: 0, y: 0, width: 10, height: 10}};
+  return {own, blocker};
+};
+test('activate with top waits for the run\'s window on top: there within the bound, nothing is raised; the path, its time and the top window before kept', async () => withRun(async run => {
+  const io = fakeDevice();
+  const te = await upScene('textedit', {run, io});
+  const {own, blocker} = topOrder(te);
+  let reads = 0;
+  io.windowOrder = () => (++reads < 3 ? [blocker, own] : [own, blocker]);
+  io.hosted = () => true;
+  io.raiseWindow = (...a) => { io.calls.push(['raise', ...a]); return {trusted: true, found: true, raised: 0}; };
+  const out = await activateScene('textedit', {run, io, top: true});
+  assert.equal(out.ok, true, out.reason);
+  assert.deepEqual(out.toTop, {path: 'waited', ms: 500, topBefore: {bundleId: 'com.example.other', number: 31, layer: 0, owned: false}});
+  assert.deepEqual(io.calls.filter(c => c[0] === 'raise'), []);
+  // Without `top`, the frontmost process alone, as before.
+  const plain = await activateScene('textedit', {run, io});
+  assert.equal(plain.ok, true);
+  assert.equal(plain.toTop, undefined);
+}));
+test('activate with top on a hosted runner: a wait that misses raises the run\'s own window once, at its bounds, and reads it on top after', async () => withRun(async run => {
+  const io = fakeDevice();
+  const te = await upScene('textedit', {run, io});
+  const {own, blocker} = topOrder(te);
+  let raised = false;
+  io.windowOrder = () => (raised ? [own, blocker] : [blocker, own]);
+  io.hosted = () => true;
+  io.raiseWindow = (pid, bounds) => { io.calls.push(['raise', pid, bounds]); raised = true; return {trusted: true, found: true, raised: 0}; };
+  const out = await activateScene('textedit', {run, io, top: true, boundMs: 1000});
+  assert.equal(out.ok, true, out.reason);
+  assert.equal(out.toTop.path, 'raised');
+  assert.deepEqual(out.toTop.topBefore, {bundleId: 'com.example.other', number: 31, layer: 0, owned: false});
+  assert.ok(out.toTop.ms >= 1000, String(out.toTop.ms));
+  assert.deepEqual(out.toTop.raise, {trusted: true, found: true, raised: 0});
+  assert.deepEqual(io.calls.filter(c => c[0] === 'raise'), [['raise', te.pid, '140,100,720,560']]);
+  // A raise that does not take: still not on top, said, with the path.
+  raised = false;
+  io.raiseWindow = (pid, bounds) => { io.calls.push(['raise', pid, bounds]); return {trusted: true, found: true, raised: 0}; };
+  const stuck = await activateScene('textedit', {run, io, top: true, boundMs: 1000});
+  assert.equal(stuck.ok, false);
+  assert.equal(stuck.toTop.path, 'raised');
+  assert.match(stuck.reason, /the run's window is not the top window after its raise: com\.example\.other's window 31 is/);
+  // A raise that threw is no raise (fix wave M3): its own path, the error kept, not ok.
+  io.raiseWindow = () => { throw new Error('panel-ax raise: refused'); };
+  const failed = await activateScene('textedit', {run, io, top: true, boundMs: 1000});
+  assert.equal(failed.ok, false);
+  assert.deepEqual([failed.toTop.path, failed.toTop.raise], ['raiseFailed', {error: 'panel-ax raise: refused'}]);
+  assert.match(failed.reason, /; its raise failed: panel-ax raise: refused$/);
+}));
+// Fix wave I5: the top wait passes over the engine under test's own windows, both roots' (the vendor's CUAService
+// overlay on the vendor lane, cua's cursor on cua's), as h3's read does, and keeps what it passed over.
+test('activate with top passes over the engine\'s own windows, the vendor overlay among them, and keeps them', async () => withRun(async run => {
+  const io = fakeDevice();
+  const te = await upScene('textedit', {run, io});
+  const {own, blocker} = topOrder(te);
+  const overlay = {ownerPid: 900, ownerBundleId: 'com.openai.sky.CUAService', ownerName: 'CUAService', number: 77, layer: 0, bounds: {x: 0, y: 0, width: 1920, height: 1080}};
+  io.windowOrder = () => [overlay, own, blocker];
+  io.enginePids = () => [900];
+  io.hosted = () => true;
+  io.raiseWindow = (...a) => { io.calls.push(['raise', ...a]); return {raised: 0}; };
+  const out = await activateScene('textedit', {run, io, top: true});
+  assert.equal(out.ok, true, out.reason);
+  assert.deepEqual(out.toTop, {path: 'waited', ms: 0, topBefore: {bundleId: TEXTEDIT, number: te.window.number, layer: 0, owned: true},
+    skipped: [{bundleId: 'com.openai.sky.CUAService', number: 77, layer: 0}]});
+  assert.deepEqual(io.calls.filter(c => c[0] === 'raise'), []);
+  // Not the engine's: the overlay's process counts as any other's window on top.
+  io.enginePids = () => [];
+  io.hosted = () => false;
+  const blocked = await activateScene('textedit', {run, io, top: true, boundMs: 500});
+  assert.equal(blocked.ok, false);
+  assert.deepEqual(blocked.toTop.topBefore, {bundleId: 'com.openai.sky.CUAService', number: 77, layer: 0, owned: false});
+}));
+test('activate with top off a hosted runner: a wait that misses raises nothing and is not ok, the top window named', async () => withRun(async run => {
+  const io = fakeDevice();
+  const te = await upScene('textedit', {run, io});
+  const {own, blocker} = topOrder(te);
+  io.windowOrder = () => [blocker, own];
+  io.hosted = () => false;
+  io.raiseWindow = (...a) => { io.calls.push(['raise', ...a]); return {raised: 0}; };
+  const out = await activateScene('textedit', {run, io, top: true, boundMs: 1000});
+  assert.equal(out.ok, false);
+  assert.deepEqual(out.toTop, {path: 'waited', ms: 1000, topBefore: {bundleId: 'com.example.other', number: 31, layer: 0, owned: false}});
+  assert.match(out.reason, /the run's window is not the top window within 1000 ms: com\.example\.other's window 31 is; not raised off a GitHub-hosted runner/);
+  assert.deepEqual(io.calls.filter(c => c[0] === 'raise'), []);
+  // An owner's Chrome on top is named alone, as the window-order evidence names it.
+  io.windowOrder = () => [{ownerPid: 88, ownerBundleId: 'com.google.Chrome', ownerName: 'Google Chrome', number: 5, layer: 0, bounds: own.bounds}, own];
+  assert.deepEqual((await activateScene('textedit', {run, io, top: true, boundMs: 500})).toTop.topBefore, {ownerName: 'Google Chrome'});
+}));
+test('activate with top on Finder keeps its own path, the reopened folder its raise, and says it as `toTop`', async () => withRun(async run => {
+  const io = fakeDevice();
+  const finder = await upScene('finder', {run, io});
+  const front = await activateScene('finder', {run, io, top: true});
+  assert.equal(front.ok, true);
+  assert.deepEqual(front.toTop, {path: 'waited', ms: 0, topBefore: {bundleId: null, number: finder.window.number, layer: 0, owned: true}});
+  // Another of Finder's windows on top, which the reopened folder does not move: raised, still not ok.
+  io.windows[736].unshift({number: 5, bounds: {x: 0, y: 0, width: 800, height: 600}, onScreen: true});
+  const other = await activateScene('finder', {run, io, top: true});
+  assert.equal(other.ok, false);
+  assert.equal(other.toTop.path, 'raised');
+  assert.deepEqual(other.toTop.topBefore, {bundleId: null, number: 5, layer: 0, owned: true});
+  assert.equal((await activateScene('finder', {run, io})).toTop, undefined, 'only when asked');
 }));
 
 test('activate gives up after its bound when the process never comes to the front, without guessing', async () => withRun(async run => {
@@ -1312,3 +1878,24 @@ test('Finder does not reopen a recorded window marked off screen to overcome a b
   assert.equal((await activateScene('finder', {run, io})).ok, false);
   assert.equal(io.calls.filter(c => c[0] === 'show').length, 0);
 }));
+
+test('#526: on cua\'s lane a target ends at a multi-line Value\'s escape, only in the Value part; the vendor\'s lane and other parts match exactly', () => {
+  const head = 'Window: "d", App: TextEdit.\n0 standard window d\n';
+  const cua = `${head}\t\t2 text entry area (settable) ID: First Text View, Value: cua scene document\\n**Bold scene line**\\nLine 01\n`;
+  const vendor = `${head}\t\t2 text entry area (settable) ID: First Text View, Value: cua scene document\n**Bold scene line**\nLine 01\n`;
+  assert.equal(indexOfTarget(cua, 'cua scene document', 'cua'), 2);
+  assert.equal(indexOfTarget(vendor, 'cua scene document', 'vendor'), 2);
+  assert.equal(indexOfTarget(cua, 'cua scene document', 'vendor'), null, 'the vendor\'s lane keeps exact matches');
+  assert.equal(indexOfTarget(cua, 'cua scene doc', 'cua'), null, 'a prefix of the line is not it');
+  assert.equal(indexOfTarget(cua.replace('\\n**Bold', '\\u2028**Bold'), 'cua scene document', 'cua'), 2);
+  assert.equal(indexOfTarget(cua.replace('\\n**Bold', '\\t**Bold'), 'cua scene document', 'cua'), null, 'only the escapes the renderer emits');
+  // The reviewer's case: an earlier element whose title is the target and then "A" on a line of its own does not win.
+  const both = `${head}\t1 button cua scene document\\nA\n\t\t2 text entry area (settable) ID: First Text View, Value: cua scene document\\nLine 01\n`;
+  assert.equal(indexOfTarget(both, 'cua scene document', 'cua'), 2);
+  assert.equal(actionIndex(cua, {click: 'cua scene document'}, 'cua'), 2);
+  // Ruling 1182: a multi-line Value with another part after it on its line is not found, as on main.
+  const notLast = `${head}\t\t2 text entry area (settable) ID: First Text View, Value: cua scene document\\nLine 01, Details: d\n`;
+  assert.equal(indexOfTarget(notLast, 'cua scene document', 'cua'), null);
+  globalThis.__axRendering = 'cua';
+  try { assert.equal(indexOfTarget(cua, 'cua scene document'), 2, 'the lane the bind recorded'); } finally { delete globalThis.__axRendering; }
+});

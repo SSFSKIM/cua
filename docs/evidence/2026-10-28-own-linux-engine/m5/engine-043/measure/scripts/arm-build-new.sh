@@ -5,13 +5,13 @@
 # (`--drag-dnd-release-sync off`). The harness stays t132-h71 (H7.1's scripts). Development build, never released.
 # usage: arm-build-new.sh <commit> [<expected sha256>]
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task132
 c=$1; want=${2:-}
-cd /Users/new/Developer/GitHub/cua || exit 2
+cd /Users/owner/Developer/GitHub/cua || exit 2
 git fetch -q origin m5-engine-043
 [ -d .claude/worktrees/t132-eng ] || git worktree add -q --detach .claude/worktrees/t132-eng "$c"
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees/t132-eng
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t132-eng
 git -C "$W" checkout -q --detach "$c" || exit 2
 sha=$(git -C "$W" rev-parse --short=8 HEAD)
 git -C "$W" diff --stat f9d1f86b "$sha"

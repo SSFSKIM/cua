@@ -154,7 +154,7 @@ What changes behind it: the engine process, the socket it listens on, who may co
 
 Every input request names the app and either an element index or window coordinates (coordinates in the pixel space of the lineage's last screenshot, "Screenshot" above). The rule that produces "not interfering": **the engine never activates an app on its own** (an observation's non-activating reopen of a windowless app, "Observation (skyshot)", is not an activation), and input is posted to the process that owns the target element (`AXUIElementGetPid`), which for a sheet or an open panel is not the app; the engine checks that owning pid against the forbidden list before posting anything, so a panel served by a forbidden process (a password manager's autofill) is refused with the forbidden-app sentence even when the bound app is allowed. **M2a's route table, measured in the second sitting (2026-10-19, 19:17–20:42Z; `spike/sit2/u12u13`, three samples per cell with an outcome read-back and the activation watcher, all four scenes, each driven with another scene's window in front; Decision Log, "second input sitting"):** typed text and plain key presses (`type_text`, `press_key` without ⌘) go by **route 2′**, the plain post with no fake activation, which delivered on all four scenes (except an arrow key in a Firefox that does not believe it has focus, which goes by route 3: Decision Log, "#360's arrow keys"); **a ⌘ chord in `press_key` (a menu key equivalent) and an element's own action or attribute write (a click carried by `AXPress` or `AXPick`, `set_value`, `select_text`, `perform_secondary_action`) go by route 3 when the app does not believe it has focus**, the activation held across the interaction (amended 2026-10-22 from M2b's matrix, Decision Log "route 3 for key equivalents and element actions"; U12 measured typed text, never these); a synthesized click (an element without an advertised action, or a coordinate click) goes by **route 3**, the fake activation, the only click route that delivered on all four; the ladder for clicks is **1 → 3 → 4**, route 4 only through the per-app override; **route 2, the ⌘ post, leaves the defaults**: when route 3's guard fails the click is refused as `activationFailed` (Interfaces), never retried with ⌘, because ⌘ changes what a click means. The routes, with what the two sittings measured for each on the mini (the first: `spike/iter1-input`, `spike/iter2-input`, TextEdit and Finder; the second: `spike/sit2/u3u4`, `spike/sit2/u12u13`, the four scenes; in both the device-side front-window probe read the frontmost application and the top window after every action and the activation watcher ran through every cell, and no action in either sitting changed the frontmost application or the top window or was seen as an activation):
 
-1. **Accessibility actions** for element-targeted requests when the element advertises the action: `AXPick` when advertised, else `AXPress`, for a plain single left click (the vendor's choice, `R/F-helper-logic.md` §5.1; `AXShowMenu` is never used and right clicks are synthesized), `AXIncrement`/`AXDecrement`, the element's own secondary actions for `performSecondaryAction`, `AXValue` for `setValue` when settable, `AXSelectedTextRange` for `selectText`. These reach the element without events; into an app that does not believe it has focus they take route 3's held activation first and report route 3 (amended 2026-10-22: an Electron button's `AXPress` and its field's value and selection writes were ineffective in a background app by the action alone), and inside a recorded menu's span they stay route 1. The route applies only where the element advertises the action: the TextEdit document's text area and a Finder row's cell advertise neither `AXPick` nor `AXPress`, so the forced route-1 cells refused on both (the route's precondition, not a delivery failure), while the Electron fixture's button and the Chrome loopback page's checkbox do, and the background click on each went by this route in the second sitting (the natural route for both; `treeChanged: true`). The action is taken only when a hit-test at the element's clickable point (the midpoint of its visible frame, scrolled into view) does not land on a strict descendant of the element; when it does, the vendor's nested-content gate (§5.1, its "web view" case), the click is synthesized instead, since the action would reach the container and not the control the point names.
+1. **Accessibility actions** for element-targeted requests when the element advertises the action: `AXPick` when advertised, else `AXPress`, for a plain single left click (the vendor's choice, `R/F-helper-logic.md` §5.1; `AXShowMenu` is never used and right clicks are synthesized), `AXIncrement`/`AXDecrement`, the element's own secondary actions for `performSecondaryAction`, `AXValue` for `setValue` when settable, `AXSelectedTextRange` for `selectText`. These reach the element without events; into an app that does not believe it has focus they take route 3's held activation first and report route 3 (amended 2026-10-22: an Electron button's `AXPress` and its field's value and selection writes were ineffective in a background app by the action alone), and inside a recorded menu's span they stay route 1. The route applies only where the element advertises the action: the TextEdit document's text area and a Finder row's cell advertise neither `AXPick` nor `AXPress`, so the forced route-1 cells refused on both (the route's precondition, not a delivery failure), while the Electron fixture's button and the Chrome loopback page's checkbox do, and the background click on each went by this route in the second sitting (the natural route for both; `treeChanged: true`). The action is taken only when a hit-test at the element's clickable point (the midpoint of its visible frame, scrolled into view) does not land on a strict descendant of the element; when it does, the vendor's nested-content gate (§5.1, its "web view" case), the click is synthesized instead, since the action would reach the container and not the control the point names. *Amended 2026-11-23 (#258, rulings 1159 and 1170, Decision Log): in the frontmost app, a text-entry role inside a web area is synthesized when the hit-test answers the element itself too, the vendor's rule inside a web view; behind another app the ladder is as above (`R/F-helper-logic.md` §18, which corrects §5.1: the vendor's gate runs only inside a web view, is rooted at the application as cua's is, and counts the element itself), so a page's text field is clicked where a person's click would leave a caret.*
 2. **Synthesized events posted to the owning process with the vendor's recipe** (`R/F-helper-logic.md` §5.3–5.4, §6.2) for everything else: coordinate clicks, multi-clicks, right clicks, drags, scroll wheel, key presses and typed text, in two forms. **Route 2′** is the plain post: the same events with no ⌘ flag and no fake activation, which the vendor never takes into a background app. Measured in the second sitting (U12): **keys by route 2′ delivered on all four scenes**, three of three on each by outcome, with no activation seen and, on the Electron fixture, zero became-active, resigned-active, window, page or text focus and blur events per key; **clicks by route 2′ delivered on Finder and Electron only** (TextEdit's caret did not move, three of three for the element click and the coordinate click alike; Chrome's checkbox stayed unchecked and its focus unchanged). So it is the route for typed text and plain keys and for no click; a ⌘ chord, a menu key equivalent, takes route 3 into an app that does not believe it has focus (amended 2026-10-22: TextEdit's ⌘A into a background window left the selection unchanged by 2′, with ⌘ on every event). The vendor's fake activation before every keyboard action (§6.1) is a declared difference: it fires the app's activation hooks on every key for no delivery gain. **Route 2** is the ⌘ post, the vendor's ordinary background click. Mouse events are made through AppKit (`NSEvent.mouseEvent(...)` taken as a `CGEvent`, no event source), carry the global point as their location and the window-local point through the private `CGEventSetWindowLocation` (recovered by name; `dlsym`), the button in field 3, mouse subtype 3 in field 7 and the window id in fields 91 and 92, and are posted back-to-back with `CGEventPostToPid`, down and up per click; **when the target app is not active the ⌘ flag (0x100000) is added**, which AppKit treats as a click to deliver to an inactive window without activating it; that, not SPI, is the vendor's ordinary background click (`R/F-helper-logic.md` §5.4). Measured by outcome in the second sitting (U10): a ⌘-click delivered on Chrome and Electron, **did not move TextEdit's caret** (three of three), and **changed Finder's outcome**, adding the clicked row to the selection (`["003"]` → `["003", "005"]`) where a plain click selects it alone; ⌘-flagged keys delivered everywhere. So route 2 is no default and no fallback: a click reaches the app with the flag, and the flag changes its meaning. It stays in the engine as a forced spike route only. Keyboard, scroll and modifier events come from an HID-system event source (`CGEventSourceCreate(.hidSystemState)`), as the vendor's do, because the Text Services Manager and some apps ignore other source states; what that costs the intervention rule is now known ("User intervention": the engine's own posts pass the session tap, where its source pid excludes them, and reset the HID idle counter). The real pointer is never moved.
 3. **Fake activation**: post to the pid an AppKit-defined event of subtype 1 (application activated; modifier flags 0xC0000, the window number set) plus a left mouse down and up at the window's `AXActivationPoint`, so the app believes it is active while the user's app stays frontmost; the vendor wraps it in `SLSDisableUpdate`/`SLSReenableUpdate`, polls every 10 ms up to 1 s that the user's app is still frontmost (answering a window that ordered above the user's with `AXRaise` on the user's window), re-activates the user's original app with `activateWithOptions: 0` if it lost frontmost, and posts the matching deactivation subtype when done (`SyntheticAppFocusEnforcer`, §5.5); its `SystemFocusStealPreventer` (§5.6) watches process-level focus notifications and hands stolen key focus back through `CPSReleaseKeyFocusWithID`. The event posting is public API; the SLS and CPS calls are private, resolved by `dlsym` with feature detection and skipped when absent. The believed-focus state the route turns on is read through the private `CPSGetKeyFocusProcess`, which takes two out-arguments, the process serial number and a Boolean: the sitting's first series declared one and crashed in SkyLight on every input that reached the check (27 crash reports; Surprises), so every private declaration the engine resolves is pinned by arity in `R/F-helper-logic.md` §11 and exercised by a call in the engine's test target, not only resolved by `dlsym`. **This is the engine's route for every synthesized click into an app that does not believe it has focus**, an element click where no action is advertised and every coordinate click, **and, since 2026-10-22, for a ⌘ chord and an element's own action or attribute write into such an app** (route 1 above, route 2′'s keys). For clicks the vendor reserves the fake activation for held keys or non-zero flags, elements inside a web view (really nested content, §5.1), `clickingMayCauseSelection`, Catalyst apps and menu-bar items, and ⌘-clicks every other background click; cua's departure is to take route 3 for every synthesized background click, because the ⌘ flag is visible to the app and changes what a click means (route 2 above: Finder's selection), and because it is the only click route that delivered on all four scenes (U12, three of three on each, element and coordinate clicks alike, where route 2′ failed on TextEdit and Chrome and route 2 on TextEdit and Finder). Measured in both sittings (but see the Decision Log, #200, 2026-11-01: on the MacBook a route-3 click raised the target's window at its own mouse down, which the delivery guard now undoes, and the paste route's events go out through the same guard and watch, the Decision Log's #200 paste entry of the same day): every route-3 action delivered with the frontmost application and the top window unchanged and no activation seen by the watcher, with the activation guard (the 10 ms poll) at 37–58 ms (a coordinate click into TextEdit 82), so a route-3 click costs about 40 ms more than a plain post, a tenth of the settle that follows an action. When the guard fails (`timeoutReached` from the poll, or the user's app lost frontmost and was re-activated) the click is **refused as `activationFailed`** with nothing posted (Interfaces), not retried with ⌘ (the vendor rethrows too: `R/F-helper-logic.md` §17 corrects §5.4's retry), because the retry would change the click's meaning; the result reports the route that carried the action. The earlier inference that this needed a SkyLight posting function with a window-local authentication field was wrong: no such function is in the binary (§11). **Its effect on the driven app, measured (U13, `spike/sit2/u12u13`, `effects.*`):** the two mechanisms are the per-action activate/deactivate pair, which runs the app's became-active and resigned-active hooks, and the activation pair's left mouse down and up at the window's `AXActivationPoint`, a real click into the app. On the mini all four scene windows list the attribute; TextEdit's, Finder's and Electron's activation points lie inside the window, 16 points below its top edge (TextEdit (30, 16), Finder (10, 16), Electron (30, 16) relative to the frame), and a hit-test there answers the window itself, no control; **Chrome's is (−1, 1441), outside its frame** (80, 60, 1000 × 760), where the hit-test answers Chrome's menu bar (the MacBook read the same corner, (0, 982), on a Finder desktop window, and attribute-unsupported on Safari's and Chrome's windows, 2026-10-19). **So the activation click is never posted at a window's `AXActivationPoint` that lies outside the window's frame**; this is a declared difference from the vendor, which posts the pair wherever the point is. **Inside the frame it is posted at the point only when a hit-test there answers the window itself or window chrome that is no control** (the case U13 read on TextEdit, Finder and Electron); on a control, an element advertising a click-invoked action, an element whose actions could not be read, or no answer, nothing is clicked at the point, with no fallback to route 1 (maws-3f's ruling, 2026-10-22, on the focus hold's review: a click on a control would invoke it before the action the model asked for). **A hold never ends with its arm set** (amended 2026-11-01, Decision Log, #187's inert click; it replaced the skip-only rule, under which Chrome was left armed with no key window): wherever the click at the point is skipped, an inert click is the fallback, posted right after subtype 1 for a holder that posts no left mouse down of its own (keys, element actions and writes, the menu record, paste, a non-left click, and such a holder joining a hold whose arm is unconsumed), while a holder that does (a left click, a drag) lets its own mouse down consume the arm as before, with no ordering, and the inert click goes before subtype 2 only when none went (a refusal or an error before the click). The click is a left down and up stamped with the window's number at a point outside the window's frame, the `AXActivationPoint` itself when it lies at least 8 pt beyond the frame, else 24 pt left of the frame at its mid-height (AppKit's resize band reaches 4 pt outside a titled resizable frame); AppKit routes it by the window number, so it consumes the activation's arm (the window made key and main, nothing ordered) and reaches no view. Only a spared activation point (a non-left click's target), a window with no number and a window of unknown frame take no click. The result's meta `activationClick` says what was decided at the point, and `activationClickKind` which click consumed the arm and when. A selection set through `selectText` (location 4, length 9) was preserved through a route-3 activation and through a following key on TextEdit, Chrome and Electron (`effects.selection`, `preservedByActivate` and `preservedByKey` true on all three). The Electron fixture counted, per route-3 action, exactly one became-active, one resigned-active, one window focus and blur, one page focus and blur and one text focus and blur, and none per route-2′ or route-2 action (`effects.counters`): the hooks fire once per action, so with keys on route 2′ only synthesized clicks pay for them. The `SLSDisableUpdate` hold is released as soon as the activation pair is posted, or capped well under the guard's 1 s poll, so a slow guard never freezes the display for a second. **The activation stays per action for synthesized clicks, drags and paste**, posted and withdrawn around each (the hooks fire once per action and the selection survives). **For a ⌘ chord and an element's own action it is held, the vendor's enforcer lifecycle** (`R/F-helper-logic.md` §5.5, §16.9 item 6): the first such action of a connection on an app activates it with the guard, the actions after it run inside it, and it is withdrawn when the connection closes, before a request aimed at another app, or after 120 s with no request observing or acting on the app; the activation is the process's, and every holder takes it through one registry, the holds, a recorded menu's span and each synthesized click, drag or paste for its action's duration, so only the last holder's release withdraws it; a real activation or deactivation of the held app makes the hold stale, and the next action re-establishes it (Decision Log, 2026-10-22, both entries). Whether synthesized clicks should join the hold, as the vendor's do (`R/sky-behaviour.md` §23.18), stays open (the critique's A1(iii)), to be decided from M2b's matrix rather than guessed.
 4. **Foreground assist**, bounded and reported: activate the app, post, then restore the previously frontmost app and its key window. The result's meta (`cua/inputRoute: 4`) lets the harness count it, and the non-interference metric counts it as a failure for that action, except for a family whose route 4 the owner accepted (Decision Log). It exists so a canvas app still works; it is not a route the engine chooses silently, and no scene needed it in M0. It is reachable only through a per-app override the owner writes, `routes: {<bundle id>: 4}` in `~/.config/cua/engine.json` (default none), so a family the owner accepted gets it by name and no other app ever does; when route 3's guard fails for an app on three actions in a row, the result's meta carries `cua/routeAdvice` naming the override and `doctor` lists the app, so the owner learns of the case rather than the engine deciding it.
@@ -163,7 +163,7 @@ Which route each family lands on was decided by measurement, not assumed. The se
 
 **Keys** (`pressKey`): the vendor's xdotool-style names, exact and case-sensitive, from its fixed ANSI key table (`R/F-helper-logic.md` §6.4: `super`/`cmd`/`command`, `ctrl`, `alt`, `shift`, `Return`, `KP_0`, …; no `Control`, `Ctrl`, `Alt`, `Shift`, `Enter` or `Esc` exists, whatever the vendor's documentation says), sequences split on space and combos on `+`, each combo one key press with the vendor's four events (a flags-changed with the mask, key down, key up, a flags-changed restoring the session's real modifier state), no gap between events; cua accepts exactly the vendor's names in this work (aliases would be an extension recorded in the first-call document) and corrects the vendor's `equal` defect, which types `+`.
 
-**Text** (`typeText`): the engine reads the active input source (`TISCopyCurrentKeyboardInputSource`) and routes by it. With a Latin source active, every character the layout can produce is keyed as the vendor keys it (`R/F-helper-logic.md` §6.2): one key press per UTF-16 unit, four events each (flags, key down, key up, flags restored), 250 µs apart, whose virtual key code and modifier flags come from a reverse map of the layout (`UCKeyTranslate` with `kUCKeyActionDisplay` over key codes 0–127 under the vendor's eight shift/option/control masks, never ⌘, built once per layout and rebuilt on `kTISNotifySelectedKeyboardInputSourceChanged`; the engine also compares the current source's id (`TISCopyCurrentKeyboardInputSource`, read directly rather than through a notification flag, since the notification would wait for the run loop the request occupies) before every event and after the last, so a source switch during a keyed request, the user switching to Hangul for their own window mid-action, stops the request with the error name `inputSourceChanged` and a bounded sentence naming how many characters (UTF-16 units) were entered (a unit counts as entered once its key down is posted, the event the app inserts text on, so the count is the field's committed prefix; #186, 2026-11-23), rather than letting the Hangul input method compose the remaining Latin keys; the wrapper's value-free classification admits that name, and for a concealed request renders its "may have been partly entered" sentence) and whose Unicode string (`CGEventKeyboardSetUnicodeString`) is the character, so an app that reads virtual key codes and an app that reads the event's characters both receive it; a character the layout cannot key (an emoji, CJK, a combining sequence) goes as a Unicode-string event with key code 0, in chunks of at most 20 UTF-16 units that never split a surrogate pair or a combining sequence (cua's departure: the vendor logs and drops such characters, `R/F-helper-logic.md` §6.2, which is what the Korean and Unicode matrix must beat). One exception: in a Chromium or Electron app, a text that is not concealed and holds a character above U+FFFF takes the paste route instead, since Chromium drops such a character sent as a Unicode-string event and the engine cannot tell before typing which field drops it; Safari, AppKit apps and Firefox keep the keyed form (#420, 2026-11-23). Events are posted to the owning process by route 2′, the plain post, with no fake activation first (the vendor's fake activation before every keyboard action, §6.1, is a declared difference: route 2′ delivered keyed text and key presses on all four scenes in the second sitting without firing the app's activation hooks, "Input"); a newline is a real Return key event. With the Korean source active, the Text Services Manager interprets key events by key code and composition state, so neither form is trusted: the engine takes the paste route for the text and sends Return as key events, each Return between two lines settled before the next line's baseline so its late effect cannot confirm that line (Decision Log, #187's Return settle, 2026-11-01) (the paste route is M2a's; the spike refused such a request with a sentence naming it, so probe (e)'s Korean-source rows are unmeasured until then). One more case makes the session-wide reading unreliable: macOS can hold an input source per app (Keyboard → Input Sources → "Automatically switch to a document's input source", the per-context input preference in `com.apple.HIToolbox`), and when it is on, a background driven app may sit in its own Hangul context while the session's source reads Latin; the engine reads that preference and, when it is on and the driven app is not frontmost, treats the source as unknown and takes the paste route. M0 probe (e) checks whether keyed Latin events are transliterated to jamo by the Hangul input method in that state. Every paste fallback is reported (`cua/inputRoute: "paste"`). There is no per-app fallback list: the matrix proves the keyed form on its scenes, and the ruling is any ordinary app. **Secrets never take the paste route.** The vendor's typeText keyed through the layout and never touched the pasteboard, which clipboard managers poll and keep; so `src/services/sky.mjs` marks the request copy it substitutes into with `concealed: true`, and for a concealed `type_text` the engine keys the text under a Latin source whose reading is reliable (the per-context preference off, or the driven app frontmost) and otherwise fails closed before anything is entered with the error name `concealedInputUnavailable`; in a Chromium or Electron app, a concealed text holding a character above U+FFFF is refused before the first key, nothing posted, with a sentence that names the cause (the secret holds a character this app drops when typed, such as an emoji, and cua will not type it partly) and the remedy, and never a character, position or length (ruling 1128; declared under R3 as cua refusing where the vendor answered ok); a concealed `paste` is refused with the same name. The wrapper's value-free classification (`src/services/sky.mjs`, `secret-input.mjs`) admits that name and renders it as its own fixed sentence, which says that nothing was entered, names the cause actually found (the active input source, or ruling 1128's dropped character; never the input source when it is not the cause), and names `setValue` as the alternative (a settable field takes the value through `AXValue`, no keystrokes and no pasteboard); the wrapper's generic "may have been partly entered" sentence is reserved for every other failure after substitution. Never the value. The vendor keys through the layout and drops what it cannot key; `src/mcp/surface.mjs`'s "paste emoji" rule and its secrets rule are revised in M4 once the matrix shows what cua carries.
+**Text** (`typeText`): the engine reads the active input source (`TISCopyCurrentKeyboardInputSource`) and routes by it. With a Latin source active, every character the layout can produce is keyed as the vendor keys it (`R/F-helper-logic.md` §6.2): one key press per UTF-16 unit, four events each (flags, key down, key up, flags restored), 250 µs apart, whose virtual key code and modifier flags come from a reverse map of the layout (`UCKeyTranslate` with `kUCKeyActionDisplay` over key codes 0–127 under the vendor's eight shift/option/control masks, never ⌘, built once per layout and rebuilt on `kTISNotifySelectedKeyboardInputSourceChanged`; the engine also compares the current source's id (`TISCopyCurrentKeyboardInputSource`, read directly rather than through a notification flag, since the notification would wait for the run loop the request occupies) before every event and after the last, so a source switch during a keyed request, the user switching to Hangul for their own window mid-action, stops the request with the error name `inputSourceChanged` and a bounded sentence naming how many characters (UTF-16 units) were entered, rather than letting the Hangul input method compose the remaining Latin keys: since #616 (rulings 1291, 1299, 1300) no number once any key down has gone out (how much was entered is not confirmed; the field is to be read), 0 only before any, never a count for a concealed request (#186's count at the key down, 2026-11-23, withdrawn); the wrapper's value-free classification admits that name, and for a concealed request renders its "some or all of it may have been entered" sentence) and whose Unicode string (`CGEventKeyboardSetUnicodeString`) is the character, so an app that reads virtual key codes and an app that reads the event's characters both receive it; a character the layout cannot key (an emoji, CJK, a combining sequence) goes as a Unicode-string event with key code 0, in chunks of at most 20 UTF-16 units that never split a surrogate pair or a combining sequence (cua's departure: the vendor logs and drops such characters, `R/F-helper-logic.md` §6.2, which is what the Korean and Unicode matrix must beat). One exception: in a Chromium or Electron app, a text that is not concealed and holds a character above U+FFFF takes the paste route instead, since Chromium drops such a character sent as a Unicode-string event and the engine cannot tell before typing which field drops it; Safari, AppKit apps and Firefox keep the keyed form (#420, 2026-11-23). Events are posted to the owning process by route 2′, the plain post, with no fake activation first (the vendor's fake activation before every keyboard action, §6.1, is a declared difference: route 2′ delivered keyed text and key presses on all four scenes in the second sitting without firing the app's activation hooks, "Input"); a newline is a real Return key event. With the Korean source active, the Text Services Manager interprets key events by key code and composition state, so neither form is trusted: the engine takes the paste route for the text and sends Return as key events, each Return between two lines settled before the next line's baseline so its late effect cannot confirm that line (Decision Log, #187's Return settle, 2026-11-01) (the paste route is M2a's; the spike refused such a request with a sentence naming it, so probe (e)'s Korean-source rows are unmeasured until then). One more case makes the session-wide reading unreliable: macOS can hold an input source per app (Keyboard → Input Sources → "Automatically switch to a document's input source", the per-context input preference in `com.apple.HIToolbox`), and when it is on, a background driven app may sit in its own Hangul context while the session's source reads Latin; the engine reads that preference and, when it is on and the driven app is not frontmost, treats the source as unknown and takes the paste route. M0 probe (e) checks whether keyed Latin events are transliterated to jamo by the Hangul input method in that state. Every paste fallback is reported (`cua/inputRoute: "paste"`). There is no per-app fallback list: the matrix proves the keyed form on its scenes, and the ruling is any ordinary app. **Secrets never take the paste route.** The vendor's typeText keyed through the layout and never touched the pasteboard, which clipboard managers poll and keep; so `src/services/sky.mjs` marks the request copy it substitutes into with `concealed: true`, and for a concealed `type_text` the engine keys the text under a Latin source whose reading is reliable (the per-context preference off, or the driven app frontmost) and otherwise fails closed before anything is entered with the error name `concealedInputUnavailable`; in a Chromium or Electron app, a concealed text holding a character above U+FFFF is refused before the first key, nothing posted, with a sentence that names the cause (the secret holds a character this app drops when typed, such as an emoji, and cua never types part of a secret or pastes it) and the remedy, and never a character, position or length (ruling 1128; declared under R3 as cua refusing where the vendor answered ok); a concealed `paste` is refused with the same name. The wrapper's value-free classification (`src/services/sky.mjs`, `secret-input.mjs`) admits that name and renders it as its own fixed sentence, which says that nothing was entered, names the cause actually found (the active input source, or ruling 1128's dropped character; never the input source when it is not the cause), and names `setValue` as the alternative (a settable field takes the value through `AXValue`, no keystrokes and no pasteboard); the wrapper's generic "some or all of it may have been entered" sentence (#616: "may have been partly entered" until then) is reserved for every other failure after substitution. Never the value. The vendor keys through the layout and drops what it cannot key; `src/mcp/surface.mjs`'s "paste emoji" rule and its secrets rule are revised in M4 once the matrix shows what cua carries.
 
 **Paste** (`paste {text, format: text|md|html}`): declare the pasteboard contents through a lazy data provider (an `NSPasteboardItem` whose data is supplied when an app asks for it; the vendor's representations, `R/F-helper-logic.md` §7.2: `text` → plain only; `html` and `md` (Markdown converted to HTML first) → `public.html` as the source, `public.rtf`, and plain as the rendered text), with `NSPasteboardContentsCurrentHostOnly` so the paste stays off Universal Clipboard, and in addition, cua's own, the `org.nspasteboard.ConcealedType` and `org.nspasteboard.TransientType` marker types that clipboard managers honour by not recording the item (the vendor writes no markers); snapshot the previous contents; give the app route 3's fake activation when it does not believe it has focus, as the vendor does before ⌘V (§7.1, 7.3); post ⌘V to the owning process, the paste's first event (its first ⌘V, or a Return opening the text) through route 3's delivery guard inside the activation's hold and every event under the after-action watch until a second after the last, as a pointer action's (Decision Log, #200 on the paste route, 2026-11-01); treat the provider's callback as the evidence that the app read the pasteboard (bounded at 2 s), then wait up to 2 s, polling every 25 ms, for an effect (a `valueChanged` or `selectedTextChanged` notification, or a change of the focused element's selected range or character count against the snapshot taken before the paste), the read wait failing with `clipboardReadTimedOut` (the vendor's sentence, extended) and the effect wait with `pasteUnconfirmed`, both bounded by the request's deadline too, with no effect wait at all when nothing could show an effect (then a read after ⌘V answers success with an unconfirmed note in the result's text, a read only before ⌘V `pasteUnconfirmed`), where the vendor answers both with its one read sentence (§7.4–7.5; cua's departure, Decision Log #187, 2026-11-01); then restore the previous pasteboard contents on every path, success or error, only if the change count is still the engine's own (a human's newer clipboard is never overwritten; the vendor's "The user may have conflicted with your paste operation" sentence covers that case, §7.6). Secret substitution is unaffected: the wrapper places the value into the request before the service runs, whichever route delivers it. The vendor serializes pastes process-wide while cua's one-in-flight rule is per connection, so two connections pasting at once could clobber the pasteboard and each other's restore (`R/sky-behaviour.md` §23.5): the engine holds one engine-wide FIFO paste lock from the snapshot through the restore, across connections, and `type_text`'s paste route takes the same lock (the critique of 2026-10-19).
 
@@ -396,8 +396,9 @@ execute  {method: string, args: object, deadlineUnixMilliseconds: number, lineag
           "no longer valid" sentence; the deadline is checked on receipt and cancels a settle or launch wait still running when it
           passes. An element-targeted method carries args.element: token, the service's translation of the facade's element_index)
 status   {} → {engineVersion, build, accessibility: boolean, screenRecording: boolean, inputMonitoring: boolean, canPostHid: boolean, socket: string, pid: number, bundlePath: string, connections: number,
-          holders: [{pid: number | null, label: string | null}]}
-         (connections = open connections other than the requesting one, so `connections > 0` means "someone else"; shutdown's "busy" uses the same count;
+          holders: [{pid: number | null, label: string | null}], actualPid: boolean}
+         (actualPid: whether `_AXUIElementGetActualPid` resolved, so keys reach a remote-view panel's service, #582;
+         connections = open connections other than the requesting one, so `connections > 0` means "someone else"; shutdown's "busy" uses the same count;
           holders (#237) names them in accept order: the peer's pid read at accept (LOCAL_PEERPID) and the session's label from its cursor
           requests (at most 64 characters, client-asserted), each null when unknown; an engine before #237 sends no holders;
           inputMonitoring is the non-prompting listen preflight, CGPreflightListenEventAccess, the intervention tap's grant, read for doctor and
@@ -472,11 +473,15 @@ Node     {token: string, depth: number, pid: number, role: string, subrole: stri
           AXHorizontalScrollBar and AXVerticalScrollBar. `actions` are the element's own; the renderer applies the vendor's
           filterActions, FUN_100782c24, to what it prints)
 input results → {meta: {inputRoute: 1 | "2'" | 2 | 3 | 4 | "paste", startedAt: number, endedAt: number,
-                        receivedAt: number, hidIdleMs: number | null, entered?: number, routeAdvice?: string, intervention?: "off",
+                        receivedAt: number, hidIdleMs: number | null, entered?: number, enteredRange?: {low, high},
+                        routeAdvice?: string, intervention?: "off",
                         activationGuardMs?: number, pointUnconfirmed?: true}}
                 (every input method; the four times are Unix ms from the engine's clock; "2'" is route 2′, the plain post, the route of
                  every key press and typed text; 3 is every synthesized click; 2 appears only when a spike cell forces it; entered
-                 is a type_text's UTF-16 units entered, on its result and on an error that stopped it; routeAdvice names the per-app
+                 is a type_text's UTF-16 units entered, on its result and on an error that stopped it (on an inputSourceChanged
+                 stop only 0, before any key down went out, #616), and enteredRange {low: 0, high: the whole text}
+                 takes its place once a key down has gone out;
+                 neither is ever sent for a concealed request; routeAdvice names the per-app
                  route-4 override after route 3's guard has failed three actions in a row for the app; intervention: "off" when the
                  Input Monitoring grant is missing and the tap is not running, so the stop, the refusal and the lock are not in force)
 input errors  → the error below plus the same meta (startedAt/endedAt null when nothing was posted), for userIntervened in both its
@@ -486,7 +491,11 @@ input errors  → the error below plus the same meta (startedAt/endedAt null whe
                 frontmost or the 1 s poll timed out; the click is refused, nothing posted, never retried with ⌘); every error of an
                 input method carries the meta, startedAt/endedAt
                 null when nothing was posted (an unresolvable or forbidden app, or a forbidden owning process of the target element,
-                refused at dispatch included)
+                refused at dispatch included); beforeInput: true (#602, ruling 1260) only where the engine knows the request
+                stopped before any of its input went out (no key, ⌘V or Return, no value write: refused at dispatch or past its deadline at receipt, a type_text,
+                paste or set_value stopped before its keys, its first ⌘V or Return, or its write), absent otherwise; the secret
+                wrapper says nothing was entered only on it, never on a null startedAt, and only from cua's engine as the selected
+                backend, with an interruption account (feat/117-m5) only of a recognized phase and preparation-only effects (ruling 1268)
 type_text/paste/set_value args may carry concealed: true (set by src/services/sky.mjs on a substituted request);
   a concealed request that would need the paste route fails with errorName "concealedInputUnavailable" before input
 error    {code: number (the vendor's codes where mapped; -10005 otherwise), message: string, errorName: string}
@@ -536,6 +545,13 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     paste's while it runs and until 1 s after its last event, ended by the connection's next execute): {repairs, actions: [{postedAt, repairs, latencyMs}]}, the connection's total and
     the last 8 repaired actions, each keyed by its delivery's postedAt, latencyMs its first repair's from the events;
     each repair is also a `route3.afterAction.repair` signpost event
+  pointerRefusal: a shared-mode pointer refused before its events because no route-3 activation stood for it while
+    another app was in front (#538, ruling 1173), on the refusal (`backgroundClickRefused`, nothing posted) and on the
+    element route that carried it instead (set_value's and select_text's focus fallback click included, ruling 1174):
+    {reason ("keyFocusOnly"), frontmostPid, keyFocusPid (null: none read), keyFocusIsTarget (key focus is the target's
+    serving process or the pointer's own bound app: the state S, else a front lost since the activation's decision or
+    a joined hold's key focus gone)}, read just before the events would have gone; carried by the service as
+    cua/pointerRefusal
   paste: the paste route's value-free diagnostics of its last line (#187), on its result and every error after its first
     line began: {line, lines, notificationSource ("trusted" | "untrusted" | "none"), baselineEmpty, keyFocusAtPaste?
     {holds, frontmost, keyFocusProcess, focusedInWindow (null: unreadable)}, readWait? ("handedOver" | "released" |
@@ -600,7 +616,8 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     note when not complete, unless the person acted), polls?, ms? (from the action's return to the open)}; never a
     title
   note: on a paste result that pasted a line with no channel to see it, read after ⌘V (#187; type_text's paste route
-    since #361 never, its read-back answering instead), on a type_text a password field's length confirmed (#414), and on a
+    since #361 never, its read-back answering instead), on a type_text a password field's length confirmed (#414), on a
+    type_text whose focused element is not a text field (#587), and on a
     scroll whose content was already at its end in that direction (#328): the sentence the service adds to the tool
     result's content
   typeReadback (#354, on a type_text's result and its errors once the field was snapshotted, keyed or, since #361,
@@ -611,9 +628,14 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     confirmed before they were posted), keysUnconfirmed? (those keys, posted, their effect unconfirmed),
     expectedLength?, actualLength? (a plain mismatch's only, never a concealed one's), stoppedBeforeKey?: true,
     placeholderLine?: true, placeholderCaretUnread?: true (an ending Return's placeholder line, item 10.12),
-    settleReads?, settleCapped?: true (the settle before the snapshot after a recent press_key, item 10.15)};
+    settleReads?, settleCapped?: true (the settle before the snapshot after a recent press_key, item 10.15),
+    readFailure? (#590, on a roleUnreadable, fieldUnreadable, valueUnreadable or rangeUnreadable that a read which
+    failed gave: {phase: "snapshot" | "poll", read: "role" | "subrole" | "value" | "range", axError?, retries,
+    msSinceLastKey? (a poll's), role?, subrole? (as last read successfully)}), readsRetried? (#590: reads that failed
+    and then answered)}; on a literal request's success into an element that is no text field (#587, notTextField)
+    confirmed is false and the reason stays;
     value-free. A concealed request's is {confirmed, concealed: true, snapshotMs, reason?, keysUnconfirmed?: true,
-    stoppedBeforeKey?: true}: no count and no poll time, which would tell the secret's control characters and segments
+    stoppedBeforeKey?: true, readFailure? (without retries and msSinceLastKey)}: no count and no poll time, which would tell the secret's control characters and segments
   keyEffect (#354, on a press_key's result and errors once a press was posted): "unconfirmed", since press_key answers
     once its keys are posted
   scroll (#328, on a scroll's result and its scrollUnconfirmed): {container: "scrollArea" | "pageScroller" | "webArea" |
@@ -8520,6 +8542,895 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   assertions: the row's identity check passes, so the row would be pressed. With the fix it refuses `labelChanged`.
   1714 swift tests (1 skipped), 0 failures.
   Date/Author: 2026-11-23, cursor235's builder for #501.
+
+- Decision (#519, rulings 1146, 1150, 1151 and 1152, 2026-11-23, `fix/519-nontext-label`): a label slot that holds a value
+  that is no text (a CFNumber AXTitle, for example) is recorded apart, and only the checks that refuse a target already
+  chosen read it as unknown. Every consumer that chooses a target reads it as main (0d19fdfa) did, as absent.
+  Found by the reviewer of #481's second attempt (finding 2). `ElementData.init` decoded such a slot as nil and put it in
+  neither `unreadable` nor `null`, so the record held the part as known absent. A numeric title then and an absent one
+  now compared nil with nil and agreed, and #453 pressed the row on its description.
+  - The invariant (ruling 1150): #519 may only turn main's verdict into a refusal. It never changes which element is the
+    target, and it never turns a refusal into a press.
+  - The convergence stop (ruling 1151). Two rounds that widened the fix to the consumers that choose a target (#298's
+    relabel, #443, #431's twin search, #296's and #305's re-created match, #433's candidate loop, #442's named
+    candidate) each introduced a target reversal. The re-review of 3a8276c6..3fd27fe6 found two P1s in #433's loop:
+    - #431's veto in `recreatedHandle` marked main's: a re-created A with a numeric title and the description "Archive"
+      and a surviving B with no title and "Delete" were taken for twins, and #433 moved on to B.
+    - #298's carried label: a value classified closed now where main read null, so #433 moved on.
+    So #519 narrowed to what is below, and those consumers are back to main's code exactly.
+  - Ruling 1152 (the scoped re-review of the narrowed head): the classified live value read
+    (`stalePointClassifiedValueRead`) mapped a batch's kCFNull for an unsupported AXValue to `.null`. AXUIElement.h
+    (line 228) allows a batch to answer that, where main's single read answered `.text(nil)`, so #453 could press where
+    main refused. The classified read and its closed-value refusal moved to #520, and #519 adds no read of its own.
+  Kept:
+  1. The decoder. `ElementData.nonText` names the label attributes (AXTitle, AXDescription, AXValue) whose slot held a
+     value of another type than CFString or CFAttributedString, judged by `CFGetTypeID` alone, so a text area's whole
+     AXValue is never decoded to classify it. `screenshotLabelsUnknown` records it as `labelsNonText` (an AXStaticText's
+     value only), never in `labelsUnread` or `labelsNull`. `unreadable`, #405's classification and the identity do not
+     change.
+  2. The strict reads. `ScreenshotNode.strictLabel` and `StalePointReads.readStrictLabel` read a non-text part as
+     `.nonText`, which is unknown. Live, the strict read is main's single raw `copyAttribute` of each part, AXValue
+     included; `stalePointStrictLabelRead` differs from main's `stalePointLabelRead` only in answering `.nonText` for a
+     value that is no text. `label(_:)` and `readLabel` are main's.
+  3. The consumers that refuse the target already chosen and choose none read strictly:
+     - #453's `overlayLabelsAgree`: a non-text part then or now refuses the row `labelChanged`.
+     - #453's `overlayDuplicate`: an acting inner node with a non-text part on either side is no repeat, so
+       `actionableDescendant`.
+     - #454's `RecordedMenuItem.titleUnread`: an item whose recorded title was failed, null or non-text refuses
+       `relabelled`. Main took the recorded nil for no title and delivered to an item with none.
+  Reverted to main 0d19fdfa, encoding and semantics: #298's `relabelledLabel`, #443's `controlDiffers`, #431's
+  `recreatedLabelsAgree`, `recreatedHandle` and #296's and #305's re-created match, #433's candidate loop, #442's named
+  candidate, and the refusal sentences.
+  - Gone: ruling 1147's refinements, the `added` provenance, `recreatedLabelVerified` and `stalePointLabelCarried`.
+  - The older assertions those rounds flipped (`NullLabelSlotTests`, `UnreadableLabelTests`, `OverlayTargetTests`) are
+    main's again: `StalePointTests.swift` equals main's.
+  - The unverified-label rule for those consumers, including #305's and #296's re-created-match wrong press, which
+    predates #519, moves to follow-up tickets folded into #481's design note:
+    - #521: #305's and #296's re-created match wrong press.
+    - #522: three-valued labels on the candidate-selection consumers, with no target reversal.
+  - #520 comes next: the raw `reads.value` accessor, the first walk's read gate and the classified live value read
+    (with #453's closed-value refusal and its test), routed through #405's classification. #519 leaves every live read
+    as main's single raw read.
+  Named exceptions, where main's own verdict was a wrong press and #519 refuses: #453's row whose title was numeric
+  then and absent now (#519's own finding), and #454's item whose recorded title was failed, null or non-text.
+  How it is proven:
+  - The oracle (`LabelMonotonicityTests`) holds a frozen copy of main's functions at 0d19fdfa. They are verbatim apart
+    from names and inlined file-private helpers, and the relabel copy keeps its `editedInPlace` exemption. The copies
+    run over main's own encoding of the same inputs: a non-text slot recorded as absent, and a non-text value read now
+    as none.
+    - The inputs, every combination of:
+      - A button: title and description each absent, empty, "Open", "Delete", failed, null or non-text, at the
+        screenshot and now (7^4 combinations).
+      - An AXStaticText: title and description each absent, "Open", failed, null or non-text (`Slot.few`, which leaves
+        out empty text and the second text "Delete"), at the screenshot and now; and the value absent, empty, "Open",
+        "Delete", failed, null or non-text, plus withheld at the screenshot only.
+      - The record-to-record checks (the twin search and `overlayDuplicate`) pair recorded labels from the same sets.
+        The menu check pairs each of the button's seven slots, as a recorded title, with a live title that is absent,
+        empty, "Open", "Delete" or failed.
+    - It compares logical slots: each slot reaches both sides through the same seam. It does not test whether a single
+      read and a batched read of an attribute answer alike. AXUIElement.h allows a batch to answer kCFNull where a single
+      read answers kAXErrorNoValue, which is the gap behind ruling 1152.
+    - The reverted consumers' verdicts equal main's exactly: relabel, `controlDiffers`, the lenient match and the twin
+      search.
+    - The kept consumers' verdicts are main's or a refusal: `overlayLabelsAgree`, `overlayDuplicate` and the menu
+      decision.
+  - Through target selection, comparing the head's record with main's encoding of it:
+    - #453 (`OverlayClickTests.testANonTextPartNeverChangesTheChosenRow`): every scene, with a non-text value in each
+      part of the row or of the node beside it, then, now or both. The decision is main's, or a refusal naming the row
+      main chose.
+    - #454 (`MenuItemPointTests.testANonTextTitleOnlyRefusesTheItemTheGuardChose`): the guard's verdict is identical,
+      and #454 delivers to main's item or refuses it.
+  - Function by function against 0d19fdfa: every Swift source function outside the kept set is byte-identical. The
+    kept set is the decoder, the record's non-text set and its plumbing, the strict read for non-text,
+    `overlayLabelsAgree`, `overlayDuplicate` and `titleUnread`. The reverted consumers were hash-checked whole.
+  - Red on main: the kept tests were run with main's behaviour behind the new names (the decoder's `nonText` empty, the
+    strict reads main's, no `titleUnread` guard). Eight tests fail with 16 assertions. They cannot compile on 0d19fdfa
+    itself, because they name the new API.
+  - 1726 swift tests (1 skipped), 0 failures. The release build passes on Xcode 27.2.
+  No hosted live-rate measurement is needed: each kept change only refuses a target already chosen.
+  Date/Author: 2026-11-23, cursor235's builder for #519.
+
+- Decision (#520, rulings 1163 and 1165, 2026-11-23, `fix/520-output-quote` from 82ac93f3): a refusal quotes only a value
+  the record kept, where #405's classification of the recorded node, taken at the observation, found it open; a withheld
+  one is said to be "value withheld". It never quotes a value read now (ruling 1165): that is unclassified, whatever the
+  record says, so the sentence says only that the label differs. No read, comparison or verdict changes; only sentence
+  wording does. The two read-side
+  attempts (`fix/520-classified-value`, fe593148) each introduced presses main refused, so the leak is closed where
+  values are output.
+  - The record (`ScreenshotNode.valueOpen`, from `screenshotLabelsUnknown`): true when the walk's `classifiedData`
+    found the element open and read its value (`ElementData.valueUnread` false). A password field, an unclassifiable
+    element and a valueless source (#390) are not open. Nothing is classified again for a sentence.
+  - `relabelledLabel` answers the part its label came from (`StalePointLabelNow`), so a sentence can tell a value from a
+    title or description (`stalePointQuotable`: never a value). Its reads and comparisons are main's.
+  The inventory: every path from a live or recorded AXValue on the stale-point path (StalePoint.swift, OverlayClick.swift,
+  and what they feed: MenuItemPoint.swift, PopUpPoint.swift, the field and element routes in ElementInput.swift and
+  Input.swift) to what the model sees. Each value reaches the model only by being quoted into a refusal sentence
+  (`stalePointOutcome`), so output gating closes it (the brief's stop condition did not apply).
+  1. #298's `relabelled` sentence (`screenChangedSinceScreenshot`, `labelNow`): the node's label read now, which for an
+     AXStaticText with no title or description now is its AXValue read raw (`StalePointReads.label`). It leaked: a text
+     recorded as a password field (its value withheld) whose title went quoted its value, and so did a text recorded open
+     that is a password field now. A title or description read now is still quoted; a value is not: "the AXStaticText
+     "Show" it showed at this point now reads another label."
+  2. #433's relabelled control beneath an inert layer (`controlUnderInertChanged`'s `label`): the same read on the control.
+     It leaked the same ways. Now "...; that control now reads another label."
+  3. #442's control on top (`otherControlOnTopRefusal`'s `top`): its AXValue read raw (`reads.value`) when its live role
+     is AXStaticText, as the label of a control with no title or description. It leaked. Now it is named by its title or
+     description read now, else its role alone ("the AXStaticText now lies on top at this point"). The value is still
+     read, in main's order, and dropped.
+  4. The recorded names: the generic refusal's `was`, #433's `over` and `control`, #443's `node` and `control`
+     (`inertOutlivedControl`), and #442's `shown`. These quote `ScreenshotNode.value`, which the walk already drops for a
+     closed element, so none leaked. They now go through `stalePointName(_:)`, gated by the same record, and a withheld
+     value is said to be withheld, where main printed the bare role.
+  Not value outputs:
+  - The hit named "is there now" quotes the hit's title or description only, never its value.
+  - The meta (`StalePointRecord.wire`) carries roles, reasons, identities, counts and times. #453's meta
+    (`OverlayDecision.wire`) carries roles, frames and reasons, and its sentences name the app only. #454's
+    `MenuItemReads.value` is compared, recorded as an enum (`MenuItemValue`) and never quoted. #458's sentences name the
+    app and the control's kind.
+  - Logs: StalePoint.swift, OverlayClick.swift and MenuItemPoint.swift write nothing to stderr, and the signposts take
+    static names.
+  - The tree render is #405's, and the stale-point path writes nothing back into it.
+  Ruling 1165 closed the limit ruling 1163 left: an element recorded open that turned into a password field since was
+  still quoted from its value read now (the first cut's sites 1 to 3 gated a value read now by the record). Now no value
+  read now is quoted at all; recorded values are unchanged.
+  How it is proven:
+  - One test per output site (`SecureValueQuoteTests`, 9 with the record's own check and ruling 1165's). Each scene's
+    element is an AXStaticText with the subrole AXSecureTextField whose value is a secret, answered by the fake to every
+    read now. The test helper's walk now classifies by #405's rule (`decodedLabels`' `subrole`, as `classifiedData` drops
+    a closed value). Each asserts the secret is absent and the site's wording present.
+  - Ruling 1165's test: each of the seven scenes again, with its element recorded open as "Open" and a password field
+    holding the secret now. The secret is in no sentence, and "Open" is quoted only as recorded. Where the value's change
+    is itself what the guard refuses (#298 on the element, or #433 on the control beneath), that refusal is the scene's
+    verdict on main as here: five scenes answer `relabelled`, the control on top `otherControlOnTop`.
+  - Red on 82ac93f3 (the first cut): the tests run there with only the new names removed. The three live sites quote the
+    secret (sites 1, 2 and 3 above). The four recorded sites lack "value withheld" (main printed the bare role). Seven
+    tests fail with 10 assertions; every verdict assertion passes there.
+  - Red on 7a74be08 (the first cut's head) for ruling 1165: ruling 1165's test fails at all seven scenes, each sentence
+    quoting the secret read now (14 assertions); the three live sites' wording tests and #298's sentence test fail on
+    wording only. 4 tests, 18 assertions; every verdict assertion passes there.
+  - Differential, in `LabelMonotonicityTests`:
+    - `underlyingRefusal` against a frozen copy of 82ac93f3's, on every combination of the oracle's label slots (2,401 for
+      a button, 35,000 for a static text): the same refusal, identity and label read now.
+    - Whole verdicts through `stalePointVerdict` in two scenes (#298's own node; #433's control beneath an inert layer)
+      over the same 37,401 worlds each, a recorded value withheld standing for a closed classification. Each verdict,
+      sentence stripped, is written as its meta, its refusal, its target (current and control beneath) and its label
+      read now. The 74,802 lines' SHA-256 was taken from the same enumeration run on 82ac93f3 and is frozen; the head
+      matches it (656 `relabelled` refusals in each scene, every other world `sameElement`).
+    - Not covered by the differential: #442's verdict reads no label, so the label worlds do not reach it; its scenes'
+      verdicts are asserted in `SecureValueQuoteTests` and passed on 82ac93f3.
+  - The only source changes outside sentence wording are type plumbing (`labelNow`'s type, `valueOpen`'s field), checked
+    by reading the diff against 82ac93f3.
+  - `RelabelledGuardTests.testTheReasonAndTheSentence`, which quoted a value read now, now quotes the recorded value (its
+    60-character cut) and says the label read now differs.
+  - The differential's digest is unchanged: the head still matches the frozen 82ac93f3 value.
+  - 1737 swift tests (1 skipped), 0 failures. The release build passes on Xcode 27.2.
+  Date/Author: 2026-11-23, cursor235's builder for #520.
+
+- Decision (#525, rulings 1156 and 1166, 2026-11-23, `fix/525-null-subrole-group` from 893e19d7; reverses part of
+  ruling 813 and of the #501 entry): a null or failed subrole on a role that is never secure text entry is no reason to
+  close the element. Such a role is listed (`neverSecureRoles`); on it the element classifies open, as #501 had it for
+  a null subrole before, and its value is read as the vendor reads it. The list holds AXGroup alone, the only role the
+  evidence needs. Ruling 1166 made it an allowlist: a role off it (a custom role string, AXUnknown, AXButton,
+  AXStaticText) keeps ruling 813, closed and "value unread", so the next custom role that hosts a password field fails
+  closed. The text-entry roles (`presumedSecureRoles`) stay closed, secure and unread; an unreadable role and the
+  AXSecureTextField role or subrole stay closed and secure.
+  - What is reversed: ruling 813 closed every readable role with a failed subrole, and #501 added the null one. For
+    AXGroup only, both now classify open.
+  - The cause (M5 pilot B, run 45226949355, engine c83131f0, which contains #501): Finder's full and before texts
+    print `container Value: value unread, Secondary Actions: Move previous, Remove from toolbar` around `button
+    Search`, where the vendor prints only the button; the 13 lines after it shift by one. The artifacts carry no raw
+    subrole. The code admits one source for that line: `container` is AXGroup's word alone (render.mjs `roleWord`), and
+    `value unread` prints only for a node whose `valueUnread` the walk set (Walk.swift, `classificationFailed` and not
+    `secure`). That pair comes only from `valueClassification` on a readable role off the text-entry roles whose
+    subrole decoded `.failed`: a null slot, a failed slot or a value that is no string. A request that fails, and an
+    unreadable role, close it `secure` instead (`secure text`), and a source that reads no values (#390) sets no
+    `classificationFailed`. Which of the three slots Finder answered is not recorded; the fix covers all three.
+    `descriptive` counts `valueUnread`, so render rule (4) kept the one-child group that the vendor replaces by its
+    button.
+  - The consumers, for an AXGroup with a null or failed subrole (every other role reads as on 893e19d7):
+    - The walk's `classifiedData` and the node: open, its value read; the node has no `valueUnread`, and the render
+      replaces Finder's group by its button.
+    - The Markdown's re-classification (`ElementSource.markdown`): unchanged; only AXTextArea and AXTextField reach it.
+    - The Lineage identity: `valueUnread` and `classificationFailed` false, so the value counts and the identity
+      matches across handles, not only for the same one.
+    - StalePoint: `screenshotLabelsUnknown` withholds nothing and #520's `valueOpen` is true. That bit is all that
+      changes: the record keeps a value only for an AXStaticText (`screenshotLabelValue`), so a group's record holds
+      none, and no refusal sentence or verdict changes.
+    - `classifiedRead`: select_text reads the group's value instead of refusing it secure, and the focused group's
+      selected text prints in the trailer.
+    - `valueReadClosed`: paste's `focusedEffectReading` is not secure. select_text's Markdown guard is unchanged, since
+      only text roles reach it.
+    - type_text: `readbackClass` answers `.open("AXGroup")`, so the marker route climbs past the group as past any
+      ancestor that is no field, where it used to stop `.closed(.secure)`. `readbackSecure` now follows the same rule (its
+      test holds it equal to the classification's `closed`), so a focused group is refused `notTextField`, not `secure`,
+      with nothing read either way. `readbackPasswordField` and `readbackLength` are unchanged, since their role gate
+      excludes AXGroup.
+    - `writtenValueFieldClosed` and `setValueClosed` do not read the classification. They use `secureTextField`
+      (#283), which still fails closed for any role with an unreadable subrole, so set_value on such a group still
+      reads no value back. This is left as it was: it costs only a value read on a write to a group.
+    - The label-slot helper (`LabelSlots.swift`, tests only) follows the classification.
+  - The proof:
+    - `NeverSecureRoleTests` (2): the classification and its direct readers, and the walk with its identity and record,
+      for each role with a null and a failed subrole. A group is open; AXTextField, AXComboBox and AXTextArea are
+      secure; AXMyCustomRole, AXUnknown, AXButton and AXStaticText are closed and unread; an unreadable role and
+      AXSecureTextField are unchanged.
+    - `NullClassifyingSlotTests` and `TypeReadbackTests` change only their AXGroup case. The latter's failed-subrole
+      `secure` refusal now uses a custom role.
+    - The render test (`services-engine-render.test.mjs`) runs Finder's toolbar shape: with `valueUnread` the group
+      keeps its line, and without it the line is `button Search` at the group's depth.
+    - Red on 893e19d7's sources: 4 tests fail with 22 assertions, every one an AXGroup case. Every text-entry,
+      custom-role and unreadable-role assertion passes there.
+    - 1740 swift tests (1 skipped), 0 failures. The release build passes on Xcode 27.2.
+    - No Finder golden is checked in. Pilot B is the only check, and it is judged again on the fixed engine.
+  Date/Author: 2026-11-23, cursor235's builder for #525.
+
+- Decision (#525, the review of 893e19d7..271aa18a, 2026-11-23; amends the entry above): the attributed-string read
+  needs a text role in the batch that classifies the element just before it, not only in the observed role.
+  (P2) An element observed as an AXTextField can answer AXGroup with a null or failed subrole in that batch. On main
+  the batch closed it, and nothing more was read. Under the entry above it is open. The walk's
+  `ElementSource.markdown` and select_text's `selectionSearchText` checked the text role against the observed role
+  alone and took the fresh batch only for closed or open, so both went on to request `AXAttributedStringForRange` of
+  the group. The walk then rendered the group's text as the old field's Markdown, and select_text used it to choose a
+  range.
+  - The fix: `markdownEligible` requires the fresh batch's role (`readbackBatchRole`) to be in `markdownRoles`, now
+    shared by the walk and select_text. Otherwise nothing more is read: the walk returns no Markdown and keeps the
+    open data, and select_text searches the plain value alone. Ordinary group values stay open.
+  - The proof: `NeverSecureRoleTests.testAFieldThatTurnsIntoAGroupBeforeTheMarkdownReadIsNotReadAsText` runs two
+    batches, field then group, for a null and a failed subrole, through both readers. On 271aa18a's sources it fails
+    with 4 assertions: one attributed read each in the walk and in select_text, for both slots. A field still a field
+    is read as before.
+  - (P3) The StalePoint line of the consumer list above is corrected: only `valueOpen` changes, and no refusal text.
+  - 1741 swift tests (1 skipped), 0 failures. The release build passes on Xcode 27.2.
+  Date/Author: 2026-11-23, cursor235's builder for #525.
+- Decision (#258, rulings 1159, 1170 and 1171, 2026-11-23, `fix/258-text-click-caret` from f2e179b4; amends the route
+  table's route 1 and the clicks' ladder; 1170 narrows the first cut, 31bc458d, and replaces 1167's WebKit exclusion,
+  which it subsumes; 1171 adds the recheck before the events and the plain carrier, after the re-review of ad20332f):
+  **in the frontmost app, an element click on a web page's text field whose point hits the field itself is posted as a
+  plain click at that point, as the vendor's click is, provided the app is still frontmost just before the events;
+  behind another app, and for every other element, the click keeps main's route.** The reference is the vendor's click, read from the binary (`R/F-helper-logic.md` §18). For a plain
+  left click on an element advertising AXPick or AXPress it posts a real click at the element frame's midpoint when the
+  element is inside a web view (the element or an ancestor is an AXWebArea) and the hit-test there, rooted at the
+  application, answers the element or a descendant; outside every web view it always takes the action. F §5.1 had read
+  the gate as everywhere, rooted at the window and strict, and cua's M2a gate (a strict descendant synthesizes, for
+  every element) came from that reading. #187's cell 3 (i) showed the gap: cua's hit-test answered the frontmost
+  Electron text area itself, so cua pressed it and its 20+7 selection stayed, where the vendor's click left a caret at
+  44. M5's hypothesis that the two hit-tests had different roots is wrong: both are the application's.
+  - The rule (`elementClickGate`, Routes.swift): a strict descendant synthesizes any element's click, as before. The
+    element itself synthesizes the click of a text-entry role (`webAreaEditableRoles`: AXTextField, AXTextArea,
+    AXComboBox, AXSearchField, AXSecureTextField) when the app is frontmost and the element is inside a web area
+    (`elementInsideWebArea`: the element or an ancestor up to its window is an AXWebArea, the vendor's
+    `isInsideWebView`). Frontmost is route 3's own test (`frontmostIsTarget`: the frontmost app is the element's
+    serving process or the app), which `FakeActivation.deliver` now calls too. No answer, a container or something
+    else keeps the action. The front is read only for a text-entry role hitting itself, the web area only after it
+    answers true. The record's reason is `webTextEntry`.
+  - Why only the frontmost app (the review of 31bc458d). There the plain click is posted with no activation and no
+    window to put back, and it lands where a person's would. Behind another app the first cut broke routes main relies
+    on: (P1) a target that owns key focus behind the frontmost app reads to route 3 as believing it has focus, so its
+    activation exits early (`activated` false) and `deliver` posted the field's mouse down with no hold, order repair or
+    after-action watch (`InputTests.testTheTwoShortExits` models the split); (P2) a background Chrome `<input list>`
+    combo box lost the held AXPress that opens its suggestions (#463) for #283's focus, which only places the caret;
+    (P2) a Gecko field fell to `webAreaFocusPress`, which needs a settable AXFocused, so a field with a working press and
+    read-only focus was refused; and a WebKit field lost #313's press and caret write for a posted click under #321's
+    hold. With the app behind, the gate is main's exactly, for Chromium, Electron, Gecko and WebKit pages, in shared and
+    dedicated mode.
+  - What a synthesized click into a background Chromium page does, stated for the record (the first cut's entry said
+    it takes no pointer, which is wrong): in shared mode, when the activation clicks no activation point (Chrome's lies
+    outside its frame), #282 refuses the pointer before anything is posted and the field goes by its element route,
+    #283's focus with the caret written at the point; when the activation point lies inside the window on inert chrome
+    (Electron's), the activation click and then the field's own mouse down and up are posted under the delivery guard
+    (`BackgroundPointerTests.testAWebAreaClickAfterAnActivationPointClickIsPosted`). Neither path is taken now by an
+    element click on a background field hitting itself; both remain for a hit on a strict descendant, as on main.
+  - The carrier and the recheck (ruling 1171, the re-review of ad20332f). ad20332f checked the front only at planning,
+    then sent the field through `synthesizedClick`. (P1) If another app came forward before the events, route 3 still
+    posted, unguarded when the target kept key focus (the activation's early exit), and under a route-4 override
+    `ForegroundAssist` brought the target back over the app the person had switched to. (P2) A helper-served field
+    (serving process ≠ the app) passed the gate on the app's front, but `FakeActivation(pid: owner)` asked whether the
+    helper believes it has focus, so it ran an activation instead of a plain click. Now the plan's carrier
+    (`elementClickRoutes`' `ElementClickCarrier.frontmostField`) bypasses `synthesizedClick`, its activation and the
+    route-4 assist: `deliverFrontmostFieldClick` posts one plain left click (route 2′, no ⌘) to the field's serving
+    process at its clickable point, after the in-flight check and a second `frontmostIsTarget` read with the gate's
+    identity, immediately before the events. When that read fails, nothing is posted, no route is recorded, and main's
+    action (AXPick, else AXPress, through #313's route as on main) carries the click; the record's reason is then
+    `webTextEntryFrontmostLost`, so runs can count it. The key-focus early exit of `activate()` and `deliver()` for
+    other synthesized clicks is unchanged (a separate ticket). A person who switches apps after the recheck, between it
+    and the two events posted back to back, is not covered; nothing narrower than the events themselves could be.
+  - One read of the ancestry: the gate and #313's route (`textEntryClickRoute`) both ask whether the field is in a web
+    page; `elementClickRoutes` decides both from one lazy read, so a native field in the frontmost app walks its
+    parents once, not twice, and a background field walks only where main did (#313's WebKit check).
+  - What is kept from the vendor's rule, and what is not: a native field keeps its action, as the vendor's does. Left
+    for design (tech-debt tracker): a background web field hitting itself keeps main's route where the vendor posts; a
+    web button, link or other control hitting itself keeps its action where the vendor posts; a native element whose
+    point lands on a strict descendant is still synthesized (the vendor presses it); the point stays the midpoint of the
+    element's visible part (the vendor's is the frame's midpoint, when visible: the same for a field wholly on screen);
+    the vendor's Atlas bundle clause is not taken.
+  - The proof: `WebTextFieldClickTests`, 17 tests: the five text-entry roles in a frontmost page synthesized on a hit of
+    themselves (route 4 under the override too, and on Chromium, Gecko and WebKit); the carrier (the plain click with
+    main's action as its fallback, under the route-4 override too, the spike's forced route as before); plan to
+    delivery over a seam whose frontmost app changes between them: kept, one plain click at the field's center, route
+    2′, no activation, guard or delivery record, whoever holds key focus; lost under route 3 with the target holding key
+    focus, and lost under the route-4 override, nothing posted, nothing activated, no route, main's action and #313
+    route next; a helper-served field in the frontmost app getting the plain click at the helper; the in-flight check
+    before the recheck; the P1 split (another app
+    frontmost, the target holding key focus) keeping AXPress on every engine; background Chromium, Electron, a Chrome
+    datalist combo box, Gecko and WebKit keeping main's plan, #313 route and walk count; a native field reading its
+    ancestry once; native fields and fourteen other roles keeping their action and reading nothing; the front read
+    before the web area; `elementInsideWebArea` over the Electron tree; the record's `webTextEntry` and
+    `webTextEntryFrontmostLost`. Red runs for 1171: on ad20332f the file does not compile (no `ElementClickRoutes`,
+    `FrontmostFieldDelivery` or `deliverFrontmostFieldClick`); three scenes as a scratch test over ad20332f's plan and
+    delivery fail: route 3 with the front lost and key focus kept posts the down and up (2 events, no hold), the
+    route-4 override re-activates the target and posts, and the helper-served field gets subtype 1 and an activation
+    before its click; with the recheck removed from the fix, the three plan-to-delivery tests that need it fail. Red
+    runs for 1170: on
+    f2e179b4 and on 31bc458d the file does not compile (no `frontmost` seam, no `elementClickRoutes`); the P1 scene as a
+    scratch test against 31bc458d fails (the field's mouse down and up posted, no hold, no delivery record) and passes
+    on the fix; with the gate's frontmost term removed (31bc458d's rule), 3 of the 12 fail (the P1 split, the
+    background pins, the read order); with the shared read undone, the native field reads its ancestry twice.
+  - Live proof is M5's sitting C cell `electron/frontmost/click.selection` on GitHub-hosted runners; nothing ran live
+    on this Mac.
+  Date/Author: 2026-11-23, cursor235's builder for #258.
+- Decision (#538, rulings 1172, 1173 and 1174, 2026-11-23, `fix/538-key-focus-refuse` from 6baf3e36; amends #200's delivery
+  guard and #282's refusal path): **in shared mode, a pointer for which no route-3 activation stands is refused, with
+  nothing posted, when another app is in front at a front read made just before its events.** The state is S: the
+  target holds window-server key focus while another app is frontmost. `believesItHasFocus` counts key focus, so
+  `activate()` exits early, `activated` stays false, and on main `deliver()` posted the pointer's events with no hold, no
+  order repair and no after-action watch (`guard activated, …`), so a mouse down that ordered the target's window
+  forward left it over the person's. The same unguarded post reached a pointer whose target was frontmost when the
+  activation was decided and lost the front before the events, and a pointer joining a standing entry whose activation
+  never ran.
+  - 1172 withdrawn. 1172 took the design note's option (b): run the delivery guard whenever another app is in front,
+    activation or not. The adversarial review of the note found that a guard run in S has no witness and no baseline.
+    No activation read the person's window or the order before the events, so the guard could repair an order that was
+    already so before the click, or count a repair against a window it could not read, and report repairs it never
+    made. A front switch during the guard's own setup went unseen, and dedicated mode's paste would have changed. 1173 replaces it with option (c), the refusal.
+  - The rule (1173, `FakeActivation.deliver`, Activation.swift). For a pointer (`pointer: true`, shared mode's; dedicated
+    mode never calls `deliver`) with no activation standing (`activated` false: its own early exit, or the joined
+    entry's), `deliver` reads the front once more with route 3's identity (`frontmostIsTarget`) as the last step before
+    `post`, judged for the pointer's own bound app (`ranBy`'s `appPid`, ruling 1174). This path makes no Accessibility
+    lookup of its own (the person's window is never read), so nothing lies
+    between the read and the events. Another app in front throws `PointerRefused` carrying the readings
+    (`PointerRefusalRecord`: the frontmost pid, the key-focus pid and whether that is the target's serving process or
+    the app); no app frontmost, or the target's, posts alone as on main. `deliverPointer` then runs #282's path: the
+    lease of the activation that never ran is given back first, then the pointer's element route runs where it has one
+    (a web area's hit, #282 and #315), else the refusal is thrown. The meta's `pointerRefusal` carries `keyFocusOnly`
+    and the readings on both, and the service passes it as cua/pointerRefusal (Interfaces).
+  - The refusal (`keyFocusOnlyRefused`, `backgroundClickRefused`, -10005), in S: "Another app is in front of <App>
+    while <App> holds keyboard focus, so nothing was sent: a <click|drag> sent now could bring <App>'s window over the
+    person's. Act on <App> through its elements' own actions (performSecondaryAction, setValue) or keys (typeText,
+    pressKey), or ask the person to bring <App> to the front." When key focus is not the target's (the front lost since
+    the decision, or a joined hold's key focus gone), the clause "while <App> holds keyboard focus" is left out and the
+    rest is the same. It never asks for a retry (ruling 1174): a pointer joining a still-held never-activated entry
+    would meet the refusal again however often it observed and clicked.
+  - What it reaches: an element click on a strict descendant, an element with neither AXPick nor AXPress, an element's
+    right, middle or multi-click, focusField's fallback click, every coordinate left click route 3 posts, and every drag.
+    A coordinate right click is refused before this by #463 (`contextMenuPoint` reads the front).
+  - Unchanged from main: dedicated mode (no delivery guard by design, #282); the paste route's first ⌘V or Return and
+    type_text's paste route (`pointer` false; `deliver` now throws only for a pointer, and the paste's call sites only
+    added `try`); every delivery with an activation standing (its hold, guard, events and watch); #258's frontmost field
+    carrier, which posts with no activation and rechecks the front itself; scroll (2′, no `deliver`); element actions
+    and keys, which never reach `deliver`.
+  - The proof: `KeyFocusOnlyTests`, 9 tests over the guard seam (`GuardSeam` gains a settable key focus, and mouse-down
+    kinds beyond the left for its `onMouseDown`). S through `deliverClick` and `deliverPointer`: a click, a double click,
+    a right click, a drag and a web-area click with no element route are refused with the sentence, nothing posted, no
+    hold, no raise, the lease given back and `keyFocusOnly` with the readings; a web-area click with an element route
+    takes it, nothing posted, the lease given back before it runs. The front lost after the activation's decision (moved
+    from `beforePosting`), key focus kept or moved: refused with the matching sentence, nothing posted, the person's
+    window never read. A pointer joining a focus hold taken in S, on its own connection or another: refused, the hold's
+    share kept, and no subtype 2 at the hold's end. Pins: no app frontmost and the target frontmost post alone; dedicated
+    mode's click and drag in S post as on main and leave the raise; the paste's event in S, with its own never-run
+    activation or another's, is posted with no guard; and with an activation standing the guarded click and drag post
+    subtype 1, the activation point's click, the action's events and subtype 2 under one hold, repair the raise once,
+    wait #321's least time and leave the watch running, also when the target takes key focus after the activation ran,
+    so M5's background cells keep their outcome. Red: at 6baf3e36 with only the seam's two fields added (f53626da), 4
+    of the 9 fail with 47 assertions: every S scene, the front-lost scene and the joiner are posted (2 to 5 events) with
+    no hold, the target's window left above and no record; the 5 pins pass there as after the fix. The service's test
+    carries cua/pointerRefusal and resets it on the next call. 1767 swift tests (1 skipped), 0 failures; the release build
+    passes on Xcode 27.2.
+  - Ruling 1174, one fix round after the review of 6baf3e36..dfd93038 (rule (c) unchanged):
+    - (P1) `HeldActivations` shares an entry by serving process alone, and the check used the standing activation's
+      `appPid`, so a pointer for app B joining a never-activated entry made for app A on the same serving process was
+      judged against A: posted unguarded with A frontmost, refused with B frontmost. The check now uses `ranBy`'s
+      `appPid` (the pointer's own activation, which `deliverPointer` passes for a joiner too) for both the front and the
+      key-focus comparisons.
+    - (P2) `send()` announced to the agent cursor before the now-throwing `deliver`, so a refused pointer moved the
+      cursor and an element route after it announced a second time. `announce` now runs inside the posting closure, after
+      the refusal; `testTheCursorIsToldAfterTheGuardAndBeforeTheClicksEventsAndNeverForARefusedClick` passes unchanged.
+    - (P2) `focusingClick` copied `delivery` back to set_value's and select_text's meta but not `pointerRefusal`, so a
+      Gecko focus fallback refused and carried by its press lost the record; it is copied now.
+    - (P2) the front-lost sentence's "Observe <App> … and try again" could loop against a held never-activated entry;
+      replaced as above.
+    - (P3) a right or middle click (an element's; a coordinate middle click) refused as "the app": every pointer target
+      its callers build now names the bound app (`PointerTarget.acceptingFirstMouse(in:)`).
+    - Proof: `KeyFocusOnlyTests` grows to 12 (a cross-app joiner on a shared serving process in both front orders; a
+      joiner after key focus left, twice, never told to retry; a right and a middle click naming the app; zero
+      announcements on every refusal and on the element route), and `ValueSettingTests` runs set_value's chain
+      (focusFieldIfNeeded, focusFallbackClick, focusingClick, deliverClick) in S to a successful press that keeps the
+      record. Red at dfd93038 with the tests alone (bc79711f): 5 of 11 `KeyFocusOnlyTests` fail with 15 assertions,
+      one an unexpected throw (B frontmost refused), and the focusing chain loses the record; the P3 test does not
+      compile there. 1771 swift tests (1 skipped), 0 failures; the release build passes on Xcode 27.2.
+    - Left for its own ticket: the registry's sharing by serving process reaches past this check. With an activation
+      standing, a joiner for another bound app is guarded and watched with the entry's `appPid` (`activate`'s sample,
+      `deliver`'s front test and sample, the after-action watch), shares the entry's arm and activation point, and a
+      focus hold or element action for app B on a process another connection holds for app A runs under A's activation.
+  - The test plan asked for the front to switch inside `deliver`'s lookup of the person's window. On this path
+    `deliver` makes no such lookup, so the front-lost scene switches it in the last caller seam before the events and
+    asserts the window was never read.
+  - Residue, logged as #540 to #544 under 1172: #540 (re-run a never-activated entry) now decides between this refusal
+    and a real activation for the joiner; #541 (an S click dropped by a view refusing first mouse) remains for
+    dedicated mode only, since shared mode no longer posts in S. Nothing ran live on this Mac; a hosted probe of S stays
+    optional (1172), its question now whether S occurs often enough for the refusal to cost runs (`pointerRefusal`
+    counts it).
+  Date/Author: 2026-11-23, cursor235's builder for #538.
+- Decision (2026-11-23, #526, rulings 1175 to 1177 and 1179, `fix/526-escape-product` from 3df1fecb): **a selectable
+  element's flattened title, description and value are joined one piece per line, as the vendor joins them; cua prints
+  every line break inside an element's text escaped and fences the selected text past its longest backtick run, where
+  the vendor prints both raw (declared departures); and the harness reads that output on cua's lane.**
+  - The cause is not a multi-line AXValue. M5 pilot B's Finder "go up" row (runs 45226949355 and 45274556933) is a
+    selectable AXRow whose cells' static texts are flattened into it by transformation (1). The vendor's
+    `UIElementTree.Item.flattenedString` (0x10063eb80, decompiled in the #117 Ghidra project) compactMaps the selector
+    over the item and its subtree, trims each piece of `CharacterSet.whitespacesAndNewlines`, drops the empty ones and
+    joins with the small-string literal 0x0a; `transform` (0x1006473d0) calls it for the title, the description and
+    the value. cua's renderer joined with one space and did not trim (B §5 had the join "not read"). The vendor's text
+    carries a raw LF there (the artifacts' bytes: `Value: Name\nDate Modified\nSize\nKind`, 0x0a each). The engine reads
+    each attribute unaltered (Fetch.swift `stringValue`, capped at `maxValueLength` before any rendering), so nothing
+    changes in Swift.
+  - The join rule: `flattenIntoSelectableAncestor` builds each of the three from the node's and its descendants' pieces,
+    trimmed of Foundation's whitespacesAndNewlines exactly as `CharacterSet.whitespacesAndNewlines` answers on macOS 27
+    (U+0009–U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000–U+200B, U+2028, U+2029, U+202F, U+205F, U+3000), empties
+    dropped, joined by "\n". (8) mergeTextOnlySiblings' join (FUN_100646f38) is still unread and keeps one space.
+  - Ruling 1175, the escape: a raw break inside an attribute lets a page or a document put a line into the tree that
+    reads as an element (`[99] button Delete`, or a tab-indented `99 button Delete`), a path for prompt injection, in
+    every free-text field (title, Description, Help, Value, Details, Placeholder, ID, the role description, the window
+    title and app name), the vendor's raw TextEdit document included. The renderer escapes the whole element text after
+    the parts are ordered (`escapeLineBreaks`), so the long-part rule still reads the raw text: LF and CR as `\n` and
+    `\r` (the vendor's own Linux rendering escapes them so) and VT, FF, U+001C–U+001E, NEL, LS and PS as `\uXXXX`; a
+    backslash is left as it is, as on Linux. The header's window title and app name are escaped the same way. A
+    continuation indent was rejected: an element line is itself tab-indented.
+  - Ruling 1176, the model's side: a value copied back from the tree would write a literal backslash-n, so the
+    first-call document says, in one sentence, that breaks show as `\n` or `\r` (others `\uXXXX`) and that `setValue`
+    and `typeText` take real ones: in `agent-cursor.md`'s paragraph on replacing a field's text and at the end of the
+    `macos/accessibility-tree` lookup, so the macOS core carries it with or without the lookups (the surface inventory's
+    "Table 3 amendment (2026-11-23, #526, ruling 1176)"). Linux's tree text is the vendor's own and escapes `\r`, `\n`
+    and `\t`, unmentioned in `core.md` and `linux-engine.md`: the same pitfall, left to its own decision.
+  - Ruling 1177 (#552, closed with #526): the selected text stays raw inside its fence, which is longer than the longest
+    run of backticks in it and at least three (`selectedTextFence`), so the text cannot close it.
+  - Declared in the judges: the `lineBreaks` departure (`scene: "*"`, no count, never over-declared;
+    `test/native-goldens/compare.mjs`, `scripts/repl-parity/native-mac-diff.mjs`, both expected files). Under it a
+    vendor item is keyed and compared by its text with its breaks escaped (index, depth and the parse's boundaries
+    kept, a numbered line holding a CR, LS or PS still its own item), and the header and every trailer by their text as
+    cua prints them, the fence included; it holds only on exact equality, never by a redacted length, and where the
+    vendor's text needs an escape or a longer fence only that form is cua's. The recorded TextEdit goldens' `cua.txt`
+    are re-pinned.
+  - Ruling 1179, the split: this entry's branch is the product part (the renderer, the documentation sentence, the
+    fence, the judges' departure) and the minimum harness support that has to travel with it. The ambiguity machinery
+    of a multi-line value followed by another part (the readers' `{ambiguous}`, the no-verdict cause and its mapping
+    through every runner and judge) is #561's, whose branch starts at `fix/526-multiline-value` 3cd20c39.
+  - The harness support, lane-aware and nothing more. The run's bind records the lane (`goldens-cells.mjs` `BIND(scene,
+    app, engine)`, `globalThis.__axRendering`; the matrix's run and the cursor sitting's sessions pass their engine).
+    `matrix-text.mjs` `valueOfIndex` decoded, on cua's lane only, a multi-line value that is its line's last part
+    (nothing `, ` after `Value: `), and only the escapes the renderer emits (narrowed by rulings 1183 and 1185 below);
+    every other value reads exactly as on main, so a multi-line value followed by another part is cut at its first `, `
+    (#561's residue).
+    `scenes-mac-text.mjs` `indexOfTarget` ends a name at such an escape only on cua's lane, only in the `Value:` part
+    and only when that value ends its line; every other part and the vendor's lane match exactly as before.
+    `selectedTextOf` and `live-checks.mjs` `vendorSelectedText` read a fence of three backticks or more. Ruling 1182:
+    the reader errs only toward a false FAIL; a multi-line value that is not last on its line reads as main reads it and
+    fails a check, and is never found as a target, never a match (tests in `matrix-text.test.mjs`,
+    `scenes-mac.test.mjs` and `multiline-lanes.test.mjs`, which runs #187's and #188's cells and TextEdit's document
+    cells for real on both lanes).
+  - A declared limit (ruling 1182), #561's and #555's: the renderer leaves a literal backslash as it is,
+    so on cua's lane a page's literal `\n` text and a real break print alike and the decoder reads both as a break. No
+    current scene puts a backslash in a value.
+  - Ruling 1183, the scoped review's fix round, one rule for the readers: match only at a real part start, decode only
+    a real final Value part, and on cua's lane a Value part holding an escape the reader did not decode is read as its
+    raw escaped remainder, so an exact check fails, never a prefix. On cua's lane a line holding an escape is read
+    only by its first line (the text before its first escape, the vendor's element line): `indexOfTarget` matches a
+    name ended by a comma there, or a final `Value:` part's first line ended by the escape; `valueOfIndex` gives no
+    value for a `Value: ` after an escape (it may sit in another part's continuation), decodes a final escaped Value
+    part, and reads one with a later part as its raw remainder. The parity runner's bind (`native-mac.mjs`) now passes
+    the lane's engine, as the matrix's and the cursor sitting's do, so a fresh cua lane finds TextEdit's target in
+    cua's golden. The goldens judge's parse keeps a focused trailer's final LF (a value ending in a break) instead of
+    stripping it as a tree's terminator. Tested through the real cells (`multiline-lanes.test.mjs`) and through the
+    parity runner's own bind and action cells on the checked-in cua TextEdit golden (`native-mac-run.test.mjs`). The
+    fence readers accepting a longer fence anywhere in vendor output is #561's.
+  - Ruling 1185 (replacing 1184): on cua's lane `valueOfIndex` decodes, in any app, a Value part that starts at a real
+    part boundary before the line's first escape (the element's first part, anchored after its role words and flags
+    group from the element's start, or a later part after `, `) and is the line's final part (nothing `, ` after it).
+    Any other cua line holding an escape reads as its raw escaped text, from the earlier of the Value part's start and
+    the line's first escape (the first escape when there is no Value part) to the line's end: 1184's never-null rule,
+    kept, so the reading always holds an escape's backslash and never equals "" or an expected value (a real Value
+    after another multi-line part is read raw: an exact check fails, an emptiness check is not ready and the field is
+    emptied). `valueReadingOf` says whether a reading is real; the cells that search a reading for a substring
+    (TextEdit's tree cell, the intervention's `endsWithCell`) require a real one. `indexOfTarget` keeps 1183's
+    first-line rule and anchors a final `Value:` the same way, so a `) ` inside another part's text is no flags group.
+    Why 1184 was withdrawn: its TextEdit-only decode made the live paths that write multi-line values fail on cua's
+    lane with certainty (#187's rows type and paste the two-line Unicode case into Chrome and Electron, #188's click
+    prepares write eight lines into Electron, the matrix's Unicode rows and the Chrome and Electron drag checks hold
+    multi-line values); under 1185 they read back on both lanes (`multiline-lanes.test.mjs`). To #561: a part whose own
+    text holds `Value:` or a fake flags group (adversarial part text), and the residue of a multi-line value followed by
+    another part (raw, a false FAIL). The parity test's action writes into its own temp directory.
+  Date/Author: 2026-11-23, cursor235's builder for #526.
+
+
+- Decision (2026-11-23, from #171 M6a; the Linux design session's ruling 1110): the ModuleTree that M6 here describes (N L204) is built in #171's M6a for Linux, and this M6 reuses it.
+  - Its interface: `loadModuleLock`, `moduleClosure`, `installModuleTree`, `readModuleTree`, `checkModuleTree`, `verifyModuleTree` (src/runtime/module-tree.mjs), with `provenance.json` keyed by target. darwin is added as a target with no schema change.
+  - **One departure from N L204:** it isn't installed by `npm ci`. cua fetches each tarball of the closure itself and checks its length and SHA-512 against a lock authenticated at pin time against the vendor archive's `.pnpm/lock.yaml` (`scripts/modules-pin.mjs`). The managed Node carries no npm, and cua controls what a tarball may write.
+  - See `docs/doperpowers/specs/2026-10-28-own-linux-engine-m6a-preflight.md` (§4.2, F1) and the Linux spec's Decision Log (M6a).
+- Decision (#582, ruling 1202, 2026-11-23, `fix/582-remote-view-keys` from 0d4c5990): **keys go to a remote-view
+  panel's service, found as the vendor finds it, with the private `_AXUIElementGetActualPid`.** An Open or Save panel is
+  drawn by com.apple.appkit.xpc.openAndSavePanelService, and every element of it answers the app's pid to the public
+  AXUIElementGetPid, so `keyboardTarget` posted press_key's, type_text's and paste's keys to the app, which never passed
+  them on. C-3 (run 45339840861) showed it: the vendor's Escape went to the service and closed the panel, cua's went to
+  TextEdit and did not; at depths 0 to 5 of the focused element's ancestors the private call answered the service (its
+  activation policy prohibited), at the AXWindow and AXApplication both calls answered TextEdit.
+  - The route (KeyTarget.swift), as the pinned helper's `targetForKeyboardEvent` → `outOfProcessTarget(for:appPID:)` →
+    `ProcessType.containingElement(for:ofTypes:)` does (`R/F-helper-logic.md` §5.7, its static set decoded for this
+    entry): from the app's focused element itself up its AXParent chain, each element's actual pid is read; a failed read,
+    or a pid with no finished-launching running application, passes the element over; the first element whose process
+    classifies ends the walk. Its pid becomes the keys' target only when that process's activation policy is prohibited
+    and it is not the app's pid; a regular or accessory process, the app's own included, ends the walk with no switch.
+    The keys are posted with CGEventPostToPid as before. With no switch, or no focused element, the target is main's.
+  - Choices the reading left open: the depth bound counts the focused element and 300 parents (`maxDepth: 300,
+    includingSelf: true`; whether the vendor's 300 includes the element itself was not read, and no real chain is near
+    it); the parent read is AXParent (`parentChain`'s own read was not decoded); with no switch cua keeps main's answer,
+    the focused element's public owner, rather than the vendor's app pid, which is the same pid in every case observed
+    (C-3 read the app's pid at every depth). One refinement of the ruling's wording, taken from the reading: the walk
+    does not look past the first classified owner for a prohibited one, so a focused element the app itself serves keeps
+    the keys whatever lies above it, as the vendor's does.
+  - Why the private call and not a public heuristic: a heuristic that guesses wrong posts keys to the wrong process,
+    which is worse than main's no-op, and every public route C-3 probed (the window list at the panel, the frontmost and
+    focused windows and applications, the system-wide focused element) answered TextEdit; only NSRunningApplication by
+    the service's bundle id reached it, which is a guess about which panel is focused. The private call answers the
+    question directly and is the vendor's own. It is resolved with dlsym (`ActualPid.resolve`), never linked.
+  - The fallback: when the symbol does not resolve, no walk is made and the keys go where main sends them. `status`
+    carries `actualPid` (true or false), and doctor's engine row says "keys reach remote-view panels such as Open and
+    Save" when true and warns, naming `_AXUIElementGetActualPid` unavailable and what then fails, when false; an engine
+    older than the field adds nothing. The seam is `ActualPid.resolve(lookup)` and the engine's `KeyTargetReads`, whose
+    `actualPid` a test sets to nil.
+  - With #538 and #258: nothing about activation or refusal moves; only the pid the key events are posted to does. Every
+    decision before the post stays the bound app's: press_key's route (`believesItHasFocus(pid)`), its focus hold and a
+    forced route 3 (`FakeActivation` for the app's primary window), type_text's per-context source check
+    (`frontmostPid() != pid`), the paste's route-3 activation, its delivery guard and the 3a predicate (whose key-focus
+    process already counted the keys' target beside the app). #538's refusal reads the front only for a pointer
+    (`deliver(pointer: true)`), and keys never take that path, so a key for the service is never refused because the
+    service is not the frontmost app; nor is the service ever activated, which its prohibited policy rules out and the
+    vendor never attempts (it enforces the app's active state for the selection's window, then posts to the target).
+    #258's frontmost carrier is a click's and is untouched. What does move with the target: the forbidden-list check
+    now reads the service's bundle ids (not forbidden), and the intervention detector drives the service's pid for the
+    app, as the spec's Input section intended for a panel served by another process.
+  - `engineVersion` 0.2.0 → 0.2.1 (Version.swift alone, which the bundle, the client and the gate read).
+    `scripts/engine-version-check.mjs` is not on main, so no gate ran it.
+  - The proof: `KeyTargetTests` (9: C-3's chain picks the service; unread and unknown owners passed over; a regular
+    different owner is not picked and ends the walk; the app's own element ends it whatever lies above; a looping chain
+    stops at the element and 300 parents; the target's fallbacks; the symbol resolves on the suite's macOS and is forced
+    missing by the lookup; the missing symbol posts as main and `status.actualPid` reads false; the engine's
+    `keyboardTarget`, which press_key, type_text and paste all take their target from, answers the service through its
+    reads) and `PasteActivationTests.testThePastesKeysGoToTheRemoteViewServiceAndItsActivationToTheApp` (paste and
+    type_text's paste route: every key event to the service, the activation's events to the app, no refusal). press_key
+    and keyed type_text cannot be driven in a unit test (live app resolution and the Accessibility grant); both post
+    through `EventPoster.toProcess` to `keyboardTarget`'s answer. Doctor's row has its test with the field true, false,
+    absent and from another engine. 1781 swift tests (1 skipped), 0 failures.
+  - Live, still to prove (nothing GUI runs on this Mac): on a hosted C after feat/117-m5 merges main, the judged cells
+    `openPanel/frontmost/pressKey.escape`, `openPanel/frontmost/typeText.search`, `savePanel/frontmost/pressKey.escape`
+    and `savePanel/frontmost/typeText.name` pass on cua as on the vendor, and the key-route diagnostic shows cua posting
+    to the panel service. Other remote-view UI (share sheets, print panels) is unverified either way.
+  Date/Author: 2026-11-23, cursor235's builder for #582.
+- Decision (#582, ruling 1206, 2026-11-23, the review of 0d4c5990..4b489551; amends the entry above): **the keys'
+  process is read again after any activation, just before the first key; the walk has a 250 ms time budget; keys past
+  the request's deadline are refused, never posted late.**
+  - (P1) The entry above read the target once, before press_key's focus hold or forced route 3, before type_text's forced
+    route 3 and before the paste's lock and activation. On main the public owner was the app wherever focus sat, so the
+    early read never mattered; now an activation that moves focus between a document and its Open or Save panel would
+    send the keys to the process focused before it. Each route now reads twice. The early read
+    (`refuseForbiddenKeyTarget`) only refuses a forbidden process, before anything is touched. The final read
+    (`finalKeyTarget`), once the activation has run and as the last step before the poster, names the process the keys
+    go to, is refused when forbidden and is driven by the intervention detector. press_key and keyed type_text make it
+    after their activation; paste and type_text's paste route make it inside the paste lock, after the paste's
+    activation and the read-back's snapshot, before the pasteboard is written (`PasteTarget.reread`); the 3a
+    predicate's key-focus reading takes the final pid. The activation stays the app's.
+  - The vendor's order, read from the pinned helper's `performKeyboardAction` (0x100076f80, its async partials): when
+    the app does not believe it has focus it awaits the enforcer's activation (the tail call at 0x100077274, resuming at
+    0x100077654 → 0x1000778b0) and only then calls `targetForKeyboardEvent` (0x100077934); when it does, it calls
+    `targetForKeyboardEvent` at once (0x1000772ac). Either way the vendor reads the target once, after any activation
+    and right before `SynthesizedEvent.pressKeys` (F §6.1 and §7.3 say the same for typing and the paste's ⌘V). cua's
+    final read is at the vendor's place; its early read is cua's own, for the forbidden list.
+  - (P2) The walk was bounded by depth alone: up to 301 parent reads at a 1 s messaging timeout each, the last one never
+    inspected. It now stops before a parent read once its time is spent, gives each parent read the time left as its
+    messaging timeout (`boundedMessagingTimeout`, 50 ms floor), and never reads the parent of the last element it may
+    inspect. The budget is `keyTargetWalkBudgetMs` = 250 ms, and the request's deadline when sooner: a real chain from a
+    focused element to its application is a few dozen sub-millisecond reads and the walk usually ends at the focused
+    element itself (C-3's Open panel did), so 250 ms leaves ample room for a deep or slow chain, while a hung app
+    delays keys by at most a quarter of a second plus one read's floor rather than minutes. A walk the budget stops
+    makes no switch (main's target). Every key route refuses a request past its deadline just before its first key
+    (`refuseLateKeys`, `timeoutReached`, "the request's deadline passed before its keys were sent. Nothing was sent."):
+    press_key before its first press, keyed type_text before its first event, paste and type_text's paste route after
+    the final read, before the pasteboard.
+  - (P3) The tests no longer require the symbol: resolution is tested through an injected function (found, failing,
+    missing); the live reads are checked to agree with what dlsym finds, present or absent; the presence canary runs
+    only on GitHub's hosted runner (`GITHUB_ACTIONS`), skipped elsewhere.
+  - The proof: `KeyTargetTests` grows to 16 (the depth bound with no unread parent; the budget stopping the walk at
+    250, 150 and 50 ms; the engine's walk bounded by the budget and by a past deadline; keys past the deadline refused;
+    the final read following focus across the activation both ways; a forbidden process on either read refusing; the
+    injected resolution; live agreement; the hosted canary). `PasteActivationTests` adds the paste's keys going to the
+    process read after its activation, both ways, on paste and type_text's paste route (the read made after subtype 1,
+    the activation's events the app's); a forbidden process on that read refusing before the pasteboard and any key;
+    and a deadline passed during the activation refusing likewise. press_key and keyed type_text still cannot be
+    driven in a unit test; their final read and deadline check sit after their activation in the source. 1791 swift
+    tests (2 skipped: main's one, and the canary off the hosted runner), 0 failures.
+  Date/Author: 2026-11-23, cursor235's builder for #582.
+- Decision (#582, ruling 1207, 2026-11-23, the re-review of 4b489551..fe8912c9; amends the two entries above): **both
+  key-target reads drive their process; the paste checks the deadline at its first key too; a walk cut off at its
+  budget says so in the reply.**
+  - (P1) Ruling 1206 moved `actionTargets` to the final read. The detector records events only for processes already
+    driven, so on a first action against a panel service nobody drove yet, a person's key into the panel during the
+    paste lock's wait or the activation was dropped, and the paste went over it. The early read (`earlyKeyTarget`) now
+    drives its process again (the app already is, by the guard), and the final read drives its own. Only the final
+    read's process gets the keys.
+  - The residue, declared: a person's key into a process first driven at the final read, typed between the two reads,
+    is not seen. With focus unchanged across the activation (the usual case: the panel focused before the action), both
+    reads walk the same chain and name the same process, so the service is driven from the early read on. They differ
+    only when the activation itself moves focus into a panel, or in a narrow race where one walk is cut short and the
+    other is not (its budget or deadline, a failed actual-pid read, a service not yet finished launching). An observation
+    that met the panel already drives its service (`observationRead`). Logged as a ticket from
+    `/Users/new/.claude/jobs/b93055dd/tmp/582-residue-ticket.md`.
+  - (P2) The paste checked the deadline only before its setup. `runPaste` now takes `beforeFirstKey`, run just before its
+    first ⌘V or Return (after the clipboard snapshot, the effect baseline, the write and the key-focus read) and inside
+    the restore's reach: past the deadline it refuses with `keysDeadlinePassed`, nothing keyed and the pasteboard
+    restored. The check after the final read stays.
+  - (P3) type_text's paste route reuses the early read's pid for the paste's target and `pointerPending`, two lookups
+    rather than three. The symbol canary runs only where `RUNNER_ENVIRONMENT` is `github-hosted` (a self-hosted runner
+    sets `GITHUB_ACTIONS` too).
+  - The design's request: when the final read's walk stops at its 250 ms budget with the request's deadline still open,
+    the keys still go to the public owner or the app, and the reply now says so. `KeyTarget.walkCutOff` marks a stop at
+    the walk's time (not an answer, not the chain's end); the input meta's `keyTargetCutOff` carries it, and
+    `keyInputResult` appends the notice to the result's `note` after the method's own: "The check for a remote-view panel
+    (such as an Open or Save panel) that serves the focused field was cut off at its time budget, so the keys went to
+    <App> and may not have reached such a panel. Observe the app with get_app_state before relying on them." The service
+    puts a press_key's note in the tool result's text now as it did type_text's and paste's (`NOTED_METHODS`).
+  - The proof: `KeyTargetTests` grows to 19 (both reads drive their process; the cut-off reported only for a stop at the
+    time; the notice in the result's note, alone and after another). `PasteActivationTests`: a person's key into the
+    early-read service during the activation stops the paste with `userIntervened` and nothing keyed, while the same key
+    into an undriven process is unseen and the paste goes on; a deadline passed during the effect baseline refuses at the
+    first key with the pasteboard restored, on paste and type_text's paste route; a paste whose final read was cut off
+    carries the notice. The service test carries press_key's notice into the tool result's text. 1797 swift tests
+    (2 skipped), 0 failures.
+  Date/Author: 2026-11-23, cursor235's builder for #582.
+- Decision (#582, ruling 1210, 2026-11-24, the re-review of fe8912c9..69bdbfaf; amends the cut-off notice of the entry
+  above): **the notice says where the keys went, leads the note, and reaches errors after a post; no routing changes.**
+  C-4 runs on 69bdbfaf, so this round touches only the notice, the note and the error paths: the pid the walk answers,
+  the final read and the post's pid are as they were.
+  - A parent read that answers nothing once the walk's time is spent (its messaging timeout, set to the time left,
+    fired) is now told as a cut-off, not as the chain's end; a quick nil stays the chain's end. The walk answers nil
+    either way, so only `KeyTarget.walkCutOff` moves.
+  - The notice names the keys' destination, the focused element's public owner: the app by its name when that is the
+    owner, else the owner's localized name, its bundle id, or "process <pid>". It is short and comes first in the note:
+    "The check for an Open or Save panel timed out, so the keys went to <destination> by ordinary routing and may not
+    have reached such a panel." (134 characters for TextEdit; with the password field's 354-character note, 489 of the
+    service's 500, whole; a longer destination's cut falls in the method's note, never in the notice.)
+  - It is given only once keys were posted (`meta.startedAt`): on success in the note, and on an error after the post
+    (a typeUnconfirmed after typed text, a ⌘V that timed out) after the error's own sentence (`keyInputError`). A
+    refusal before any key carries neither the notice nor the meta. The input meta carries `keyTargetCutOff: {pid}`
+    once keys were posted, which the service passes as cua/keyTargetCutOff.
+  - Logged, not fixed (`tech-debt-tracker.md`): the paste's first-key deadline check runs before `deliver`, whose guard
+    for a background paste sharing a standing activation can read the front window (1 s timeout) before ⌘V.
+  - The proof: `KeyTargetTests` (a timed-out parent read is a cut-off with the same pid as the chain's end; the notice's
+    destination, app or owner by name, bundle id or pid; the notice only after a post, first in the note, in the meta;
+    the real password-field note within 500 whole, and a long destination's cut in the method's note; an error after
+    the post carries the notice, a refusal before it does not). The service test carries cua/keyTargetCutOff. 1801
+    swift tests (2 skipped), 0 failures.
+  Date/Author: 2026-11-24, cursor235's builder for #582.
+- Decision (#587 and #590, rulings 1219, 1225 and 1236, 2026-11-27, `fix/587-590-typereadback` from e54eab41, engine
+  0.2.2): **a type_text with no field to read back answers success with a note, as the vendor does, and a read that
+  fails is read again before it is answered.**
+  - #587: a focused element that is not a text field (Finder's type-select in a list or outline: C-5's
+    `finder/…/typeText.typeSelect`, C-6's background cells) threw `typeUnconfirmed` (`notTextField`) after its keys
+    landed, and the vendor answered ok. Both routes, keyed and pasted, now answer success with the note
+    (`readbackUnreadNote`): "The text was typed, but the focused element is not a text field, so the text could not be
+    read back to confirm it. Observe the app (take a screenshot or call getAXState()) before relying on it or typing it
+    again." Its record keeps `confirmed: false` and the reason. The note follows the cut-off notice in the result's note
+    and reaches the tool result's text (`NOTED_METHODS`).
+  - `noFocusedElement` takes the same contract, with its own note ("…no focused element could be found to read it back,
+    so it is not confirmed…"). The vendor's `targetForKeyboardEvent` (0x1006f645c) answers the app's pid when
+    `focusedUIElement` is nil, with no error, and `performKeyboardAction` posts without reading the target's element
+    (`R/F-helper-logic.md` §5.7, the pinned helper's disassembly at 0x1006f64b4 and 0x1006f65cc); it has no read-back,
+    so it answers ok. cua posts to the same pid, and its own cells show the text landing when it answered
+    `noFocusedElement` (`docs/evidence/2026-11-17-type-readback/`: background Safari, 80 of 80 exact; the marker route's
+    large-page baseline, DOM exact). No matrix cell compares the two engines with no focused element, so the reply is
+    read from the code, not seen. The walk's bounds can also answer it over a real field, which is why the note says the
+    text is not confirmed rather than that it landed.
+  - Unchanged: a text field's read-back and its `typeUnconfirmed`; the password field's reasons (`secure`,
+    `becameSecure`, `noLongerSecure`, and the length reasons); `selectionChanged`, nothing typed.
+  - #590: a read of the field's role, value or range in the snapshot (the settle and #359's wait included), and of its
+    role or subrole in a poll, that answers nothing is read again up to `typeReadbackReadRetries` (2) times,
+    `typeReadbackRetryIntervalMs` (the settle's 15 ms) apart, a retry starting only while its phase has time: the
+    request's time left less one messaging timeout at the snapshot, the poll's budget in a poll. A read that keeps failing
+    answers as before, at most 230 ms later (two retries of 15 ms and a 100 ms timeout each). The poll's value read was
+    already read again at the poll's interval within its budget. Only a failed read is read again: a mismatch,
+    `unchanged`, `fieldChanged`, `becameSecure` are answered as before, and the snapshot's subrole read, which classifies
+    a field whose subrole cannot be read as a password field, is read once. The password field's length batch keeps its
+    schedule.
+  - The record (`typeReadback.readFailure`, on the four unreadable reasons when a read failed): phase, attribute, raw
+    AXError, retries, the time after the request's last key (a poll's: the keyed route's last event, the paste route's
+    last ⌘V or Return) and the role and subrole as last read; never a value or range. A concealed request's and a
+    password field's carry no retries or time. `readsRetried` counts reads that failed and then answered, a plain
+    request's.
+  - Left (`tech-debt-tracker.md`): the focus check after the poll answers an unknown focus as `fieldChanged`, unretried.
+  - The proof: TypeReadbackTests (the note's text; Finder's roles answer success with the note through
+    `keyInputResult`, after the cut-off notice, within 500; no focused element likewise; a mismatch and the password
+    reasons still throw; a read failing once, in each phase and attribute, confirms; one that keeps failing throws with
+    its record; a mismatch beside a transient failure still throws; the snapshot's retries fit the time left),
+    PasteActivationTests (the paste route's note; a failed read timed from the ⌘V), the service test. Live proof: the
+    next sitting's `finder/frontmost/typeText.typeSelect` on cua.
+  Date/Author: 2026-11-27, cursor235's builder for #587 and #590.
+- Decision (#587 and #590, rulings 1242 and 1244, 2026-11-27, the review of e54eab41..106d2018; amends the entry
+  above): **ok-with-note only for a literal request whose search finished and found no field, and a retry never reads
+  more than its first try could.** Two invariants: (1) a retry or fallback reads nothing its first try could not, the
+  field classified again before every further read, and a password field's role or any change of role ends the
+  read-back; (2) only a finished search that found no field, on a request that is not concealed, answers ok with the
+  note.
+  - The lookup has three outcomes (`ReadbackFound`): a field; `.noField`, a search that finished with none; nil,
+    indeterminate. The walk answers `ReadbackWalkOutcome` (found, none focused in a walk that finished, unfinished: a
+    failed read, a node, depth or time bound, several focused fields, or a field found before a later failure). The
+    marker route answers `.noField` only when its climb reaches the web area (its marker names page content), and a
+    route that claimed nothing it can vouch for leaves the answer indeterminate whatever the walk finds. The
+    application's own answer of no focused element is never enough on its own: background Safari answers so over a
+    focused field (run 43752829833), so `.noField` always needs the finished walk, and a window that cannot be read is
+    indeterminate. The snapshot maps `.noField` and a non-text role to `ReadbackPlan.unread`; nil stays
+    `.refused(.noFocusedElement)` and throws as before #587.
+  - A concealed request whose search found no field, or could not finish, stays `typeUnconfirmed`, and its remedy never
+    advises an observation: "Because it is a secret and may have gone in where it can be seen, do not take a screenshot
+    or call getAXState() to check, and do not type it again; ask the person to check where it went."
+  - A no-field outcome under select_text's range is `selectionChanged`, nothing typed or pasted.
+  - Retries: a value or range retry, in the snapshot and its settle, runs only after the role and subrole are read again
+    (once, unretried) and still classify the field; a role read that names AXSecureTextField or another role ends a
+    poll's check whatever its subrole read answers, and only a failed role read, or the snapshot's role with a failed
+    subrole read, is tried again. A field the lookup took for a password field is classified by one role read, never
+    retried; its failure is `roleUnreadable` with the password field's warning. The keyed route's retries and polls are
+    bounded by the request's deadline, as the paste route's are. `readFailure` keeps the role and subrole last read
+    successfully; `subroleFailed` is gone (the failed attribute is `read`).
+  Date/Author: 2026-11-27, cursor235's builder for #587 and #590.
+- Decision (#587 and #590, ruling 1247, 2026-11-27, the review of 106d2018..d51ae683; supersedes the two entries above
+  where they differ): **ok-with-note is notTextField alone; noFocusedElement is a declared limit; no answer after a
+  secret's first key advises observing the app.**
+  - noFocusedElement throws `typeUnconfirmed` exactly as before #587: cua does not vouch for typing it cannot place,
+    though the vendor answers it (its `targetForKeyboardEvent` falls back to the app's pid, 0x1006f645c/0x1006f65cc).
+    Two review rounds could not certify an absence: the walk's unfinished answers, the marker's unvouched claims and a
+    background app's answer of no focus (Safari, over a focused field) all read alike. `.noField`, the marker's
+    `.noField` and `ReadbackWalkOutcome` are gone; the walk and the marker route answer as before #587 except as below.
+    The limit is a ticket of its own (enhancement, P3, parent #117).
+  - ok-with-note: a literal request whose application's own focus names an element whose role is no text field's. A
+    field the walk or the marker route found by a text-entry role (`ReadbackFound.field`'s `role`) that the snapshot
+    reads as another role answers fieldChanged (c).
+  - A password field the marker route classified but whose focus or place under the web area it cannot show is
+    `.closed(.fieldUnreadable, secure: true)`: the read-back stops there as a password field's, whatever the walk would
+    find; a route that gave no security evidence still leaves the walk to find the field (b).
+  - Under select_text's range, no field found (the nil lookup), a closed password claim or an element that is no text
+    field answers selectionChanged before any key or ⌘V (e).
+  - The rule (d): once any key of a secret may have posted, no answer suggests observing the app, neither a screenshot
+    nor the accessibility state, by name or otherwise. The engine's `typeUnconfirmed` for a concealed request ends with
+    `readbackConcealedRemedy` ("Because it is a secret and may have gone in where it can be seen, do not capture the
+    screen or read the app's accessibility state to check, and do not type it again; ask the person to check where it
+    went."), or for a password field that may now show it `readbackConcealedMayShowRemedy`. The service's wrapper
+    (src/services/secret-input.mjs) classifies `secretMayShow` as 'passwordField' or 'unplaced' (notTextField,
+    noFocusedElement, fieldChanged and every other reason posted without confirmation), gives every failure that may
+    have entered part of it a warning of that kind, and its userChanged instruction once entered asks the user to check
+    where it went rather than re-query.
+  - A retry's read, after the classification reads before it, starts only while its bound still allows it (h).
+  Date/Author: 2026-11-27, cursor235's builder for #587 and #590.
+- Decision (#616, ruling 1291, 2026-11-28, `fix/616-midswitch-count` from bf594e1e, engine 0.2.5): **an
+  inputSourceChanged stop reports what the field shows.** The hosted sitting's `textedit/midSwitch/typeText.long` answered
+  "after 67 of 1079" with the field holding 70. The count was a posting count, taken when the source check before an
+  event saw the switch: on main the units whose every event had gone out, so a unit whose key down (which carries its
+  text) went out before the check is in the field but not in the count; and keys posted before the check can land after
+  it, which no posting count can follow (feat/117-m5 already counted at the key down and still saw 70 against 67).
+  - The source check throws `InputSourceChange`; keyText answers it as `inputSourceChanged`, given the units sent whole
+    and those whose key down went out.
+  - Where a read-back is possible, the count is the field's (`TypeReadback.countAtStop`): the final poll's machinery
+    (R1's `readbackClassify`, `readbackPoll` with `ReadbackRetry`, the focus check after it), the reading counting only
+    once it has held for the quiet window (`typeReadbackLengthDwellMs`) within the budget, and only when it is the
+    snapshot with a prefix of the text typed over its selection (a value that is the snapshot's own needs the caret past
+    the insertion); a password field by its length batch, never its value, the caret right after the text wherever a
+    range was read. "The input source changed after 70 of 1079 characters were entered, as the field reads back; type
+    the rest from there." Meta `entered` is that count.
+  - Where none is possible (no field was expected, a read failed or never held still, the field changed classification
+    or focus, or it shows anything else), a range when a unit was part-way: "The input source changed after between 67
+    and 70 of 1079 characters were entered; read the field before continuing." (wording as amended below), meta
+    `enteredRange: {low, high}` and no `entered`; with no unit part-way, the posted count with the same remedy. Counting
+    every unit posted instead was rejected: it trades under-delivery for over-delivery.
+  - A concealed request reads nothing after the stop and tells no count or range, in its meta and its sentence ("The
+    input source changed while the text was typed, so some or all of it may have been entered." with
+    `readbackConcealedRemedy`, ruling 1247 d; nothing posted: "before the text was typed; nothing was entered."). The
+    secret wrapper, which withholds the engine's sentence, now says "some or all of it may have been entered" in place of
+    "it may have been partly entered" on every failure after substitution: a stop at the final source check posted the
+    whole secret.
+  - The service carries `cua/enteredRange`; the matrix's mid-switch row also passes on a range the field's length lies
+    in, the field holding exactly that much (`inRange`), and its sentence pattern takes the range's form.
+  Date/Author: 2026-11-28, cursor235's builder for #616.
+- Decision (#616, rulings 1294 and 1295, 2026-11-28, the review of bf594e1e..68165aa8; amends the entry above): **an
+  exact count only when the field reads everything posted.** The review found the range's low end, the units sent whole,
+  was never shown delivered (an ignored selection still reading its text answered "between 2 and 3", and at a unit
+  boundary the posted count stood as if read back), and that the quiet window settled a reading below what was posted.
+  - Exact only when the field reads equal to everything posted (or more), stably for the quiet window, or when the last
+    prefix it was confirmed to hold already reaches what was posted. A reading below what was posted is not settled: the
+    poll goes on to the 1 s budget and then answers the range from the last confirmed prefix (the poll's own last such
+    reading, else the last checkpoint's, else 0) to what was posted, with no place to resume from ("type the rest from
+    there" only on an exact count): "The input source changed after between 67 and 70 of 1079 characters were entered;
+    read the field before continuing." The password field's length poll takes the same rule. Exact 0 only for a stop
+    before any key down went out. A poll that ends with the field changed or no longer the focus keeps none of its
+    readings.
+  - Where the caret must tell (a value that is the snapshot's own; an ending Return's placeholder line, "x\n\n" with
+    the caret at 2 being one Return), it is read and only a value read after it that is still the same counts.
+  - A prefix ending inside a Unicode-string event's run maps to the request's units one for one.
+  - A count above what was posted is the field's truth, accepted and marked `readbackAbovePosted: true` on the record
+    (ruling 1294, 2).
+  - The matrix judges the sentence too: its count, or its range and total, must agree with `cua/entered` or
+    `cua/enteredRange` and the field (live and offline), and the section's `midSwitchAnswers` counts exact and range
+    answers per engine and names every range on a readable field for design (ruling 1294, 3).
+  - The wrapper's "some or all of it may have been entered" stays global (ruling 1294, 4); `src/services/sky.mjs` and
+    `browser.mjs` render it on Linux too.
+  Date/Author: 2026-11-28, cursor235's builder for #616.
+- Decision (#616, ruling 1297, 2026-11-28, the review of 68165aa8..ad6c9c44; supersedes the stop poll of the two entries
+  above): **the stop runs the ordinary read-back.** The review found the stop's own poll promoting an unsettled reading
+  to an exact count and missing rules the ordinary read-back already keeps. So `TypeReadback.countAtStop` runs
+  `confirm`, the poll a finished type_text ends with (its caret-then-value order, the placeholder line, the length
+  path's quiet window, R1), against the prefix that was posted, as if the request had been that prefix, its budget from
+  now; the stop's own poll and its rules are deleted.
+  - Confirmed: exact at the posted count, "type the rest from there". Not when a key that can leave the field (a Tab,
+    a Return in a single-line field) was posted: its effect is never confirmed, so no exact count passes it.
+  - Otherwise the range, with no place to resume from: low the last checkpoint that read back, else 0; high the larger of
+    what was posted and the furthest the field's own reading can stand for. That reading (one, classified first; a
+    password field's length batch) is taken by its length beyond what the snapshot kept, whatever it holds, and mapped
+    to the largest request offset whose prefix puts no more than that in, a Unicode-string run unit for unit, any other
+    unit at its end, at most the whole request: it overstates rather than understates. A reading past what was posted
+    marks `readbackAbovePosted: true` on the record. Exact 0 only when no key down went out.
+  - The matrix's range check also requires 0 <= low < high <= total.
+  Date/Author: 2026-11-28, cursor235's builder for #616.
+- Decision (#616, ruling 1298, 2026-11-29, the review of ad0630cc..b15c556e; amends the entry above): **no second read,
+  and no count unless confirmed.** Six of that review's seven findings came from the fallback reading taken after
+  confirm failed, so it is deleted (`stopReading`, `stopReach`, `stopInserted`).
+  - Only an exact read-back carries a count and "type the rest from there". Any other stop is unconfirmed: meta
+    `enteredRange: {low, high: total}` and no `entered`, low the last checkpoint that read back unless confirm's own
+    readings at the stop contradict it (a plain field's first difference inside the checkpoint's text; a password
+    field's length or caret mismatch, whose readings are not kept), else 0. Sentences: "The input source changed
+    part-way, so cua could not confirm how much was entered: at least 2 of 5 characters; read the field before
+    continuing.", and with nothing confirmed "…could not confirm how much was entered; read the field before
+    continuing." (never "at least 0").
+  - A posted prefix ending in a Return is exact only with the caret read after that Return (a password field: only
+    where its snapshot read a range, so its confirmation checked the caret): Safari's placeholder line makes "x\n\n"
+    with the caret at 2 read as two Returns. A stop-only guard; ordinary confirm's placeholder handling is unchanged.
+  - `readbackAbovePosted` marks confirm's own readings showing more than was posted (a value mismatch read longer than
+    expected; a length poll ending past any genuine field's).
+  - The matrix reads both sentence forms and requires the range to be {low, total} with 0 <= low < total.
+  Date/Author: 2026-11-29, cursor235's builder for #616.
+- Decision (#616, ruling 1299, 2026-11-29, the review of b15c556e..9dd0e30b; supersedes the entry above's low end and
+  caret guard): **an exact count or no number.** Every finding of that review was a positive claim on an unconfirmed
+  stop: a low end above 0, or the caret-guarded exact count after a Return.
+  - Exact only when ordinary confirm confirms the posted prefix and that prefix holds no key that can leave the field
+    and does not end in a Return; a password field the same, on the length path's confirm. Such a prefix is not read
+    back at all.
+  - Every other stop: "The input source changed part-way, so cua could not confirm how much was entered; read the
+    field before continuing.", meta `enteredRange: {low: 0, high: total}` and no `entered`.
+  - Deleted: the caret guard (`stopCaretAfterReturn`), the checkpoint low end and `stopContradicts`, the "at least"
+    sentence, the checkpoint bookkeeping that fed it, and the mismatch position recorded for it.
+  - `readbackAbovePosted` marks any reading confirm took that showed more than was posted, on every exit, the length
+    poll's held match left for more included; a diagnostic no answer depends on, from reads confirm already makes.
+  - The matrix takes the no-number form with meta {0, total}.
+  Date/Author: 2026-11-29, cursor235's builder for #616.
+- Decision (#616, rulings 1299's fallback and 1300, 2026-11-29, the review of 9dd0e30b..479030f5; supersedes the
+  exact form of the entries above): **no number once a key down has gone out.** The review reproduced an exact count
+  that was wrong: for "abbc", a field that expands "a" to "ab" and then takes "b" gave one stale read of "ab", equal to
+  the posted prefix, so confirm passed with 3 in the field; and a password field that ignored the input confirmed by
+  length and caret. Ruling 1299's pre-decided fallback applies.
+  - Every inputSourceChanged stop after a text-bearing key down reads nothing and answers "The input source changed
+    part-way, so cua could not confirm how much was entered; read the field before continuing.", meta
+    `enteredRange: {low: 0, high: total}` and no `entered`. A stop before any key down answers "after 0 of <total>",
+    `entered` 0 (with `beforeInput` when no event went out). Concealed requests as before.
+  - Withdrawn: `countAtStop` and the exact form ("as the field reads back; type the rest from there"), 1294 (2)'s
+    `readbackAbovePosted` and its setters in confirm, and 1294 (3)'s `rangeOnReadable` tally. TypeReadback.swift and
+    TypeReadbackLength.swift are byte-equal to main's. The ordinary confirm's placeholder ambiguity is #618.
+  - The service carries `cua/beforeInput`. The matrix's mid-switch cell passes on no number with {0, total} and the
+    field a prefix of the text, or on 0 with `beforeInput` and the field unchanged; any other number fails it, live and
+    offline.
+  Date/Author: 2026-11-29, cursor235's builder for #616.
 
 ## Outcomes & Retrospective
 

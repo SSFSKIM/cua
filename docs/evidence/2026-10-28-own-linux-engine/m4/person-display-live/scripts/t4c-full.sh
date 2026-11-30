@@ -8,9 +8,9 @@
 # audits, T4b's identity check before each act. Guarded by run50.sh.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-SKY=/Users/new/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky
-NEWEST=/Users/new/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
-CUA=/Users/new/.local/share/cua-171/task42/engine/cua-engine
+SKY=/Users/owner/.local/share/cua/runtimes/26.928.40906-linux-x64/cua_node/lib/node_modules/@oai/sky
+NEWEST=/Users/owner/.local/share/cua-171/vendor/deb-26.1023/extracted/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/sky/bin/linux/sky_linux_x64
+CUA=/Users/owner/.local/share/cua-171/task42/engine/cua-engine
 M3=desktop,gedit,chrome,chrome-input,over-budget,retention,chrome-textarea,chrome-address-bar,gnome-text-editor,paste-target,device-gtk4,device-firefox,device-xterm,device-qt,device-chrome,device-chrome-dnd
 M4=identity,identity-gtk3,identity-gtk4,identity-kate,minimized,minimized-xterm,minimized-recorder
 exec "$here/run50.sh" "${1:?out}" --dev --vendor "$SKY/bin/linux/sky_linux_x64" --newest "$NEWEST" --cua "$CUA" \

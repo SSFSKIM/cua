@@ -89,9 +89,9 @@ CUA_HOME, Node 26.4.0.
 Item 10's four defects were:
 - **The clean clone.** `git clone --branch HEAD` fails from a detached checkout ("Remote branch HEAD not found"). It now
   clones without a checkout, fetches the checkout's own HEAD, checks it out detached, and confirms the commit.
-- **The tracked-file scan.** Every earlier flag was the home-path rule: `/Users/new/` is the account home on both the
+- **The tracked-file scan.** Every earlier flag was the home-path rule: `/Users/owner/` is the account home on both the
   controller and the mini. None was a credential pattern, except a PEM header in `tests/mods/guard/shell-exec.ts` that
-  the first fixed run found. Generic fixtures now use a made-up home (`/Users/dev/`, slug hash recomputed), and the
+  the first fixed run found. Generic fixtures now use a made-up home (`/Users/owner/`, slug hash recomputed), and the
   research-tree citation uses `~`. The files that are by design the mini's own layout are a declared exception to the
   home-path rule only (`MINI_LAYOUT_FILES`: `scripts/mini-rules.mjs`, the three `test/mini-*.test.mjs` that pin its
   paths, and a seatbelt recording made on the mini). The PEM header is assembled at run time. The scan reports each

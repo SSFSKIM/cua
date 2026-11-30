@@ -2,7 +2,7 @@
   "label": "public-cua-scoped",
   "host": "cua",
   "mode": "scoped",
-  "cli": "/Users/new/cua-115/upstream/codex-rs/target/release/codex",
+  "cli": "/Users/owner/cua-115/upstream/codex-rs/target/release/codex",
   "appServer": "forward",
   "native": false,
   "started": "2026-10-17T08:04:39.735Z",
@@ -114,6 +114,6 @@
     ]
   },
   "appServers": [],
-  "rawLogDir": "/Users/new/cua-115/scratch/public-cua-scoped-I0ZlHm/slot",
+  "rawLogDir": "/Users/owner/cua-115/scratch/public-cua-scoped-I0ZlHm/slot",
   "finished": "2026-10-17T08:04:40.576Z"
 }

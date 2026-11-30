@@ -66,7 +66,7 @@ import {
 export {SkyComputerUseError, SkyComputerUseTransportError};
 
 export const DEFAULT_DEADLINE_MS = 120_000;
-const DEADLINE_GRACE_MS = 2_000;
+export const DEADLINE_GRACE_MS = 2_000;
 const FIRST_CONNECT_MS = 250;
 const LAUNCH_WAIT_MS = 5_000;
 const RETRY_MS = 100;

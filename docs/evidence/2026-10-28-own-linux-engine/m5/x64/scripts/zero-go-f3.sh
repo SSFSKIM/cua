@@ -3,7 +3,7 @@
 # (26.1111.21308) as --newest, into m5/f3-out-x64. Waits for the twice-load driver's end (F4) and for 10:00Z on 11-17,
 # reads the preconditions, and starts the sitting in one hold (CUA_LOCK_MAX=95m); the hard stop is the start + 90 min.
 set -u
-D=/Users/new/.local/share/cua-171
+D=/Users/owner/.local/share/cua-171
 T=$D/task89
 OUT=$D/m5/f3-out-x64
 until grep -q "driver done: L1\|REFUSED\|stopping before" "$D/m5/out-x64/driver.log"; do sleep 20; done

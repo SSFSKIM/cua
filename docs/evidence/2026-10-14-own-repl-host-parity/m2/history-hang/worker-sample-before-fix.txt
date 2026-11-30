@@ -1,12 +1,12 @@
   PID STAT ELAPSED COMMAND
-41318 S      00:18 /Users/new/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/new/Developer/GitHub/cua-parity/src/repl-host/trusted-worker
+41318 S      00:18 /Users/owner/.nvm/versions/node/v24.18.0/bin/node --experimental-vm-modules /Users/owner/Developer/GitHub/cua-parity/src/repl-host/trusted-worker
 Sampling process 41318 for 2 seconds with 1 millisecond of run time between samples
 Sampling completed, processing symbols...
 Sample analysis of process 41318 written to file /tmp/node_2026-10-15_123446_RbuC.sample.txt
 
 Analysis of sampling node (pid 41318) every 1 millisecond
 Process:         node [41318]
-Path:            /Users/USER/*/node
+Path:            /Users/owner/*/node
 Load Address:    0x100378000
 Identifier:      node
 Version:         0

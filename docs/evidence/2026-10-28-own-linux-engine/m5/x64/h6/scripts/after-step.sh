@@ -7,7 +7,7 @@
 # usage: after-step.sh <step dir> <out file>
 set -u
 
-G=/Users/new/Developer/GitHub/cua/.claude/worktrees/t123-x64
+G=/Users/owner/Developer/GitHub/cua/.claude/worktrees/t123-x64
 S=$1; F=$2
 {
   echo "== after-step $(date -u +%FT%TZ) $S"

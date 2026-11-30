@@ -1,7 +1,7 @@
 # Task 113: 0.4.2's candidate hold (ruling 886 (i)), built and measured (M5)
 
 Branch `m5-hold-042`, from `origin/feat/171-m5` (5908b292), pushed. x64 worktree
-`/Users/new/Developer/GitHub/cua/.claude/worktrees/agent-ae4c2142e66e0c56a`; arm64 checkout
+`/Users/owner/Developer/GitHub/cua/.claude/worktrees/agent-ae4c2142e66e0c56a`; arm64 checkout
 `~/Developer/GitHub/cua/.claude/worktrees/t113-hold042` (detached at 8071fc90). Nothing tagged, released or pinned, no
 version bump; the hold is off by default. Working files: `~/.local/share/cua-171/task113/` on each host; the scripts are
 copied in `scripts/` here.

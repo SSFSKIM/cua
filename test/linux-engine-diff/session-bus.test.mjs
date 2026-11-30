@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { missingTools } from '../../scripts/accept/host-tools.mjs';
 import { EventEmitter } from 'node:events';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,8 +30,7 @@ function within(promise, what, ms = 15000) {
   let timer;
   return Promise.race([promise, new Promise((_, fail) => (timer = setTimeout(() => fail(new Error(`${what}: not settled within ${ms} ms`)), ms)))]).finally(() => clearTimeout(timer));
 }
-const found = (cmd) => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 0;
-const HAS_BUS = found('dbus-daemon') && found('busctl');
+const HAS_BUS = missingTools(['dbus-daemon', 'busctl']).length === 0;
 
 const SERVICE = '[D-BUS Service]\nName=org.a11y.Bus\nExec=/bin/false\n';
 
@@ -113,7 +113,7 @@ test('a bus without the launcher service is refused before anything starts', asy
   }
 });
 
-test('a real dbus-daemon on the configuration: only the launcher is activatable, any other service is unknown at once', { skip: !HAS_BUS && 'no dbus-daemon or busctl here' }, async () => {
+test('a real dbus-daemon on the configuration: only the launcher is activatable, any other service is unknown at once', { skip: !HAS_BUS && 'needs dbus-daemon and busctl on PATH for a real session bus' }, async () => {
   const s = scratch();
   let bus = null;
   try {
@@ -189,7 +189,7 @@ test("a person's display's run: its applications' bus started, the display's own
   assert.deepEqual((await without.stop()).stub, { refused: 'the name is owned already' });
 });
 
-test('a real dbus-daemon with no service: nothing is activatable, the accessibility bus launcher included', { skip: !HAS_BUS && 'no dbus-daemon or busctl here' }, async () => {
+test('a real dbus-daemon with no service: nothing is activatable, the accessibility bus launcher included', { skip: !HAS_BUS && 'needs dbus-daemon and busctl on PATH for a real session bus' }, async () => {
   const s = scratch();
   let bus = null;
   try {

@@ -5,7 +5,7 @@
 set -uo pipefail
 HERE="$HOME/.local/share/cua-171/task38"
 T37="$HOME/.local/share/cua-171/task37"
-WT=/Users/new/Developer/GitHub/cua/.claude/worktrees/cua-171
+WT=/Users/owner/Developer/GitHub/cua/.claude/worktrees/cua-171
 OUT="$WT/docs/evidence/2026-10-28-own-linux-engine/m4/identity/cost-2"
 cd "$WT"
 export DISPLAY=:0 XAUTHORITY="$HOME/.Xauthority"

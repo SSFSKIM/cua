@@ -163,21 +163,18 @@ test('engineWitness: before every tool result it writes what answered, and forwa
   assert.equal(JSON.parse(lines.at(-2)).params.sampleError, 'proc unreadable');
 });
 
-test('expectedEngine: the vendor lane names the runtime\'s helper, the cua lane the named or the installed engine, each by its real path', async () => {
+test('expectedEngine: the cua lane names the named or the installed engine, by its real path', async () => {
   const {expectedEngine} = await import('../../scripts/repl-parity/engine-answered.mjs');
   const home = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'cua-engine-expected-'))); scratches.push(home);
   const bin = join(home, 'build', 'cua-engine'); fs.mkdirSync(join(home, 'build')); fs.writeFileSync(bin, '', {mode: 0o755});
   fs.symlinkSync(bin, join(home, 'linked-engine'));
-  const sky = join(home, 'sky_linux_x64'); fs.writeFileSync(sky, '', {mode: 0o755});
-  const runtime = () => ({paths: {skyLinuxBin: sky}});
-  assert.deepEqual(expectedEngine({engine: 'vendor', home, runtime}), {requested: 'vendor', expected: sky, error: null});
-  assert.deepEqual(expectedEngine({engine: 'cua', home, engineBin: join(home, 'linked-engine'), runtime}), {requested: 'cua', expected: bin, error: null});
-  const missing = expectedEngine({engine: 'cua', home, runtime});
+  assert.deepEqual(expectedEngine({engine: 'cua', home, engineBin: join(home, 'linked-engine')}), {requested: 'cua', expected: bin, error: null});
+  const missing = expectedEngine({engine: 'cua', home});
   assert.equal(missing.expected, null);
   assert.match(missing.error, /no engine is installed at .*engine\/linux\/cua-engine/);
   fs.mkdirSync(join(home, 'engine', 'linux'), {recursive: true}); fs.copyFileSync(bin, join(home, 'engine', 'linux', 'cua-engine'));
-  assert.equal(expectedEngine({engine: 'cua', home, runtime}).expected, join(home, 'engine', 'linux', 'cua-engine'));
-  assert.match(expectedEngine({engine: 'vendor', home, runtime: () => { throw new Error('no runtime'); }}).error, /no runtime/);
+  assert.equal(expectedEngine({engine: 'cua', home}).expected, join(home, 'engine', 'linux', 'cua-engine'));
+  assert.match(expectedEngine({engine: 'cua', home: join(home, 'absent')}).error, /no engine is installed|ENOENT/);
 });
 
 // #171 M4 T18: since T7b fix 4 the supervisor starts the trusted worker's launcher through `cua-engine launcher-shim`
@@ -221,4 +218,23 @@ test('engineAnsweredProblem: the launcher shim counts only as the lane\'s engine
   assert.match(engineAnsweredProblem({requested: 'vendor', expected: VENDOR, observed: [shim, vendor]}, 'run'), /launcher shim .*cua-engine .*not the lane's engine/);
   // a non-shim cua-engine under the supervisor still fails as before
   assert.match(engineAnsweredProblem({requested: 'cua', expected: OWN, observed: [{...own, parent: 'supervisor.mjs'}, own]}, 'run'), /a child of supervisor\.mjs, not of the trusted worker/);
+});
+
+// #171 M6b: the vendor's engine was removed from Linux (cua 0.30.0), so no lane expects it any more: a vendor lane has
+// no expected engine, with the sentence that says where its last runs are stored, and fails whatever answers. The
+// vendor's helper stays nameable (engineKind): a sky_linux under the trusted worker still fails a cua lane.
+test('expectedEngine: the vendor lane has no expected engine since M6b, and a sky_linux answering fails a cua lane', async () => {
+  const {expectedEngine, LINUX_VENDOR_LANE_RETIRED} = await import('../../scripts/repl-parity/engine-answered.mjs');
+  const home = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'cua-engine-expected-'))); scratches.push(home);
+  const record = expectedEngine({engine: 'vendor', home});
+  assert.deepEqual(record, {requested: 'vendor', expected: null, error: LINUX_VENDOR_LANE_RETIRED});
+  assert.match(LINUX_VENDOR_LANE_RETIRED, /cua 0\.30\.0/);
+  assert.match(LINUX_VENDOR_LANE_RETIRED, /m6a\/x64\/regression\/parity\/vendor/);
+  const vendor = {exe: VENDOR, kind: 'vendor', parent: 'trusted-worker.mjs', service: 'vendor'};
+  assert.match(engineAnsweredProblem({...record, observed: [vendor]}, 'run'), /^run: no expected vendor engine \(.*cua 0\.30\.0/);
+  // the cua lane: a sky_linux under the worker, alone or beside the lane's engine, is never a pass
+  const own = {exe: OWN, kind: 'cua', parent: 'trusted-worker.mjs', service: 'cua'};
+  assert.match(engineAnsweredProblem({requested: 'cua', expected: OWN, observed: [vendor]}, 'run'), /sky_linux_x64 \(vendor\) answered, not the requested cua engine/);
+  assert.match(engineAnsweredProblem({requested: 'cua', expected: OWN, observed: [own, vendor]}, 'run'), /sky_linux_x64 \(vendor\) answered/);
+  assert.equal(engineAnsweredProblem({requested: 'cua', expected: OWN, observed: [own]}, 'run'), null);
 });

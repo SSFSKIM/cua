@@ -32,7 +32,7 @@ function guard({ bytes = null, prepare = () => {} } = {}) {
   return { run, out, ran: existsSync(marker), flags: (read('flags.jsonl') ?? '').split('\n').filter(Boolean).map((l) => JSON.parse(l)), summary: JSON.parse(read('wrap-summary.json') ?? 'null') };
 }
 
-describe("wrap71's decoys fail closed (M5's T4, arm64 round, item (d))", { skip: !linux && 'Linux only (/proc, the subreaper)' }, () => {
+describe("wrap71's decoys fail closed (M5's T4, arm64 round, item (d))", { skip: !linux && 'Linux only: wrap71\'s decoys run under a subreaper and read /proc' }, () => {
   it('runs the step with both decoys bound when their paths fit', () => {
     const g = guard({ bytes: 107 });
     assert.equal(g.run.status, 0, g.run.stderr);

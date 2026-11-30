@@ -2,7 +2,7 @@
 # Task 89 (ruling 743): the one npm test failure at H that main lacks, test/browser-service/paste.test.mjs. Whether the
 # two heads differ in it or in what it tests, then the file alone 10 times at H and at main (run under the lock).
 set -u
-W=/Users/new/Developer/GitHub/cua/.claude/worktrees
+W=/Users/owner/Developer/GitHub/cua/.claude/worktrees
 cd "$W/t5-x64"
 echo "== diff b99232de..fefe306c, the test and src/browser-service:"
 git diff --stat b99232de fefe306c -- test/browser-service/paste.test.mjs src/browser-service | tail -3

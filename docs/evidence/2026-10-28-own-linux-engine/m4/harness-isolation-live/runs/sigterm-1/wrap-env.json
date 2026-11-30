@@ -2,7 +2,7 @@
  "DISPLAY": null,
  "DBUS_SESSION_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/session.sock",
  "AT_SPI_BUS_ADDRESS": "unix:path=runs/sigterm-1/decoy/a11y.sock",
- "HOME": "/Users/new",
+ "HOME": "/Users/owner",
  "XDG_RUNTIME_DIR": "/run/user/501",
  "XDG_CONFIG_HOME": null,
  "XDG_DATA_HOME": null,

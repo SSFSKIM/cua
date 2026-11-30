@@ -2,9 +2,9 @@
 
 Spec: `docs/doperpowers/specs/2026-10-18-own-native-engine-design.md`, the Decision Log's delegated unknowns. This sitting resolves U2, U3, U4, U5, U6, U9, U10, U12 and U13 (the route-3 side-effect checks). U7 and U8 are optional, in the last phase. U1 is a reading task and U11 is closed.
 
-Branch `feat/117-sit2`; `<sha>` below is its head when the hold starts. Run everything from the MacBook in `/Users/new/Developer/GitHub/cua-117-sit2`, which drives the mini over SSH. The mini runs only inside a CI-opt hold.
+Branch `feat/117-sit2`; `<sha>` below is its head when the hold starts. Run everything from the MacBook in `/Users/owner/Developer/GitHub/cua-117-sit2`, which drives the mini over SSH. The mini runs only inside a CI-opt hold.
 
-`OUT=docs/doperpowers/research/2026-10-18-own-native-engine/spike/sit2` throughout. `HOME_V='/Users/new/Library/Application Support/cua-spike-vendor'` is the mini's scratch vendor home from the first sitting. `NODE=/opt/homebrew/bin/node`.
+`OUT=docs/doperpowers/research/2026-10-18-own-native-engine/spike/sit2` throughout. `HOME_V='/Users/owner/Library/Application Support/cua-spike-vendor'` is the mini's scratch vendor home from the first sitting. `NODE=/opt/homebrew/bin/node`.
 
 **Stopping.** Phases run in order. Each phase writes its own output directory, so the run can stop after any phase and what is done stays usable. Grant changes come late:
 - Input Monitoring is toggled only in phase 6.
@@ -221,7 +221,7 @@ node scripts/spike/engine/assemble.mjs --build /tmp/cua-sit2-build --identity "$
 ssh mini 'mkdir -p "Library/Application Support/cua/engine-u7"'
 tar -C /tmp/cua-sit2-u7 -cf - "cua Engine.app" | ssh mini 'tar -C "Library/Application Support/cua/engine-u7" -xf -'
 node scripts/spike/engine/measure.mjs stop --device mini
-node scripts/spike/engine/measure.mjs approve --device mini --approved-engine "/Users/new/Library/Application Support/cua/engine-u7/cua Engine.app" --out $OUT/u7
+node scripts/spike/engine/measure.mjs approve --device mini --approved-engine "/Users/owner/Library/Application Support/cua/engine-u7/cua Engine.app" --out $OUT/u7
 ```
 This bundle shows as "cua Engine probe".
 
@@ -238,7 +238,7 @@ The controller records the owner's answers in `$OUT/u7/owner.txt`. The prompts a
 git worktree add /tmp/cua-sit2-u8src <sha> && echo '// u8' >> /tmp/cua-sit2-u8src/native/engine/Sources/Engine/Version.swift
 swift build -c release --package-path /tmp/cua-sit2-u8src/native/engine --scratch-path /tmp/cua-sit2-u8build
 node /private/tmp/cua-sit2-u8src/scripts/spike/engine/assemble.mjs --build /tmp/cua-sit2-u8build --identity "$ID" --out /tmp/cua-sit2-u8
-node scripts/spike/engine/measure.mjs stop --device mini --approved-engine "/Users/new/Library/Application Support/cua/engine-u7/cua Engine.app"   # U7's engine; probe-f launches the sitting's
+node scripts/spike/engine/measure.mjs stop --device mini --approved-engine "/Users/owner/Library/Application Support/cua/engine-u7/cua Engine.app"   # U7's engine; probe-f launches the sitting's
 node scripts/spike/engine/measure.mjs probe-f --device mini --out $OUT/u8
 ```
 - At probe-f's f2 prompt, the controller stages `/tmp/cua-sit2-u8` with phase 1's stop, stage and move lines, reads `capture-approvals` into `$OUT/u8-approvals-1.json`, then answers Enter.

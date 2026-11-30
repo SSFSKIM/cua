@@ -11,13 +11,27 @@ setup:
   install: npm ci
   fetch_depth: 0      # browser-parity and repl-parity tests read committed evidence revisions
 gates:
-  # npm test, then the Linux engine harness's suite again through its cleanup check (test/linux-engine-diff/
-  # suite-check.mjs: no process or scratch directory of a run left behind; #171 task 47). npm test keeps its plain
-  # form, which scripts/repl-parity/coverage.mjs reads.
-  - name: test
-    run: npm test && npm run test:linux-engine-diff
+  # npm test, as two jobs: on GitHub's slower hosted macOS machines the suite alone takes 11 to 14 minutes (2026-11-24,
+  # 16 runs; the faster machines take 5), and seats wait on it several times a day. scripts/test-shard.mjs runs
+  # `node --test --test-shard=<index>/<total>` on the pattern of package.json's `test` script (the plain
+  # `node --test "<pattern>"` form, which scripts/repl-parity/coverage.mjs reads too), so Node selects the files and
+  # the two shards run what npm test runs, each file once, and a shard that selects no file fails. Neither gate has
+  # `paths` or `on`: every run selects both, and the verdict needs both (test/test-shard.test.mjs holds this file to
+  # that). The engine's Swift unit suite
+  # (test/native-engine-units.test.mjs, in whichever shard its place in the sorted list gives it) skips itself when the
+  # run also selected engine-swift (CI_KIT_GATES), which runs the same suite. test-2 then runs the Linux engine
+  # harness's suite again through its cleanup check (test/linux-engine-diff/suite-check.mjs: no process or scratch
+  # directory of a run left behind; #171 task 47).
+  - name: test-1
+    run: node scripts/test-shard.mjs 1/2
     lane: hosted-macos
     timeout: 20
+    env: {CUA_ENGINE_UNITS_GATE: engine-swift}
+  - name: test-2
+    run: node scripts/test-shard.mjs 2/2 && npm run test:linux-engine-diff
+    lane: hosted-macos
+    timeout: 20
+    env: {CUA_ENGINE_UNITS_GATE: engine-swift}
   - name: plugin
     lane: hosted-macos
     timeout: 15
@@ -50,7 +64,8 @@ gates:
       swift test --package-path native/engine --scratch-path "$ENGINE_HOME/Library/Application Support/cua/engine/build"
       swift build --package-path native/engine --scratch-path "$RUNNER_TEMP/cua-engine-control" -Xswiftc -DCUA_CONTROL_NO_INERT_CLICK
     # The engine's source, and the Node that builds, signs and checks its bundle: the engine commands, the CLI around
-    # them and the plist writer the assembler imports.
+    # them and the plist writer the assembler imports. The test shards leave the unit suite to this gate whenever a run
+    # selects it: keep this gate's `swift test` unfiltered and its image the same as theirs.
     paths:
       - "native/engine/**"
       - "src/runtime/**"
@@ -96,12 +111,43 @@ gates:
   # Clippy runs over the live build's every target and over the shipped binary, whose `live` stubs only it compiles.
   # Last, tests/two-screens.sh: the two-screen tests on a private Xorg (the dummy driver) whose screens sit side by
   # side, which Xvfb cannot lay out; it exits nonzero unless both ran and passed.
-  # No Node, so no shared setup; the toolchain is rust-toolchain.toml's.
+  # No shared setup; the toolchain is rust-toolchain.toml's. Node 24, which #572's live test reads the engine's answers
+  # with (its readline ends a line at U+2028), comes from the runner's tool cache, else the managed Node's pinned
+  # tarball checked against its SHA-256, and the test is required (CUA171_NODE_TESTS=required).
   - name: engine-linux
     lane: hosted
     timeout: 25
     setup: false
     run: |
+      cache=${RUNNER_TOOL_CACHE:-/opt/hostedtoolcache}
+      echo "the runner's cached Node: $(ls "$cache/node" 2>/dev/null | tr '\n' ' ' || true)"
+      shopt -s nullglob
+      cached=("$cache"/node/24.*/x64/bin)
+      shopt -u nullglob
+      n=
+      if [ "${#cached[@]}" -gt 0 ]; then
+        n=$(printf '%s\n' "${cached[@]}" | sort -V | tail -1)
+      fi
+      if [ -n "$n" ]; then
+        echo "Node from the tool cache: $n"
+        export PATH="$n:$PATH"
+      else
+        pin=runtime/releases/node/24.22.0-linux-x64.json
+        url=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["archive"]["url"])' "$pin")
+        sum=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["archive"]["sha256"])' "$pin")
+        echo "no Node 24 in the tool cache: $url, pinned in $pin"
+        curl -fsSL --proto '=https' -o "$RUNNER_TEMP/node.tar.gz" "$url" || exit 1
+        echo "$sum  $RUNNER_TEMP/node.tar.gz" | sha256sum -c - || exit 1
+        mkdir -p "$RUNNER_TEMP/node"
+        tar -xzf "$RUNNER_TEMP/node.tar.gz" -C "$RUNNER_TEMP/node" --strip-components 1 || exit 1
+        export PATH="$RUNNER_TEMP/node/bin:$PATH"
+      fi
+      major=$(node -p 'process.versions.node.split(".")[0]')
+      if [ "$major" -lt 24 ]; then
+        echo "engine-linux needs Node 24 or later for #572's readline test (CUA171_NODE_TESTS=required); found $(node --version)"
+        exit 1
+      fi
+      node --version
       sudo apt-get update -y
       sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb xauth dbus at-spi2-core yad xserver-xorg-core xserver-xorg-video-dummy python3-gi gir1.2-gtk-3.0
       cd native/linux-engine
@@ -112,10 +158,11 @@ gates:
       cargo clippy --release --locked --target x86_64-unknown-linux-musl --all-targets --features live -- -D warnings
       cargo clippy --release --locked --target x86_64-unknown-linux-musl -- -D warnings
       cargo build --release --locked --target x86_64-unknown-linux-musl
-      CUA171_GTK_TESTS=required xvfb-run -a dbus-run-session --dbus-daemon="$PWD/tests/dbus-daemon-quiet" -- cargo test --release --locked --target x86_64-unknown-linux-musl --features live -- --test-threads 1
+      CUA171_GTK_TESTS=required CUA171_NODE_TESTS=required xvfb-run -a dbus-run-session --dbus-daemon="$PWD/tests/dbus-daemon-quiet" -- cargo test --release --locked --target x86_64-unknown-linux-musl --features live -- --test-threads 1
       tests/two-screens.sh
     paths:
       - "native/linux-engine/**"
+      - "runtime/releases/node/24.22.0-linux-x64.json"
       - ".github/ci-kit.yml"
   # #171 task 48: the Linux engine harness's stand-in for org.a11y.Bus (scripts/linux-engine-diff/a11y-stub.mjs) answers
   # on a session bus beside the person's, so its tests run in CI, each on a dbus-daemon it starts itself. The `test`
@@ -200,6 +247,7 @@ gates:
       - "src/repl-host/launch-services.mjs"
       - "bin/cua-codex-compat"
       - "scripts/repl-parity/hosted/**"
+      - "scripts/native-matrix/fixtures/chrome-for-testing.mjs"   # places the harness Chrome the pin names
       - "scripts/sandbox-probe/denials.mjs"
       - ".github/ci-kit.yml"
   - name: parity-browser
@@ -207,7 +255,8 @@ gates:
     # differences: none undeclared. About 11 minutes with the setup.
     # On pull requests since 2026-11-20 (#168): it was kept by hand while three parity cells raced (the waitfor cell's
     # two deadlines, cua's drag cell, the type cell's click before the first paint); with all three fixed it passed
-    # five runs in a row at 215a07af.
+    # five runs in a row at 215a07af. The harness Chrome is pinned (scripts/repl-parity/hosted/chrome-for-testing.json,
+    # #606): image 20261123's Chrome for Testing 158 stalled CDP commands for seconds and failed 5 of 8 runs.
     lane: hosted-macos
     timeout: 40
     run: sh scripts/repl-parity/hosted/hosted.sh browser
@@ -230,6 +279,7 @@ gates:
       - "extension/**"
       - "scripts/repl-parity.mjs"
       - "scripts/repl-parity/**"
+      - "scripts/native-matrix/fixtures/chrome-for-testing.mjs"   # places the harness Chrome the pin names
       - "test/repl-parity/**"
       - "scripts/browser-parity/**"
       - "test/browser-parity/**"
@@ -284,7 +334,8 @@ gates:
   # T10b′'s hosted approval (scripts/hosted-sittings.mjs approve: the engine's TCC rows, the relaunch, two passes; exit 3
   # when it could not approve, never the judge's FAIL), which needs M4's hosted bundle build: run after M4 merges. The
   # same lane runs in sitting E's job of .github/workflows/m5-sittings.yml. The TCC writer reads the owner's O0 entry
-  # only from the design spec pinned first (`pin-decision`: the entry's own commit, fetched here). Dispatch only:
+  # only from the design spec pinned first (`pin-decision`: the entry's own commit, fetched here; its env file read as
+  # data, never sourced as shell). Dispatch only:
   # `ci-gate <sha> --gates default-selection-approved`.
   - name: default-selection-approved
     on: [dispatch]
@@ -295,6 +346,11 @@ gates:
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --env-file "$RUNNER_TEMP/decision.env"
-      set -a; . "$RUNNER_TEMP/decision.env"; set +a
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "default-selection-approved: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
       sh scripts/accept/macos-default-selection-hosted.sh
     artifacts: ["default-selection-approved-out/**"]

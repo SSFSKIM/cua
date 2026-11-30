@@ -3,7 +3,7 @@
 ```sh
 node scripts/repl-parity.mjs   prepare --device mini --commit a27ea84887ca4d53f1888dab20a53d49bbe280dc --profile ssfs
 node scripts/browser-parity.mjs prepare --device mini --commit a27ea84887ca4d53f1888dab20a53d49bbe280dc --profile ssfs
-node scripts/repl-parity/selection.mjs --device mini --node22 /Users/new/.nvm/versions/node/v22.18.0/bin/node --out <this dir>
+node scripts/repl-parity/selection.mjs --device mini --node22 /Users/owner/.nvm/versions/node/v22.18.0/bin/node --out <this dir>
 ```
 
 Run 2026-10-16 18:07–18:09 UTC on the mini (harness Node v24.18.0, Node 22 v22.18.0; load in `load.txt`). All 260 planned

@@ -14,6 +14,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { missingTools } from '../../scripts/accept/host-tools.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,12 +26,11 @@ import { startAppSession, startSessionBus } from '../../scripts/linux-engine-dif
 
 const REPO = join(import.meta.dirname, '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const found = (cmd) => spawnSync('sh', ['-c', `command -v ${cmd}`]).status === 0;
 const TOOLS = ['dbus-daemon', 'busctl', 'dbus-send', 'dbus-monitor'];
-const MISSING = TOOLS.filter((tool) => !found(tool));
+const MISSING = missingTools(TOOLS);
 /** Set by the CI gate that runs these on a machine with dbus: there a missing tool fails the tests instead of skipping them. */
 const REQUIRED = process.env.CUA171_DBUS_TESTS === 'required';
-const onBus = { skip: MISSING.length > 0 && !REQUIRED && `no ${MISSING.join(', ')} here (ci-kit's harness-dbus gate runs these on Linux, where they are required)` };
+const onBus = { skip: MISSING.length > 0 && !REQUIRED && 'needs dbus-daemon, busctl, dbus-send and dbus-monitor on PATH (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)' };
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
@@ -346,7 +346,7 @@ test('the stand-in is a node process of its own on the bus address, so the suite
 });
 
 // The design session's preference (task 48): the stand-in answers on a bus beside the person's, so its tests run in CI.
-// ci-kit's `test` gate runs on hosted macOS, where there is no dbus-daemon; the `harness-dbus` gate runs them on Ubuntu
+// ci-kit's test shards run on hosted macOS, where there is no dbus-daemon; the `harness-dbus` gate runs them on Ubuntu
 // with dbus installed and CUA171_DBUS_TESTS=required, where a missing tool fails them.
 test("ci-kit's harness-dbus gate installs dbus and runs the stand-in's tests through the cleanup check, requiring the bus", () => {
   const config = readFileSync(join(REPO, '.github', 'ci-kit.yml'), 'utf8');

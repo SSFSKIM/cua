@@ -143,7 +143,8 @@ test('the frontmost regime: a scene that is not front and key before its act is 
   assert.deepEqual(row.frontKey, {apps: [TEXTEDIT], activate: {app: TEXTEDIT, front: true, key: true}, before: {front: TEXTEDIT, key: TEXTEDIT}, after: {front: TEXTEDIT, key: TEXTEDIT}});
   assert.equal(row.ok, true);
   const activations = matrixSteps(steps, 'step').filter(s => s[1] === 'activate' && s[2] === 'textedit').length;
-  const baseline = matrixSteps((await runWith({plan: planOf('method', {scene: 'textedit'})})).steps, 'step').filter(s => s[1] === 'activate' && s[2] === 'textedit').length;
+  // The baseline hosted too: a hosted run's warm-up activates TextEdit once before any row (ruling 1278 (b)).
+  const baseline = matrixSteps((await runWith({env: HOSTED, plan: planOf('method', {scene: 'textedit'})})).steps, 'step').filter(s => s[1] === 'activate' && s[2] === 'textedit').length;
   assert.equal(activations, baseline + 1, 'one activation more, for that row');
   // The Open panel's rows list its service among the cell's own apps, and are never activated again (TextEdit would come
   // up over its own panel).
@@ -151,7 +152,12 @@ test('the frontmost regime: a scene that is not front and key before its act is 
   const panelRow = panel.result.rows.find(r => r.id === 'openPanel/frontmost/click.cancel');
   assert.deepEqual(panelRow.frontKey.apps, [TEXTEDIT, 'com.apple.appkit.xpc.openAndSavePanelService']);
   const panelActivations = steps => matrixSteps(steps, 'step').filter(s => s[1] === 'activate' && s[2] === 'textedit').length;
-  assert.equal(panelActivations(panel.steps), panelActivations((await runWith({plan: planOf('method', {scene: 'openPanel'})})).steps), 'the panel\'s key elsewhere activates TextEdit no more');
+  // The baseline also closes its background pairing's panel with TextEdit activated first (T8e review, Minor 1): a panel
+  // the held ⌘O never opened in the alert's run.
+  // The hosted run's warm-up activates TextEdit before any row (ruling 1278 (b)): not the rows', so not counted.
+  const warmUp = panel.result.meta.warmUp.steps.filter(s => s.venue === 'textedit' && !s.skipped).length;
+  assert.equal(warmUp, 1);
+  assert.equal(panelActivations(panel.steps) - warmUp, panelActivations((await runWith({plan: planOf('method', {scene: 'openPanel'})})).steps) - 1, 'the panel\'s key elsewhere activates TextEdit no more');
 });
 
 test('the engine\'s own error name is recorded from the act\'s meta, not the plain Error the REPL hands the cell', async () => {
@@ -199,6 +205,8 @@ test('Acceptance 3: after TextEdit\'s background click, a probe keystroke into F
   assert.deepEqual(probes[0].slice(0, 2), ['probe', 'keystroke']);
   assert.match(probes[0][probes[0].indexOf('--window') + 1], /^\d+,100,100,800,600$/);
   assert.equal(probes[0][probes[0].indexOf('--text') + 1], 'scene-file-007');
+  // Ruling 1362: the window's title hash as the oracle's after-read last read it named.
+  assert.equal(probes[0][probes[0].indexOf('--title-hash') + 1], (await import('../../scripts/native-matrix/lane.mjs')).DRY_TITLE_HASH);
   assert.equal(probes[1][1], 'finish');
   const order = calls.map(c => (c.code.includes(click.check) ? 'check' : c.code.includes('witness.prepare') ? 'witness.prepare' : c.code.includes('witness.check') ? 'witness.check' : null)).filter(Boolean);
   assert.deepEqual(order, ['check', 'witness.prepare', 'witness.check']);
@@ -238,6 +246,10 @@ test('Acceptance 3: after TextEdit\'s background click, a probe keystroke into F
     const broken = (await runWith(answering(probe))).result.rows.find(r => r.id === row.id);
     assert.match(broken.invalid, /keystroke witness/, JSON.stringify(probe));
   }
+  // A probe that refused at its post boundary (the keyboard not shown to be Finder's window's) is no gate: no verdict,
+  // with its reason.
+  const refused = (await runWith(answering({postedAt: 1_700_000_000_000, units: 14, refused: 'which window holds the keyboard could not be read'}))).result.rows.find(r => r.id === row.id);
+  assert.equal(refused.invalid, 'the keystroke witness\'s probe failed: the probe refused to post: which window holds the keyboard could not be read');
 });
 
 test('the launch row reads front and key, the activate check and the window order, the launched app the target', async () => {
@@ -259,9 +271,10 @@ test('the speed and finding rows carry the readings around their series, and the
 });
 
 test('each speed sample reads front and key at its own call\'s boundaries, sharing one only with the call next to it', async () => {
-  // Every front/key reading is a new one (its key numbered), so the rows show which reading each boundary used.
+  // Every front/key reading is a new one (its key numbered), so the rows show which reading each boundary used; a read of a
+  // scene's key window (the warm-up's confirmation of TextEdit's reopened document) is left as it reads.
   let n = 0;
-  const {result} = await runWith({env: HOSTED, plan: planOf('speed', {scene: 'textedit'}), ops: steer((a, answer) => (a[0] === 'read' && a.includes('--with') ? {...answer, frontKey: {front: TEXTEDIT, key: `reading-${++n}`}} : answer))});
+  const {result} = await runWith({env: HOSTED, plan: planOf('speed', {scene: 'textedit'}), ops: steer((a, answer) => (a[0] === 'read' && a.includes('--with') && !a.includes('--key-window') ? {...answer, frontKey: {front: TEXTEDIT, key: `reading-${++n}`}} : answer))});
   const series = op => result.rows.filter(r => r.section === 'speed' && r.id === `textedit/${op}`);
   const [ax, shot, apps] = ['getAXState', 'getScreenshot', 'listApps'].map(series);
   for (const list of [ax, shot, apps]) {
@@ -309,4 +322,35 @@ test('the probe cells and the Unicode rows of a full plan carry their readings t
   assert.deepEqual(concurrent.frontKey, {apps: [SCENES.chrome.bundleId, TEXTEDIT], activate: {app: TEXTEDIT, front: true, key: true},
     before: {front: TEXTEDIT, key: TEXTEDIT}, after: {front: TEXTEDIT, key: TEXTEDIT}});
   assert.deepEqual(concurrent.interference.windowOrder, {before: false, after: false});
+});
+
+// #590 (ruling 1223, R5 ii): a typeUnconfirmed row records its read-back in detail: what cua's engine put on the error
+// (its typeReadback record, the key target's pid on a cut-off walk) and the harness's own read of the focused text
+// element right after the call, with its time after the call's end.
+test('a typeUnconfirmed row records the engine\'s read-back record and the harness\'s read of the focused field right after the call', async () => {
+  const {act, check} = cellsOf('textedit', 'typeText', 'replace');
+  const record = {confirmed: false, snapshotMs: 1.2, reason: 'valueUnreadable', pollMs: 0, reads: 0};
+  const reads = [];
+  const ops = steer((a, answer) => {
+    if (a[0] !== 'focused-text') return answer;
+    reads.push(a);
+    return {answer: {ok: false, role: 'AXTextArea', characters: 44, selected: null, failed: ['selected'], errors: {selected: -25212}}, at: [7_010, 7_020]};
+  });
+  const {result} = await runWith({ops, cell: code => (code.includes(act) ? {actMs: 1, at: [6_990, 7_000], threw: true, _meta: {'cua/errorName': 'typeUnconfirmed', 'cua/typeReadback': record, 'cua/keyTargetCutOff': {pid: 11}}}
+    : code.includes(check) ? {ok: false, outcome: {effect: true, threw: 'Computer Use server error -10005: The text was typed, but the field\'s text could not be read back', errorName: 'Error'}} : null)});
+  const row = result.rows.find(r => r.section === 'method' && r.method === 'typeText' && r.case === 'replace');
+  assert.equal(row.outcome.errorName, 'typeUnconfirmed');
+  assert.deepEqual(row.readback, {engine: record, keyTargetCutOff: {pid: 11},
+    harness: {ok: false, role: 'AXTextArea', characters: 44, selected: null, failed: ['selected'], errors: {selected: -25212}}, msAfterCall: 10});
+  assert.ok(reads.every(a => a[a.indexOf('--scene') + 1] === 'textedit'));
+  // Fix wave M2: a harness read that throws is recorded, never the run's stop.
+  const failing = steer((a, answer) => { if (a[0] === 'focused-text') throw new Error('the reader died'); return answer; });
+  const broken = await runWith({ops: failing, cell: code => (code.includes(act) ? {actMs: 1, at: [6_990, 7_000], threw: true, _meta: {'cua/errorName': 'typeUnconfirmed', 'cua/typeReadback': record}}
+    : code.includes(check) ? {ok: false, outcome: {effect: true, threw: 'x', errorName: 'Error'}} : null)});
+  const unread = broken.result.rows.find(r => r.section === 'method' && r.method === 'typeText' && r.case === 'replace');
+  assert.deepEqual([unread.readback.harness, unread.readback.msAfterCall], [{ok: false, reason: 'the reader died'}, null]);
+  assert.ok(!broken.result.problems.some(p => /the reader died/.test(p)), JSON.stringify(broken.result.problems));
+  // Any other answer reads nothing more.
+  const plain = await runWith({ops, cell: code => (code.includes(check) ? {ok: false, outcome: {threw: 'x', errorName: 'Error'}} : null)});
+  assert.equal(plain.result.rows.find(r => r.section === 'method' && r.method === 'typeText' && r.case === 'replace').readback, undefined);
 });

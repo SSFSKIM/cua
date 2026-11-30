@@ -45,7 +45,7 @@ The Linux real-launcher check moves to M5's Linux sitting.
 ### Commands (from this worktree; on the mini, in `~/Developer/GitHub/cua-parity`)
 
 ```
-node scripts/repl-parity.mjs prepare --device mini --commit 6f7cf58b948cb7b98d6188fb8441ba43efdd2c27 --profile ssfs --node /Users/new/.nvm/versions/node/v24.18.0/bin/node
+node scripts/repl-parity.mjs prepare --device mini --commit 6f7cf58b948cb7b98d6188fb8441ba43efdd2c27 --profile ssfs --node /Users/owner/.nvm/versions/node/v24.18.0/bin/node
 ssh mini 'cd ~/Developer/GitHub/cua-parity && CUA_NODE=<own Node> CUA_PARITY_SCRATCH_PREFIX=cua-m4t3- node docs/evidence/2026-10-14-own-repl-host-parity/m4/lifeline-sandbox-check/device.mjs' > result.json
 node scripts/repl-parity.mjs run --host cua --device mini --suite cells --through M1 --out m4/lifeline-sandbox-check/cells-cua
 node scripts/repl-parity.mjs diff m0/vendor-1 m4/lifeline-sandbox-check/cells-cua --through M1 --expected test/repl-parity/expected-differences.json

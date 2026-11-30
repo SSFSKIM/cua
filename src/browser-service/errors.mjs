@@ -33,6 +33,23 @@ export class BrowserServiceError extends Error {
 // The vendor's sentence for a CDP operation whose command ran out of budget (kv).
 export const DEADLINE_EXCEEDED = 'CDP operation exceeded its deadline before command dispatch';
 
+// A command with an effect (a click, a key, typed text, a paste or a cut, a fill's value, a navigation) that was handed
+// to the browser and then failed without an answer that rules out its effect: it may have landed, so the sentence says
+// so and that it was not sent again, in the form playwright.evaluate's no-replay sentence has (ruling 1306: a press
+// answered late had landed 7 times in 8, and "timed out" alone invites a second click). Only the effect's own dispatch
+// can earn it: the call carries an identity of its own (`effect`, a fresh object), and the controller marks a failure
+// of that very dispatch with it (`sentEffect`; a locator's evaluation, InjectedScripts.evaluate, marks any failure after
+// its dispatch short of a proven refusal); a failure of a setup call made on its way (an attach, a re-attach's
+// Page.enable) never carries it. Any other failure is returned as it is.
+export const sentOnceSentence = subject => `${subject} was sent to the page once and may have taken effect there; it was not sent again.`;
+export const sentBy = (error, effect) => effect != null && error instanceof Error && error.sentEffect === effect;
+export function sentOnce(error, effect, sentence) {
+  if (!sentBy(error, effect)) return error;
+  const message = `${/[.!?]$/.test(error.message) ? error.message : `${error.message}.`} ${sentence}`;
+  if (!(error instanceof BrowserServiceError)) return new Error(message, {cause: error});
+  return new BrowserServiceError(error.code, message, {retryable: false, cause: error});
+}
+
 const ALLOWED_PROTOCOLS = Object.freeze(['http:', 'https:']);
 const quotedList = items => (items.length === 0 ? 'none' : items.map(item => JSON.stringify(item)).join(', '));
 const ALWAYS_ALLOWED = new Set(['about:blank']);

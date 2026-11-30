@@ -1,12 +1,16 @@
+import AppKit
 import Carbon
 import CoreGraphics
 import Foundation
 
-// `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--at <unix ms>] [--key-codes-only|--ansi-keys]
-// <text>` or `… --keys <spec>…`
+// `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>]
+// [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--user-title-hash`: the SHA-256 of the named window's
+// title as the harness read it when it selected the window (the focus probe's `titleHash`; ruling 1362), so the window
+// is bound at its selection and not by whatever holds its bounds once the wait is over.
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
-// types `text` from an HID-state event source at the HID event tap, checking the front window before every unit, and
-// prints the post time, the layout it keyed through and the presses it posted.
+// types `text` from an HID-state event source at the HID event tap, checking before every unit that the named window is
+// in front and holds the keyboard (`keystrokeGate`), and
+// prints the post time, when its first key down went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
 //
 // By default each typed unit is what type_text's keyed route posts: the layout's key press, its key down and up
 // carrying the character (CGEventKeyboardSetUnicodeString), a character the layout cannot key sent as a string run.
@@ -46,6 +50,8 @@ struct KeystrokeRequest: Equatable {
   let mode: KeystrokeMode
   /// The text to type, or (key specs) press_key's key string: the spec arguments joined by spaces.
   let text: String
+  /// The SHA-256 of the named window's title when the harness selected it, or nil when it gave none.
+  var titleHash: String? = nil
 
   /// The flags in any order, one text argument (one or more spec arguments with `--keys`); throws ProbeUsage naming
   /// what is wrong.
@@ -53,6 +59,7 @@ struct KeystrokeRequest: Equatable {
     var pid: pid_t?
     var bounds: CGRect?
     var at: Int64?
+    var titleHash: String?
     var modes: [KeystrokeMode] = []
     var texts: [String] = []
     var index = 0
@@ -68,6 +75,11 @@ struct KeystrokeRequest: Equatable {
       case "--at":
         guard let time = value().flatMap({ Int64($0) }) else { throw ProbeUsage(message: "--at needs a unix ms number") }
         at = time; index += 2
+      case "--user-title-hash":
+        guard let hash = value(), hash.count == 64, hash.allSatisfy({ "0123456789abcdef".contains($0) }) else {
+          throw ProbeUsage(message: "--user-title-hash needs a SHA-256, 64 lowercase hex digits")
+        }
+        titleHash = hash; index += 2
       case "--key-codes-only":
         modes.append(.keyCodesOnly); index += 1
       case "--ansi-keys":
@@ -82,7 +94,7 @@ struct KeystrokeRequest: Equatable {
     guard Set(modes).count <= 1 else { throw ProbeUsage(message: "keystroke takes at most one of --key-codes-only, --ansi-keys and --keys") }
     let mode = modes.first ?? .typed
     guard mode == .keySpecs || texts.count == 1 else { throw ProbeUsage(message: "keystroke takes one text argument") }
-    return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "))
+    return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "), titleHash: titleHash)
   }
 
   private static func parseBounds(_ text: String) -> CGRect? {
@@ -176,10 +188,211 @@ func pressesWire(_ units: [[KeyEvent]]) -> [[String: Any]] {
   }
 }
 
+/// What the probe's gate found at a post boundary, before each unit.
+enum KeystrokeGate: Equatable {
+  /// The named window is in front and holds the keyboard: the unit may go.
+  case open
+  /// The named window is not the frontmost layer-0 window: the gate as it always was (`aborted`).
+  case frontLost
+  /// The named window is in front but is not shown to hold the keyboard: why nothing more is posted.
+  case refused(String)
+}
+
+/// The system's prompts and alerts by bundle id, with the process names they run under (the harness's SYSTEM_PROMPTS,
+/// scripts/hosted-sittings/alert-guard.mjs): windows that can take the keyboard above every application window.
+let systemPromptOwners: [String: String] = [
+  "com.apple.UserNotificationCenter": "UserNotificationCenter",
+  "com.apple.accessibility.universalAccessAuthWarn": "universalAccessAuthWarn",
+  "com.apple.SecurityAgent": "SecurityAgent",
+  "com.apple.coreservices.uiagent": "CoreServicesUIAgent",
+  "com.apple.LocalAuthenticationRemoteService": "LocalAuthenticationRemoteService",
+]
+
+/// Why the named window's title could not be fixed before anything was sent.
+struct TitleRefusal: Error, Equatable { let message: String }
+
+/// The named window's title (the closing check's r5 item 1), from its application's windows as Accessibility lists them
+/// (`windows`: each one's frame and title; nil: the list could not be read): the one window at the named bounds, within
+/// a point, and its title. None there, two there (they could not be told apart), or its title unread: refused, and
+/// nothing is sent. No private window-number API: the frame and the title are all the identity read.
+func namedWindowTitle(_ windows: [(frame: CGRect?, title: String?)]?, bounds: CGRect) -> Result<String, TitleRefusal> {
+  guard let windows else { return .failure(TitleRefusal(message: "the named application's windows could not be read")) }
+  let probe = NamedWindow(pid: 1, bounds: bounds)
+  let there = windows.filter { probe.matches(pid: 1, frame: $0.frame) }
+  guard !there.isEmpty else { return .failure(TitleRefusal(message: "the named window is not among its application's windows")) }
+  guard there.count == 1 else { return .failure(TitleRefusal(message: "the named window cannot be told from another window of its application at the same bounds")) }
+  guard let title = there[0].title else { return .failure(TitleRefusal(message: "the named window's title could not be read")) }
+  return .success(title)
+}
+
+/// The named window's title as the window the harness selected (ruling 1362): the one window at the named bounds
+/// (`namedWindowTitle`), whose title must hash to `titleHash`, the title the harness read at its selection. A window of the
+/// same app that took the bounds during the wait has another title: refused, and nothing is sent. With no hash given,
+/// the listing's title.
+func selectedWindowTitle(_ windows: [(frame: CGRect?, title: String?)]?, bounds: CGRect, titleHash: String?) -> Result<String, TitleRefusal> {
+  let listed = namedWindowTitle(windows, bounds: bounds)
+  guard let titleHash, case .success(let title) = listed else { return listed }
+  return valueHash(title) == titleHash ? .success(title)
+    : .failure(TitleRefusal(message: "the window at the named bounds is not the window the harness selected: its title is another"))
+}
+
+/// The probe's gate at its post boundary (rulings 1342, 1344 and 1347): its keys go to the global HID tap, so the
+/// application receiving key events gets them, and the frontmost layer-0 window alone does not say which that is.
+/// `frontLost` when that window, the engine's own passed over (the agent cursor's panels, never key), is not the named
+/// one. Refused when the on-screen window list (`windows`, front to back at every layer), the focused application and
+/// its focused window (`focus`, by Accessibility) or the frontmost application (`frontmost`) cannot be read, and on any
+/// disagreement: open only when the frontmost application is the named window's and Accessibility names that
+/// application and the named window as focused, by pid, bounds and title (r5 item 1: a window of the same app at the same
+/// bounds is another window when its title differs; a title unread refuses). A prompt or alert merely on screen, neither key nor frontmost (a
+/// venue's held alerts, clear of the scenes), is no refusal; one that is frontmost or focused is named as a prompt.
+func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid_t) -> Bool, bundleId: (pid_t) -> String?,
+                   focus: FocusReading, frontmost: pid_t?) -> KeystrokeGate {
+  guard let windows else { return .refused("the window list could not be read") }
+  guard let front = Probe.frontLayer0Window(windows, skipping: isEngine), Probe.matchesFront(front, pid: named.pid, bounds: named.bounds)
+  else { return .frontLost }
+  guard let appPid = focus.appPid, let windowPid = focus.windowPid, focus.windowFrame != nil else {
+    return .refused("which window holds the keyboard could not be read")
+  }
+  guard let frontmost else { return .refused("the frontmost application could not be read fresh") }
+  /// An application as a refusal names it: a system prompt as one, by its bundle id or its windows' process name.
+  func described(_ pid: pid_t) -> String {
+    let bundle = bundleId(pid)
+    let name = windows.first { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid }?[kCGWindowOwnerName as String] as? String
+    let prompt = bundle.map { systemPromptOwners[$0] != nil } ?? name.map { systemPromptOwners.values.contains($0) } ?? false
+    return "\(prompt ? "a system prompt, " : "")\(bundle ?? name ?? "pid \(pid)")"
+  }
+  guard frontmost == named.pid else {
+    return .refused("the frontmost application is not the named window's: \(described(frontmost)) receives the keys")
+  }
+  let holder = "the named window does not hold the keyboard: \(described(appPid))'s focused window does"
+  guard appPid == named.pid, named.matches(pid: windowPid, frame: focus.windowFrame) else { return .refused(holder) }
+  guard let title = named.title else { return .refused("the named window's title was not read") }
+  guard let focusedTitle = focus.windowTitle else { return .refused("the focused window's title could not be read") }
+  guard focusedTitle == title else { return .refused(holder) }
+  return .open
+}
+
+/// The frontmost application read fresh at a post boundary (HIGH round 2, P1-2; round 3, S2). NSWorkspace's
+/// `frontmostApplication` is updated only as the main run loop runs, which the probe does not otherwise do, and lags the
+/// activation notification (CursorSystem's FrontmostApp: 1-17 ms). `service` runs the main run loop's pending sources
+/// first, so every activation delivered by then is applied, and answers whether it reached idle; a spent budget may
+/// leave an activation queued behind the sources it handled, so it is unread. The reading counts only when the last
+/// activation notification (`notified`) and NSWorkspace's property (`property`) agree. Disagreement is that lag window:
+/// nil, unread, so the gate refuses. An activation not yet delivered at all is caught by the Accessibility read of the
+/// focused application made after this one, which must name the same application.
+func freshFrontmost(service: () -> Bool, notified: () -> pid_t?, property: () -> pid_t?) -> pid_t? {
+  guard service() else { return nil }
+  guard let notified = notified(), let property = property(), notified == property else { return nil }
+  return property
+}
+
+/// Runs `pass` (one pending source handled: true) until a pass handles none, at most `budget` times. -> whether it
+/// reached idle; false when every pass of the budget handled a source.
+func serviceRunLoop(budget: Int = 100, pass: () -> Bool) -> Bool {
+  for _ in 0..<budget where !pass() { return true }
+  return false
+}
+
+/// The main run loop's pending sources run, and no more: bounded, it never waits. -> whether it reached idle.
+func serviceMainRunLoop() -> Bool {
+  serviceRunLoop { CFRunLoopRunInMode(.defaultMode, 0, true) == .handledSource }
+}
+
+/// What posting a keystroke's units did, and when the person's key went out: `sentAt`, the Unix ms read immediately
+/// before the first key down's post, and `sentDoneAt`, immediately after that post returned (nil while none went).
+/// `postedAt`, read before the front-window check ahead of the first unit, keeps its meaning for the rows that place the
+/// probe by it; a reader ordering another process's events against the person's own reads these (ruling 1341's review).
+struct KeystrokeSend: Equatable {
+  enum Outcome: Equatable { case posted, aborted, refused(String), eventFailed }
+  var outcome: Outcome
+  var sentAt: Int64?
+  var sentDoneAt: Int64?
+
+  var wire: [String: Any] {
+    guard let sentAt, let sentDoneAt else { return [:] }
+    return ["sentAt": Int(sentAt), "sentDoneAt": Int(sentDoneAt)]
+  }
+}
+
+/// The check immediately before a key down (HIGH round 3, S1; the closing check's r4 item 1): the frontmost
+/// application, read fresh (`freshFrontmost`), then Accessibility's focused application and its focused window (`focus`),
+/// read after it: the application the named window's, and its focused window the named one (pid, bounds and title), as
+/// the unit's gate asks.
+/// Any change since the gate (another app, or another window of the named app taking the key), or anything unread,
+/// refuses.
+func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) -> KeystrokeGate {
+  guard let frontmost else { return .refused("the frontmost application could not be read fresh at the key down") }
+  guard let focusedApp = focus.appPid, focus.windowPid != nil, focus.windowFrame != nil else {
+    return .refused("which window holds the keyboard could not be read at the key down")
+  }
+  guard frontmost == named.pid else { return .refused("the keyboard moved before the key down: pid \(frontmost) is the frontmost application") }
+  guard focusedApp == named.pid else { return .refused("the keyboard moved before the key down: pid \(focusedApp) is the focused application") }
+  let moved = "the keyboard moved before the key down: the focused window is not the named one"
+  guard named.matches(pid: focus.windowPid, frame: focus.windowFrame) else { return .refused(moved) }
+  guard let title = named.title else { return .refused("the named window's title was not read") }
+  guard let focusedTitle = focus.windowTitle else { return .refused("the focused window's title could not be read at the key down") }
+  guard focusedTitle == title else { return .refused(moved) }
+  return .open
+}
+
+/// Posts `units` in order through `post`, `gate` checked before each unit, `keyDown` immediately before each key down,
+/// and `pause` after each event: aborted when the gate finds the front lost, refused with its reason when the gate or
+/// the key-down check refuses, nothing posted from there on but a stopped unit's modifier releases (its events after
+/// its key up), so no modifier stays held; eventFailed when an event could not be made; the first key down's post
+/// stamped on `unixNow`, after its check.
+///
+/// The key-down check narrows the window in which the keys can reach another window to the key down itself: global HID
+/// posting leaves a window there that no check can close, a key holder that changes after the last check and before
+/// the event is delivered. What bounds it is a fresh frontmost read (the run loop serviced, the notification and the
+/// workspace agreeing) and Accessibility's focused-application and focused-window read (pid, bounds and title), taken at
+/// each key down, immediately before it.
+func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, keyDown: () -> KeystrokeGate = { .open },
+                        post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
+                        unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
+  var send = KeystrokeSend(outcome: .posted)
+  for unit in units {
+    switch gate() {
+    case .open: break
+    case .frontLost: send.outcome = .aborted; return send
+    case .refused(let why): send.outcome = .refused(why); return send
+    }
+    for spec in unit {
+      if spec.kind == .down, case .refused(let why) = keyDown() {
+        let releases = unit.lastIndex { $0.kind == .up }.map { unit[($0 + 1)...] } ?? []
+        for release in releases where release.kind == .flags || release.kind == .restore { _ = post(release) }
+        send.outcome = .refused(why)
+        return send
+      }
+      // The first key down: the event the engine's intervention monitor sees (interventionEventMask has no
+      // flags-changed, which a typed unit opens with).
+      let first = send.sentAt == nil && spec.kind == .down
+      let at = first ? unixNow() : 0
+      guard post(spec) else { send.outcome = .eventFailed; return send }
+      if first { send.sentAt = at; send.sentDoneAt = unixNow() }
+      pause()
+    }
+  }
+  return send
+}
+
+/// The keystroke's answer once its units were sent, and the status it exits with: every unit posted (0, with `size`),
+/// the front lost at a gate (`aborted`, 4), refused at a gate (`refused`, its reason, 6), each with the post time, the
+/// unit count and the send's times when any event went; an event that could not be made (5).
+func keystrokeAnswer(_ send: KeystrokeSend, report: [String: Any], postedAt: Int64, units: Int, size: [String: Any]) -> (answer: [String: Any], status: Int32) {
+  let base = report.merging(["postedAt": Int(postedAt), "units": units]) { $1 }.merging(send.wire) { $1 }
+  switch send.outcome {
+  case .posted: return (base.merging(size) { $1 }, 0)
+  case .aborted: return (base.merging(["aborted": true]) { $1 }, 4)
+  case .refused(let why): return (base.merging(["refused": why]) { $1 }, 6)
+  case .eventFailed: return (["error": "a key event could not be created"], 5)
+  }
+}
+
 extension Probe {
   /// `keystroke …`: exits 0 when every unit was posted, 4 when the front window is not the named one (before or between
   /// units), 5 when the layout or an event could not be made, the mode cannot key the text or a key spec is unknown or
-  /// malformed, 64 on a usage error.
+  /// malformed, 6 when a gate refused because the named window is not shown to hold the keyboard (`keystrokeGate`), 64
+  /// on a usage error.
   static func keystroke(_ arguments: [String]) -> Int32 {
     let request: KeystrokeRequest
     do { request = try KeystrokeRequest.parse(arguments) } catch { return emit(["error": error.message], status: 64) }
@@ -190,6 +403,8 @@ extension Probe {
         return emit(["error": "\(why); nothing was sent", "mode": request.mode.rawValue], status: 5)
       }
     }
+    // Activations from here on are applied as the gate services the main run loop (freshFrontmost).
+    let activated = FrontmostApp(center: NSWorkspace.shared.notificationCenter, initial: NSWorkspace.shared.frontmostApplication?.processIdentifier)
     if let at = request.at { while unixMilliseconds() < at { usleep(1_000) } }
     guard frontWindowIs(pid: request.pid, bounds: request.bounds) else {
       return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
@@ -205,16 +420,37 @@ extension Probe {
     if request.mode == .keySpecs { report.merge(["keys": request.text, "flagsChanged": flagsChangedWire(units)]) { $1 } }
     let poster = EventPoster.toHIDTap()
     let postedAt = unixMilliseconds()
-    for unit in units {
-      guard frontWindowIs(pid: request.pid, bounds: request.bounds) else {
-        return emit(report.merging(["postedAt": Int(postedAt), "aborted": true, "units": units.count]) { $1 }, status: 4)
-      }
-      for spec in unit {
-        guard poster.post(spec) else { return emit(["error": "a key event could not be created"], status: 5) }
-        usleep(250)
-      }
-    }
     let size: [String: Any] = request.mode == .keySpecs ? [:] : ["chars": request.text.utf16.count]
-    return emit(report.merging(["postedAt": Int(postedAt), "units": units.count].merging(size) { $1 }) { $1 }, status: 0)
+    // The named window's title, read once from its application's windows before anything is sent (r5 item 1), and the
+    // one the harness selected (ruling 1362: its hash, `--user-title-hash`).
+    let listed = attribute(prepare(AXUIElementCreateApplication(request.pid)), kAXWindowsAttribute).map {
+      elementList($0).map { window -> (frame: CGRect?, title: String?) in (frame(of: window), stringAttribute(window, kAXTitleAttribute)) }
+    }
+    let title: String
+    switch selectedWindowTitle(listed, bounds: request.bounds, titleHash: request.titleHash) {
+    case .success(let read): title = read
+    case .failure(let refusal):
+      let (answer, status) = keystrokeAnswer(KeystrokeSend(outcome: .refused(refusal.message)), report: report, postedAt: postedAt, units: units.count, size: size)
+      return emit(answer, status: status)
+    }
+    let named = NamedWindow(pid: request.pid, bounds: request.bounds, title: title)
+    let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
+    let focus = liveFocusSource()
+    let send = postKeystrokeUnits(units, gate: {
+      // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
+      // agree with it (freshFrontmost).
+      let frontmost = freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
+      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+      return keystrokeGate(named: named, windows: windows, isEngine: engine, bundleId: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
+                           focus: focus.reading(), frontmost: frontmost)
+    }, keyDown: {
+      // Immediately before each key down: the frontmost application fresh, then Accessibility's focused window.
+      let frontmost = freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
+      return keyDownCheck(named: named, frontmost: frontmost, focus: focus.reading())
+    }, post: poster.post)
+    let (answer, status) = keystrokeAnswer(send, report: report, postedAt: postedAt, units: units.count, size: size)
+    return emit(answer, status: status)
   }
 }

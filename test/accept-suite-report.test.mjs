@@ -37,7 +37,10 @@ test('item 1 writes safe failing assertion diagnostics into its report artifact 
   assert.deepEqual(check.diagnostics.failures.map(f => f.name), ['candidate lane', 'object operand', 'code']);
   assert.equal(check.diagnostics.failures[0].actual, false);
   assert.ok(check.diagnostics.failures[0].stack.some(frame => /^<repo>\/failure\.mjs:2:\d+$/.test(frame)));
-  assert.ok(!text.includes(sentinel));
+  // Ruling 1326: a failure's message is recorded, scrubbed (tap-diagnostics.mjs), so the sentinel the assertion carries is
+  // its first failure's message; the forged record lines inside the second's operand stay inside its rendering, one line.
+  assert.ok(check.diagnostics.failures[0].error.startsWith(`${sentinel}\\u000a`), 'the message, its line breaks escaped');
+  assert.equal(check.diagnostics.failures.filter(f => JSON.stringify(f).includes(sentinel)).length, 2, 'the message and the operand rendering');
   assert.ok(!text.includes('ERR_PRIVATE_ERROR_PAYLOAD'));
   assert.ok(!check.detail.includes(sentinel), 'failure names in detail also come only from structured events');
   assert.deepEqual(JSON.parse(run.stdout), report);

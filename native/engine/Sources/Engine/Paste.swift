@@ -583,7 +583,8 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
   ///
   /// #600 (ruling 1273), R3: this is type_text's one posting function for every ⌘V and Return, and `transport.gate`
   /// runs inside the delivery, immediately before the events, with nothing posted in between; a gate that stops
-  /// posts nothing and its error is raised once the delivery returns. `isReturn`: the event withheld is a Return.
+  /// posts nothing and its error is raised once the delivery returns. `checkInFlight` runs there last, after the gate, the
+  /// same way. `isReturn`: the event withheld is a Return.
   var keyed = false
   var anyPosted = false
   func posting(_ events: () -> Bool, isReturn: Bool) throws -> Bool {
@@ -593,6 +594,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
     }
     return try withoutActuallyEscaping(events) { events in
       try withoutActuallyEscaping(remainingMs) { remainingMs in
+      try withoutActuallyEscaping(checkInFlight) { checkInFlight in
       var posted = false
       var gated: Error?
       if let outcome = try deliver({
@@ -601,11 +603,16 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
           // A gate's reads take time: past the request's deadline nothing is posted after it (ruling 1275).
           if remainingMs() <= 0 { gated = pasteDeadlineReached; return }
         }
+        // The intervention check runs again as the last step before the events (the whole-branch review's scalpel-5#1):
+        // the key-focus reading, the delivery guard's and the gate's reads all come after the check that follows a
+        // write, and a person's event during them stops the key it would otherwise go after.
+        do { try checkInFlight() } catch { gated = error; return }
         posted = meta.posting(events)
         if posted { anyPosted = true }
       }) { meta.delivery = outcome }
       if let gated { throw gated }
       return posted
+      }
       }
     }
   }

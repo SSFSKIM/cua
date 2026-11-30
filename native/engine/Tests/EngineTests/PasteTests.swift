@@ -2645,6 +2645,39 @@ extension PasteActivationTests {
     }
   }
 
+  /// The whole-branch review's scalpel-5#1: a person's event on the app after the in-flight check that follows the
+  /// pasteboard write, during the reads that come before ⌘V (the key-focus reading at ⌘V here), stops the paste before
+  /// its ⌘V: the check runs again as the last step before the post. On paste and on type_text's paste route, the route a
+  /// Chromium app's text outside the BMP takes on a reliable layout (#420).
+  func testAPersonsEventDuringTheReadsBeforeCommandVStopsThePaste() throws {
+    for typed in [false, true] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      let monitor = InterventionMonitor(listenGranted: { true }, createsTap: false)
+      let pasteboard = TestPasteboard()
+      pasteboard.userCopies("the owner's")
+      let owners = pasteboard.board.changeCount
+      var recorded = false
+      // The first frontmost read once the engine took the pasteboard is the key-focus reading at ⌘V: the write and the
+      // check after it come with no read between them, so the event lands after that check.
+      seam.onFrontmostRead = {
+        guard !recorded, pasteboard.board.changeCount != owners else { return }
+        recorded = true
+        monitor.ledger.record(self.target, at: unixMilliseconds())
+      }
+      var keys = 0
+      XCTAssertThrowsError(try pasteToItsEnd(typed ? "😀" : "x", typed: typed, seam: seam, connection: ConnectionState(id: 1, fd: -1),
+                                             pasteboard: pasteboard, onKeyDown: { _ in keys += 1 }, intervention: monitor) { engine, app, context in
+        (engine.interventionGuard(app: app, pid: self.target, requestApp: nil, connection: context.connection), self.target)
+      }) {
+        XCTAssertEqual(($0 as? EngineError)?.errorName, "userIntervened", "typed \(typed)")
+      }
+      XCTAssertTrue(recorded, "typed \(typed): the event landed after the check that follows the write")
+      XCTAssertEqual(keys, 0, "typed \(typed): no ⌘V")
+      XCTAssertEqual(pasteboard.strings(), ["the owner's"], "typed \(typed): restored")
+    }
+  }
+
   /// Ruling 1207: a deadline that passes during the effect baseline, after the activation and the check before setup,
   /// refuses at the first key: nothing is keyed and the pasteboard is restored.
   func testADeadlinePassedDuringThePastesBaselineRefusesAtTheFirstKey() {

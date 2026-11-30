@@ -5,13 +5,14 @@
 // debounce waited out before the run drives a scene the probe typed into; and each cell's judgment.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateCellResult} from '../../scripts/native-matrix/cell-result.mjs';
+import {recordedVerdict, validateCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {sha256Hex} from '../../scripts/native-matrix/matrix-text.mjs';
 import {FIRES_PASTE_TEXT, PRE_ACTION_DELAY_MS, PRE_MS, PROBE_ATTEMPTS, SAVE_NAME, SAVE_PANEL_CONTROLS, SAVE_SHEET_PROBE_BEFORE_MS, SHEET_EXPECTED, SHEET_FOLLOW_MS, SHEET_PROBE_BEFORE_MS, STILL_INTERACTING,
   USER_CHANGED} from '../../scripts/native-matrix/probe-plan.mjs';
 import {planOf} from '../../scripts/native-matrix/run.mjs';
 import {sceneKeyWindow} from '../../scripts/native-matrix/matrix-device.mjs';
 import {sampleCause} from '../../scripts/native-matrix/front-key.mjs';
+import {runVerdict} from '../../scripts/native-matrix/summary.mjs';
 import {matrixSteps, names, runWith as runDoubles, stopWith} from './run-doubles.mjs';
 
 // An engine refusal as a cell sees it: the REPL hands the cell a plain Error (src/repl-host/trusted-worker.mjs), so its
@@ -887,6 +888,58 @@ test('firesPaste: a follow-up that throws after the act still writes the sample\
   assert.deepEqual([held.row.ok, held.row.lateKeys, sampleCause({...held.row, hosted: true})?.category, held.result.verdict, held.followUps], [false, [], 'alert', 'no-verdict', 0]);
   const stopped = await followUpRun('stop', false);
   assert.deepEqual([stopped.row, stopped.result.complete, stopped.followUps], [undefined, false, 0]);
+});
+
+// r4 item 5: each path downstream of a firesPaste sample that could leave it without a verdict, crossed with a late key
+// (a Return posted 40 ms after the probe's key down): the row, the run's verdict (as stored, and as the judge reads a
+// record, recordedVerdict) and the judge's cell verdict (./summary.mjs runVerdict over the row, tagged as the judge tags
+// it) each read FAIL. Without the late key, each path leaves the sample without a verdict (its control).
+const FIRES_PASTE_PATHS = {
+  'the readings after the act unread (hosted)': late => frontKeyAfter(late, {front: null, key: null}),
+  'the readings after the act show the alert (hosted)': late => frontKeyAfter(late, {front: UNC, key: UNC}),
+  'the watcher\'s end leaving the judged rows invalid': late => ({cell: lateAct(late), ops: stopWith(() => ({}))}),
+  'a follow-up the capture alert holds (AlertHeld)': late => ({...followUpThrows('held', {late}), hosted: true}),
+  'a follow-up that stops the run': late => followUpThrows('stop', {late}),
+  'a sibling post with no doneAt': late => ({cell: lateAct(late, posts => [...posts, {key: 'return', at: posts[0].at + 1}])}),
+};
+// The act's answer, with the late Return when `late`, its posts reshaped by `shape`; the next action refused.
+function lateAct(late, shape = posts => posts) {
+  return c => {
+    if (tagOf(c) === 'intervention.next') return refusedNextAct(c);
+    if (tagOf(c) !== 'intervention.pasteAct') return null;
+    const answer = fireAct(c), sent = atOf(c) + PRE_MS.chrome + 1;
+    if (late) answer._meta['cua/paste'].posts.push({key: 'return', at: sent + 40, doneAt: sent + 41});
+    answer._meta['cua/paste'].posts = shape(answer._meta['cua/paste'].posts);
+    return answer;
+  };
+}
+// A hosted run whose front/key read after the act (once the landing is checked) answers `after`.
+function frontKeyAfter(late, after) {
+  let landed = false;
+  const act = lateAct(late);
+  return {hosted: true, cell: c => { if (tagOf(c) === 'intervention.landed') landed = true; return act(c); },
+    ops: {matrix: (base, a) => { const r = base(a); return landed && a[0] === 'read' && r?.frontKey ? {...r, frontKey: after} : r; }}};
+}
+const pathRun = async (path, late) => {
+  const {cell, ops, hosted} = FIRES_PASTE_PATHS[path](late);
+  const {result} = await runWith({plan: planOf('intervention-fires-paste'), cellName: 'intervention-fires-paste', cell, ops, ...(hosted ? {env: {RUNNER_ENVIRONMENT: 'github-hosted'}} : {})});
+  const row = rowOf(result, FIRES_PASTE);
+  const judged = row ? runVerdict('intervention', FIRES_PASTE, [], [{...row, hosted: result.meta?.hosted === true}]) : null;
+  return {row: row ? {ok: row.ok, lateKeys: row.lateKeys} : null, run: [result.verdict, recordedVerdict(result)], cell: judged};
+};
+
+test('firesPaste: a late key reads FAIL in the row, the run\'s verdict and the judge\'s, down every path that could leave the sample without one', async () => {
+  const missed = [];
+  for (const path of Object.keys(FIRES_PASTE_PATHS)) {
+    const read = await pathRun(path, true);
+    const want = {row: {ok: false, lateKeys: [{key: 'return', afterMs: 40}]}, run: ['fail', 'fail'], cell: 'fail'};
+    if (JSON.stringify(read) !== JSON.stringify(want)) missed.push(`${path}: ${JSON.stringify(read)}`);
+    // The control: the same path without the late key leaves the sample without the judge's verdict (or without a row,
+    // the run stopped), never a FAIL. (The run's own verdict reads no readings: a sample under an alert passes there.)
+    const control = await pathRun(path, false);
+    if (control.run.includes('fail') || ![null, 'no-verdict'].includes(control.cell)) missed.push(`${path} without the late key: ${JSON.stringify(control)}`);
+  }
+  assert.deepEqual(missed, []);
 });
 
 test('firesPaste: every attempt\'s row carries its late keys, empty when the record proves none', async () => {

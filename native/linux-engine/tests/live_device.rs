@@ -6107,23 +6107,177 @@ fn outlasting_path() -> Value {
     json!([{"x": 20, "y": 20}, {"x": 380, "y": 20}, {"x": 380, "y": 280}, {"x": 20, "y": 280}, {"x": 20, "y": 40}])
 }
 
-/// How long before the last drag's release (the first its source read) the source read its last motion, and the last
-/// three motions it read before that release (the tail's two and the one before them), oldest first, each with how
-/// long before it. Taken by their order, not by a span of time: a loaded machine stretches the rests.
-fn source_before_release() -> (Duration, Vec<Duration>) {
+/// A motion the drag source read: how long before the release it read it, and where.
+type SourceMotion = (Duration, (i16, i16));
+
+/// Each motion the source read after its take and before the last drag's release (the first it read), oldest first,
+/// with how long before that release it read it.
+fn source_motions_before_release() -> Vec<SourceMotion> {
     let events = AFTER_TAKE_EVENTS.lock().unwrap().clone();
     let release = events
         .iter()
         .find(|(kind, ..)| *kind == "release")
         .expect("a release")
         .1;
-    let motions: Vec<Duration> = events
+    events
         .iter()
         .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
-        .map(|(_, at, _)| release - *at)
-        .collect();
+        .map(|(_, at, p)| (release - *at, *p))
+        .collect()
+}
+
+/// How long before the last drag's release the source read its last motion, and the last three motions it read before
+/// that release (the tail's two and the one before them), oldest first, each with how long before it. Taken by their
+/// order, not by a span of time: a loaded machine stretches the rests.
+fn source_before_release() -> (Duration, Vec<Duration>) {
+    let motions: Vec<Duration> = source_motions_before_release().into_iter().map(|(d, _)| d).collect();
     let last = *motions.last().expect("a motion after the take");
     (last, motions[motions.len().saturating_sub(3)..].to_vec())
+}
+
+/// What the source read after the path's arrival at `end`, the arrival first. A path reaches its end once, on its last
+/// sample, so this boundary comes from the path itself, not from a place the tail is meant to produce: everything the
+/// end brought (keepalives, revisits, the tail) follows it, however a loaded machine spaces it. None when the arrival
+/// was not read.
+fn from_arrival<T>(motions: &[T], place: impl Fn(&T) -> (i16, i16), end: (i16, i16)) -> Option<&[T]> {
+    let arrival = motions.iter().position(|m| place(m) == end)?;
+    Some(&motions[arrival..])
+}
+
+/// The tail inside the floor on the background route (one synthetic motion at the end a visit, as each keepalive is),
+/// read apart from the path: after the path's arrival at `end`, exactly the floor's `keepalives` and the tail's two
+/// visits, all at the end. The motion before the visits (the last keepalive, or the arrival) and the two visits, each
+/// with how long before the release.
+fn floor_visits(motions: &[SourceMotion], end: (i16, i16), keepalives: usize) -> Result<[Duration; 3], String> {
+    let from = from_arrival(motions, |(_, p)| *p, end)
+        .ok_or_else(|| format!("the path's arrival at {end:?} was not read: {motions:?}"))?;
+    if from.len() != 1 + keepalives + 2 || from.iter().any(|(_, p)| *p != end) {
+        return Err(format!(
+            "after the path's arrival at {end:?}, {keepalives} keepalives and the tail's two visits there: {from:?}"
+        ));
+    }
+    let n = from.len();
+    Ok([from[n - 3].0, from[n - 2].0, from[n - 1].0])
+}
+
+/// The tail on an XTEST route, read from the path's arrival at `end`: each visit a step to `forward` and back, so after
+/// the arrival only the end and the step, the step at least once, and the end last.
+fn xtest_tail(places: &[(i16, i16)], end: (i16, i16), forward: (i16, i16)) -> Result<(), String> {
+    let from = from_arrival(places, |p| *p, end)
+        .ok_or_else(|| format!("the path's arrival at {end:?} was not read: {places:?}"))?;
+    if !from.contains(&forward) {
+        return Err(format!(
+            "the step to {forward:?} did not reach the source as a motion: {from:?}"
+        ));
+    }
+    if from.last() != Some(&end) {
+        return Err(format!(
+            "the last motion before the release is not the end {end:?}: {from:?}"
+        ));
+    }
+    if !from.iter().all(|p| *p == end || *p == forward) {
+        return Err(format!(
+            "only the end {end:?} and the step forward of it {forward:?}: {from:?}"
+        ));
+    }
+    Ok(())
+}
+
+/// A handle's tail at the end (60, 20), read from the move's arrival there: the end's own revisits (delivered or not),
+/// then exactly the two visits, each a step 1 px forward and back. The visits' four motions.
+fn handle_visits(motions: &[SourceMotion]) -> Result<&[SourceMotion], String> {
+    let end = (60, 20);
+    let from = from_arrival(motions, |(_, p)| *p, end)
+        .ok_or_else(|| format!("the move's arrival at {end:?} was not read: {motions:?}"))?;
+    let visits_at = from.iter().position(|(_, p)| *p != end).unwrap_or(from.len());
+    let visits = &from[visits_at..];
+    let places: Vec<(i16, i16)> = visits.iter().map(|(_, p)| *p).collect();
+    if places != [(61, 20), (60, 20), (61, 20), (60, 20)] {
+        return Err(format!(
+            "after the end's revisits, two visits a step forward and back: {from:?}"
+        ));
+    }
+    Ok(visits)
+}
+
+/// The longest a tail's rest may read, against its 8 ms: the release's own bound in these tests, room for a wakeup or a
+/// 1 ms poll a loaded machine holds up by some milliseconds, and far short of a rest that grew by tens of them.
+const REST_READ_MAX: Duration = Duration::from_millis(20);
+
+/// Whether the source read the handle's tail at its rests: the visits a rest apart (6 ms of the 8, a poll late at each
+/// end) and no more than `REST_READ_MAX`, and the release the same after the last visit.
+fn handle_rests_read(visits: &[SourceMotion]) -> bool {
+    let ms = Duration::from_millis;
+    let apart = visits[1].0.saturating_sub(visits[3].0);
+    let release = visits[3].0;
+    (ms(6)..REST_READ_MAX).contains(&apart) && (ms(6)..REST_READ_MAX).contains(&release)
+}
+
+/// The old end's sequence with the tail off: the last motion at the end (60, 20), and no step forward anywhere.
+fn off_sequence(motions: &[SourceMotion]) -> Result<(), String> {
+    if motions.last().map(|(_, p)| *p) != Some((60, 20)) {
+        return Err(format!("off: the last motion is not the end: {motions:?}"));
+    }
+    if motions.iter().any(|(_, p)| *p == (61, 20)) {
+        return Err(format!("off: no step: {motions:?}"));
+    }
+    Ok(())
+}
+
+/// The review of 9fb56bdf4: each trace a regression the tail checks let through, now refused, beside a trace they pass.
+#[test]
+fn the_tail_checks_refuse_the_review_s_traces() {
+    let ms = Duration::from_millis;
+    let at = |d: u64, x: i16| (ms(d), (x, 20));
+    // 1. inside the floor, a visit counted as sent that never arrived: two spaced path motions and one visit pass every
+    // spacing, but not the count after the path's arrival
+    let lost_visit = [at(60, 57), at(45, 58), at(38, 59), at(30, 60), at(8, 60)];
+    assert!(floor_visits(&lost_visit, (60, 20), 0).is_err());
+    let whole = [at(45, 58), at(38, 59), at(33, 60), at(16, 60), at(8, 60)];
+    assert_eq!(floor_visits(&whole, (60, 20), 0), Ok([ms(33), ms(16), ms(8)]));
+    let kept = [at(45, 58), at(38, 59), at(33, 60), at(28, 60), at(16, 60), at(8, 60)];
+    assert_eq!(floor_visits(&kept, (60, 20), 1), Ok([ms(28), ms(16), ms(8)]));
+    assert!(
+        floor_visits(&kept, (60, 20), 0).is_err(),
+        "a motion more than the record's"
+    );
+    // 2. on XTEST, a malformed first visit before the first good step
+    let p = |xs: &[i16]| xs.iter().map(|x| (*x, 20)).collect::<Vec<_>>();
+    assert!(xtest_tail(&p(&[58, 59, 60, 62, 60, 61, 60]), (60, 20), (61, 20)).is_err());
+    assert_eq!(
+        xtest_tail(&p(&[58, 59, 60, 61, 60, 61, 60]), (60, 20), (61, 20)),
+        Ok(())
+    );
+    assert_eq!(
+        xtest_tail(&p(&[58, 59, 60, 61, 60]), (60, 20), (61, 20)),
+        Ok(()),
+        "a pair folded into one"
+    );
+    assert!(
+        xtest_tail(&p(&[58, 59, 60, 61, 60, 59]), (60, 20), (61, 20)).is_err(),
+        "behind the end last"
+    );
+    // 3. a handle's visits 80 ms further apart: the order holds, the rest does not
+    let stalled = [at(140, 59), at(120, 60), at(104, 61), at(104, 60), at(8, 61), at(8, 60)];
+    let visits = handle_visits(&stalled).unwrap();
+    assert!(!handle_rests_read(visits));
+    let tail = [
+        at(140, 59),
+        at(120, 60),
+        at(90, 60),
+        at(16, 61),
+        at(16, 60),
+        at(8, 61),
+        at(8, 60),
+    ];
+    assert!(handle_rests_read(handle_visits(&tail).unwrap()));
+    // and a malformed first visit before the first good step
+    let malformed = [at(140, 59), at(120, 60), at(16, 62), at(16, 60), at(8, 61), at(8, 60)];
+    assert!(handle_visits(&malformed).is_err());
+    // 4. off: a stray step just before the end's revisit is the sequence's failure, whatever its rests read
+    let stray = [at(120, 59), at(100, 60), at(3, 61), at(2, 60)];
+    assert!(off_sequence(&stray).is_err());
+    assert_eq!(off_sequence(&[at(120, 59), at(100, 60), at(2, 60)]), Ok(()));
 }
 
 /// The tail as it ships (ruling 995): a Chrome drop the engine lets drop whose path outlasts its floor, on every route
@@ -6290,17 +6444,28 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
         let drag = held_drag_with(HoldRoute::InFront, OnRelease::Nothing, None, &[]);
         let tail = released_after_take(&drag);
         let sync = &drag.stats["release_sync"];
-        let (gap, recent) = source_before_release();
+        let motions = source_motions_before_release();
+        let gap = motions.last().expect("a motion after the take").0;
+        // the visits read apart from the path: after its arrival at the end, the floor's keepalives and two visits
+        // (the review of 9fb56bdf4, 1). A visit the engine records as sent is a visit the source reads, whatever the
+        // load; only one the engine dropped (its record says so) can be missing, and that attempt runs again
+        let keepalives = drag.stats["hold"]["keepalives"].as_u64().unwrap() as usize;
+        let visits = floor_visits(&motions, (60, 20), keepalives);
+        let sent_both = sync["motions"] == json!(2) && sync["visits_dropped"] == json!(0);
+        if sent_both {
+            assert!(visits.is_ok(), "{}", visits.clone().unwrap_err());
+        }
+        let recent = visits.clone().map(|v| v.to_vec()).unwrap_or_default();
         let punctual = (350.0..351.0).contains(&tail)
             && (tail - off).abs() < 1.0
-            && sync["motions"] == json!(2)
-            && sync["visits_dropped"] == json!(0)
+            && sent_both
             && sync["past_floor_ms"].as_f64().is_some_and(|ms| ms < 1.0)
             && gap >= ms(6)
-            && gap < ms(20)
+            && gap < REST_READ_MAX
             && recent.len() == 3
             && recent[0] - recent[1] >= ms(6)
-            && recent[1] - recent[2] >= ms(6);
+            && recent[1] - recent[2] >= ms(6)
+            && recent[1] - recent[2] < REST_READ_MAX;
         if !punctual && attempt < ATTEMPTS {
             eprintln!(
                 "the tail inside the floor, attempt {attempt}: woken late (tail {tail}, off {off}, gap {gap:?}, {recent:?}, {sync}); it runs again"
@@ -6322,10 +6487,14 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
             "{sync}"
         );
         assert!(sync["past_floor_ms"].as_f64().unwrap() < 1.0, "{sync}");
-        assert!(gap >= ms(6) && gap < ms(20), "released {gap:?} after the last motion");
-        // the tail's two motions last in the floor, each a rest after the motion before it: nothing else among them
         assert!(
-            recent.len() == 3 && recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6),
+            gap >= ms(6) && gap < REST_READ_MAX,
+            "released {gap:?} after the last motion"
+        );
+        // the tail's two visits, each a rest after the motion before it, and the rest between them no longer than one
+        let recent = visits.unwrap();
+        assert!(
+            recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6) && recent[1] - recent[2] < REST_READ_MAX,
             "the tail's two motions, a rest apart: {recent:?}"
         );
         break drag;
@@ -6536,28 +6705,17 @@ fn on_xtest_routes_each_tail_visit_steps_forward_and_back_and_shows_nothing_behi
             .find(|(kind, ..)| *kind == "release")
             .expect("a release")
             .1;
-        // what the source read from the tail's first step on (the path never reaches the step's place) to the release:
-        // the visits' motions, taken by their order, not by a span of time a loaded machine stretches
+        // what the source read from the path's arrival at its end to the release (the boundary the path gives, the
+        // review of 9fb56bdf4, 2): the visits' motions, taken by their order, not by a span of time a loaded machine
+        // stretches; the step reached the source, nothing but the end and the step, the end last
         let before: Vec<(i16, i16)> = events
             .iter()
             .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
             .map(|(_, _, p)| *p)
             .collect();
-        let first_step = before.iter().position(|p| *p == forward);
-        assert!(
-            first_step.is_some(),
-            "{case}: the step reached the source as a motion: {before:?}"
-        );
-        let tail = &before[first_step.unwrap_or(0)..];
-        assert_eq!(
-            tail.last(),
-            Some(&end),
-            "{case}: the last motion before the release is the end: {tail:?}"
-        );
-        assert!(
-            tail.iter().all(|p| *p == end || *p == forward),
-            "{case}: only the end and the step forward of it: {tail:?}"
-        );
+        if let Err(error) = xtest_tail(&before, end, forward) {
+            panic!("{case}: {error}");
+        }
         let after_end: Vec<(i16, i16)> = events
             .iter()
             .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
@@ -6643,7 +6801,7 @@ fn a_chrome_handle_s_end_with_a_drop_under_way_gets_the_tail_and_off_gives_the_o
                 .find(|(kind, ..)| *kind == "release")
                 .expect("a release")
                 .1;
-            let before: Vec<(Duration, (i16, i16))> = events
+            let before: Vec<SourceMotion> = events
                 .iter()
                 .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
                 .map(|(_, at, p)| (release - *at, *p))
@@ -6661,6 +6819,10 @@ fn a_chrome_handle_s_end_with_a_drop_under_way_gets_the_tail_and_off_gives_the_o
                 // either delivery passes: the revisit read just before the release after the rest, or nothing read
                 // after the rest. The request sequence is pinned by the unit tests
                 // (`every_end_without_the_tail_keeps_f9d1f86b_s_sequence`)
+                // the sequence first, on every attempt (the review of 9fb56bdf4, 4): a stray step is never the load's
+                if let Err(error) = off_sequence(&before) {
+                    panic!("{error}");
+                }
                 let tail_of = &before[before.len().saturating_sub(2)..];
                 let revisit_read = tail_of.len() == 2 && tail_of[0].0 - tail_of[1].0 >= ms(25) && last < ms(6);
                 let nothing_after_rest = last >= ms(25);
@@ -6670,25 +6832,25 @@ fn a_chrome_handle_s_end_with_a_drop_under_way_gets_the_tail_and_off_gives_the_o
                     continue;
                 }
                 assert!(
-                    before.last().map(|(_, p)| *p) == Some((60, 20)) && rests_read,
+                    rests_read,
                     "off: the rest, then the revisit (delivered or not) and the release: {tail_of:?}"
                 );
-                assert!(before.iter().all(|(_, p)| *p != (61, 20)), "off: no step: {before:?}");
             } else {
                 assert_eq!(
                     (&tail["ran"], &tail["motions"], &tail["form"]),
                     (&json!(true), &json!(4), &json!("tail")),
                     "{tail}"
                 );
-                // the tail follows the end's revisit and the take read (the re-review of 9fb61c32, 1): it is what the
-                // source read from the first step on (the path and the revisit never reach x 61), taken by its order,
-                // not by a span of time a loaded machine stretches
-                let first_step = before.iter().position(|(_, p)| *p == (61, 20)).unwrap_or(before.len());
-                let recent: Vec<&(Duration, (i16, i16))> = before[first_step..].iter().collect();
-                let places: Vec<(i16, i16)> = recent.iter().map(|(_, p)| *p).collect();
-                assert_eq!(places, vec![(61, 20), (60, 20), (61, 20), (60, 20)], "{recent:?}");
-                // the source polls every 1 ms: each time it reads may be up to a poll late, so 6 ms of the 8
-                let rests_read = last >= ms(6) && last < ms(20) && recent[1].0 - recent[3].0 >= ms(6);
+                // the tail follows the end's revisit and the take read (the re-review of 9fb61c32, 1): read from the
+                // move's arrival at the end (the review of 9fb56bdf4, 2), the end's revisits, then exactly the two
+                // visits, taken by their order, not by a span of time a loaded machine stretches
+                let recent = match handle_visits(&before) {
+                    Ok(visits) => visits,
+                    Err(error) => panic!("{error}"),
+                };
+                // the source polls every 1 ms: each time it reads may be up to a poll late, so 6 ms of the 8; and no
+                // rest longer than `REST_READ_MAX` (the review of 9fb56bdf4, 3)
+                let rests_read = handle_rests_read(recent);
                 if !rests_read && attempt < ATTEMPTS {
                     eprintln!(
                         "the tail, attempt {attempt}: a rest read short or long (released {last:?} after the last \
@@ -6697,11 +6859,11 @@ fn a_chrome_handle_s_end_with_a_drop_under_way_gets_the_tail_and_off_gives_the_o
                     continue;
                 }
                 assert!(
-                    last >= ms(6) && last < ms(20),
+                    last >= ms(6) && last < REST_READ_MAX,
                     "released {last:?} after the last motion"
                 );
-                // the two visits a rest apart: each visit's return to the end against the next
-                assert!(recent[1].0 - recent[3].0 >= ms(6), "{recent:?}");
+                // the two visits a rest apart and no more: each visit's return to the end against the next
+                assert!(handle_rests_read(recent), "{recent:?}");
             }
             break;
         }

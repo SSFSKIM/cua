@@ -8,7 +8,7 @@
 // (`addForeignFrame`) makes Chrome detach the tab and refuse attaching it ("Cannot access a chrome-extension:// URL of
 // different extension") until a tabs.guard sweep removes it; a frame can survive a number of sweeps (`sticky`), as one
 // re-inserted by its extension does. As in Chrome, a window closes with its last tab (`lastTabClosesWindow: false`
-// keeps it, for a peer whose windows are not Chrome's).
+// keeps it, for a peer whose windows are not Chrome's), and a new window opens on a New Tab page.
 //
 // Two wirings: `api` ({request(method, params)}, answered on a later turn) plugs straight into createHost, with
 // `onNotify` receiving the extension's notifications; `connect({toHost, fromHost})` speaks real native-messaging
@@ -31,7 +31,7 @@ export function defaultCdp({method, params}) {
 // its hello (profileName, a peer's own extensionId).
 export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.1.0', protocolVersion = 1,
   windows = [{id: 1, focused: true, type: 'normal'}], tabs = [], cdp = defaultCdp, extraPrimitives = {}, helloFields = {},
-  lastTabClosesWindow = true} = {}) {
+  lastTabClosesWindow = true, newWindowTab = true} = {}) {
   let nextTabId = 100;
   let nextWindowId = 50;
   let nextGroupId = 900;
@@ -42,6 +42,7 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
     groups: new Map(),          // groupId -> {id, windowId, key, title}
     held: new Set(),            // debuggee keys this extension holds
     guarded: new Set(),         // tabIds the host asked to guard
+    released: new Set(),        // windowIds handed to the person (windows.release): tabs.activate declines there
     foreign: new Map(),         // tabId -> [{extensionId, sticky}] other extensions' frames in the tab
   };
   const calls = [];             // every primitive the host asked for: {method, params}
@@ -94,6 +95,16 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
       return {frames: 1, blanked: frames.length};
     },
     'tabs.unguard': ({tabId}) => { state.guarded.delete(tabId); return {}; },
+    // As the extension's: the tab's window checked, then the tab selected in that window, and Chrome's onActivated
+    // reported for it.
+    'tabs.activate': ({tabId, windowId}) => {
+      const tab = tabOr(tabId, `No tab with id: ${tabId}.`);
+      if (tab.windowId !== windowId) return {active: false, windowId: tab.windowId};
+      if (state.released.has(windowId)) return {active: false};
+      select(tabId);
+      return {active: true};
+    },
+    'windows.release': ({windowId}) => { state.released.add(windowId); return {}; },
     'tabs.remove': ({tabId}) => {
       tabOr(tabId, `No tab with id: ${tabId}.`);
       removeTab(tabId);
@@ -109,10 +120,18 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
       return {};
     },
     'windows.query': () => [...state.windows.values()].map(({id, focused, type}) => ({id, focused, type})),
-    'windows.create': ({focused = false}) => {
+    // As Chrome's, a new window opens on a New Tab page, its active tab (`newWindowTab: false`: a peer's window opens
+    // empty).
+    // As Chrome's, the window opens on its first tab: `url`, else a New Tab page; that tab grouped and guarded as
+    // tabs.create's are. -> {id, tabId}
+    'windows.create': ({focused = false, url, group, guard}) => {
       const id = nextWindowId++;
       state.windows.set(id, {id, focused, type: 'normal'});
-      return {id};
+      if (!newWindowTab) return {id};
+      const tab = addTab({windowId: id, url: url ?? 'chrome://newtab/', title: url == null ? 'New Tab' : '', active: true});
+      if (group) tab.groupId = groupFor(id, group.key, group.title).id;
+      if (guard === true) state.guarded.add(tab.id);
+      return {id, tabId: tab.id};
     },
     'debugger.attach': debuggee => {
       requireDebuggee(debuggee);
@@ -138,13 +157,24 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
     ...extraPrimitives,
   };
 
+  // The tab becomes its window's active tab, reported as Chrome's tabs.onActivated is.
+  function select(tabId) {
+    const tab = state.tabs.get(tabId);
+    if (tab.active) return;
+    for (const t of state.tabs.values()) if (t.windowId === tab.windowId) t.active = t.id === tabId;
+    emit('tabs.activated', {tabId, windowId: tab.windowId});
+  }
+
   function removeTab(tabId) {
     for (const key of [...state.held]) {
       const d = debuggeeOf(key);
       if (d.tabId === tabId || String(d.targetId ?? '').startsWith(`T-${tabId}-`)) { state.held.delete(key); emit('debugger.detached', {debuggee: d, reason: 'target_closed'}); }
     }
-    const windowId = state.tabs.get(tabId)?.windowId;
+    const windowId = state.tabs.get(tabId)?.windowId, wasActive = state.tabs.get(tabId)?.active;
     state.tabs.delete(tabId);
+    // Chrome activates another tab of the window when its active tab goes.
+    const next = wasActive ? [...state.tabs.values()].filter(t => t.windowId === windowId).at(-1) : null;
+    if (next) { next.active = true; emit('tabs.activated', {tabId: next.id, windowId}); }
     state.guarded.delete(tabId);
     if (lastTabClosesWindow && ![...state.tabs.values()].some(t => t.windowId === windowId)) state.windows.delete(windowId);
     emit('tabs.removed', {tabId});
@@ -181,6 +211,8 @@ export function createFakeCuaExtension({instanceId = randomUUID(), version = '0.
       if (state.held.delete(keyOf(debuggee))) emit('debugger.detached', {debuggee, reason: 'canceled_by_user'});
     },
     userCloseTab(tabId) { if (state.tabs.has(tabId)) removeTab(tabId); },
+    // The user selects a tab in its window.
+    userSelectTab(tabId) { select(tabId); },
     // Another extension draws a frame into the tab: Chrome detaches every debuggee of the tab.
     addForeignFrame(tabId, {extensionId = 'pejdijmoenmkgeppbflobdenhhabjlaj', sticky = 0} = {}) {
       state.foreign.set(tabId, [...(state.foreign.get(tabId) ?? []), {extensionId, sticky}]);

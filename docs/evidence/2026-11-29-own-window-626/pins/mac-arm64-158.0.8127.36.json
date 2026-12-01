@@ -1,0 +1,11 @@
+{
+  "version": "158.0.8127.36",
+  "platform": "mac-arm64",
+  "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-arm64/chrome-mac-arm64.zip",
+  "sha256": "b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2",
+  "size": 200339070,
+  "app": "chrome-mac-arm64/Google Chrome for Testing.app",
+  "bundleId": "com.google.chrome.for.testing",
+  "source": "the storage bucket's object record (size, MD5 5ac9d3136542e432476fbb377b8287e3); SHA-256 of the archive downloaded 2026-11-29 (fetch-cft.sh, never unzipped on the VM)",
+  "pinnedAt": "2026-11-29"
+}

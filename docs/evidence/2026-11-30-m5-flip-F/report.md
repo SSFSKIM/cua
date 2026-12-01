@@ -1,7 +1,7 @@
 # Commit F against H: the flip's diff and the resolutions (ruling 1368, refs #506)
 
 - H: `fed21b7e6667635ecd6505fa24072870fa48c2c6`
-- F: `a61086cb4a2d19183cb8e5d498aab64ed78bdce2`
+- F: `55af4e7dbd076b3b3627a425a16b468920c72463`
 - base: `28fd8d1f35b7fb7b1e08a7c1bf489b01777ea54b`
 - flip head: `740bc18a197bb5abbf1f79b831708f0006478ac8`
 - the flip's files: 46
@@ -154,11 +154,13 @@ flip made it.
 ## src/runtime/doctor-engine.mjs
 
 - entry `100644 blob`
-- same `631d3ce5788b` `@@ -59,6 +59,7 @@`
-- same `5c5c0fd991f5` `@@ -156,8 +157,10 @@`
-- same `3353c12e2ea1` `@@ -370,8 +373,10 @@`
-- other `aceafeb45997` `@@ -383,28 +388,56 @@`: Conflict (notInUseRow's parts and installState); H and the flip changed the same code. notInUseRow is the flip's: installState gets the builds, and the outdated remedy is pushed only when no fallback line says it first. installState keeps both intents. From H, the scalpel-3#5 advice: for a pending build below the minimum, install and then approve; where the bundle at the approved path already is this plugin's source signed by the configured identity, remove the pending slot and then approve. From the flip (ruling 1148), the pending build that is named and judged is builds.pending (engine-minimum.mjs pendingEngine), the one the session's notice reads. Where pendingEngine names no bundle, the slot's own read (facts.pending) stands in and is still the build to approve, as H's test holds. The advice to remove the slot is given only when the pending build is in the slot (facts.pending), never for a pending build at the approved path. F's review P1-2: removesStaleSlot, the predicate behind the remove-then-approve advice, also makes the default's fallback open the row with its reason alone, so that advice is the row's one instruction.
-- flip `c7e1d07536c2` `@@ -336,20 +341,30 @@`: Replaced in F by aceafeb45997, whose note says how.
+- other `a1211ab1e856` `@@ -59,6 +59,7 @@`: The flip's engine-notice.mjs import, which also takes pendingOf and removesStaleSlot, now defined there so that the session notice and this row share them (F's review, the stale slot in place).
+- other `e63db3e2a961` `@@ -156,8 +157,11 @@`: The flip's fallback read for the engine row, which also passes staleSlot (removesStaleSlot on this row's facts and builds), so the fallback's remedy agrees with the bundle's state (F's review, the stale slot in place).
+- same `3353c12e2ea1` `@@ -370,8 +374,10 @@`
+- other `0659d8450fc9` `@@ -383,28 +389,44 @@`: Conflict (notInUseRow's parts and installState); H and the flip changed the same code. notInUseRow is the flip's: installState gets the builds, and the outdated remedy is pushed only when no fallback line says it first. installState keeps both intents. From H, the scalpel-3#5 advice: for a pending build below the minimum, install and then approve; where the bundle at the approved path already is this plugin's source signed by the configured identity, remove the pending slot and then approve. From the flip (ruling 1148), the pending build that is named and judged is builds.pending (engine-minimum.mjs pendingEngine), the one the session's notice reads. Where pendingEngine names no bundle, the slot's own read (facts.pending) stands in and is still the build to approve, as H's test holds. The advice to remove the slot is given only when the pending build is in the slot (facts.pending), never for a pending build at the approved path. F's review P1-2: removesStaleSlot (now exported from engine-notice.mjs, with pendingOf), the predicate behind the remove-then-approve advice, also makes the default's fallback open the row with its reason alone, so that advice is the row's one instruction.
+- flip `631d3ce5788b` `@@ -55,6 +55,7 @@`: Replaced in F by a1211ab1e856, whose note says how.
+- flip `5c5c0fd991f5` `@@ -145,8 +146,10 @@`: Replaced in F by e63db3e2a961, whose note says how.
+- flip `c7e1d07536c2` `@@ -336,20 +341,30 @@`: Replaced in F by 0659d8450fc9, whose note says how.
 
 ## src/runtime/doctor.mjs
 
@@ -177,8 +179,8 @@ flip made it.
 ## src/runtime/engine-notice.mjs
 
 - entry `100644 blob`
-- other `df44084b06d5` `@@ -0,0 +1,77 @@`: The flip's new engine-notice.mjs, with F's review P1-3: a notice quotes a version only when versionParts reads it and a build only when it is a hex build id, and says anything else in fixed words, because a bundle's Info.plist text crosses to remote clients.
-- flip `59f30514ed7b` `@@ -0,0 +1,66 @@`: Replaced in F by df44084b06d5, whose note says how.
+- other `7dd8963b85a2` `@@ -0,0 +1,110 @@`: The flip's new engine-notice.mjs, with F's review P1-3: a notice quotes a version only when versionParts reads it and a build only when it is a hex build id, and says anything else in fixed words, because a bundle's Info.plist text crosses to remote clients. After the review, the stale slot in place (removesStaleSlot, now in engine-notice.mjs) also sets the remedy wherever the fallback's line appears: remove the slot, then approve, never install then approve. The default read (staleSlotIn) takes the approved location (doctor's shared read, else one codesign) and this plugin's engine build, and only when a stale pending build is the reason.
+- flip `59f30514ed7b` `@@ -0,0 +1,66 @@`: Replaced in F by 7dd8963b85a2, whose note says how.
 
 ## src/runtime/engine.mjs
 
@@ -199,11 +201,12 @@ flip made it.
 ## src/runtime/launch.mjs
 
 - entry `100644 blob`
-- same `cb0dc23770b1` `@@ -211,6 +211,8 @@`
+- other `80aa546e4f5d` `@@ -211,6 +211,8 @@`: The flip's engine-build-failure and engine-notice imports, the latter also taking staleSlotIn (F's review, the stale slot in place).
 - other `c1da6e846c5b` `@@ -490,10 +492,13 @@`: Conflict (DEFAULT_NATIVE_ENGINES). The flip's darwin: 'cua' and its macOS comment, with H's Linux sentence (since M6a a home without an engine this cua can drive is refused, naming the installer) in place of the flip's stale 'keeps the vendor's, with a warning', and H's export VENDOR_ENGINE_RETIRED_IN = '0.30.0'.
-- other `6da510fe1d40` `@@ -550,29 +555,33 @@`: Conflict (nativeEngineFor's parameters and setting). Both: H's probeTimeoutMs passed to linuxEngineFor and engineSetting(..., platform); the flip's buildFailure parameter and its default read (engine-build-failure.mjs readBuildFailure). The flip's +/- lines are those of its own hunk on H's lines.
+- other `462f12fef676` `@@ -550,29 +555,35 @@`: Conflict (nativeEngineFor's parameters and setting). Both: H's probeTimeoutMs passed to linuxEngineFor and engineSetting(..., platform); the flip's buildFailure parameter and its default read (engine-build-failure.mjs readBuildFailure). The flip's +/- lines are those of its own hunk on H's lines. After the review, nativeEngineFor also takes a staleSlot seam (default engine-notice.mjs staleSlotIn), so an explicit selection's engine_not_installed refusal names removing a stale slot rather than install then approve.
+- flip `cb0dc23770b1` `@@ -197,6 +197,8 @@`: Replaced in F by 80aa546e4f5d, whose note says how.
 - flip `5d69635ddf04` `@@ -457,10 +459,13 @@`: Replaced in F by c1da6e846c5b, whose note says how.
-- flip `a0e6e61bce18` `@@ -501,29 +506,33 @@`: Replaced in F by 6da510fe1d40, whose note says how.
+- flip `a0e6e61bce18` `@@ -501,29 +506,33 @@`: Replaced in F by 462f12fef676, whose note says how.
 
 ## src/services/engine/client.mjs
 
@@ -235,14 +238,14 @@ flip made it.
 ## test/engine-fallback-connection.test.mjs
 
 - entry `100644 blob`
-- other `564ec037499b` `@@ -0,0 +1,190 @@`: The flip's new test file, with F's review P1-3's case: a path-bearing version or build never reaches the refusal's engine notice.
-- flip `50ce978174d4` `@@ -0,0 +1,180 @@`: Replaced in F by 564ec037499b, whose note says how.
+- other `725c482b76fb` `@@ -0,0 +1,223 @@`: The flip's new test file, with F's review P1-3's case: a path-bearing version or build never reaches the refusal's engine notice. Then the stale slot in place: the session notice, the no-runtime refusal, an explicit selection's refusal and repl.host name removing the slot, never install then approve.
+- flip `50ce978174d4` `@@ -0,0 +1,180 @@`: Replaced in F by 725c482b76fb, whose note says how.
 
 ## test/engine-notice.test.mjs
 
 - entry `100644 blob`
-- other `fb07a45621e1` `@@ -0,0 +1,188 @@`: The flip's new test file, with F's review P1-3's case: malformed versions and builds are said in fixed words.
-- flip `4cbd651cf5ec` `@@ -0,0 +1,172 @@`: Replaced in F by fb07a45621e1, whose note says how.
+- other `54826d725ab3` `@@ -0,0 +1,214 @@`: The flip's new test file, with F's review P1-3's case: malformed versions and builds are said in fixed words. And the stale slot in place: the remedy removes the slot, then approves, asked only for a stale pending build; removesStaleSlot's cases.
+- flip `4cbd651cf5ec` `@@ -0,0 +1,172 @@`: Replaced in F by 54826d725ab3, whose note says how.
 
 ## test/fixtures/mcp-harness.mjs
 
@@ -420,13 +423,13 @@ flip made it.
 | `src/mcp/server.mjs` | 7 | 0 | 0 |
 | `src/mcp/surface.mjs` | 1 | 0 | 0 |
 | `src/remote/client.mjs` | 1 | 0 | 0 |
-| `src/runtime/doctor-engine.mjs` | 3 | 1 | 1 |
+| `src/runtime/doctor-engine.mjs` | 1 | 3 | 3 |
 | `src/runtime/doctor.mjs` | 1 | 2 | 2 |
 | `src/runtime/engine-build-failure.mjs` | 1 | 0 | 0 |
 | `src/runtime/engine-notice.mjs` | 0 | 1 | 1 |
 | `src/runtime/engine.mjs` | 4 | 0 | 0 |
 | `src/runtime/install.mjs` | 2 | 1 | 1 |
-| `src/runtime/launch.mjs` | 1 | 2 | 2 |
+| `src/runtime/launch.mjs` | 0 | 3 | 3 |
 | `src/services/engine/client.mjs` | 1 | 0 | 0 |
 | `test/accept-macos-selection.test.mjs` | 1 | 0 | 0 |
 | `test/accept-serve-engine.test.mjs` | 1 | 0 | 0 |

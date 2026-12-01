@@ -13,11 +13,15 @@
 // report prints hunks by their line ranges and ids, never their text (the evidence's privacy scan,
 // scripts/accept/privacy.mjs).
 //
+// Hunks say nothing of a file's mode or type, nor of a binary file. So each of the flip's files must also be in F what the
+// flip made it, by its tree entry: where the flip changed the entry's mode, type or existence, F's entry is the flip
+// head's; elsewhere it is H's. A file whose content is binary on either diff must be in F the flip head's blob.
+//
 // The check's own directory (this script, its notes and its report) is set apart from the file list and named in the
 // report: an F built on top of the committed check carries it.
 //
-// Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files, or when an unpaired hunk has no note
-// or a note names no unpaired hunk; 2 on a usage error.
+// Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files, when an unpaired hunk has no note or
+// a note names no unpaired hunk, or when a tree entry or a binary file is not what the flip made it; 2 on a usage error.
 // The report goes to stdout and is deterministic: files in git's path order, hunks in diff order.
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -58,6 +62,17 @@ function hunks(a, b, file) {
   });
 }
 
+// A file's tree entry at `ref`: 'mode type' (a blob's mode, 100644 or 100755, a symlink's 120000, a submodule's 160000),
+// or 'absent'; and its object id.
+function entry(ref, file) {
+  const line = git('ls-tree', ref, '--', file).split('\n').find(l => l.endsWith(`\t${file}`));
+  if (!line) return {kind: 'absent', object: null};
+  const [mode, type, object] = line.split('\t')[0].split(' ');
+  return {kind: `${mode} ${type}`, object};
+}
+// Whether `git diff a b` shows `file` as binary (--numstat's "-\t-").
+const binary = (a, b, file) => git(...DIFF, '--numstat', a, b, '--', file).split('\n').some(l => l.startsWith('-\t-\t'));
+
 // Pairs `mine` and `theirs` one for one by identical body, in order -> [mine's pairing flags, theirs' pairing flags].
 function pair(mine, theirs) {
   const free = new Map();
@@ -90,7 +105,8 @@ const lines = ['# Commit F against H: the flip\'s diff and the resolutions (ruli
   'The hunks of `git diff H F` and of the flip\'s own diff are paired one for one by byte-identical body. Each hunk of',
   '`git diff H F` is listed by its ranges and id (the first 12 hex digits of the SHA-256 of its body): `same` when',
   'paired, `other` with its note otherwise. Each unpaired hunk of the flip\'s diff follows as `flip`, with the note that',
-  'says what replaced or absorbed it in F.', ''];
+  'says what replaced or absorbed it in F. `entry` is the file\'s tree entry in F (mode and type), which must be what the',
+  'flip made it.', ''];
 const summary = [];
 for (const file of flipFiles) {
   const fileNotes = notes[file] ?? {};
@@ -104,6 +120,17 @@ for (const file of flipFiles) {
     return fileNotes[key] ?? 'NO NOTE';
   };
   lines.push(`## ${file}`, '');
+  // The tree entry: the flip head's where the flip changed it, else H's.
+  const at = {base: entry(refs.base, file), flipHead: entry(refs.flipHead, file), H: entry(refs.H, file), F: entry(refs.F, file)};
+  const expected = at.base.kind !== at.flipHead.kind ? at.flipHead.kind : at.H.kind;
+  if (at.F.kind !== expected) problems.push(`${file}: its entry in F is ${at.F.kind}, where the flip makes it ${expected}`);
+  lines.push(`- entry \`${at.F.kind}\`${at.F.kind === expected ? '' : ` (expected \`${expected}\`)`}`);
+  // A binary file has no hunks to pair: F must hold the flip head's blob.
+  if (binary(refs.H, refs.F, file) || binary(refs.base, refs.flipHead, file)) {
+    const ok = at.F.object !== null && at.F.object === at.flipHead.object;
+    if (!ok) problems.push(`${file}: a binary change that is not the flip head's file`);
+    lines.push(`- binary: ${ok ? 'F holds the flip head\'s file' : 'F does not hold the flip head\'s file'}`);
+  }
   if (!mine.length) lines.push('- no hunk of git diff H F: F has H\'s file');
   mine.forEach((x, i) => lines.push(minePaired[i] ? `- same \`${x.id}\` \`@@ ${x.range} @@\``
     : `- other \`${x.id}\` \`@@ ${x.range} @@\`: ${noted(x.id, `hunk ${x.id} (@@ ${x.range} @@)`)}`));
@@ -118,6 +145,6 @@ lines.push('## Summary', '', '| file | same | other | flip unpaired |', '|---|--
 lines.push(outside.length ? `Assertion FAILED: ${outside.length} file(s) of git diff --name-only H F are outside the flip's ${flipFiles.length}: ${outside.join(', ')}`
   : `Assertion passed: every file of git diff --name-only H F (${changed.length - evidence.length}) is one of the flip's ${flipFiles.length}.`);
 lines.push(evidence.length ? `This check's own evidence, set apart: ${evidence.join(', ')}.` : 'This check\'s own evidence is not in git diff H F.');
-lines.push(problems.length ? `Check FAILED: ${problems.join('; ')}` : 'Check passed: every unpaired hunk on either side has its note, and every note names one.');
+lines.push(problems.length ? `Check FAILED: ${problems.join('; ')}` : 'Check passed: every unpaired hunk on either side has its note, every note names one, and every entry and binary file is what the flip made it.');
 process.stdout.write(`${lines.join('\n')}\n`);
 process.exit(outside.length || problems.length ? 1 : 0);

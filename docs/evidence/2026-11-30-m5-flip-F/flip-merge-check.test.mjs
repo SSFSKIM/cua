@@ -73,3 +73,49 @@ test('a note that names no unpaired hunk, on either side, fails', t => {
   assert.equal(status, 1, out);
   assert.match(out, /a\.txt: the note for flip:000000000000 names no unpaired hunk/);
 });
+
+// Hunks say nothing of a mode or a binary file (F's review, P1-5).
+test('an F that changes a flip file\'s mode fails, naming the entry the flip makes it', t => {
+  const repo = scratchRepo(t);
+  repo.git('checkout', '-q', repo.refs.F);
+  repo.git('update-index', '--chmod=+x', 'a.txt');
+  repo.git('commit', '-q', '-m', 'F with a.txt executable');
+  const {status, out} = repo.run(repo.git('rev-parse', 'HEAD'));
+  assert.equal(status, 1, out);
+  assert.match(out, /^- entry `100755 blob` \(expected `100644 blob`\)$/m);
+  assert.match(out, /a\.txt: its entry in F is 100755 blob, where the flip makes it 100644 blob/);
+});
+
+test('a binary flip file passes only as the flip head\'s file', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'flip-check-bin-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], {cwd: dir, encoding: 'utf8'}).trim();
+  const bytes = n => Buffer.from([0, 1, 2, 0, n, 255, 0]);
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'c.bin'), bytes(1));
+  writeFileSync(join(dir, 'other.txt'), 'x\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'base');
+  const base = git('rev-parse', 'HEAD');
+  git('checkout', '-q', '-b', 'flip');
+  writeFileSync(join(dir, 'c.bin'), bytes(2));
+  git('commit', '-q', '-am', 'flip');
+  const flip = git('rev-parse', 'HEAD');
+  git('checkout', '-q', '-b', 'h', base);
+  writeFileSync(join(dir, 'other.txt'), 'y\n');
+  git('commit', '-q', '-am', 'H');
+  const H = git('rev-parse', 'HEAD');
+  git('merge', '-q', '--no-ff', '-m', 'F', flip);
+  const F = git('rev-parse', 'HEAD');
+  writeFileSync(join(dir, 'c.bin'), bytes(3));
+  git('commit', '-q', '-am', 'F with another binary');
+  const replaced = git('rev-parse', 'HEAD');
+  writeFileSync(join(dir, 'notes.json'), '{}');
+  const run = f => spawnSync(process.execPath, [SCRIPT, H, f, base, flip, '--notes', join(dir, 'notes.json')], {cwd: dir, encoding: 'utf8'});
+  const good = run(F);
+  assert.equal(good.status, 0, good.stdout);
+  assert.match(good.stdout, /^- binary: F holds the flip head's file$/m);
+  const bad = run(replaced);
+  assert.equal(bad.status, 1, bad.stdout);
+  assert.match(bad.stdout, /c\.bin: a binary change that is not the flip head's file/);
+});

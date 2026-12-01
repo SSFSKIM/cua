@@ -1,30 +1,36 @@
 // Ruling 1368's check of commit F, the merge of the frozen head H into the macOS flip branch (#117 M5, refs #506): what
-// F changes on top of H is the flip's own diff and the conflicts' resolutions, nothing else.
+// F changes on top of H is the flip's own diff and the conflicts' resolutions, nothing else, and the flip's own diff is
+// all in F.
 //
-//   node docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs <H> <F> <base> <flipHead>   (from the repository root)
+//   node docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs <H> <F> <base> <flipHead> [--notes <file>]
+//   (from the repository root; the notes default to resolution-notes.json beside this script)
 //
-// The flip's files are `git diff --name-only <base> <flipHead>`. For each, every hunk of `git diff <H> <F>` is either
-// byte-identical (its body: the context, removed and added lines, not the @@ line, whose line numbers move) to a hunk of
-// the flip's own diff `git diff <base> <flipHead>` in that file, or another hunk, which must carry its note from
-// resolution-notes.json beside this script: {"<file>": {"<hunk id>": "<note>"}}, the id being the first 12 hex digits of
-// the SHA-256 of the hunk's body. The report prints hunks by their line ranges and ids, never their text (the
-// evidence's privacy scan, scripts/accept/privacy.mjs).
+// The flip's files are `git diff --name-only <base> <flipHead>`. In each, the hunks of `git diff <H> <F>` and of the
+// flip's own diff `git diff <base> <flipHead>` are paired one for one where their bodies (the context, removed and added
+// lines, not the @@ line, whose line numbers move) are byte-identical. Every hunk left unpaired needs its note, keyed by
+// the first 12 hex digits of the SHA-256 of its body: a hunk of `git diff H F` under "<id>" (a resolution), a hunk of
+// the flip's diff under "flip:<id>" (what replaced or absorbed it in F). Notes are {"<file>": {"<key>": "<note>"}}. The
+// report prints hunks by their line ranges and ids, never their text (the evidence's privacy scan,
+// scripts/accept/privacy.mjs).
 //
-// The check's own directory (this script, its notes and its report) is set apart from that list and named in the report:
-// an F built on top of the committed check carries it.
+// The check's own directory (this script, its notes and its report) is set apart from the file list and named in the
+// report: an F built on top of the committed check carries it.
 //
-// Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files, when another hunk has no note, or
-// when a note names no hunk of the diff; 2 on a usage error. The report goes to stdout and is deterministic: files in
-// git's path order, hunks in diff order.
+// Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files, or when an unpaired hunk has no note
+// or a note names no unpaired hunk; 2 on a usage error.
+// The report goes to stdout and is deterministic: files in git's path order, hunks in diff order.
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const [h, f, base, flipHead] = process.argv.slice(2);
-if (!flipHead) {
-  process.stderr.write('usage: node flip-merge-check.mjs <H> <F> <base> <flipHead>\n');
+const args = process.argv.slice(2);
+const notesAt = args.indexOf('--notes');
+const notesPath = notesAt === -1 ? join(dirname(fileURLToPath(import.meta.url)), 'resolution-notes.json') : args[notesAt + 1];
+const [h, f, base, flipHead] = notesAt === -1 ? args : [...args.slice(0, notesAt), ...args.slice(notesAt + 2)];
+if (!flipHead || !notesPath) {
+  process.stderr.write('usage: node flip-merge-check.mjs <H> <F> <base> <flipHead> [--notes <file>]\n');
   process.exit(2);
 }
 
@@ -52,8 +58,22 @@ function hunks(a, b, file) {
   });
 }
 
+// Pairs `mine` and `theirs` one for one by identical body, in order -> [mine's pairing flags, theirs' pairing flags].
+function pair(mine, theirs) {
+  const free = new Map();
+  theirs.forEach((x, i) => free.set(x.body, [...(free.get(x.body) ?? []), i]));
+  const theirsPaired = theirs.map(() => false);
+  const minePaired = mine.map(x => {
+    const queue = free.get(x.body);
+    if (!queue?.length) return false;
+    theirsPaired[queue.shift()] = true;
+    return true;
+  });
+  return [minePaired, theirsPaired];
+}
+
 const refs = {H: sha(h), F: sha(f), base: sha(base), flipHead: sha(flipHead)};
-const notes = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'resolution-notes.json'), 'utf8'));
+const notes = JSON.parse(readFileSync(notesPath, 'utf8'));
 const flipFiles = names(refs.base, refs.flipHead);
 const flipSet = new Set(flipFiles);
 // This check's own evidence directory, which the branch carries once the check is committed (an F that merges a later
@@ -67,34 +87,37 @@ const problems = [];
 const lines = ['# Commit F against H: the flip\'s diff and the resolutions (ruling 1368, refs #506)', '',
   `- H: \`${refs.H}\``, `- F: \`${refs.F}\``, `- base: \`${refs.base}\``, `- flip head: \`${refs.flipHead}\``,
   `- the flip's files: ${flipFiles.length}`, '',
-  'Each hunk of `git diff H F` is listed by its ranges and id (the first 12 hex digits of the SHA-256 of its body): `same`',
-  'when its body is byte-identical to a hunk of the flip\'s own diff in the file, `other` with its note otherwise.', ''];
+  'The hunks of `git diff H F` and of the flip\'s own diff are paired one for one by byte-identical body. Each hunk of',
+  '`git diff H F` is listed by its ranges and id (the first 12 hex digits of the SHA-256 of its body): `same` when',
+  'paired, `other` with its note otherwise. Each unpaired hunk of the flip\'s diff follows as `flip`, with the note that',
+  'says what replaced or absorbed it in F.', ''];
 const summary = [];
 for (const file of flipFiles) {
-  const flipBodies = new Set(hunks(refs.base, refs.flipHead, file).map(x => x.body));
   const fileNotes = notes[file] ?? {};
   const mine = hunks(refs.H, refs.F, file);
-  const same = mine.filter(x => flipBodies.has(x.body));
-  const other = mine.filter(x => !flipBodies.has(x.body));
-  summary.push(`| \`${file}\` | ${same.length} | ${other.length} |`);
+  const theirs = hunks(refs.base, refs.flipHead, file);
+  const [minePaired, theirsPaired] = pair(mine, theirs);
+  const keys = new Set();
+  const noted = (key, what) => {
+    keys.add(key);
+    if (!fileNotes[key]) problems.push(`${file}: ${what} has no note`);
+    return fileNotes[key] ?? 'NO NOTE';
+  };
   lines.push(`## ${file}`, '');
-  if (!mine.length) lines.push('No hunk: F has H\'s file.');
-  for (const x of mine) {
-    if (flipBodies.has(x.body)) { lines.push(`- same \`${x.id}\` \`@@ ${x.range} @@\``); continue; }
-    const note = fileNotes[x.id];
-    if (!note) problems.push(`${file}: hunk ${x.id} (@@ ${x.range} @@) has no note`);
-    lines.push(`- other \`${x.id}\` \`@@ ${x.range} @@\`: ${note ?? 'NO NOTE'}`);
-  }
-  const ids = new Set(other.map(x => x.id));
-  for (const id of Object.keys(fileNotes).sort()) if (!ids.has(id)) problems.push(`${file}: the note for ${id} names no other hunk of git diff H F`);
+  if (!mine.length) lines.push('- no hunk of git diff H F: F has H\'s file');
+  mine.forEach((x, i) => lines.push(minePaired[i] ? `- same \`${x.id}\` \`@@ ${x.range} @@\``
+    : `- other \`${x.id}\` \`@@ ${x.range} @@\`: ${noted(x.id, `hunk ${x.id} (@@ ${x.range} @@)`)}`));
+  theirs.forEach((x, i) => { if (!theirsPaired[i]) lines.push(`- flip \`${x.id}\` \`@@ ${x.range} @@\`: ${noted(`flip:${x.id}`, `the flip's hunk ${x.id} (@@ ${x.range} @@), not in F as it is,`)}`); });
+  for (const key of Object.keys(fileNotes).sort()) if (!keys.has(key)) problems.push(`${file}: the note for ${key} names no unpaired hunk`);
+  summary.push(`| \`${file}\` | ${minePaired.filter(Boolean).length} | ${minePaired.filter(x => !x).length} | ${theirsPaired.filter(x => !x).length} |`);
   lines.push('');
 }
 for (const file of Object.keys(notes).sort()) if (!flipSet.has(file)) problems.push(`${file}: a note for a file outside the flip's files`);
 
-lines.push('## Summary', '', '| file | same | other |', '|---|---|---|', ...summary, '');
+lines.push('## Summary', '', '| file | same | other | flip unpaired |', '|---|---|---|---|', ...summary, '');
 lines.push(outside.length ? `Assertion FAILED: ${outside.length} file(s) of git diff --name-only H F are outside the flip's ${flipFiles.length}: ${outside.join(', ')}`
   : `Assertion passed: every file of git diff --name-only H F (${changed.length - evidence.length}) is one of the flip's ${flipFiles.length}.`);
 lines.push(evidence.length ? `This check's own evidence, set apart: ${evidence.join(', ')}.` : 'This check\'s own evidence is not in git diff H F.');
-lines.push(problems.length ? `Notes FAILED: ${problems.join('; ')}` : 'Notes passed: every other hunk has its note, and every note names one.');
+lines.push(problems.length ? `Check FAILED: ${problems.join('; ')}` : 'Check passed: every unpaired hunk on either side has its note, and every note names one.');
 process.stdout.write(`${lines.join('\n')}\n`);
 process.exit(outside.length || problems.length ? 1 : 0);

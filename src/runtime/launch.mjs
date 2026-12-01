@@ -210,9 +210,8 @@ import {SEATBELT_EXEC} from '../sandbox/seatbelt.mjs';
 import {helperFor} from '../sandbox/linux.mjs';
 import {removeCompatSettings, SESSION_ID, writeCompatSettings} from '../sandbox/compat-settings.mjs';
 import {approveCandidate, engineDirectory, enginePaths, installedEngine} from './engine.mjs';
-import {outdatedRemedy} from './engine-minimum.mjs';
 import {readBuildFailure} from './engine-build-failure.mjs';
-import {missingEngine, staleSlotIn} from './engine-notice.mjs';
+import {missingEngine, remedyFor, staleSlotIn, versionWords} from './engine-notice.mjs';
 import {engineSettingsPath, readEngineSettings} from './engine-sign.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION, belowMinimum, plistString} from '../services/engine/client.mjs';
 import {cursorContext, cursorEnv} from './cursor-identity.mjs';
@@ -585,7 +584,7 @@ export function nativeEngineFor({env, platform = 'darwin', home, requestedHost =
   if (belowMinimum(app.engineVersion, minimumVersion)) {
     const found = pending();
     if (setting.reason !== 'default' || requestedHost === 'cua')
-      fail('engine_outdated', `${engineSource(setting.reason, 'cua')} selects cua's own engine, and the approved engine on this Mac (${app.bundlePath}) is version ${app.engineVersion}, older than ${minimumVersion}, the oldest this cua drives: ${outdatedRemedy(found, minimumVersion)}; ${rollback}`);
+      fail('engine_outdated', `${engineSource(setting.reason, 'cua')} selects cua's own engine, and the approved engine on this Mac (${app.bundlePath}) is ${versionWords(app.engineVersion)}, older than ${minimumVersion}, the oldest this cua drives: ${remedyFor(found, minimumVersion)}; ${rollback}`);
     return {engine: 'vendor', reason: 'engine_outdated', status: 'warn', outdated: {bundlePath: app.bundlePath, engineVersion: app.engineVersion, build: app.build}, minimum: minimumVersion, pending: found};
   }
   return {engine: 'cua', reason: setting.reason, status: 'pass', app: {bundlePath: app.bundlePath, engineVersion: app.engineVersion, build: app.build}};

@@ -19,14 +19,15 @@ import {configuredIdentity, signatureReport} from './engine-sign.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION, versionParts} from '../services/engine/client.mjs';
 
 // A notice crosses to remote clients (src/mcp/connection.mjs withEngineFallback, src/mcp/http.mjs), and a bundle's
-// version and build are its Info.plist's own text (bundleIdentity takes any non-empty string): only a version this cua
-// reads and a build id (hex, as engine-bundle.mjs engineBuild gives it) are quoted; anything else is said in fixed words.
+// version and build are its Info.plist's own text (bundleIdentity takes any non-empty string): only a build id (hex, as
+// engine-bundle.mjs engineBuild gives it) and the parsed major.minor.patch of a version this cua reads are quoted, never
+// its build metadata or prerelease text (ruling 1374); anything else is said in fixed words.
 const BUILD_ID = /^[0-9a-f]{12,64}$/;
 const buildWords = build => (BUILD_ID.test(String(build)) ? `build ${shortBuild(build)}` : 'a build of unreadable id');
-const versionWords = version => (versionParts(version) ? `version ${version}` : 'a version this cua cannot read');
-// outdatedRemedy, with a pending build's id quoted only when it is one (its version is read: it meets the minimum).
-const remedyFor = (pending, minimum) => (pendingMeetsMinimum(pending, minimum) && !BUILD_ID.test(String(pending.build))
-  ? `a newer build (of unreadable id, version ${pending.engineVersion}) is pending beside it: approve it with \`cua engine approve\` with the owner at the console`
+export const versionWords = version => (versionParts(version) ? `version ${versionParts(version).join('.')}` : 'a version this cua cannot read');
+// outdatedRemedy's words, a pending build's id and version quoted as above (its version is read: it meets the minimum).
+export const remedyFor = (pending, minimum) => (pendingMeetsMinimum(pending, minimum)
+  ? `a newer build (${BUILD_ID.test(String(pending.build)) ? shortBuild(pending.build) : 'of unreadable id'}, ${versionWords(pending.engineVersion)}) is pending beside it: approve it with \`cua engine approve\` with the owner at the console`
   : outdatedRemedy(pending, minimum));
 
 const BUILD_THEN_APPROVE = 'run `cua install --engine`, then `cua engine approve` with the owner at the console';

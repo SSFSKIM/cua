@@ -221,3 +221,45 @@ test('the stale slot in place: the session notice, the refusals and repl.host na
   const plain = await session(t, {home, engine: {...engineWith({pending: stale}), staleSlot: () => false}});
   assert.match(plain.results[0]._meta[ENGINE_NOTICE_META], /; to use cua's engine, build it with `cua install --engine`/);
 });
+
+// Ruling 1374: a version is quoted as its parsed major.minor.patch alone on every surface a remote client reads (the
+// session's notice, the refusal an open carries across, an explicit selection's refusal) and in repl.host: no build
+// metadata, no prerelease text.
+test('every surface quotes an engine version as major.minor.patch alone: the notice, the refusals, repl.host', async t => {
+  const META = /workstation|internal/;
+  const stale = {build: 'c'.repeat(64), engineVersion: '0.1.0+workstation.internal', bundlePath: '/e/pending/cua Engine.app', builtAt: null};
+  const compatible = {build: 'd'.repeat(64), engineVersion: '0.3.0+workstation.internal', bundlePath: '/e/pending/cua Engine.app', builtAt: null};
+  const outdatedApp = {...APP, engineVersion: '0.1.0+workstation.internal'};
+  const home = fakeInstalledHome(t, {host: DARWIN});
+  const s = shortScratch('cua-version-');
+  t.after(s.cleanup);
+  const bare = realpathSync(s.dir);
+  const surfaces = [];
+  // Missing engine, a stale build pending: the notice, the refusal across, the explicit refusal.
+  const missing = engineWith({pending: stale});
+  const served = await session(t, {home, engine: missing});
+  surfaces.push(['notice (missing)', served.results?.[0]._meta[ENGINE_NOTICE_META]]);
+  const refused = await session(t, {home: bare, engine: missing});
+  surfaces.push(['refusal across (missing)', refused.error?.engineNotice]);
+  const explicit = await session(t, {home, env: {CUA_NATIVE_ENGINE: 'cua'}, engine: missing});
+  surfaces.push(['explicit refusal (missing)', explicit.error?.message]);
+  // An approved engine below the minimum, a compatible build pending: the notice, the refusal across, the explicit refusal.
+  const outdated = engineWith({installed: outdatedApp, pending: compatible});
+  const servedOld = await session(t, {home, engine: outdated});
+  surfaces.push(['notice (outdated)', servedOld.results?.[0]._meta[ENGINE_NOTICE_META]]);
+  const refusedOld = await session(t, {home: bare, engine: outdated});
+  surfaces.push(['refusal across (outdated)', refusedOld.error?.engineNotice]);
+  const explicitOld = await session(t, {home, env: {CUA_NATIVE_ENGINE: 'cua'}, engine: outdated});
+  surfaces.push(['explicit refusal (outdated)', explicitOld.error?.message]);
+  for (const engine of [missing, outdated]) {
+    const report = await inspectRuntime({home, env: {HOME: SCRATCH_HOME, CUA_SHIM_SURFACES: 'computer'}, host: DARWIN, engine,
+      inspectHelper: async () => ({socket: '/x', holders: []}), inspectSecrets: async () => ({dir: '/none', exists: false}), inspectAgent: async () => [], inspectChrome: async () => [],
+      verifySignatures: async () => [], resolveOwnNode: () => process.execPath});
+    surfaces.push(['repl.host', report.checks.find(check => check.name === 'repl.host').detail]);
+  }
+  for (const [label, text] of surfaces) {
+    assert.equal(typeof text, 'string', label);
+    assert.doesNotMatch(text, META, `${label}: ${text}`);
+    assert.match(text, /version 0\.[13]\.0\b/, `${label}: ${text}`);
+  }
+});

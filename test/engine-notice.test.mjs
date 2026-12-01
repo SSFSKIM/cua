@@ -98,6 +98,20 @@ test('the stale slot in place: the remedy removes the slot, then approves, and i
 
 // A bundle's Info.plist is the bundle's own text, and a notice crosses to remote clients: a version this cua cannot
 // read and a build that is not a build id are said in fixed words (F's review, P1-3).
+// Only the parsed major.minor.patch is quoted (ruling 1374): build metadata (`+host`) and prerelease text never reach a
+// notice, which crosses to remote clients.
+test('a notice quotes a version as its major.minor.patch alone: no build metadata, no prerelease text', () => {
+  const stale = engineFallback({selection: NOT_INSTALLED, pending: {...PENDING, engineVersion: '0.1.0+workstation.internal'}, minimum: MINIMUM});
+  assert.equal(stale.why, 'no approved cua engine (build a1b2c3d4e5f6 pending is version 0.1.0, older than 0.2.0, the oldest this cua drives)');
+  const prerelease = engineFallback({selection: NOT_INSTALLED, pending: {...PENDING, engineVersion: '0.3.0-workstation.internal'}, minimum: MINIMUM});
+  assert.equal(prerelease.why, 'no approved cua engine (build a1b2c3d4e5f6 pending is a version this cua cannot read, older than 0.2.0, the oldest this cua drives)');
+  const outdated = {engine: 'vendor', reason: 'engine_outdated', status: 'warn', outdated: {bundlePath: '/e/cua Engine.app', engineVersion: '0.1.0+workstation.internal', build: 'b'.repeat(64)},
+    minimum: MINIMUM, pending: {...PENDING, engineVersion: '0.3.0+workstation.internal'}};
+  assert.deepEqual(engineFallback({selection: outdated}), {why: 'the approved cua engine is version 0.1.0, older than 0.2.0, the oldest this cua drives',
+    remedy: 'a newer build (a1b2c3d4e5f6, version 0.3.0) is pending beside it: approve it with `cua engine approve` with the owner at the console'});
+  for (const fallback of [stale, prerelease, engineFallback({selection: outdated})]) assert.doesNotMatch(JSON.stringify(fallback), /workstation|internal/);
+});
+
 test('a notice says a malformed version or build in fixed words, never their text', () => {
   const PATH_VERSION = '0.1.0 /Users/alice/secret', PATH_BUILD = '/Users/alice/x'.padEnd(64, 'z');
   assert.deepEqual(engineFallback({selection: NOT_INSTALLED, pending: {...PENDING, engineVersion: PATH_VERSION}, minimum: MINIMUM}).why,

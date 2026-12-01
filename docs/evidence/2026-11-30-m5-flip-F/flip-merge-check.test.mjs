@@ -16,7 +16,7 @@ const TEN = Array.from({length: 10}, (_, i) => `line ${i + 1}`);
 function scratchRepo(t) {
   const dir = mkdtempSync(join(tmpdir(), 'flip-check-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], {cwd: dir, encoding: 'utf8'}).trim();
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {cwd: dir, encoding: 'utf8'}).trim();
   const write = (file, lines) => writeFileSync(join(dir, file), `${lines.join('\n')}\n`);
   git('init', '-q', '-b', 'main');
   write('a.txt', TEN);
@@ -91,7 +91,7 @@ test('an F that changes a flip file\'s mode fails, naming the entry the flip mak
 function planted(t, {base, flip, h}) {
   const dir = mkdtempSync(join(tmpdir(), 'flip-check-planted-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '--literal-pathspecs', ...args], {cwd: dir, encoding: 'utf8'}).trim();
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '--literal-pathspecs', ...args], {cwd: dir, encoding: 'utf8'}).trim();
   const apply = changes => {
     for (const [file, change] of Object.entries(changes)) {
       if (change === null) git('rm', '-q', '--', file);

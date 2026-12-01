@@ -1,112 +1,127 @@
 {
   ".claude-plugin/marketplace.json": {
-    "6d5cae5d250d": "Conflict (plugins[0] description and version). The version is H's, 0.31.4. The plugin's description is H's Linux wording (cua's own runtime and engine, the only one there since cua 0.30.0; the plugin copy's bin/cua.mjs install) with the flip's macOS clause (cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor). The hunk also rewords the top-level description, auto-merged as H's ('on macOS through OpenAI's computer-use stack'), to the flip's intent: cua's own engine on both, OpenAI's stack macOS's fallback and way back.",
-    "flip:f8b99250824b": "Replaced in F by 6d5cae5d250d, whose note says how."
+    "6d5cae5d250d#1": "Conflict (plugins[0] description and version). The version is H's, 0.31.4. The plugin's description is H's Linux wording (cua's own runtime and engine, the only one there since cua 0.30.0; the plugin copy's bin/cua.mjs install) with the flip's macOS clause (cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor). The hunk also rewords the top-level description, auto-merged as H's ('on macOS through OpenAI's computer-use stack'), to the flip's intent: cua's own engine on both, OpenAI's stack macOS's fallback and way back.",
+    "flip:f8b99250824b#1": "Replaced in F by 6d5cae5d250d#1, whose note says how."
   },
   ".claude-plugin/plugin.json": {
-    "528566e52039": "Conflict (description and version). The version is H's, 0.31.4. The description is H's (on Linux cua's own engine, the only one there since cua 0.30.0; cua's own runtime under CUA_HOME on Linux, which needs no OpenAI package) with its macOS clause replaced by the flip's: cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor and on a Mac with no approved engine of cua's.",
-    "flip:fd2b143ff26b": "Replaced in F by 528566e52039, whose note says how."
+    "528566e52039#1": "Conflict (description and version). The version is H's, 0.31.4. The description is H's (on Linux cua's own engine, the only one there since cua 0.30.0; cua's own runtime under CUA_HOME on Linux, which needs no OpenAI package) with its macOS clause replaced by the flip's: cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor and on a Mac with no approved engine of cua's.",
+    "flip:fd2b143ff26b#1": "Replaced in F by 528566e52039#1, whose note says how."
   },
   "README.md": {
-    "18b66a23e832": "The flip's App approvals paragraph with one clause dropped: 'on Linux cua's same policy asks for the vendor's engine too' no longer holds once H retired the vendor's engine from Linux (cua 0.30.0, #171 M6b). Everything else is the flip's text, rewrapped.",
-    "36ed92539c57": "Auto-merged, then the first half of a conflict: the flip's 'Native engine (macOS)' and 'The first-run state' paragraphs as they are. The hunk differs from the flip's only in context: H's Linux row of the selection table (runtime_not_installed) and H's opening of the Node paragraph (macOS's and Linux's Node lookups).",
-    "412e8012f29c": "Conflict (Configuration table). CUA_REPL_HOST: the flip's row with H's Linux refusal (runtime_not_installed, or repl_host_node for a CUA_NODE missing or older than 24). CUA_NODE: H's row (the flip left the base's). CUA_NATIVE_ENGINE: H's row (Linux takes only cua, vendor refused as engine_retired since cua 0.30.0; cua-engine 0.4.5 or later; every Linux selection refused without one) with the flip's macOS intent: default cua, the approved engine where one this cua drives is approved, else the vendor engine and host with a doctor warning; minimum 0.2.0 (builds before it report 0.1.0); CUA_NATIVE_ENGINE=vendor or \"engine\": \"vendor\" the way back until #117's M6.",
-    "da4c7cfc2ae4": "Conflict (Requirements list). The flip's bullets as they are (cua's engine the macOS default at 0.2.0 or later; the vendor engine the fallback and rollback; the vendor CODEX_HOME until #117's M6). The hunk differs from the flip's only in context: H's Linux sentence on the runtime bullet (cua install places cua's own runtime there; cua 0.30.0 removed the vendor's engine), kept.",
-    "dea1bd27dde2": "Conflict (the own host's Node paragraph). H's paragraph (macOS's and Linux's Node lookups; a Linux session with no Node refused as runtime_not_installed, naming this cua's installer or CUA_NODE) with the flip's edits applied: a macOS computer session on the default engine with no Node 24 keeps the vendor host and engine (own_host_node_unavailable); an explicit selection of cua's engine is refused instead (repl_host_node); CUA_REPL_HOST=vendor is the rollback for the host; an explicit CUA_REPL_HOST=cua also refuses with no approved engine (engine_not_installed, engine_outdated). Rewrapped.",
-    "flip:8dfec170098a": "Replaced in F by 18b66a23e832, whose note says how.",
-    "flip:93480582fea0": "Replaced in F by da4c7cfc2ae4, whose note says how.",
-    "flip:96bd339bae51": "Replaced in F by 412e8012f29c, whose note says how.",
-    "flip:afa82f67de0c": "Replaced in F by 36ed92539c57, whose note says how.",
-    "flip:c9d4c074b769": "Replaced in F by dea1bd27dde2, whose note says how."
+    "18b66a23e832#1": "The flip's App approvals paragraph with one clause dropped: 'on Linux cua's same policy asks for the vendor's engine too' no longer holds once H retired the vendor's engine from Linux (cua 0.30.0, #171 M6b). Everything else is the flip's text, rewrapped.",
+    "36ed92539c57#1": "Auto-merged, then the first half of a conflict: the flip's 'Native engine (macOS)' and 'The first-run state' paragraphs as they are. The hunk differs from the flip's only in context: H's Linux row of the selection table (runtime_not_installed) and H's opening of the Node paragraph (macOS's and Linux's Node lookups).",
+    "412e8012f29c#1": "Conflict (Configuration table). CUA_REPL_HOST: the flip's row with H's Linux refusal (runtime_not_installed, or repl_host_node for a CUA_NODE missing or older than 24). CUA_NODE: H's row (the flip left the base's). CUA_NATIVE_ENGINE: H's row (Linux takes only cua, vendor refused as engine_retired since cua 0.30.0; cua-engine 0.4.5 or later; every Linux selection refused without one) with the flip's macOS intent: default cua, the approved engine where one this cua drives is approved, else the vendor engine and host with a doctor warning; minimum 0.2.0 (builds before it report 0.1.0); CUA_NATIVE_ENGINE=vendor or \"engine\": \"vendor\" the way back until #117's M6.",
+    "da4c7cfc2ae4#1": "Conflict (Requirements list). The flip's bullets as they are (cua's engine the macOS default at 0.2.0 or later; the vendor engine the fallback and rollback; the vendor CODEX_HOME until #117's M6). The hunk differs from the flip's only in context: H's Linux sentence on the runtime bullet (cua install places cua's own runtime there; cua 0.30.0 removed the vendor's engine), kept.",
+    "dea1bd27dde2#1": "Conflict (the own host's Node paragraph). H's paragraph (macOS's and Linux's Node lookups; a Linux session with no Node refused as runtime_not_installed, naming this cua's installer or CUA_NODE) with the flip's edits applied: a macOS computer session on the default engine with no Node 24 keeps the vendor host and engine (own_host_node_unavailable); an explicit selection of cua's engine is refused instead (repl_host_node); CUA_REPL_HOST=vendor is the rollback for the host; an explicit CUA_REPL_HOST=cua also refuses with no approved engine (engine_not_installed, engine_outdated). Rewrapped.",
+    "flip:8dfec170098a#1": "Replaced in F by 18b66a23e832#1, whose note says how.",
+    "flip:93480582fea0#1": "Replaced in F by da4c7cfc2ae4#1, whose note says how.",
+    "flip:96bd339bae51#1": "Replaced in F by 412e8012f29c#1, whose note says how.",
+    "flip:afa82f67de0c#1": "Replaced in F by 36ed92539c57#1, whose note says how.",
+    "flip:c9d4c074b769#1": "Replaced in F by dea1bd27dde2#1, whose note says how."
   },
   "package.json": {
-    "7fd62a01ee73": "Conflict (description). H's wording (cua's own runtime and engine on Linux) with the flip's macOS default: cua's own engine on macOS, OpenAI's computer-use runtime the alternative there.",
-    "flip:3f759fcaa18f": "Replaced in F by 7fd62a01ee73, whose note says how."
+    "7fd62a01ee73#1": "Conflict (description). H's wording (cua's own runtime and engine on Linux) with the flip's macOS default: cua's own engine on macOS, OpenAI's computer-use runtime the alternative there.",
+    "flip:3f759fcaa18f#1": "Replaced in F by 7fd62a01ee73#1, whose note says how."
   },
   "scripts/repl-parity/selection.mjs": {
-    "e215ecc86960": "Auto-merged: the flip's ORACLE_DEFAULT_ENGINE='cua' and its comment as they are. The hunk differs from the flip's only in context: H's INVALID_LINUX_ENGINE lines (#171 M6b).",
-    "flip:0902efa76eaa": "Replaced in F by e215ecc86960, whose note says how."
+    "e215ecc86960#1": "Auto-merged: the flip's ORACLE_DEFAULT_ENGINE='cua' and its comment as they are. The hunk differs from the flip's only in context: H's INVALID_LINUX_ENGINE lines (#171 M6b).",
+    "flip:0902efa76eaa#1": "Replaced in F by e215ecc86960#1, whose note says how."
   },
   "src/mcp/connection.mjs": {
-    "12edd94ebfda": "Conflict (the open's selection). H's replHostFor call (with arch, and its Linux engine comment), then the flip's engineFallbackFor read for the first js result's notice. The flip's added lines are unchanged; only their context is H's.",
-    "1f3997a76115": "Auto-merged: the flip's withEngineFallback and the runtime resolve wrapped in it, as they are. The hunk differs from the flip's only in context: H's comment on the Linux run/ guard (#589, #171 M6b).",
-    "6f3f921c95b0": "Conflict (imports). Both sides' names from launch.mjs: H's assertRunOutsideVendorTree and the flip's nativeEngineFor; plus the flip's engine-notice.mjs and CuaError imports.",
-    "flip:8c1b3d690643": "Replaced in F by 1f3997a76115, whose note says how.",
-    "flip:a12ee23c596a": "Replaced in F by 12edd94ebfda, whose note says how.",
-    "flip:ae7eead73713": "Replaced in F by 6f3f921c95b0, whose note says how."
+    "12edd94ebfda#1": "Conflict (the open's selection). H's replHostFor call (with arch, and its Linux engine comment), then the flip's engineFallbackFor read for the first js result's notice. The flip's added lines are unchanged; only their context is H's.",
+    "1f3997a76115#1": "Auto-merged: the flip's withEngineFallback and the runtime resolve wrapped in it, as they are. The hunk differs from the flip's only in context: H's comment on the Linux run/ guard (#589, #171 M6b).",
+    "6f3f921c95b0#1": "Conflict (imports). Both sides' names from launch.mjs: H's assertRunOutsideVendorTree and the flip's nativeEngineFor; plus the flip's engine-notice.mjs and CuaError imports.",
+    "flip:8c1b3d690643#1": "Replaced in F by 1f3997a76115#1, whose note says how.",
+    "flip:a12ee23c596a#1": "Replaced in F by 12edd94ebfda#1, whose note says how.",
+    "flip:ae7eead73713#1": "Replaced in F by 6f3f921c95b0#1, whose note says how."
   },
   "src/mcp/http.mjs": {
-    "491e048432c0": "The flip's RUNTIME_MISSING and its remote install step, with F's review P1-1: INSTALL_RUNTIME is per platform. macOS keeps the flip's words. Linux gets a path-free instruction to use the serving plugin copy's bin/cua.mjs install and the device's own diagnosis, because H requires that copy's installer (#171 M6a). Context: H's jsonl.mjs import.",
-    "84e7aec72f75": "F's review P1-1: createMcpHttp takes the device's `platform` (process.platform by default), which picks INSTALL_RUNTIME's words.",
-    "9eb39a943d54": "The flip's open-refusal words (the code, a missing runtime's fixed prerequisite, the engine notice), with F's review P1-1: the prerequisite is the one for the device's platform.",
-    "flip:6b2a91b78132": "Replaced in F by 9eb39a943d54, whose note says how.",
-    "flip:9d856ae39a8a": "Replaced in F by 491e048432c0, whose note says how."
+    "491e048432c0#1": "The flip's RUNTIME_MISSING and its remote install step, with F's review P1-1: INSTALL_RUNTIME is per platform. macOS keeps the flip's words. Linux gets a path-free instruction to use the serving plugin copy's bin/cua.mjs install and the device's own diagnosis, because H requires that copy's installer (#171 M6a). Context: H's jsonl.mjs import.",
+    "84e7aec72f75#1": "F's review P1-1: createMcpHttp takes the device's `platform` (process.platform by default), which picks INSTALL_RUNTIME's words.",
+    "9eb39a943d54#1": "The flip's open-refusal words (the code, a missing runtime's fixed prerequisite, the engine notice), with F's review P1-1: the prerequisite is the one for the device's platform.",
+    "flip:6b2a91b78132#1": "Replaced in F by 9eb39a943d54#1, whose note says how.",
+    "flip:9d856ae39a8a#1": "Replaced in F by 491e048432c0#1, whose note says how."
   },
   "src/runtime/doctor-engine.mjs": {
-    "0659d8450fc9": "Conflict (notInUseRow's parts and installState); H and the flip changed the same code. notInUseRow is the flip's: installState gets the builds, and the outdated remedy is pushed only when no fallback line says it first. installState keeps both intents. From H, the scalpel-3#5 advice: for a pending build below the minimum, install and then approve; where the bundle at the approved path already is this plugin's source signed by the configured identity, remove the pending slot and then approve. From the flip (ruling 1148), the pending build that is named and judged is builds.pending (engine-minimum.mjs pendingEngine), the one the session's notice reads. Where pendingEngine names no bundle, the slot's own read (facts.pending) stands in and is still the build to approve, as H's test holds. The advice to remove the slot is given only when the pending build is in the slot (facts.pending), never for a pending build at the approved path. F's review P1-2: removesStaleSlot (now exported from engine-notice.mjs, with pendingOf), the predicate behind the remove-then-approve advice, also makes the default's fallback open the row with its reason alone, so that advice is the row's one instruction.",
-    "a1211ab1e856": "The flip's engine-notice.mjs import, which also takes pendingOf and removesStaleSlot, now defined there so that the session notice and this row share them (F's review, the stale slot in place).",
-    "e63db3e2a961": "The flip's fallback read for the engine row, which also passes staleSlot (removesStaleSlot on this row's facts and builds), so the fallback's remedy agrees with the bundle's state (F's review, the stale slot in place).",
-    "flip:5c5c0fd991f5": "Replaced in F by e63db3e2a961, whose note says how.",
-    "flip:631d3ce5788b": "Replaced in F by a1211ab1e856, whose note says how.",
-    "flip:c7e1d07536c2": "Replaced in F by 0659d8450fc9, whose note says how."
+    "e63db3e2a961#1": "The flip's fallback read for the engine row, which also passes staleSlot (removesStaleSlot on this row's facts and builds), so the fallback's remedy agrees with the bundle's state (F's review, the stale slot in place).",
+    "flip:5c5c0fd991f5#1": "Replaced in F by e63db3e2a961#1, whose note says how.",
+    "flip:631d3ce5788b#1": "Replaced in F by 5f0044d12724#1, whose note says how.",
+    "flip:c7e1d07536c2#1": "Replaced in F by 44debdce5172#1, whose note says how.",
+    "5f0044d12724#1": "The flip's imports: engine-notice.mjs, which also takes pendingOf and removesStaleSlot, now defined there so that the session notice and this row share them (F's review, the stale slot in place). After F's closing check (ruling 1374), the pending build is read by engine.mjs approveCandidate, what `cua engine approve` would take (imported from engine.mjs), in place of engine-minimum.mjs pendingEngine.",
+    "aed810316eee#1": "F's closing check (ruling 1374): defaultPendingEngine reads engine.mjs approveCandidate, what `cua engine approve` would take (a bundle in the pending slot first, else pendingEngine's answer), so the row's remedy names the build approve takes. Not in the flip's diff: H's line, which the flip leaves as it is, changed in F.",
+    "44debdce5172#1": "Conflict (notInUseRow's parts and installState); H and the flip changed the same code. notInUseRow is the flip's: installState gets the builds, and the outdated remedy is pushed only when no fallback line says it first. installState keeps both intents. From H, the scalpel-3#5 advice: for a pending build below the minimum, install and then approve; where the bundle at the approved path already is this plugin's source signed by the configured identity, remove the pending slot and then approve. From the flip (ruling 1148), the pending build that is named and judged is builds.pending (engine-minimum.mjs pendingEngine), the one the session's notice reads. Where pendingEngine names no bundle, the slot's own read (facts.pending) stands in and is still the build to approve, as H's test holds. The advice to remove the slot is given only when the pending build is in the slot (facts.pending), never for a pending build at the approved path. F's review P1-2: removesStaleSlot (now exported from engine-notice.mjs, with pendingOf), the predicate behind the remove-then-approve advice, also makes the default's fallback open the row with its reason alone, so that advice is the row's one instruction. After F's closing check (ruling 1374), builds.pending is engine.mjs approveCandidate, what `cua engine approve` would take (installState's comment says so).",
+    "e253d07557b2#1": "F's closing check (ruling 1374): buildWords' comment names engine.mjs approveCandidate, what `cua engine approve` would take, as builds.pending's source. Comment only; not in the flip's diff."
   },
   "src/runtime/doctor.mjs": {
-    "877ea7d6a7c0": "Auto-merged: the flip's import swap (engine-notice.mjs in place of outdatedRemedy) as it is. The hunk differs from the flip's only in context: H's launch.mjs import list.",
-    "9bacdb375b0a": "Conflict (repl.host's words). Both intents: H's refusal hint after the message (the context line), and the flip's notice passed to REPL_HOST_REASONS, so engine_not_installed and engine_outdated give the session's own line (ruling 1148). The flip's lines are unchanged; their context also holds H's replHostSelection(host) calls.",
-    "flip:aec6fe511457": "Replaced in F by 877ea7d6a7c0, whose note says how.",
-    "flip:c8080355e656": "Replaced in F by 9bacdb375b0a, whose note says how."
+    "9bacdb375b0a#1": "Conflict (repl.host's words). Both intents: H's refusal hint after the message (the context line), and the flip's notice passed to REPL_HOST_REASONS, so engine_not_installed and engine_outdated give the session's own line (ruling 1148). The flip's lines are unchanged; their context also holds H's replHostSelection(host) calls.",
+    "flip:aec6fe511457#1": "Replaced in F by b1841864cb92#1, whose note says how.",
+    "flip:c8080355e656#1": "Replaced in F by 9bacdb375b0a#1, whose note says how.",
+    "b1841864cb92#1": "The flip's import swap (engine-notice.mjs in place of outdatedRemedy) as it is, its context H's launch.mjs import list. After F's closing check (ruling 1374), engine.mjs's import also takes approveCandidate and engine-minimum.mjs's pendingEngine import is gone.",
+    "6ed1b130756b#1": "F's closing check (ruling 1374): sharedEngineInputs' default pending read is engine.mjs approveCandidate, what `cua engine approve` would take, so the selection, repl.host and the engine row read the build approve takes. Not in the flip's diff: H's line changed in F."
   },
   "src/runtime/engine-notice.mjs": {
-    "7dd8963b85a2": "The flip's new engine-notice.mjs, with F's review P1-3: a notice quotes a version only when versionParts reads it and a build only when it is a hex build id, and says anything else in fixed words, because a bundle's Info.plist text crosses to remote clients. After the review, the stale slot in place (removesStaleSlot, now in engine-notice.mjs) also sets the remedy wherever the fallback's line appears: remove the slot, then approve, never install then approve. The default read (staleSlotIn) takes the approved location (doctor's shared read, else one codesign) and this plugin's engine build, and only when a stale pending build is the reason.",
-    "flip:59f30514ed7b": "Replaced in F by 7dd8963b85a2, whose note says how."
+    "flip:59f30514ed7b#1": "Replaced in F by 0b5789ef43f4#1, whose note says how.",
+    "0b5789ef43f4#1": "The flip's new engine-notice.mjs, with F's review P1-3: a notice quotes a version only when versionParts reads it and a build only when it is a hex build id, and says anything else in fixed words, because a bundle's Info.plist text crosses to remote clients. After the review, the stale slot in place (removesStaleSlot, now in engine-notice.mjs) also sets the remedy wherever the fallback's line appears: remove the slot, then approve, never install then approve. The default read (staleSlotIn) takes the approved location (doctor's shared read, else one codesign) and this plugin's engine build, and only when a stale pending build is the reason. After F's closing check (ruling 1374): every default pending read is engine.mjs approveCandidate, what `cua engine approve` would take; missingEngine asks staleSlot whenever a below-minimum build is pending, whatever a failure's age or a missing builtAt; and a version is quoted as its parsed major.minor.patch alone (versionWords, remedyFor), never build metadata or prerelease text."
   },
   "src/runtime/install.mjs": {
-    "687439c544c4": "Conflict (imports). The flip's imports (engine-build-failure, engine-minimum, the macOS minimum, replHostFor, hostSettingsFrom) beside H's vendor-tree.mjs import; H's removal of the deb constants (DEB_TOOLS, DEB_PAYLOAD) is kept. The flip's lines are unchanged; their context is H's.",
-    "flip:2c04fcce3caa": "Replaced in F by 687439c544c4, whose note says how."
+    "flip:2c04fcce3caa#1": "Replaced in F by 3fcadbb86791#1, whose note says how.",
+    "3fcadbb86791#1": "Conflict (imports). The flip's imports (engine-build-failure, engine-minimum, the macOS minimum, replHostFor, hostSettingsFrom) beside H's vendor-tree.mjs import; H's removal of the deb constants (DEB_TOOLS, DEB_PAYLOAD) is kept. After F's closing check (ruling 1374), engine.mjs's import also takes approveCandidate and engine-minimum.mjs's import takes pendingMeetsMinimum alone.",
+    "dd922f6d3533#1": "The flip's installMacosEngine warning (cause, serves, pending), as it is but for F's closing check (ruling 1374): the default pending read is engine.mjs approveCandidate, what `cua engine approve` would take, in place of engine-minimum.mjs pendingEngine, so the warning's approvable build is the one approve takes.",
+    "flip:5e55c76b6629#1": "Replaced in F by dd922f6d3533#1, whose note says how."
   },
   "src/runtime/launch.mjs": {
-    "462f12fef676": "Conflict (nativeEngineFor's parameters and setting). Both: H's probeTimeoutMs passed to linuxEngineFor and engineSetting(..., platform); the flip's buildFailure parameter and its default read (engine-build-failure.mjs readBuildFailure). The flip's +/- lines are those of its own hunk on H's lines. After the review, nativeEngineFor also takes a staleSlot seam (default engine-notice.mjs staleSlotIn), so an explicit selection's engine_not_installed refusal names removing a stale slot rather than install then approve.",
-    "80aa546e4f5d": "The flip's engine-build-failure and engine-notice imports, the latter also taking staleSlotIn (F's review, the stale slot in place).",
-    "c1da6e846c5b": "Conflict (DEFAULT_NATIVE_ENGINES). The flip's darwin: 'cua' and its macOS comment, with H's Linux sentence (since M6a a home without an engine this cua can drive is refused, naming the installer) in place of the flip's stale 'keeps the vendor's, with a warning', and H's export VENDOR_ENGINE_RETIRED_IN = '0.30.0'.",
-    "flip:5d69635ddf04": "Replaced in F by c1da6e846c5b, whose note says how.",
-    "flip:a0e6e61bce18": "Replaced in F by 462f12fef676, whose note says how.",
-    "flip:cb0dc23770b1": "Replaced in F by 80aa546e4f5d, whose note says how."
+    "c1da6e846c5b#1": "Conflict (DEFAULT_NATIVE_ENGINES). The flip's darwin: 'cua' and its macOS comment, with H's Linux sentence (since M6a a home without an engine this cua can drive is refused, naming the installer) in place of the flip's stale 'keeps the vendor's, with a warning', and H's export VENDOR_ENGINE_RETIRED_IN = '0.30.0'.",
+    "flip:5d69635ddf04#1": "Replaced in F by c1da6e846c5b#1, whose note says how.",
+    "flip:a0e6e61bce18#1": "Replaced in F by a1ce76711a8f#1, whose note says how.",
+    "flip:cb0dc23770b1#1": "Replaced in F by 87e1af73d7ec#1, whose note says how.",
+    "87e1af73d7ec#1": "The flip's engine-build-failure and engine-notice imports, the latter also taking staleSlotIn (F's review, the stale slot in place). After F's closing check (ruling 1374): engine.mjs's import takes approveCandidate, engine-notice.mjs's also versionWords and remedyFor, and engine-minimum.mjs's import (outdatedRemedy, pendingEngine) is gone.",
+    "a1ce76711a8f#1": "Conflict (nativeEngineFor's parameters and setting). Both: H's probeTimeoutMs passed to linuxEngineFor and engineSetting(..., platform); the flip's buildFailure parameter and its default read (engine-build-failure.mjs readBuildFailure). The flip's +/- lines are those of its own hunk on H's lines. After the review, nativeEngineFor also takes a staleSlot seam (default engine-notice.mjs staleSlotIn), so an explicit selection's engine_not_installed refusal names removing a stale slot rather than install then approve. After F's closing check (ruling 1374): the default pending read is engine.mjs approveCandidate, what `cua engine approve` would take, and the engine_outdated refusal quotes versions by versionWords and remedyFor (major.minor.patch alone)."
   },
   "test/doctor-engine.test.mjs": {
-    "5f6c00ed9c3d": "Auto-merged flip test, with one expectation changed to follow doctor-engine.mjs's resolution: the stale-pending fallback row's bundle detail now ends with H's advice ('cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)'), where the flip's ended with outdatedRemedy's words. The row's opening line, the session notice, is the flip's and unchanged.",
-    "ef448034e148": "F's review P1-2's test: the default's fallback with a stale slot to remove opens with the reason alone and gives one instruction; where install would rebuild, the remedy stays.",
-    "flip:246b99a5e824": "Replaced in F by 5f6c00ed9c3d, whose note says how."
+    "5f6c00ed9c3d#1": "Auto-merged flip test, with one expectation changed to follow doctor-engine.mjs's resolution: the stale-pending fallback row's bundle detail now ends with H's advice ('cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)'), where the flip's ended with outdatedRemedy's words. The row's opening line, the session notice, is the flip's and unchanged.",
+    "ef448034e148#1": "F's review P1-2's test: the default's fallback with a stale slot to remove opens with the reason alone and gives one instruction; where install would rebuild, the remedy stays.",
+    "flip:246b99a5e824#1": "Replaced in F by 5f6c00ed9c3d#1, whose note says how."
   },
   "test/engine-fallback-connection.test.mjs": {
-    "725c482b76fb": "The flip's new test file, with F's review P1-3's case: a path-bearing version or build never reaches the refusal's engine notice. Then the stale slot in place: the session notice, the no-runtime refusal, an explicit selection's refusal and repl.host name removing the slot, never install then approve.",
-    "flip:50ce978174d4": "Replaced in F by 725c482b76fb, whose note says how."
+    "flip:50ce978174d4#1": "Replaced in F by 10a8459565de#1, whose note says how.",
+    "10a8459565de#1": "The flip's new test file, with F's review P1-3's case: a path-bearing version or build never reaches the refusal's engine notice. Then the stale slot in place: the session notice, the no-runtime refusal, an explicit selection's refusal and repl.host name removing the slot, never install then approve. After F's closing check (ruling 1374): every surface (the notice, the refusals, repl.host) quotes a version as major.minor.patch alone."
   },
   "test/engine-notice.test.mjs": {
-    "54826d725ab3": "The flip's new test file, with F's review P1-3's case: malformed versions and builds are said in fixed words. And the stale slot in place: the remedy removes the slot, then approves, asked only for a stale pending build; removesStaleSlot's cases.",
-    "flip:4cbd651cf5ec": "Replaced in F by 54826d725ab3, whose note says how."
+    "flip:4cbd651cf5ec#1": "Replaced in F by 6fd27db5feff#1, whose note says how.",
+    "6fd27db5feff#1": "The flip's new test file, with F's review P1-3's case: malformed versions and builds are said in fixed words. And the stale slot in place: the remedy removes the slot, then approves, asked only for a stale pending build; removesStaleSlot's cases. After F's closing check (ruling 1374): the stale slot is asked on a failure newer than the pending build and on no builtAt, and a version is printed as major.minor.patch alone."
   },
   "test/mcp-http.test.mjs": {
-    "02671a431be9": "The flip's refused-open test, preceded by F's review P1-1's test: a Linux device's missing runtime names the serving copy's installer and the device's diagnosis, with no path.",
-    "534a3c56b508": "F's review P1-1: the fake device of these tests is macOS's (platform 'darwin'), whatever runs them.",
-    "96a1207ba95e": "The flip's real-connection test, with F's review P1-1: on Linux the missing runtime's words are Linux's.",
-    "flip:43a66f73bb91": "Replaced in F by 96a1207ba95e, whose note says how.",
-    "flip:8d678de65d56": "Replaced in F by 02671a431be9, whose note says how."
+    "02671a431be9#1": "The flip's refused-open test, preceded by F's review P1-1's test: a Linux device's missing runtime names the serving copy's installer and the device's diagnosis, with no path.",
+    "534a3c56b508#1": "F's review P1-1: the fake device of these tests is macOS's (platform 'darwin'), whatever runs them.",
+    "96a1207ba95e#1": "The flip's real-connection test, with F's review P1-1: on Linux the missing runtime's words are Linux's.",
+    "flip:43a66f73bb91#1": "Replaced in F by 96a1207ba95e#1, whose note says how.",
+    "flip:8d678de65d56#1": "Replaced in F by 02671a431be9#1, whose note says how."
   },
   "test/remote-client.test.mjs": {
-    "097ada0f8081": "F's review P1-1: the fake device is macOS's (platform 'darwin'), so its missing-runtime words are the flip's on any runner."
+    "097ada0f8081#1": "F's review P1-1: the fake device is macOS's (platform 'darwin'), so its missing-runtime words are the flip's on any runner."
   },
   "test/repl-parity/selection-oracle.test.mjs": {
-    "f1566c193115": "Auto-merged: the flip's oracle default assertions as they are. The hunk differs from the flip's only in context: H's Linux row inputs (installed, managedNode).",
-    "flip:6a4252998723": "Replaced in F by f1566c193115, whose note says how."
+    "f1566c193115#1": "Auto-merged: the flip's oracle default assertions as they are. The hunk differs from the flip's only in context: H's Linux row inputs (installed, managedNode).",
+    "flip:6a4252998723#1": "Replaced in F by f1566c193115#1, whose note says how."
   },
   "test/runtime-launch.test.mjs": {
-    "472fc143d13a": "Conflict (the selection fixtures). H's hostFor with ENGINE_INPUTS (on Linux cua's engine installed at 0.4.7) and H's DEFAULT_LINUX_ENGINE (cua's, installed); the flip's EXPLICIT_VENDOR_ENGINE and DEFAULT_MACOS_ENGINE. DEFAULT_MACOS_ENGINE is now its own value (vendor, engine_not_installed, warn) instead of an alias of the Linux constant, which H changed.",
-    "e36dfbe53165": "Auto-merged: the flip's buildLaunch assertions as they are. The hunk differs from the flip's only in context: H's ownHostNode({platform: 'darwin', ...}).",
-    "flip:5b22481070e5": "Replaced in F by e36dfbe53165, whose note says how.",
-    "flip:ab1764295afa": "Replaced in F by 472fc143d13a, whose note says how."
+    "472fc143d13a#1": "Conflict (the selection fixtures). H's hostFor with ENGINE_INPUTS (on Linux cua's engine installed at 0.4.7) and H's DEFAULT_LINUX_ENGINE (cua's, installed); the flip's EXPLICIT_VENDOR_ENGINE and DEFAULT_MACOS_ENGINE. DEFAULT_MACOS_ENGINE is now its own value (vendor, engine_not_installed, warn) instead of an alias of the Linux constant, which H changed.",
+    "e36dfbe53165#1": "Auto-merged: the flip's buildLaunch assertions as they are. The hunk differs from the flip's only in context: H's ownHostNode({platform: 'darwin', ...}).",
+    "flip:5b22481070e5#1": "Replaced in F by e36dfbe53165#1, whose note says how.",
+    "flip:ab1764295afa#1": "Replaced in F by 472fc143d13a#1, whose note says how."
   },
   "test/runtime-linux-engine-selection.test.mjs": {
-    "5954c6d3861d": "The flip's per-platform default test as it is, except its title: 'each kept on the vendor's where no engine this cua drives is installed' is now 'macOS's kept on the vendor's where no engine this cua drives is approved', because H refuses Linux without an engine (#171 M6a). Its context is H's engine_outdated assertion.",
-    "flip:d41823e921df": "Replaced in F by 5954c6d3861d, whose note says how."
+    "5954c6d3861d#1": "The flip's per-platform default test as it is, except its title: 'each kept on the vendor's where no engine this cua drives is installed' is now 'macOS's kept on the vendor's where no engine this cua drives is approved', because H refuses Linux without an engine (#171 M6a). Its context is H's engine_outdated assertion.",
+    "flip:d41823e921df#1": "Replaced in F by 5954c6d3861d#1, whose note says how."
+  },
+  "src/runtime/engine.mjs": {
+    "38f7e6e7db22#1": "The flip's engine-build-failure.mjs import as it is, and, for F's closing check (ruling 1374), engine-minimum.mjs pendingEngine's import, which approveCandidate falls back to when the pending slot is empty.",
+    "flip:f2c6101a50af#1": "Replaced in F by 38f7e6e7db22#1, whose note says how.",
+    "8464667b6c67#1": "F's closing check (ruling 1374): approveCandidate, what `cua engine approve` would put in use, from the files alone: a bundle in the pending slot (its build and version read when its Info.plist can be), else pendingEngine's answer. Every remedy for no usable approved engine reads it, so what they tell the owner to approve is what approve takes. Not in the flip's diff.",
+    "56ccba24c83f#1": "F's closing check (ruling 1374): approveExclusively claims the pending slot only when approveCandidate names the slot's bundle, so approve's choice and every remedy are one function's answer. Not in the flip's diff."
+  },
+  "test/runtime-engine.test.mjs": {
+    "06939fb65b43#1": "F's closing check (ruling 1374): the imports of its test (engine-notice.mjs missingEngine and staleSlotIn, engine-build-failure.mjs readBuildFailure, engine.mjs approveCandidate). Not in the flip's diff.",
+    "5d37bba57891#1": "F's closing check (ruling 1374)'s test: the remedy for no approved engine follows what approve would take, for a failure newer than the pending build, a pending build with no builtAt, one below the minimum and a valid one, each checked against approve's own choice. Not in the flip's diff."
   }
 }

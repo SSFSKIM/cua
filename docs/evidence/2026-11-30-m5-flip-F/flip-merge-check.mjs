@@ -7,9 +7,11 @@
 //
 // The flip's files are `git diff --name-only <base> <flipHead>`. In each, the hunks of `git diff <H> <F>` and of the
 // flip's own diff `git diff <base> <flipHead>` are paired one for one where their bodies (the context, removed and added
-// lines, not the @@ line, whose line numbers move) are byte-identical. Every hunk left unpaired needs its note, keyed by
-// the first 12 hex digits of the SHA-256 of its body: a hunk of `git diff H F` under "<id>" (a resolution), a hunk of
-// the flip's diff under "flip:<id>" (what replaced or absorbed it in F). Notes are {"<file>": {"<key>": "<note>"}}. The
+// lines, not the @@ line, whose line numbers move) are byte-identical. Every hunk left unpaired needs its own note, keyed
+// by its key "<id>#<n>": <id> the first 12 hex digits of the SHA-256 of its body, <n> its occurrence (from 1, in diff
+// order) among the file's hunks of that body on its side, so two hunks of one body never share a note. A hunk of
+// `git diff H F` is noted under "<key>" (a resolution), a hunk of the flip's diff under "flip:<key>" (what replaced or
+// absorbed it in F). Notes are {"<file>": {"<note key>": "<note>"}}; a note no unpaired hunk takes is refused. The
 // report prints hunks by their line ranges and ids, never their text (the evidence's privacy scan,
 // scripts/accept/privacy.mjs).
 //
@@ -53,8 +55,8 @@ const names = (a, b) => git(...DIFF, '--name-only', '-z', a, b).split('\0').filt
 // has none, so the check refuses one rather than read it.
 const QUOTED = /[\u0000-\u001f"\\\u007f-\u{10ffff}]/u;
 
-// A file's hunks in `git diff a b`: [{range, body, id}], `range` the @@ line's ranges, `body` every line after it up to
-// the next @@ (a "\ No newline" marker included).
+// A file's hunks in `git diff a b`: [{range, body, key}], `range` the @@ line's ranges, `body` every line after it up to
+// the next @@ (a "\ No newline" marker included), `key` "<id>#<n>", the body's id and its occurrence among them.
 function hunks(a, b, file) {
   const out = git(...DIFF, a, b, '--', file);
   const found = [];
@@ -64,10 +66,13 @@ function hunks(a, b, file) {
     if (header) { current = {range: header[1], lines: []}; found.push(current); }
     else if (current) current.lines.push(line);
   }
+  const seen = new Map();
   return found.map(({range, lines}) => {
     while (lines.length && lines.at(-1) === '') lines.pop();
     const body = lines.join('\n');
-    return {range, body, id: createHash('sha256').update(body).digest('hex').slice(0, 12)};
+    const id = createHash('sha256').update(body).digest('hex').slice(0, 12);
+    seen.set(id, (seen.get(id) ?? 0) + 1);
+    return {range, body, key: `${id}#${seen.get(id)}`};
   });
 }
 
@@ -114,7 +119,8 @@ const lines = ['# Commit F against H: the flip\'s diff and the resolutions (ruli
   `- H: \`${refs.H}\``, `- F: \`${refs.F}\``, `- base: \`${refs.base}\``, `- flip head: \`${refs.flipHead}\``,
   `- the flip's files: ${flipFiles.length}`, '',
   'The hunks of `git diff H F` and of the flip\'s own diff are paired one for one by byte-identical body. Each hunk of',
-  '`git diff H F` is listed by its ranges and id (the first 12 hex digits of the SHA-256 of its body): `same` when',
+  '`git diff H F` is listed by its ranges and key (`<id>#<n>`: the first 12 hex digits of the SHA-256 of its body, and its',
+  'occurrence among the file\'s hunks of that body): `same` when',
   'paired, `other` with its note otherwise. Each unpaired hunk of the flip\'s diff follows as `flip`, with the note that',
   'says what replaced or absorbed it in F. `entry` is the file\'s tree entry in F (mode and type), which must be what the',
   'flip made it.', ''];
@@ -149,9 +155,9 @@ for (const file of flipFiles.filter(name => !QUOTED.test(name))) {
     lines.push(`- binary: ${deleted ? 'deleted, as the flip deletes it' : ok ? 'the flip\'s mode-only change, H\'s bytes' : 'refused'}`);
   }
   if (!mine.length) lines.push('- no hunk of git diff H F: F has H\'s file');
-  mine.forEach((x, i) => lines.push(minePaired[i] ? `- same \`${x.id}\` \`@@ ${x.range} @@\``
-    : `- other \`${x.id}\` \`@@ ${x.range} @@\`: ${noted(x.id, `hunk ${x.id} (@@ ${x.range} @@)`)}`));
-  theirs.forEach((x, i) => { if (!theirsPaired[i]) lines.push(`- flip \`${x.id}\` \`@@ ${x.range} @@\`: ${noted(`flip:${x.id}`, `the flip's hunk ${x.id} (@@ ${x.range} @@), not in F as it is,`)}`); });
+  mine.forEach((x, i) => lines.push(minePaired[i] ? `- same \`${x.key}\` \`@@ ${x.range} @@\``
+    : `- other \`${x.key}\` \`@@ ${x.range} @@\`: ${noted(x.key, `hunk ${x.key} (@@ ${x.range} @@)`)}`));
+  theirs.forEach((x, i) => { if (!theirsPaired[i]) lines.push(`- flip \`${x.key}\` \`@@ ${x.range} @@\`: ${noted(`flip:${x.key}`, `the flip's hunk ${x.key} (@@ ${x.range} @@), not in F as it is,`)}`); });
   for (const key of Object.keys(fileNotes).sort()) if (!keys.has(key)) problems.push(`${file}: the note for ${key} names no unpaired hunk`);
   summary.push(`| \`${file}\` | ${minePaired.filter(Boolean).length} | ${minePaired.filter(x => !x).length} | ${theirsPaired.filter(x => !x).length} |`);
   lines.push('');

@@ -47,7 +47,7 @@ test('a clean merge of the flip passes: its one hunk is paired, nothing is unpai
   const repo = scratchRepo(t);
   const {status, out} = repo.run(repo.refs.F);
   assert.equal(status, 0, out);
-  assert.match(out, /^- same `[0-9a-f]{12}` `@@ -1,5 \+1,5 @@`$/m);
+  assert.match(out, /^- same `[0-9a-f]{12}#1` `@@ -1,5 \+1,5 @@`$/m);
   assert.match(out, /^Check passed/m);
 });
 
@@ -59,12 +59,12 @@ test('an F that drops a flip hunk fails, naming it; a note that accounts for it 
   const dropped = repo.git('rev-parse', 'HEAD');
   const {status, out} = repo.run(dropped);
   assert.equal(status, 1, out);
-  const id = /^- flip `([0-9a-f]{12})` `@@ -1,5 \+1,5 @@`: NO NOTE$/m.exec(out)?.[1];
+  const id = /^- flip `([0-9a-f]{12}#1)` `@@ -1,5 \+1,5 @@`: NO NOTE$/m.exec(out)?.[1];
   assert.ok(id, out);
   assert.match(out, new RegExp(`a\\.txt: the flip's hunk ${id} .* has no note`));
   const accounted = repo.run(dropped, {'a.txt': {[`flip:${id}`]: 'deliberately left out (scratch)'}});
   assert.equal(accounted.status, 0, accounted.out);
-  assert.match(accounted.out, /^- flip `[0-9a-f]{12}` `@@ -1,5 \+1,5 @@`: deliberately left out \(scratch\)$/m);
+  assert.match(accounted.out, /^- flip `[0-9a-f]{12}#1` `@@ -1,5 \+1,5 @@`: deliberately left out \(scratch\)$/m);
 });
 
 test('a note that names no unpaired hunk, on either side, fails', t => {
@@ -182,4 +182,33 @@ test('a binary the flip deleted, deleted in F too, is accepted; kept in F, refus
   assert.match(clean.out, /^- entry `absent`$/m);
   const kept = repo.commitOn(repo.refs.F, {'c.bin': bytes(1)});
   assert.equal(repo.run(kept).status, 1);
+});
+
+// Notes (F's closing check): a note is keyed by its hunk's body and the hunk's occurrence among the hunks of that body,
+// "<id>#<n>" or "flip:<id>#<n>", so each occurrence needs its own note and one note never covers two hunks.
+test('two identical flip hunks need a note each: one note leaves the second unaccounted', t => {
+  const region = ['p', 'q', 'r', 'X', 's', 't', 'u'];
+  const file = lines => `${lines.join('\n')}\n`;
+  const before = [...region, 'one', 'two', 'three', 'four', 'five', ...region];
+  const repo = planted(t, {base: {'r.txt': file(before)}, flip: {'r.txt': file(before.map(l => (l === 'X' ? 'Y' : l)))}, h: {}});
+  const clean = repo.run(repo.refs.F);
+  assert.equal(clean.status, 0, clean.out);
+  assert.equal(clean.out.match(/^- same `[0-9a-f]{12}#[12]` /gm)?.length, 2, clean.out);
+  // F keeps H's r.txt: both of the flip's hunks are unpaired, and they have one body.
+  const dropped = repo.commitOn(repo.refs.H, {});
+  const ids = [...repo.run(dropped).out.matchAll(/^- flip `([0-9a-f]{12})#([12])` /gm)];
+  assert.deepEqual(ids.map(m => m[2]), ['1', '2']);
+  assert.equal(ids[0][1], ids[1][1]);
+  const id = ids[0][1];
+  const one = repo.run(dropped, {'r.txt': {[`flip:${id}#1`]: 'left out'}});
+  assert.equal(one.status, 1, one.out);
+  assert.match(one.out, new RegExp(`r\\.txt: the flip's hunk ${id}#2 .* has no note`));
+  const bare = repo.run(dropped, {'r.txt': {[`flip:${id}`]: 'left out'}});
+  assert.equal(bare.status, 1, bare.out);
+  assert.match(bare.out, new RegExp(`r\\.txt: the note for flip:${id} names no unpaired hunk`));
+  const extra = repo.run(dropped, {'r.txt': {[`flip:${id}#1`]: 'left out', [`flip:${id}#2`]: 'left out', [`flip:${id}#3`]: 'left out'}});
+  assert.equal(extra.status, 1, extra.out);
+  assert.match(extra.out, new RegExp(`r\\.txt: the note for flip:${id}#3 names no unpaired hunk`));
+  const each = repo.run(dropped, {'r.txt': {[`flip:${id}#1`]: 'left out', [`flip:${id}#2`]: 'left out'}});
+  assert.equal(each.status, 0, each.out);
 });

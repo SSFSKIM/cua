@@ -1,0 +1,29 @@
+hosted-626: macOS 26.7.2 (25G332) arm64, image macos26 20261123.0526.1; 3 cores; node v24.22.3
+hosted-626: extension 0.4.0, plugin 0.31.5
+hosted-626: cua chrome register: done
+hosted-626: host socket after ~7s; Google Chrome for Testing 158.0.8127.36 
+front-626: the fixture app is pid 1738; frontmost {"bundleId":"io.github.ssfskim.cua626fixture","pid":1738,"name":"cua626fixture"}
+front-626: other-app-frontmost before: frontmost io.github.ssfskim.cua626fixture; Chrome's focused window null; the fixture app says "1796030275.828545 key true main true active true"; on screen, front to back: cua626fixture#43(100,88 760x512) > Chrome#39(44,75 980x630) > Chrome#29(22,53 980x630)
+front-626: other-app-frontmost right-after: frontmost io.github.ssfskim.cua626fixture; Chrome's focused window null (cua's is 1430177297); the fixture app says "1796030275.828545 key true main true active true"; on screen, front to back: Chrome#48(0,31 980x630) > cua626fixture#43(100,88 760x512) > Chrome#39(44,75 980x630) > Chrome#29(22,53 980x630)
+front-626: other-app-frontmost 1.5s-after: frontmost io.github.ssfskim.cua626fixture; Chrome's focused window null (cua's is 1430177297); the fixture app says "1796030275.828545 key true main true active true"; on screen, front to back: Chrome#48(0,31 980x630) > cua626fixture#43(100,88 760x512) > Chrome#39(44,75 980x630) > Chrome#29(22,53 980x630)
+front-626: other-app-frontmost: createTab answered in 390 ms; cua's window 1430177297 at 0,31 980x630, focused false; on the window server it is #48 at position 0 of 4 on screen (0 = front)
+front-626: after minimizing the person's windows: frontmost {"name":"Google Chrome for Testing","pid":1617,"bundleId":"com.google.chrome.for.testing"}
+front-626: chrome-active-all-minimized before: frontmost com.google.chrome.for.testing; Chrome's focused window null; the fixture app says "1796030275.828545 key true main true active true"; on screen, front to back: 
+front-626: chrome-active-all-minimized right-after: frontmost com.google.chrome.for.testing; Chrome's focused window null (cua's is 1430177300); the fixture app says "1796030275.828545 key true main true active true"; on screen, front to back: Chrome#52(0,31 980x630)
+front-626: chrome-active-all-minimized 1.5s-after: frontmost com.google.chrome.for.testing; Chrome's focused window null (cua's is 1430177300); the fixture app says "1796030275.828545 key true main true active true"; on screen, front to back: Chrome#52(0,31 980x630)
+front-626: chrome-active-all-minimized: createTab answered in 264 ms; cua's window 1430177300 at 0,31 980x630, focused false; on the window server it is #52 at position 0 of 1 on screen (0 = front)
+hosted-626: fixture app: 1796030275.6258368 key true main false active true
+hosted-626: fixture app: 1796030275.626271 key true main true active true
+hosted-626: fixture app: 1796030275.6309152 ready 1738 43
+hosted-626: fixture app: 1796030275.630997 key true main true active true
+hosted-626: fixture app: 1796030275.828545 key true main true active true
+hosted-626: probe exited 0
+hosted-626: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)
+hosted-626: host: session cua626-front-1 opened window 1430177297 for its tabs
+hosted-626: host: window 1430177297 of cua's closes with its last tab 1430177298
+hosted-626: host: session cua626-front-2 opened window 1430177300 for its tabs
+hosted-626: host: window 1430177300 of cua's closes with its last tab 1430177301
+hosted-626: macOS 26.7.2 (25G332) arm64, image macos26 20261123.0526.1; 3 cores; node v24.22.3
+hosted-626: extension 0.4.0, plugin 0.31.5
+hosted-626: FAIL cua chrome register
+hosted-626: register: stderr withheld (2 lines)

@@ -1,0 +1,54 @@
+hosted-626: macOS 26.7.2 (25G332) arm64, image macos26 20261123.0526.1; 3 cores; node v24.22.3
+hosted-626: extension 0.4.0, plugin 0.31.3
+hosted-626: cua chrome register: done
+hosted-626: host socket after ~6s; Google Chrome for Testing 158.0.8127.36 
+probe-626: load 3.95 16.46 13.49; 3 cores; Google Chrome for Testing 158.0.8127.36
+probe-626: PASS [1] one window of cua's opened: createTab answered in 780 ms; new Chrome windows [489806724]
+probe-626: PASS [1] cua's window holds the session's tab alone, as its active tab (its New Tab page gone): [{"id":489806726,"active":true,"url":"about:blank"}]
+probe-626: PASS [1] cua's window is not Chrome's focused window, and is in the normal state: focused false, state normal
+probe-626: PASS [1] right after the window opened: the frontmost app, Chrome's focused window, every other window's bounds, state, tabs and order, and the person's focus unchanged: frontmost com.google.chrome.for.testing
+probe-626: PASS [1] 1.5 s after the window opened: the frontmost app, Chrome's focused window, every other window's bounds, state, tabs and order, and the person's focus unchanged: frontmost com.google.chrome.for.testing
+probe-626: cua's window on the window server: [{"number":47,"owner":"Google Chrome for Testing","bounds":"0,31 980x630","onScreen":true,"position":0}] of 3 on screen, front to back from 0
+probe-626: PASS [3] the session's second tab opens in the same window, inactive: [{"id":489806726,"active":true,"url":"about:blank"},{"id":489806728,"active":false,"url":"about:blank"}]
+probe-626: PASS [3] driving tab 489806726 makes it cua's window's active tab: command 57 ms
+probe-626: PASS [3] switching to tab 489806726 neither raises nor focuses cua's window, and changes nothing else: cua's window at position 0, focused false
+probe-626: PASS [3] driving tab 489806728 makes it cua's window's active tab: command 62 ms
+probe-626: PASS [3] switching to tab 489806728 neither raises nor focuses cua's window, and changes nothing else: cua's window at position 0, focused false
+probe-626: PASS [3] driving tab 489806726 makes it cua's window's active tab: command 45 ms
+probe-626: PASS [3] switching to tab 489806726 neither raises nor focuses cua's window, and changes nothing else: cua's window at position 0, focused false
+probe-626: PASS [3] driving tab 489806728 makes it cua's window's active tab: command 36 ms
+probe-626: PASS [3] switching to tab 489806728 neither raises nor focuses cua's window, and changes nothing else: cua's window at position 0, focused false
+probe-626: PASS [2] the DevTools port names cua's window by the id Chrome's extension API gives it: 489806724 / 489806724
+probe-626: 3 CPU burners started; load 3.49 15.95 13.35
+probe-626: FAIL [2] arrangement strip holds before its rounds: the window in use at 1, cua's at 0 of 3; cua's 60,31 1100x679, the window in use 0,31 1100x679
+probe-626: FAIL [2] arrangement strip holds after its rounds: the window in use at 1, cua's at 0 of 3; cua's 60,31 1100x679, the window in use 0,31 1100x679
+probe-626: PASS [2] the driven tab is still cua's window's active tab (strip)
+probe-626: FAIL [2] arrangement covered holds before its rounds: the cover at -1 of 3; it contains 0 of 3 Chrome windows on screen
+probe-626: FAIL [2] arrangement covered holds after its rounds: the cover at -1 of 3; it contains 0 of 3 Chrome windows on screen
+probe-626: PASS [2] the driven tab is still cua's window's active tab (covered)
+probe-626: PASS [2] arrangement minimized holds before its rounds: cua's window on screen: false
+probe-626: PASS [2] arrangement minimized holds after its rounds: cua's window on screen: false
+probe-626: PASS [2] the driven tab is still cua's window's active tab (minimized)
+probe-626: | cua's window | tab | commands | failed | median | p90 | max | 250 ms or more | 1 s or more |
+probe-626: |---|---|---|---|---|---|---|---|---|
+probe-626: | strip | driven | 200 | 0 | 1.68 ms | 30 ms | 68 ms | 0 (0.0%) | 0 |
+probe-626: | strip | control | 200 | 0 | 128 ms | 426 ms | 12.94 s | 44 (22.0%) | 6 |
+probe-626: | covered | driven | 200 | 0 | 117 ms | 297 ms | 889 ms | 22 (11.0%) | 0 |
+probe-626: | covered | control | 200 | 0 | 119 ms | 311 ms | 522 ms | 23 (11.5%) | 0 |
+probe-626: | minimized | driven | 200 | 0 | 121 ms | 313 ms | 2.14 s | 30 (15.0%) | 4 |
+probe-626: | minimized | control | 200 | 0 | 119 ms | 276 ms | 2.11 s | 23 (11.5%) | 1 |
+probe-626: PASS [2] every command answered
+probe-626: PASS [4] the turn's end closed the session's tabs and cua's window with them: 3 Chrome windows, were 4
+probe-626: FAIL [4] the person's windows and tabs unchanged by the close (bar the released claim): Chrome's focused window 489806724 -> 489806719; Chrome window 489806719 focused false -> true; page b hasFocus false -> true
+probe-626: PASS [4] the claimed tab is released open where it was
+probe-626: PASS [4] a second session opens a window of its own
+probe-626: PASS [4] with a tab of the person's in it, cua's window stays open holding that tab alone (no New Tab page added): [{"id":489806735,"active":true,"url":"http://theirs.localhost:49184/p?role=theirs"}]
+probe-626: 25 of 30 checks held
+hosted-626: probe exited 1
+hosted-626: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)
+hosted-626: host: session cua626-a opened window 489806724 for its tabs
+hosted-626: host: extension refused tabs.guard {"tabId":489806726}: Cannot access contents of url "about:blank". Extension manifest must request permission to access this host.
+hosted-626: host: extension refused tabs.guard {"tabId":489806728}: Cannot access contents of url "about:blank". Extension manifest must request permission to access this host.
+hosted-626: host: window 489806724 of cua's closes with its last tab 489806726
+hosted-626: host: window 489806724 of cua's closes with its last tab 489806728
+hosted-626: host: session cua626-b opened window 489806731 for its tabs

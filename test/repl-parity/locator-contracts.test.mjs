@@ -8,6 +8,7 @@ const {parseModule}=meriyah;
 import {augmentLocatorContracts,augmentCapabilityLocatorContracts} from '../../scripts/repl-parity/locator-contracts.mjs';
 import {createCapabilityOracleService} from '../browser-parity/capability-api-fixture.mjs';
 import {parseCell,RESULT_MARKER} from '../../scripts/browser-parity/runner.mjs';
+import {LOCATOR_DIAGNOSTIC_SCRIPT} from '../../src/cua-api/locator-diagnostic.mjs';
 
 const id=method=>`api/browser-playwrightlocator/${method}`;
 const methods=['and','or','filter','locator','all','click','waitfor'];
@@ -328,6 +329,11 @@ test('the diagnostic cell leaves out cua\'s diagnostic marker (#623), and only t
  const marked=await exerciseBoundaryDiagnostic({marker:true});assert.deepEqual(marked.parsed,{ok:true,value:diagnosticObservation});
  const other=await exerciseBoundaryDiagnostic({marker:false});assert.equal(other.parsed.value.commands[1].diagnostic,false);
  const rows=boundaryResults();rows[3]=other.result;assert.equal((await boundary().assert({results:rows})).ok,false);
+});
+
+test('cua\'s own diagnostic request (the shared script, marked) is the observation the contract expects (#623, #608)',async()=>{
+ const own=await exerciseBoundaryDiagnostic({script:LOCATOR_DIAGNOSTIC_SCRIPT,marker:true});assert.deepEqual(own.parsed,{ok:true,value:diagnosticObservation});
+ const rows=boundaryResults();rows[3]=own.result;assert.equal((await boundary().assert({results:rows})).ok,true);
 });
 
 test('actual diagnostic supplemental cell drives a transport rejection, then captures diagnostic dispatch and appended source text',async()=>{

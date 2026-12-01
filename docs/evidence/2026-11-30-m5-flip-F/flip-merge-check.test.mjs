@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {chmodSync, mkdtempSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -211,4 +211,24 @@ test('two identical flip hunks need a note each: one note leaves the second unac
   assert.match(extra.out, new RegExp(`r\\.txt: the note for flip:${id}#3 names no unpaired hunk`));
   const each = repo.run(dropped, {'r.txt': {[`flip:${id}#1`]: 'left out', [`flip:${id}#2`]: 'left out'}});
   assert.equal(each.status, 0, each.out);
+});
+
+// The check's own directory (ruling 1372): set apart from the comparison, and named in the output whether or not any of
+// it is in git diff H F. A copy of the script inside the scratch repository makes `evidence/` its own directory there.
+test('the check names its own directory as set apart, with files of it in git diff H F or none', t => {
+  const repo = scratchRepo(t);
+  mkdirSync(join(repo.dir, 'evidence'));
+  const copy = join(repo.dir, 'evidence', 'flip-merge-check.mjs');
+  copyFileSync(SCRIPT, copy);
+  writeFileSync(join(repo.dir, 'evidence', 'notes.json'), '{}');
+  const run = f => spawnSync(process.execPath, [copy, repo.refs.H, f, repo.refs.base, repo.refs.flip, '--notes', join(repo.dir, 'evidence', 'notes.json')], {cwd: repo.dir, encoding: 'utf8'});
+  const none = run(repo.refs.F);
+  assert.equal(none.status, 0, none.stdout);
+  assert.match(none.stdout, /^This check's own evidence directory, `evidence\/`, is set apart; no file of it is in git diff H F\.$/m);
+  repo.git('checkout', '-q', repo.refs.F);
+  repo.git('add', '--', 'evidence');
+  repo.git('commit', '-q', '-m', 'the check committed');
+  const carried = run(repo.git('rev-parse', 'HEAD'));
+  assert.equal(carried.status, 0, carried.stdout);
+  assert.match(carried.stdout, /^This check's own evidence directory, `evidence\/`, is set apart from the comparison: evidence\/flip-merge-check\.mjs, evidence\/notes\.json\.$/m);
 });

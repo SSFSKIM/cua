@@ -463,5 +463,5 @@ flip made it.
 | `test/services-engine-service.test.mjs` | 9 | 0 | 0 |
 
 Assertion passed: every file of git diff --name-only H F (46) is one of the flip's 46.
-This check's own evidence, set apart: docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs, docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.test.mjs, docs/evidence/2026-11-30-m5-flip-F/report.md, docs/evidence/2026-11-30-m5-flip-F/resolution-notes.json.
+This check's own evidence directory, `docs/evidence/2026-11-30-m5-flip-F/`, is set apart from the comparison: docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs, docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.test.mjs, docs/evidence/2026-11-30-m5-flip-F/report.md, docs/evidence/2026-11-30-m5-flip-F/resolution-notes.json.
 Check passed: every unpaired hunk on either side has its note, every note names one, and every entry and binary file is what the flip made it.

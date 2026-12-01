@@ -167,7 +167,7 @@ for (const file of Object.keys(notes).sort()) if (!flipSet.has(file)) problems.p
 lines.push('## Summary', '', '| file | same | other | flip unpaired |', '|---|---|---|---|', ...summary, '');
 lines.push(outside.length ? `Assertion FAILED: ${outside.length} file(s) of git diff --name-only H F are outside the flip's ${flipFiles.length}: ${outside.join(', ')}`
   : `Assertion passed: every file of git diff --name-only H F (${changed.length - evidence.length}) is one of the flip's ${flipFiles.length}.`);
-lines.push(evidence.length ? `This check's own evidence, set apart: ${evidence.join(', ')}.` : 'This check\'s own evidence is not in git diff H F.');
+lines.push(`This check's own evidence directory, \`${own}\`, is set apart${evidence.length ? ` from the comparison: ${evidence.join(', ')}` : '; no file of it is in git diff H F'}.`);
 lines.push(problems.length ? `Check FAILED: ${problems.join('; ')}` : 'Check passed: every unpaired hunk on either side has its note, every note names one, and every entry and binary file is what the flip made it.');
 process.stdout.write(`${lines.join('\n')}\n`);
 process.exit(outside.length || problems.length ? 1 : 0);

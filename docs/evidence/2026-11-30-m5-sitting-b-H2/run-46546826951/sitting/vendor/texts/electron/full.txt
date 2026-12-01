@@ -1,0 +1,28 @@
+Window: "cua Electron fixture", App: cua Electron Fixture.
+0 standard window cua Electron fixture, Secondary Actions: Raise
+	1 container cua Electron fixture
+		2 container
+			3 HTML content cua Electron fixture, URL: file:///Users/runner/Library/Caches/cua-harness/electron-fixture/44.9.0-1357256d7cf8/cua%20Electron%20Fixture.app/Contents/Resources/app/index.html
+				4 container
+					5 text entry area (settable) Fixture text
+					6 list box Fixture list
+						7 text Alpha
+						8 text Bravo
+						9 text Charlie
+						10 text Delta
+						11 text Echo
+						12 text Foxtrot
+					13 button Fixture button
+					14 container Fixture status
+						15 text Pressed 0 times
+	16 close button
+	17 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	18 minimize button
+19 menu bar
+	20 cua Electron Fixture
+	21 File
+	22 Edit
+	23 View
+	24 Window
+
+The focused UI element is 5 text entry area (settable) Fixture text

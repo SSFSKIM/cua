@@ -1,0 +1,2 @@
+the approved home /Users/runner/Library/Application Support/cua is held; if this run dies: node scripts/native-matrix/goldens.mjs cleanup --device hosted-macos --preparation /Users/runner/work/_temp/m5-out/sitting/vendor/preparation.json
+native-mac vendor/vendor: complete

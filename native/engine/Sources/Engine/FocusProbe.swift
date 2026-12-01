@@ -121,11 +121,19 @@ func focusReport(named: NamedWindow?, source: FocusSource, timeoutMs: Double = 1
   let isNamed = named?.matches(pid: reading.windowPid, frame: reading.windowFrame) ?? false
   var report: [String: Any] = [
     "focusedApp": reading.appPid.map { ["pid": Int($0), "bundleId": reading.bundleIdentifier ?? NSNull()] as [String: Any] } ?? NSNull(),
-    "focusedWindow": reading.windowPid.map { ["pid": Int($0), "bounds": rectWire(reading.windowFrame)] as [String: Any] } ?? NSNull(),
+    "focusedWindow": reading.windowPid.map { ["pid": Int($0), "bounds": rectWire(reading.windowFrame), "role": reading.windowRole ?? NSNull()] as [String: Any] } ?? NSNull(),
     "named": isNamed,
     "valueHash": NSNull(),
     "titleHash": (isNamed ? reading.windowTitle.map(valueHash) : nil) ?? NSNull(),
   ]
+  // A focused sheet's AXParent (ruling 1383): whether it is the named window by pid and bounds, its title leaving as its
+  // hash only then, the identity the keystroke probe checks through the sheet; null when the parent was unread.
+  if reading.windowRole == kAXSheetRole as String {
+    report["sheetParent"] = reading.sheetParent.map { parent -> Any in
+      let parentNamed = named?.matches(pid: parent.pid, frame: parent.frame) ?? false
+      return ["named": parentNamed, "titleHash": (parentNamed ? parent.title.map(valueHash) : nil) ?? NSNull()] as [String: Any]
+    } ?? NSNull()
+  }
   if isNamed, let named, let value = awaitValue(timeoutMs: timeoutMs, now: now, sleep: sleep, read: { pollNamedValue(named, source: source) }) {
     report["valueHash"] = valueHash(value)
   }

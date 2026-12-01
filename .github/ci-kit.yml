@@ -244,7 +244,10 @@ gates:
     # On pull requests since 2026-11-20 (#168): it was kept by hand while three parity cells raced (the waitfor cell's
     # two deadlines, cua's drag cell, the type cell's click before the first paint); with all three fixed it passed
     # five runs in a row at 215a07af. The harness Chrome is pinned (scripts/repl-parity/hosted/chrome-for-testing.json,
-    # #606): image 20261123's Chrome for Testing 158 stalled CDP commands for seconds and failed 5 of 8 runs.
+    # #606): image 20261123's Chrome for Testing 158 stalled CDP commands for seconds and failed 5 of 8 runs. It stays
+    # at 157 (#608): on 158 the vendor host's waits, which cua cannot change, still stall on backgrounded tabs, and
+    # 157's grace is Chrome for Testing's own, so the pin protects the gate, not people (hosted.sh, chrome_place, says
+    # when to revisit it).
     lane: hosted-macos
     timeout: 40
     run: sh scripts/repl-parity/hosted/hosted.sh browser

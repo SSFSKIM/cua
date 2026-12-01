@@ -638,8 +638,9 @@ const sameRecord = (a, b) => Boolean(a && b) && a.build === b.build && a.identit
 // version this cua cannot read, as approveCandidate's remedies treat it (engine-minimum.mjs pendingMeetsMinimum). Its
 // two primitives ask this before they act: promote, before it stops the running engine or moves anything, and
 // approveAtPath, before it launches anything or writes approved.json. The one remedy names the pending slot: removing
-// it leaves install free to build this plugin's engine (or to leave it in place, when it is already there).
-function refuseBelowMinimum(paths, engineVersion, bundle) {
+// it leaves install free to build this plugin's engine (or to leave it in place, when it is already there). The spike's
+// device side (scripts/spike/engine/measure/engine-device.mjs) asks it too, before it launches or approves a bundle.
+export function refuseBelowMinimum(paths, engineVersion, bundle) {
   if (!belowMinimum(engineVersion, MIN_ENGINE_VERSION)) return;
   const parts = versionParts(engineVersion);
   fail('engine_below_minimum', `the build at ${bundle} is ${parts ? `version ${parts.join('.')}, older than ${MIN_ENGINE_VERSION}, the oldest this cua drives` : 'of a version this cua cannot read'}, so cua engine approve does not put it in use; approved.json and the approved bundle are unchanged`,

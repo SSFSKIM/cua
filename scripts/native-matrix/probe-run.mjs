@@ -854,8 +854,12 @@ export const SHEET_DIAGNOSTIC_ROW = 'the sheet diagnostic (ruling 1377): reading
 export function sheetDiagnosticReading(ctx, scene, atFront) {
   const r = read(ctx, focusOf(atFront), {frontKey: true, windowOrder: true, alertBounds: true, keyWindow: scene});
   const windows = (r?.alertBounds?.windows ?? []).filter(w => w.scene === scene).map(w => ({number: w.number ?? null, bounds: w.bounds ?? null}));
-  // The window the sheet lies on: the key-window reading's, when it resolved the front window as that window's sheet.
-  const parent = r?.ownKey && 'sheet' in r.ownKey ? windows.find(w => w.number === r.ownKey.number && w.bounds) ?? null : null;
+  // The window the sheet lies on: the focused sheet's AXParent as the key-window reading resolved it (`focused.parent`,
+  // the reading hosted run 46665385648 took), else the reading's own window when it resolved the front window as that
+  // window's sheet.
+  const own = r?.ownKey, named = own?.focused?.parent;
+  const number = Number.isSafeInteger(named) ? named : own && 'sheet' in own ? own.number : null;
+  const parent = number === null ? null : windows.find(w => w.number === number && w.bounds) ?? null;
   const atParent = parent ? read(ctx, focusOf({pid: atFront.pid, bounds: parent.bounds})) : null;
   return {at: r?.at ?? null, front: atFront, topWindow: r?.reading?.topWindow ?? null, frontKey: r?.frontKey ?? null,
     windowOrder: (r?.windowOrder ?? []).filter(w => w.owned), sceneWindows: windows, keyWindow: r?.ownKey ?? null,

@@ -843,6 +843,32 @@ test('#212\'s save sheet under the sheet diagnostic: the readings recorded with 
   assert.deepEqual(probeSteps(plain.steps), ['probe keystroke', 'probe finish']);
 });
 
+// The hosted reading (run 46665385648): the key-window reading names the document the focused sheet lies on as
+// `focused.parent`, with no `sheet` key of its own; the diagnostic then reads the focus probe at that document's bounds.
+test('#212\'s save sheet under the sheet diagnostic: the focused sheet\'s parent named by the key-window reading is read at its own bounds', async () => {
+  const PARENT = {x: 240, y: 100, width: 500, height: 400}, parentAt = `,${PARENT.x},${PARENT.y},${PARENT.width},${PARENT.height}`;
+  let up = false;
+  const atParent = [];
+  const sheetUp = (base, a) => {
+    const out = base(a);
+    if (!up || a[0] !== 'read') return out;
+    const at = a.includes('--focus') ? a[a.indexOf('--focus') + 1] : null;
+    const keyWindow = a.includes('--key-window') ? {ownKey: {...out.ownKey, scene: 'textedit', number: UNTITLED, focusedWindow: 'sheet', mainWindow: 'run', own: true,
+      focused: {number: 501, frame: {x: 250, y: 128, width: 390, height: 318}, role: 'AXSheet', subrole: null, parent: UNTITLED,
+        sheetAx: {sheetOf: true, parentRole: 'AXWindow', listed: false}, of: 'own'}}} : {};
+    if (at?.endsWith(parentAt)) atParent.push(at);
+    const focus = at?.endsWith(parentAt) ? {focus: {...out.focus, named: false, valueHash: null, titleHash: undefined, focusedRole: 'AXSheet', sheetParent: {named: true, titleHash: USER_TITLE_HASH}}} : {};
+    return {...out, ...keyWindow, ...focus};
+  };
+  const cells = saveCells();
+  const {result} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', ops: {matrix: sheetUp}, env: {[SHEET_DIAGNOSTIC_ENV]: '1'},
+    cell: c => { if (tagOf(c) === 'savesheet.open') up = true; if (tagOf(c) === 'savesheet.cancel') up = false; return cells(c); }});
+  const d = rowOf(result, SAVE_SHEET).outcome.sheetDiagnostic;
+  assert.deepEqual(d.parent, {number: UNTITLED, bounds: PARENT});
+  assert.equal(atParent.length, 1, 'the focus probe read once at the parent\'s bounds');
+  assert.deepEqual(d.focusAtParent?.sheetParent, {named: true, titleHash: USER_TITLE_HASH});
+});
+
 test('#212\'s save sheet is its own registered cell, not a row of the full matrix', () => {
   assert.deepEqual(planOf('intervention-save-sheet').intervention, ['saveSheet']);
   assert.ok(!planOf('matrix').intervention.includes('saveSheet'));

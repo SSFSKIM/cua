@@ -15,7 +15,8 @@
 //
 // Hunks say nothing of a file's mode or type, nor of a binary file. So each of the flip's files must also be in F what the
 // flip made it, by its tree entry: where the flip changed the entry's mode, type or existence, F's entry is the flip
-// head's; elsewhere it is H's. A file whose content is binary on either diff must be in F the flip head's blob.
+// head's; elsewhere it is H's; where the flip changed only the mode, F's bytes are H's. The real F has no binary change,
+// so one is refused, on either diff, but the flip's exact mode-only change and a binary the flip deleted, deleted in F.
 //
 // Every name list and tree entry is read NUL-separated, and every per-file query takes its path literally; a path git
 // would quote (a control character, a double quote, a backslash, anything beyond ASCII) is refused, never read.
@@ -135,11 +136,17 @@ for (const file of flipFiles.filter(name => !QUOTED.test(name))) {
   const expected = at.base.kind !== at.flipHead.kind ? at.flipHead.kind : at.H.kind;
   if (at.F.kind !== expected) problems.push(`${file}: its entry in F is ${at.F.kind}, where the flip makes it ${expected}`);
   lines.push(`- entry \`${at.F.kind}\`${at.F.kind === expected ? '' : ` (expected \`${expected}\`)`}`);
-  // A binary file has no hunks to pair: F must hold the flip head's blob.
+  // Where the flip changed only the mode, F holds H's bytes.
+  const modeOnly = at.base.object !== null && at.base.object === at.flipHead.object && at.base.kind !== at.flipHead.kind;
+  if (modeOnly && at.F.object !== at.H.object) problems.push(`${file}: F holds other bytes than H where the flip changed only the mode`);
+  // A binary file has no hunks to pair, and the real F has no binary change: one is refused, in F against H or in the
+  // flip's own diff, but for the flip's exact mode-only change (F holding H's bytes) and a binary the flip deleted that
+  // F has deleted too.
   if (binary(refs.H, refs.F, file) || binary(refs.base, refs.flipHead, file)) {
-    const ok = at.F.object !== null && at.F.object === at.flipHead.object;
-    if (!ok) problems.push(`${file}: a binary change that is not the flip head's file`);
-    lines.push(`- binary: ${ok ? 'F holds the flip head\'s file' : 'F does not hold the flip head\'s file'}`);
+    const deleted = at.base.object !== null && at.flipHead.object === null && at.F.object === null;
+    const ok = deleted || (modeOnly && at.F.object === at.H.object);
+    if (!ok) problems.push(`${file}: a binary change the check does not accept`);
+    lines.push(`- binary: ${deleted ? 'deleted, as the flip deletes it' : ok ? 'the flip\'s mode-only change, H\'s bytes' : 'refused'}`);
   }
   if (!mine.length) lines.push('- no hunk of git diff H F: F has H\'s file');
   mine.forEach((x, i) => lines.push(minePaired[i] ? `- same \`${x.id}\` \`@@ ${x.range} @@\``

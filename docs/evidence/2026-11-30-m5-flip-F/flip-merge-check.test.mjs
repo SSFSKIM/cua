@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdtempSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -86,40 +86,6 @@ test('an F that changes a flip file\'s mode fails, naming the entry the flip mak
   assert.match(out, /a\.txt: its entry in F is 100755 blob, where the flip makes it 100644 blob/);
 });
 
-test('a binary flip file passes only as the flip head\'s file', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'flip-check-bin-'));
-  t.after(() => rmSync(dir, {recursive: true, force: true}));
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], {cwd: dir, encoding: 'utf8'}).trim();
-  const bytes = n => Buffer.from([0, 1, 2, 0, n, 255, 0]);
-  git('init', '-q', '-b', 'main');
-  writeFileSync(join(dir, 'c.bin'), bytes(1));
-  writeFileSync(join(dir, 'other.txt'), 'x\n');
-  git('add', '.');
-  git('commit', '-q', '-m', 'base');
-  const base = git('rev-parse', 'HEAD');
-  git('checkout', '-q', '-b', 'flip');
-  writeFileSync(join(dir, 'c.bin'), bytes(2));
-  git('commit', '-q', '-am', 'flip');
-  const flip = git('rev-parse', 'HEAD');
-  git('checkout', '-q', '-b', 'h', base);
-  writeFileSync(join(dir, 'other.txt'), 'y\n');
-  git('commit', '-q', '-am', 'H');
-  const H = git('rev-parse', 'HEAD');
-  git('merge', '-q', '--no-ff', '-m', 'F', flip);
-  const F = git('rev-parse', 'HEAD');
-  writeFileSync(join(dir, 'c.bin'), bytes(3));
-  git('commit', '-q', '-am', 'F with another binary');
-  const replaced = git('rev-parse', 'HEAD');
-  writeFileSync(join(dir, 'notes.json'), '{}');
-  const run = f => spawnSync(process.execPath, [SCRIPT, H, f, base, flip, '--notes', join(dir, 'notes.json')], {cwd: dir, encoding: 'utf8'});
-  const good = run(F);
-  assert.equal(good.status, 0, good.stdout);
-  assert.match(good.stdout, /^- binary: F holds the flip head's file$/m);
-  const bad = run(replaced);
-  assert.equal(bad.status, 1, bad.stdout);
-  assert.match(bad.stdout, /c\.bin: a binary change that is not the flip head's file/);
-});
-
 // A scratch repository from file states: `base` {path: content}, then `flip` and `h` each {path: content | null
 // (deleted) | {chmod: '+x' | '-x'}}, F the flip merged into H. -> {git, dir, refs, run(F, notes?), commitOn(ref, changes)}.
 function planted(t, {base, flip, h}) {
@@ -129,7 +95,12 @@ function planted(t, {base, flip, h}) {
   const apply = changes => {
     for (const [file, change] of Object.entries(changes)) {
       if (change === null) git('rm', '-q', '--', file);
-      else if (change?.chmod) git('update-index', `--chmod=${change.chmod}`, '--', file);
+      else if (change?.chmod) {
+        // The working file too, so a later checkout finds the tree clean.
+        const mode = statSync(join(dir, file)).mode & 0o777;
+        chmodSync(join(dir, file), change.chmod === '+x' ? mode | 0o111 : mode & ~0o111);
+        git('update-index', `--chmod=${change.chmod}`, '--', file);
+      }
       else { writeFileSync(join(dir, file), change); git('add', '--', file); }
     }
   };
@@ -180,4 +151,35 @@ test('a path with glob characters is one file: its query takes no other', t => {
   assert.equal(status, 0, out);
   const section = out.split('## x*.txt\n')[1].split('\n## ')[0];
   assert.equal(section.match(/^- same /gm)?.length, 1, section);
+});
+
+// Binaries (F's closing check): no binary change is accepted, in F against H or in the flip's own diff, but the flip's
+// exact mode-only change, where F must hold H's bytes, and a binary the flip deleted that F has deleted too.
+test('a binary content change is refused, even as the flip head\'s bytes', t => {
+  const repo = planted(t, {base: {'c.bin': bytes(1)}, flip: {'c.bin': bytes(2)}, h: {}});
+  const {status, out} = repo.run(repo.refs.F);
+  assert.equal(status, 1, out);
+  assert.match(out, /c\.bin: a binary change the check does not accept/);
+});
+
+test('a mode-only flip on a binary passes with H\'s bytes, and is refused with them reverted', t => {
+  const repo = planted(t, {base: {'c.bin': bytes(1)}, flip: {'c.bin': {chmod: '+x'}}, h: {'c.bin': bytes(2)}});
+  const clean = repo.run(repo.refs.F);
+  assert.equal(clean.status, 0, clean.out);
+  // F's checkout leaves the file executable, so the reverted bytes keep the flip's mode.
+  const reverted = repo.commitOn(repo.refs.F, {'c.bin': bytes(1)});
+  assert.equal(repo.git('ls-tree', reverted, '--', 'c.bin').split(' ')[0], '100755');
+  const {status, out} = repo.run(reverted);
+  assert.equal(status, 1, out);
+  assert.match(out, /c\.bin: F holds other bytes than H where the flip changed only the mode/);
+  assert.match(out, /c\.bin: a binary change the check does not accept/);
+});
+
+test('a binary the flip deleted, deleted in F too, is accepted; kept in F, refused', t => {
+  const repo = planted(t, {base: {'c.bin': bytes(1)}, flip: {'c.bin': null}, h: {}});
+  const clean = repo.run(repo.refs.F);
+  assert.equal(clean.status, 0, clean.out);
+  assert.match(clean.out, /^- entry `absent`$/m);
+  const kept = repo.commitOn(repo.refs.F, {'c.bin': bytes(1)});
+  assert.equal(repo.run(kept).status, 1);
 });

@@ -255,6 +255,20 @@ test('the workflow\'s judge-only dispatch: no run job, the source run\'s artifac
   assert.ok(at('The run jobs (every attempt listed, each run\'s latest judged)') < at('The source run (a judge-only dispatch)') && at('The source run (a judge-only dispatch)') < at('The judge'));
 });
 
+// Ruling 1378: ruling 1377's sheet diagnostic runs only on its own dispatch input, off by default: the run job exports
+// its flag on that input alone, refuses it beside anything but the save-sheet cell on one run, and no judge follows it.
+test('the workflow\'s sheet diagnostic is off by default, the save-sheet cell alone on one run, and never judged', () => {
+  const workflow = fs.readFileSync(new URL('../../.github/workflows/m5-sittings.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /sheet_diagnostic:\n.*\n\s+type: boolean\n\s+default: false/);
+  const jobs = Object.fromEntries(jobsOf(workflow).map(j => [j.id, j.text]));
+  assert.deepEqual(Object.keys(jobs).filter(id => /CUA_SHEET_DIAGNOSTIC|SHEET_DIAGNOSTIC: /.test(jobs[id])), ['split_run']);
+  assert.match(jobs.split_run, /SHEET_DIAGNOSTIC: \$\{\{ inputs\.sheet_diagnostic \}\}/);
+  assert.match(jobs.split_run, /\[ "\$SHEET_DIAGNOSTIC" = true \] && export CUA_SHEET_DIAGNOSTIC=1/);
+  assert.equal((workflow.match(/CUA_SHEET_DIAGNOSTIC/g) ?? []).length, 1, 'exported in one place');
+  assert.match(jobs.split_run, /\[ "\$FILTER" = textedit\/intervention\.saveSheet \][\s\S]*exit 2; \}/);
+  assert.match(jobs.split_judge, /inputs\.sheet_diagnostic != true/);
+});
+
 // A macOS runner's `shell: bash` is /bin/bash 3.2: a bash-4 builtin or expansion dies there, mid-job.
 const WORKFLOW = () => fs.readFileSync(new URL('../../.github/workflows/m5-sittings.yml', import.meta.url), 'utf8');
 const jobsOf = workflow => {

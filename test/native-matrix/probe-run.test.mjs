@@ -13,6 +13,7 @@ import {FIRES_PASTE_OBSERVATION, FIRES_PASTE_TEXT, PRE_ACTION_DELAY_MS, PRE_MS, 
 import {planOf} from '../../scripts/native-matrix/run.mjs';
 import {sceneKeyWindow} from '../../scripts/native-matrix/matrix-device.mjs';
 import {sampleCause} from '../../scripts/native-matrix/front-key.mjs';
+import {SHEET_DIAGNOSTIC_ENV, SHEET_DIAGNOSTIC_ROW} from '../../scripts/native-matrix/probe-run.mjs';
 import {runVerdict} from '../../scripts/native-matrix/summary.mjs';
 import {matrixSteps, names, runWith as runDoubles, stopWith} from './run-doubles.mjs';
 
@@ -759,6 +760,29 @@ test('#212\'s save sheet on the vendor\'s lane: its set_value is never stopped, 
     cell: saveCells({act: c => ({...saveAct(c, {threw: null}), _meta: {}})})});
   const row = rowOf(result, SAVE_SHEET);
   assert.deepEqual([row.engine, row.ok, row.invalid, row.outcome.stopped, row.outcome.sheetOpen], ['vendor', true, undefined, false, true]);
+});
+
+// Ruling 1377's hosted diagnostic, on its dispatch alone: with the Save sheet up the row records the gate's readings and
+// the sheet is cancelled; no keystroke probe and no act. Without the environment's flag the cell runs as it always does.
+test('#212\'s save sheet under the sheet diagnostic: the readings recorded with the sheet up, no probe and no act; off without its flag', async () => {
+  const calls = [];
+  const {result, steps} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', calls, cell: saveCells(), env: {[SHEET_DIAGNOSTIC_ENV]: '1'}});
+  const row = rowOf(result, SAVE_SHEET);
+  assert.deepEqual([row.ok, row.invalid], [false, SHEET_DIAGNOSTIC_ROW]);
+  assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'keystroke'), [], 'no probe');
+  const tags = calls.map(c => tagOf(c.code)).filter(Boolean);
+  assert.ok(!tags.includes('savesheet.act'), 'no act');
+  assert.ok(tags.includes('savesheet.cancel'), 'the sheet cancelled');
+  const d = row.outcome.sheetDiagnostic;
+  assert.equal(d.focusAtFront.named, true);
+  assert.match(d.focusAtFront.titleHash, /^[0-9a-f]{64}$/);
+  assert.deepEqual(d.front.bounds, d.topWindow.bounds, 'the window the probe would be named is the front one');
+  assert.ok(d.keyWindow && 'focusedWindow' in d.keyWindow, JSON.stringify(d.keyWindow));
+  const reads = matrixSteps(steps, 'read').filter(a => a.includes('--key-window'));
+  assert.ok(reads.some(a => a.includes('--focus')), 'the focus probe beside the key-window reading');
+  const plain = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', cell: saveCells()});
+  assert.equal(rowOf(plain.result, SAVE_SHEET).outcome.sheetDiagnostic, undefined);
+  assert.deepEqual(probeSteps(plain.steps), ['probe keystroke', 'probe finish']);
 });
 
 test('#212\'s save sheet is its own registered cell, not a row of the full matrix', () => {

@@ -17,7 +17,7 @@ use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
-use super::serving::Atom;
+use super::serving::{Atom, CURRENT_TIME_REFUSAL};
 use super::*;
 
 /// One clipboard test at a time: they share the display's CLIPBOARD.
@@ -63,6 +63,19 @@ pub(crate) fn server_time(conn: &RustConnection) -> u32 {
             conn.flush().unwrap();
             return e.time;
         }
+    }
+}
+
+/// The server's time once it is later than `time`: a request stamped with it falls after a window that ends at `time`.
+pub(crate) fn server_time_after(conn: &RustConnection, time: u32) -> u32 {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let now = server_time(conn);
+        if now.wrapping_sub(time) as i32 > 0 {
+            return now;
+        }
+        assert!(Instant::now() < deadline, "the server's clock passed {time}");
+        sleep(Duration::from_millis(1));
     }
 }
 
@@ -518,9 +531,15 @@ fn a_late_conversion_never_receives_the_restored_snapshot_as_the_paste() {
     clear_clipboard();
     let mut c = clipboard();
     let (conn, _) = x11rb::connect(None).unwrap();
+    let anchor = Instant::now();
+    let owned_at = c.server_time().unwrap();
     let restore = text(&c, "the person's clipboard");
-    let paste = c.take_restoring(text(&c, "the pasted text"), restore).unwrap();
-    let ctrl_v = server_time(&conn);
+    let restore = c.as_of_now(restore);
+    let paste = c
+        .take_from(text(&c, "the pasted text"), restore, owned_at, anchor)
+        .unwrap();
+    // The Ctrl+V is stamped in a later millisecond than the ownership, so the one before it lies between them.
+    let ctrl_v = server_time_after(&conn, owned_at);
     paste.dispatched(ctrl_v, 0);
     // The requestor delays its ConvertSelection past the 500 ms start bound; the paste ends unconfirmed meanwhile.
     sleep(Duration::from_millis(600));
@@ -543,9 +562,8 @@ fn a_late_conversion_never_receives_the_restored_snapshot_as_the_paste() {
         "CurrentTime within 10 s of an unconfirmed paste"
     );
     // The cleanup's end is estimated late, by up to the time it took to read the ownership timestamp; a request
-    // stamped well after it is served.
-    sleep(Duration::from_millis(50));
-    let later = server_time(&conn);
+    // stamped after it is served.
+    let later = server_time_after(&conn, c.last_closed().unwrap().cleaned_at);
     assert_eq!(
         text_of(at_paste(later)),
         "the person's clipboard",
@@ -577,9 +595,12 @@ fn only_an_unconfirmed_paste_that_was_sent_opens_the_current_time_refusal() {
     unconfirmed.dispatched(server_time(&conn), 0);
     drop(unconfirmed);
     let left = c.quarantine().unwrap().expect("the refusal runs");
+    // At most the refusal past the cleanup's estimate, which lies no further past the ownership than it was held.
+    let closed = c.last_closed().unwrap();
+    let held = Duration::from_millis(closed.cleaned_at.wrapping_sub(closed.owned_at).into());
     assert!(
-        left > Duration::from_secs(9) && left <= Duration::from_millis(10_100),
-        "{left:?}"
+        left > Duration::from_secs(9) && left <= CURRENT_TIME_REFUSAL + held,
+        "{left:?}, held {held:?}"
     );
     assert_eq!(convert("UTF8_STRING", Asking::default()), Answer::Refused);
 }
@@ -597,9 +618,11 @@ fn an_unconfirmed_paste_s_current_time_refusal_covers_the_next_paste_too() {
     let first = c.take_restoring(text(&c, "first"), text(&c, "before")).unwrap();
     first.dispatched(server_time(&conn), 0);
     drop(first);
+    let first_ended = c.last_closed().unwrap().cleaned_at;
     let next = c.take_restoring(text(&c, "second"), text(&c, "before")).unwrap();
     assert_eq!(convert("UTF8_STRING", Asking::default()), Answer::Refused);
-    let ctrl_v = server_time(&conn);
+    // The next paste's Ctrl+V is stamped after the first paste's window, as a later paste's is.
+    let ctrl_v = server_time_after(&conn, first_ended);
     next.dispatched(ctrl_v, 0);
     assert_eq!(
         text_of(convert(
@@ -726,12 +749,8 @@ fn a_silent_owner_ends_the_snapshot_at_its_bound_and_the_locks_are_released() {
         "{took:?}"
     );
     let mut other = clipboard();
-    let started = Instant::now();
-    drop(other.lock_within(Duration::from_millis(100)).unwrap());
-    assert!(
-        started.elapsed() < Duration::from_millis(50),
-        "both locks were free again"
-    );
+    // Taken at the first try, with no wait.
+    drop(other.lock_within(Duration::ZERO).expect("both locks were free again"));
 }
 
 #[test]

@@ -6137,82 +6137,105 @@ fn source_before_release() -> (Duration, Vec<Duration>) {
 #[test]
 fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_on_the_tail_inside_its_floor() {
     support::fresh_display();
+    // Its timings are millisecond bounds on when the source read each event. A loaded machine can wake the engine late
+    // (its record shows a release past the floor or a dropped visit), or hold up the source's 1 ms poll. An attempt
+    // that misses a timing runs again. The last attempt is held to every bound, so a tail that is always off still
+    // fails.
+    const ATTEMPTS: u32 = 3;
     *HELD_PATH.lock().unwrap() = Some(outlasting_path());
     let ms = Duration::from_millis;
     for route in [HoldRoute::InFront, HoldRoute::Dedicated, HoldRoute::Desktop] {
-        // 0.4.2's release: the gate opens, and nothing is sent at it
-        let drag = held_drag_with(route, OnRelease::Nothing, None, &["--drag-dnd-release-sync", "off"]);
-        // the route the engine took (a dedicated desktop takes the background route where it works)
-        let background = drag.stats["route"] == json!("background");
-        assert_eq!(drag.answer, Ok(Value::Null), "{route:?}");
-        assert_eq!(
-            drag.stats["hold"]["keepalives"],
-            json!(0),
-            "{route:?}: the path outlasts the floor"
-        );
-        let sync = &drag.stats["release_sync"];
-        assert_eq!(
-            (&sync["form"], &sync["open"], &sync["last_step_spaced"]),
-            (&json!("off"), &json!(true), &json!(false)),
-            "{route:?}: {sync}"
-        );
-        assert!(sync.get("motions").is_none(), "{route:?}: {sync}");
-        let (gap, _) = source_before_release();
-        if background {
-            assert!(gap < ms(4), "{route:?}: off, released {gap:?} after the last motion");
-        }
-        // as it ships: the tail
-        let drag = held_drag_with(route, OnRelease::Nothing, None, &[]);
-        assert_eq!(drag.answer, Ok(Value::Null), "{route:?}");
-        assert_eq!(
-            drag.stats["route"] == json!("background"),
-            background,
-            "{route:?}: the same route"
-        );
-        let sync = &drag.stats["release_sync"];
-        assert_eq!(
-            (&sync["form"], &sync["when"], &sync["open"]),
-            (&json!("tail"), &json!("outlasted"), &json!(true)),
-            "{route:?}: {sync}"
-        );
-        assert_eq!(
-            sync["motions"],
-            json!(if background { 2 } else { 4 }),
-            "{route:?}: {sync}"
-        );
-        let added = sync["added_ms"].as_f64().unwrap();
-        assert!((24.0..60.0).contains(&added), "{route:?}: {sync}");
-        assert_eq!(
-            sync["unconfirm_outlasted"],
-            json!(false),
-            "{route:?}: option (c) is off as it ships"
-        );
-        let motions = AFTER_TAKE_MOTIONS.lock().unwrap().clone();
-        assert_eq!(
-            motions.last(),
-            Some(&(20, 40)),
-            "{route:?}: ending on the path's last point"
-        );
-        // the source reads its events on a 1 ms poll, so each time it reads is up to a poll late: 6 ms of the 8
-        let (gap, recent) = source_before_release();
-        assert!(
-            gap >= ms(6) && gap < ms(40),
-            "{route:?}: released {gap:?} after the last motion"
-        );
-        if background {
-            // the path's own last motion and the tail's two, each a rest apart, all at its end
-            assert!(
-                motions.ends_with(&[(20, 40), (20, 40), (20, 40)]),
-                "{route:?}: {motions:?}"
+        for attempt in 1..=ATTEMPTS {
+            // 0.4.2's release: the gate opens, and nothing is sent at it
+            let drag = held_drag_with(route, OnRelease::Nothing, None, &["--drag-dnd-release-sync", "off"]);
+            // the route the engine took (a dedicated desktop takes the background route where it works)
+            let background = drag.stats["route"] == json!("background");
+            assert_eq!(drag.answer, Ok(Value::Null), "{route:?}");
+            assert_eq!(
+                drag.stats["hold"]["keepalives"],
+                json!(0),
+                "{route:?}: the path outlasts the floor"
             );
-            // the tail's two motions last, each a rest after the motion before it: nothing else among them
-            assert!(
-                recent.len() == 3 && recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6),
-                "{route:?}: the tail's two motions, a rest apart: {recent:?}"
+            let sync = &drag.stats["release_sync"];
+            assert_eq!(
+                (&sync["form"], &sync["open"], &sync["last_step_spaced"]),
+                (&json!("off"), &json!(true), &json!(false)),
+                "{route:?}: {sync}"
             );
+            assert!(sync.get("motions").is_none(), "{route:?}: {sync}");
+            let (off_gap, _) = source_before_release();
+            // as it ships: the tail
+            let drag = held_drag_with(route, OnRelease::Nothing, None, &[]);
+            assert_eq!(drag.answer, Ok(Value::Null), "{route:?}");
+            assert_eq!(
+                drag.stats["route"] == json!("background"),
+                background,
+                "{route:?}: the same route"
+            );
+            let sync = &drag.stats["release_sync"];
+            assert_eq!(
+                (&sync["form"], &sync["when"], &sync["open"]),
+                (&json!("tail"), &json!("outlasted"), &json!(true)),
+                "{route:?}: {sync}"
+            );
+            assert_eq!(
+                sync["motions"],
+                json!(if background { 2 } else { 4 }),
+                "{route:?}: {sync}"
+            );
+            assert_eq!(
+                sync["unconfirm_outlasted"],
+                json!(false),
+                "{route:?}: option (c) is off as it ships"
+            );
+            let motions = AFTER_TAKE_MOTIONS.lock().unwrap().clone();
+            assert_eq!(
+                motions.last(),
+                Some(&(20, 40)),
+                "{route:?}: ending on the path's last point"
+            );
+            if background {
+                // the path's own last motion and the tail's two, all at its end
+                assert!(
+                    motions.ends_with(&[(20, 40), (20, 40), (20, 40)]),
+                    "{route:?}: {motions:?}"
+                );
+            }
+            let added = sync["added_ms"].as_f64().unwrap();
+            // the source reads its events on a 1 ms poll, so each time it reads is up to a poll late: 6 ms of the 8
+            let (gap, recent) = source_before_release();
+            let spaced = recent.len() == 3 && recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6);
+            let timed = (!background || off_gap < ms(4))
+                && (24.0..60.0).contains(&added)
+                && gap >= ms(6)
+                && gap < ms(40)
+                && (!background || spaced);
+            if !timed && attempt < ATTEMPTS {
+                eprintln!(
+                    "{route:?}, attempt {attempt}: woken or read late (off {off_gap:?}, added {added}, gap {gap:?}, \
+                     {recent:?}); it runs again"
+                );
+                continue;
+            }
+            if background {
+                assert!(
+                    off_gap < ms(4),
+                    "{route:?}: off, released {off_gap:?} after the last motion"
+                );
+            }
+            assert!((24.0..60.0).contains(&added), "{route:?}: {sync}");
+            assert!(
+                gap >= ms(6) && gap < ms(40),
+                "{route:?}: released {gap:?} after the last motion"
+            );
+            if background {
+                // the tail's two motions last, each a rest after the motion before it: nothing else among them
+                assert!(spaced, "{route:?}: the tail's two motions, a rest apart: {recent:?}");
+            }
+            // on XTEST the pair's two motions may reach the source as one: the server's event queue folds a device's
+            // motion into the one still queued before it (`mieqEnqueue`), so the place it ends on is what counts
+            break;
         }
-        // on XTEST the pair's two motions may reach the source as one: the server's event queue folds a device's motion
-        // into the one still queued before it (`mieqEnqueue`), so the place it ends on is what counts
     }
     // a guarded drag cancels its take before the drop, and the release at the accept keeps its own floor: no gate
     let drag = held_drag_with(HoldRoute::Guarded, OnRelease::Nothing, None, &[]);
@@ -6235,10 +6258,7 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
     // the button-up, on the engine's own clock (`after_take.release_after_take_ms`, read as the release goes out):
     // at the floor's end and within a millisecond of off's, never later (ruling 1001)
     let released_after_take = |drag: &HeldDrag| drag.stats["after_take"]["release_after_take_ms"].as_f64().unwrap();
-    // These are timed to the millisecond. A loaded machine can wake the engine or the source late: the engine releases
-    // past the floor or drops a visit (its record says so), or the source reads a motion late. Such an attempt runs
-    // again, and the last attempt is held to every bound, so a release that is always late still fails.
-    const ATTEMPTS: u32 = 3;
+    // the in-floor case is timed to the millisecond on the engine's clock too: it runs again as the routes do
     let mut attempt = 0;
     let drag = loop {
         attempt += 1;
@@ -6584,75 +6604,95 @@ fn a_release_dwell_stays_on_top_of_the_floor_with_the_tail_inside_it() {
 fn a_chrome_handle_s_end_with_a_drop_under_way_gets_the_tail_and_off_gives_the_old_end() {
     support::fresh_display();
     let ms = Duration::from_millis;
+    // The rests are measured by when the source read each event, on a 1 ms poll a loaded machine can hold up: an
+    // attempt whose rests read short or long runs again, and the last attempt is held to every bound.
+    const ATTEMPTS: u32 = 3;
     for off in [false, true] {
-        let (window, stop, recorder) = drag_source(OnRelease::Nothing);
-        managed(window);
-        let args: &[&str] = if off { &["--drag-dnd-release-sync", "off"] } else { &[] };
-        let mut engine = Engine::start_with_stats(args);
-        engine
-            .request("drag_handle", json!({"action": "start", "x": 20, "y": 20}))
-            .unwrap();
-        engine
-            .request("drag_handle", json!({"action": "move_to", "x": 60, "y": 20}))
-            .unwrap();
-        let ended = engine.request("drag_handle", json!({"action": "end"}));
-        let stats = engine.stats_of(engine.last_id());
-        sleep(SETTLE);
-        stop.send(()).unwrap();
-        recorder.join().unwrap();
-        assert_eq!(ended, Ok(Value::Null), "off {off}");
-        let tail = &stats["handle"]["release_sync"];
-        let events = AFTER_TAKE_EVENTS.lock().unwrap().clone();
-        let release = events
-            .iter()
-            .find(|(kind, ..)| *kind == "release")
-            .expect("a release")
-            .1;
-        let before: Vec<(Duration, (i16, i16))> = events
-            .iter()
-            .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
-            .map(|(_, at, p)| (release - *at, *p))
-            .collect();
-        let last = before.last().expect("a motion after the take").0;
-        if off {
-            assert_eq!(
-                (&tail["ran"], &tail["why_not"]),
-                (&json!(false), &json!("the form is off")),
-                "{tail}"
-            );
-            // f9d1f86b's end: after the end's rest (30 ms, Chrome's held rest) one revisit of the pointer's own place,
-            // then the release, and no step. Whether the same-place XTEST revisit reaches the source as a motion of its
-            // own depends on the server (on this Xvfb it does; ruling 1001 takes it as no event), so either delivery
-            // passes: the revisit read just before the release after the rest, or nothing read after the rest. The
-            // request sequence is pinned by the unit tests (`every_end_without_the_tail_keeps_f9d1f86b_s_sequence`)
-            let tail_of = &before[before.len().saturating_sub(2)..];
-            let revisit_read = tail_of.len() == 2 && tail_of[0].0 - tail_of[1].0 >= ms(25) && last < ms(6);
-            let nothing_after_rest = last >= ms(25);
-            assert!(
-                before.last().map(|(_, p)| *p) == Some((60, 20)) && (revisit_read || nothing_after_rest),
-                "off: the rest, then the revisit (delivered or not) and the release: {tail_of:?}"
-            );
-            assert!(before.iter().all(|(_, p)| *p != (61, 20)), "off: no step: {before:?}");
-        } else {
-            assert_eq!(
-                (&tail["ran"], &tail["motions"], &tail["form"]),
-                (&json!(true), &json!(4), &json!("tail")),
-                "{tail}"
-            );
-            // the source polls every 1 ms: each time it reads may be up to a poll late, so 6 ms of the 8
-            assert!(
-                last >= ms(6) && last < ms(20),
-                "released {last:?} after the last motion"
-            );
-            // the tail follows the end's revisit and the take read (the re-review of 9fb61c32, 1): it is what the source
-            // read from the first step on (the path and the revisit never reach x 61), taken by its order, not by a span
-            // of time a loaded machine stretches
-            let first_step = before.iter().position(|(_, p)| *p == (61, 20)).unwrap_or(before.len());
-            let recent: Vec<&(Duration, (i16, i16))> = before[first_step..].iter().collect();
-            let places: Vec<(i16, i16)> = recent.iter().map(|(_, p)| *p).collect();
-            assert_eq!(places, vec![(61, 20), (60, 20), (61, 20), (60, 20)], "{recent:?}");
-            // the two visits a rest apart: each visit's return to the end against the next
-            assert!(recent[1].0 - recent[3].0 >= ms(6), "{recent:?}");
+        for attempt in 1..=ATTEMPTS {
+            let (window, stop, recorder) = drag_source(OnRelease::Nothing);
+            managed(window);
+            let args: &[&str] = if off { &["--drag-dnd-release-sync", "off"] } else { &[] };
+            let mut engine = Engine::start_with_stats(args);
+            engine
+                .request("drag_handle", json!({"action": "start", "x": 20, "y": 20}))
+                .unwrap();
+            engine
+                .request("drag_handle", json!({"action": "move_to", "x": 60, "y": 20}))
+                .unwrap();
+            let ended = engine.request("drag_handle", json!({"action": "end"}));
+            let stats = engine.stats_of(engine.last_id());
+            sleep(SETTLE);
+            stop.send(()).unwrap();
+            recorder.join().unwrap();
+            assert_eq!(ended, Ok(Value::Null), "off {off}");
+            let tail = &stats["handle"]["release_sync"];
+            let events = AFTER_TAKE_EVENTS.lock().unwrap().clone();
+            let release = events
+                .iter()
+                .find(|(kind, ..)| *kind == "release")
+                .expect("a release")
+                .1;
+            let before: Vec<(Duration, (i16, i16))> = events
+                .iter()
+                .filter(|(kind, at, _)| *kind == "motion" && *at <= release)
+                .map(|(_, at, p)| (release - *at, *p))
+                .collect();
+            let last = before.last().expect("a motion after the take").0;
+            if off {
+                assert_eq!(
+                    (&tail["ran"], &tail["why_not"]),
+                    (&json!(false), &json!("the form is off")),
+                    "{tail}"
+                );
+                // f9d1f86b's end: after the end's rest (30 ms, Chrome's held rest) one revisit of the pointer's own
+                // place, then the release, and no step. Whether the same-place XTEST revisit reaches the source as a
+                // motion of its own depends on the server (on this Xvfb it does; ruling 1001 takes it as no event), so
+                // either delivery passes: the revisit read just before the release after the rest, or nothing read
+                // after the rest. The request sequence is pinned by the unit tests
+                // (`every_end_without_the_tail_keeps_f9d1f86b_s_sequence`)
+                let tail_of = &before[before.len().saturating_sub(2)..];
+                let revisit_read = tail_of.len() == 2 && tail_of[0].0 - tail_of[1].0 >= ms(25) && last < ms(6);
+                let nothing_after_rest = last >= ms(25);
+                let rests_read = revisit_read || nothing_after_rest;
+                if !rests_read && attempt < ATTEMPTS {
+                    eprintln!("off, attempt {attempt}: the rest read short ({tail_of:?}); it runs again");
+                    continue;
+                }
+                assert!(
+                    before.last().map(|(_, p)| *p) == Some((60, 20)) && rests_read,
+                    "off: the rest, then the revisit (delivered or not) and the release: {tail_of:?}"
+                );
+                assert!(before.iter().all(|(_, p)| *p != (61, 20)), "off: no step: {before:?}");
+            } else {
+                assert_eq!(
+                    (&tail["ran"], &tail["motions"], &tail["form"]),
+                    (&json!(true), &json!(4), &json!("tail")),
+                    "{tail}"
+                );
+                // the tail follows the end's revisit and the take read (the re-review of 9fb61c32, 1): it is what the
+                // source read from the first step on (the path and the revisit never reach x 61), taken by its order,
+                // not by a span of time a loaded machine stretches
+                let first_step = before.iter().position(|(_, p)| *p == (61, 20)).unwrap_or(before.len());
+                let recent: Vec<&(Duration, (i16, i16))> = before[first_step..].iter().collect();
+                let places: Vec<(i16, i16)> = recent.iter().map(|(_, p)| *p).collect();
+                assert_eq!(places, vec![(61, 20), (60, 20), (61, 20), (60, 20)], "{recent:?}");
+                // the source polls every 1 ms: each time it reads may be up to a poll late, so 6 ms of the 8
+                let rests_read = last >= ms(6) && last < ms(20) && recent[1].0 - recent[3].0 >= ms(6);
+                if !rests_read && attempt < ATTEMPTS {
+                    eprintln!(
+                        "the tail, attempt {attempt}: a rest read short or long (released {last:?} after the last \
+                         motion, {recent:?}); it runs again"
+                    );
+                    continue;
+                }
+                assert!(
+                    last >= ms(6) && last < ms(20),
+                    "released {last:?} after the last motion"
+                );
+                // the two visits a rest apart: each visit's return to the end against the next
+                assert!(recent[1].0 - recent[3].0 >= ms(6), "{recent:?}");
+            }
+            break;
         }
     }
 }

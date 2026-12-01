@@ -924,6 +924,7 @@ fn drag_source_answering(
         *PRESS_TO_RELEASE.lock().unwrap() = None;
         AFTER_TAKE_MOTIONS.lock().unwrap().clear();
         AFTER_TAKE_EVENTS.lock().unwrap().clear();
+        AFTER_TAKE_STAMPS.lock().unwrap().clear();
         ESCAPES_AND_FOCUS_OUTS.lock().unwrap().clear();
         PINGS_READ.lock().unwrap().clear();
         while stopped.try_recv() == Err(mpsc::TryRecvError::Empty) {
@@ -957,6 +958,10 @@ fn drag_source_answering(
                             .lock()
                             .unwrap()
                             .push(("motion", Instant::now(), (e.event_x, e.event_y)));
+                        AFTER_TAKE_STAMPS
+                            .lock()
+                            .unwrap()
+                            .push(("motion", e.time, (e.event_x, e.event_y)));
                     }
                     Event::FocusOut(_) if sent => {
                         ESCAPES_AND_FOCUS_OUTS
@@ -999,6 +1004,10 @@ fn drag_source_answering(
                             .lock()
                             .unwrap()
                             .push(("release", Instant::now(), (e.event_x, e.event_y)));
+                        AFTER_TAKE_STAMPS
+                            .lock()
+                            .unwrap()
+                            .push(("release", e.time, (e.event_x, e.event_y)));
                         seen.push(Input::ButtonRelease { button: e.detail, sent });
                         *TAKE_TO_RELEASE.lock().unwrap() = took_at.map(|t| t.elapsed());
                         *PRESS_TO_RELEASE.lock().unwrap() = pressed_at.map(|t| t.elapsed());
@@ -1079,6 +1088,12 @@ static AFTER_TAKE_MOTIONS: std::sync::Mutex<Vec<(i16, i16)>> = std::sync::Mutex:
 #[allow(clippy::type_complexity)]
 static AFTER_TAKE_EVENTS: std::sync::Mutex<Vec<(&'static str, Instant, (i16, i16))>> =
     std::sync::Mutex::new(Vec::new());
+
+/// The same events with their own times: on the background route the time the engine stamped each with as it sent it
+/// (`input.rs`, `Session::now`), on an XTEST route the server's. A loaded machine holding up the source's reads does not
+/// move them.
+#[allow(clippy::type_complexity)]
+static AFTER_TAKE_STAMPS: std::sync::Mutex<Vec<(&'static str, u32, (i16, i16))>> = std::sync::Mutex::new(Vec::new());
 
 /// How long the last late take (`OnRelease::TakesLate`) waited for the engine's Escape, as its source saw it.
 static TAKE_TO_ESCAPE: std::sync::Mutex<Option<Duration>> = std::sync::Mutex::new(None);
@@ -6144,20 +6159,47 @@ fn from_arrival<T>(motions: &[T], place: impl Fn(&T) -> (i16, i16), end: (i16, i
     Some(&motions[arrival..])
 }
 
+/// Each motion the source read before the last drag's release, oldest first, by the events' own times: how many ms
+/// before the release's own time each was stamped, and where.
+fn source_stamps_before_release() -> Vec<(u32, (i16, i16))> {
+    let stamps = AFTER_TAKE_STAMPS.lock().unwrap().clone();
+    let at = stamps
+        .iter()
+        .position(|(kind, ..)| *kind == "release")
+        .expect("a release");
+    let release = stamps[at].1;
+    stamps[..at]
+        .iter()
+        .filter(|(kind, ..)| *kind == "motion")
+        .map(|(_, time, p)| (release.wrapping_sub(*time), *p))
+        .collect()
+}
+
 /// The tail inside the floor on the background route (one synthetic motion at the end a visit, as each keepalive is),
-/// read apart from the path: after the path's arrival at `end`, exactly the floor's `keepalives` and the tail's two
-/// visits, all at the end. The motion before the visits (the last keepalive, or the arrival) and the two visits, each
-/// with how long before the release.
-fn floor_visits(motions: &[SourceMotion], end: (i16, i16), keepalives: usize) -> Result<[Duration; 3], String> {
-    let from = from_arrival(motions, |(_, p)| *p, end)
-        .ok_or_else(|| format!("the path's arrival at {end:?} was not read: {motions:?}"))?;
-    if from.len() != 1 + keepalives + 2 || from.iter().any(|(_, p)| *p != end) {
+/// read apart from the path. A path can reach its end on more than its last sample, so the boundary is the path's last
+/// step as the engine records it, `last_step_ms` before the release on its own clock, found by the motions' stamps
+/// (the engine's times as it sent them, a millisecond's rounding either side): after it, exactly the floor's
+/// `keepalives` and the tail's two visits, all at `end`. How many motions the source read before the visits.
+fn floor_visits(
+    stamps: &[(u32, (i16, i16))],
+    last_step_ms: f64,
+    end: (i16, i16),
+    keepalives: usize,
+) -> Result<usize, String> {
+    let path_end = stamps
+        .iter()
+        .rposition(|(before, _)| f64::from(*before) >= last_step_ms - 1.5)
+        .ok_or_else(|| {
+            format!("no motion read at the path's last step, {last_step_ms} ms before the release: {stamps:?}")
+        })?;
+    let after = &stamps[path_end + 1..];
+    if after.len() != keepalives + 2 || after.iter().any(|(_, p)| *p != end) {
         return Err(format!(
-            "after the path's arrival at {end:?}, {keepalives} keepalives and the tail's two visits there: {from:?}"
+            "after the path's last step ({last_step_ms} ms before the release), {keepalives} keepalives and the \
+             tail's two visits at {end:?}: {stamps:?}"
         ));
     }
-    let n = from.len();
-    Ok([from[n - 3].0, from[n - 2].0, from[n - 1].0])
+    Ok(stamps.len() - 2)
 }
 
 /// The tail on an XTEST route, read from the path's arrival at `end`: each visit a step to `forward` and back, so after
@@ -6230,15 +6272,39 @@ fn the_tail_checks_refuse_the_review_s_traces() {
     let ms = Duration::from_millis;
     let at = |d: u64, x: i16| (ms(d), (x, 20));
     // 1. inside the floor, a visit counted as sent that never arrived: two spaced path motions and one visit pass every
-    // spacing, but not the count after the path's arrival
-    let lost_visit = [at(60, 57), at(45, 58), at(38, 59), at(30, 60), at(8, 60)];
-    assert!(floor_visits(&lost_visit, (60, 20), 0).is_err());
-    let whole = [at(45, 58), at(38, 59), at(33, 60), at(16, 60), at(8, 60)];
-    assert_eq!(floor_visits(&whole, (60, 20), 0), Ok([ms(33), ms(16), ms(8)]));
-    let kept = [at(45, 58), at(38, 59), at(33, 60), at(28, 60), at(16, 60), at(8, 60)];
-    assert_eq!(floor_visits(&kept, (60, 20), 1), Ok([ms(28), ms(16), ms(8)]));
+    // spacing, but not the count after the path's last step (its time from the engine's record)
+    let stamped = |d: u32, x: i16| (d, (x, 20));
+    let lost_visit = [
+        stamped(60, 57),
+        stamped(45, 58),
+        stamped(38, 59),
+        stamped(30, 60),
+        stamped(8, 60),
+    ];
+    assert!(floor_visits(&lost_visit, 30.2, (60, 20), 0).is_err());
+    // the path reaching its end on two samples, as this Xvfb's runs show, then the two visits
+    let whole = [
+        stamped(52, 59),
+        stamped(42, 60),
+        stamped(33, 60),
+        stamped(16, 60),
+        stamped(8, 60),
+    ];
+    assert_eq!(floor_visits(&whole, 33.3, (60, 20), 0), Ok(3));
     assert!(
-        floor_visits(&kept, (60, 20), 0).is_err(),
+        floor_visits(&whole[..4], 33.3, (60, 20), 0).is_err(),
+        "the first visit lost"
+    );
+    let kept = [
+        stamped(42, 60),
+        stamped(33, 60),
+        stamped(26, 60),
+        stamped(16, 60),
+        stamped(8, 60),
+    ];
+    assert_eq!(floor_visits(&kept, 33.3, (60, 20), 1), Ok(3));
+    assert!(
+        floor_visits(&kept, 33.3, (60, 20), 0).is_err(),
         "a motion more than the record's"
     );
     // 2. on XTEST, a malformed first visit before the first good step
@@ -6450,12 +6516,23 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
         // (the review of 9fb56bdf4, 1). A visit the engine records as sent is a visit the source reads, whatever the
         // load; only one the engine dropped (its record says so) can be missing, and that attempt runs again
         let keepalives = drag.stats["hold"]["keepalives"].as_u64().unwrap() as usize;
-        let visits = floor_visits(&motions, (60, 20), keepalives);
+        let last_step_ms = released_after_take(&drag) - sync["last_step_after_take_ms"].as_f64().unwrap();
+        let stamps = source_stamps_before_release();
+        let visits = floor_visits(&stamps, last_step_ms, (60, 20), keepalives);
         let sent_both = sync["motions"] == json!(2) && sync["visits_dropped"] == json!(0);
         if sent_both {
             assert!(visits.is_ok(), "{}", visits.clone().unwrap_err());
+            assert_eq!(
+                stamps.len(),
+                motions.len(),
+                "every motion read once: {stamps:?} {motions:?}"
+            );
         }
-        let recent = visits.clone().map(|v| v.to_vec()).unwrap_or_default();
+        // the visits' reads, and the read before them (the last keepalive, or the path's last step)
+        let recent: Vec<Duration> = match visits {
+            Ok(first) if first >= 1 => motions[first - 1..].iter().map(|(d, _)| *d).collect(),
+            _ => Vec::new(),
+        };
         let punctual = (350.0..351.0).contains(&tail)
             && (tail - off).abs() < 1.0
             && sent_both
@@ -6492,7 +6569,6 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
             "released {gap:?} after the last motion"
         );
         // the tail's two visits, each a rest after the motion before it, and the rest between them no longer than one
-        let recent = visits.unwrap();
         assert!(
             recent[0] - recent[1] >= ms(6) && recent[1] - recent[2] >= ms(6) && recent[1] - recent[2] < REST_READ_MAX,
             "the tail's two motions, a rest apart: {recent:?}"

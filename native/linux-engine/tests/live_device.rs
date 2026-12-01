@@ -6258,9 +6258,10 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
     // the button-up, on the engine's own clock (`after_take.release_after_take_ms`, read as the release goes out):
     // at the floor's end and within a millisecond of off's, never later (ruling 1001)
     let released_after_take = |drag: &HeldDrag| drag.stats["after_take"]["release_after_take_ms"].as_f64().unwrap();
-    // the in-floor case is timed to the millisecond on the engine's clock too: it runs again as the routes do
+    // the in-floor case is timed to the millisecond on the engine's clock too: off and the tail each run again as the
+    // routes do, apart, so one's late wakeup does not cost the other an attempt
     let mut attempt = 0;
-    let drag = loop {
+    let off = loop {
         attempt += 1;
         let off_drag = held_drag_with(
             HoldRoute::InFront,
@@ -6274,12 +6275,23 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
             "{}",
             off_drag.stats
         );
+        if !(350.0..351.0).contains(&off) && attempt < ATTEMPTS {
+            eprintln!(
+                "off inside the floor, attempt {attempt}: woken late (released {off} ms after the take); it runs again"
+            );
+            continue;
+        }
+        assert!((350.0..351.0).contains(&off), "off: released {off} ms after the take");
+        break off;
+    };
+    let mut attempt = 0;
+    let drag = loop {
+        attempt += 1;
         let drag = held_drag_with(HoldRoute::InFront, OnRelease::Nothing, None, &[]);
         let tail = released_after_take(&drag);
         let sync = &drag.stats["release_sync"];
         let (gap, recent) = source_before_release();
-        let punctual = (350.0..351.0).contains(&off)
-            && (350.0..351.0).contains(&tail)
+        let punctual = (350.0..351.0).contains(&tail)
             && (tail - off).abs() < 1.0
             && sync["motions"] == json!(2)
             && sync["visits_dropped"] == json!(0)
@@ -6291,11 +6303,10 @@ fn a_chrome_drop_whose_path_outlasts_its_floor_ends_on_the_tail_and_a_short_one_
             && recent[1] - recent[2] >= ms(6);
         if !punctual && attempt < ATTEMPTS {
             eprintln!(
-                "the tail inside the floor, attempt {attempt}: woken late (off {off}, tail {tail}, gap {gap:?}, {recent:?}, {sync}); it runs again"
+                "the tail inside the floor, attempt {attempt}: woken late (tail {tail}, off {off}, gap {gap:?}, {recent:?}, {sync}); it runs again"
             );
             continue;
         }
-        assert!((350.0..351.0).contains(&off), "off: released {off} ms after the take");
         assert!(
             (350.0..351.0).contains(&tail) && (tail - off).abs() < 1.0,
             "the tail: released {tail} ms after the take, off {off}"

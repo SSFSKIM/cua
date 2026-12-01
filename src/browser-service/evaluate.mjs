@@ -4,8 +4,10 @@
 //
 // `playwright_evaluate` runs the caller's script in the page's main world, as Playwright's page.evaluate does: the
 // DOM, fetch, XMLHttpRequest, cookies and navigation are the page's own (the spec's "Lifted"; the vendor's read-only
-// membrane, its isolated world and its frozen wrappers are not ported). The REPL client sends the script as a function
-// body (BC yl and fl: `const arg = ...; return ...`); it runs with `this` the window and, in the locator forms, the
+// membrane, its isolated world and its frozen wrappers are not ported). One read is not a caller's script and runs in
+// the selector engine's world: the service's own locator diagnostic (isLocatorDiagnostic says when, and why).
+// The REPL client sends the script as a function body (BC yl and fl: `const arg = ...; return ...`); it runs with
+// `this` the window and, in the locator forms, the
 // binding `element` (the one element the selector resolves to, strictly with the vendor's visible fallback) or
 // `elements` (every match, in the frame the selector reached, [] when none). The value returned is the vendor's
 // bounded projection (depth 8, arrays 2,000 items, objects 200 keys, strings 200,000 characters, a repeated object
@@ -401,6 +403,45 @@ export class PageEvaluator {
   }
 }
 
+// The locator diagnostic (#623, #608): cua's client sends its script (../cua-api/locator-diagnostic.mjs) marked
+// `diagnostic: true` with `selector_mode: 'all'` after a locator action failed. The service answers exactly that request
+// with `locatorDiagnostic`, the code it holds, never a script the request carries: a request whose script is any other
+// is an ordinary evaluate, in the main world, whatever its flag says. The read runs where the selector engine queried,
+// as one evaluate, the vendor's read-only shape (prepareReadonlyLocatorAll). The main-world route hands each match
+// across worlds by its own round trips (2 per match: about 507 for 251), which a starved hidden tab does not answer
+// within the diagnostic's hard 1 s (index.mjs). The engine's world may run it because the service holds the code and
+// it reads only DOM properties (tag, attributes, text, client rects, disabled), which read the same in any world, and
+// in this one past any getter or override the page defined. A caller's script keeps the main world (the owner's
+// ruling). The service keeps its own copy of the read and its script: it loads only from its trusted paths, which
+// src/cua-api is not; locator-diagnostic.test.mjs holds the two scripts equal.
+
+// Runs in the page: the matches' count, how many are visible, and the first five, each string cut to 120 characters
+// there, so a page's huge attribute does not cross CDP. It reads only DOM properties.
+export function locatorDiagnostic(elements) {
+  const cut = value => (typeof value === 'string' && value.length > 120 ? value.slice(0, 120) : value);
+  const visible = element => element.getClientRects().length > 0;
+  return {
+    matchCount: elements.length,
+    visibleCount: elements.reduce((count, element) => count + +visible(element), 0),
+    matches: elements.slice(0, 5).map(element => ({
+      tag: cut(element.tagName.toLowerCase()),
+      role: cut(element.getAttribute('role')),
+      type: cut(element.getAttribute('type')),
+      ariaLabel: cut(element.getAttribute('aria-label')),
+      text: element.textContent?.trim().slice(0, 120) ?? '',
+      visible: visible(element),
+      disabled: 'disabled' in element && !!element.disabled,
+    })),
+  };
+}
+
+// The script as the client's evaluateAll would send it (browser-client.mjs locatorEvaluateScript).
+export const LOCATOR_DIAGNOSTIC_SCRIPT = ['const arg = undefined;', `const __playwrightEvaluate = (${locatorDiagnostic.toString()});`,
+  'return await __playwrightEvaluate(elements, arg);'].join('\n');
+
+export const isLocatorDiagnostic = params => params.diagnostic === true && params.selector_mode === 'all'
+  && params.script === LOCATOR_DIAGNOSTIC_SCRIPT;
+
 export const EVALUATE_HANDLERS = {
   async playwright_evaluate(params, session) {
     const tabId = tabIdOf(params.tab_id);
@@ -411,6 +452,11 @@ export const EVALUATE_HANDLERS = {
       if (params.selector == null) throw new Error('playwright.evaluate selector_mode=all requires a selector');
       // One attempt budget for the query and the script: a zero budget's 3 s is not made twice.
       const bound = attemptBudget(deadline);
+      if (isLocatorDiagnostic(params)) {
+        const read = await session.selectors.evaluateOnSelectorAll(params.selector, tabId, locatorDiagnostic,
+          {deadline: bound, retry: deadline.ms > 0});
+        return {value: boundResult(read, RESULT_LIMITS)};     // a backstop: the read bounds itself in the page
+      }
       const all = await session.selectors.resolveAll(params.selector, tabId, {deadline: bound, retry: deadline.ms > 0});
       value = await session.evaluator.evaluateInPage(all, params.script, [], {deadline: bound});
     } else if (params.selector != null) {

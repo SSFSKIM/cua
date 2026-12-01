@@ -35,7 +35,7 @@ const badGateway = res => { res.writeHead(502, {'Content-Type': 'text/html'}); r
 async function device(t, options = {}) {
   const open = inProcess();
   const diagnostics = [];
-  const http = createMcpHttp({home: '/nowhere', env: {}, clientCredential: CREDENTIAL, open, diagnostics: line => diagnostics.push(line), ...options});
+  const http = createMcpHttp({home: '/nowhere', env: {}, clientCredential: CREDENTIAL, open, diagnostics: line => diagnostics.push(line), platform: 'darwin', ...options});
   const requests = [];
   const ctx = {http, open, requests, diagnostics, front: null, upstreamOf: n => open.opened[n].upstream};
   const server = createHttpServer(async (req, res) => {

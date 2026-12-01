@@ -61,7 +61,7 @@ async function until(predicate, label = 'condition', ms = 2000) {
 function setup(t, options = {}) {
   const open = options.open ?? inProcess();
   const diagnostics = [];
-  const http = createMcpHttp({home: '/nowhere', env: {}, clientCredential: CREDENTIAL, open, diagnostics: line => diagnostics.push(line), ...options});
+  const http = createMcpHttp({home: '/nowhere', env: {}, clientCredential: CREDENTIAL, open, diagnostics: line => diagnostics.push(line), platform: 'darwin', ...options});
   t.after(() => http.close('eof'));
   // Sends one request; `body` may be an object, an array (a batch) or a raw string. Returns its recorder at once and,
   // as `done`, the handler's promise.
@@ -245,6 +245,20 @@ test('a session that cannot open answers 500 with -32000 cua: <code> and leaves 
   assert.deepEqual(res.json(), {jsonrpc: '2.0', id: 0, error: {code: -32000, message: 'cua: runtime_not_installed: the device has no runtime installed: run `cua install` on it first'}});
   assert.equal(res.headers['mcp-session-id'], undefined);
   assert.equal(http.sessions.size, 0);
+});
+
+// On a Linux device the runtime comes only from the installer of the plugin copy that serves it (#171 M6a: a `cua` on
+// PATH may install another checkout's), and runtime_not_installed also covers a module tree that blocks the install, so
+// the client is sent to that copy's installer and to the device's own diagnosis, never to `cua install` or a path.
+test('a Linux device\'s missing runtime names the serving copy\'s installer and the device\'s diagnosis, with no path', async t => {
+  const {open, send} = setup(t, {platform: 'linux'});
+  open.failWith = 'runtime_not_installed';
+  const {res, done} = send({body: INITIALIZE});
+  await done;
+  assert.equal(res.status, 500);
+  assert.deepEqual(res.json(), {jsonrpc: '2.0', id: 0, error: {code: -32000, message: 'cua: runtime_not_installed: the device has no runtime installed: '
+    + 'run the install of the plugin copy that serves the device (its own bin/cua.mjs install) on it first, as the device\'s own diagnosis says, which names any prerequisite'}});
+  assert.doesNotMatch(res.body, /run `cua install`|\/Users\/|\/home\//);
 });
 
 // Ruling 1148, state 2 on a device: the refusal of a macOS computer open with no runtime and no approved cua engine
@@ -1062,7 +1076,7 @@ test('over real connections, a home with nothing installed fails the open as cua
   // On macOS the computer surface's open also says why cua's engine cannot serve instead (ruling 1148), in one line.
   assert.equal(res.json().error.message, process.platform === 'darwin'
     ? 'cua: runtime_not_installed: the device has no runtime installed: run `cua install` on it first; cua\'s engine cannot serve macOS computer sessions instead: no approved cua engine (not built); to use cua\'s engine, run `cua install --engine`, then `cua engine approve` with the owner at the console'
-    : 'cua: runtime_not_installed: the device has no runtime installed: run `cua install` on it first');
+    : 'cua: runtime_not_installed: the device has no runtime installed: run the install of the plugin copy that serves the device (its own bin/cua.mjs install) on it first, as the device\'s own diagnosis says, which names any prerequisite');
   assert.equal(existsSync(join(s.dir, 'run')), false);
 });
 

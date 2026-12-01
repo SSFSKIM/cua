@@ -309,7 +309,9 @@ func focusHold(named: NamedWindow, title: String, focus: FocusReading) -> FocusH
   /// and bounds but its title was not read.
   func isNamed(pid: pid_t?, frame: CGRect?, title read: String?) -> Bool? {
     guard named.matches(pid: pid, frame: frame) else { return false }
-    return read.map { $0 == title }
+    // By its UTF-8 bytes, as the bound hash is taken: String's == is canonical equivalence, so a decomposed spelling of
+    // the bound title would pass it (HIGH review P1-2).
+    return read.map { $0.utf8.elementsEqual(title.utf8) }
   }
   guard focus.windowRole == kAXSheetRole as String else {
     switch isNamed(pid: focus.windowPid, frame: focus.windowFrame, title: focus.windowTitle) {
@@ -385,8 +387,9 @@ struct KeystrokeSend: Equatable {
 /// read after it: the application the named window's, and its focused window the named one (pid, bounds and title), as
 /// the unit's gate asks.
 /// Any change since the gate (another app, or another window of the named app taking the key), or anything unread,
-/// refuses.
-func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) -> KeystrokeGate {
+/// refuses. Through a sheet on the named window, `front` (the front layer-0 window, read fresh; nil: unread) must be the
+/// sheet, or the front is lost.
+func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading, front: () -> [String: Any]? = { nil }) -> KeystrokeGate {
   guard let frontmost else { return .refused("the frontmost application could not be read fresh at the key down") }
   guard let focusedApp = focus.appPid, focus.windowPid != nil, focus.windowFrame != nil else {
     return .refused("which window holds the keyboard could not be read at the key down")
@@ -395,17 +398,22 @@ func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) ->
   guard focusedApp == named.pid else { return .refused("the keyboard moved before the key down: pid \(focusedApp) is the focused application") }
   let moved = "the keyboard moved before the key down: the focused window is not the named one"
   guard let title = named.title else { return .refused("the named window's title was not read") }
-  switch focusHold(named: named, title: title, focus: focus) {
+  let hold = focusHold(named: named, title: title, focus: focus)
+  switch hold {
   case .window: return .open
-  case .sheet(let frame): return .openThroughSheet(frame)
+  case .sheet(let frame):
+    // Through a sheet, the sheet must still be the front layer-0 window, read fresh after the focus, as the gate's
+    // `frontHolds` judges it (HIGH review P1-1); one unread is the front lost too.
+    guard let read = front(), frontHolds(read, named: named, hold: hold) else { return .frontLost }
+    return .openThroughSheet(frame)
   case .unread(let what): return .refused("\(what) could not be read at the key down")
   case .other: return .refused(moved)
   }
 }
 
 /// Posts `units` in order through `post`, `gate` checked before each unit, `keyDown` immediately before each key down,
-/// and `pause` after each event: aborted when the gate finds the front lost, refused with its reason when the gate or
-/// the key-down check refuses, nothing posted from there on but a stopped unit's modifier releases (its events after
+/// and `pause` after each event: aborted when the gate or the key-down check finds the front lost, refused with its
+/// reason when either refuses, nothing posted from there on but a stopped unit's modifier releases (its events after
 /// its key up), so no modifier stays held; eventFailed when an event could not be made; the first key down's post
 /// stamped on `unixNow`, after its check.
 ///
@@ -431,11 +439,18 @@ func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, keyDow
     }
     for spec in unit {
       if spec.kind == .down {
+        // Anything but open stops the send, the front lost included (HIGH review P1-1).
         let checked = keyDown()
-        if case .refused(let why) = checked {
+        let stopped: KeystrokeSend.Outcome?
+        switch checked {
+        case .open, .openThroughSheet: stopped = nil
+        case .frontLost: stopped = .aborted
+        case .refused(let why): stopped = .refused(why)
+        }
+        if let stopped {
           let releases = unit.lastIndex { $0.kind == .up }.map { unit[($0 + 1)...] } ?? []
           for release in releases where release.kind == .flags || release.kind == .restore { _ = post(release) }
-          send.outcome = .refused(why)
+          send.outcome = stopped
           return send
         }
         noteSheet(checked)
@@ -529,7 +544,7 @@ extension Probe {
       // Immediately before each key down: the frontmost application fresh, then Accessibility's focused window.
       let frontmost = freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
                                      property: { NSWorkspace.shared.frontmostApplication?.processIdentifier })
-      return keyDownCheck(named: named, frontmost: frontmost, focus: focus.reading())
+      return keyDownCheck(named: named, frontmost: frontmost, focus: focus.reading(), front: { frontWindow() })
     }, post: poster.post)
     let (answer, status) = keystrokeAnswer(send, report: report, postedAt: postedAt, units: units.count, size: size)
     return emit(answer, status: status)

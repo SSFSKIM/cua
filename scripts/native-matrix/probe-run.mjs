@@ -747,8 +747,14 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   // The probe's window bound before super+s, while the untitled document is in front and holds the focus (rulings 1362,
   // 1370, 1383): the document itself, by its pid, bounds and title. With the Save sheet up the sheet is the front and
   // focused window, its own title unread, and the probe holds the keyboard through it only when its AXParent is this
-  // window by the same pid, bounds and title (KeystrokeProbe.swift focusHold).
-  const document = userWindowOf(read(ctx, null, {frontKey: true}).reading, ctx.records[scene].pid);
+  // window by the same pid, bounds and title (KeystrokeProbe.swift focusHold). The window in front must be the run's own
+  // untitled document, by the number ownWindowOpened recorded, not another TextEdit document (HIGH review P1-3).
+  const bindRead = read(ctx, null, {frontKey: true});
+  const inFront = bindRead.reading?.topWindow?.number ?? null, own = ctx.ownWindow?.number ?? null;
+  if (own === null || inFront !== own) {
+    return unprepared(`the window in front at the binding is not the run's own untitled document (window ${inFront ?? 'unread'}, the run's ${own ?? 'unrecorded'})`);
+  }
+  const document = userWindowOf(bindRead.reading, ctx.records[scene].pid);
   const window = document ? selectedWindow(document, read(ctx, focusOf(document))) : null;
   if (!window) return unprepared(`the focus probe did not read ${scene}'s window title at its selection`);
   const sheet = await keys(SAVE_SHEET_OPEN_CELL, ['super+s']);

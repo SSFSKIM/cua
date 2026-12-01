@@ -502,6 +502,8 @@ final class KeystrokeProbeTests: XCTestCase {
   private let sheetFrame = CGRect(x: 505, y: 48, width: 390, height: 318)
   private var sheetUp: [[String: Any]] { [listed(600, layer: 0, sheetFrame, owner: "TextEdit")] + session }
   private var namedParent: ParentWindow { ParentWindow(pid: 600, frame: named.bounds, title: "notes") }
+  /// The front layer-0 window a key down reads fresh: the sheet itself.
+  private var sheetInFront: () -> [String: Any]? { { self.listed(600, layer: 0, self.sheetFrame) } }
   /// The focused window a sheet (by default; `role` another), its own title unread as a sheet's reads, lying on `parent`.
   private func sheet(on parent: ParentWindow?, role: String? = "AXSheet", pid: pid_t = 600) -> FocusReading {
     FocusReading(appPid: pid, bundleIdentifier: nil, windowPid: pid, windowFrame: sheetFrame, windowTitle: nil, windowRole: role, sheetParent: parent)
@@ -516,10 +518,10 @@ final class KeystrokeProbeTests: XCTestCase {
   func testASheetWhoseParentIsTheNamedWindowHoldsItsKeyboard() {
     let focused = sheet(on: namedParent)
     XCTAssertEqual(gate(sheetUp, focus: focused), .openThroughSheet(sheetFrame))
-    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused), .openThroughSheet(sheetFrame))
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: sheetInFront), .openThroughSheet(sheetFrame))
     XCTAssertEqual(gate([listed(600, layer: 0, elsewhere)] + sheetUp, focus: focused), .frontLost, "the sheet not in front")
     let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71]), keyPressEvents(KeyPress(keyCode: 6, modifiers: []), text: [0x7A])]
-    let send = postKeystrokeUnits(typed, gate: { self.gate(self.sheetUp, focus: focused) }, keyDown: { keyDownCheck(named: self.named, frontmost: 600, focus: focused) },
+    let send = postKeystrokeUnits(typed, gate: { self.gate(self.sheetUp, focus: focused) }, keyDown: { keyDownCheck(named: self.named, frontmost: 600, focus: focused, front: self.sheetInFront) },
                                   post: { _ in true }, pause: {}, unixNow: { 7 })
     XCTAssertEqual(send.outcome, .posted)
     XCTAssertEqual(send.throughSheet, [sheetFrame])
@@ -537,11 +539,11 @@ final class KeystrokeProbeTests: XCTestCase {
                   ParentWindow(pid: 610, frame: named.bounds, title: "notes")]
     for parent in others {
       XCTAssertFalse(opens(gate(sheetUp, focus: sheet(on: parent))), "\(parent)")
-      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: parent))).contains("not the named one"), "\(parent)")
+      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: parent), front: sheetInFront)).contains("not the named one"), "\(parent)")
     }
     let foreign = sheet(on: ParentWindow(pid: 610, frame: named.bounds, title: "notes"), pid: 610)
     XCTAssertFalse(opens(gate([listed(610, layer: 0, sheetFrame)] + session, focus: foreign)))
-    XCTAssertFalse(opens(keyDownCheck(named: named, frontmost: 600, focus: foreign)))
+    XCTAssertFalse(opens(keyDownCheck(named: named, frontmost: 600, focus: foreign, front: { self.listed(610, layer: 0, self.sheetFrame) })))
   }
 
   /// A sheet whose AXParent could not be read, or whose parent's title could not be read, refuses at the gate and at the
@@ -549,7 +551,7 @@ final class KeystrokeProbeTests: XCTestCase {
   func testASheetWhoseParentCannotBeReadRefuses() {
     for parent in [nil, ParentWindow(pid: nil, frame: nil, title: nil), ParentWindow(pid: 600, frame: named.bounds, title: nil)] as [ParentWindow?] {
       XCTAssertFalse(opens(gate(sheetUp, focus: sheet(on: parent))), "\(String(describing: parent))")
-      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: parent))).contains("could not be read"), "\(String(describing: parent))")
+      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: parent), front: sheetInFront)).contains("could not be read"), "\(String(describing: parent))")
     }
   }
 
@@ -558,7 +560,55 @@ final class KeystrokeProbeTests: XCTestCase {
   func testAWindowOverTheNamedOneThatIsNoSheetRefuses() {
     for role in ["AXWindow", "AXFloatingWindow", nil] as [String?] {
       XCTAssertFalse(opens(gate(sheetUp, focus: sheet(on: namedParent, role: role))), "\(String(describing: role))")
-      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: namedParent, role: role))).contains("not the named one"), "\(String(describing: role))")
+      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: namedParent, role: role), front: sheetInFront)).contains("not the named one"), "\(String(describing: role))")
+    }
+  }
+
+  /// HIGH review P1-1: the key down judges the front window as the gate does (`frontHolds`), read fresh: Accessibility
+  /// naming the bound document's sheet focused while another window is the front layer-0 one (or none is read) is the
+  /// front lost, and the send stops there with no key down posted.
+  func testAKeyDownThroughASheetThatIsNotInFrontStops() {
+    let focused = sheet(on: namedParent)
+    let another: () -> [String: Any]? = { self.listed(600, layer: 0, self.elsewhere) }
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: sheetInFront), .openThroughSheet(sheetFrame))
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: another), .frontLost)
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: { nil }), .frontLost, "a front unread")
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71])]
+    var posted: [KeyEvent.Kind] = []
+    let send = postKeystrokeUnits(typed, gate: { .open }, keyDown: { keyDownCheck(named: self.named, frontmost: 600, focus: focused, front: another) },
+                                  post: { posted.append($0.kind); return true }, pause: {})
+    XCTAssertEqual(send.outcome, .aborted)
+    XCTAssertFalse(posted.contains(.down), "\(posted)")
+  }
+
+  /// HIGH review P1-2: a title is the bound one by its bytes, never by Swift's canonical equivalence: a window, or a
+  /// sheet's parent, titled with the decomposed spelling of the bound precomposed title (equal as Swift Strings, another
+  /// SHA-256) is another window, at the gate and at the key down.
+  func testATitleIsTheBoundOneByItsBytesNotByCanonicalEquivalence() {
+    let bound = "Caf\u{E9}", decomposed = "Cafe\u{301}"
+    XCTAssertEqual(bound, decomposed, "the premise: String == is canonical equivalence")
+    XCTAssertNotEqual(valueHash(bound), valueHash(decomposed))
+    let cafe = NamedWindow(pid: 600, bounds: named.bounds, title: bound)
+    func gateOf(_ windows: [[String: Any]], _ focus: FocusReading) -> KeystrokeGate {
+      keystrokeGate(named: cafe, windows: windows, isEngine: { _ in false }, bundleId: { _ in nil }, focus: focus, frontmost: 600)
+    }
+    let window = { (title: String) in FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: self.named.bounds, windowTitle: title) }
+    XCTAssertEqual(gateOf(session, window(bound)), .open)
+    XCTAssertFalse(opens(gateOf(session, window(decomposed))))
+    XCTAssertFalse(opens(keyDownCheck(named: cafe, frontmost: 600, focus: window(decomposed))))
+    let onDecomposed = sheet(on: ParentWindow(pid: 600, frame: named.bounds, title: decomposed))
+    XCTAssertEqual(gateOf(sheetUp, sheet(on: ParentWindow(pid: 600, frame: named.bounds, title: bound))), .openThroughSheet(sheetFrame))
+    XCTAssertFalse(opens(gateOf(sheetUp, onDecomposed)))
+    XCTAssertFalse(opens(keyDownCheck(named: cafe, frontmost: 600, focus: onDecomposed, front: sheetInFront)))
+  }
+
+  /// HIGH review P2-7: the sheet itself must be the named pid's: a sheet whose own pid is another, or 0 (a failed pid
+  /// read), refuses at the gate and at the key down though the focused application and the parent are the named ones.
+  func testASheetWhoseOwnPidIsNotTheNamedOneRefuses() {
+    for pid: pid_t in [610, 0] {
+      let focus = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: pid, windowFrame: sheetFrame, windowTitle: nil, windowRole: "AXSheet", sheetParent: namedParent)
+      XCTAssertFalse(opens(gate(sheetUp, focus: focus)), "\(pid)")
+      XCTAssertFalse(opens(keyDownCheck(named: named, frontmost: 600, focus: focus, front: sheetInFront)), "\(pid)")
     }
   }
 

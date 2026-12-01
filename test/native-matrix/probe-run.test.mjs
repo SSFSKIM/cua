@@ -42,13 +42,20 @@ const runWith = opts => {
     if (tag === 'sheet.cleanup') untitled = false;
     return opts.cell ? opts.cell(code) : null;
   };
-  const given = opts.ops?.matrix;
-  const matrix = (base, a) => {
-    const out = given ? given(base, a) : base(a);
-    return untitled && a[0] === 'read' && out?.alertBounds
-      ? {...out, alertBounds: {...out.alertBounds, windows: [...out.alertBounds.windows, {scene: 'textedit', number: UNTITLED, recorded: false, bounds: {x: 240, y: 100, width: 500, height: 400}}]}} : out;
+  let textedit = null;
+  const givenScenes = opts.ops?.scenes;
+  const scenes = (base, a) => { const out = givenScenes ? givenScenes(base, a) : base(a); if (a[0] === 'up' && a[1] === 'textedit') textedit = out.pid; return out; };
+  // The untitled document, while it is open, TextEdit's top window (by its number) and among the windows on screen; a
+  // test's own matrix double sees it so and may change it.
+  const untitledRead = base => a => {
+    const out = base(a);
+    if (!untitled || a[0] !== 'read') return out;
+    const top = out?.reading?.topWindow?.ownerPid === textedit ? {reading: {...out.reading, topWindow: {...out.reading.topWindow, number: UNTITLED}}} : {};
+    return {...out, ...top, ...(out?.alertBounds ? {alertBounds: {...out.alertBounds, windows: [...out.alertBounds.windows, {scene: 'textedit', number: UNTITLED, recorded: false, bounds: {x: 240, y: 100, width: 500, height: 400}}]}} : {})};
   };
-  return runDoubles({...opts, cell, ops: {...opts.ops, matrix}});
+  const given = opts.ops?.matrix;
+  const matrix = (base, a) => (given ? given(untitledRead(base), a) : untitledRead(base)(a));
+  return runDoubles({...opts, cell, ops: {...opts.ops, scenes, matrix}});
 };
 const probeSteps = steps => matrixSteps(steps, 'probe').map(a => a.slice(0, 2).join(' '));
 const sourceSteps = steps => matrixSteps(steps, 'source').map(a => [a[1], ...(a.includes('--source') ? [a[a.indexOf('--source') + 1]] : []), ...(a.includes('--value') ? [a[a.indexOf('--value') + 1]] : [])].join(' '));
@@ -778,6 +785,25 @@ test('#212\'s save sheet binds the document window read before super+s, not the 
   assert.equal(probe[probe.indexOf('--title-hash') + 1], USER_TITLE_HASH);
   assert.ok(focusReads.some(r => r.at === bound && !r.up), `the document's title read before super+s: ${JSON.stringify(focusReads)}`);
   assert.deepEqual(row.outcome.probeThroughSheet, [SHEET]);
+});
+
+// HIGH review P1-3: the window bound is the run's own untitled document, by the number ownWindowOpened recorded; another
+// TextEdit document in front and focused at the binding leaves the row without a verdict, and no probe is started.
+test('#212\'s save sheet: another document in front at the binding is no verdict, naming both windows, and starts no probe', async () => {
+  const OTHER = 9001;
+  let typed = false, opened = false;
+  const otherInFront = (base, a) => {
+    const out = base(a);
+    if (a[0] !== 'read' || !typed || opened || !out?.reading?.topWindow) return out;
+    return {...out, reading: {...out.reading, topWindow: {...out.reading.topWindow, number: OTHER}}};
+  };
+  const cells = saveCells();
+  const {result, steps} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', ops: {matrix: otherInFront},
+    cell: c => { const tag = tagOf(c); if (tag === 'sheet.type') typed = true; if (tag === 'savesheet.open') opened = true; return cells(c); }});
+  const row = rowOf(result, SAVE_SHEET);
+  assert.equal(row.ok, false);
+  assert.equal(row.invalid, `the window in front at the binding is not the run's own untitled document (window ${OTHER}, the run's ${UNTITLED})`);
+  assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'keystroke'), [], 'no probe');
 });
 
 test('#212\'s save sheet: the sheet gone after the act fails the row, whatever the answer', async () => {

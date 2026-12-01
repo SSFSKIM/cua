@@ -1,7 +1,7 @@
 # Commit F against H: the flip's diff and the resolutions (ruling 1368, refs #506)
 
-- H: `fed21b7e6667635ecd6505fa24072870fa48c2c6`
-- F: `c5378a99df63df061ca7e77765674f471286ef47`
+- H: `1b63cbd5034a3fdc11cbfc28a347c554e127e89f`
+- F: `47bb50e248a4926ee52e2ecb858a379a225cd4e7`
 - base: `28fd8d1f35b7fb7b1e08a7c1bf489b01777ea54b`
 - flip head: `740bc18a197bb5abbf1f79b831708f0006478ac8`
 - the flip's files: 46

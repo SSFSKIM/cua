@@ -1,7 +1,7 @@
 # Commit F against H: the flip's diff and the resolutions (ruling 1368, refs #506)
 
 - H: `fed21b7e6667635ecd6505fa24072870fa48c2c6`
-- F: `3f293f7484ad18323a586c45b3c286c1f5b4ebb5`
+- F: `c5378a99df63df061ca7e77765674f471286ef47`
 - base: `28fd8d1f35b7fb7b1e08a7c1bf489b01777ea54b`
 - flip head: `740bc18a197bb5abbf1f79b831708f0006478ac8`
 - the flip's files: 46
@@ -196,11 +196,11 @@ flip made it.
 - other `45f09fe40290#1` `@@ -388,7 +421,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376), path (3)'s words: install's line for a build still pending beside the bundle it leaves in place asks approveCandidate (stalePendingWords), and for one below the minimum says to remove the slot, then approve the bundle in place. Not in the flip's diff.
 - same `6cf2376e620f#1` `@@ -406,7 +439,10 @@`
 - other `56ccba24c83f#1` `@@ -581,7 +617,8 @@`: F's closing check (ruling 1374): approveExclusively claims the pending slot only when approveCandidate names the slot's bundle, so approve's choice and every remedy are one function's answer. Not in the flip's diff.
-- other `5adb5d6855e7#1` `@@ -597,12 +634,38 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): refuseBelowMinimum, asked by promote and approveAtPath, and stalePendingWords, install's line for a below-minimum slot. Not in the flip's diff. After ruling 1384, stalePendingWords's line names the version found ('unreadable' when it cannot be read), the minimum, and that cua engine approve refuses that build.
-- other `16aadc86e94b#1` `@@ -618,7 +681,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): claimPending's claim carries the claimed bundle's version, which promote judges. Not in the flip's diff.
-- other `041f2040fd90#1` `@@ -658,11 +721,13 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): promote refuses a claim below the minimum before it stops the running engine or moves anything, giving the claim back to the slot. Not in the flip's diff.
-- other `a8d34c811bc6#1` `@@ -799,6 +864,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): approveAtPath refuses a bundle at the approved path below the minimum before anything is launched or approved.json written. Not in the flip's diff.
-- same `9904d609fa95#1` `@@ -863,6 +929,7 @@`
+- other `e077143fdbd4#1` `@@ -597,12 +634,39 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): refuseBelowMinimum, asked by promote and approveAtPath, and stalePendingWords, install's line for a below-minimum slot. Not in the flip's diff. After ruling 1384, stalePendingWords's line names the version found ('unreadable' when it cannot be read), the minimum, and that cua engine approve refuses that build. After ruling 1385, refuseBelowMinimum is exported, and the spike's device side (scripts/spike/engine/measure/engine-device.mjs) asks it before it launches a bundle or writes approved.json.
+- other `16aadc86e94b#1` `@@ -618,7 +682,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): claimPending's claim carries the claimed bundle's version, which promote judges. Not in the flip's diff.
+- other `041f2040fd90#1` `@@ -658,11 +722,13 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): promote refuses a claim below the minimum before it stops the running engine or moves anything, giving the claim back to the slot. Not in the flip's diff.
+- other `a8d34c811bc6#1` `@@ -799,6 +865,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): approveAtPath refuses a bundle at the approved path below the minimum before anything is launched or approved.json written. Not in the flip's diff.
+- same `9904d609fa95#1` `@@ -863,6 +930,7 @@`
 - flip `f2c6101a50af#1` `@@ -27,6 +27,7 @@`: Replaced in F by abeb77af08a5#1, whose note says how.
 
 ## src/runtime/install.mjs
@@ -419,6 +419,27 @@ flip made it.
 - same `4afef5dd0763#1` `@@ -1020,7 +1022,7 @@`
 - same `cf8523270961#1` `@@ -1064,8 +1066,8 @@`
 
+## Outside the flip (declared)
+
+Files outside the flip's that F changes on purpose, each with its note; every hunk of
+`git diff H F` in them is listed by its key and ranges.
+
+### scripts/spike/engine/measure/engine-device.mjs
+
+- note: the below-minimum guard on the measurement harness's own launch and approval write (ruling 1385), tooling outside the flip; it imports F's refuseBelowMinimum
+- hunk `98c20ec97625#1` `@@ -15,6 +15,7 @@`
+- hunk `0eff684c468b#1` `@@ -33,6 +34,8 @@`
+- hunk `ffb991642ad5#1` `@@ -93,12 +96,30 @@`
+- hunk `d83a2229034a#1` `@@ -187,9 +208,7 @@`
+- hunk `76e511b3fcf3#1` `@@ -213,5 +232,5 @@`
+
+### test/spike-engine-measure-engine.test.mjs
+
+- note: the below-minimum guard on the measurement harness's own launch and approval write (ruling 1385), tooling outside the flip; it imports F's refuseBelowMinimum
+- hunk `016b0bfee895#1` `@@ -8,7 +8,8 @@`
+- hunk `4759bf20f4d0#1` `@@ -176,6 +177,9 @@`
+- hunk `62c1a8df618a#1` `@@ -269,3 +273,51 @@`
+
 ## Summary
 
 | file | same | other | flip unpaired |
@@ -470,6 +491,7 @@ flip made it.
 | `test/services-engine-client.test.mjs` | 34 | 0 | 0 |
 | `test/services-engine-service.test.mjs` | 9 | 0 | 0 |
 
-Assertion passed: every file of git diff --name-only H F (46) is one of the flip's 46.
+Assertion passed: every file of git diff --name-only H F (46 + 2 declared) is one of the flip's 46 or declared.
+Declared outside the flip: 2 file(s): scripts/spike/engine/measure/engine-device.mjs, test/spike-engine-measure-engine.test.mjs (each noted).
 This check's own evidence directory, `docs/evidence/2026-11-30-m5-flip-F/`, is set apart from the comparison: docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs, docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.test.mjs, docs/evidence/2026-11-30-m5-flip-F/report.md, docs/evidence/2026-11-30-m5-flip-F/resolution-notes.json.
 Check passed: every unpaired hunk on either side has its note, every note names one, and every entry and binary file is what the flip made it.

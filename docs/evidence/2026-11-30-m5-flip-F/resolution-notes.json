@@ -1,4 +1,8 @@
 {
+  "$outside": {
+    "scripts/spike/engine/measure/engine-device.mjs": "the below-minimum guard on the measurement harness's own launch and approval write (ruling 1385), tooling outside the flip; it imports F's refuseBelowMinimum",
+    "test/spike-engine-measure-engine.test.mjs": "the below-minimum guard on the measurement harness's own launch and approval write (ruling 1385), tooling outside the flip; it imports F's refuseBelowMinimum"
+  },
   ".claude-plugin/marketplace.json": {
     "6d5cae5d250d#1": "Conflict (plugins[0] description and version). The version is H's, 0.31.4. The plugin's description is H's Linux wording (cua's own runtime and engine, the only one there since cua 0.30.0; the plugin copy's bin/cua.mjs install) with the flip's macOS clause (cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor). The hunk also rewords the top-level description, auto-merged as H's ('on macOS through OpenAI's computer-use stack'), to the flip's intent: cua's own engine on both, OpenAI's stack macOS's fallback and way back.",
     "flip:f8b99250824b#1": "Replaced in F by 6d5cae5d250d#1, whose note says how."
@@ -125,7 +129,7 @@
     "16aadc86e94b#1": "the below-MIN refusal at the promotion primitive (ruling 1376): claimPending's claim carries the claimed bundle's version, which promote judges. Not in the flip's diff.",
     "041f2040fd90#1": "the below-MIN refusal at the promotion primitive (ruling 1376): promote refuses a claim below the minimum before it stops the running engine or moves anything, giving the claim back to the slot. Not in the flip's diff.",
     "a8d34c811bc6#1": "the below-MIN refusal at the promotion primitive (ruling 1376): approveAtPath refuses a bundle at the approved path below the minimum before anything is launched or approved.json written. Not in the flip's diff.",
-    "5adb5d6855e7#1": "the below-MIN refusal at the promotion primitive (ruling 1376): refuseBelowMinimum, asked by promote and approveAtPath, and stalePendingWords, install's line for a below-minimum slot. Not in the flip's diff. After ruling 1384, stalePendingWords's line names the version found ('unreadable' when it cannot be read), the minimum, and that cua engine approve refuses that build."
+    "e077143fdbd4#1": "the below-MIN refusal at the promotion primitive (ruling 1376): refuseBelowMinimum, asked by promote and approveAtPath, and stalePendingWords, install's line for a below-minimum slot. Not in the flip's diff. After ruling 1384, stalePendingWords's line names the version found ('unreadable' when it cannot be read), the minimum, and that cua engine approve refuses that build. After ruling 1385, refuseBelowMinimum is exported, and the spike's device side (scripts/spike/engine/measure/engine-device.mjs) asks it before it launches a bundle or writes approved.json."
   },
   "test/runtime-engine.test.mjs": {
     "06939fb65b43#1": "F's closing check (ruling 1374): the imports of its test (engine-notice.mjs missingEngine and staleSlotIn, engine-build-failure.mjs readBuildFailure, engine.mjs approveCandidate). Not in the flip's diff.",

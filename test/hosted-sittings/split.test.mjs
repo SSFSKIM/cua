@@ -807,20 +807,23 @@ test('jobs-check with no base reads the last judged sitting C\'s build from the 
   try {
     // The newest committed sitting C is whichever was committed last, so it is read here, not named (the newest date,
     // then the largest run id its jobs' records name): its own run jobs, checked against it, are the same build.
-    const runIdOf = d => Math.max(-1, ...(fs.existsSync(`docs/evidence/${d}/jobs`) ? fs.readdirSync(`docs/evidence/${d}/jobs`) : [])
-      .map(n => `docs/evidence/${d}/jobs/${n}/sitting/cua`).filter(c => fs.existsSync(c))
-      .map(c => Number(JSON.parse(fs.readFileSync(`${c}/${fs.readdirSync(c)[0]}/result.json`, 'utf8')).meta?.runner?.run?.id ?? -1)));
+    // The run jobs' artifacts sit under `jobs/` or, as downloaded whole, under `run-<id>/`: the script reads either
+    // (lastJudgedOf, whatever the layout).
+    const holderOf = d => ['jobs', ...(fs.existsSync(d) ? fs.readdirSync(d).filter(n => /^run-\d+$/.test(n)) : [])].map(n => `${d}/${n}`).find(h => fs.existsSync(h));
+    const runIdOf = d => { const h = holderOf(`docs/evidence/${d}`); return Math.max(-1, ...(h ? fs.readdirSync(h) : [])
+      .map(n => `${h}/${n}/sitting/cua`).filter(c => fs.existsSync(c))
+      .map(c => Number(JSON.parse(fs.readFileSync(`${c}/${fs.readdirSync(c)[0]}/result.json`, 'utf8')).meta?.runner?.run?.id ?? -1))); };
     const dated = fs.readdirSync('docs/evidence').filter(d => /^\d{4}-\d{2}-\d{2}-m5-sitting-c-/.test(d)).sort();
     const day = dated.at(-1).slice(0, 10);
     const newest = `docs/evidence/${dated.filter(d => d.startsWith(day)).sort((a, b) => runIdOf(b) - runIdOf(a))[0]}`;
     // Each run's latest attempt, as the judge takes it (m5-sitting-c-run-<run>-<attempt>): an earlier one that stopped is
     // kept in the evidence but never handed to jobs-check.
-    const latest = new Map();
-    for (const n of fs.readdirSync(`${newest}/jobs`)) {
+    const latest = new Map(), holder = holderOf(newest);
+    for (const n of fs.readdirSync(holder)) {
       const [, run, attempt] = /^m5-sitting-c-run-(\d+)-(\d+)$/.exec(n) ?? [];
       if (run && Number(attempt) > (latest.get(run)?.attempt ?? 0)) latest.set(run, {attempt: Number(attempt), name: n});
     }
-    const jobs = [...latest.values()].map(l => l.name).sort().map(n => `${newest}/jobs/${n}/sitting`).filter(d => fs.existsSync(`${d}/cua`));
+    const jobs = [...latest.values()].map(l => l.name).sort().map(n => `${holder}/${n}/sitting`).filter(d => fs.existsSync(`${d}/cua`));
     const r = cli('jobs-check', '--jobs', jobs.join(','), '--out', out);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const {lastJudged} = JSON.parse(fs.readFileSync(out, 'utf8'));

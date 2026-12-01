@@ -1,0 +1,16 @@
+# #626: the gate the hosted macOS proof ran as, on branch 626-macos-probe only (never merged): added under `gates:` in
+# .github/ci-kit.yml on that branch, then `ci-gate --gates own-window-626 <that branch's commit>`. Dispatch only, so no
+# ci/** ref's run selects it on its own. Its verdict is the probe's: every check of proofs 1, 3 and 4 held and proof 2
+# ran with its arrangements held; the numbers are in the log (hosted-macos.sh, pack-log.py unpack).
+  - name: own-window-626
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh 40
+  # front.mjs: where cua's window lands while another app is frontmost, and while every Chrome window of the person's
+  # is minimized. One invocation per job: a second `cua chrome register` in the same job was refused (run 46388949499).
+  - name: own-window-626-front
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 25
+    run: sh docs/evidence/2026-11-29-own-window-626/hosted-macos.sh front

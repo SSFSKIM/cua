@@ -43,6 +43,10 @@ async function start(t, options = {}) {
   return {stub, home: scratch.dir, id, socketPath, hostStatus: () => JSON.parse(readFileSync(statusPath, 'utf8'))};
 }
 
+// Placement in the person's window, which Linux and an extension before 0.4.0 keep: on a Mac the real host gives an
+// extension at 0.4.0 or later a window of cua's own (#626; the last test here, and test/chrome-host-own-window.test.mjs).
+const PERSON_WINDOW = {version: '0.3.0'};
+
 // A backend client as the vendor service is one: u32-framed JSON-RPC 2.0, notifications recorded.
 function backendClient(t, path) {
   return new Promise((resolve, reject) => {
@@ -90,7 +94,7 @@ test('at load the worker connects to the cua host, says hello first with a minte
 });
 
 test('createTab opens an inactive tab in the session\'s own group; nameSession renames only that group; turn end closes or ungroups', async t => {
-  const {stub, socketPath, hostStatus} = await start(t);
+  const {stub, socketPath, hostStatus} = await start(t, PERSON_WINDOW);
   const user = stub.addTab({title: 'Mine', url: 'https://user.invalid/', active: true});
   const c = await backendClient(t, socketPath);
   const a = c.session('sess-a'), b = c.session('sess-b');
@@ -227,7 +231,7 @@ test('a detach the user caused and a tab the user closed reach the host', async 
 // #148: Chrome closes a window with its last tab, and a profile left with no window unloads, its extension and host
 // with it.
 test('a turn ending in a window that holds only its tabs leaves the window open with a New Tab page that nobody owns', async t => {
-  const {stub, socketPath} = await start(t);
+  const {stub, socketPath} = await start(t, PERSON_WINDOW);
   const user = stub.addTab({title: 'Mine', url: 'https://user.invalid/', active: true});
   const c = await backendClient(t, socketPath);
   const a = c.session('sess-a');
@@ -243,7 +247,7 @@ test('a turn ending in a window that holds only its tabs leaves the window open 
 });
 
 test('a profile with no normal window gets one, unfocused, and the tab opens there', async t => {
-  const {stub, socketPath} = await start(t, {windows: [{id: 7, focused: true, type: 'popup'}]});
+  const {stub, socketPath} = await start(t, {...PERSON_WINDOW, windows: [{id: 7, focused: true, type: 'popup'}]});
   const c = await backendClient(t, socketPath);
   const {id} = await c.session('sess').call('createTab', {});
   assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal'}]]);
@@ -317,7 +321,7 @@ test('a host of another protocol refuses with hostRefused: the popup status show
 });
 
 test('another extension\'s frame cannot wedge an agent tab, a page\'s window.open becomes the session\'s tab, and refusals reach the host log', async t => {
-  const {stub, home, id, socketPath, hostStatus} = await start(t);
+  const {stub, home, id, socketPath, hostStatus} = await start(t, PERSON_WINDOW);
   const c = await backendClient(t, socketPath);
   const s = c.session('sess');
   const guarded = tabId => stub.page(tabId).run('isolated', 'globalThis.__cuaPageGuard !== undefined');
@@ -365,4 +369,32 @@ test('another extension\'s frame cannot wedge an agent tab, a page\'s window.ope
   const log = readFileSync(join(home, 'chrome', 'logs', `${socketNameFor(id)}.log`), 'utf8');
   assert.match(log, new RegExp(`extension refused tabs\\.guard \\{"tabId":${tab}\\}: Cannot access contents of url "about:blank"`));
   assert.match(log, new RegExp(`session sess took popup tab ${popup.id} from tab ${tab}`));
+});
+
+// #626, the real host and the real extension on a Mac: the session's tabs open in a window of cua's own, opened
+// unfocused, whose New Tab page the first tab replaces; the driven tab is made its active tab with tabs.update alone; the
+// window closes with the session's last tab. (Elsewhere the host keeps the placement above.)
+test('on macOS the session\'s tabs open in a window of cua\'s own, the driven one active, closed with the last', {skip: process.platform !== 'darwin' && 'the host opens a window of its own only on macOS'}, async t => {
+  const {stub, socketPath} = await start(t);
+  const user = stub.addTab({title: 'Mine', url: 'https://user.invalid/', active: true});
+  const c = await backendClient(t, socketPath);
+  const s = c.session('sess');
+  const one = await s.call('createTab', {}), two = await s.call('createTab', {});
+  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal', url: 'about:blank'}]], 'Chrome places and sizes it');
+  const win = stub.state.tabs.get(one.id).windowId;
+  assert.notEqual(win, 1);
+  assert.deepEqual([...stub.state.tabs.values()].filter(tab => tab.windowId === win).map(tab => [tab.id, tab.active]), [[one.id, true], [two.id, false]]);
+  await s.call('attach', {tabId: two.id});
+  await s.call('executeCdp', {target: {tabId: two.id}, method: 'Runtime.evaluate', commandParams: {expression: '1'}});
+  await s.call('executeCdp', {target: {tabId: two.id}, method: 'Runtime.evaluate', commandParams: {expression: '2'}});
+  assert.equal(stub.state.tabs.get(two.id).active, true);
+  assert.deepEqual(stub.callsOf('tabs.highlight'), [[{windowId: win, tabs: [1]}]], 'one selection, by window and index');
+  assert.deepEqual([stub.callsOf('tabs.update'), stub.callsOf('tabs.remove')], [[], []]);
+  stub.chrome.tabs.update(one.id, {active: true});     // the person clicks the other tab of cua's window
+  await waitFor(async () => { await s.call('executeCdp', {target: {tabId: two.id}, method: 'Runtime.evaluate', commandParams: {expression: '3'}}); return stub.callsOf('tabs.highlight').length === 2; }, 'the driven tab selected again');
+  assert.equal(stub.state.tabs.get(two.id).active, true);
+  assert.equal(stub.state.tabs.get(user.id).active, true, 'the person\'s tab stays theirs');
+  await s.end();
+  assert.equal(stub.state.windows.has(win), false, 'cua\'s window closed with its last tab');
+  assert.deepEqual([...stub.state.tabs.keys()], [user.id]);
 });

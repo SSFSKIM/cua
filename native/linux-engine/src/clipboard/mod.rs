@@ -313,6 +313,12 @@ impl Clipboard {
         Snapshot { payload, generation }
     }
 
+    /// The refusal of the paste whose cleanup ran last, for tests that stamp a request after its window.
+    #[cfg(test)]
+    pub fn last_closed(&self) -> Option<serving::Closed> {
+        self.owner.as_ref().and_then(|owner| owner.last_closed())
+    }
+
     /// Whether the engine owns CLIPBOARD now (it has received no `SelectionClear`).
     #[cfg(test)]
     pub fn owns(&self) -> bool {

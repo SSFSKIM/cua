@@ -145,6 +145,106 @@ test('groups are per (window, key): a closed or moved group is replaced, group.t
   assert.equal(stub.state.windows.get(w.id).focused, false);
 });
 
+test('tabs.activate selects the tab within the named window only (tabs.highlight by window and index; no window focused), and says whether it is active', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  const a = stub.addTab({windowId: 2, active: true});
+  const b = stub.addTab({windowId: 2});
+  const theirs = stub.addTab({windowId: 1, active: true});
+  assert.deepEqual(await host.request('tabs.activate', {tabId: b.id, windowId: 2}), {active: true});
+  assert.equal(stub.state.tabs.get(b.id).active, true);
+  assert.equal(stub.state.tabs.get(a.id).active, false);
+  assert.deepEqual(stub.callsOf('tabs.highlight'), [[{windowId: 2, tabs: [1]}]]);
+  assert.deepEqual([stub.callsOf('tabs.update'), stub.callsOf('windows.update')], [[], []], 'no tab updated by id, no window focused');
+  await waitFor(() => stub.hostPeers[0].received.some(m => m.method === 'tabs.activated' && m.params.tabId === b.id), 'Chrome\'s onActivated relayed');
+  assert.deepEqual(stub.hostPeers[0].received.find(m => m.method === 'tabs.activated').params, {tabId: b.id, windowId: 2});
+  // The person dragged the tab into their own window: it is not made active there.
+  stub.state.tabs.get(a.id).windowId = 1;
+  assert.deepEqual(await host.request('tabs.activate', {tabId: a.id, windowId: 2}), {active: false, windowId: 1});
+  assert.equal(stub.state.tabs.get(theirs.id).active, true);
+  assert.equal(stub.callsOf('tabs.highlight').length, 1);
+  await assert.rejects(host.request('tabs.activate', {tabId: 999, windowId: 2}), {message: 'No tab with id: 999.'});
+});
+
+test('windows.release: an activation of the window still reading its tab when the release is answered selects nothing', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  stub.addTab({windowId: 2, active: true});
+  const driven = stub.addTab({windowId: 2});
+  const get = stub.chrome.tabs.get;
+  let release = null;
+  stub.chrome.tabs.get = async tabId => { const info = await get(tabId); await new Promise(r => { release = r; }); return info; };
+  const activating = host.request('tabs.activate', {tabId: driven.id, windowId: 2});
+  await waitFor(() => release, 'the read');
+  assert.deepEqual(await host.request('windows.release', {windowId: 2}), {});
+  release();
+  assert.deepEqual(await activating, {active: false});
+  stub.chrome.tabs.get = get;
+  assert.deepEqual(stub.callsOf('tabs.highlight'), []);
+  assert.deepEqual(await host.request('tabs.activate', {tabId: driven.id, windowId: 2}), {active: false}, 'nor does a later one');
+  assert.equal(stub.state.tabs.get(driven.id).active, false);
+});
+
+test('a drag that lands between tabs.activate\'s read and its selection changes nothing in the person\'s window', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  const theirs = stub.addTab({windowId: 1, active: true});
+  stub.addTab({windowId: 1});
+  const mine = stub.addTab({windowId: 2, active: true});
+  const driven = stub.addTab({windowId: 2});
+  const get = stub.chrome.tabs.get;
+  stub.chrome.tabs.get = async tabId => {
+    const info = await get(tabId);
+    if (tabId === driven.id) Object.assign(stub.state.tabs.get(driven.id), {windowId: 1, index: 2});   // the drag ends now
+    return info;
+  };
+  // Chrome refuses an index the window no longer has, or selects whatever tab of cua's window holds it now.
+  const answer = await host.request('tabs.activate', {tabId: driven.id, windowId: 2}).catch(error => ({error: error.message}));
+  stub.chrome.tabs.get = get;
+  assert.equal(stub.state.tabs.get(theirs.id).active, true, 'the person\'s tab is still the one they see');
+  assert.equal(stub.state.tabs.get(driven.id).active, false);
+  assert.notEqual(answer.active, true, JSON.stringify(answer));
+  assert.deepEqual(stub.callsOf('tabs.update'), []);
+  assert.deepEqual(stub.callsOf('tabs.highlight').map(([x]) => x.windowId), [2], 'only cua\'s window is selected in');
+  assert.equal(stub.state.tabs.get(mine.id).windowId, 2);
+});
+
+// A decided limit (#626 review, P1-1): Chrome has no activation that holds both the window and the tab. When the driven
+// tab is dragged out between the read and the selection, whatever now holds its index in cua's window is selected:
+// a tab the person put there can become that window's active tab. The person's own windows are never touched.
+test('the decided limit: a tab of the person\'s in cua\'s window that inherits the dragged tab\'s index becomes that window\'s active tab', async () => {
+  const {stub, host} = await start({windows: [{id: 1, focused: true, type: 'normal'}, {id: 2, focused: false, type: 'normal'}]});
+  const theirs = stub.addTab({windowId: 1, active: true});
+  const mine = stub.addTab({windowId: 2, active: true});
+  const driven = stub.addTab({windowId: 2});
+  const placed = stub.addTab({windowId: 2});         // a tab the person put in cua's window
+  const get = stub.chrome.tabs.get;
+  stub.chrome.tabs.get = async tabId => {
+    const info = await get(tabId);
+    if (tabId === driven.id) {                        // the drag ends now: the person's tab moves up into its index
+      Object.assign(stub.state.tabs.get(driven.id), {windowId: 1, index: 1});
+      stub.state.tabs.get(placed.id).index = 1;
+    }
+    return info;
+  };
+  const answer = await host.request('tabs.activate', {tabId: driven.id, windowId: 2});
+  stub.chrome.tabs.get = get;
+  assert.deepEqual(answer, {active: false});
+  assert.equal(stub.state.tabs.get(placed.id).active, true, 'the person\'s tab in cua\'s window was selected');
+  assert.equal(stub.state.tabs.get(mine.id).active, false);
+  assert.equal(stub.state.tabs.get(theirs.id).active, true, 'the person\'s own window is untouched');
+  assert.equal(stub.state.tabs.get(driven.id).active, false);
+});
+
+test('windows.create with a url opens the window on that tab, unfocused, grouped and guarded as a created tab, and answers its id', async () => {
+  const {stub, host} = await start();
+  const w = await host.request('windows.create', {focused: false, url: 'about:blank', group: {key: 'S', title: 'cua'}, guard: true});
+  assert.deepEqual(Object.keys(w).sort(), ['id', 'tabId']);
+  assert.deepEqual(stub.callsOf('windows.create'), [[{focused: false, type: 'normal', url: 'about:blank'}]]);
+  const tab = stub.state.tabs.get(w.tabId);
+  assert.deepEqual([tab.windowId, tab.url, tab.active], [w.id, 'about:blank', true]);
+  assert.equal(stub.state.windows.get(w.id).focused, false);
+  assert.equal(stub.state.groups.get(tab.groupId).title, 'cua');
+  assert.deepEqual([...stub.state.tabs.values()].filter(t => t.windowId === w.id).map(t => t.id), [w.tabId], 'no New Tab page beside it');
+});
+
 test('concurrent tabs.create for one (window, session) share one new group', async () => {
   const {stub, host} = await start();
   const made = await Promise.all([1, 2, 3].map(() => host.request('tabs.create', {url: 'about:blank', windowId: 1, group: {key: 'S', title: 'cua'}})));

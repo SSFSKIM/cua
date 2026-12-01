@@ -4,7 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pinDecision} from '../../scripts/hosted-sittings/pin.mjs';
@@ -65,7 +65,7 @@ test('off a GitHub-hosted runner nothing is fetched or written', () => {
 });
 
 // The whole-branch review's sweep#9: the CI gate default-selection-approved reads the pin's env file
-// (`pin-decision --env-file`, KEY=value lines, GitHub's environment-file format) as data, never sourcing it as shell: a
+// (`pin-decision --decision-env`, KEY=value lines, GitHub's environment-file format) as data, never sourcing it as shell: a
 // runner temp path with a space, or shell syntax in it, reaches the variables exactly and runs nothing. The gate's own
 // lines are run here up to its lane script, with `node` a stub writing the file as scripts/hosted-sittings.mjs does.
 test('the default-selection-approved gate reads the decision pin as data: a temp path with a space or shell syntax is kept exact and never run', () => {
@@ -80,11 +80,41 @@ test('the default-selection-approved gate reads the decision pin as data: a temp
     const temp = join(root, 'runner temp $(touch pwned) `touch pwned`');
     mkdirSync(temp);
     const sha = O0_COMMIT;
-    const stub = `node() { [ "$2" = pin-decision ] && [ "$3" = --env-file ] || exit 9; printf 'CUA_HOSTED_DECISION_FILE=%s\\nCUA_HOSTED_DECISION_SHA=%s\\n' "$RUNNER_TEMP/hosted-sittings-decision/design-${sha}.md" ${sha} >> "$4"; }`;
+    const stub = `node() { [ "$2" = pin-decision ] && [ "$3" = --decision-env ] || exit 9; printf 'CUA_HOSTED_DECISION_FILE=%s\\nCUA_HOSTED_DECISION_SHA=%s\\n' "$RUNNER_TEMP/hosted-sittings-decision/design-${sha}.md" ${sha} >> "$4"; }`;
     const script = [stub, ...run.slice(0, lane), 'printf "%s\\n" "$CUA_HOSTED_DECISION_FILE" "$CUA_HOSTED_DECISION_SHA"'].join('\n');
     const out = spawnSync('/bin/sh', ['-c', script], {cwd: root, env: {PATH: process.env.PATH, RUNNER_TEMP: temp}, encoding: 'utf8', timeout: 30_000});
     assert.equal(out.status, 0, out.stderr);
     assert.equal(out.stdout, `${temp}/hosted-sittings-decision/design-${sha}.md\n${sha}\n`);
     assert.ok(!existsSync(join(root, 'pwned')), 'nothing in the path was run');
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
+
+// Sitting E's approved lane (runs 46694197746, 46694197733) exited 9 before the script ran: Node takes `--env-file` as
+// its own option wherever it stands, the script's arguments included, and refuses a file that is not there yet. The
+// script's flag is `--decision-env`. Run as the gate runs it, a real child process, its git stubbed by a preloaded
+// module (no fetch, no checkout read): the new spelling writes the file, the old one never reaches the script.
+test('pin-decision writes its variables to --decision-env as a child process; the old --env-file never reaches the script', {skip: process.platform !== 'darwin' && 'pinDecision runs only on macOS'}, () => {
+  const root = mkdtempSync(join(tmpdir(), 'pin-cli-'));
+  try {
+    const preload = join(root, 'git-stub.mjs');
+    writeFileSync(preload, [
+      "import {createRequire, syncBuiltinESMExports} from 'node:module';",
+      "const cp = createRequire(import.meta.url)('node:child_process'), real = cp.execFileSync;",
+      "cp.execFileSync = (cmd, args, options) => cmd !== '/usr/bin/git' ? real(cmd, args, options)",
+      "  : args[2] === 'cat-file' ? '' : args[2] === 'show' ? 'the design spec\\n' : (() => { throw new Error(`unstubbed git ${args[2]}`); })();",
+      'syncBuiltinESMExports();'].join('\n'));
+    const env = {PATH: process.env.PATH, RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_TEMP: root};
+    const cli = flag => spawnSync(process.execPath, ['--import', preload, 'scripts/hosted-sittings.mjs', 'pin-decision', flag, join(root, `${flag.slice(2)}.env`)],
+      {cwd: new URL('../..', import.meta.url), env, encoding: 'utf8', timeout: 30_000});
+    const ok = cli('--decision-env');
+    const file = join(root, 'hosted-sittings-decision', `design-${O0_COMMIT}.md`);
+    const lines = `CUA_HOSTED_DECISION_FILE=${file}\nCUA_HOSTED_DECISION_SHA=${O0_COMMIT}\n`;
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(readFileSync(join(root, 'decision-env.env'), 'utf8'), lines);
+    assert.equal(readFileSync(file, 'utf8'), 'the design spec\n');
+    const old = cli('--env-file');
+    assert.equal(old.status, 9, old.stderr);
+    assert.match(old.stderr, /env-file\.env: not found/);
+    assert.ok(!existsSync(join(root, 'env-file.env')), 'the script never ran');
   } finally { rmSync(root, {recursive: true, force: true}); }
 });

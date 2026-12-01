@@ -1,0 +1,4 @@
+The following is a diff from the previous accessibility tree for Window: "cua Electron fixture" with ~ and + representing changed and added elements, respectively. Removed elements are summarized by ID range.
+Removed element IDs: 15
++						25 text Pressed 1 time
+The focused UI element is 13 button Fixture button

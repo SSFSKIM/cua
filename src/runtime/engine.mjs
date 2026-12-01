@@ -646,14 +646,17 @@ function refuseBelowMinimum(paths, engineVersion, bundle) {
     {hint: `remove ${paths.pendingDir} and ${paths.pending}, then run cua install --engine`});
 }
 
-// What install says of a build approve would take from the slot that is below the minimum (refuseBelowMinimum would
-// refuse it), beside a bundle install leaves in place: remove the slot, then approve takes that bundle. -> the line, or
-// null when approve's candidate is not such a build.
+// What install says of a build approve would take from the slot that is below the minimum, beside the bundle install
+// leaves in place (this plugin's build, signed as asked): its version ("unreadable" when it cannot be read), the
+// minimum, and that approve refuses it (refuseBelowMinimum); with the slot removed, approve takes the bundle in place,
+// which install would leave as it is. (The refusal's own remedy, remove the slot then install, is for any bundle in
+// place, this plugin's build or not; install already ran here.) -> the line, or null when approve's candidate is not
+// such a build.
 function stalePendingWords(paths) {
   const candidate = approveCandidate({dir: paths.dir});
   if (candidate?.bundlePath !== paths.pendingBundle || !belowMinimum(candidate.engineVersion, MIN_ENGINE_VERSION)) return null;
   const parts = versionParts(candidate.engineVersion);
-  return `build ${shortBuild(candidate.build)} pending beside it is ${parts ? `version ${parts.join('.')}, older than ${MIN_ENGINE_VERSION}, the oldest this cua drives` : 'of a version this cua cannot read'}: `
+  return `build ${shortBuild(candidate.build)} pending beside it is version ${parts ? parts.join('.') : 'unreadable'}, below the minimum ${MIN_ENGINE_VERSION}; cua engine approve refuses it: `
     + `remove ${paths.pendingDir} and ${paths.pending}, then cua engine approve (the owner at the console) approves the bundle at the approved path`;
 }
 

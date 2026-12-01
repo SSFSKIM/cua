@@ -61,11 +61,10 @@ import {verifyCodeSignatures, verifyRuntimeTree} from './checks.mjs';
 import {helperAsset, helperDir, helperPath, loadHelperPin, sha256Of} from '../sandbox/linux.mjs';
 import {ENGINE_BINARY, assertEnginePathsOutsideVendorTree, engineAsset, inspectLinuxEngine, linuxEnginePath, loadEnginePin, placeLinuxEngine, readEngineRecord, refuseUnpinned, writeEngineRecord} from './linux-engine.mjs';
 import {approveCandidate, buildEngine, engineDirectory, enginePaths, installedEngine} from './engine.mjs';
-import {versionWords} from './engine-notice.mjs';
 import {signWaitMs} from './engine-sign.mjs';
 import {buildFailureCause} from './engine-build-failure.mjs';
 import {pendingMeetsMinimum} from './engine-minimum.mjs';
-import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION} from '../services/engine/client.mjs';
+import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION, versionParts} from '../services/engine/client.mjs';
 import {nativeEngineSetting, replHostFor} from './launch.mjs';
 import {hostSettingsFrom} from '../mcp/surface.mjs';
 import {outsideVendorTree, stagingOutsideVendorTree} from './vendor-tree.mjs';
@@ -406,7 +405,7 @@ export async function installLinuxEngine({home, pin = loadEnginePin(), fetch = g
 // serve checks it, surface.mjs hostSettingsFrom); and `pending`, a
 // build from an earlier build still pending beside it that meets the minimum ({build, engineVersion}, which `cua engine
 // approve` takes now), else null; and `stalePending`, only when there is one, a build below the minimum in the pending slot,
-// which approve would take first and refuses ({build, version, slot, record}, the slot and pending.json to remove), as
+// which approve would take first and refuses ({build, version, minimum, slot, record}, the slot and pending.json to remove), as
 // on a pass that leaves the bundle in place. `home` (the cua home, where the own host's Node is found), `resolveOwnNode` and
 // `pending` are seams for tests, as `build` and `installed` are.
 // -> {skipped: 'not_selected'} | {status: 'warn', code, message, hint?, cause, serves, pending} | {status: 'pass',
@@ -429,12 +428,13 @@ export async function installMacosEngine({explicit = false, sign, signWait, env 
     return pendingMeetsMinimum(found, MIN_MACOS_ENGINE_VERSION) ? {build: found.build, engineVersion: found.engineVersion} : null;
   };
   // A build below the minimum in the pending slot, which `cua engine approve` would take first and refuses (design ruling
-  // 1376): {build, version (its words), slot, record}, the slot and pending.json to remove before approving; else null.
+  // 1376): {build, version (major.minor.patch, or 'unreadable'), minimum, slot, record}, the slot and pending.json to
+  // remove before approving; else null.
   const stale = dir => {
     const found = pending(dir);
     const paths = enginePaths(dir);
     return found?.bundlePath === paths.pendingBundle && !pendingMeetsMinimum(found, MIN_MACOS_ENGINE_VERSION)
-      ? {build: found.build, version: versionWords(found.engineVersion), slot: paths.pendingDir, record: paths.pending} : null;
+      ? {build: found.build, version: versionParts(found.engineVersion)?.join('.') ?? 'unreadable', minimum: MIN_MACOS_ENGINE_VERSION, slot: paths.pendingDir, record: paths.pending} : null;
   };
   const staleIn = dir => { const found = stale(dir); return found ? {stalePending: found} : {}; };
   // A failed build (`dir`, the engine directory it built in) says its cause and what serves; a setting that cannot be

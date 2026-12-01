@@ -849,6 +849,8 @@ const signatureText = ({kind, identityMatches, reason}) => (kind === null ? 'uns
   : `signed with ${kind === 'adhoc' ? 'ad hoc' : identityMatches === null ? 'an identity (none is configured)'
     : identityMatches ? 'the configured identity' : 'an identity that is not the configured one'}`);
 // A build's outcome, as engine build and install say it.
+// A build below the minimum in the pending slot (install's `stalePending`), as `cua engine approve` would refuse it.
+const staleRefused = ({build, version, minimum}) => `build ${shortBuild(build)} pending beside it is version ${version}, below the minimum ${minimum}; cua engine approve refuses it: `;
 // A build that failed under the selection, without --engine (design ruling 1148): the install stands, and its warning
 // says on one line the cause; what sessions get now, with what makes them usable now (a refusal's own remedy, Node, or
 // approving a build already pending, only where the engine is what they lack); then retrying this build. A compile
@@ -864,7 +866,7 @@ function failedBuildRemedy(warning, release) {
     ? ': `cua engine approve` with the owner at the console takes it now; ' : ' (`cua engine approve` with the owner at the console takes it); '}`;
   const retry = pending ? 'to retry this build' : approved ? 'to use a newer build than the approved one' : 'to use cua\'s engine';
   // A build below the minimum in the slot, which approve would take first and refuses (design ruling 1376): removed first.
-  const stale = warning.stalePending ? `remove ${warning.stalePending.slot} and ${warning.stalePending.record}, then ` : '';
+  const stale = warning.stalePending ? `${staleRefused(warning.stalePending)}remove ${warning.stalePending.slot} and ${warning.stalePending.record}, then ` : '';
   return `${now}${retry}, ${fix ? `${fix}, then ` : ''}${stale}run \`cua install --engine\`, then \`cua engine approve\` with the owner at the console; ${release} is installed and active`;
 }
 // What a macOS computer session gets meanwhile (installMacosEngine's `serves`): a refusal in its own words.
@@ -886,9 +888,8 @@ const engineBuildText = built => (built.changed ? `built cua's engine ${shortBui
 // What follows a build: pending beside the approved engine (design ruling 1118), or at the approved path.
 const PENDING_BUILD = 'a new build is pending; cua engine approve to use it (the owner at the console)';
 // Not approved, beside a build below the minimum in the slot (install's `stalePending`), which approve would take first
-// and refuses (design ruling 1376): the slot removed first.
-const staleText = ({build, version, slot, record}) => `build ${shortBuild(build)} pending beside it (${version}) is below the minimum this cua drives, and cua engine approve would take it first: `
-  + `remove ${slot} and ${record}, then cua engine approve (the owner at the console) approves this build`;
+// and refuses (design rulings 1376 and 1384): its version, the minimum and the refusal, then the slot removed first.
+const staleText = stale => `${staleRefused(stale)}remove ${stale.slot} and ${stale.record}, then cua engine approve (the owner at the console) approves this build`;
 const afterBuildText = built => (built.pending ? `; ${PENDING_BUILD}` : built.approved ? ', and approved'
   : `; not approved yet: ${built.stalePending ? staleText(built.stalePending) : 'cua engine approve (the owner at the console)'}`);
 

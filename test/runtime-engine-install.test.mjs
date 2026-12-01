@@ -299,22 +299,28 @@ test('an engine already approved at this build is reported approved', async t =>
 
 // Path (3) of design ruling 1376's review: a build below the minimum pending in the slot beside the bundle install leaves
 // in place is what `cua engine approve` would take first (approveCandidate), and approve refuses it; install's final
-// line and its failure's remedy say to remove the slot rather than to approve.
+// line and its failure's remedy say to remove the slot rather than to approve, naming the version found ("unreadable"
+// for one it cannot read), the minimum, and that approve refuses that build (ruling 1384).
 test('install beside a stale pending build says to remove it before approving, after a build or a failed one', async t => {
   const stale = dir => ({build: 'c'.repeat(64), engineVersion: '0.1.0', bundlePath: join(dir, 'pending', 'cua Engine.app'), builtAt: null});
+  const REFUSES = 'build cccccccccccc pending beside it is version 0.1.0, below the minimum 0.2.0; cua engine approve refuses it: ';
   const inPlace = async () => ({...built, bundlePath: '/fixture/cua Engine.app', engineVersion: '0.3.7', changed: false, pending: false});
   const f = fixture(t, {build: inPlace, pending: stale});
   const r = await invoke(f.deps, ['--engine']);
   assert.equal(r.status, 0, r.stderr);
   const dir = f.builds[0].dir;
   const line = r.stdout.split('\n').find(text => text.startsWith('cua\'s engine'));
-  assert.equal(line, `cua's engine aaaaaaaaaaaa at /fixture/cua Engine.app is already this build, signed with the configured identity; not approved yet: build cccccccccccc pending beside it (version 0.1.0) is below the minimum this cua drives, and cua engine approve would take it first: remove ${join(dir, 'pending')} and ${join(dir, 'pending.json')}, then cua engine approve (the owner at the console) approves this build`);
+  assert.equal(line, `cua's engine aaaaaaaaaaaa at /fixture/cua Engine.app is already this build, signed with the configured identity; not approved yet: ${REFUSES}remove ${join(dir, 'pending')} and ${join(dir, 'pending.json')}, then cua engine approve (the owner at the console) approves this build`);
   // A failed build beside the same slot: the retry removes the slot first.
   const failed = fixture(t, {build: async () => { throw new CuaError('engine_build_failed', 'swift build failed (exit 1)'); }, pending: stale});
   const answer = JSON.parse((await invoke(failed.deps, ['--json'])).stdout).engine;
   const at = failed.builds[0].dir;
   assert.equal(answer.pending, null, 'nothing approvable pending');
-  assert.match(answer.hint, new RegExp(`remove ${escape(join(at, 'pending'))} and ${escape(join(at, 'pending.json'))}, then run \`cua install --engine\`, then \`cua engine approve\` with the owner at the console; fixture is installed and active$`));
+  assert.match(answer.hint, new RegExp(`${escape(REFUSES)}remove ${escape(join(at, 'pending'))} and ${escape(join(at, 'pending.json'))}, then run \`cua install --engine\`, then \`cua engine approve\` with the owner at the console; fixture is installed and active$`));
+  // A version install cannot read is said as unreadable.
+  const unread = fixture(t, {build: inPlace, pending: dir => ({...stale(dir), engineVersion: 'nightly'})});
+  const unreadLine = (await invoke(unread.deps, ['--engine'])).stdout.split('\n').find(text => text.startsWith('cua\'s engine'));
+  assert.ok(unreadLine.includes('; not approved yet: build cccccccccccc pending beside it is version unreadable, below the minimum 0.2.0; cua engine approve refuses it: remove '), unreadLine);
   // No stale slot: the words as before.
   const plain = await invoke(fixture(t, {build: inPlace}).deps, ['--engine']);
   assert.match(plain.stdout, /; not approved yet: cua engine approve \(the owner at the console\)$/m);

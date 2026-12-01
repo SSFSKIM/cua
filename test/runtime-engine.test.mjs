@@ -1660,13 +1660,18 @@ test('cua engine approve prints the refusal and its one remedy, and exits 1', as
   assert.equal(w.pendingBuild(), NEW_BUILD);
 });
 
-// Path (3)'s words: install leaves a stale build pending beside the bundle in place and says to remove it, never to approve.
-test('install beside a stale pending build says to remove it, never to approve it', async t => {
-  const w = world(t);
-  w.placeBundle({build: w.checkoutBuild()});
-  placeBelowMinimum(w);
-  await buildEngine(w.deps);
-  const log = w.logs.join('\n');
-  assert.doesNotMatch(log, /still pending beside it \(cua engine approve to use it\)/);
-  assert.ok(log.includes(`build cccccccccccc pending beside it is version 0.1.0, older than 0.2.0, the oldest this cua drives: remove ${join(w.dir, 'pending')} and ${join(w.dir, 'pending.json')}, then cua engine approve (the owner at the console) approves the bundle at the approved path`), log);
+// Path (3)'s words (rulings 1376 and 1384): install leaves a stale build pending beside the bundle in place, and its line
+// names the version it found ("unreadable" for one it cannot read), the minimum, and that approve refuses that build;
+// never advice to approve it.
+test('install\'s line for a below-minimum slot names its version, the minimum, and that approve refuses it', async t => {
+  for (const [version, words] of [['0.1.0', '0.1.0'], ['nightly', 'unreadable']]) {
+    const w = world(t);
+    w.placeBundle({build: w.checkoutBuild()});
+    placeBelowMinimum(w, {version});
+    await buildEngine(w.deps);
+    const line = w.logs.find(text => text.startsWith('build cccccccccccc'));
+    assert.equal(line, `build cccccccccccc pending beside it is version ${words}, below the minimum 0.2.0; cua engine approve refuses it: `
+      + `remove ${join(w.dir, 'pending')} and ${join(w.dir, 'pending.json')}, then cua engine approve (the owner at the console) approves the bundle at the approved path`);
+    assert.doesNotMatch(w.logs.join('\n'), /still pending beside it \(cua engine approve to use it\)/);
+  }
 });

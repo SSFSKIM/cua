@@ -150,13 +150,15 @@ gated() { if [ "$1" = yes ]; then shift; step "$@"; else record "SKIP $2 (an ear
 # runs failed api cases on CDP timeouts, a different case each time and on either host, where 8 of 8 on the image
 # before passed. A cell that answers in tens of milliseconds stalled for 3 to 6 s, its neighbours with it. A Chrome
 # update is a change to what this gate measures, so it comes in as a change to the pin, run like any other.
-# What 157 had and 158 lost is a grace for a new hidden tab, and it is Chrome for Testing's (#610): a build that is not
-# Chrome-branded applies Chromium's field-trial testing config, which turns on the loading voter, and on 157 that voter
-# kept a new background tab's renderer up for seconds after its load, on 158 only until the load ends. A branded
-# Chrome has the voter only if a field trial gives it; without it 157 and 158 lower the renderer alike, at about
-# 0.44 s (measured on Linux). So a green run on either pin speaks for this Chrome for Testing, not for a person's
-# Chrome. The pin moved to 158.0.8127.88 once #623 sized cua's browser-service limits for that stall; the vendor host
-# keeps its own.
+# Why the pin stays at 157 (#608, #610). What 157 has and 158 lost is a grace for a new hidden tab, and it is Chrome for
+# Testing's: a build that is not Chrome-branded applies Chromium's field-trial testing config, which turns on the
+# loading voter (LoadingPageVoter), and on 157 that voter keeps a new background tab's renderer up for seconds after
+# its load, on 158 only until the load ends. A branded Chrome has the voter only if a field trial gives it; without it
+# 157 and 158 lower the renderer alike, at about 0.44 s (measured on Linux). So a green run here speaks for this
+# Chrome for Testing, not for a person's Chrome: the pin protects the gate, not people. On 158 the vendor host's lane,
+# whose waits cua cannot change, stalls on backgrounded tabs: with cua's own lane fixed (#623, #637), `waitforurl`'s
+# `url` cell still ran out its own 2.5 s, at 2533 ms, in 1 of 4 runs (ci-gate 46583607499). Revisit the pin when the
+# vendor's pinned runtime changes, or when Chromium answers the request to keep a debugged tab's priority (#610).
 chrome_place() {
   pin="$H/chrome-for-testing.json"
   quiet chrome-place node scripts/native-matrix/fixtures/chrome-for-testing.mjs --pin "$pin" --cache "$S/chrome-for-testing" > "$S/chrome.json" || return

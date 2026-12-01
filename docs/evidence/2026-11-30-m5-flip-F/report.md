@@ -1,7 +1,7 @@
 # Commit F against H: the flip's diff and the resolutions (ruling 1368, refs #506)
 
 - H: `fed21b7e6667635ecd6505fa24072870fa48c2c6`
-- F: `2333d39711a7d31b3e942b91df1bc019c9559ae0`
+- F: `5510495b65e0be34fc42e96a1708e2362edad7f0`
 - base: `28fd8d1f35b7fb7b1e08a7c1bf489b01777ea54b`
 - flip head: `740bc18a197bb5abbf1f79b831708f0006478ac8`
 - the flip's files: 46
@@ -108,7 +108,8 @@ flip made it.
 - entry `100755 blob`
 - same `008486bca075#1` `@@ -16,6 +16,7 @@`
 - same `527a83061e6b#1` `@@ -254,15 +255,17 @@`
-- same `9b9ee7f0c5d9#1` `@@ -846,6 +849,36 @@`
+- other `5b3202a08570#1` `@@ -846,11 +849,48 @@`: The flip's install-failure remedy (failedBuildRemedy, servesText, failedBuildText) as it is, with the below-MIN refusal at the promotion primitive (ruling 1376)'s path (3) words: the retry removes a below-minimum build in the slot first (installMacosEngine's stalePending), and the final line after a build that leaves the bundle in place says to remove that slot before approving (staleText in afterBuildText).
+- flip `9b9ee7f0c5d9#1` `@@ -868,6 +871,36 @@`: Replaced in F by 5b3202a08570#1, whose note says how.
 
 ## src/mcp/connection.mjs
 
@@ -189,22 +190,28 @@ flip made it.
 ## src/runtime/engine.mjs
 
 - entry `100644 blob`
-- other `38f7e6e7db22#1` `@@ -27,8 +27,10 @@`: The flip's engine-build-failure.mjs import as it is, and, for F's closing check (ruling 1374), engine-minimum.mjs pendingEngine's import, which approveCandidate falls back to when the pending slot is empty.
+- other `abeb77af08a5#1` `@@ -27,8 +27,10 @@`: The flip's engine-build-failure.mjs import as it is, and, for F's closing check (ruling 1374), engine-minimum.mjs pendingEngine's import, which approveCandidate falls back to when the pending slot is empty. For the below-MIN refusal at the promotion primitive (ruling 1376), the client.mjs import also takes MIN_ENGINE_VERSION, belowMinimum and versionParts.
 - other `8464667b6c67#1` `@@ -206,6 +208,23 @@`: F's closing check (ruling 1374): approveCandidate, what `cua engine approve` would put in use, from the files alone: a bundle in the pending slot (its build and version read when its Info.plist can be), else pendingEngine's answer. Every remedy for no usable approved engine reads it, so what they tell the owner to approve is what approve takes. Not in the flip's diff.
 - same `b12517b1a2bc#1` `@@ -367,9 +386,23 @@`
+- other `45f09fe40290#1` `@@ -388,7 +421,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376), path (3)'s words: install's line for a build still pending beside the bundle it leaves in place asks approveCandidate (stalePendingWords), and for one below the minimum says to remove the slot, then approve the bundle in place. Not in the flip's diff.
 - same `6cf2376e620f#1` `@@ -406,7 +439,10 @@`
 - other `56ccba24c83f#1` `@@ -581,7 +617,8 @@`: F's closing check (ruling 1374): approveExclusively claims the pending slot only when approveCandidate names the slot's bundle, so approve's choice and every remedy are one function's answer. Not in the flip's diff.
-- same `9904d609fa95#1` `@@ -863,6 +900,7 @@`
-- flip `f2c6101a50af#1` `@@ -27,6 +27,7 @@`: Replaced in F by 38f7e6e7db22#1, whose note says how.
+- other `4b64d3fa4fa3#1` `@@ -597,12 +634,35 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): refuseBelowMinimum, asked by promote and approveAtPath, and stalePendingWords, install's line for a below-minimum slot. Not in the flip's diff.
+- other `16aadc86e94b#1` `@@ -618,7 +678,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): claimPending's claim carries the claimed bundle's version, which promote judges. Not in the flip's diff.
+- other `041f2040fd90#1` `@@ -658,11 +718,13 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): promote refuses a claim below the minimum before it stops the running engine or moves anything, giving the claim back to the slot. Not in the flip's diff.
+- other `a8d34c811bc6#1` `@@ -799,6 +861,7 @@`: the below-MIN refusal at the promotion primitive (ruling 1376): approveAtPath refuses a bundle at the approved path below the minimum before anything is launched or approved.json written. Not in the flip's diff.
+- same `9904d609fa95#1` `@@ -863,6 +926,7 @@`
+- flip `f2c6101a50af#1` `@@ -27,6 +27,7 @@`: Replaced in F by abeb77af08a5#1, whose note says how.
 
 ## src/runtime/install.mjs
 
 - entry `100644 blob`
-- other `3fcadbb86791#1` `@@ -60,9 +60,13 @@`: Conflict (imports). The flip's imports (engine-build-failure, engine-minimum, the macOS minimum, replHostFor, hostSettingsFrom) beside H's vendor-tree.mjs import; H's removal of the deb constants (DEB_TOOLS, DEB_PAYLOAD) is kept. After F's closing check (ruling 1374), engine.mjs's import also takes approveCandidate and engine-minimum.mjs's import takes pendingMeetsMinimum alone.
-- other `dd922f6d3533#1` `@@ -392,11 +396,39 @@`: The flip's installMacosEngine warning (cause, serves, pending), as it is but for F's closing check (ruling 1374): the default pending read is engine.mjs approveCandidate, what `cua engine approve` would take, in place of engine-minimum.mjs pendingEngine, so the warning's approvable build is the one approve takes.
-- same `1abdab471d9b#1` `@@ -410,7 +442,7 @@`
-- flip `2c04fcce3caa#1` `@@ -59,7 +59,11 @@`: Replaced in F by 3fcadbb86791#1, whose note says how.
-- flip `5e55c76b6629#1` `@@ -376,11 +380,39 @@`: Replaced in F by dd922f6d3533#1, whose note says how.
+- other `2565ecd8da23#1` `@@ -60,9 +60,14 @@`: Conflict (imports). The flip's imports (engine-build-failure, engine-minimum, the macOS minimum, replHostFor, hostSettingsFrom) beside H's vendor-tree.mjs import; H's removal of the deb constants (DEB_TOOLS, DEB_PAYLOAD) is kept. After F's closing check (ruling 1374), engine.mjs's import also takes approveCandidate and engine-minimum.mjs's import takes pendingMeetsMinimum alone. For the below-MIN refusal at the promotion primitive (ruling 1376), engine.mjs's import also takes enginePaths, and engine-notice.mjs's versionWords is imported.
+- other `067d1870419d#1` `@@ -392,11 +397,50 @@`: The flip's installMacosEngine warning (cause, serves, pending), as it is but for F's closing check (ruling 1374): the default pending read is engine.mjs approveCandidate, what `cua engine approve` would take, in place of engine-minimum.mjs pendingEngine, so the warning's approvable build is the one approve takes. For the below-MIN refusal at the promotion primitive (ruling 1376): the warning's stalePending (a below-minimum build in the slot, which approve would take first and refuses) and its comment.
+- other `4dd45022da55#1` `@@ -410,9 +454,9 @@`: The flip's reported(failed, dir) as it is, and, for the below-MIN refusal at the promotion primitive (ruling 1376), a pass that leaves the bundle in place carries stalePending when a below-minimum build is in the slot.
+- flip `2c04fcce3caa#1` `@@ -59,7 +59,11 @@`: Replaced in F by 2565ecd8da23#1, whose note says how.
+- flip `5e55c76b6629#1` `@@ -376,11 +380,39 @@`: Replaced in F by 067d1870419d#1, whose note says how.
+- flip `1abdab471d9b#1` `@@ -394,7 +426,7 @@`: Replaced in F by 4dd45022da55#1, whose note says how.
 
 ## src/runtime/launch.mjs
 
@@ -311,6 +318,7 @@ flip made it.
 - same `822c35cbf07f#1` `@@ -97,15 +98,86 @@`
 - same `6e700e3c06ec#1` `@@ -137,7 +209,7 @@`
 - same `1ccd54a91484#1` `@@ -172,7 +244,7 @@`
+- other `216dd86593e4#1` `@@ -224,3 +296,27 @@`: the below-MIN refusal at the promotion primitive (ruling 1376)'s test of path (3)'s install words (the final line and the failure's remedy). Not in the flip's diff.
 
 ## test/runtime-engine.test.mjs
 
@@ -318,7 +326,7 @@ flip made it.
 - other `06939fb65b43#1` `@@ -16,7 +16,9 @@`: F's closing check (ruling 1374): the imports of its test (engine-notice.mjs missingEngine and staleSlotIn, engine-build-failure.mjs readBuildFailure, engine.mjs approveCandidate). Not in the flip's diff.
 - same `1e5ccde582bb#1` `@@ -312,6 +314,32 @@`
 - same `f17690f4e036#1` `@@ -818,10 +846,12 @@`
-- other `5d37bba57891#1` `@@ -1444,3 +1474,63 @@`: F's closing check (ruling 1374)'s test: the remedy for no approved engine follows what approve would take, for a failure newer than the pending build, a pending build with no builtAt, one below the minimum and a valid one, each checked against approve's own choice. Not in the flip's diff.
+- other `a6b932d0a1e5#1` `@@ -1444,3 +1474,199 @@`: F's closing check (ruling 1374)'s test: the remedy for no approved engine follows what approve would take, for a failure newer than the pending build, a pending build with no builtAt, one below the minimum and a valid one, each checked against approve's own choice. Not in the flip's diff. Then the below-MIN refusal at the promotion primitive (ruling 1376)'s tests: one per reviewed path (1) to (4), one per caller of the primitives (promote, approveAtPath with no slot candidate and with promote: false, cua engine approve), a version that cannot be read, and install's words for a below-minimum slot.
 
 ## test/runtime-launch.test.mjs
 
@@ -427,7 +435,7 @@ flip made it.
 | `scripts/repl-parity/selection.mjs` | 2 | 1 | 1 |
 | `scripts/sandbox-probe/hosted-gate.sh` | 2 | 0 | 0 |
 | `scripts/sandbox-probe/m2-mini.sh` | 2 | 0 | 0 |
-| `src/cli.mjs` | 3 | 0 | 0 |
+| `src/cli.mjs` | 2 | 1 | 1 |
 | `src/mcp/connection.mjs` | 2 | 3 | 3 |
 | `src/mcp/http.mjs` | 0 | 3 | 2 |
 | `src/mcp/server.mjs` | 7 | 0 | 0 |
@@ -437,8 +445,8 @@ flip made it.
 | `src/runtime/doctor.mjs` | 1 | 3 | 2 |
 | `src/runtime/engine-build-failure.mjs` | 1 | 0 | 0 |
 | `src/runtime/engine-notice.mjs` | 0 | 1 | 1 |
-| `src/runtime/engine.mjs` | 3 | 3 | 1 |
-| `src/runtime/install.mjs` | 1 | 2 | 2 |
+| `src/runtime/engine.mjs` | 3 | 8 | 1 |
+| `src/runtime/install.mjs` | 0 | 3 | 3 |
 | `src/runtime/launch.mjs` | 0 | 3 | 3 |
 | `src/services/engine/client.mjs` | 1 | 0 | 0 |
 | `test/accept-macos-selection.test.mjs` | 1 | 0 | 0 |
@@ -453,7 +461,7 @@ flip made it.
 | `test/remote-client.test.mjs` | 1 | 1 | 0 |
 | `test/repl-parity/selection-lane.test.mjs` | 1 | 0 | 0 |
 | `test/repl-parity/selection-oracle.test.mjs` | 4 | 1 | 1 |
-| `test/runtime-engine-install.test.mjs` | 7 | 0 | 0 |
+| `test/runtime-engine-install.test.mjs` | 7 | 1 | 0 |
 | `test/runtime-engine.test.mjs` | 2 | 2 | 0 |
 | `test/runtime-launch.test.mjs` | 16 | 2 | 2 |
 | `test/runtime-linux-engine-selection.test.mjs` | 0 | 1 | 1 |

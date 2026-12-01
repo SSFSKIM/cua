@@ -1,7 +1,7 @@
 # Commit F against H: the flip's diff and the resolutions (ruling 1368, refs #506)
 
-- H: `fc80a96a232e40e78e0bb7abea63c44d3c6cc14b`
-- F: `59f24fe54640d5e867cdce33b286243a0120d888`
+- H: `fed21b7e6667635ecd6505fa24072870fa48c2c6`
+- F: `8843d9c791df3efcd721016d91a916d0f70ad8ac`
 - base: `28fd8d1f35b7fb7b1e08a7c1bf489b01777ea54b`
 - flip head: `740bc18a197bb5abbf1f79b831708f0006478ac8`
 - the flip's files: 46
@@ -367,4 +367,5 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 | `test/services-engine-service.test.mjs` | 9 | 0 |
 
 Assertion passed: every file of git diff --name-only H F (46) is one of the flip's 46.
+This check's own evidence, set apart: docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs, docs/evidence/2026-11-30-m5-flip-F/report.md, docs/evidence/2026-11-30-m5-flip-F/resolution-notes.json.
 Notes passed: every other hunk has its note, and every note names one.

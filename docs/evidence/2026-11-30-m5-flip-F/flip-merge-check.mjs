@@ -10,13 +10,16 @@
 // the SHA-256 of the hunk's body. The report prints hunks by their line ranges and ids, never their text (the
 // evidence's privacy scan, scripts/accept/privacy.mjs).
 //
+// The check's own directory (this script, its notes and its report) is set apart from that list and named in the report:
+// an F built on top of the committed check carries it.
+//
 // Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files, when another hunk has no note, or
 // when a note names no hunk of the diff; 2 on a usage error. The report goes to stdout and is deterministic: files in
 // git's path order, hunks in diff order.
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
+import {dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const [h, f, base, flipHead] = process.argv.slice(2);
@@ -53,7 +56,12 @@ const refs = {H: sha(h), F: sha(f), base: sha(base), flipHead: sha(flipHead)};
 const notes = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'resolution-notes.json'), 'utf8'));
 const flipFiles = names(refs.base, refs.flipHead);
 const flipSet = new Set(flipFiles);
-const outside = names(refs.H, refs.F).filter(file => !flipSet.has(file));
+// This check's own evidence directory, which the branch carries once the check is committed (an F that merges a later
+// head on top of it, ruling 1371), is set apart by name and listed, never counted as the flip's or as outside it.
+const own = `${relative(git('rev-parse', '--show-toplevel').trim(), dirname(fileURLToPath(import.meta.url)))}/`;
+const changed = names(refs.H, refs.F);
+const evidence = changed.filter(file => file.startsWith(own));
+const outside = changed.filter(file => !flipSet.has(file) && !file.startsWith(own));
 const problems = [];
 
 const lines = ['# Commit F against H: the flip\'s diff and the resolutions (ruling 1368, refs #506)', '',
@@ -85,7 +93,8 @@ for (const file of Object.keys(notes).sort()) if (!flipSet.has(file)) problems.p
 
 lines.push('## Summary', '', '| file | same | other |', '|---|---|---|', ...summary, '');
 lines.push(outside.length ? `Assertion FAILED: ${outside.length} file(s) of git diff --name-only H F are outside the flip's ${flipFiles.length}: ${outside.join(', ')}`
-  : `Assertion passed: every file of git diff --name-only H F (${names(refs.H, refs.F).length}) is one of the flip's ${flipFiles.length}.`);
+  : `Assertion passed: every file of git diff --name-only H F (${changed.length - evidence.length}) is one of the flip's ${flipFiles.length}.`);
+lines.push(evidence.length ? `This check's own evidence, set apart: ${evidence.join(', ')}.` : 'This check\'s own evidence is not in git diff H F.');
 lines.push(problems.length ? `Notes FAILED: ${problems.join('; ')}` : 'Notes passed: every other hunk has its note, and every note names one.');
 process.stdout.write(`${lines.join('\n')}\n`);
 process.exit(outside.length || problems.length ? 1 : 0);

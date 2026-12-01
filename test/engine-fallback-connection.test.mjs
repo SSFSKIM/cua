@@ -101,6 +101,16 @@ test('(2) no approved engine and no vendor runtime: the macOS computer open is r
   const awaiting = await session(t, {home, engine: engineWith({pending: {build: 'a'.repeat(64), engineVersion: '0.3.0', bundlePath: '/e/pending/cua Engine.app', builtAt: null}})});
   assert.match(awaiting.error.message, /no approved cua engine \(build aaaaaaaaaaaa built, awaiting approve\)$/);
   assert.match(awaiting.error.hint, /; to use it, run `cua engine approve` with the owner at the console$/);
+  // An unapproved bundle's metadata is the bundle's own text (bundleIdentity takes any non-empty string): a version or a
+  // build that is not one this cua reads never reaches the notice a remote client gets (F's review, P1-3).
+  for (const pending of [{build: 'a'.repeat(64), engineVersion: '0.1.0 /Users/alice/secret', bundlePath: '/e/pending/cua Engine.app', builtAt: null},
+    {build: '/Users/alice/x'.padEnd(64, 'z'), engineVersion: '0.3.0', bundlePath: '/e/pending/cua Engine.app', builtAt: null},
+    {build: '/Users/alice/x'.padEnd(64, 'z'), engineVersion: '/Users/alice/y', bundlePath: '/e/pending/cua Engine.app', builtAt: null}]) {
+    const malformed = await session(t, {home, engine: engineWith({pending})});
+    assert.equal(malformed.error?.code, 'runtime_not_installed');
+    assert.doesNotMatch(malformed.error.engineNotice, /\/Users\/|alice/, malformed.error.engineNotice);
+    assert.match(malformed.error.engineNotice, /^cua's engine cannot serve macOS computer sessions instead: no approved cua engine \(/);
+  }
   // Explicit selections, a browser-only session and an approved engine keep the runtime's refusal as it was.
   const plain = `no runtime is installed in ${home}`;
   for (const [label, env, engine] of [

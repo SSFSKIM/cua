@@ -60,6 +60,22 @@ test('a failed build: its cause, and the remedy fixes it, then builds and approv
   assert.deepEqual(fallback, {why: 'no approved cua engine (build failed: Xcode is not installed (no swift))', remedy: `fix that, then ${BUILD_THEN_APPROVE}`});
 });
 
+// A bundle's Info.plist is the bundle's own text, and a notice crosses to remote clients: a version this cua cannot
+// read and a build that is not a build id are said in fixed words (F's review, P1-3).
+test('a notice says a malformed version or build in fixed words, never their text', () => {
+  const PATH_VERSION = '0.1.0 /Users/alice/secret', PATH_BUILD = '/Users/alice/x'.padEnd(64, 'z');
+  assert.deepEqual(engineFallback({selection: NOT_INSTALLED, pending: {...PENDING, engineVersion: PATH_VERSION}, minimum: MINIMUM}).why,
+    'no approved cua engine (build a1b2c3d4e5f6 pending is a version this cua cannot read, older than 0.2.0, the oldest this cua drives)');
+  assert.deepEqual(engineFallback({selection: NOT_INSTALLED, pending: {...PENDING, build: PATH_BUILD}, minimum: MINIMUM}),
+    {why: 'no approved cua engine (a build of unreadable id built, awaiting approve)', remedy: 'to use it, run `cua engine approve` with the owner at the console'});
+  assert.equal(engineFallback({selection: NOT_INSTALLED, pending: {...PENDING, build: PATH_BUILD, engineVersion: '0.1.0'}, minimum: MINIMUM}).why,
+    'no approved cua engine (a build of unreadable id pending is version 0.1.0, older than 0.2.0, the oldest this cua drives)');
+  const outdated = {engine: 'vendor', reason: 'engine_outdated', status: 'warn', outdated: {bundlePath: '/e/cua Engine.app', engineVersion: PATH_VERSION, build: 'b'.repeat(64)},
+    minimum: MINIMUM, pending: {...PENDING, build: PATH_BUILD}};
+  assert.deepEqual(engineFallback({selection: outdated}), {why: 'the approved cua engine is a version this cua cannot read, older than 0.2.0, the oldest this cua drives',
+    remedy: 'a newer build (of unreadable id, version 0.3.0) is pending beside it: approve it with `cua engine approve` with the owner at the console'});
+});
+
 test('an approved engine older than the minimum names its version and the outdated remedy; every other selection has no notice', () => {
   const outdated = {engine: 'vendor', reason: 'engine_outdated', status: 'warn', outdated: {bundlePath: '/e/cua Engine.app', engineVersion: '0.1.0', build: 'b'.repeat(64)}, minimum: MINIMUM, pending: PENDING};
   assert.deepEqual(engineFallback({selection: outdated}), {why: 'the approved cua engine is version 0.1.0, older than 0.2.0, the oldest this cua drives',

@@ -15,6 +15,7 @@ import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {checkoutCli, deviceOps, isSceneApproval} from './goldens.mjs';
 import {DEADLINE_GRACE_MS, DEFAULT_DEADLINE_MS} from '../../src/services/engine/client.mjs';
 import {sha256Hex} from './matrix-text.mjs';
+import {probeArgsProblem} from './probe-args.mjs';
 import {boundedExec, journaledScript, SSH_OPTIONS} from './live.mjs';
 
 export const CELL_MS = 60_000, BIND_MS = 120_000;
@@ -275,6 +276,8 @@ export function dryOps({log, engine, approvedEngine = '/Users/owner/Library/Appl
         case 'electron-mode': return {records: [{at: 0, enabled: false, source: 'start'}]};
         case 'electron-counters': return {answer: {seq: 0, at: 0, counts: {appDidBecomeActive: 0, appDidResignActive: 0}}, at};
         case 'probe': {
+          // Strict as the device's parser (ruling 1370): a keystroke's arguments against the one table, refused alike.
+          if (args[1] === 'keystroke') { const why = probeArgsProblem('device', args); if (why) throw new Error(`matrix-device.mjs probe keystroke: ${why}`); }
           if (args[1] !== 'finish') {
             const flag = name => args[args.indexOf(`--${name}`) + 1];
             const typed = args[1] !== 'keystroke' ? null : args.includes('--mode') && flag('text') === 'r' ? 'ㄱ' : flag('text');

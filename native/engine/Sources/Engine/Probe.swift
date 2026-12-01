@@ -108,14 +108,13 @@ enum Probe {
     return (String(decoding: buffer.prefix(Int(length)), as: UTF8.self) as NSString).resolvingSymlinksInPath
   }
 
-  /// Whether the frontmost on-screen window is the named one, by owner pid and bounds (no window name is read). The
-  /// engine's own windows (the agent cursor's panels, #235: display-wide, never key, ordered above the window they act
-  /// in) are not the front window: the windows of a process running from this probe's bundle, the approved engine's.
-  static func frontWindowIs(pid: pid_t, bounds: CGRect) -> Bool {
+  /// The frontmost on-screen window's window-list entry, or nil when the list is unread or shows none. The engine's own
+  /// windows (the agent cursor's panels, #235: display-wide, never key, ordered above the window they act in) are not the
+  /// front window: the windows of a process running from this probe's bundle, the approved engine's.
+  static func frontWindow() -> [String: Any]? {
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
-    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
-          let front = frontLayer0Window(list, skipping: engine) else { return false }
-    return matchesFront(front, pid: pid, bounds: bounds)
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+    return frontLayer0Window(list, skipping: engine)
   }
 
   /// One window-list entry against the named window: same owner, and bounds within a point.

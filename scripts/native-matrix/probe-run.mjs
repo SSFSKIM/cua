@@ -744,6 +744,13 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   const typed = await keys(SHEET_TYPE_CELL, ['typeText']);
   alertCheck(ctx, `after ${id} typing`);
   if (!typed?.ok || typed.value?.typed !== true) return span.end(untypedRow(ctx, typed), {cleanup});
+  // The probe's window bound before super+s, while the untitled document is in front and holds the focus (rulings 1362,
+  // 1370, 1383): the document itself, by its pid, bounds and title. With the Save sheet up the sheet is the front and
+  // focused window, its own title unread, and the probe holds the keyboard through it only when its AXParent is this
+  // window by the same pid, bounds and title (KeystrokeProbe.swift focusHold).
+  const document = userWindowOf(read(ctx, null, {frontKey: true}).reading, ctx.records[scene].pid);
+  const window = document ? selectedWindow(document, read(ctx, focusOf(document))) : null;
+  if (!window) return unprepared(`the focus probe did not read ${scene}'s window title at its selection`);
   const sheet = await keys(SAVE_SHEET_OPEN_CELL, ['super+s']);
   if (!sheet?.ok || sheet.value?.opened !== true) return unprepared(`the Save sheet did not open (${sheet?.error ?? sheet?.value?.reason ?? 'not sent'})`);
   const destination = await keys(SAVE_SHEET_DESTINATION_CELL, ['super+shift+g', 'typeText', 'Return']);
@@ -774,9 +781,6 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   if (!atFront) return proved({invalid: `${scene}'s window was not in front`, outcome: kept});
   // Ruling 1377's hosted reading, on its dispatch alone (SHEET_DIAGNOSTIC_ENV): the sheet up, no probe and no act.
   if (ctx.sheetDiagnostic) return proved({invalid: SHEET_DIAGNOSTIC_ROW, outcome: {...kept, sheetDiagnostic: sheetDiagnosticReading(ctx, scene, atFront)}});
-  // The window's title bound at its selection (rulings 1362, 1370), read with the sheet up: the document window holds it.
-  const window = selectedWindow(atFront, read(ctx, focusOf(atFront)));
-  if (!window) return proved({invalid: `the focus probe did not read ${scene}'s window title at its selection`, outcome: kept});
   const readings = {apps: [app], activate: activationOf(ctx, app), before: keyReading(ready)};
   alertCheck(ctx, `before ${id}`);
   // A set_value posts no key, so it goes without the key guard, as the sheet variant's follow-up click does.
@@ -806,6 +810,8 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   const outcome = {refused, stopped, agree, effectsNamed, interruption: act.engine?.interruption ?? null, sheetOpen, nameWritten: check.value?.nameWritten === true, destinationFiles: files,
       initialWhere, ...kept, ...unsavedOutcome(unsaved),
       threw: value.threw, errorName: errorNameOf(act), message: value.message ?? null, probeBeforeMs: SAVE_SHEET_PROBE_BEFORE_MS,
+      // The sheet the probe's keys went through, by its own frame (ruling 1383): recorded, never judged; null when none.
+      probeThroughSheet: Array.isArray(probe.answer?.throughSheet) ? probe.answer.throughSheet : null,
       postedAt: Number.isFinite(postedAt) ? postedAt : null, receivedAt, callAt: value.callAt ?? null, endAt: value.endAt ?? null,
       postBeforeReceiptMs: Number.isFinite(postedAt) && receivedAt !== null ? receivedAt - postedAt : null, late: value.late ?? null};
   // The row's verdict is its findings' (probe-plan.mjs saveSheetFindings), kept on it so a reader names them as judged.

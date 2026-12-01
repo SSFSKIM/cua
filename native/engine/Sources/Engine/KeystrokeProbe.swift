@@ -9,7 +9,9 @@ import Foundation
 // is bound at its selection and not by whatever holds its bounds once the wait is over.
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
 // types `text` from an HID-state event source at the HID event tap, checking before every unit that the named window is
-// in front and holds the keyboard (`keystrokeGate`), and
+// in front and holds the keyboard (`keystrokeGate`).
+// A sheet on the named window that is focused and in front holds its keyboard for it (ruling 1383: `focusHold`, its
+// AXParent passing the named window's own check); the sheet's frame is then reported (`throughSheet`). It
 // prints the post time, when its first key down went (`KeystrokeSend`), the layout it keyed through and the presses it posted.
 //
 // By default each typed unit is what type_text's keyed route posts: the layout's key press, its key down and up
@@ -196,6 +198,9 @@ func pressesWire(_ units: [[KeyEvent]]) -> [[String: Any]] {
 enum KeystrokeGate: Equatable {
   /// The named window is in front and holds the keyboard: the unit may go.
   case open
+  /// The named window holds the keyboard through the sheet on it, focused and in front (ruling 1383): the unit may go,
+  /// and the sheet's own frame is recorded.
+  case openThroughSheet(CGRect)
   /// The named window is not the frontmost layer-0 window: the gate as it always was (`aborted`).
   case frontLost
   /// The named window is in front but is not shown to hold the keyboard: why nothing more is posted.
@@ -249,11 +254,13 @@ func selectedWindowTitle(_ windows: [(frame: CGRect?, title: String?)]?, bounds:
 /// application and the named window as focused, by pid, bounds and title (r5 item 1: a window of the same app at the same
 /// bounds is another window when its title differs; a title unread refuses). A prompt or alert merely on screen, neither key nor frontmost (a
 /// venue's held alerts, clear of the scenes), is no refusal; one that is frontmost or focused is named as a prompt.
+/// The named window holds the keyboard through a sheet on it as `focusHold` rules (ruling 1383): then the sheet, not
+/// the named window, must be the front layer-0 window (`frontHolds`).
 func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid_t) -> Bool, bundleId: (pid_t) -> String?,
                    focus: FocusReading, frontmost: pid_t?) -> KeystrokeGate {
   guard let windows else { return .refused("the window list could not be read") }
-  guard let front = Probe.frontLayer0Window(windows, skipping: isEngine), Probe.matchesFront(front, pid: named.pid, bounds: named.bounds)
-  else { return .frontLost }
+  let hold = named.title.map { focusHold(named: named, title: $0, focus: focus) }
+  guard let front = Probe.frontLayer0Window(windows, skipping: isEngine), frontHolds(front, named: named, hold: hold) else { return .frontLost }
   guard let appPid = focus.appPid, let windowPid = focus.windowPid, focus.windowFrame != nil else {
     return .refused("which window holds the keyboard could not be read")
   }
@@ -269,11 +276,63 @@ func keystrokeGate(named: NamedWindow, windows: [[String: Any]]?, isEngine: (pid
     return .refused("the frontmost application is not the named window's: \(described(frontmost)) receives the keys")
   }
   let holder = "the named window does not hold the keyboard: \(described(appPid))'s focused window does"
-  guard appPid == named.pid, named.matches(pid: windowPid, frame: focus.windowFrame) else { return .refused(holder) }
-  guard let title = named.title else { return .refused("the named window's title was not read") }
-  guard let focusedTitle = focus.windowTitle else { return .refused("the focused window's title could not be read") }
-  guard focusedTitle == title else { return .refused(holder) }
-  return .open
+  guard appPid == named.pid, windowPid == named.pid else { return .refused(holder) }
+  guard let hold else { return .refused("the named window's title was not read") }
+  switch hold {
+  case .window: return .open
+  case .sheet(let frame): return .openThroughSheet(frame)
+  case .unread(let what): return .refused("\(what) could not be read")
+  case .other: return .refused(holder)
+  }
+}
+
+/// Which window Accessibility's focused window (`focus`) holds the keyboard for, against the named window and the title
+/// bound to it (`title`; rulings 1362 and 1383). The gate and every key down judge by it alike. A focused window is the
+/// named one by the named window's own check: the same pid, bounds within a point and the same title. A focused AXSheet
+/// (a part of the window it lies on in Accessibility, though a window of its own in the window list) of the named pid
+/// holds the named window's keyboard only when its AXParent passes that same check, never a looser one; its own title,
+/// which a sheet does not carry, is not read. A sheet whose parent, or whose parent's pid, frame or title, could not be
+/// read is `unread`, as is a focused window whose title could not be read. Anything else is another window.
+enum FocusHold: Equatable {
+  /// The named window itself.
+  case window
+  /// A sheet on the named window, with the sheet's own frame.
+  case sheet(CGRect)
+  /// What ties the focused window to the named one could not be read: what that was.
+  case unread(String)
+  /// Another window.
+  case other
+}
+
+func focusHold(named: NamedWindow, title: String, focus: FocusReading) -> FocusHold {
+  /// The named window's own check of a window read as `pid`, `frame` and `title`: nil when it is the named window by pid
+  /// and bounds but its title was not read.
+  func isNamed(pid: pid_t?, frame: CGRect?, title read: String?) -> Bool? {
+    guard named.matches(pid: pid, frame: frame) else { return false }
+    return read.map { $0 == title }
+  }
+  guard focus.windowRole == kAXSheetRole as String else {
+    switch isNamed(pid: focus.windowPid, frame: focus.windowFrame, title: focus.windowTitle) {
+    case true?: return .window
+    case false?: return .other
+    case nil: return .unread("the focused window's title")
+    }
+  }
+  guard focus.windowPid == named.pid, let sheetFrame = focus.windowFrame else { return .other }
+  guard let parent = focus.sheetParent, parent.pid != nil, parent.frame != nil else { return .unread("the focused sheet's parent window") }
+  switch isNamed(pid: parent.pid, frame: parent.frame, title: parent.title) {
+  case true?: return .sheet(sheetFrame)
+  case false?: return .other
+  case nil: return .unread("the focused sheet's parent window's title")
+  }
+}
+
+/// Whether the front layer-0 window (`front`, a window-list entry) is the one the keys reach through: the sheet's own,
+/// by the named pid and the sheet's frame, when the named window holds the keyboard through a sheet on it (`hold`);
+/// else the named window, by its pid and bounds.
+func frontHolds(_ front: [String: Any], named: NamedWindow, hold: FocusHold?) -> Bool {
+  if case .sheet(let frame)? = hold { return Probe.matchesFront(front, pid: named.pid, bounds: frame) }
+  return Probe.matchesFront(front, pid: named.pid, bounds: named.bounds)
 }
 
 /// The frontmost application read fresh at a post boundary (HIGH round 2, P1-2; round 3, S2). NSWorkspace's
@@ -311,6 +370,9 @@ struct KeystrokeSend: Equatable {
   var outcome: Outcome
   var sentAt: Int64?
   var sentDoneAt: Int64?
+  /// The frames of the sheet the named window held the keyboard through, as the checks that opened found them, distinct
+  /// and in order (ruling 1383); empty when every check found the named window itself.
+  var throughSheet: [CGRect] = []
 
   var wire: [String: Any] {
     guard let sentAt, let sentDoneAt else { return [:] }
@@ -332,11 +394,13 @@ func keyDownCheck(named: NamedWindow, frontmost: pid_t?, focus: FocusReading) ->
   guard frontmost == named.pid else { return .refused("the keyboard moved before the key down: pid \(frontmost) is the frontmost application") }
   guard focusedApp == named.pid else { return .refused("the keyboard moved before the key down: pid \(focusedApp) is the focused application") }
   let moved = "the keyboard moved before the key down: the focused window is not the named one"
-  guard named.matches(pid: focus.windowPid, frame: focus.windowFrame) else { return .refused(moved) }
   guard let title = named.title else { return .refused("the named window's title was not read") }
-  guard let focusedTitle = focus.windowTitle else { return .refused("the focused window's title could not be read at the key down") }
-  guard focusedTitle == title else { return .refused(moved) }
-  return .open
+  switch focusHold(named: named, title: title, focus: focus) {
+  case .window: return .open
+  case .sheet(let frame): return .openThroughSheet(frame)
+  case .unread(let what): return .refused("\(what) could not be read at the key down")
+  case .other: return .refused(moved)
+  }
 }
 
 /// Posts `units` in order through `post`, `gate` checked before each unit, `keyDown` immediately before each key down,
@@ -354,18 +418,27 @@ func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, keyDow
                         post: (KeyEvent) -> Bool, pause: () -> Void = { usleep(250) },
                         unixNow: () -> Int64 = unixMilliseconds) -> KeystrokeSend {
   var send = KeystrokeSend(outcome: .posted)
+  // A check that opened through the named window's sheet records the sheet's frame (ruling 1383).
+  func noteSheet(_ result: KeystrokeGate) {
+    if case .openThroughSheet(let frame) = result, !send.throughSheet.contains(frame) { send.throughSheet.append(frame) }
+  }
   for unit in units {
-    switch gate() {
-    case .open: break
+    let opened = gate()
+    switch opened {
+    case .open, .openThroughSheet: noteSheet(opened)
     case .frontLost: send.outcome = .aborted; return send
     case .refused(let why): send.outcome = .refused(why); return send
     }
     for spec in unit {
-      if spec.kind == .down, case .refused(let why) = keyDown() {
-        let releases = unit.lastIndex { $0.kind == .up }.map { unit[($0 + 1)...] } ?? []
-        for release in releases where release.kind == .flags || release.kind == .restore { _ = post(release) }
-        send.outcome = .refused(why)
-        return send
+      if spec.kind == .down {
+        let checked = keyDown()
+        if case .refused(let why) = checked {
+          let releases = unit.lastIndex { $0.kind == .up }.map { unit[($0 + 1)...] } ?? []
+          for release in releases where release.kind == .flags || release.kind == .restore { _ = post(release) }
+          send.outcome = .refused(why)
+          return send
+        }
+        noteSheet(checked)
       }
       // The first key down: the event the engine's intervention monitor sees (interventionEventMask has no
       // flags-changed, which a typed unit opens with).
@@ -383,7 +456,9 @@ func postKeystrokeUnits(_ units: [[KeyEvent]], gate: () -> KeystrokeGate, keyDow
 /// the front lost at a gate (`aborted`, 4), refused at a gate (`refused`, its reason, 6), each with the post time, the
 /// unit count and the send's times when any event went; an event that could not be made (5).
 func keystrokeAnswer(_ send: KeystrokeSend, report: [String: Any], postedAt: Int64, units: Int, size: [String: Any]) -> (answer: [String: Any], status: Int32) {
-  let base = report.merging(["postedAt": Int(postedAt), "units": units]) { $1 }.merging(send.wire) { $1 }
+  var base = report.merging(["postedAt": Int(postedAt), "units": units]) { $1 }.merging(send.wire) { $1 }
+  // The sheet the keys went through (ruling 1383), by its own frame; absent when they went to the named window itself.
+  if !send.throughSheet.isEmpty { base["throughSheet"] = send.throughSheet.map(rectWire) }
   switch send.outcome {
   case .posted: return (base.merging(size) { $1 }, 0)
   case .aborted: return (base.merging(["aborted": true]) { $1 }, 4)
@@ -393,9 +468,9 @@ func keystrokeAnswer(_ send: KeystrokeSend, report: [String: Any], postedAt: Int
 }
 
 extension Probe {
-  /// `keystroke …`: exits 0 when every unit was posted, 4 when the front window is not the named one (before or between
-  /// units), 5 when the layout or an event could not be made, the mode cannot key the text or a key spec is unknown or
-  /// malformed, 6 when a gate refused because the named window is not shown to hold the keyboard (`keystrokeGate`), 64
+  /// `keystroke …`: exits 0 when every unit was posted, 4 when the front window is not the named one, nor the sheet on it
+  /// through which it holds the keyboard (before or between units), 5 when the layout or an event could not be made, the
+  /// mode cannot key the text or a key spec is unknown or malformed, 6 when a gate refused because the named window is not shown to hold the keyboard (`keystrokeGate`), 64
   /// on a usage error.
   static func keystroke(_ arguments: [String]) -> Int32 {
     let request: KeystrokeRequest
@@ -410,9 +485,6 @@ extension Probe {
     // Activations from here on are applied as the gate services the main run loop (freshFrontmost).
     let activated = FrontmostApp(center: NSWorkspace.shared.notificationCenter, initial: NSWorkspace.shared.frontmostApplication?.processIdentifier)
     if let at = request.at { while unixMilliseconds() < at { usleep(1_000) } }
-    guard frontWindowIs(pid: request.pid, bounds: request.bounds) else {
-      return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
-    }
     guard let layout = KeyLayout.current() else { return emit(["error": "Unable to get the current keyboard layout."], status: 5) }
     guard let units = keystrokeUnits(request.text, mode: request.mode, press: layout.press(for:)) else {
       let why = request.mode == .ansiKeys ? "the fixed ANSI key table cannot key every character of the text without a modifier"
@@ -440,6 +512,11 @@ extension Probe {
     let named = NamedWindow(pid: request.pid, bounds: request.bounds, title: title)
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
     let focus = liveFocusSource()
+    // The front window the named one, or the sheet on it through which it holds the keyboard (ruling 1383), judged as
+    // the gate judges it (`frontHolds` by `focusHold`), once its title is bound and before anything is sent.
+    guard let front = frontWindow(), frontHolds(front, named: named, hold: focusHold(named: named, title: title, focus: focus.reading())) else {
+      return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
+    }
     let send = postKeystrokeUnits(units, gate: {
       // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
       // agree with it (freshFrontmost).

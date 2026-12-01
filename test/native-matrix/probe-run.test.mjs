@@ -748,6 +748,38 @@ test('#212\'s save sheet: super+n, the text typed and super+s under the key guar
   assert.equal(all[all.indexOf('savesheet.cancel') - 1], 'requery');
 });
 
+// Ruling 1383: with the Save sheet up the front and focused window is the sheet, its own title unread, and the document
+// it lies on is not the focused window. The probe is bound to the document, read before super+s while it holds the
+// focus (KeystrokeProbe.swift focusHold accepts the sheet only through its parent, by that pid, bounds and title), and
+// the sheet the probe's keys went through is kept on the row.
+test('#212\'s save sheet binds the document window read before super+s, not the sheet in front after it; the sheet the keys went through is kept', async () => {
+  const SHEET = {x: 250, y: 128, width: 390, height: 318}, sheetAt = `,${SHEET.x},${SHEET.y},${SHEET.width},${SHEET.height}`;
+  let up = false;
+  const focusReads = [];
+  const sheetUp = (base, a) => {
+    const out = base(a);
+    if (a[0] === 'probe' && a[1] === 'finish' && up) return {...out, answer: {...out.answer, answer: {...out.answer.answer, throughSheet: [SHEET]}}};
+    if (a[0] !== 'read') return out;
+    const at = a.includes('--focus') ? a[a.indexOf('--focus') + 1] : null;
+    if (at) focusReads.push({at, up});
+    if (!up) return out;
+    const reading = out.reading?.topWindow ? {...out.reading, topWindow: {...out.reading.topWindow, bounds: SHEET}} : out.reading;
+    const focus = at === null ? {} : {focus: at.endsWith(sheetAt) ? {...out.focus, titleHash: undefined} : {...out.focus, named: false, valueHash: null, titleHash: undefined}};
+    return {...out, reading, ...focus};
+  };
+  const cells = saveCells();
+  const {result, steps} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', ops: {matrix: sheetUp},
+    cell: c => { const tag = tagOf(c); if (tag === 'savesheet.open') up = true; if (tag === 'savesheet.cancel') up = false; return cells(c); }});
+  const row = rowOf(result, SAVE_SHEET);
+  assert.deepEqual([row.ok, row.invalid], [true, undefined], JSON.stringify(row.invalid));
+  const probe = matrixSteps(steps, 'probe').find(a => a[1] === 'keystroke');
+  const bound = probe?.[probe.indexOf('--window') + 1];
+  assert.match(bound ?? '', /^\d+,100,100,800,600$/, 'the document, not the sheet');
+  assert.equal(probe[probe.indexOf('--title-hash') + 1], USER_TITLE_HASH);
+  assert.ok(focusReads.some(r => r.at === bound && !r.up), `the document's title read before super+s: ${JSON.stringify(focusReads)}`);
+  assert.deepEqual(row.outcome.probeThroughSheet, [SHEET]);
+});
+
 test('#212\'s save sheet: the sheet gone after the act fails the row, whatever the answer', async () => {
   const closed = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', cell: saveCells({check: {sheetOpen: false, nameWritten: false}})});
   const committed = rowOf(closed.result, SAVE_SHEET);

@@ -1,0 +1,36 @@
+{
+  "about": "The keystroke probe's arguments, one table for every side that writes or reads them (ruling 1370): the device's `probe keystroke` command (matrix-device.mjs, and the dry-run double that stands in for it, lane.mjs) and the engine's `--probe keystroke` (KeystrokeProbe.swift). Each flag names whether it is required and the shape of its value; each shape lists values its parsers accept (`good`) and refuse (`bad`). probe-args.mjs validates against it; the tests hold the device's parser, the engine's (a Swift test reading this file) and the double to it.",
+  "shapes": {
+    "window": {"pattern": "^\\d+,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,\\d+(\\.\\d+)?,\\d+(\\.\\d+)?$", "good": ["11,0,25,900,700"], "bad": ["11,0,25,900", "x", ""]},
+    "sha256": {"pattern": "^[0-9a-f]{64}$", "good": ["cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"], "bad": ["abc", "CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD", ""]},
+    "text": {"pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,15}$", "good": ["qz", "scene-file-007"], "bad": ["-qz", "q z", ""]},
+    "mode": {"pattern": "^ansiKeys$", "good": ["ansiKeys"], "bad": ["typed", ""]},
+    "ms": {"pattern": "^\\d+$", "good": ["3000"], "bad": ["x", ""]},
+    "run": {"pattern": "^/", "good": ["/tmp/cua-probe-args"], "bad": ["relative"]},
+    "pid": {"pattern": "^\\d+$", "good": ["600"], "bad": ["x", ""]},
+    "bounds": {"pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,\\d+(\\.\\d+)?,\\d+(\\.\\d+)?$", "good": ["400,20,600,800"], "bad": ["1,2,3", "x"]}
+  },
+  "device": {
+    "command": ["probe", "keystroke"],
+    "flags": {
+      "--window": {"required": true, "shape": "window", "needs": "--window needs pid,x,y,w,h"},
+      "--title-hash": {"required": true, "shape": "sha256", "needs": "--title-hash needs the SHA-256 of the window's title read when it was selected"},
+      "--text": {"required": true, "shape": "text", "needs": "--text is a few letters or digits, dashes inside"},
+      "--mode": {"required": false, "shape": "mode", "needs": "--mode is ansiKeys or absent"},
+      "--lead": {"required": true, "shape": "ms", "needs": "--lead needs the milliseconds ahead"},
+      "--run": {"required": true, "shape": "run", "needs": "--run <absolute directory> is required"}
+    }
+  },
+  "engine": {
+    "command": ["keystroke"],
+    "flags": {
+      "--user-pid": {"required": true, "shape": "pid", "needs": "--user-pid needs a number"},
+      "--user-bounds": {"required": true, "shape": "bounds", "needs": "--user-bounds needs x,y,w,h"},
+      "--user-title-hash": {"required": false, "shape": "sha256", "needs": "--user-title-hash needs a SHA-256, 64 lowercase hex digits"},
+      "--at": {"required": false, "shape": "ms", "needs": "--at needs a unix ms number"},
+      "--ansi-keys": {"required": false, "shape": null},
+      "--key-codes-only": {"required": false, "shape": null}
+    },
+    "text": "the one argument after the flags: the text to type (the engine's `--keys` form, press_key's specs, is no matrix probe's and outside this table)"
+  }
+}

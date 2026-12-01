@@ -511,7 +511,10 @@ async function drivenInFront(ctx, span, scene) {
   if (!window) return {invalid: `${scene}'s window was not in front after ${reads} reads: ${frontText(last)}`, notInFront: frontSeen(last, ctx.records[scene].pid, reads)};
   const f0 = read(ctx, focusOf(window), {frontKey: true});
   if (f0.focus?.named !== true || f0.focus.valueHash !== EMPTY_HASH) return {invalid: 'the focus probe did not read the document focused and empty', focus: f0.focus ?? null};
-  return {window, readings: {apps: [app], activate: activationOf(ctx, app), before: keyReading(f0)}};
+  // The window's title bound at its selection (rulings 1362, 1370): the keystroke probe checks it at its gate and every key down.
+  const selected = selectedWindow(window, f0);
+  if (!selected) return {invalid: `the focus probe did not read ${scene}'s window title at its selection`};
+  return {window: selected, readings: {apps: [app], activate: activationOf(ctx, app), before: keyReading(f0)}};
 }
 // The scene's window as the top one, read until it is, FRONT_READS reads FRONT_READ_MS apart: a window that covers it
 // for a moment (an input method's indicator by the caret, a completion bubble; pilot C-2's vendor rows read no TextEdit
@@ -767,8 +770,11 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   }
   const initialWhere = typeof destination.value.initialWhere === 'string' ? destination.value.initialWhere.slice(0, 80) : null;
   const ready = read(ctx, null, {frontKey: true});
-  const window = userWindowOf(ready.reading, ctx.records[scene].pid);
-  if (!window) return proved({invalid: `${scene}'s window was not in front`, outcome: kept});
+  const atFront = userWindowOf(ready.reading, ctx.records[scene].pid);
+  if (!atFront) return proved({invalid: `${scene}'s window was not in front`, outcome: kept});
+  // The window's title bound at its selection (rulings 1362, 1370), read with the sheet up: the document window holds it.
+  const window = selectedWindow(atFront, read(ctx, focusOf(atFront)));
+  if (!window) return proved({invalid: `the focus probe did not read ${scene}'s window title at its selection`, outcome: kept});
   const readings = {apps: [app], activate: activationOf(ctx, app), before: keyReading(ready)};
   alertCheck(ctx, `before ${id}`);
   // A set_value posts no key, so it goes without the key guard, as the sheet variant's follow-up click does.

@@ -12,7 +12,7 @@ import {join} from 'node:path';
 import {
   SCENE_IDS, SCENES, PAIRS, BACKGROUND_PAIRINGS, CONCURRENT_USE, CONCURRENT_USE_SHEET, userWindowFor, refusals,
   ownedProcesses, documentWindows, refusingWindows, finderFolderFiles, textEditDocument, describeScenes, FINDER_TYPING_NAME, TEXTEDIT_STYLED_LINE, TEXTEDIT_MARKDOWN_CAP,
-  upScene, downScene, preflight, readState, TEXTEDIT_HOLD_MS, reactivateApp, chromeArgs, chromeArgsProblems, chromePreferences, electronArgs, sceneCommand, exitCodeFor,
+  upScene, downScene, preflight, readState, TEXTEDIT_HOLD_MS, reactivateApp, CHROME_DISABLED_FEATURES, chromeArgs, chromeArgsProblems, chromePreferences, electronArgs, sceneCommand, exitCodeFor,
   setupSteps, teardownSteps, teardownFor, activateScene, restoreFinder, finderBaseline, RESTORE_ROUNDS, RESTORE_SETTLE_MS, fixedStateProblems, finderOwned, isSceneWindow, FINDER_FILES_MODIFIED, readPageLoaded, parse, defaultIo,
 } from '../../scripts/repl-parity/scenes-mac.mjs';
 import {indexOfTarget, indexOfRowCell, actionIndex, windowTitleOf} from '../../scripts/repl-parity/scenes-mac-text.mjs';
@@ -575,6 +575,12 @@ test('up of each scene: TextEdit on the run\'s document in English, Chrome on th
   // The page is English and the Macs run in Korean: no translate bubble in the fixed state.
   assert.ok(!args.some(a => /^--(lang|accept-lang)=/.test(a)), 'no Chromium language switch: the page and the profile are the bubble guard');
   assert.ok(args.some(a => /^--disable-features=.*\bTranslate\b/.test(a)));
+  // Ruling 1370: the omnibox placeholder is the same on every launch and both lanes. Chrome 155 picks "Ask Google or type
+  // a URL" over "Search Google or type a URL" by AI Mode's server eligibility, fetched at startup into a profile that is
+  // new each launch, so which one a golden reads raced the fetch (sitting B on H). AI Mode's kill switch, AimEnabled,
+  // keeps the placeholder the one every committed chrome golden reads.
+  assert.deepEqual(args.filter(a => a.startsWith('--disable-features=')), [`--disable-features=${CHROME_DISABLED_FEATURES.join(',')}`], 'one --disable-features, Chrome reads only the last');
+  assert.ok(CHROME_DISABLED_FEATURES.includes('AimEnabled'));
   assert.match(PAGE_HTML, /<html lang="en" translate="no">/);
   assert.match(PAGE_HTML, /<meta name="google" content="notranslate">/);
   assert.deepEqual(JSON.parse(fs.readFileSync(join(chrome.userDataDir, 'Default', 'Preferences'), 'utf8')), chromePreferences());

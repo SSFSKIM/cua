@@ -17,6 +17,9 @@
 // flip made it, by its tree entry: where the flip changed the entry's mode, type or existence, F's entry is the flip
 // head's; elsewhere it is H's. A file whose content is binary on either diff must be in F the flip head's blob.
 //
+// Every name list and tree entry is read NUL-separated, and every per-file query takes its path literally; a path git
+// would quote (a control character, a double quote, a backslash, anything beyond ASCII) is refused, never read.
+//
 // The check's own directory (this script, its notes and its report) is set apart from the file list and named in the
 // report: an F built on top of the committed check carries it.
 //
@@ -38,11 +41,16 @@ if (!flipHead || !notesPath) {
   process.exit(2);
 }
 
-// Fixed options, so a user's diff configuration cannot move a hunk boundary.
-const git = (...args) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024});
+// Fixed options, so a user's diff configuration cannot move a hunk boundary, and literal pathspecs, so a file's query
+// takes that file alone whatever characters its name holds.
+const git = (...args) => execFileSync('git', ['-c', 'core.quotePath=false', '--literal-pathspecs', ...args], {encoding: 'utf8', maxBuffer: 256 * 1024 * 1024});
 const DIFF = ['diff', '--no-color', '--no-ext-diff', '--no-renames', '--diff-algorithm=myers', '-U3'];
 const sha = ref => git('rev-parse', '--verify', `${ref}^{commit}`).trim();
-const names = (a, b) => git(...DIFF, '--name-only', a, b).split('\n').filter(Boolean);
+// A name list read NUL-separated, so no name comes back quoted.
+const names = (a, b) => git(...DIFF, '--name-only', '-z', a, b).split('\0').filter(Boolean);
+// A path git would quote (a control character, a double quote, a backslash, or any character beyond ASCII): the real F
+// has none, so the check refuses one rather than read it.
+const QUOTED = /[\u0000-\u001f"\\\u007f-\u{10ffff}]/u;
 
 // A file's hunks in `git diff a b`: [{range, body, id}], `range` the @@ line's ranges, `body` every line after it up to
 // the next @@ (a "\ No newline" marker included).
@@ -65,13 +73,13 @@ function hunks(a, b, file) {
 // A file's tree entry at `ref`: 'mode type' (a blob's mode, 100644 or 100755, a symlink's 120000, a submodule's 160000),
 // or 'absent'; and its object id.
 function entry(ref, file) {
-  const line = git('ls-tree', ref, '--', file).split('\n').find(l => l.endsWith(`\t${file}`));
+  const line = git('ls-tree', '-z', ref, '--', file).split('\0').find(l => l.endsWith(`\t${file}`));
   if (!line) return {kind: 'absent', object: null};
   const [mode, type, object] = line.split('\t')[0].split(' ');
   return {kind: `${mode} ${type}`, object};
 }
 // Whether `git diff a b` shows `file` as binary (--numstat's "-\t-").
-const binary = (a, b, file) => git(...DIFF, '--numstat', a, b, '--', file).split('\n').some(l => l.startsWith('-\t-\t'));
+const binary = (a, b, file) => git(...DIFF, '--numstat', '-z', a, b, '--', file).split('\0').some(l => l.startsWith('-\t-\t'));
 
 // Pairs `mine` and `theirs` one for one by identical body, in order -> [mine's pairing flags, theirs' pairing flags].
 function pair(mine, theirs) {
@@ -98,6 +106,8 @@ const changed = names(refs.H, refs.F);
 const evidence = changed.filter(file => file.startsWith(own));
 const outside = changed.filter(file => !flipSet.has(file) && !file.startsWith(own));
 const problems = [];
+const quoted = [...new Set([...flipFiles, ...changed])].filter(file => QUOTED.test(file));
+for (const file of quoted) problems.push(`the check refuses a path git would quote: ${JSON.stringify(file)}`);
 
 const lines = ['# Commit F against H: the flip\'s diff and the resolutions (ruling 1368, refs #506)', '',
   `- H: \`${refs.H}\``, `- F: \`${refs.F}\``, `- base: \`${refs.base}\``, `- flip head: \`${refs.flipHead}\``,
@@ -108,7 +118,7 @@ const lines = ['# Commit F against H: the flip\'s diff and the resolutions (ruli
   'says what replaced or absorbed it in F. `entry` is the file\'s tree entry in F (mode and type), which must be what the',
   'flip made it.', ''];
 const summary = [];
-for (const file of flipFiles) {
+for (const file of flipFiles.filter(name => !QUOTED.test(name))) {
   const fileNotes = notes[file] ?? {};
   const mine = hunks(refs.H, refs.F, file);
   const theirs = hunks(refs.base, refs.flipHead, file);

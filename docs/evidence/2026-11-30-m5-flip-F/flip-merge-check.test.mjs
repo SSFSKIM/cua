@@ -119,3 +119,65 @@ test('a binary flip file passes only as the flip head\'s file', t => {
   assert.equal(bad.status, 1, bad.stdout);
   assert.match(bad.stdout, /c\.bin: a binary change that is not the flip head's file/);
 });
+
+// A scratch repository from file states: `base` {path: content}, then `flip` and `h` each {path: content | null
+// (deleted) | {chmod: '+x' | '-x'}}, F the flip merged into H. -> {git, dir, refs, run(F, notes?), commitOn(ref, changes)}.
+function planted(t, {base, flip, h}) {
+  const dir = mkdtempSync(join(tmpdir(), 'flip-check-planted-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '--literal-pathspecs', ...args], {cwd: dir, encoding: 'utf8'}).trim();
+  const apply = changes => {
+    for (const [file, change] of Object.entries(changes)) {
+      if (change === null) git('rm', '-q', '--', file);
+      else if (change?.chmod) git('update-index', `--chmod=${change.chmod}`, '--', file);
+      else { writeFileSync(join(dir, file), change); git('add', '--', file); }
+    }
+  };
+  git('init', '-q', '-b', 'main');
+  apply({...base, 'other.txt': 'x\n'});
+  git('commit', '-q', '-m', 'base');
+  const baseRef = git('rev-parse', 'HEAD');
+  git('checkout', '-q', '-b', 'flip');
+  apply(flip);
+  git('commit', '-q', '--allow-empty', '-m', 'flip');
+  const flipRef = git('rev-parse', 'HEAD');
+  git('checkout', '-q', '-b', 'h', baseRef);
+  apply({...h, 'other.txt': 'y\n'});
+  git('commit', '-q', '-m', 'H');
+  const H = git('rev-parse', 'HEAD');
+  git('merge', '-q', '--no-ff', '-m', 'F', flipRef);
+  const F = git('rev-parse', 'HEAD');
+  const commitOn = (ref, changes) => {
+    git('checkout', '-q', ref);
+    apply(changes);
+    git('commit', '-q', '--allow-empty', '-m', 'planted');
+    return git('rev-parse', 'HEAD');
+  };
+  const run = (f, notes = {}) => {
+    writeFileSync(join(dir, 'notes.json'), JSON.stringify(notes));
+    const result = spawnSync(process.execPath, [SCRIPT, H, f, baseRef, flipRef, '--notes', join(dir, 'notes.json')], {cwd: dir, encoding: 'utf8'});
+    return {status: result.status, out: result.stdout};
+  };
+  return {dir, git, refs: {base: baseRef, flip: flipRef, H, F}, run, commitOn};
+}
+const bytes = n => Buffer.from([0, 1, 2, 0, n, 255, 0]);
+
+// Paths (F's closing check): every name list and tree entry is read with -z and every per-file query with literal
+// pathspecs; a path git would quote is refused outright, whatever F holds.
+test('a path git would quote is refused, with the right bytes or the wrong ones', t => {
+  const repo = planted(t, {base: {'rep"ort.bin': bytes(1)}, flip: {'rep"ort.bin': bytes(2)}, h: {}});
+  const wrong = repo.commitOn(repo.refs.F, {'rep"ort.bin': bytes(3)});
+  for (const f of [repo.refs.F, wrong]) {
+    const {status, out} = repo.run(f);
+    assert.equal(status, 1, out);
+    assert.match(out, /refuses a path git would quote: "rep\\"ort\.bin"/);
+  }
+});
+
+test('a path with glob characters is one file: its query takes no other', t => {
+  const repo = planted(t, {base: {'x*.txt': 'a\nb\n', 'xy.txt': 'c\nd\n'}, flip: {'x*.txt': 'a\nB\n', 'xy.txt': 'c\nD\n'}, h: {}});
+  const {status, out} = repo.run(repo.refs.F);
+  assert.equal(status, 0, out);
+  const section = out.split('## x*.txt\n')[1].split('\n## ')[0];
+  assert.equal(section.match(/^- same /gm)?.length, 1, section);
+});

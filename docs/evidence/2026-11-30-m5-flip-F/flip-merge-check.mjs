@@ -26,8 +26,14 @@
 // The check's own directory (this script, its notes and its report) is set apart from the file list and named in the
 // report: an F built on top of the committed check carries it.
 //
-// Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files, when an unpaired hunk has no note or
-// a note names no unpaired hunk, or when a tree entry or a binary file is not what the flip made it; 2 on a usage error.
+// A file outside the flip's that F changes on purpose (tooling that needs F's code, ruling 1385) is declared in the notes
+// under "$outside": {"<file>": "<note>"}, one note each. Its hunks of `git diff H F` are listed by key under "Outside the
+// flip (declared)", it is counted apart from the flip's files, and a declaration fails when its file is not in the diff,
+// is one of the flip's files, or has no note.
+//
+// Exits 1 when a file of `git diff --name-only <H> <F>` is outside the flip's files and undeclared, when a declaration
+// fails, when an unpaired hunk has no note or a note names no unpaired hunk, or when a tree entry or a binary file is not
+// what the flip made it; 2 on a usage error.
 // The report goes to stdout and is deterministic: files in git's path order, hunks in diff order.
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -102,7 +108,7 @@ function pair(mine, theirs) {
 }
 
 const refs = {H: sha(h), F: sha(f), base: sha(base), flipHead: sha(flipHead)};
-const notes = JSON.parse(readFileSync(notesPath, 'utf8'));
+const {$outside: declared = {}, ...notes} = JSON.parse(readFileSync(notesPath, 'utf8'));
 const flipFiles = names(refs.base, refs.flipHead);
 const flipSet = new Set(flipFiles);
 // This check's own evidence directory, which the branch carries once the check is committed (an F that merges a later
@@ -110,8 +116,17 @@ const flipSet = new Set(flipFiles);
 const own = `${relative(git('rev-parse', '--show-toplevel').trim(), dirname(fileURLToPath(import.meta.url)))}/`;
 const changed = names(refs.H, refs.F);
 const evidence = changed.filter(file => file.startsWith(own));
-const outside = changed.filter(file => !flipSet.has(file) && !file.startsWith(own));
+const changedSet = new Set(changed);
+const declaredFiles = Object.keys(declared).sort();
+const outside = changed.filter(file => !flipSet.has(file) && !file.startsWith(own) && !Object.hasOwn(declared, file));
 const problems = [];
+for (const file of declaredFiles) {
+  if (!changedSet.has(file)) problems.push(`${file}: declared outside the flip, but not in git diff H F`);
+  if (flipSet.has(file)) problems.push(`${file}: declared outside the flip, but it is one of the flip's files`);
+  if (typeof declared[file] !== 'string' || !declared[file].trim()) problems.push(`${file}: declared outside the flip with no note`);
+}
+// The declared files the diff holds outside the flip's: listed with their hunks and counted apart.
+const besides = declaredFiles.filter(file => changedSet.has(file) && !flipSet.has(file) && !QUOTED.test(file));
 const quoted = [...new Set([...flipFiles, ...changed])].filter(file => QUOTED.test(file));
 for (const file of quoted) problems.push(`the check refuses a path git would quote: ${JSON.stringify(file)}`);
 
@@ -164,9 +179,19 @@ for (const file of flipFiles.filter(name => !QUOTED.test(name))) {
 }
 for (const file of Object.keys(notes).sort()) if (!flipSet.has(file)) problems.push(`${file}: a note for a file outside the flip's files`);
 
+if (besides.length) {
+  lines.push('## Outside the flip (declared)', '', 'Files outside the flip\'s that F changes on purpose, each with its note; every hunk of',
+    '`git diff H F` in them is listed by its key and ranges.', '');
+  for (const file of besides) {
+    lines.push(`### ${file}`, '', `- note: ${declared[file]}`, ...hunks(refs.H, refs.F, file).map(x => `- hunk \`${x.key}\` \`@@ ${x.range} @@\``), '');
+  }
+}
 lines.push('## Summary', '', '| file | same | other | flip unpaired |', '|---|---|---|---|', ...summary, '');
+const inFlip = changed.length - evidence.length - besides.length;
 lines.push(outside.length ? `Assertion FAILED: ${outside.length} file(s) of git diff --name-only H F are outside the flip's ${flipFiles.length}: ${outside.join(', ')}`
-  : `Assertion passed: every file of git diff --name-only H F (${changed.length - evidence.length}) is one of the flip's ${flipFiles.length}.`);
+  : besides.length ? `Assertion passed: every file of git diff --name-only H F (${inFlip} + ${besides.length} declared) is one of the flip's ${flipFiles.length} or declared.`
+  : `Assertion passed: every file of git diff --name-only H F (${inFlip}) is one of the flip's ${flipFiles.length}.`);
+lines.push(besides.length ? `Declared outside the flip: ${besides.length} file(s): ${besides.join(', ')} (each noted).` : 'Declared outside the flip: none.');
 lines.push(`This check's own evidence directory, \`${own}\`, is set apart${evidence.length ? ` from the comparison: ${evidence.join(', ')}` : '; no file of it is in git diff H F'}.`);
 lines.push(problems.length ? `Check FAILED: ${problems.join('; ')}` : 'Check passed: every unpaired hunk on either side has its note, every note names one, and every entry and binary file is what the flip made it.');
 process.stdout.write(`${lines.join('\n')}\n`);

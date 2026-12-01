@@ -232,3 +232,41 @@ test('the check names its own directory as set apart, with files of it in git di
   assert.equal(carried.status, 0, carried.stdout);
   assert.match(carried.stdout, /^This check's own evidence directory, `evidence\/`, is set apart from the comparison: evidence\/flip-merge-check\.mjs, evidence\/notes\.json\.$/m);
 });
+
+// Files outside the flip (ruling 1385's tooling): declared in the notes under "$outside", one note each, listed with their
+// hunks in a section of their own and counted apart; an undeclared one still fails the assertion.
+function withTool(t) {
+  const repo = planted(t, {base: {'a.txt': 'a\n'}, flip: {'a.txt': 'b\n'}, h: {}});
+  return {repo, tooled: repo.commitOn(repo.refs.F, {'tool.mjs': 'export const x = 1;\n'})};
+}
+
+test('a declared, noted file outside the flip passes, listed with its hunks and counted apart', t => {
+  const {repo, tooled} = withTool(t);
+  const {status, out} = repo.run(tooled, {$outside: {'tool.mjs': 'a guard on the tooling'}});
+  assert.equal(status, 0, out);
+  assert.match(out, /^## Outside the flip \(declared\)$/m);
+  assert.match(out, /^### tool\.mjs\n\n- note: a guard on the tooling\n- hunk `[0-9a-f]{12}#1` `@@ -0,0 \+1 @@`$/m);
+  assert.match(out, /^Assertion passed: every file of git diff --name-only H F \(1 \+ 1 declared\) is one of the flip's 1 or declared\.$/m);
+  assert.match(out, /^Declared outside the flip: 1 file\(s\): tool\.mjs \(each noted\)\.$/m);
+  assert.match(repo.run(repo.refs.F).out, /^Declared outside the flip: none\.$/m);
+});
+
+test('an undeclared file outside the flip fails as before', t => {
+  const {repo, tooled} = withTool(t);
+  const {status, out} = repo.run(tooled);
+  assert.equal(status, 1, out);
+  assert.match(out, /^Assertion FAILED: 1 file\(s\) of git diff --name-only H F are outside the flip's 1: tool\.mjs$/m);
+});
+
+test('a declared file not in git diff H F, one of the flip\'s files, or with no note fails', t => {
+  const {repo, tooled} = withTool(t);
+  const absent = repo.run(repo.refs.F, {$outside: {'tool.mjs': 'a guard'}});
+  assert.equal(absent.status, 1, absent.out);
+  assert.match(absent.out, /tool\.mjs: declared outside the flip, but not in git diff H F/);
+  const flipFile = repo.run(tooled, {$outside: {'tool.mjs': 'a guard', 'a.txt': 'not tooling'}});
+  assert.equal(flipFile.status, 1, flipFile.out);
+  assert.match(flipFile.out, /a\.txt: declared outside the flip, but it is one of the flip's files/);
+  const empty = repo.run(tooled, {$outside: {'tool.mjs': ''}});
+  assert.equal(empty.status, 1, empty.out);
+  assert.match(empty.out, /tool\.mjs: declared outside the flip with no note/);
+});

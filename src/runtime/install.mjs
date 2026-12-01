@@ -60,7 +60,8 @@ import {moduleRecoveryHint, verifyModuleTree} from './module-tree.mjs';
 import {verifyCodeSignatures, verifyRuntimeTree} from './checks.mjs';
 import {helperAsset, helperDir, helperPath, loadHelperPin, sha256Of} from '../sandbox/linux.mjs';
 import {ENGINE_BINARY, assertEnginePathsOutsideVendorTree, engineAsset, inspectLinuxEngine, linuxEnginePath, loadEnginePin, placeLinuxEngine, readEngineRecord, refuseUnpinned, writeEngineRecord} from './linux-engine.mjs';
-import {approveCandidate, buildEngine, engineDirectory, installedEngine} from './engine.mjs';
+import {approveCandidate, buildEngine, engineDirectory, enginePaths, installedEngine} from './engine.mjs';
+import {versionWords} from './engine-notice.mjs';
 import {signWaitMs} from './engine-sign.mjs';
 import {buildFailureCause} from './engine-build-failure.mjs';
 import {pendingMeetsMinimum} from './engine-minimum.mjs';
@@ -404,7 +405,9 @@ export async function installLinuxEngine({home, pin = loadEnginePin(), fetch = g
 // selection of cua's engine with none usable or no Node 24 for its host, or a host setting serve refuses, checked as
 // serve checks it, surface.mjs hostSettingsFrom); and `pending`, a
 // build from an earlier build still pending beside it that meets the minimum ({build, engineVersion}, which `cua engine
-// approve` takes now), else null. `home` (the cua home, where the own host's Node is found), `resolveOwnNode` and
+// approve` takes now), else null; and `stalePending`, only when there is one, a build below the minimum in the pending slot,
+// which approve would take first and refuses ({build, version, slot, record}, the slot and pending.json to remove), as
+// on a pass that leaves the bundle in place. `home` (the cua home, where the own host's Node is found), `resolveOwnNode` and
 // `pending` are seams for tests, as `build` and `installed` are.
 // -> {skipped: 'not_selected'} | {status: 'warn', code, message, hint?, cause, serves, pending} | {status: 'pass',
 // ...buildEngine's answer, approved: whether this build is the approved engine}.
@@ -425,10 +428,19 @@ export async function installMacosEngine({explicit = false, sign, signWait, env 
     const found = pending(dir);
     return pendingMeetsMinimum(found, MIN_MACOS_ENGINE_VERSION) ? {build: found.build, engineVersion: found.engineVersion} : null;
   };
+  // A build below the minimum in the pending slot, which `cua engine approve` would take first and refuses (design ruling
+  // 1376): {build, version (its words), slot, record}, the slot and pending.json to remove before approving; else null.
+  const stale = dir => {
+    const found = pending(dir);
+    const paths = enginePaths(dir);
+    return found?.bundlePath === paths.pendingBundle && !pendingMeetsMinimum(found, MIN_MACOS_ENGINE_VERSION)
+      ? {build: found.build, version: versionWords(found.engineVersion), slot: paths.pendingDir, record: paths.pending} : null;
+  };
+  const staleIn = dir => { const found = stale(dir); return found ? {stalePending: found} : {}; };
   // A failed build (`dir`, the engine directory it built in) says its cause and what serves; a setting that cannot be
   // read, which refuses sessions as it refuses the build, says only itself.
   const reported = (error, dir) => ({status: 'warn', code: error.code, message: error.message, ...(error.hint ? {hint: error.hint} : {}),
-    ...(dir ? {cause: buildFailureCause(error), serves: serves(dir, {code: error.code, cause: buildFailureCause(error), failedAt: new Date().toISOString()}), pending: approvable(dir)} : {})});
+    ...(dir ? {cause: buildFailureCause(error), serves: serves(dir, {code: error.code, cause: buildFailureCause(error), failedAt: new Date().toISOString()}), pending: approvable(dir), ...staleIn(dir)} : {})});
   if (!explicit) {
     let setting;
     try { setting = nativeEngineSetting({env, ...selection}); } catch (error) { return reported(classified(error, 'invalid_setting')); }
@@ -444,7 +456,7 @@ export async function installMacosEngine({explicit = false, sign, signWait, env 
     if (explicit) throw failed;
     return reported(failed, dir);
   }
-  return {status: 'pass', ...built, approved: !built.pending && installed({dir, runSync: engine.runSync})?.build === built.build};
+  return {status: 'pass', ...built, approved: !built.pending && installed({dir, runSync: engine.runSync})?.build === built.build, ...(built.pending ? {} : staleIn(dir))};
 }
 
 // A step's failure as a CuaError: a raw one (a filesystem error, a bug) under `code`, its own code kept in the message.

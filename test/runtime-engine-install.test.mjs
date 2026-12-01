@@ -296,3 +296,27 @@ test('an engine already approved at this build is reported approved', async t =>
   assert.match(r.stdout, /^cua's engine aaaaaaaaaaaa at \/fixture\/cua Engine\.app is already this build, signed with the configured identity, and approved$/m);
   assert.equal(JSON.parse((await invoke(f.deps, ['--engine', '--json'])).stdout).engine.approved, true);
 });
+
+// Path (3) of design ruling 1376's review: a build below the minimum pending in the slot beside the bundle install leaves
+// in place is what `cua engine approve` would take first (approveCandidate), and approve refuses it; install's final
+// line and its failure's remedy say to remove the slot rather than to approve.
+test('install beside a stale pending build says to remove it before approving, after a build or a failed one', async t => {
+  const stale = dir => ({build: 'c'.repeat(64), engineVersion: '0.1.0', bundlePath: join(dir, 'pending', 'cua Engine.app'), builtAt: null});
+  const inPlace = async () => ({...built, bundlePath: '/fixture/cua Engine.app', engineVersion: '0.3.7', changed: false, pending: false});
+  const f = fixture(t, {build: inPlace, pending: stale});
+  const r = await invoke(f.deps, ['--engine']);
+  assert.equal(r.status, 0, r.stderr);
+  const dir = f.builds[0].dir;
+  const line = r.stdout.split('\n').find(text => text.startsWith('cua\'s engine'));
+  assert.equal(line, `cua's engine aaaaaaaaaaaa at /fixture/cua Engine.app is already this build, signed with the configured identity; not approved yet: build cccccccccccc pending beside it (version 0.1.0) is below the minimum this cua drives, and cua engine approve would take it first: remove ${join(dir, 'pending')} and ${join(dir, 'pending.json')}, then cua engine approve (the owner at the console) approves this build`);
+  // A failed build beside the same slot: the retry removes the slot first.
+  const failed = fixture(t, {build: async () => { throw new CuaError('engine_build_failed', 'swift build failed (exit 1)'); }, pending: stale});
+  const answer = JSON.parse((await invoke(failed.deps, ['--json'])).stdout).engine;
+  const at = failed.builds[0].dir;
+  assert.equal(answer.pending, null, 'nothing approvable pending');
+  assert.match(answer.hint, new RegExp(`remove ${escape(join(at, 'pending'))} and ${escape(join(at, 'pending.json'))}, then run \`cua install --engine\`, then \`cua engine approve\` with the owner at the console; fixture is installed and active$`));
+  // No stale slot: the words as before.
+  const plain = await invoke(fixture(t, {build: inPlace}).deps, ['--engine']);
+  assert.match(plain.stdout, /; not approved yet: cua engine approve \(the owner at the console\)$/m);
+});
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

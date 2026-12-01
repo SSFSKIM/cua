@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import CoreGraphics
 import Foundation
+import IOKit
 
 // `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>]
 // [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--user-title-hash`: the SHA-256 of the named window's
@@ -482,14 +483,65 @@ func keystrokeAnswer(_ send: KeystrokeSend, report: [String: Any], postedAt: Int
   }
 }
 
+/// This machine as the VM it is: its platform UUID and its boot time, in whole seconds.
+struct MachineIdentity: Equatable {
+  let platformUuid: String
+  let bootSeconds: Int
+}
+
+/// Why the keystroke probe may not post here, or nil where it may (ruling 1392). A stray key on a hosted VM reaches
+/// nobody; on a person's Mac it reaches whatever they are typing into. So the probe posts only on the GitHub-hosted VM
+/// its runner record (`record`: the bytes of the record setup writes, nil when there is none) was written on, in that
+/// boot, the binding the harness's hosted-only writes need (scripts/hosted-sittings/runner.mjs bindRecord): a record of
+/// kind github-hosted whose vm.platformUuid and vm.bootedAt are this machine's (`here`, nil when unread). The probe is
+/// started through LaunchServices, which hands it none of the harness's environment, so the bound record is the marker.
+func keystrokeVenueRefusal(record: Data?, here: MachineIdentity?) -> String? {
+  let refused = { (why: String) in "the keystroke probe posts only on the GitHub-hosted VM its runner record names (ruling 1392): \(why); nothing was sent" }
+  guard let record else { return refused("no runner record on this machine") }
+  let parsed = (try? JSONSerialization.jsonObject(with: record)) as? [String: Any]
+  let vm = parsed?["vm"] as? [String: Any]
+  let fractional = ISO8601DateFormatter(), whole = ISO8601DateFormatter()
+  fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+  guard parsed?["kind"] as? String == "github-hosted", let uuid = vm?["platformUuid"] as? String, let booted = vm?["bootedAt"] as? String,
+        let bootedAt = fractional.date(from: booted) ?? whole.date(from: booted) else {
+    return refused("not a hosted runner's record")
+  }
+  guard let here else { return refused("this machine's identity (its platform UUID and boot time) could not be read") }
+  guard uuid == here.platformUuid, Int(bootedAt.timeIntervalSince1970) == here.bootSeconds else {
+    return refused("the record was written on another VM or in another boot")
+  }
+  return nil
+}
+
+/// This machine's identity as the harness reads it (runner.mjs vmIdentity): IOPlatformExpertDevice's platform UUID and
+/// kern.boottime's seconds; nil when either cannot be read.
+func machineIdentity() -> MachineIdentity? {
+  let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+  guard service != 0 else { return nil }
+  defer { IOObjectRelease(service) }
+  guard let uuid = IORegistryEntryCreateCFProperty(service, kIOPlatformUUIDKey as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String else { return nil }
+  var boot = timeval(), size = MemoryLayout<timeval>.size, mib: [Int32] = [CTL_KERN, KERN_BOOTTIME]
+  guard sysctl(&mib, 2, &boot, &size, nil, 0) == 0, boot.tv_sec > 0 else { return nil }
+  return MachineIdentity(platformUuid: uuid, bootSeconds: Int(boot.tv_sec))
+}
+
+/// The venue check as the probe runs it: the runner record under the home setup writes it to
+/// (runner.mjs RUNNER_RECORD_IN_HOME), against this machine's identity.
+func liveKeystrokeVenueRefusal() -> String? {
+  let path = (NSHomeDirectory() as NSString).appendingPathComponent(".local/share/cua-hosted/runner.json")
+  return keystrokeVenueRefusal(record: FileManager.default.contents(atPath: path), here: machineIdentity())
+}
+
 extension Probe {
   /// `keystroke …`: exits 0 when every unit was posted, 4 when the front window is not the named one, nor the sheet on it
   /// through which it holds the keyboard (before or between units), 5 when the layout or an event could not be made, the
-  /// mode cannot key the text or a key spec is unknown or malformed, 6 when a gate refused because the named window is not shown to hold the keyboard (`keystrokeGate`), 64
-  /// on a usage error.
-  static func keystroke(_ arguments: [String]) -> Int32 {
+  /// mode cannot key the text or a key spec is unknown or malformed, 6 when a gate refused because the named window is
+  /// not shown to hold the keyboard (`keystrokeGate`) or off the hosted VM its runner record names (`venue`,
+  /// keystrokeVenueRefusal: before the wait, nothing read or sent), 64 on a usage error.
+  static func keystroke(_ arguments: [String], venue: () -> String? = liveKeystrokeVenueRefusal) -> Int32 {
     let request: KeystrokeRequest
     do { request = try KeystrokeRequest.parse(arguments) } catch { return emit(["error": error.message], status: 64) }
+    if let refused = venue() { return emit(["refused": refused], status: 6) }
     // Key specs need no layout: one press_key refuses is refused at once, with press_key's reason, before the wait.
     if request.mode == .keySpecs {
       do { _ = try keySpecUnits(request.text) } catch {

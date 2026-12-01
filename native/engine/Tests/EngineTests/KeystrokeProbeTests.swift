@@ -670,4 +670,50 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(posted.map(\.kind), [.flags, .flags])
     XCTAssertEqual(posted.last?.flags, [], "the option key released")
   }
+
+  // MARK: The venue (ruling 1392): a hosted VM's bound record, or nothing is posted
+
+  private let here = MachineIdentity(platformUuid: "6F1A2B3C-0000-4000-8000-00000000ABCD", bootSeconds: 1_796_000_000)
+  /// A runner record as setup writes it (scripts/hosted-sittings/runner.mjs runnerRecord), the VM fields given.
+  private func record(kind: String = "github-hosted", uuid: String? = "6F1A2B3C-0000-4000-8000-00000000ABCD", bootedAt: String? = "2026-11-30T00:53:20.000Z") -> Data {
+    var vm: [String: Any] = ["id": "vm-1"]
+    if let uuid { vm["platformUuid"] = uuid }
+    if let bootedAt { vm["bootedAt"] = bootedAt }
+    let r: [String: Any] = ["kind": kind, "image": ["name": "macos27", "version": "1"], "run": ["id": "1", "attempt": "1"], "vm": vm]
+    return try! JSONSerialization.data(withJSONObject: r)
+  }
+
+  /// The keystroke probe posts only on the GitHub-hosted VM its runner record was written on, in that boot: a record of
+  /// this machine's platform UUID and boot time opens; no record, another kind, a malformed one, another VM or another
+  /// boot, or an identity that cannot be read refuses, naming why.
+  func testTheProbePostsOnlyOnTheHostedVMItsRecordIsBoundTo() {
+    XCTAssertNil(keystrokeVenueRefusal(record: record(), here: here))
+    XCTAssertNil(keystrokeVenueRefusal(record: record(bootedAt: "2026-11-30T00:53:20Z"), here: here), "without fractional seconds alike")
+    let refusals: [(Data?, MachineIdentity?, String)] = [
+      (nil, here, "no runner record"),
+      (Data("not json".utf8), here, "not a hosted runner's record"),
+      (record(kind: "mini"), here, "not a hosted runner's record"),
+      (record(uuid: nil), here, "not a hosted runner's record"),
+      (record(bootedAt: "yesterday"), here, "not a hosted runner's record"),
+      (record(uuid: "00000000-0000-4000-8000-000000000000"), here, "another VM or in another boot"),
+      (record(bootedAt: "2026-11-30T00:53:21.000Z"), here, "another VM or in another boot"),
+      (record(), nil, "identity"),
+    ]
+    for (data, identity, why) in refusals {
+      let refused = keystrokeVenueRefusal(record: data, here: identity)
+      XCTAssertNotNil(refused, why)
+      XCTAssertTrue(refused?.contains(why) == true, "\(refused ?? "nil") lacks \(why)")
+      XCTAssertTrue(refused?.contains("GitHub-hosted") == true)
+    }
+  }
+
+  /// Off the bound venue the probe's entry refuses before its wait and before anything is read or sent: a far `--at`
+  /// is not waited out, and the answer is the refusal, exit 6.
+  func testTheProbesEntryRefusesOffTheBoundVenueBeforeItsWait() {
+    let at = Int64(Date().timeIntervalSince1970 * 1000) + 5_000
+    let started = Date()
+    let status = Probe.keystroke(["--user-pid", "1", "--user-bounds", "0,0,10,10", "--at", String(at), "q"], venue: { "no runner record on this machine" })
+    XCTAssertEqual(status, 6)
+    XCTAssertLessThan(Date().timeIntervalSince(started), 1, "refused before the wait")
+  }
 }

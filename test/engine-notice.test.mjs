@@ -73,9 +73,19 @@ test('the stale slot in place: the remedy removes the slot, then approves, and i
     {why: 'no approved cua engine (build a1b2c3d4e5f6 pending is version 0.1.0, older than 0.2.0, the oldest this cua drives)', remedy: REMOVE});
   assert.equal(asked, 1);
   engineFallback({selection: NOT_INSTALLED, pending: PENDING, minimum: MINIMUM, staleSlot});
-  engineFallback({selection: NOT_INSTALLED, pending: {...stale, builtAt: '2026-11-01T00:00:00.000Z'}, buildFailure: {code: 'x', cause: 'y', failedAt: '2026-11-02T00:00:00.000Z'}, minimum: MINIMUM, staleSlot});
   engineFallback({selection: NOT_INSTALLED, pending: null, minimum: MINIMUM, staleSlot});
-  assert.equal(asked, 1, 'not for a build awaiting approve, a newer failure or nothing pending');
+  engineFallback({selection: NOT_INSTALLED, pending: null, buildFailure: {code: 'x', cause: 'y', failedAt: '2026-11-02T00:00:00.000Z'}, minimum: MINIMUM, staleSlot});
+  assert.equal(asked, 1, 'not for a build awaiting approve, nor with nothing pending');
+  // The remedy follows what approve would promote, whatever the failure's age (F's closing check): a failure newer than
+  // the stale build, or a stale build with no build time, still names the failure, and removes the slot.
+  const failure = {code: 'engine_build_failed', cause: 'Xcode is not installed (no swift)', failedAt: '2026-11-02T00:00:00.000Z'};
+  for (const [label, pending] of [['a newer failure', {...stale, builtAt: '2026-11-01T00:00:00.000Z'}], ['no builtAt', {...stale, builtAt: null}]]) {
+    assert.deepEqual(engineFallback({selection: NOT_INSTALLED, pending, buildFailure: failure, minimum: MINIMUM, staleSlot}),
+      {why: 'no approved cua engine (build failed: Xcode is not installed (no swift))', remedy: REMOVE}, label);
+    assert.deepEqual(engineFallback({selection: NOT_INSTALLED, pending, buildFailure: failure, minimum: MINIMUM, staleSlot: () => false}),
+      {why: 'no approved cua engine (build failed: Xcode is not installed (no swift))', remedy: `fix that, then ${BUILD_THEN_APPROVE}`}, `${label}, not in place`);
+  }
+  assert.equal(asked, 3);
   assert.equal(engineFallbackFor({selection: NOT_INSTALLED, env: {HOME: '/nowhere'}, engine: {pending: () => stale, buildFailure: () => null, minimumVersion: MINIMUM, staleSlot: () => true}}).remedy, REMOVE);
   // The predicate: the slot's build below the minimum, and the bundle in place this plugin's source, signed as configured.
   const facts = {exists: true, build: 'd'.repeat(64), signature: {identityMatches: true}, pending: {build: stale.build, bundlePath: stale.bundlePath}};

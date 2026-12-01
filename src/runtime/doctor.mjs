@@ -80,8 +80,7 @@ import {execFile} from 'node:child_process';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {CuaError} from './errors.mjs';
-import {engineDirectory, installedFrom, readApprovedLocation, shortBuild} from './engine.mjs';
-import {pendingEngine} from './engine-minimum.mjs';
+import {approveCandidate, engineDirectory, installedFrom, readApprovedLocation, shortBuild} from './engine.mjs';
 import {engineFallbackFor, fallbackLine} from './engine-notice.mjs';
 import {defaultEngineRecords, defaultInspectEngine, engineCheck} from './doctor-engine.mjs';
 import {homeLayout, realHome} from './layout.mjs';
@@ -240,7 +239,7 @@ function sharedEngineInputs(engine = {}, env) {
   const installed = engine.installed ?? (() => { try { return installedFrom(once()); } catch { return null; } });
   // The build pending beside the approved one (files only, no codesign), read at most once for the selection and the
   // engine row.
-  const pending = engine.pending ?? (() => pendingEngine({dir: engineDirectory(env.HOME || homedir())}));
+  const pending = engine.pending ?? (() => approveCandidate({dir: engineDirectory(env.HOME || homedir())}));
   let answer, pendingAnswer;
   return {...engine, location: once, installed: () => (answer ??= {value: installed()}).value, pending: () => (pendingAnswer ??= {value: pending()}).value};
 }

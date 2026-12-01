@@ -209,8 +209,8 @@ import {denyListFor, realDenyList} from '../sandbox/policy.mjs';
 import {SEATBELT_EXEC} from '../sandbox/seatbelt.mjs';
 import {helperFor} from '../sandbox/linux.mjs';
 import {removeCompatSettings, SESSION_ID, writeCompatSettings} from '../sandbox/compat-settings.mjs';
-import {engineDirectory, enginePaths, installedEngine} from './engine.mjs';
-import {outdatedRemedy, pendingEngine} from './engine-minimum.mjs';
+import {approveCandidate, engineDirectory, enginePaths, installedEngine} from './engine.mjs';
+import {outdatedRemedy} from './engine-minimum.mjs';
 import {readBuildFailure} from './engine-build-failure.mjs';
 import {missingEngine, staleSlotIn} from './engine-notice.mjs';
 import {engineSettingsPath, readEngineSettings} from './engine-sign.mjs';
@@ -551,14 +551,14 @@ const engineSource = (reason, value) => (reason === 'settings' ? `"engine": "${v
 // explicit setting, or CUA_REPL_HOST=cua (engine_outdated), and keeps the default on the vendor engine (reason
 // `engine_outdated`, status `warn`, carrying `outdated`, the approved engine's {bundlePath, engineVersion, build},
 // `minimum` and `pending`). The remedy turns on `pending`, the build pending beside the approved one, asked only then
-// (engine-minimum.mjs pendingEngine by default, files only): one at or above the minimum needs only `cua engine
+// (engine.mjs approveCandidate by default, what approve would take; files only): one at or above the minimum needs only `cua engine
 // approve`, else `cua install --engine` builds one first (ruling 1118; outdatedRemedy). An approved engine at or above
 // the minimum is driven whatever is pending. The service's client checks the minimum again at each connect.
 export function nativeEngineFor({env, platform = 'darwin', home, requestedHost = null, defaultEngine = defaultNativeEngine(platform), config = () => readEngineSettings({env}), installed, installedVersion, probeTimeoutMs, pending,
   buildFailure, staleSlot, minimumVersion = MIN_MACOS_ENGINE_VERSION}) {
   if (platform === 'linux') return linuxEngineFor({env, home, defaultEngine, config, installed, installedVersion, probeTimeoutMs});
   installed ??= () => installedEngine({dir: engineDirectory(env.HOME || homedir())});
-  pending ??= () => pendingEngine({dir: engineDirectory(env.HOME || homedir())});
+  pending ??= () => approveCandidate({dir: engineDirectory(env.HOME || homedir())});
   buildFailure ??= () => readBuildFailure({dir: engineDirectory(env.HOME || homedir())});
   const setting = engineSetting(env, config, defaultEngine, platform);
   if (setting.engine === 'vendor') {

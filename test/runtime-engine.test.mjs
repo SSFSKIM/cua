@@ -16,7 +16,9 @@ import {EngineFailure, startFakeEngine} from './helpers/fake-engine.mjs';
 import {CERT_SHA1, CODESIGN_TIMED_OUT, NAME, fakeCodesignRead, markSigned} from './helpers/fake-codesign.mjs';
 const CODESIGN_TIMED_OUT_READ = () => CODESIGN_TIMED_OUT;
 import {BUNDLE_NAME, engineBuild, infoPlist} from '../src/runtime/engine-bundle.mjs';
-import {approveEngine, buildEngine, buildFailureDetail, CAPTURE_ALERT_PREDICATE, engineRecords, engineStatus, inspectEngine, installedEngine, installedFrom, readApprovedLocation, lineReader, rpc, stopEngine, watchCaptureAlerts} from '../src/runtime/engine.mjs';
+import {missingEngine, staleSlotIn} from '../src/runtime/engine-notice.mjs';
+import {readBuildFailure} from '../src/runtime/engine-build-failure.mjs';
+import {approveCandidate, approveEngine, buildEngine, buildFailureDetail, CAPTURE_ALERT_PREDICATE, engineRecords, engineStatus, inspectEngine, installedEngine, installedFrom, readApprovedLocation, lineReader, rpc, stopEngine, watchCaptureAlerts} from '../src/runtime/engine.mjs';
 import {main} from '../src/cli.mjs';
 import {installMacosEngine} from '../src/runtime/install.mjs';
 
@@ -1471,4 +1473,64 @@ test('a capture watch whose stream cannot start is not ready', async () => {
   assert.deepEqual(await broken.stop(), {alerts: 0, intact: false});
   const missing = watchCaptureAlerts({spawnLog: () => { throw new Error('no log'); }});
   assert.equal(await missing.ready, false);
+});
+
+// ---- the remedy follows what approve would take (design ruling 1374) ----
+
+// approveCandidate is approve's own choice (approveExclusively promotes the slot it names) and the input of every remedy
+// for no usable approved engine (engine-notice.mjs missingEngine). Each case: the remedy, then what approve does when the
+// owner follows it, which must put a build at or above the minimum in use.
+test('the remedy for no approved engine follows what approve would take: a valid pending build, a stale one, a newer failure, no builtAt', async t => {
+  const MINIMUM = '0.2.0';
+  const APPROVE_ALONE = 'to use it, run `cua engine approve` with the owner at the console';
+  const REMOVE_SLOT = /remove the stale pending build \(pending\/ and pending\.json in cua's engine directory\), then run `cua engine approve`/;
+  // A stale build (0.1.0) in the slot, pending.json with `builtAt` (or none), and optionally a recorded failure.
+  const placeStale = (w, {builtAt = '2026-11-01T00:00:00.000Z', failedAt = null} = {}) => {
+    mkdirSync(join(w.pendingBundle, 'Contents', 'MacOS'), {recursive: true});
+    writeFileSync(join(w.pendingBundle, 'Contents', 'Info.plist'), infoPlist({version: '0.1.0', build: NEW_BUILD}));
+    markSigned(w.pendingBundle, 'identity');
+    writeFileSync(join(w.dir, 'pending.json'), JSON.stringify({build: NEW_BUILD, identity: CERT_SHA1, ...(builtAt ? {builtAt} : {})}));
+    if (failedAt) writeFileSync(join(w.dir, 'build-failed.json'), JSON.stringify({code: 'engine_build_failed', cause: 'the swift build failed', failedAt}));
+  };
+  const remedyFor = w => {
+    const candidate = approveCandidate({dir: w.dir});
+    const engine = {location: () => readApprovedLocation({dir: w.dir, runSync: fakeCodesignRead}), sourceBuild: w.checkoutBuild};
+    return {candidate, fallback: missingEngine({pending: candidate, buildFailure: readBuildFailure({dir: w.dir}), minimum: MINIMUM,
+      staleSlot: () => staleSlotIn({env: w.deps.env, engine, pending: candidate, minimum: MINIMUM})})};
+  };
+
+  // A valid pending build: approve alone, and approve promotes exactly it.
+  const valid = world(t);
+  valid.placePending();
+  const fresh = remedyFor(valid);
+  assert.equal(fresh.candidate.bundlePath, valid.pendingBundle);
+  assert.equal(fresh.fallback.remedy, APPROVE_ALONE);
+  assert.equal((await approveEngine(valid.deps)).build, fresh.candidate.build, 'approve promotes the build the remedy names');
+
+  // A stale build in the slot, the bundle in place this plugin's signed source (install leaves it): approve would take
+  // the stale build, so the remedy removes the slot, whatever the failure's age or the build time; then approve takes
+  // the bundle in place.
+  for (const [label, stale] of [['a stale pending build', {}], ['a failure newer than it', {failedAt: '2026-11-02T00:00:00.000Z'}], ['no builtAt', {builtAt: null, failedAt: '2026-11-02T00:00:00.000Z'}]]) {
+    const w = world(t);
+    w.placeBundle({build: w.checkoutBuild()});
+    placeStale(w, stale);
+    const {candidate, fallback} = remedyFor(w);
+    assert.equal(candidate.bundlePath, w.pendingBundle, `${label}: approve would take the stale build`);
+    assert.match(fallback.remedy, REMOVE_SLOT, label);
+    assert.doesNotMatch(fallback.remedy, /run `cua install --engine`|build it with `cua install --engine`/, label);
+    fs.rmSync(join(w.dir, 'pending'), {recursive: true});
+    fs.rmSync(join(w.dir, 'pending.json'));
+    assert.equal(approveCandidate({dir: w.dir}), null, `${label}: the slot removed, approve takes the bundle in place`);
+    assert.equal((await approveEngine(w.deps)).build, w.checkoutBuild(), label);
+  }
+
+  // A stale build in the slot with no bundle in place: install replaces the slot, so install then approve; the build
+  // install publishes is what approve then takes.
+  const rebuild = world(t);
+  placeStale(rebuild, {failedAt: '2026-11-02T00:00:00.000Z'});
+  const {fallback} = remedyFor(rebuild);
+  assert.match(fallback.remedy, /`cua install --engine`, then `cua engine approve`/);
+  await buildEngine(rebuild.deps);
+  assert.equal(approveCandidate({dir: rebuild.dir}).build, rebuild.checkoutBuild(), 'install published this plugin\'s build in the slot');
+  assert.equal((await approveEngine(rebuild.deps)).build, rebuild.checkoutBuild());
 });

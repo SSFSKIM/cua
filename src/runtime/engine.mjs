@@ -30,6 +30,7 @@ import {configuredIdentity, identityMatches, lastLines, readEngineSettings, read
 import {DEVELOPER_TOOLS_MISSING, XCODE_FIX, XCODE_NOT_SELECTED, clearBuildFailure, recordBuildFailure} from './engine-build-failure.mjs';
 import {FrameDecoder, encodeFrame} from '../services/engine/protocol.mjs';
 import {bundleIdentity, plistString} from '../services/engine/client.mjs';
+import {pendingEngine} from './engine-minimum.mjs';
 
 const OPEN = '/usr/bin/open';
 const BUILD_TIMEOUT_MS = 30 * 60_000;
@@ -205,6 +206,23 @@ function pendingSlot(paths) {
   try { identity = bundleIdentity(paths.pendingBundle); } catch { return null; }
   const record = readRecord(paths.pending);
   return {build: identity.build ?? null, builtAt: record?.build === identity.build ? record.builtAt ?? null : null, bundlePath: paths.pendingBundle};
+}
+
+// What `cua engine approve` would put in use (design ruling 1374), from the files alone (no codesign): a bundle in the
+// pending slot, which approve claims and promotes, its build and version read when its Info.plist can be (null when not:
+// approve refuses such a bundle); with the slot empty, engine-minimum.mjs pendingEngine's answer (the bundle at the
+// approved path that pending.json names, which approve approves there; a build with no bundle; or null). -> {build,
+// engineVersion, bundlePath, builtAt} | null, pendingEngine's shape. approveExclusively decides by it, and every remedy
+// for no usable approved engine (the session's notice, the refusals, doctor, install's warning) reads it too, so what
+// they tell the owner to approve is what approve takes.
+export function approveCandidate({dir = engineDirectory()} = {}) {
+  const paths = enginePaths(dir);
+  if (!existsSync(paths.pendingBundle)) return pendingEngine({dir});
+  let identity = null;
+  try { identity = bundleIdentity(paths.pendingBundle); } catch { /* unreadable: approve refuses it */ }
+  const record = readRecord(paths.pending);
+  const build = identity?.build ?? null;
+  return {build, engineVersion: identity?.engineVersion ?? null, bundlePath: paths.pendingBundle, builtAt: build && record?.build === build ? record.builtAt ?? null : null};
 }
 
 // The approved location read once (the bundle on disk with its signature, which carries the SHA-1 and the subject and
@@ -599,7 +617,8 @@ async function approveExclusively(ctx, {foreground, promotes, expectedBuild}) {
       {hint: 'run cua engine approve to promote it, or remove it, then run this again'});
     return approveAtPath(ctx, {foreground, expectedBuild});
   }
-  const claim = claimPending(ctx);
+  // The candidate in the slot is what this approve promotes (approveCandidate, the answer every remedy reads).
+  const claim = approveCandidate({dir: paths.dir})?.bundlePath === paths.pendingBundle ? claimPending(ctx) : null;
   if (!claim) return approveAtPath(ctx, {foreground, expectedBuild});
   const promoted = await promote(ctx, claim);
   let result;

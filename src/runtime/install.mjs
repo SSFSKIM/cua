@@ -60,10 +60,10 @@ import {moduleRecoveryHint, verifyModuleTree} from './module-tree.mjs';
 import {verifyCodeSignatures, verifyRuntimeTree} from './checks.mjs';
 import {helperAsset, helperDir, helperPath, loadHelperPin, sha256Of} from '../sandbox/linux.mjs';
 import {ENGINE_BINARY, assertEnginePathsOutsideVendorTree, engineAsset, inspectLinuxEngine, linuxEnginePath, loadEnginePin, placeLinuxEngine, readEngineRecord, refuseUnpinned, writeEngineRecord} from './linux-engine.mjs';
-import {buildEngine, engineDirectory, installedEngine} from './engine.mjs';
+import {approveCandidate, buildEngine, engineDirectory, installedEngine} from './engine.mjs';
 import {signWaitMs} from './engine-sign.mjs';
 import {buildFailureCause} from './engine-build-failure.mjs';
-import {pendingEngine, pendingMeetsMinimum} from './engine-minimum.mjs';
+import {pendingMeetsMinimum} from './engine-minimum.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION} from '../services/engine/client.mjs';
 import {nativeEngineSetting, replHostFor} from './launch.mjs';
 import {hostSettingsFrom} from '../mcp/surface.mjs';
@@ -409,7 +409,7 @@ export async function installLinuxEngine({home, pin = loadEnginePin(), fetch = g
 // -> {skipped: 'not_selected'} | {status: 'warn', code, message, hint?, cause, serves, pending} | {status: 'pass',
 // ...buildEngine's answer, approved: whether this build is the approved engine}.
 export async function installMacosEngine({explicit = false, sign, signWait, env = process.env, selection = {}, build = buildEngine, installed = installedEngine,
-  engine = {}, log = () => {}, home, resolveOwnNode, pending = dir => pendingEngine({dir})} = {}) {
+  engine = {}, log = () => {}, home, resolveOwnNode, pending = dir => approveCandidate({dir})} = {}) {
   const serves = (dir, failure = null) => {
     try {
       hostSettingsFrom(env);

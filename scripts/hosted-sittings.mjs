@@ -8,10 +8,10 @@
 //       The runner's setup in H0's order (scripts/hosted-sittings/setup.mjs): the loopback device, the harness checkout,
 //       the run's install and engine, the system-database TCC rows, the relaunch and the two-pass approve, each copy's
 //       warm-up capture, the record. Exit 0 ready, 1 a step failed, 2 refused.
-//   node scripts/hosted-sittings.mjs pin-decision [--commit <full SHA>] [--env-file <file>]
+//   node scripts/hosted-sittings.mjs pin-decision [--commit <full SHA>] [--decision-env <file>]
 //       The O0 source pinned for the TCC writer (scripts/hosted-sittings/pin.mjs): the design spec at the commit (the
 //       entry's own by default) written to a run-owned file; prints CUA_HOSTED_DECISION_FILE and _SHA, and appends them
-//       to --env-file ($GITHUB_ENV in the workflow). Exit 0, 1 on a failed fetch, 2 refused.
+//       to --decision-env ($GITHUB_ENV in the workflow). Exit 0, 1 on a failed fetch, 2 refused.
 //   node scripts/hosted-sittings.mjs approve
 //       The hosted approval alone, under HOME (CUA_HOSTED_APPROVE, which sitting E's approved lane waits on). Prints its
 //       report. Exit 0 approved by the second pass, 3 not approved, 2 refused.
@@ -323,7 +323,7 @@ async function main(argv) {
   const {values, positionals} = parseArgs({args: rest, allowPositionals: true, options: {
     out: {type: 'string'}, pilot: {type: 'boolean', default: false}, flipped: {type: 'boolean', default: false}, 'engine-archive': {type: 'string'},
     report: {type: 'string'}, 'split-run': {type: 'string'}, 'split-judge': {type: 'boolean', default: false}, 'speed-extra': {type: 'boolean', default: false}, 'base-run-id': {type: 'string'}, 'jobs-file': {type: 'string'}, runs: {type: 'string'}, only: {type: 'string'}, jobs: {type: 'string'}, base: {type: 'string'},
-    'approved-engine': {type: 'string'}, 'approved-runtime': {type: 'string'}, sitting: {type: 'string'}, file: {type: 'string'}, samples: {type: 'string'}, commit: {type: 'string'}, 'env-file': {type: 'string'}, record: {type: 'string'},
+    'approved-engine': {type: 'string'}, 'approved-runtime': {type: 'string'}, sitting: {type: 'string'}, file: {type: 'string'}, samples: {type: 'string'}, commit: {type: 'string'}, 'decision-env': {type: 'string'}, record: {type: 'string'},
     source: {type: 'string'}, 'run-id': {type: 'string'}, attempt: {type: 'string'}, repo: {type: 'string'}, home: {type: 'string'}, copy: {type: 'string', multiple: true}}});
   switch (command) {
     case 'setup': {
@@ -336,7 +336,7 @@ async function main(argv) {
     case 'pin-decision': {
       const pin = pinDecision(values.commit ? {commit: values.commit} : {});
       const lines = Object.entries(pin.env).map(([key, value]) => `${key}=${value}\n`).join('');
-      if (values['env-file']) appendFileSync(values['env-file'], lines);
+      if (values['decision-env']) appendFileSync(values['decision-env'], lines);
       process.stdout.write(lines);
       return 0;
     }

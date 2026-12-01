@@ -349,7 +349,7 @@ gates:
       CUA_HOSTED_APPROVE: node scripts/hosted-sittings.mjs approve
     run: |
       set -eu
-      node scripts/hosted-sittings.mjs pin-decision --env-file "$RUNNER_TEMP/decision.env"
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
       while IFS= read -r line; do
         case "$line" in
           CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;

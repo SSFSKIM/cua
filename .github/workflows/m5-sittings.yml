@@ -164,7 +164,7 @@ jobs:
           DECISION_COMMIT: ${{ inputs.decision_commit }}
         run: |
           set -euo pipefail
-          node scripts/hosted-sittings.mjs pin-decision ${DECISION_COMMIT:+--commit "$DECISION_COMMIT"} --env-file "$GITHUB_ENV" | tee "$RUNNER_TEMP/m5-out/decision-pin.txt"
+          node scripts/hosted-sittings.mjs pin-decision ${DECISION_COMMIT:+--commit "$DECISION_COMMIT"} --decision-env "$GITHUB_ENV" | tee "$RUNNER_TEMP/m5-out/decision-pin.txt"
       - if: contains(fromJSON('["a","b","c","d"]'), matrix.sitting)
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -256,7 +256,7 @@ jobs:
           DECISION_COMMIT: ${{ inputs.decision_commit }}
         run: |
           set -euo pipefail
-          node scripts/hosted-sittings.mjs pin-decision ${DECISION_COMMIT:+--commit "$DECISION_COMMIT"} --env-file "$GITHUB_ENV" | tee "$RUNNER_TEMP/m5-out/decision-pin.txt"
+          node scripts/hosted-sittings.mjs pin-decision ${DECISION_COMMIT:+--commit "$DECISION_COMMIT"} --decision-env "$GITHUB_ENV" | tee "$RUNNER_TEMP/m5-out/decision-pin.txt"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: m5-sittings-engine
@@ -414,7 +414,7 @@ jobs:
           DECISION_COMMIT: ${{ inputs.decision_commit }}
         run: |
           set -euo pipefail
-          node scripts/hosted-sittings.mjs pin-decision ${DECISION_COMMIT:+--commit "$DECISION_COMMIT"} --env-file "$GITHUB_ENV" | tee "$RUNNER_TEMP/m5-out/decision-pin.txt"
+          node scripts/hosted-sittings.mjs pin-decision ${DECISION_COMMIT:+--commit "$DECISION_COMMIT"} --decision-env "$GITHUB_ENV" | tee "$RUNNER_TEMP/m5-out/decision-pin.txt"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: m5-sittings-engine

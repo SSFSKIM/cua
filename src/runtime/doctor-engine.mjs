@@ -394,8 +394,14 @@ function notInUseRow(selection, facts, settings, builds, fallback) {
   else if (!outdated && facts.approved === true) parts.push(...buildWords(facts.build, builds, (_, text) => text));
   if (settings.problem) parts.push(settings.problem);
   const status = selection.refused || settings.problem ? 'fail' : 'warn';
-  if (fallback) return {row: result('engine', status, `${fallbackLine('macOS computer sessions keep', fallback)} (${code}). cua's engine is preferred (${source}): ${parts.join('; ')}`),
-    report: factsReport(selection, facts, settings)};
+  // Where the bundle's state advises removing a stale pending slot (removesStaleSlot), the fallback's generic remedy
+  // (install, then approve) would leave the slot for approve to take first, so the row gives the reason alone and the
+  // state's advice is its one instruction.
+  if (fallback) {
+    const opening = facts.approved !== true && removesStaleSlot(facts, builds) ? `macOS computer sessions keep the vendor engine: ${fallback.why}`
+      : fallbackLine('macOS computer sessions keep', fallback);
+    return {row: result('engine', status, `${opening} (${code}). cua's engine is preferred (${source}): ${parts.join('; ')}`), report: factsReport(selection, facts, settings)};
+  }
   return {row: result('engine', status, `cua's engine is preferred (${source}), but ${cause}, ${consequence}: ${parts.join('; ')}`),
     report: factsReport(selection, facts, settings)};
 }
@@ -408,16 +414,29 @@ function notInUseRow(selection, facts, settings, builds, fallback) {
 // install rebuilds pending, and approve would refuse it, so then nothing is advised removed. The pending build is
 // `builds.pending` (engine-minimum.mjs pendingEngine, the slot authoritative): the one answer the session's notice and
 // this row's opening line read too (ruling 1148); only a build in the pending slot (`facts.pending`) is advised removed.
-function installState(facts, {pending: found, source, minimum}) {
+// The pending build installState names: `builds.pending`, or the slot's own read when pendingEngine names no bundle.
+const pendingOf = (facts, found) => (found?.bundlePath ? found : facts.pending ?? null);
+
+// Whether installState advises removing the pending slot: its build is below the minimum and is the slot's, and the
+// bundle at the approved path already is this plugin's engine source signed by the configured identity, which install
+// leaves as it is.
+function removesStaleSlot(facts, {pending: found, source, minimum}) {
+  const pending = pendingOf(facts, found);
+  return Boolean(pending) && pending === found && !pendingMeetsMinimum(pending, minimum) && facts.pending?.bundlePath === pending.bundlePath
+    && facts.exists && Boolean(source) && facts.build === source && facts.signature?.identityMatches === true;
+}
+
+function installState(facts, builds) {
+  const {pending: found, minimum} = builds;
   const at = facts.bundlePath;
   // The slot's own read stands in when pendingEngine names no bundle; a build whose version is not read is still the one
   // to approve.
-  const pending = found?.bundlePath ? found : facts.pending ?? null;
+  const pending = pendingOf(facts, found);
   if (pending) {
     const state = `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(pending.build)} is pending beside it (${pending.bundlePath})`;
     if (pending !== found || pendingMeetsMinimum(pending, minimum)) return `${state}: cua engine approve, with the owner at the console, puts it in place and approves it`;
     const stale = `${state}, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
-    if (!(facts.pending?.bundlePath === pending.bundlePath && facts.exists && source && facts.build === source && facts.signature?.identityMatches === true)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
+    if (!removesStaleSlot(facts, builds)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
     const slot = dirname(pending.bundlePath);
     return `${stale}, and the bundle at ${at} already is this plugin's engine source, which cua install --engine leaves as it is: `
       + `remove ${slot} and ${join(dirname(slot), 'pending.json')}, then cua engine approve (the owner at the console) approves that bundle`;

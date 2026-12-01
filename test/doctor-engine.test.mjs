@@ -346,6 +346,19 @@ test('no approved engine and a pending build below the minimum: the row does not
   assert.ok(!inPlace.row.detail.includes(APPROVE), inPlace.row.detail);
   assert.ok(inPlace.row.detail.includes(`${STALE}, and the bundle at ${BUNDLE} already is this plugin's engine source, which cua install --engine leaves as it is: `
     + `remove ${PENDING.replace('/cua Engine.app', '')} and ${BUNDLE.replace('/cua Engine.app', '/pending.json')}, then cua engine approve (the owner at the console) approves that bundle`), inPlace.row.detail);
+  // The default's fallback in the same state (F's review, P1-2): the row opens with the session's reason, but not with
+  // its generic install-then-approve, which here would leave the slot and have approve take the stale build first; the
+  // remove-then-approve advice is the row's one instruction.
+  const inPlaceDefault = await row({}, {installed: false, defaultEngine: 'cua', read: unapproved, pending: pendingBuild({engineVersion: '0.1.5'})});
+  assert.equal(inPlaceDefault.row.status, 'warn');
+  assert.ok(inPlaceDefault.row.detail.startsWith('macOS computer sessions keep the vendor engine: no approved cua engine (build cccccccccccc pending is version 0.1.5, older than 0.2.0, '
+    + 'the oldest this cua drives) (engine_not_installed). cua\'s engine is preferred (the default engine): '), inPlaceDefault.row.detail);
+  assert.ok(inPlaceDefault.row.detail.includes(`${STALE}, and the bundle at ${BUNDLE} already is this plugin's engine source, which cua install --engine leaves as it is: remove `), inPlaceDefault.row.detail);
+  assert.doesNotMatch(inPlaceDefault.row.detail, /build it with `cua install --engine`|cua install --engine builds|then approve it with/);
+  // Where install would rebuild (another source), the fallback keeps its remedy.
+  const rebuilt = await row({}, {installed: false, defaultEngine: 'cua', read: unapproved, pending: pendingBuild({engineVersion: '0.1.5'}), sourceBuild: 'd'.repeat(64)});
+  assert.ok(rebuilt.row.detail.startsWith('macOS computer sessions keep the vendor engine: no approved cua engine (build cccccccccccc pending is version 0.1.5, older than 0.2.0, '
+    + 'the oldest this cua drives); to use cua\'s engine, build it with `cua install --engine`'), rebuilt.row.detail);
   // HIGH re-review G: install leaves the bundle only when it is also signed by the configured identity; a bundle of the
   // source's build that is unsigned, unreadably signed, ad hoc or another identity's is rebuilt by install, and approve
   // would refuse an unsigned or unreadable one, so nothing is advised removed.

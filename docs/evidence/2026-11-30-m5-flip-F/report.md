@@ -1,24 +1,32 @@
 # Commit F against H: the flip's diff and the resolutions (ruling 1368, refs #506)
 
 - H: `fed21b7e6667635ecd6505fa24072870fa48c2c6`
-- F: `8843d9c791df3efcd721016d91a916d0f70ad8ac`
+- F: `a61086cb4a2d19183cb8e5d498aab64ed78bdce2`
 - base: `28fd8d1f35b7fb7b1e08a7c1bf489b01777ea54b`
 - flip head: `740bc18a197bb5abbf1f79b831708f0006478ac8`
 - the flip's files: 46
 
-Each hunk of `git diff H F` is listed by its ranges and id (the first 12 hex digits of the SHA-256 of its body): `same`
-when its body is byte-identical to a hunk of the flip's own diff in the file, `other` with its note otherwise.
+The hunks of `git diff H F` and of the flip's own diff are paired one for one by byte-identical body. Each hunk of
+`git diff H F` is listed by its ranges and id (the first 12 hex digits of the SHA-256 of its body): `same` when
+paired, `other` with its note otherwise. Each unpaired hunk of the flip's diff follows as `flip`, with the note that
+says what replaced or absorbed it in F. `entry` is the file's tree entry in F (mode and type), which must be what the
+flip made it.
 
 ## .claude-plugin/marketplace.json
 
+- entry `100644 blob`
 - other `6d5cae5d250d` `@@ -1,13 +1,13 @@`: Conflict (plugins[0] description and version). The version is H's, 0.31.4. The plugin's description is H's Linux wording (cua's own runtime and engine, the only one there since cua 0.30.0; the plugin copy's bin/cua.mjs install) with the flip's macOS clause (cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor). The hunk also rewords the top-level description, auto-merged as H's ('on macOS through OpenAI's computer-use stack'), to the flip's intent: cua's own engine on both, OpenAI's stack macOS's fallback and way back.
+- flip `f8b99250824b` `@@ -7,7 +7,7 @@`: Replaced in F by 6d5cae5d250d, whose note says how.
 
 ## .claude-plugin/plugin.json
 
+- entry `100644 blob`
 - other `528566e52039` `@@ -1,6 +1,6 @@`: Conflict (description and version). The version is H's, 0.31.4. The description is H's (on Linux cua's own engine, the only one there since cua 0.30.0; cua's own runtime under CUA_HOME on Linux, which needs no OpenAI package) with its macOS clause replaced by the flip's: cua's own engine by default, OpenAI's runtime with CUA_NATIVE_ENGINE=vendor and on a Mac with no approved engine of cua's.
+- flip `fd2b143ff26b` `@@ -1,6 +1,6 @@`: Replaced in F by 528566e52039, whose note says how.
 
 ## README.md
 
+- entry `100644 blob`
 - same `fad956147d79` `@@ -2,9 +2,10 @@`
 - other `da4c7cfc2ae4` `@@ -32,16 +33,20 @@`: Conflict (Requirements list). The flip's bullets as they are (cua's engine the macOS default at 0.2.0 or later; the vendor engine the fallback and rollback; the vendor CODEX_HOME until #117's M6). The hunk differs from the flip's only in context: H's Linux sentence on the runtime bullet (cua install places cua's own runtime there; cua 0.30.0 removed the vendor's engine), kept.
 - same `d919166421a4` `@@ -196,15 +201,17 @@`
@@ -31,13 +39,20 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 - same `87a322dbfa20` `@@ -482,8 +542,8 @@`
 - same `4c27dc0dc8da` `@@ -648,8 +708,8 @@`
 - other `412e8012f29c` `@@ -1900,9 +1960,9 @@`: Conflict (Configuration table). CUA_REPL_HOST: the flip's row with H's Linux refusal (runtime_not_installed, or repl_host_node for a CUA_NODE missing or older than 24). CUA_NODE: H's row (the flip left the base's). CUA_NATIVE_ENGINE: H's row (Linux takes only cua, vendor refused as engine_retired since cua 0.30.0; cua-engine 0.4.5 or later; every Linux selection refused without one) with the flip's macOS intent: default cua, the approved engine where one this cua drives is approved, else the vendor engine and host with a doctor warning; minimum 0.2.0 (builds before it report 0.1.0); CUA_NATIVE_ENGINE=vendor or "engine": "vendor" the way back until #117's M6.
+- flip `93480582fea0` `@@ -29,16 +30,20 @@`: Replaced in F by da4c7cfc2ae4, whose note says how.
+- flip `8dfec170098a` `@@ -275,12 +289,15 @@`: Replaced in F by 18b66a23e832, whose note says how.
+- flip `afa82f67de0c` `@@ -331,11 +348,54 @@`: Replaced in F by 36ed92539c57, whose note says how.
+- flip `c9d4c074b769` `@@ -346,15 +406,17 @@`: Replaced in F by dea1bd27dde2, whose note says how.
+- flip `96bd339bae51` `@@ -1727,9 +1789,9 @@`: Replaced in F by 412e8012f29c, whose note says how.
 
 ## docs/evidence/2026-11-23-own-native-engine/hosted.md
 
+- entry `100644 blob`
 - same `2e7525474135` `@@ -86,6 +86,21 @@`
 
 ## docs/onboarding-new-mac.md
 
+- entry `100644 blob`
 - same `2f56b748fbca` `@@ -18,7 +18,7 @@`
 - same `7451498b3e17` `@@ -34,7 +34,12 @@`
 - same `9c0be99755ed` `@@ -91,22 +96,20 @@`
@@ -47,58 +62,77 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 
 ## package.json
 
+- entry `100644 blob`
 - other `7fd62a01ee73` `@@ -2,7 +2,7 @@`: Conflict (description). H's wording (cua's own runtime and engine on Linux) with the flip's macOS default: cua's own engine on macOS, OpenAI's computer-use runtime the alternative there.
+- flip `3f759fcaa18f` `@@ -2,7 +2,7 @@`: Replaced in F by 7fd62a01ee73, whose note says how.
 
 ## scripts/accept/secret-seed.mjs
 
+- entry `100644 blob`
 - same `ab8a6801a66e` `@@ -16,6 +16,8 @@`
 - same `d1e332178c59` `@@ -36,10 +38,14 @@`
 
 ## scripts/probe/lib.mjs
 
+- entry `100644 blob`
 - same `5751a58d8319` `@@ -108,7 +108,8 @@`
 
 ## scripts/probe/pinned-engine.mjs
 
+- entry `100644 blob`
 - same `dda858029dcf` `@@ -18,7 +18,10 @@`
 
 ## scripts/repl-parity/selection.mjs
 
+- entry `100644 blob`
 - other `e215ecc86960` `@@ -12,9 +12,9 @@`: Auto-merged: the flip's ORACLE_DEFAULT_ENGINE='cua' and its comment as they are. The hunk differs from the flip's only in context: H's INVALID_LINUX_ENGINE lines (#171 M6b).
 - same `0495132982ae` `@@ -104,6 +104,10 @@`
 - same `8b3d147f4fad` `@@ -125,6 +129,10 @@`
+- flip `0902efa76eaa` `@@ -10,9 +10,9 @@`: Replaced in F by e215ecc86960, whose note says how.
 
 ## scripts/sandbox-probe/hosted-gate.sh
 
+- entry `100755 blob`
 - same `de85660895f7` `@@ -24,7 +24,9 @@`
 - same `0e42270764c8` `@@ -158,7 +160,7 @@`
 
 ## scripts/sandbox-probe/m2-mini.sh
 
+- entry `100644 blob`
 - same `4c7c22741b4f` `@@ -33,8 +33,10 @@`
 - same `1e2e1bb064de` `@@ -143,7 +145,7 @@`
 
 ## src/cli.mjs
 
+- entry `100755 blob`
 - same `008486bca075` `@@ -16,6 +16,7 @@`
 - same `527a83061e6b` `@@ -254,15 +255,17 @@`
 - same `9b9ee7f0c5d9` `@@ -846,6 +849,36 @@`
 
 ## src/mcp/connection.mjs
 
+- entry `100644 blob`
 - same `2c749e891109` `@@ -19,6 +19,11 @@`
 - other `6f3f921c95b0` `@@ -55,7 +60,9 @@`: Conflict (imports). Both sides' names from launch.mjs: H's assertRunOutsideVendorTree and the flip's nativeEngineFor; plus the flip's engine-notice.mjs and CuaError imports.
 - other `1f3997a76115` `@@ -86,13 +93,37 @@`: Auto-merged: the flip's withEngineFallback and the runtime resolve wrapped in it, as they are. The hunk differs from the flip's only in context: H's comment on the Linux run/ guard (#589, #171 M6b).
 - other `12edd94ebfda` `@@ -136,6 +167,9 @@`: Conflict (the open's selection). H's replHostFor call (with arch, and its Linux engine comment), then the flip's engineFallbackFor read for the first js result's notice. The flip's added lines are unchanged; only their context is H's.
 - same `fededf69e7d8` `@@ -189,6 +223,7 @@`
+- flip `ae7eead73713` `@@ -52,7 +57,9 @@`: Replaced in F by 6f3f921c95b0, whose note says how.
+- flip `8c1b3d690643` `@@ -83,13 +90,37 @@`: Replaced in F by 1f3997a76115, whose note says how.
+- flip `a12ee23c596a` `@@ -129,6 +160,9 @@`: Replaced in F by 12edd94ebfda, whose note says how.
 
 ## src/mcp/http.mjs
 
-- other `cf846c3391d9` `@@ -70,6 +70,10 @@`: Auto-merged: the flip's RUNTIME_MISSING and INSTALL_RUNTIME constants as they are. The hunk differs from the flip's only in context: H's jsonl.mjs import.
-- same `6b2a91b78132` `@@ -373,7 +377,12 @@`
+- entry `100644 blob`
+- other `491e048432c0` `@@ -70,6 +70,16 @@`: The flip's RUNTIME_MISSING and its remote install step, with F's review P1-1: INSTALL_RUNTIME is per platform. macOS keeps the flip's words. Linux gets a path-free instruction to use the serving plugin copy's bin/cua.mjs install and the device's own diagnosis, because H requires that copy's installer (#171 M6a). Context: H's jsonl.mjs import.
+- other `84e7aec72f75` `@@ -138,7 +148,7 @@`: F's review P1-1: createMcpHttp takes the device's `platform` (process.platform by default), which picks INSTALL_RUNTIME's words.
+- other `9eb39a943d54` `@@ -373,7 +383,12 @@`: The flip's open-refusal words (the code, a missing runtime's fixed prerequisite, the engine notice), with F's review P1-1: the prerequisite is the one for the device's platform.
+- flip `9d856ae39a8a` `@@ -70,6 +70,10 @@`: Replaced in F by 491e048432c0, whose note says how.
+- flip `6b2a91b78132` `@@ -373,7 +377,12 @@`: Replaced in F by 9eb39a943d54, whose note says how.
 
 ## src/mcp/server.mjs
 
+- entry `100644 blob`
 - same `ae0c2cf8c3b6` `@@ -44,6 +44,10 @@`
 - same `ae79923d3c72` `@@ -64,7 +68,7 @@`
 - same `96b5363261b9` `@@ -81,6 +85,8 @@`
@@ -109,35 +143,46 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 
 ## src/mcp/surface.mjs
 
+- entry `100644 blob`
 - same `722604e820f9` `@@ -32,6 +32,12 @@`
 
 ## src/remote/client.mjs
 
+- entry `100644 blob`
 - same `beb8630e97db` `@@ -48,12 +48,12 @@`
 
 ## src/runtime/doctor-engine.mjs
 
+- entry `100644 blob`
 - same `631d3ce5788b` `@@ -59,6 +59,7 @@`
 - same `5c5c0fd991f5` `@@ -156,8 +157,10 @@`
 - same `3353c12e2ea1` `@@ -370,8 +373,10 @@`
-- other `802fb69e585b` `@@ -383,28 +388,37 @@`: Conflict (notInUseRow's parts and installState); H and the flip changed the same code. notInUseRow is the flip's: installState gets the builds, and the outdated remedy is pushed only when no fallback line says it first. installState keeps both intents. From H, the scalpel-3#5 advice: for a pending build below the minimum, install and then approve; where the bundle at the approved path already is this plugin's source signed by the configured identity, remove the pending slot and then approve. From the flip (ruling 1148), the pending build that is named and judged is builds.pending (engine-minimum.mjs pendingEngine), the one the session's notice reads. Where pendingEngine names no bundle, the slot's own read (facts.pending) stands in and is still the build to approve, as H's test holds. The advice to remove the slot is given only when the pending build is in the slot (facts.pending), never for a pending build at the approved path.
+- other `aceafeb45997` `@@ -383,28 +388,56 @@`: Conflict (notInUseRow's parts and installState); H and the flip changed the same code. notInUseRow is the flip's: installState gets the builds, and the outdated remedy is pushed only when no fallback line says it first. installState keeps both intents. From H, the scalpel-3#5 advice: for a pending build below the minimum, install and then approve; where the bundle at the approved path already is this plugin's source signed by the configured identity, remove the pending slot and then approve. From the flip (ruling 1148), the pending build that is named and judged is builds.pending (engine-minimum.mjs pendingEngine), the one the session's notice reads. Where pendingEngine names no bundle, the slot's own read (facts.pending) stands in and is still the build to approve, as H's test holds. The advice to remove the slot is given only when the pending build is in the slot (facts.pending), never for a pending build at the approved path. F's review P1-2: removesStaleSlot, the predicate behind the remove-then-approve advice, also makes the default's fallback open the row with its reason alone, so that advice is the row's one instruction.
+- flip `c7e1d07536c2` `@@ -336,20 +341,30 @@`: Replaced in F by aceafeb45997, whose note says how.
 
 ## src/runtime/doctor.mjs
 
+- entry `100644 blob`
 - other `877ea7d6a7c0` `@@ -81,7 +81,8 @@`: Auto-merged: the flip's import swap (engine-notice.mjs in place of outdatedRemedy) as it is. The hunk differs from the flip's only in context: H's launch.mjs import list.
 - same `f363ce0c282c` `@@ -249,12 +250,13 @@`
 - other `9bacdb375b0a` `@@ -304,8 +306,12 @@`: Conflict (repl.host's words). Both intents: H's refusal hint after the message (the context line), and the flip's notice passed to REPL_HOST_REASONS, so engine_not_installed and engine_outdated give the session's own line (ruling 1148). The flip's lines are unchanged; their context also holds H's replHostSelection(host) calls.
+- flip `aec6fe511457` `@@ -74,7 +74,8 @@`: Replaced in F by 877ea7d6a7c0, whose note says how.
+- flip `c8080355e656` `@@ -278,8 +280,12 @@`: Replaced in F by 9bacdb375b0a, whose note says how.
 
 ## src/runtime/engine-build-failure.mjs
 
+- entry `100644 blob`
 - same `c8dac7d9c2ee` `@@ -0,0 +1,93 @@`
 
 ## src/runtime/engine-notice.mjs
 
-- same `59f30514ed7b` `@@ -0,0 +1,66 @@`
+- entry `100644 blob`
+- other `df44084b06d5` `@@ -0,0 +1,77 @@`: The flip's new engine-notice.mjs, with F's review P1-3: a notice quotes a version only when versionParts reads it and a build only when it is a hex build id, and says anything else in fixed words, because a bundle's Info.plist text crosses to remote clients.
+- flip `59f30514ed7b` `@@ -0,0 +1,66 @@`: Replaced in F by df44084b06d5, whose note says how.
 
 ## src/runtime/engine.mjs
 
+- entry `100644 blob`
 - same `f2c6101a50af` `@@ -27,6 +27,7 @@`
 - same `b12517b1a2bc` `@@ -367,9 +368,23 @@`
 - same `6cf2376e620f` `@@ -406,7 +421,10 @@`
@@ -145,81 +190,109 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 
 ## src/runtime/install.mjs
 
+- entry `100644 blob`
 - other `687439c544c4` `@@ -62,7 +62,11 @@`: Conflict (imports). The flip's imports (engine-build-failure, engine-minimum, the macOS minimum, replHostFor, hostSettingsFrom) beside H's vendor-tree.mjs import; H's removal of the deb constants (DEB_TOOLS, DEB_PAYLOAD) is kept. The flip's lines are unchanged; their context is H's.
 - same `5e55c76b6629` `@@ -392,11 +396,39 @@`
 - same `1abdab471d9b` `@@ -410,7 +442,7 @@`
+- flip `2c04fcce3caa` `@@ -59,7 +59,11 @@`: Replaced in F by 687439c544c4, whose note says how.
 
 ## src/runtime/launch.mjs
 
+- entry `100644 blob`
 - same `cb0dc23770b1` `@@ -211,6 +211,8 @@`
 - other `c1da6e846c5b` `@@ -490,10 +492,13 @@`: Conflict (DEFAULT_NATIVE_ENGINES). The flip's darwin: 'cua' and its macOS comment, with H's Linux sentence (since M6a a home without an engine this cua can drive is refused, naming the installer) in place of the flip's stale 'keeps the vendor's, with a warning', and H's export VENDOR_ENGINE_RETIRED_IN = '0.30.0'.
 - other `6da510fe1d40` `@@ -550,29 +555,33 @@`: Conflict (nativeEngineFor's parameters and setting). Both: H's probeTimeoutMs passed to linuxEngineFor and engineSetting(..., platform); the flip's buildFailure parameter and its default read (engine-build-failure.mjs readBuildFailure). The flip's +/- lines are those of its own hunk on H's lines.
+- flip `5d69635ddf04` `@@ -457,10 +459,13 @@`: Replaced in F by c1da6e846c5b, whose note says how.
+- flip `a0e6e61bce18` `@@ -501,29 +506,33 @@`: Replaced in F by 6da510fe1d40, whose note says how.
 
 ## src/services/engine/client.mjs
 
+- entry `100644 blob`
 - same `84d2e2051204` `@@ -85,13 +85,13 @@`
 
 ## test/accept-macos-selection.test.mjs
 
+- entry `100644 blob`
 - same `4396c16ea8a4` `@@ -118,17 +118,16 @@`
 
 ## test/accept-serve-engine.test.mjs
 
+- entry `100644 blob`
 - same `ffe43db83071` `@@ -68,10 +68,18 @@`
 
 ## test/doctor-engine.test.mjs
 
+- entry `100644 blob`
 - same `6cee6dfefaa1` `@@ -39,14 +39,15 @@`
 - same `727d778ecb7f` `@@ -284,7 +285,10 @@`
 - other `5f6c00ed9c3d` `@@ -294,14 +298,32 @@`: Auto-merged flip test, with one expectation changed to follow doctor-engine.mjs's resolution: the stale-pending fallback row's bundle detail now ends with H's advice ('cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)'), where the flip's ended with outdatedRemedy's words. The row's opening line, the session notice, is the flip's and unchanged.
-- same `0c20b179cb32` `@@ -344,8 +366,8 @@`
-- same `8e5889a3f235` `@@ -357,23 +379,27 @@`
-- same `b96fd4e9c6b8` `@@ -570,3 +596,28 @@`
+- other `ef448034e148` `@@ -324,6 +346,19 @@`: F's review P1-2's test: the default's fallback with a stale slot to remove opens with the reason alone and gives one instruction; where install would rebuild, the remedy stays.
+- same `0c20b179cb32` `@@ -344,8 +379,8 @@`
+- same `8e5889a3f235` `@@ -357,23 +392,27 @@`
+- same `b96fd4e9c6b8` `@@ -570,3 +609,28 @@`
+- flip `246b99a5e824` `@@ -276,14 +280,32 @@`: Replaced in F by 5f6c00ed9c3d, whose note says how.
 
 ## test/engine-fallback-connection.test.mjs
 
-- same `50ce978174d4` `@@ -0,0 +1,180 @@`
+- entry `100644 blob`
+- other `564ec037499b` `@@ -0,0 +1,190 @@`: The flip's new test file, with F's review P1-3's case: a path-bearing version or build never reaches the refusal's engine notice.
+- flip `50ce978174d4` `@@ -0,0 +1,180 @@`: Replaced in F by 564ec037499b, whose note says how.
 
 ## test/engine-notice.test.mjs
 
-- same `4cbd651cf5ec` `@@ -0,0 +1,172 @@`
+- entry `100644 blob`
+- other `fb07a45621e1` `@@ -0,0 +1,188 @@`: The flip's new test file, with F's review P1-3's case: malformed versions and builds are said in fixed words.
+- flip `4cbd651cf5ec` `@@ -0,0 +1,172 @@`: Replaced in F by fb07a45621e1, whose note says how.
 
 ## test/fixtures/mcp-harness.mjs
 
+- entry `100644 blob`
 - same `46016a39cb91` `@@ -150,14 +150,15 @@`
 
 ## test/mcp-http.test.mjs
 
+- entry `100644 blob`
 - same `9bd9e566c729` `@@ -5,7 +5,9 @@`
-- same `8d678de65d56` `@@ -239,11 +241,38 @@`
-- same `43a66f73bb91` `@@ -1024,15 +1053,36 @@`
+- other `534a3c56b508` `@@ -59,7 +61,7 @@`: F's review P1-1: the fake device of these tests is macOS's (platform 'darwin'), whatever runs them.
+- other `02671a431be9` `@@ -239,11 +241,52 @@`: The flip's refused-open test, preceded by F's review P1-1's test: a Linux device's missing runtime names the serving copy's installer and the device's diagnosis, with no path.
+- other `96a1207ba95e` `@@ -1024,15 +1067,36 @@`: The flip's real-connection test, with F's review P1-1: on Linux the missing runtime's words are Linux's.
+- flip `8d678de65d56` `@@ -239,11 +241,38 @@`: Replaced in F by 02671a431be9, whose note says how.
+- flip `43a66f73bb91` `@@ -1024,15 +1053,36 @@`: Replaced in F by 96a1207ba95e, whose note says how.
 
 ## test/mcp-server.test.mjs
 
+- entry `100644 blob`
 - same `fbef5679cfd0` `@@ -477,6 +477,66 @@`
 
 ## test/probe-pinned-engine.test.mjs
 
+- entry `100644 blob`
 - same `7e5155c7e84d` `@@ -17,7 +17,10 @@`
 
 ## test/remote-client.test.mjs
 
+- entry `100644 blob`
+- other `097ada0f8081` `@@ -35,7 +35,7 @@`: F's review P1-1: the fake device is macOS's (platform 'darwin'), so its missing-runtime words are the flip's on any runner.
 - same `a82e2b70578f` `@@ -435,6 +435,11 @@`
 
 ## test/repl-parity/selection-lane.test.mjs
 
+- entry `100644 blob`
 - same `549fbf8b6a20` `@@ -73,9 +73,11 @@`
 
 ## test/repl-parity/selection-oracle.test.mjs
 
+- entry `100644 blob`
 - other `f1566c193115` `@@ -32,11 +32,14 @@`: Auto-merged: the flip's oracle default assertions as they are. The hunk differs from the flip's only in context: H's Linux row inputs (installed, managedNode).
 - same `09fa18873970` `@@ -122,10 +125,14 @@`
 - same `8a167c548426` `@@ -144,7 +151,12 @@`
 - same `261624a52a45` `@@ -158,7 +170,7 @@`
 - same `538cc403ba30` `@@ -240,8 +252,21 @@`
+- flip `6a4252998723` `@@ -29,11 +29,14 @@`: Replaced in F by f1566c193115, whose note says how.
 
 ## test/runtime-engine-install.test.mjs
 
+- entry `100644 blob`
 - same `785b60935846` `@@ -22,7 +22,7 @@`
 - same `6fe7a961f427` `@@ -31,7 +31,7 @@`
 - same `a63cbabba434` `@@ -48,12 +48,12 @@`
@@ -230,11 +303,13 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 
 ## test/runtime-engine.test.mjs
 
+- entry `100644 blob`
 - same `1e5ccde582bb` `@@ -312,6 +312,32 @@`
 - same `f17690f4e036` `@@ -818,10 +844,12 @@`
 
 ## test/runtime-launch.test.mjs
 
+- entry `100644 blob`
 - same `e670f7b47040` `@@ -7,7 +7,7 @@`
 - other `472fc143d13a` `@@ -339,16 +339,19 @@`: Conflict (the selection fixtures). H's hostFor with ENGINE_INPUTS (on Linux cua's engine installed at 0.4.7) and H's DEFAULT_LINUX_ENGINE (cua's, installed); the flip's EXPLICIT_VENDOR_ENGINE and DEFAULT_MACOS_ENGINE. DEFAULT_MACOS_ENGINE is now its own value (vendor, engine_not_installed, warn) instead of an alias of the Linux constant, which H changed.
 - same `ac5f48d64802` `@@ -358,8 +361,9 @@`
@@ -253,21 +328,28 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 - same `ded584fc4582` `@@ -1086,17 +1132,19 @@`
 - same `31a376555989` `@@ -1202,8 +1250,8 @@`
 - same `0b667ab8de94` `@@ -1330,9 +1378,10 @@`
+- flip `ab1764295afa` `@@ -320,17 +320,18 @@`: Replaced in F by 472fc143d13a, whose note says how.
+- flip `5b22481070e5` `@@ -488,7 +505,8 @@`: Replaced in F by e36dfbe53165, whose note says how.
 
 ## test/runtime-linux-engine-selection.test.mjs
 
+- entry `100644 blob`
 - other `5954c6d3861d` `@@ -263,14 +263,14 @@`: The flip's per-platform default test as it is, except its title: 'each kept on the vendor's where no engine this cua drives is installed' is now 'macOS's kept on the vendor's where no engine this cua drives is approved', because H refuses Linux without an engine (#171 M6a). Its context is H's engine_outdated assertion.
+- flip `d41823e921df` `@@ -118,14 +118,14 @@`: Replaced in F by 5954c6d3861d, whose note says how.
 
 ## test/sandbox-probe/m2-mini.test.mjs
 
+- entry `100644 blob`
 - same `848c6b8b784c` `@@ -109,6 +109,7 @@`
 
 ## test/serve-lazy.test.mjs
 
+- entry `100644 blob`
 - same `36774d5ac0d8` `@@ -99,12 +99,15 @@`
 
 ## test/services-engine-client.test.mjs
 
+- entry `100644 blob`
 - same `e93cca672e30` `@@ -17,7 +17,9 @@`
 - same `d141594cec4f` `@@ -51,8 +53,8 @@`
 - same `b362f980921e` `@@ -60,14 +62,14 @@`
@@ -305,6 +387,7 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 
 ## test/services-engine-service.test.mjs
 
+- entry `100644 blob`
 - same `2e30606a1d41` `@@ -51,11 +51,13 @@`
 - same `56337ab2609e` `@@ -101,7 +103,7 @@`
 - same `c84cf2ad19d3` `@@ -148,7 +150,7 @@`
@@ -317,55 +400,55 @@ when its body is byte-identical to a hunk of the flip's own diff in the file, `o
 
 ## Summary
 
-| file | same | other |
-|---|---|---|
-| `.claude-plugin/marketplace.json` | 0 | 1 |
-| `.claude-plugin/plugin.json` | 0 | 1 |
-| `README.md` | 7 | 5 |
-| `docs/evidence/2026-11-23-own-native-engine/hosted.md` | 1 | 0 |
-| `docs/onboarding-new-mac.md` | 6 | 0 |
-| `package.json` | 0 | 1 |
-| `scripts/accept/secret-seed.mjs` | 2 | 0 |
-| `scripts/probe/lib.mjs` | 1 | 0 |
-| `scripts/probe/pinned-engine.mjs` | 1 | 0 |
-| `scripts/repl-parity/selection.mjs` | 2 | 1 |
-| `scripts/sandbox-probe/hosted-gate.sh` | 2 | 0 |
-| `scripts/sandbox-probe/m2-mini.sh` | 2 | 0 |
-| `src/cli.mjs` | 3 | 0 |
-| `src/mcp/connection.mjs` | 2 | 3 |
-| `src/mcp/http.mjs` | 1 | 1 |
-| `src/mcp/server.mjs` | 7 | 0 |
-| `src/mcp/surface.mjs` | 1 | 0 |
-| `src/remote/client.mjs` | 1 | 0 |
-| `src/runtime/doctor-engine.mjs` | 3 | 1 |
-| `src/runtime/doctor.mjs` | 1 | 2 |
-| `src/runtime/engine-build-failure.mjs` | 1 | 0 |
-| `src/runtime/engine-notice.mjs` | 1 | 0 |
-| `src/runtime/engine.mjs` | 4 | 0 |
-| `src/runtime/install.mjs` | 2 | 1 |
-| `src/runtime/launch.mjs` | 1 | 2 |
-| `src/services/engine/client.mjs` | 1 | 0 |
-| `test/accept-macos-selection.test.mjs` | 1 | 0 |
-| `test/accept-serve-engine.test.mjs` | 1 | 0 |
-| `test/doctor-engine.test.mjs` | 5 | 1 |
-| `test/engine-fallback-connection.test.mjs` | 1 | 0 |
-| `test/engine-notice.test.mjs` | 1 | 0 |
-| `test/fixtures/mcp-harness.mjs` | 1 | 0 |
-| `test/mcp-http.test.mjs` | 3 | 0 |
-| `test/mcp-server.test.mjs` | 1 | 0 |
-| `test/probe-pinned-engine.test.mjs` | 1 | 0 |
-| `test/remote-client.test.mjs` | 1 | 0 |
-| `test/repl-parity/selection-lane.test.mjs` | 1 | 0 |
-| `test/repl-parity/selection-oracle.test.mjs` | 4 | 1 |
-| `test/runtime-engine-install.test.mjs` | 7 | 0 |
-| `test/runtime-engine.test.mjs` | 2 | 0 |
-| `test/runtime-launch.test.mjs` | 16 | 2 |
-| `test/runtime-linux-engine-selection.test.mjs` | 0 | 1 |
-| `test/sandbox-probe/m2-mini.test.mjs` | 1 | 0 |
-| `test/serve-lazy.test.mjs` | 1 | 0 |
-| `test/services-engine-client.test.mjs` | 34 | 0 |
-| `test/services-engine-service.test.mjs` | 9 | 0 |
+| file | same | other | flip unpaired |
+|---|---|---|---|
+| `.claude-plugin/marketplace.json` | 0 | 1 | 1 |
+| `.claude-plugin/plugin.json` | 0 | 1 | 1 |
+| `README.md` | 7 | 5 | 5 |
+| `docs/evidence/2026-11-23-own-native-engine/hosted.md` | 1 | 0 | 0 |
+| `docs/onboarding-new-mac.md` | 6 | 0 | 0 |
+| `package.json` | 0 | 1 | 1 |
+| `scripts/accept/secret-seed.mjs` | 2 | 0 | 0 |
+| `scripts/probe/lib.mjs` | 1 | 0 | 0 |
+| `scripts/probe/pinned-engine.mjs` | 1 | 0 | 0 |
+| `scripts/repl-parity/selection.mjs` | 2 | 1 | 1 |
+| `scripts/sandbox-probe/hosted-gate.sh` | 2 | 0 | 0 |
+| `scripts/sandbox-probe/m2-mini.sh` | 2 | 0 | 0 |
+| `src/cli.mjs` | 3 | 0 | 0 |
+| `src/mcp/connection.mjs` | 2 | 3 | 3 |
+| `src/mcp/http.mjs` | 0 | 3 | 2 |
+| `src/mcp/server.mjs` | 7 | 0 | 0 |
+| `src/mcp/surface.mjs` | 1 | 0 | 0 |
+| `src/remote/client.mjs` | 1 | 0 | 0 |
+| `src/runtime/doctor-engine.mjs` | 3 | 1 | 1 |
+| `src/runtime/doctor.mjs` | 1 | 2 | 2 |
+| `src/runtime/engine-build-failure.mjs` | 1 | 0 | 0 |
+| `src/runtime/engine-notice.mjs` | 0 | 1 | 1 |
+| `src/runtime/engine.mjs` | 4 | 0 | 0 |
+| `src/runtime/install.mjs` | 2 | 1 | 1 |
+| `src/runtime/launch.mjs` | 1 | 2 | 2 |
+| `src/services/engine/client.mjs` | 1 | 0 | 0 |
+| `test/accept-macos-selection.test.mjs` | 1 | 0 | 0 |
+| `test/accept-serve-engine.test.mjs` | 1 | 0 | 0 |
+| `test/doctor-engine.test.mjs` | 5 | 2 | 1 |
+| `test/engine-fallback-connection.test.mjs` | 0 | 1 | 1 |
+| `test/engine-notice.test.mjs` | 0 | 1 | 1 |
+| `test/fixtures/mcp-harness.mjs` | 1 | 0 | 0 |
+| `test/mcp-http.test.mjs` | 1 | 3 | 2 |
+| `test/mcp-server.test.mjs` | 1 | 0 | 0 |
+| `test/probe-pinned-engine.test.mjs` | 1 | 0 | 0 |
+| `test/remote-client.test.mjs` | 1 | 1 | 0 |
+| `test/repl-parity/selection-lane.test.mjs` | 1 | 0 | 0 |
+| `test/repl-parity/selection-oracle.test.mjs` | 4 | 1 | 1 |
+| `test/runtime-engine-install.test.mjs` | 7 | 0 | 0 |
+| `test/runtime-engine.test.mjs` | 2 | 0 | 0 |
+| `test/runtime-launch.test.mjs` | 16 | 2 | 2 |
+| `test/runtime-linux-engine-selection.test.mjs` | 0 | 1 | 1 |
+| `test/sandbox-probe/m2-mini.test.mjs` | 1 | 0 | 0 |
+| `test/serve-lazy.test.mjs` | 1 | 0 | 0 |
+| `test/services-engine-client.test.mjs` | 34 | 0 | 0 |
+| `test/services-engine-service.test.mjs` | 9 | 0 | 0 |
 
 Assertion passed: every file of git diff --name-only H F (46) is one of the flip's 46.
-This check's own evidence, set apart: docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs, docs/evidence/2026-11-30-m5-flip-F/report.md, docs/evidence/2026-11-30-m5-flip-F/resolution-notes.json.
-Notes passed: every other hunk has its note, and every note names one.
+This check's own evidence, set apart: docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.mjs, docs/evidence/2026-11-30-m5-flip-F/flip-merge-check.test.mjs, docs/evidence/2026-11-30-m5-flip-F/report.md, docs/evidence/2026-11-30-m5-flip-F/resolution-notes.json.
+Check passed: every unpaired hunk on either side has its note, every note names one, and every entry and binary file is what the flip made it.

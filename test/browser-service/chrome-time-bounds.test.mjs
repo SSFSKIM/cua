@@ -20,6 +20,7 @@ import {performClipboardShortcut} from '../../src/browser-service/paste.mjs';
 import {takeScreenshot} from '../../src/browser-service/screenshot.mjs';
 import {SelectorEngine} from '../../src/browser-service/selectors.mjs';
 import {DEFAULT_CDP_TIMEOUT_MS} from '../../src/chrome/host.mjs';
+import {LOCATOR_DIAGNOSTIC_SCRIPT} from '../../src/cua-api/locator-diagnostic.mjs';
 import {FAKE_INJECTED_SOURCE, el, pageWorld} from './support/page-world.mjs';
 import {onControlledClock} from './support/controlled-clock.mjs';
 import {execute, readyBrowser, serviceOnHost} from './support/service-on-host.mjs';
@@ -202,17 +203,19 @@ test('through the service: the locator diagnostic answers within its 1 s on a ta
   env.ext.holdCdp('Emulation.setFocusEmulationEnabled');
   const started = Date.now();
   await rejection(execute(env.service, {type: 'playwright_evaluate', browser_id: browserId, tab_id: id, selector: 'button', selector_mode: 'all',
-    script: 'return elements.length;', timeout_ms: 1000, diagnostic: true}));
+    script: LOCATOR_DIAGNOSTIC_SCRIPT, timeout_ms: 1000, diagnostic: true}));
   const took = Date.now() - started;
   env.ext.releaseCdp('Emulation.setFocusEmulationEnabled');
   assert.ok(took < 1600, `bounded at its 1 s (${took} ms)`);
 });
 
-test('the client sends its locator diagnostic marked, so the service can bound it', async () => {
+test('only the client\'s own read is the locator diagnostic: its script, marked; a caller\'s option is not forwarded', async () => {
   const source = await import('node:fs').then(fs => fs.readFileSync(new URL('../../src/cua-api/browser-client.mjs', import.meta.url), 'utf8'));
-  const actionError = source.slice(source.indexOf('async actionError('), source.indexOf('async actionError(') + 1500);
-  assert.match(actionError, /timeoutMs: 1000,\s*diagnostic: true,/);
-  assert.match(source, /\.\.\.\(r\?\.diagnostic === true \? \{diagnostic: true\} : \{\}\)/);
+  const read = source.slice(source.indexOf('async #locatorDiagnostic('), source.indexOf('async actionError('));
+  assert.match(read, /script: LOCATOR_DIAGNOSTIC_SCRIPT,[\s\S]*timeout_ms: 1000,\s*diagnostic: true,/);
+  const start = source.indexOf('async evaluateAll(');
+  const evaluateAll = source.slice(start, source.indexOf('\n  }\n', start));
+  assert.doesNotMatch(evaluateAll, /\bdiagnostic\s*:|\.diagnostic\b/);
 });
 
 // --- P2-1, P2-3: the reclaim inside the cap; readying decided by the engine's use ----------------------------------------

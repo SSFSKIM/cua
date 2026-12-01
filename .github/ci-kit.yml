@@ -262,6 +262,7 @@ gates:
       - "src/repl-host/**"
       - "src/cua-api/browser-api.mjs"
       - "src/cua-api/browser-client.mjs"
+      - "src/cua-api/locator-diagnostic.mjs"   # the locator diagnostic the client sends and the service runs
       - "src/cua-api/bind-tab.mjs"
       - "src/cua-api/documentation.mjs"
       - "docs/cua-api/**"

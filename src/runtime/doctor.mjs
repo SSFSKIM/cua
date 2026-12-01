@@ -29,7 +29,7 @@
 // computer surface on macOS the selection follows the native engine's table (#117, launch.mjs nativeEngineFor; `engine`
 // reaches it, for tests): the session's sentence then names the engine it drives after the host's explanation
 // (`; native engine ENGINE (REASON): ...`), and the row also warns where a default cua engine keeps the vendor host and
-// engine (engine_not_installed). The engine's own row is `engine` (src/runtime/doctor-engine.mjs), whose effective
+// engine (engine_not_installed, or engine_outdated: an approved engine older than the service drives, #117 R4). The engine's own row is `engine` (src/runtime/doctor-engine.mjs), whose effective
 // selection is this row's session selection, reported beside the preferred engine: with cua's engine preferred, its approved bundle, the signature as a match, whether the socket's owner is the approved bundle, the three
 // grants, the probe's ability, the route-4 overrides and the apps routeAdvice names; else why it is not in use. Its
 // facts are also the report's `engine` object. The two rows share one read of the approved engine. On Linux (#171) the
@@ -81,6 +81,7 @@ import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {CuaError} from './errors.mjs';
 import {engineDirectory, installedFrom, readApprovedLocation, shortBuild} from './engine.mjs';
+import {outdatedRemedy, pendingEngine} from './engine-minimum.mjs';
 import {defaultEngineRecords, defaultInspectEngine, engineCheck} from './doctor-engine.mjs';
 import {homeLayout, realHome} from './layout.mjs';
 import {BROWSER_SERVICE, BROWSER_SERVICE_IMPL_DIR, COMPAT_EXECUTABLE, compatExecutable, CUA_API_DIR, CUA_API_DOCS_DIR, REPL_HOST_DIR, SANDBOX_DIR, SERVICE_SUPPORT_DIRS, SKY_SERVICE, NODE_FLOOR, assertRunOutsideVendorTree, linuxDenyList, linuxHomeRoots, ownHostNode, replHostFor} from './launch.mjs';
@@ -236,8 +237,11 @@ function sharedEngineInputs(engine = {}, env) {
   let location;
   const once = () => (location ??= {value: read()}).value;
   const installed = engine.installed ?? (() => { try { return installedFrom(once()); } catch { return null; } });
-  let answer;
-  return {...engine, location: once, installed: () => (answer ??= {value: installed()}).value};
+  // The build pending beside the approved one (files only, no codesign), read at most once for the selection and the
+  // engine row.
+  const pending = engine.pending ?? (() => pendingEngine({dir: engineDirectory(env.HOME || homedir())}));
+  let answer, pendingAnswer;
+  return {...engine, location: once, installed: () => (answer ??= {value: installed()}).value, pending: () => (pendingAnswer ??= {value: pending()}).value};
 }
 
 const ROLLBACK = 'CUA_REPL_HOST=vendor keeps the vendor host';
@@ -249,6 +253,8 @@ const REPL_HOST_REASONS = {
   linux: () => 'CUA_REPL_HOST is unset, and cua\'s own host is the only one on Linux (the browser surface, if on, uses cua\'s browser service; the vendor host is retired there, #115)',
   browser_only: () => `CUA_REPL_HOST is unset, and cua's own host is the default for a browser-only session; ${ROLLBACK}`,
   own_host_node_unavailable: ({nodeTried}) => `CUA_REPL_HOST is unset, and this session would default to cua's own host, but cua's own host needs Node ${NODE_FLOOR} or later and none was found (${nodeTried.join(', ')}), so it keeps the vendor host. To move it to cua's own host, run \`cua install\` (it installs the pinned Node ${NODE_FLOOR} for it under $CUA_HOME/node), install Node ${NODE_FLOOR} or later yourself, or set CUA_NODE to the absolute path of one`,
+  // #117 M5, R4: the default cua engine's approved engine is older than the service drives.
+  engine_outdated: ({engine}) => `the default engine is cua's, but the approved engine on this Mac is version ${engine.outdated.engineVersion}, older than ${engine.minimum}, the oldest this cua drives, so this session keeps the vendor host and engine until a newer one is approved: ${outdatedRemedy(engine.pending, engine.minimum)}`,
 };
 
 // The native engine a macOS computer selection drives, after the host's explanation.

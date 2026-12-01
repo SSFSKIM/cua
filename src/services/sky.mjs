@@ -19,7 +19,8 @@
 // The stored value is read from the connection's secret store (src/secrets/store.mjs, the directory the launcher
 // names) and placed in a copy of the request handed to the vendor. On macOS that copy also carries `concealed: true`,
 // which tells cua's engine the text is a secret: it is never pasted, and is keyed only under an input source the engine
-// reads reliably, else refused before anything is entered (concealedInputUnavailable); the vendor's service reads only
+// reads reliably and into an app that takes every character of it (ruling 1128), else refused before anything is entered
+// (concealedInputUnavailable, its cause in the meta's concealedRefusal); the vendor's service reads only
 // the fields it names and ignores the mark. sky_linux gets exactly its pinned shape. Everything else is delegated
 // untouched: other methods, other fields, text that merely contains a marker, and arbitrary JavaScript, which is never
 // scanned.
@@ -59,7 +60,9 @@ import {realpathSync, statSync} from 'node:fs';
 import {isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {parseReference} from '../secrets/reference.mjs';
-import {createLinuxPolicy} from './engine/policy.mjs';
+import {errorNameOf} from './engine/error-names.mjs';
+import {APPROVAL_META, createLinuxPolicy} from './engine/policy.mjs';
+import {readInterruption} from './engine/interruption.mjs';
 import {
   SecretInputError, NOTHING_ENTERED, isPlainObject, propertyKey, matchesShape, refuseUnusable, unavailable, readFailure, inputFailed, inputFailedUnentered, concealedInputUnavailable,
   interventionKind, userIntervened, secretMayShow, secretUnentered, secretsFromEnv,
@@ -186,10 +189,12 @@ function launchAppId(request) {
 // names the XDG data directories it is found in. On Linux the approvals are asked through `nodeRepl` (the trusted
 // worker's: createElicitation, requestMeta).
 // On macOS every request's time through handleRpc, success or failure, is set as `cua/serviceMs` through
-// `setResponseMeta` (the trusted worker's nodeRepl.setResponseMeta, on either host) read with `now`. `cuaEngine` says
-// the selected backend's record that nothing was posted is one a failure's diagnostic may rest on (engineRecordTrusted:
-// cua's macOS engine, or cua's Linux service on the engine the launch verified); with any other backend every failure
-// after substitution may have entered the secret.
+// `setResponseMeta` (the trusted worker's nodeRepl.setResponseMeta, on either host) read with `now`, and beside it
+// `cua/errorName`: the engine's name for the error the request threw (./engine/error-names.mjs), else null. On either
+// platform a substituted request clears `cua/approval` through it before its own checks. `cuaEngine`
+// says the selected backend's record that nothing was posted is one a failure's diagnostic may rest on
+// (engineRecordTrusted: cua's macOS engine, or cua's Linux service on the engine the launch verified); with any other
+// backend every failure after substitution may have entered the secret.
 export function createSkyService({loadVendor, secrets, secretsUnavailable = null, platform = process.platform, env = process.env, cuaEngine = false,
   nodeRepl = globalThis.nodeRepl, openApplication = target => globalThis.nodeRepl.launchServices.openApplication(target),
   now = () => performance.now(), setResponseMeta = meta => globalThis.nodeRepl?.setResponseMeta?.(meta)}) {
@@ -217,13 +222,22 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
   // cua/serviceMs (the native engine spec's Design, "Result meta"): everything below the wrapper, the service's policy
   // and approval and the engine together, so a single-call row separates the host's transport from it, on the vendor's
   // engine and on cua's alike. Response meta merges by key per execution, so a multi-call cell keeps its last call's.
+  // cua/errorName: the engine's own name for the error the call threw, set before the rejection leaves the service, since
+  // the trusted worker passes on a rejection's message alone (on either host) and the cell catches a plain Error. Every
+  // call sets it, null when the call succeeded or its error is not an engine error of a known name (the wrapper's own
+  // diagnostics among them), so a name never outlives its call. The rejection itself, and every result, is the service's
+  // unchanged.
   async function handleRpc(request) {
     if (platform !== 'darwin') return delegate(request);
     const started = now();
+    let errorName = null;
     try {
       return await delegate(request);
+    } catch (error) {
+      errorName = errorNameOf(error);
+      throw error;
     } finally {
-      setResponseMeta({'cua/serviceMs': Math.round((now() - started) * 1000) / 1000});
+      setResponseMeta({'cua/serviceMs': Math.round((now() - started) * 1000) / 1000, 'cua/errorName': errorName});
     }
   }
 
@@ -239,6 +253,10 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     }
 
     const {method, rule, field, input, reference} = plan;
+    // The checks below can refuse before the policy's own reset (the service's on macOS, `approved` on Linux), and
+    // response meta merges by key across a cell's calls: cleared here first, so a refused call never carries an earlier
+    // call's approval as its own (the whole-branch review's scalpel-3#4).
+    setResponseMeta({[APPROVAL_META]: null});
     refuseUnusable(reference);
     checkShape(plan);
     if (secretsUnavailable) throw unavailable(secretsUnavailable);
@@ -256,14 +274,18 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
       // record rides on the SkyComputerUseError's input meta; on Linux on the meta cua's Linux client puts on the error
       // it raises for the engine's failure (./engine/linux/client.mjs, #604), the only error there that has one.
       const unentered = cuaEngine && (platform === 'linux' || error?.name === 'SkyComputerUseError') && secretUnentered(error?.meta);
-      // cua's engine refused the concealed request before entering anything: no keyed route it trusts, and no paste.
-      if (kind === 'concealedInputUnavailable' && unentered) throw concealedInputUnavailable(method, reference.label);
+      // cua's engine refused the concealed request before entering anything: no keyed route it trusts, and no paste. Its
+      // meta names the cause (ruling 1128), a fixed word that only picks the sentence.
+      if (kind === 'concealedInputUnavailable' && unentered) throw concealedInputUnavailable(method, reference.label, error.meta.concealedRefusal);
       // Which warning a failure that may have entered part of the secret carries (secretMayShow): a password field that
       // may now show it (#414), or text not confirmed where it went, which every other such failure gets too.
       const mayShow = (method === 'type_text' && error?.name === 'SkyComputerUseError' ? secretMayShow(error.meta) : null) ?? 'unplaced';
       // The user intervened: which of its two sentences, so the model knows whether to wait or to re-query.
+      // #212: cua's engine's account of where it stopped and what may have taken effect, when it gives one; read from cua's
+      // engine alone, as its record is, and only described: what was entered is `unentered` (ruling 1268).
       const intervened = kind === 'userIntervened' ? interventionKind(error.message) : null;
-      if (intervened) throw userIntervened(method, reference.label, intervened, unentered, mayShow);
+      const interruption = intervened && cuaEngine && error?.name === 'SkyComputerUseError' ? readInterruption(error.meta) : null;
+      if (intervened) throw userIntervened(method, reference.label, intervened, unentered, mayShow, interruption);
       if (unentered) throw inputFailedUnentered(method, reference.label, kind);
       throw inputFailed(method, reference.label, kind, mayShow);
     }

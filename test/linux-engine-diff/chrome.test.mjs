@@ -203,7 +203,7 @@ test('a browser that outlives SIGTERM is killed, checked again just before, and 
   }
 });
 
-test('real processes: the stop reads /proc, ends the process carrying the run\'s profile and never one carrying another', { skip: !HAS_PROC && 'no /proc here' }, async () => {
+test('real processes: the stop reads /proc, ends the process carrying the run\'s profile and never one carrying another', { skip: !HAS_PROC && 'Linux only: the run\'s Chrome stop reads /proc/<pid>/exe and cmdline' }, async () => {
   const d = dirs();
   // a program that only waits, standing in for Chrome: its command line is what it was given
   const standIn = join(d.outside, 'stand-in.js');
@@ -271,7 +271,7 @@ setTimeout(() => process.exit(0), 20000);
   return { dir, calls: () => lines(log), envs: () => lines(envLog) };
 }
 
-test("a run's Chrome windows: one instance on the run's profile and the run's home, stopped and both removed at the run's end, the person's HOME untouched", { skip: !HAS_PROC && 'no /proc here' }, async () => {
+test("a run's Chrome windows: one instance on the run's profile and the run's home, stopped and both removed at the run's end, the person's HOME untouched", { skip: !HAS_PROC && 'Linux only: the run\'s Chrome stop reads /proc/<pid>/exe and cmdline' }, async () => {
   const fake = fakeChromeOnPath();
   // the person's HOME, as the harness inherits it
   const home = mkdtempSync(join(tmpdir(), 'cua171-chrome-home-'));

@@ -92,6 +92,18 @@ gates:
     paths:
       - "native/engine/**"
       - ".github/ci-kit.yml"
+  # #117 M5 (R4): a change to the macOS engine's program (native/engine/ less its Tests/) raises engineVersion in
+  # Version.swift above the base's, so an approved engine's version tells the service's minimum
+  # (src/services/engine/client.mjs MIN_ENGINE_VERSION) whether it can drive it. scripts/engine-version-check.mjs
+  # compares CI_KIT_BASE..CI_KIT_HEAD; its decision's tests run in `test`.
+  - name: engine-version
+    lane: hosted
+    timeout: 10
+    run: node scripts/engine-version-check.mjs
+    paths:
+      - "native/engine/**"
+      - "scripts/engine-version-check.mjs"
+      - ".github/ci-kit.yml"
   # #171: cua's own Linux engine (native/linux-engine/, Rust) formatted, built in release for the musl target as the
   # release workflow (.github/workflows/linux-engine.yml) builds it, and its tests run: the unit tests, and under Xvfb
   # with a session bus and AT-SPI the live ones (a GTK 3 window's tree read, a background key read back through the
@@ -300,3 +312,49 @@ gates:
     lane: hosted-macos
     timeout: 50
     run: PARITY_STRESS=cpu:2 sh scripts/repl-parity/hosted/hosted.sh browser
+  # #117 M5, T11a: the M4/M5 pre-flight's sitting E, the macOS default-selection mode
+  # (scripts/accept/macos-default-selection.mjs), its fixture lane: a selection check, not the hosted+ witness. Which
+  # engine and host a default macOS computer session selects, read from `cua doctor --json` on four scratch homes: a
+  # fixture approved engine at the service's minimum (cua's engine on cua's own host, by default; the synthetic bundle's
+  # inspection is recorded, not judged) and the three fallbacks to the vendor's host and engine (no approved engine, no
+  # Node 24, an engine below the minimum). It fails on every commit before the flip, where macOS's default is the
+  # vendor's, and passes on the flip; the sitting runs it on both. The no-Node home runs cua on the runner's cached
+  # Node 22. Nothing is launched or captured and no TCC row is written. Dispatch only, its verdict evidence:
+  # `ci-gate <sha> --gates default-selection`.
+  - name: default-selection
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 15
+    run: |
+      set -eu
+      older=$(ls -d "$RUNNER_TOOL_CACHE"/node/22.*/*/bin/node 2>/dev/null | tail -n 1)
+      [ -n "$older" ] || { echo "default-selection: no Node 22 in the runner's tool cache" >&2; exit 1; }
+      node scripts/accept/macos-default-selection.mjs --older-node "$older" --out default-selection-out/report.json
+    artifacts: ["default-selection-out/**"]
+  # #117 M5, T11a: sitting E's approved lane, the hosted+ witness of the cua row
+  # (scripts/accept/macos-default-selection-hosted.sh): the run's own engine built and approved in a disposable home
+  # under the runner's temp directory, then the mode with --approved-home, doctor's inspection of that bundle judged
+  # too, by its facts, the ad-hoc signature's warning expected (doctor launches and stops it). CUA_HOSTED_APPROVE is
+  # T10b′'s hosted approval (scripts/hosted-sittings.mjs approve: the engine's TCC rows, the relaunch, two passes; exit 3
+  # when it could not approve, never the judge's FAIL), which needs M4's hosted bundle build: run after M4 merges. The
+  # same lane runs in sitting E's job of .github/workflows/m5-sittings.yml. The TCC writer reads the owner's O0 entry
+  # only from the design spec pinned first (`pin-decision`: the entry's own commit, fetched here; its env file read as
+  # data, never sourced as shell). Dispatch only:
+  # `ci-gate <sha> --gates default-selection-approved`.
+  - name: default-selection-approved
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 30
+    env:
+      CUA_HOSTED_APPROVE: node scripts/hosted-sittings.mjs approve
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "default-selection-approved: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      sh scripts/accept/macos-default-selection-hosted.sh
+    artifacts: ["default-selection-approved-out/**"]

@@ -195,6 +195,8 @@ struct ActivationSystem {
     hitTest(application: pid, at: point).map { ActivationHit(role: attribute($0, kAXRoleAttribute) as? String, actions: establishedActionNames(of: $0)) }
   }
   var now: () -> Double = monotonicMilliseconds
+  /// The events of an activation's own click at a target (empty when AppKit made none, `clickEvents`).
+  var activationClickEvents: (ClickTarget) -> [CGEvent] = { clickEvents($0, button: .left, count: 1, flags: []) }
   var sleep: (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) }
   /// Seconds since the last input of any type on the HID system state: a person's input since an action's events stops
   /// the delivery guard's repairs after the hold's release.
@@ -453,6 +455,36 @@ private struct OpenHold {
   /// events and the ceiling; main's cap for any other hold.
   func capMs(eventsAt posted: Double) -> Double {
     untilOrderReadsBack ? min(posted - startedAt + activationPointHoldCapMs, activationPointHoldCeilingMs) : activationHoldCapMs
+  }
+}
+
+/// The fake activations' own posts made on the calling thread (#212): subtype 1, the activation's clicks (at the
+/// window's activation point, or the inert one outside its frame, early, on a join or as a hold unwinds), and subtype 2
+/// as an activation ends (a per-action lease's as it unwinds included, which no span's release count sees: the
+/// whole-branch review's scalpel-5#2). A request runs on its connection's thread, so the change across a request is what
+/// that request posted, whichever holder's activation it ran, joined or released; a joiner that shares an activation and
+/// consumes no arm posts nothing, and a release another holder outlives posts no deactivation.
+final class ActivationPosts {
+  var activations = 0
+  var clicks = 0
+  var deactivations = 0
+
+  static var current: ActivationPosts {
+    let key = "cua.activationPosts"
+    if let posts = Thread.current.threadDictionary[key] as? ActivationPosts { return posts }
+    let posts = ActivationPosts()
+    Thread.current.threadDictionary[key] = posts
+    return posts
+  }
+
+  /// This thread's counts now, to read the effects since.
+  static var reading: (activations: Int, clicks: Int, deactivations: Int) { (current.activations, current.clicks, current.deactivations) }
+
+  /// The effects posted on this thread since `since` (a `reading`).
+  static func effects(since: (activations: Int, clicks: Int, deactivations: Int)) -> [InputEffect] {
+    let now = current
+    return (now.activations > since.activations ? [.activation] : []) + (now.clicks > since.clicks ? [.activationClick] : [])
+      + (now.deactivations > since.deactivations ? [.activationRelease] : [])
   }
 }
 
@@ -819,6 +851,7 @@ final class FakeActivation {
     guard activated, system.frontmost() != pid else { return true }
     consumeArm(.release)
     guard post(subtype: NSEvent.EventSubtype.applicationDeactivated.rawValue) else { return false }
+    ActivationPosts.current.deactivations += 1
     activated = false
     return true
   }
@@ -831,7 +864,7 @@ final class FakeActivation {
   /// click goes to the process alone: the agent cursor is told of an action's own events by its route (`announce`),
   /// never of this one.
   private func postActivation(_ planned: PlannedClick) {
-    post(subtype: NSEvent.EventSubtype.applicationActivated.rawValue)
+    if post(subtype: NSEvent.EventSubtype.applicationActivated.rawValue) { ActivationPosts.current.activations += 1 }
     activated = true
     epoch = realEpoch?()  // right after subtype 1: a real event from here on supersedes this activation
     activatedAt = system.now()
@@ -873,7 +906,10 @@ final class FakeActivation {
 
   private func postClick(at point: CGPoint) {
     let target = ClickTarget(point: point, windowFrame: windowFrame, windowID: windowID, pid: pid)
-    _ = postToProcess(clickEvents(target, button: .left, count: 1, flags: []), pid: pid, post: system.post)
+    let events = system.activationClickEvents(target)
+    _ = postToProcess(events, pid: pid, post: system.post)
+    // #212: counted only when its events went; AppKit can make none.
+    if !events.isEmpty { ActivationPosts.current.clicks += 1 }
     clickPostedAt = system.now()
   }
 

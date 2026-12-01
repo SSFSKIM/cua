@@ -92,16 +92,24 @@ final class InterventionRuleTests: XCTestCase {
     XCTAssertEqual(interventionVerdict(last: last, cleared: 3, now: 16_000), .proceed, "cleared at or after the event")
   }
 
+  /// The vendor's sentence opens each answer; #212's clause follows it: nothing done before the action, else a stop
+  /// part-way and what may have taken effect (InterruptionEffectsTests).
   func testTheVendorsSentencesAndCode() {
     let still = stillInteracting("/Applications/TextEdit.app")
     XCTAssertEqual(still.code, -10016)
     XCTAssertEqual(still.errorName, "userIntervened")
-    XCTAssertEqual(still.message, "The user is still interacting with '/Applications/TextEdit.app'. Wait 5 seconds and retry.")
+    XCTAssertEqual(still.message, "The user is still interacting with '/Applications/TextEdit.app'. Wait 5 seconds and retry."
+                   + " The requested input was refused before its first step.")
+    let refused = userChanged("/Applications/TextEdit.app", phase: .beforeAction)
+    XCTAssertEqual(refused.code, -10016)
+    XCTAssertEqual(refused.message, "The user changed '/Applications/TextEdit.app'. Re-query the latest state with `get_app_state` before sending more actions."
+                   + " The requested input was refused before its first step.")
     let changed = userChanged("/Applications/TextEdit.app")
     XCTAssertEqual(changed.code, -10016)
     XCTAssertEqual(changed.errorName, "userIntervened")
     XCTAssertEqual(changed.message,
-                   "The user changed '/Applications/TextEdit.app'. Re-query the latest state with `get_app_state` before sending more actions.")
+                   "The user changed '/Applications/TextEdit.app'. Re-query the latest state with `get_app_state` before sending more actions."
+                   + " The action was stopped part-way. Any step it had begun may have taken effect. Nothing was undone.")
   }
 }
 
@@ -180,7 +188,7 @@ final class InterventionGuardTests: XCTestCase {
 
   func testThePreActionCheckRefusesUntilARequeryAfterAnIntervention() {
     XCTAssertThrowsError(try InterventionGuard.check(app: app, cleared: 0, now: 9_000, latest: { AttributedEvent(sequence: 1, at: 1_000) })) { error in
-      XCTAssertEqual((error as? EngineError)?.message, userChanged(app).message)
+      XCTAssertEqual((error as? EngineError)?.message, userChanged(app, phase: .beforeAction).message, "a refusal before the action")
     }
     XCTAssertNoThrow(try InterventionGuard.check(app: app, cleared: 1, now: 9_000, latest: { AttributedEvent(sequence: 1, at: 1_000) }))
   }
@@ -408,6 +416,40 @@ final class KeyedSequenceStopTests: XCTestCase {
     XCTAssertNil(meta.entered)
     XCTAssertEqual(meta.enteredRange?.low, 0)
     XCTAssertEqual(meta.enteredRange?.high, 4)
+  }
+
+  /// #186's every-boundary sweep under #616's rule (rulings 1291, 1299): a switch seen before any event, the check after
+  /// the last included, says 0 only while no key down has gone out, and otherwise states no number: no `entered`, the
+  /// range the whole text. The meta and the sentence agree.
+  func testASourceChangeAtEveryEventBoundaryStatesZeroOnlyBeforeAnyKeyDown() {
+    let typed = units(2) + [TypedUnit(press: nil, text: [0xD83D, 0xDE00], consumed: 2)] + units(1)
+    let total = typed.reduce(0) { $0 + $1.consumed }
+    let checks = typed.count * 4 + 1  // before every event, and after the last
+    for switchedBefore in 0..<checks {
+      var meta = meta()
+      var checked = 0
+      var downs = 0
+      var message: String?
+      XCTAssertThrowsError(try keyText(typed, concealed: false,
+                                       checkSource: { _, _ in
+                                         defer { checked += 1 }
+                                         if checked >= switchedBefore { throw InputSourceChange() }
+                                       },
+                                       checkIntervention: {}, post: { if $0.kind == .down { downs += 1 }; return true }, pause: {}, meta: &meta)) { error in
+        XCTAssertEqual((error as? EngineError)?.errorName, "inputSourceChanged")
+        message = (error as? EngineError)?.message
+      }
+      if downs == 0 {
+        XCTAssertEqual(meta.entered, 0, "switch seen at check \(switchedBefore)")
+        XCTAssertNil(meta.enteredRange, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(message, inputSourceChanged(.nothing, total: total, concealed: false).message, "switch seen at check \(switchedBefore)")
+      } else {
+        XCTAssertNil(meta.entered, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(meta.enteredRange?.low, 0, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(meta.enteredRange?.high, total, "switch seen at check \(switchedBefore)")
+        XCTAssertEqual(message, inputSourceChanged(.unconfirmed, total: total, concealed: false).message, "switch seen at check \(switchedBefore)")
+      }
+    }
   }
 
   /// press_key: the check runs between presses of a sequence, so `cmd+a Delete` stops before Delete.

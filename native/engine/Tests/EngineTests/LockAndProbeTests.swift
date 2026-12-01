@@ -128,13 +128,15 @@ final class FocusProbeTests: XCTestCase {
     var windows: [(pid: pid_t, frame: CGRect)?]
     var elementWindows: [(pid: pid_t, frame: CGRect)?]
     var value: String?
+    var title: String?
     var valueReads = 0
     private var readings = 0, polls = 0
 
-    init(windows: [(pid: pid_t, frame: CGRect)?], elementWindows: [(pid: pid_t, frame: CGRect)?], value: String?) {
+    init(windows: [(pid: pid_t, frame: CGRect)?], elementWindows: [(pid: pid_t, frame: CGRect)?], value: String?, title: String? = nil) {
       self.windows = windows
       self.elementWindows = elementWindows
       self.value = value
+      self.title = title
     }
 
     var source: FocusSource {
@@ -142,7 +144,8 @@ final class FocusProbeTests: XCTestCase {
         reading: {
           let window = self.windows[min(self.readings, self.windows.count - 1)]
           self.readings += 1
-          return FocusReading(appPid: window?.pid, bundleIdentifier: "io.github.ssfskim.cua.fixture.electron", windowPid: window?.pid, windowFrame: window?.frame)
+          return FocusReading(appPid: window?.pid, bundleIdentifier: "io.github.ssfskim.cua.fixture.electron", windowPid: window?.pid, windowFrame: window?.frame,
+                              windowTitle: self.title)
         },
         focusedElement: {
           let window = self.elementWindows[min(self.polls, self.elementWindows.count - 1)]
@@ -159,6 +162,30 @@ final class FocusProbeTests: XCTestCase {
   private func report(_ focus: ScriptedFocus, named: NamedWindow?) -> [String: Any] {
     var clock: Double = 0
     return focusReport(named: named, source: focus.source, now: { clock }, sleep: { clock += $0 })
+  }
+
+  /// Ruling 1383's reading: the focused window's role, and with a sheet focused whether its AXParent is the named window
+  /// by pid and bounds, that parent's title leaving as its hash only then (the identity the keystroke probe checks through
+  /// the sheet). A parent unread is reported as unread; no sheet focused reports no parent.
+  func testAFocusedSheetReportsWhetherItsParentIsTheNamedWindow() {
+    let sheetFrame = CGRect(x: 60, y: 48, width: 200, height: 150)
+    func sheetReport(_ parent: ParentWindow?) -> [String: Any] {
+      let source = FocusSource(reading: { FocusReading(appPid: 7, bundleIdentifier: nil, windowPid: 7, windowFrame: sheetFrame, windowTitle: nil, windowRole: "AXSheet",
+                                                       sheetParent: parent) }, focusedElement: { nil })
+      var clock: Double = 0
+      return focusReport(named: named, source: source, now: { clock }, sleep: { clock += $0 })
+    }
+    let onNamed = sheetReport(ParentWindow(pid: 7, frame: named.bounds, title: "notes"))
+    XCTAssertEqual(onNamed["named"] as? Bool, false, "the sheet itself is not the named window")
+    XCTAssertEqual((onNamed["focusedWindow"] as? [String: Any])?["role"] as? String, "AXSheet")
+    XCTAssertEqual((onNamed["sheetParent"] as? [String: Any])?["named"] as? Bool, true)
+    XCTAssertEqual((onNamed["sheetParent"] as? [String: Any])?["titleHash"] as? String, valueHash("notes"))
+    let onOther = sheetReport(ParentWindow(pid: 7, frame: sheetFrame.insetBy(dx: -40, dy: -40), title: "other"))
+    XCTAssertEqual((onOther["sheetParent"] as? [String: Any])?["named"] as? Bool, false)
+    XCTAssertTrue((onOther["sheetParent"] as? [String: Any])?["titleHash"] is NSNull, "never another window's title")
+    XCTAssertTrue(sheetReport(nil)["sheetParent"] is NSNull, "a parent unread")
+    let plain = report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "x"), named: named)
+    XCTAssertNil(plain["sheetParent"], "no sheet focused")
   }
 
   /// The value is read only when the focused window is the named one; otherwise it is never read, and only pids and
@@ -181,6 +208,17 @@ final class FocusProbeTests: XCTestCase {
     let unnamed = ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "x")
     XCTAssertTrue(report(unnamed, named: nil)["valueHash"] is NSNull)
     XCTAssertEqual(unnamed.valueReads, 0, "with no window named, no value is read")
+  }
+
+  /// Ruling 1362 (r6 item 4): the named window's title leaves as its SHA-256 alone (`titleHash`), the identity the harness
+  /// hands the keystroke probe; only for the named window, never printed itself, null when unread.
+  func testTheNamedWindowsTitleLeavesAsItsHashAlone() {
+    let found = report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "v", title: "notes"), named: named)
+    XCTAssertEqual(found["titleHash"] as? String, valueHash("notes"))
+    XCTAssertFalse(found.values.contains { ($0 as? String) == "notes" }, "the title itself is never printed")
+    XCTAssertTrue(report(ScriptedFocus(windows: [otherWindow], elementWindows: [otherWindow], value: "v", title: "other"), named: named)["titleHash"] is NSNull)
+    XCTAssertTrue(report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "v", title: nil), named: named)["titleHash"] is NSNull)
+    XCTAssertTrue(report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "v", title: "notes"), named: nil)["titleHash"] is NSNull)
   }
 
   /// The focus moves to another window during the wait: the check before each read stops it, and no hash is reported

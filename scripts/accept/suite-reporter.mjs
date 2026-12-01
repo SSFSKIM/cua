@@ -16,8 +16,9 @@ export default async function* reporter(source) {
       if (failures++ < 100) yield FAILURE_PREFIX + JSON.stringify(failureDiagnostic(data, {root})) + '\n';
       else truncated = true;
     }
+    // A skipped suite apart from a skipped test: node:test counts only tests among the skipped (lib.mjs skipReasons).
     if ((type === 'test:pass' || type === 'test:fail') && data.skip)
-      yield `ok ${++skips} - skipped test # SKIP${typeof data.skip === 'string' ? ' ' + diagnosticName(data.skip) : ''}\n`;
+      yield `ok ${++skips} - skipped ${data.details?.type === 'suite' ? 'suite' : 'test'} # SKIP${typeof data.skip === 'string' ? ' ' + diagnosticName(data.skip) : ''}\n`;
     // Per-file summaries also arrive; only the root summary describes the whole invocation.
     if (type === 'test:summary' && data.file === undefined) {
       yield COMPLETE_PREFIX + truncated + '\n';

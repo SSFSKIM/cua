@@ -210,8 +210,9 @@ import {SEATBELT_EXEC} from '../sandbox/seatbelt.mjs';
 import {helperFor} from '../sandbox/linux.mjs';
 import {removeCompatSettings, SESSION_ID, writeCompatSettings} from '../sandbox/compat-settings.mjs';
 import {engineDirectory, enginePaths, installedEngine} from './engine.mjs';
+import {outdatedRemedy, pendingEngine} from './engine-minimum.mjs';
 import {engineSettingsPath, readEngineSettings} from './engine-sign.mjs';
-import {plistString} from '../services/engine/client.mjs';
+import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION, belowMinimum, plistString} from '../services/engine/client.mjs';
 import {cursorContext, cursorEnv} from './cursor-identity.mjs';
 
 export {NODE_FLOOR};
@@ -468,11 +469,12 @@ export function replHostFor({platform, arch = process.arch, surfaces, ambient, h
 // service loaded in the vendor trusted worker (comparison A's lane). With no Node 24 an explicit cua engine is refused
 // (repl_host_node, naming CUA_REPL_HOST=vendor), never moved to the vendor engine; a default one keeps the vendor host
 // and engine with a warning until M6 (`own_host_node_unavailable`), as does a default with no approved engine
-// (`engine_not_installed`, nativeEngineFor's).
+// (`engine_not_installed`, nativeEngineFor's) or one older than the service drives (`engine_outdated`, R4).
+const ENGINE_FALLBACKS = ['engine_not_installed', 'engine_outdated'];
 function macosComputerHost({requested, ambient, resolveOwnNode, engine}) {
   const selected = nativeEngineFor({env: ambient, requestedHost: requested, ...engine});
   if (selected.engine === 'vendor') {
-    const reason = selected.reason === 'engine_not_installed' ? 'engine_not_installed' : requested === 'vendor' ? 'explicit' : 'macos_native_peer_requires_vendor';
+    const reason = ENGINE_FALLBACKS.includes(selected.reason) ? selected.reason : requested === 'vendor' ? 'explicit' : 'macos_native_peer_requires_vendor';
     return {host: 'vendor', reason, engine: selected};
   }
   if (requested === 'vendor') return {host: 'vendor', reason: 'explicit', engine: selected};
@@ -537,9 +539,21 @@ const engineSource = (reason, value) => (reason === 'settings' ? `"engine": "${v
 //   leads, under it is invalid_setting, and an installed engine whose path, or whose install record's, leads there
 //   engine_not_installed, each refused before anything there is stat-ed, read or run (outsideVendorTree); what follows
 //   uses only the path the guard resolved.
-export function nativeEngineFor({env, platform = 'darwin', home, requestedHost = null, defaultEngine = defaultNativeEngine(platform), config = () => readEngineSettings({env}), installed, installedVersion, probeTimeoutMs}) {
+//
+// On macOS the same rule binds the approved engine (#117 M5, R4), at selection: it must be at least `minimumVersion`
+// (MIN_MACOS_ENGINE_VERSION, the oldest cua's macOS service drives, src/services/engine/client.mjs; the parameter is a seam
+// for tests), by the bundle's engineVersion, and a version this cua cannot read counts as older. An older one refuses an
+// explicit setting, or CUA_REPL_HOST=cua (engine_outdated), and keeps the default on the vendor engine (reason
+// `engine_outdated`, status `warn`, carrying `outdated`, the approved engine's {bundlePath, engineVersion, build},
+// `minimum` and `pending`). The remedy turns on `pending`, the build pending beside the approved one, asked only then
+// (engine-minimum.mjs pendingEngine by default, files only): one at or above the minimum needs only `cua engine
+// approve`, else `cua install --engine` builds one first (ruling 1118; outdatedRemedy). An approved engine at or above
+// the minimum is driven whatever is pending. The service's client checks the minimum again at each connect.
+export function nativeEngineFor({env, platform = 'darwin', home, requestedHost = null, defaultEngine = defaultNativeEngine(platform), config = () => readEngineSettings({env}), installed, installedVersion, probeTimeoutMs, pending,
+  minimumVersion = MIN_MACOS_ENGINE_VERSION}) {
   if (platform === 'linux') return linuxEngineFor({env, home, defaultEngine, config, installed, installedVersion, probeTimeoutMs});
   installed ??= () => installedEngine({dir: engineDirectory(env.HOME || homedir())});
+  pending ??= () => pendingEngine({dir: engineDirectory(env.HOME || homedir())});
   const setting = engineSetting(env, config, defaultEngine, platform);
   if (setting.engine === 'vendor') {
     if (requestedHost === 'cua')
@@ -553,6 +567,15 @@ export function nativeEngineFor({env, platform = 'darwin', home, requestedHost =
       fail('engine_not_installed', `${engineSource(setting.reason, 'cua')} selects cua's own engine, and no approved engine is installed on this Mac (${bundle}, approved by \`cua engine approve\`): install it with \`cua install --engine\`, which builds it pending approval, then approve it with \`cua engine approve\` with the owner at the console; or set CUA_NATIVE_ENGINE=vendor for the vendor engine`);
     }
     return {engine: 'vendor', reason: 'engine_not_installed', status: 'warn'};
+  }
+  if (belowMinimum(app.engineVersion, minimumVersion)) {
+    const found = pending();
+    // The vendor engine runs only on the vendor host, so with CUA_REPL_HOST=cua the way back names the host as well.
+    const rollback = requestedHost === 'cua' ? 'or set CUA_NATIVE_ENGINE=vendor for the vendor engine and unset CUA_REPL_HOST (or set CUA_REPL_HOST=vendor), the vendor engine\'s only host'
+      : 'or set CUA_NATIVE_ENGINE=vendor for the vendor engine';
+    if (setting.reason !== 'default' || requestedHost === 'cua')
+      fail('engine_outdated', `${engineSource(setting.reason, 'cua')} selects cua's own engine, and the approved engine on this Mac (${app.bundlePath}) is version ${app.engineVersion}, older than ${minimumVersion}, the oldest this cua drives: ${outdatedRemedy(found, minimumVersion)}; ${rollback}`);
+    return {engine: 'vendor', reason: 'engine_outdated', status: 'warn', outdated: {bundlePath: app.bundlePath, engineVersion: app.engineVersion, build: app.build}, minimum: minimumVersion, pending: found};
   }
   return {engine: 'cua', reason: setting.reason, status: 'pass', app: {bundlePath: app.bundlePath, engineVersion: app.engineVersion, build: app.build}};
 }

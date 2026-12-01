@@ -1,0 +1,1154 @@
+{
+ "witness": "#216",
+ "release": "26.928.40906-darwin-arm64",
+ "engine": {
+  "engine": "cua",
+  "version": "0.3.4",
+  "build": "24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+ },
+ "cycles": 20,
+ "idleMs": 8000,
+ "apps": {
+  "approve": "com.apple.TextEdit",
+  "decline": "com.apple.calculator"
+ },
+ "connections": [
+  {
+   "name": "first",
+   "pid": 12111,
+   "binds": [
+    {
+     "app": "approve",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "83a8abd9-5268-4ed4-bd4a-31c602af3ed6",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "client",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": "declinedNow",
+     "failed": false,
+     "restarted": false,
+     "taskId": "83a8abd9-5268-4ed4-bd4a-31c602af3ed6",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "client",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "83a8abd9-5268-4ed4-bd4a-31c602af3ed6",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 1,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "21d5bd9f-6af4-4c25-8da1-856fb60a4df1",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 1,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "21d5bd9f-6af4-4c25-8da1-856fb60a4df1",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 2,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "a599b36b-bd36-4672-b951-768d7eec2fff",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 2,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "a599b36b-bd36-4672-b951-768d7eec2fff",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 3,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "168a8120-9310-4189-a19b-ed4e0931613d",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 3,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "168a8120-9310-4189-a19b-ed4e0931613d",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 4,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "be247499-b68e-41bf-8854-92db360ccc98",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 4,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "be247499-b68e-41bf-8854-92db360ccc98",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 5,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "67a4db3c-3d52-4680-bf70-a9ec3e8b1f50",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 5,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "67a4db3c-3d52-4680-bf70-a9ec3e8b1f50",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 6,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "846b4200-c5b7-4697-8d8b-778a494f88b2",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 6,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "846b4200-c5b7-4697-8d8b-778a494f88b2",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 7,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "725a7ea9-6614-4a46-b1ce-86bd27684250",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 7,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "725a7ea9-6614-4a46-b1ce-86bd27684250",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 8,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "4ef85e78-c0dc-42d9-ad93-50c0ee3632c3",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 8,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "4ef85e78-c0dc-42d9-ad93-50c0ee3632c3",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 9,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "f0c7ecb2-14aa-495d-81bf-e6772e0b9ca1",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 9,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "f0c7ecb2-14aa-495d-81bf-e6772e0b9ca1",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 10,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": true,
+     "taskId": "8c07b579-f4ad-49f7-9bad-04a67c491b28",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 10,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "8c07b579-f4ad-49f7-9bad-04a67c491b28",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 11,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "4c3d7078-9200-4098-9bc7-237d01e64349",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 11,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "4c3d7078-9200-4098-9bc7-237d01e64349",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 12,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "13904370-a583-4a03-91d4-f6a3515dbe9e",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 12,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "13904370-a583-4a03-91d4-f6a3515dbe9e",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 13,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "29faecc0-67b5-44b7-89a1-8887fd939b47",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 13,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "29faecc0-67b5-44b7-89a1-8887fd939b47",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 14,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "c88517c5-02b0-4d55-bfef-fe56ddcde075",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 14,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "c88517c5-02b0-4d55-bfef-fe56ddcde075",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 15,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "e5db3456-472d-44b5-be1a-5d820d106523",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 15,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "e5db3456-472d-44b5-be1a-5d820d106523",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 16,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "ffdb4041-650f-4d03-b56a-fd609f75a2f4",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 16,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "ffdb4041-650f-4d03-b56a-fd609f75a2f4",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 17,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "9f7c39e8-f2c8-4381-b176-db642006fb09",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 17,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "9f7c39e8-f2c8-4381-b176-db642006fb09",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 18,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "f32223b3-67ea-48e9-8585-38bca9cf3e12",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 18,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "f32223b3-67ea-48e9-8585-38bca9cf3e12",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 19,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "385485aa-9bb1-4977-a135-4b000d8229d7",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 19,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "385485aa-9bb1-4977-a135-4b000d8229d7",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "approve",
+     "cycle": 20,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "261dd622-a094-4c52-944e-206179f2fa4c",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 20,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 0,
+     "refusal": "declinedEarlier",
+     "failed": false,
+     "restarted": false,
+     "taskId": "261dd622-a094-4c52-944e-206179f2fa4c",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "memory",
+      "connection": "4c59816f268d",
+      "runtimeGeneration": 1,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    }
+   ],
+   "steps": [
+    {
+     "step": "end_task",
+     "cycle": 1,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 2,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 3,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 4,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 5,
+     "ok": true
+    },
+    {
+     "step": "js_reset",
+     "cycle": 5,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 6,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 7,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 8,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 9,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 10,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 11,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 12,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 13,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 14,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 15,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 16,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 17,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 18,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 19,
+     "ok": true
+    },
+    {
+     "step": "end_task",
+     "cycle": 20,
+     "ok": true
+    }
+   ],
+   "other": 0,
+   "planned": 65,
+   "ran": 65,
+   "closed": {
+    "code": 0,
+    "signal": null
+   }
+  },
+  {
+   "name": "second",
+   "pid": 14612,
+   "binds": [
+    {
+     "app": "approve",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": null,
+     "failed": false,
+     "restarted": false,
+     "taskId": "c6d82026-f7ce-469c-8c85-69b4017458ac",
+     "approval": {
+      "action": "accept",
+      "answeredBy": "client",
+      "connection": "35e6aee2a8bf",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    },
+    {
+     "app": "decline",
+     "cycle": 0,
+     "dispatched": true,
+     "blocked": null,
+     "after": "clear",
+     "asked": 1,
+     "refusal": "declinedNow",
+     "failed": false,
+     "restarted": false,
+     "taskId": "c6d82026-f7ce-469c-8c85-69b4017458ac",
+     "approval": {
+      "action": "decline",
+      "answeredBy": "client",
+      "connection": "35e6aee2a8bf",
+      "runtimeGeneration": 0,
+      "scope": "connection"
+     },
+     "other": 0,
+     "keyOwner": "com.apple.TextEdit",
+     "afterKeyOwner": "com.apple.TextEdit"
+    }
+   ],
+   "steps": [],
+   "other": 0,
+   "planned": 2,
+   "ran": 2,
+   "closed": {
+    "code": 0,
+    "signal": null
+   }
+  }
+ ],
+ "fixture": {
+  "pid": 8596,
+  "windows": 6,
+  "probe": "compiled"
+ },
+ "verdict": {
+  "verdict": "pass",
+  "ok": true,
+  "problems": [],
+  "inconclusive": [],
+  "detail": "first (pid 12111, connection 4c59816f268d): 43 binds, 43 sent, approve asked 1, decline asked 1, approve refused 0, approve failed after its approval 0, inconclusive 0; 21 tasks; 1 js_reset; 1 restart | second (pid 14612, connection 35e6aee2a8bf): 2 binds, 2 sent, approve asked 1, decline asked 1, approve refused 0, approve failed after its approval 0, inconclusive 0; 1 task; 0 js_resets; 0 restarts"
+ }
+}
+VERDICT: PASS

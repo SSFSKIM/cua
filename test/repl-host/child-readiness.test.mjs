@@ -145,7 +145,7 @@ function sandboxedEnv(t) {
 const SCOPED_META = {'codex/sandbox-state-meta': {permissionProfile: {type: 'managed', file_system: {type: 'restricted', entries: [
   {path: {type: 'special', value: {kind: 'root'}}, access: 'read'}, {path: {type: 'special', value: {kind: 'project_roots'}}, access: 'write'}]}, network: 'restricted'},
 sandboxCwd: 'file:///fixture/run'}};
-const linuxOnly = {skip: process.platform !== 'linux' && 'the engine\'s drain is Linux only'};
+const linuxOnly = {skip: process.platform !== 'linux' && 'Linux only: the host holds the Linux sandbox\'s launcher while the engine drains'};
 
 test('once its input ends, the host holds the sandboxed trusted worker\'s launcher, so the owned group\'s SIGTERM cannot end the engine\'s sandbox under it; then the stop', linuxOnly, async t => {
   const h = host({behaviour: () => ({ready: true}), env: sandboxedEnv(t)});
@@ -176,7 +176,8 @@ test('an engine that does not serve as the launcher\'s shim (before T7b\'s fix 4
   await h.supervisor.shutdown();
 });
 
-test('with the sandbox disabled there is no launcher to hold: the worker itself runs the engine\'s service', linuxOnly, async t => {
+// No launcher to hold, so nothing Linux's: it runs on every host.
+test('with the sandbox disabled there is no launcher to hold: the worker itself runs the engine\'s service', async t => {
   const h = host({behaviour: () => ({ready: true}), env: sandboxedEnv(t)});
   await h.init();
   assert.equal(text(await h.js('rpc')), 'service said worker 1');

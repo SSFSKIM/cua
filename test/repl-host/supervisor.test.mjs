@@ -102,9 +102,18 @@ test('on the Linux route under default the kernel works in its own directory out
   t.after(() => rmSync(kernelDir, {recursive: true, force: true}));
   mkdirSync(join(kernelDir, 'tmp'), {mode: 0o700});
   const host = await startHost(t, {node, launcher: 'helper', env: {CUA_REPL_KERNEL_DIR: kernelDir}});
-  const where = 'const os=await import("node:os");nodeRepl.write(os.tmpdir())';
-  assert.deepEqual(texts(await host.js(where, {mode: 'default'})), [join(kernelDir, 'tmp')]);
-  assert.deepEqual(texts(await host.js(where)), [host.tmp], 'scoped: the session temp');
+  // Each call answers with a path before the path is compared: a call that answered otherwise (sitting D's attempt 4,
+  // its answer not recorded) says what came back and what the host logged, not only that it was not the directory.
+  // The suspected cause, a kernel that exited during its first start, is spike #634.
+  const tmpdirOf = async mode => {
+    const result = await host.js('const os=await import("node:os");nodeRepl.write(os.tmpdir())', {mode});
+    const answer = texts(result);
+    assert.ok(result.isError === false && answer.length === 1 && answer[0].startsWith('/'),
+      `the ${mode} call answered ${JSON.stringify(answer)} (isError ${result.isError}); the host logged: ${JSON.stringify(host.stderr().slice(-2000))}`);
+    return answer[0];
+  };
+  assert.equal(await tmpdirOf('default'), join(kernelDir, 'tmp'));
+  assert.equal(await tmpdirOf('scoped'), host.tmp, 'scoped: the session temp');
   const [readOnly, scoped] = launches(host.codexHome);
   const command = launch => launch.argv.slice(launch.argv.indexOf('--') + 1);
   assert.deepEqual(readOnly.argv.slice(0, 4), ['--sandbox-policy-cwd', kernelDir, '--command-cwd', kernelDir]);

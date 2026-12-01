@@ -20,7 +20,7 @@ import {startHost, texts} from './supervisor-harness.mjs';
 const {node, skip: noNode} = kernelNode();
 const engine = process.env.CUA_LINUX_ENGINE_BIN;
 const XPROBE = fileURLToPath(new URL('../../scripts/linux-engine-diff/xprobe/target/release/xprobe', import.meta.url));
-const skip = noNode || (process.platform !== 'linux' && 'Linux only') || (!engine && 'set CUA_LINUX_ENGINE_BIN to the cua-engine to drive')
+const skip = noNode || (process.platform !== 'linux' && 'Linux only: drives cua\'s Linux engine binary') || (!engine && 'set CUA_LINUX_ENGINE_BIN to the cua-engine to drive')
   || (!findTool('Xvfb', process.env.PATH) && 'needs Xvfb') || (!existsSync(XPROBE) && 'needs the harness\'s xprobe built');
 const SKY = fileURLToPath(new URL('../../src/services/sky.mjs', import.meta.url));
 const LINUX_SERVICE = fileURLToPath(new URL('../../src/services/engine/linux/service.mjs', import.meta.url));

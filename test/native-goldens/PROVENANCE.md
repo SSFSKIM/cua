@@ -23,6 +23,27 @@ Both lanes share the following:
 - the harness checkout at `0b44493ef562d0fd6d04441202b6a2bf1f50f3b7`, whose engine build is the approved one, and the run directory `/Users/xxx/Library/Caches/cua-harness/native-goldens` on the device;
 - Chrome for Testing 155.0.8059.84 and the Electron fixture 44.9.0-23c8b77691d0.
 
+The Electron fixture the harness builds today is 44.9.0-1357256d7cf8 (`fixtureSourceHash()`, 2026-11-23; the
+recording's 23c8b77691d0 recomputed at the harness checkout above). What feeds the hash and what moved since:
+`package.json` (Electron 44.9.0), `index.html`, `preload.js`, `counters.js` and `fixture.css` are unchanged; the builder
+(`electron-fixture.mjs`) gained exported constants only; `main.js` records Chromium's accessibility mode to a file (reads
+only: `app.isAccessibilitySupportEnabled()` and its change event), and reads two switches, `--cua-fixture-page=pointerdown`
+(the matrix's page with ruling 1168's pointerdown pair, which `renderer.js` adds only under `?page=pointerdown`) and
+`--cua-fixture-focus` (the window made key once shown). Launched with neither switch, the fixture's tree, window and page
+are the recording's. The harness's `up` passes `--cua-fixture-focus` on every bring-up (ruling 1169's key-window
+requirement), so a live Electron scene is key where the recording's was shown inactive, and its focus-dependent content
+(the window's focused state, the focused-element line) can differ from these goldens; on a hosted runner its window
+also stands at the venue's origin (ruling 1169), not the recording's 140,100.
+
+They are not re-recorded (the design session): no live sitting reads the Electron recording as an expected value, and
+that is enforced, not argued: a live sitting's controller-side steps carry `CUA_LIVE_SITTING`
+(`scripts/hosted-sittings/run.mjs`), under which `goldens.mjs` `read` and `pinned`, `source.mjs` `fromSource` and
+`rekey.mjs` `fromSource` refuse the Electron scene (`live-guard.mjs`; `test/hosted-sittings/live-goldens.test.mjs`).
+The device side, reached over ssh without the marker, reads no golden; the unit suites a step runs (accept-native's
+`npm test`) compare the recording with itself offline and run unmarked. A later cell that needs the recording live
+takes a hosted re-record with it, run unmarked. These paragraphs sit in the installed block, so the re-record's
+`install` replaces them.
+
 Each scene's window frame in points, as cua's observations read it (Finder's one window holds every capture of its
 scene, so its frame is the same throughout), and how many attempts the fixed state took:
 
@@ -58,6 +79,25 @@ and every Skyshot was checked before it left the device, so Finder's window carr
 and Finder's own vocabulary. It is compared by full text like the other scenes, with only the loopback page's port
 normalized.
 <!-- /source -->
+
+## TextEdit's scene document on a hosted runner
+
+The TextEdit goldens were recorded on the mini's document, `cua-scene.rtf` as `scripts/repl-parity/scenes-mac.mjs`
+`textEditDocument()` writes it with no view size (the recording's checkout above writes the same bytes). On a
+GitHub-hosted runner the venue (ruling 1169, `scripts/hosted-sittings/venue.mjs` `TEXTEDIT_DOCUMENT_VIEW`) inserts
+TextEdit's own view size, `\vieww9600\viewh15840` (480 x 792 points), after the font table and changes nothing else,
+so that its window is meant to open left of replayd's alerts (each run's read-back says where it did). The text and its attribute runs are the mini's: AppKit's `textutil`
+renders both files to the same text and the same HTML (`test/repl-parity/scenes-mac.test.mjs`). Both files, by sha256
+(`venue.mjs` `textEditDocumentPlan`, which every hosted venue record carries, and `test/hosted-sittings/venue.test.mjs`
+holds this table to it):
+
+| layout | the mini's (the recording's) | a hosted runner's |
+|---|---|---|
+| default | `e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76` | `dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd` |
+| wide-page | `e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3` | `f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef` |
+
+The goldens stay the mini's recording. A hosted document differs from the recording's only by the view size above,
+so its window's size is the one difference, and the venue record declares it.
 
 ## Expected differences
 

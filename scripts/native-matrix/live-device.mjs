@@ -34,6 +34,12 @@
 //                                      serve, its probes; their start times matching) stopped first, a scene startup
 //                                      awaited, then the put-back: what the controller runs after every command, on
 //                                      an interrupt or a timeout, and as `cleanup`
+//   stop-capture --run <dir> --since <ms> --runner-run <id>:<attempt> [--bound-ms <n>] (--engine-exec <path> | --helper-root <dir>)
+//                                      a stopped lane's capture before its put-back (./stop-capture.mjs): the run's
+//                                      serve, host and engine sampled, the unified log counted, the crash reports
+//                                      since the run began, the scene apps running and the front app; only on a
+//                                      GitHub-hosted runner whose record attests this run on this VM, every step
+//                                      bounded; parsed, allowlisted fields alone (./stop-capture-parse.mjs)
 //
 // What leaves the device: booleans, counts, element counts, error names and the engine's bounded sentences,
 // input-source ids, bundle ids of apps that activated, the composition row's value of the run's own emptied document.
@@ -50,17 +56,21 @@ import {engineBuild, engineVersion} from '../../src/runtime/engine-bundle.mjs';
 import {configuredIdentity, readSignature} from '../../src/runtime/engine-sign.mjs';
 import {CHROME_FOR_TESTING_BUNDLE_ID} from './fixtures/chrome-for-testing.mjs';
 import {FIXTURE_BUNDLE_ID} from './fixtures/electron-fixture.mjs';
-import {FINDER_BUNDLE_ID, SCENE_BUNDLE_IDS, TEXTEDIT_BUNDLE_ID, activateScene, main as scenesMain, preflight as scenesPreflight, reactivateApp, readState} from '../repl-parity/scenes-mac.mjs';
+import {FINDER_BUNDLE_ID, RESTORE_ROUNDS, RESTORE_SETTLE_MS, SCENE_BUNDLE_IDS, TEXTEDIT_BUNDLE_ID, activateScene, main as scenesMain, preflight as scenesPreflight, reactivateApp, readScenesDown, readState, sceneDownOf} from '../repl-parity/scenes-mac.mjs';
 import {appWindows, frontWindow, frontmostProcess, readFinderPreferences, runningApps} from '../repl-parity/scenes-mac-device.mjs';
 import {FINDER_KEYS, readSavedPreferences} from '../repl-parity/scenes-mac-finder.mjs';
 import {engineCheck, engineClientFor, main as goldensDeviceMain, ownershipProblems} from './goldens-device.mjs';
 import {controllerCheckout} from './goldens.mjs';
 import {REPO_ROOT} from './goldens-install.mjs';
+import {deviceCaptureIo, stopCaptureVerb} from './stop-capture.mjs';
 import {
   FIRST_LINE, KOREAN_2SET, alertWatch, bundlePids, finderCheck, compositionGuard, compositionReading, MENU_ITEMS, PASTE_TARGETS, allSelected, failureOf, firstLineBold, frontAppAction, inputSourceVerdict, liveRefusals,
-  menuBarItem, menuItemAt, minimizeButton, minimizedVerdict, parsePerContext, pasteVerdict, perContextRestore, putBackPlan, restoreTarget, textArea,
+  menuBarItem, menuItemAt, minimizeButton, minimizedVerdict, pasteVerdict, putBackPlan, restoreTarget, textArea,
   JOURNAL_FILE, RECOVERY_BOUNDS, isBundleProbe, parseJournal, parseProcessTable, pendingLaunches, recoveryPlan,
 } from './live-checks.mjs';
+import {PER_CONTEXT_NAME, assertInputWrite, inputWriteRefusal, ownerValueName, perContextCommand, readPerContextState, selectsSource, unsetPerContext, writePerContext} from './hitoolbox.mjs';
+import {malformedBaseline, ownerInputCause, venueInputCause} from './owner-input.mjs';
+import {readRunnerRecord, venueInputMissingOf, vmIdentity} from '../hosted-sittings/runner.mjs';
 import {HSCROLL_SETTLE_MS, enablementCheck, hscrollCheck, hscrollRead, minimizedSelectCheck, route4Check, stripRestoredText} from './residue-device.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -338,10 +348,10 @@ export async function pasteCheck({record, user, client, io, screenshots}) {
   } catch (error) {
     problem = error instanceof PasteAbort ? error.message : `the paste check stopped: ${String(error.message).slice(0, 300)}`;
   } finally {
-    if (steps.inputSource) {
+    if (steps.inputSource?.written) {
       const restored = await restoreInputSource({io, keep: true});
       steps.inputSource.restored = restored.sourceRestored === true && restored.perContextRestored === true;
-      steps.inputSource.perContext.restored = io.readPerContext();
+      steps.inputSource.perContext.restored = restored.read?.perContext ?? null;
     }
     steps.clipboard = {typesUnchanged: io.clipboard() === before};
   }
@@ -398,16 +408,38 @@ async function pasteSteps({record, user, client, io, screenshots, steps, userInF
     area => ({lands: landed(area, bold, markdownLine), bold: typeof area?.valueMarkdown === 'string' && area.valueMarkdown.includes(PASTE.markdown)}));
 
   // The Korean window: the preference off while it is open (on, the probe's selection would stay in the probe's own
-  // input context and the engine would read the owner's source), Korean 2-Set selected, both read back.
-  saveInputSource({io});
-  const read = io.readPerContext();
-  steps.inputSource = {perContext: {read, setOff: read === true, restored: null}};
-  if (read === true) io.writePerContext(false);
-  const selected = io.probe(['input-source', KOREAN_2SET])?.selected === true;
-  const readBack = io.probe(['input-source', 'current'])?.id ?? null;
-  const perContextOff = io.readPerContext() === false;
-  steps.precondition = {selected, readBack, perContextOff, met: selected && readBack === KOREAN_2SET && perContextOff};
+  // input context and the engine would read the owner's source), Korean 2-Set selected, both read back. Off a hosted
+  // runner nothing is written (ruling 1188): the owner's values are read, and type_text is measured only when they are
+  // already the window's; otherwise it is NO VERDICT, the cause naming what it needed.
+  let venue = null;
+  if (inputRefusal(io)) {
+    const owner = ownerInput(io), cause = ownerInputCause(owner, {source: KOREAN_2SET, perContext: false});
+    steps.inputSource = {written: false, owner};
+    steps.precondition = {selected: false, readBack: owner.source, perContextOff: owner.perContext === false, met: cause === null};
+    if (cause) {
+      steps.typeText = {measured: false, ownerInput: cause, reason: cause};
+      steps.hidComposition = {skipped: cause};
+      return null;
+    }
+  } else if ((venue = koreanVenue(io)) || (venue = saveInputSource({io}).refused)) {
+    // The runner could not enable Korean 2-Set (ruling 1189), or its baseline is one a restore could not put back: nothing
+    // is selected or written, type_text is NO VERDICT venue.
+    steps.inputSource = {written: false, ...(koreanVenue(io) ? {venueMissing: [KOREAN_2SET]} : {refused: venue})};
+    steps.precondition = {selected: false, readBack: null, perContextOff: null, met: false};
+    steps.typeText = {measured: false, venueInput: venue, reason: venue};
+    steps.hidComposition = {skipped: venue};
+    return null;
+  } else {
+    const read = io.readPerContext();
+    steps.inputSource = {written: true, perContext: {read, setOff: read === true, restored: null}};
+    if (read === true) io.writePerContext(false);
+    const selected = io.probe(['input-source', KOREAN_2SET])?.selected === true;
+    const readBack = io.probe(['input-source', 'current'])?.id ?? null;
+    const perContextOff = io.readPerContext() === false;
+    steps.precondition = {selected, readBack, perContextOff, met: selected && readBack === KOREAN_2SET && perContextOff};
+  }
   if (!steps.precondition.met) {
+    const {selected, readBack, perContextOff} = steps.precondition;
     const why = [!selected && 'Korean 2-Set was not selected', readBack !== KOREAN_2SET && `the source reads back ${readBack ?? 'nothing'}`,
       !perContextOff && 'the per-context preference still reads on'].filter(Boolean).join('; ');
     steps.typeText = {measured: false, reason: `precondition unmet: ${why}`};
@@ -526,20 +558,46 @@ async function alertText(client, readable, screenshots) {
 
 const readSaved = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
 
-// The owner's source and per-context preference, saved before the first switch; a record a run that died left is kept.
+// Why this device may not select an input source or write com.apple.HIToolbox (ruling 1188, ./hitoolbox.mjs): null on
+// a GitHub-hosted runner. `io.env` and `io.platform` are the device's, the process's when not given.
+const inputRefusal = io => inputWriteRefusal({env: io.env ?? process.env, platform: io.platform ?? process.platform});
+// Why Korean 2-Set may not be selected on this hosted runner (ruling 1189: its setup could not enable it, the runner's
+// record says), or null. Read before anything is saved or selected.
+const koreanVenue = io => venueInputCause(io.venueInputMissing?.() ?? [], [KOREAN_2SET]);
+// The owner's source and per-context preference as they are now, read only. -> {source, perContext}.
+export const ownerInput = io => ({source: io.probe(['input-source', 'current'])?.id ?? null, perContext: io.readPerContext()});
+
+// The owner's source and per-context preference, saved before the first switch, with whether the preference's
+// dictionary existed (so a restore of "unset" leaves the domain as it was); a record a run that died left is kept.
+// Hosted only: off a hosted runner nothing is switched, so nothing is saved (ruling 1188). A baseline a restore could
+// not put back (the preference read malformed, now or in a kept record) is refused: no record, {refused}, and the
+// caller switches nothing.
 export function saveInputSource({io}) {
+  assertInputWrite('saving the owner\'s input source for a switch', {env: io.env, platform: io.platform});
   const file = io.savedInputSource, existing = readSaved(file);
-  if (existing) return {kept: true, saved: existing};
-  const saved = {savedAt: new Date().toISOString(), source: {id: io.probe(['input-source', 'current']).id}, perContext: io.readPerContext()};
+  if (existing) return malformedBaseline(existing.perContext) ? {kept: true, refused: malformedBaseline(existing.perContext), saved: existing} : {kept: true, saved: existing};
+  // The preference's value and its dictionary's presence from one typed read, so the baseline is one snapshot.
+  const preference = io.readPerContextState();
+  const refused = malformedBaseline(preference.value);
+  if (refused) return {kept: false, refused, saved: null};
+  const saved = {savedAt: new Date().toISOString(), source: {id: io.probe(['input-source', 'current']).id}, perContext: preference.value, perContextDict: preference.dict};
   fs.mkdirSync(dirname(file), {recursive: true});
   fs.writeFileSync(file, `${JSON.stringify(saved)}\n`, {mode: 0o600});
   return {kept: false, saved};
 }
 
 // The pre-flight entry's item 4: Korean 2-Set selected through the approved bundle's probe and read back by a second
-// probe, the owner's source and per-context preference restored whatever happened.
+// probe, the owner's source and per-context preference restored whatever happened. Off a hosted runner the selection
+// is never made: NO VERDICT, the owner's values read and named (ruling 1188).
 export async function inputSourceCheck({io}) {
+  if (inputRefusal(io)) {
+    const owner = ownerInput(io), cause = ownerInputCause(owner, {switch: `${KOREAN_2SET} selected through the probe and read back`});
+    return {owner, ownerInput: cause, verdict: {pass: false, failed: [], noVerdict: cause}};
+  }
+  const venue = koreanVenue(io);
+  if (venue) return {venueInput: venue, verdict: {pass: false, failed: [], noVerdict: venue}};
   const save = saveInputSource({io});
+  if (save.refused) return {venueInput: save.refused, verdict: {pass: false, failed: [], noVerdict: save.refused}};
   let selected = null, readBack = null, error = null;
   try {
     const answer = io.probe(['input-source', KOREAN_2SET]);
@@ -551,22 +609,65 @@ export async function inputSourceCheck({io}) {
   return {saved, selected, readBack, restored, ...(error ? {error} : {}), verdict: inputSourceVerdict({saved, selected, readBack, restored})};
 }
 
-// The saved source selected again (when it is not the current one) and read back, the per-context preference written
-// back where it differs; the record removed only once both hold.
+// The saved source selected again and the per-context preference written back where either differs ("unset" by
+// removing just its key, ./hitoolbox.mjs unsetPerContext), both read back after a settle (RESTORE_SETTLE_MS) and
+// written again where they differ, until one settled reading needs no write, for at most RESTORE_ROUNDS rounds, as
+// Finder's keys are (scenes-mac restoreFinder): the text input system can write after the restore's write landed. The
+// record is removed only once both hold. One that does not read back, or a restore that throws, names the preference,
+// the owner's value and how to set it back. An owner's value saved malformed is never written: it holds only if it
+// still reads as saved. Off a hosted runner nothing is written (ruling 1188): a record there (one left before that
+// ruling) is removed once the owner's values read back as saved, and named otherwise.
 export async function restoreInputSource({io, keep = false}) {
   const saved = readSaved(io.savedInputSource);
   if (!saved) return {saved: false};
-  const source = restoreTarget(saved);
-  // A probe that would not exit may still switch the source: nothing is restored behind it (the record stays).
-  const stuck = io.probeStuck?.();
-  if (stuck) return {source, sourceRestored: false, perContextRestored: false, perContextWritten: false, skipped: `not restored: ${stuck}`};
-  if (io.probe(['input-source', 'current'])?.id !== source) io.probe(['input-source', source]);
-  const sourceRestored = io.probe(['input-source', 'current'])?.id === source;
-  const plan = perContextRestore(saved.perContext ?? null, io.readPerContext());
-  if (plan.write) io.writePerContext(plan.value);
-  const perContextRestored = io.readPerContext() === (saved.perContext ?? null);
-  if (sourceRestored && perContextRestored && !keep) fs.rmSync(io.savedInputSource, {force: true});
-  return {source, sourceRestored, perContextRestored, perContextWritten: plan.write === true, ...(plan.unrestorable ? {unrestorable: plan.unrestorable} : {})};
+  const source = restoreTarget(saved), owner = saved.perContext ?? null, dictBefore = saved.perContextDict;
+  const refused = inputRefusal(io);
+  const bySource = 'select it in the menu bar\'s input menu', byCommand = `set it back with ${perContextCommand(owner, {dictBefore})}`;
+  let out;
+  try {
+    if (refused) {
+      const now = ownerInput(io);
+      out = {source, sourceRestored: now.source === source, perContextRestored: samePerContext(now.perContext, owner), perContextWritten: false, rounds: 0, read: now};
+      if (!out.sourceRestored || !out.perContextRestored) out.skipped = `not restored: ${refused}`;
+    } else {
+      // A probe that would not exit may still switch the source: nothing is restored behind it (the record stays).
+      const stuck = io.probeStuck?.();
+      if (stuck) return {source, sourceRestored: false, perContextRestored: false, perContextWritten: false, skipped: `not restored: ${stuck}`};
+      out = await settleInput({io, source, owner, dictBefore});
+    }
+  } catch (error) {
+    // The record stays, and the reason carries what a person needs to put both back by hand.
+    const why = String(error.message).slice(0, 300);
+    return {source, sourceRestored: false, perContextRestored: false, error: why,
+      reason: `the restore stopped (${why}): the owner's input source is ${source}: ${bySource}; ${PER_CONTEXT_NAME} is the owner's ${ownerValueName(owner)}: ${byCommand}`};
+  }
+  if (out.sourceRestored && out.perContextRestored && !keep) fs.rmSync(io.savedInputSource, {force: true});
+  const after = refused ? 'reads' : `reads after ${out.rounds} round${out.rounds === 1 ? '' : 's'}`;
+  const reasons = [...(out.sourceRestored ? [] : [`the input source did not read back as the owner's, ${source} (it ${after} ${out.read.source ?? 'nothing'}): ${bySource}`]),
+    ...(out.perContextRestored ? [] : [`${PER_CONTEXT_NAME} did not read back as the owner's value, ${ownerValueName(owner)} (it ${after} ${ownerValueName(out.read.perContext)}): ${byCommand}`])];
+  return {...out, ...(reasons.length ? {reason: reasons.join('; ')} : {})};
+}
+// Whether a reading is the owner's value: on, off and unset by identity, a malformed value by what made it malformed.
+const samePerContext = (read, owner) => (owner?.malformed ? read?.malformed === owner.malformed : read === owner);
+// The rounds: each selects the source and writes the preference where they differ (never a malformed owner's value),
+// waits the settle and reads both again; it ends at the first round that wrote nothing and read both as the owner's, or
+// after RESTORE_ROUNDS rounds, whatever the last reading says.
+// -> {source, sourceRestored, perContextRestored, perContextWritten, rounds, read}.
+async function settleInput({io, source, owner, dictBefore}) {
+  let read = ownerInput(io), perContextWritten = false, rounds = 0;
+  for (;;) {
+    rounds += 1;
+    const selectSource = read.source !== source, writePreference = !owner?.malformed && !samePerContext(read.perContext, owner);
+    if (selectSource) io.probe(['input-source', source]);
+    if (writePreference) {
+      if (owner === null) io.unsetPerContext({dictBefore}); else io.writePerContext(owner);
+      perContextWritten = true;
+    }
+    await io.sleep(RESTORE_SETTLE_MS);
+    read = ownerInput(io);
+    if ((!selectSource && !writePreference && read.source === source && samePerContext(read.perContext, owner)) || rounds === RESTORE_ROUNDS) break;
+  }
+  return {source, sourceRestored: read.source === source, perContextRestored: samePerContext(read.perContext, owner), perContextWritten, rounds, read};
 }
 
 // ---- Begin and put back ----------------------------------------------------------------------------------------------
@@ -583,6 +684,14 @@ export function saveFrontmost(run, front) {
 
 const recoveryRefusal = (run, file) => `unresolved recovery record ${file} in the run directory; before begin, run on the device: node scripts/native-matrix/live-device.mjs recover --run '${run.replaceAll("'", "'\\''")}'. If recovery remains incomplete, resolve it by hand; do not discard the record to start a new run`;
 
+const inputRecordRefusal = file => {
+  let saved = null;
+  try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* named as unreadable */ }
+  const owner = saved ? `: the owner's input source ${saved.source?.id ?? 'unrecorded'} and ${PER_CONTEXT_NAME} ${ownerValueName(saved.perContext ?? null)}` : ' (unreadable)';
+  const byHand = saved ? `select ${restoreTarget(saved)} in the menu bar's input menu and set the preference with ${perContextCommand(saved.perContext ?? null, {dictBefore: saved.perContextDict})}, then remove the record` : 'set the input source and the per-context preference as the owner had them, then remove the record';
+  return `an input-source record a run left unrestored, ${file}${owner}; before begin, run on the device: node scripts/native-matrix/live-device.mjs input-source-restore (it reads both back and removes the record once they hold), or ${byHand}; do not begin over it`;
+};
+
 export async function begin({run, commit, io}) {
   const preflight = io.preflight(run), checkout = io.gitState(), engine = io.engineCheck();
   const refusals = liveRefusals({preflight, checkout, engine, state: readState(run)}, {controllerCommit: commit});
@@ -593,6 +702,9 @@ export async function begin({run, commit, io}) {
     try { absent = !fs.lstatSync(join(run, file), {throwIfNoEntry: false}); } catch { /* cannot establish absence */ }
     if (!absent) refusals.push(recoveryRefusal(run, file));
   }
+  // The owner's input source and preference a run saved and did not put back (its restore never read back): the next
+  // run would keep that record and select behind it, so it refuses, naming the record and how to resolve it.
+  if (io.savedInputSource && fs.lstatSync(io.savedInputSource, {throwIfNoEntry: false})) refusals.push(inputRecordRefusal(io.savedInputSource));
   if (refusals.length) return {refusals, ...facts};
   let front;
   try { front = io.frontmost(); } catch { /* an unreadable front cannot be restored */ }
@@ -640,6 +752,9 @@ const RECORD_SHAPES = {
     && FINDER_KEYS.every(key => Object.hasOwn(v.keys, key) && (v.keys[key] === null || typeof v.keys[key] === 'boolean')), restore: 'check Finder\'s windows and its sidebar, status bar and path bar by hand'},
 };
 
+// One scene's answer to `down` as the put-back keeps it (#612): ../repl-parity/scenes-mac.mjs sceneDownOf.
+export {sceneDownOf};
+
 // The put-back (./live-checks.mjs putBackPlan): each step tried whatever the one before answered, each bounded. The
 // steps, as functions of the run directory's records (each read when its step starts). -> {plan, stepFns,
 // unusable: [the line for each record kept unusable]}.
@@ -661,7 +776,17 @@ function putBackSteps(run, io) {
       return {ok: gone, stopped: gone};
     },
     'finder-teardown': async () => { const out = await io.goldensSteps(['steps', 'finder', '--run', run, '--phase', 'teardown']); return {ok: true, steps: out?.steps?.length ?? 0}; },
-    'scenes-down': async () => { const out = await io.scenes(['down', 'all', '--run', run]); return {ok: out?.down === true, down: out?.down === true}; },
+    // Each scene's answer as it completed (scenes-mac.mjs journals it, SCENES_DOWN_FILE), when the whole did not answer:
+    // a later scene's throw loses none of the earlier ones.
+    'scenes-down': async () => {
+      let out;
+      try { out = await io.scenes(['down', 'all', '--run', run]); } catch (error) {
+        const scenes = readScenesDown(run);
+        return {ok: false, error: String(error.message).slice(0, 300), ...(scenes ? {scenes} : {})};
+      }
+      const scenes = Array.isArray(out?.scenes) ? out.scenes.map(sceneDownOf) : readScenesDown(run);
+      return {ok: out?.down === true, down: out?.down === true, ...(scenes ? {scenes} : {})};
+    },
     'input-source': async () => { const out = await restoreInputSource({io}); return {ok: out.sourceRestored === true && out.perContextRestored === true, ...out}; },
     'engine-stop': async () => ({ok: true, ...await io.stop()}),
     'apps-check': async () => {
@@ -744,6 +869,8 @@ export async function putBack({run, io, bounds = RECOVERY_BOUNDS}) {
     }
     const stopped = await stopStep(handle, bounds);
     steps[step] = {ok: false, error: `${step} did not finish within ${bounds.stepMs / 1000} s; ${stopped ? 'its process group was stopped' : 'its process group could not be stopped'}`};
+    // The scenes that went down before the step was cut off, as they completed.
+    if (step === 'scenes-down') { const scenes = readScenesDown(run); if (scenes) steps[step].scenes = scenes; }
     if (!stopped) manual = `the put-back's ${step} step could not be stopped and may still act: check the Mac by hand (scenes, input source, front app), then run cleanup again`;
     else if (!await probesSettled()) manual = probeLine;
   }
@@ -934,7 +1061,9 @@ export const runProbe = (bundle, args, options = {}) => awaitProbe(launchProbe(b
 // An argument is a name, a key spec, a number list, an input-source id or a Return. `+` is admitted for press_key's
 // chords (`alt+Return`, the keystroke probe's `--keys`), so the probe takes press_key's key string verbatim through its
 // own parser; it is inert here, since the arguments reach `open --args` by execFile, never through a shell.
-export function launchProbe(bundle, args, {exec = execFileSync, run = null, table = () => processTable(), sleep = syncSleep, now = Date.now} = {}) {
+export function launchProbe(bundle, args, {exec = execFileSync, run = null, table = () => processTable(), sleep = syncSleep, now = Date.now, env, platform} = {}) {
+  // A selection changes the owner's input source: hosted only (ruling 1188, ./hitoolbox.mjs); a reading is not one.
+  if (selectsSource(args)) assertInputWrite('selecting an input source through the probe', {env, platform});
   if (!args.every(a => /^[A-Za-z0-9._,+-]+$/.test(a) || a === '\n')) throw new Error('a probe argument is a name, a key spec, a number list, an input-source id or a Return');
   const uid = process.getuid(), label = `${args[0]}#${randomBytes(4).toString('hex')}`;
   const probes = () => table().filter(p => p.uid === uid && isBundleProbe(p.command, bundle));
@@ -1014,20 +1143,9 @@ export function stopWatch(watch, {exec = execFileSync} = {}) {
 
 // ---- The live device --------------------------------------------------------------------------------------------------
 
-const PER_CONTEXT = ['com.apple.HIToolbox', 'AppleGlobalTextInputProperties'];
 // The bound on every device read and write the hold makes outside the engine (preferences, the pasteboard's types, ps);
 // the Swift readers get SWIFT_READ_MS, since a first run compiles the script.
 const DEVICE_READ_MS = 15_000, SWIFT_READ_MS = 90_000;
-function readPerContextLive() {
-  try { return parsePerContext(execFileSync('/usr/bin/defaults', ['read', ...PER_CONTEXT], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: DEVICE_READ_MS})); } catch (error) {
-    if (error.status === 1 && /does not exist|Could not find/.test(String(error.stderr ?? ''))) return null;
-    throw new Error(`could not read the per-context input preference: ${String(error.stderr || error.message).trim().slice(0, 200)}`);
-  }
-}
-function writePerContextLive(value) {
-  execFileSync('/usr/bin/defaults', ['write', ...PER_CONTEXT, '-dict-add', 'TextInputGlobalPropertyPerContextInput', '-bool', value ? 'true' : 'false'], {stdio: 'ignore', timeout: DEVICE_READ_MS});
-}
-
 // The general pasteboard's items and their types (osascript's JavaScript over AppKit), digested here. Types only, never
 // the data: reading a type list raises no pasteboard-privacy alert where reading data may, and the owner's content
 // never enters the harness. An item the engine's paste left behind carries M2a.3's concealed and transient markers, so
@@ -1099,7 +1217,10 @@ export const defaultIo = run => {
   probeAwait: handle => {
     try { return awaitProbe(handle); } catch (error) { if (error.stuck) stuckProbe = error.message; throw error; }
   },
-  readPerContext: readPerContextLive,
+  // The per-context preference (./hitoolbox.mjs): read anywhere, written and unset only on a hosted runner.
+  readPerContext: () => readPerContextState().value,
+  readPerContextState: () => readPerContextState(),
+  venueInputMissing: () => venueInputMissingOf(readRunnerRecord()) ?? [],
   clipboard: () => clipboardDigest(),
   windows: () => systemWindows(),
   keyboardLayout: () => keyboardLayout(),
@@ -1120,7 +1241,8 @@ export const defaultIo = run => {
   },
   processRuns,
   signal: (pid, signal) => { try { process.kill(pid, signal); } catch {} },
-  writePerContext: writePerContextLive,
+  writePerContext: value => writePerContext(value),
+  unsetPerContext: ({dictBefore}) => unsetPerContext({dictBefore}),
   savedInputSource: SAVED_INPUT_SOURCE,
   preflight: dir => scenesPreflight({run: dir}),
   gitState: () => controllerCheckout(REPO_ROOT),
@@ -1146,7 +1268,11 @@ function parse(argv) {
   }
   return {command, positional, flags};
 }
-const USAGE = 'usage: live-device.mjs begin --run <dir> --commit <sha> | minimized|enablement|paste|route4|minimized-select|hscroll|menu|putback|recover --run <dir> | hscroll-read --run <dir> [--settle-ms <n>] [--start <0..1>] | putback-step <step> --run <dir> | watch start|stop --run <dir> | input-source [--run <dir>] | input-source-restore';
+const USAGE = 'usage: live-device.mjs begin --run <dir> --commit <sha> | minimized|enablement|paste|route4|minimized-select|hscroll|menu|putback|recover --run <dir> | hscroll-read --run <dir> [--settle-ms <n>] [--start <0..1>] | putback-step <step> --run <dir> | watch start|stop --run <dir> | input-source [--run <dir>] | input-source-restore | stop-capture --run <dir> --since <ms> --runner-run <id>:<attempt> [--bound-ms <n>] (--engine-exec <path> | --helper-root <dir>)';
+// The capture's device io (./stop-capture.mjs): the process's start (its bound counts from it), bounded commands and
+// files, this runner's own record and VM, the scenes' apps, and the process's own answer when its watchdog fires.
+const captureIo = () => ({...deviceCaptureIo(), entryMs: Math.round(performance.timeOrigin), env: process.env, platform: process.platform, home: homedir(), record: () => readRunnerRecord(), vm: () => vmIdentity(),
+  runDir: flags => runDir(flags), scenes: BUNDLES, answer: out => { process.stdout.write(JSON.stringify(out) + '\n'); process.exit(0); }});
 const runDir = flags => {
   if (!flags.run || !isAbsolute(flags.run)) throw new Error('--run <absolute directory> is required');
   fs.mkdirSync(flags.run, {recursive: true, mode: 0o700});
@@ -1163,6 +1289,12 @@ export async function main(argv, {io: given = {}} = {}) {
   if (command === 'input-source' || command === 'input-source-restore') {
     const io = {...defaultIo(flags.run ? runDir(flags) : null), ...given};
     return command === 'input-source' ? inputSourceCheck({io}) : restoreInputSource({io});
+  }
+  if (command === 'stop-capture') {
+    // Admitted before the run directory or any path from the arguments is taken (./stop-capture.mjs captureRefusal).
+    const out = await stopCaptureVerb(flags, {...captureIo(), ...given});
+    if (out === null) throw new Error(USAGE);
+    return out;
   }
   if (!['begin', 'minimized', 'menu', 'paste', 'enablement', 'route4', 'minimized-select', 'hscroll', 'hscroll-read', 'putback', 'putback-step', 'recover', 'watch'].includes(command)) throw new Error(USAGE);
   const run = runDir(flags), io = {...defaultIo(run), ...given};

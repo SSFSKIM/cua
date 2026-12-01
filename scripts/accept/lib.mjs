@@ -1,12 +1,19 @@
 // Pure, testable pieces of the acceptance runner (scripts/accept-native.mjs): how sub-check statuses roll up, how the
 // suites' summaries are read, the narrow TextEdit approval rule of the live fixture, the installed-tree snapshot that
 // proves a reinstall mutated nothing, and the packaging/tracking policies of acceptance 10.
+import {execFileSync} from 'node:child_process';
+import {HOST_CHECKS, missingTools} from './host-tools.mjs';
 import {existsSync, lstatSync, readdirSync, readlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {SANDBOX_DISABLED_STEP, SANDBOX_SCOPED_STEP} from '../probe/trusted-roots.mjs';
 import {SECRETS_OFF, STORE_UNREADABLE, failClosedSteps, refusedLaunchStep} from '../probe/fail-closed.mjs';
 import {approvalsByBehaviour} from '../probe/lib.mjs';
+import {unmarked} from '../../test/native-goldens/live-guard.mjs';
 export {tapDiagnostics} from './tap-diagnostics.mjs';
+
+// The suites' environment: without this run's scratch home or any server setting, and without a live sitting's marker,
+// since the suites read the goldens' recordings offline as their own expected values (live-guard.mjs).
+export const suiteEnv = (env = process.env) => unmarked(Object.fromEntries(Object.entries(env).filter(([key]) => key !== 'CUA_HOME' && !key.startsWith('CUA_SHIM_'))));
 
 // The results an item consumes from others: item 1's npm test (every fromSuite claim), item 3's doctor (item 2's
 // verified tree) and item 4's verify (item 6's secrets_list).
@@ -87,6 +94,15 @@ export function doctorHealth({code, doctor, informational = DOCTOR_INFORMATIONAL
 // node_modules, README). The prompting Accessibility test is restricted to GitHub-hosted runners so it cannot prompt
 // on an owner's console, including a self-hosted runner. A declared skip whose gate is present, and any other skip,
 // is missing coverage.
+//
+// Ruling 1316 (1), after D's attempt 2 (46329433396): each skip npm test showed on the hosted macOS runner is declared
+// by its exact reason only where it cannot run on macOS, gated by what keeps it from running: the platform (`onlyOn`);
+// a tool the test needs that `command -v` does not find (`toolsAbsent`: legitimate while any of them is missing);
+// a host check the test itself makes, failing here too (`hostLacks`, ./host-tools.mjs HOST_CHECKS, the same predicate
+// the test uses); or a host whose own grants make the tested path unreachable (`unreachableOn`). A skip that could run
+// on macOS was made to run instead of being declared. Each reason names its test's own prerequisite and is used by no
+// test that lacks it: judgeSkips matches by reason alone, so a shared generic reason would let a runnable test hide
+// behind a real one. A declaration excuses one kind of skip: a test's, or with `kind: 'suite'` a skipped describe's.
 export const DECLARED_SKIPS = [
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor facade', researchTree: 'CUA_VENDOR_CUA'},
   {reason: 'set CUA_VENDOR_CUA to the readable @oai/cua directory to compare with the vendor Sky facade', researchTree: 'CUA_VENDOR_CUA'},
@@ -100,38 +116,84 @@ export const DECLARED_SKIPS = [
   {reason: 'markdown-it not installed (npm ci): the drift check needs the pinned package', dependency: 'markdown-it'},
   {reason: 'meriyah not installed (npm ci): the drift check needs the pinned package', dependency: 'meriyah'},
   {reason: 'zod is not installed (npm ci)', dependency: 'zod'},
+  // The Linux harness (#171) and the Linux engine's host side: each reads /proc, runs under setpriv or a subreaper, or
+  // drives a Linux binary or session, as its reason says.
+  {reason: 'Linux only: the audit proxy\'s lifetime runs under setpriv and reads /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: the run\'s Chrome stop reads /proc/<pid>/exe and cmdline', onlyOn: 'linux'},
+  {reason: 'Linux only: the suite\'s mark is read from /proc/<pid>/environ', onlyOn: 'linux'},
+  {reason: 'needs Linux, Xvfb, xprop and a built xprobe', onlyOn: 'linux'},
+  {reason: 'Linux only: a process\'s start time and executable are read from /proc/<pid>', onlyOn: 'linux'},
+  {reason: 'Linux only: drives cua\'s Linux engine binary', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71.py reads the session\'s uid, passwd home and /run/user runtime directory', onlyOn: 'linux'},
+  {reason: 'needs an unprivileged user namespace', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s decoys run under a subreaper and read /proc', kind: 'suite', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s own-Chrome rule runs under a subreaper and reads /proc', kind: 'suite', onlyOn: 'linux'},
+  {reason: 'Linux only: wrap71\'s audit-proxy rule runs under a subreaper and reads /proc', kind: 'suite', onlyOn: 'linux'},
+  {reason: 'Linux only: the fixture scope reads the real /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: a gate CLI reads the real /proc and roots', onlyOn: 'linux'},
+  {reason: 'Linux only: the host holds the Linux sandbox\'s launcher while the engine drains', onlyOn: 'linux'},
+  {reason: 'Linux only: the engine\'s identity and process tree are read from /proc', onlyOn: 'linux'},
+  {reason: 'Linux only: the held record\'s descriptors are read from /proc/<pid>/fd', onlyOn: 'linux'},
+  {reason: 'cua serve takes its Linux branch only on Linux', onlyOn: 'linux'},
+  // A tool the test needs, missing: busctl is systemd's, so the bus tests cannot run on macOS at all; the clip test runs
+  // wherever ffmpeg is installed.
+  {reason: 'needs dbus-daemon, busctl, dbus-send and dbus-monitor on PATH (ci-kit\'s harness-dbus gate runs these on Linux, where they are required)', toolsAbsent: ['dbus-daemon', 'busctl', 'dbus-send', 'dbus-monitor']},
+  {reason: 'needs dbus-daemon and busctl on PATH for a real session bus', toolsAbsent: ['dbus-daemon', 'busctl']},
+  {reason: 'needs dbus-daemon and busctl on PATH (ci-kit\'s harness-dbus gate runs this on Linux, where it is required)', toolsAbsent: ['dbus-daemon', 'busctl']},
+  {reason: 'needs ffmpeg and ffprobe on PATH', toolsAbsent: ['ffmpeg', 'ffprobe']},
+  // The Linux gate's local proof needs the bash on PATH at 4.4 or later and a timeout (macOS's /bin/bash is 3.2).
+  {reason: 'needs bash 4.4 or later and timeout on PATH', hostLacks: 'proofShell'},
+  // GitHub's hosted macOS image grants Accessibility to what the runner launches, so the engine the test starts reports
+  // the grant there, and the test skips on that observation alone; it runs only on such a runner (above). T3b's staged
+  // onboarding is the untrusted path's live witness.
+  {reason: 'this runner grants the engine Accessibility, so the untrusted path cannot be reached here', unreachableOn: {platform: 'darwin', runnerEnvironment: 'github-hosted'}},
 ];
 // Each skipped test's reason in TAP output (`ok N - name # SKIP reason`, nested subtests too) -> Map reason -> count.
-export function skipReasons(text) {
+// A skipped suite (the acceptance reporter's `ok N - skipped suite # SKIP reason`, ./suite-reporter.mjs) is not a test
+// node:test counts as skipped: with `{suites: true}`, only those, else every other line.
+const SUITE_SKIP = 'skipped suite';
+export function skipReasons(text, {suites = false} = {}) {
   const tally = new Map();
-  for (const [, reason = ''] of text.replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*ok \d+ - .*? # SKIP(?: (.*?))?\s*$/gm)) tally.set(reason, (tally.get(reason) ?? 0) + 1);
+  for (const [, name, reason = ''] of text.replace(/\x1b\[[0-9;]*m/g, '').matchAll(/^\s*ok \d+ - (.*?) # SKIP(?: (.*?))?\s*$/gm))
+    if ((name === SUITE_SKIP) === suites) tally.set(reason, (tally.get(reason) ?? 0) + 1);
   return tally;
 }
-// -> {accepted: [{reason, count}], other: [{reason, count}]} for this host (`env`, `platform`, `exists`) and the
-// checkout the suite ran in (`root`, whose node_modules a dependency entry looks in).
-export function judgeSkips(tally, {env = process.env, platform = process.platform, root, exists = existsSync, declared = DECLARED_SKIPS} = {}) {
+// -> {accepted: [{reason, count}], acceptedSuites: [{reason, count}], other: [{reason, count, suite?}]} for this host
+// (`env`, `platform`, `exists`, `tools`: ./host-tools.mjs's predicates) and the checkout the suite ran in (`root`, whose
+// node_modules a dependency entry looks in). Skipped suites (`suites`, skipReasons {suites: true}) need a declaration
+// of their own kind (`kind: 'suite'`), as tests need one of theirs; they are listed apart, as node:test does not count
+// them among the skipped. A reason declared for one kind never excuses the other.
+export function judgeSkips(tally, {suites = new Map(), env = process.env, platform = process.platform, root, exists = existsSync, tools = {missingTools, HOST_CHECKS}, declared = DECLARED_SKIPS} = {}) {
   const applies = d => d.researchTree ? !env[d.researchTree] || !exists(env[d.researchTree])
     : d.dependency ? Boolean(root) && !exists(join(root, 'node_modules', d.dependency, 'package.json'))
+    : d.toolsAbsent ? tools.missingTools(d.toolsAbsent, env).length > 0
+    : d.hostLacks ? tools.HOST_CHECKS[d.hostLacks]?.(env) === false
+    : d.unreachableOn ? platform === d.unreachableOn.platform && env.RUNNER_ENVIRONMENT === d.unreachableOn.runnerEnvironment
     : d.onlyRunnerEnvironment ? env.RUNNER_ENVIRONMENT !== d.onlyRunnerEnvironment : d.onlyOn !== platform;
-  const accepted = [], other = [];
-  for (const [reason, count] of tally) (declared.some(d => d.reason === reason && applies(d)) ? accepted : other).push({reason, count});
-  return {accepted, other};
+  const isDeclared = (reason, kind) => declared.some(d => d.reason === reason && (d.kind ?? 'test') === kind && applies(d));
+  const accepted = [], acceptedSuites = [], other = [];
+  for (const [reason, count] of tally) (isDeclared(reason, 'test') ? accepted : other).push({reason, count});
+  for (const [reason, count] of suites) (isDeclared(reason, 'suite') ? acceptedSuites.push({reason, count}) : other.push({reason, count, suite: true}));
+  return {accepted, acceptedSuites, other};
 }
 
 // What a required suite's run proves. Exit 0 with no failure is not enough: a suite that executed nothing, or skipped
 // or left TODO any test, has not shown its coverage, so it is BLOCKED (never PASS); a failure, cancellation, nonzero
 // exit or a missing, incomplete or conflicting summary (testSummary's `problem`) is FAIL. The one exception is a skip
 // declared above whose gate is absent on this host (`skips`, judgeSkips): it is listed with its count, not missing
-// coverage, provided the reasons account for every skipped test.
+// coverage, provided the reasons account for every skipped test. A skipped suite is never among the counted skips: it
+// passes only declared, listed apart, and an undeclared one blocks even when no test was skipped.
 export function suiteVerdict({code, totals, problem, skips = null}) {
   if (!totals) return {status: 'FAIL', reason: problem ?? 'no test summary'};
   if (code !== 0 || totals.fail > 0 || totals.cancelled > 0) return {status: 'FAIL', reason: `exit ${code}, ${totals.fail} failed, ${totals.cancelled} cancelled`};
   if (totals.tests === 0 || totals.pass === 0) return {status: 'BLOCKED', reason: 'no test was executed'};
   const accepted = skips?.accepted ?? [], acceptedCount = accepted.reduce((n, s) => n + s.count, 0);
+  const suites = skips?.acceptedSuites ?? [];
   const declaredOnly = skips && !skips.other.length && acceptedCount === totals.skipped;
-  const listed = accepted.length ? `; declared skips not applicable on this host: ${accepted.map(s => `${s.count} × "${s.reason}"`).join('; ')}` : '';
-  if ((totals.skipped > 0 && !declaredOnly) || totals.todo > 0) {
-    const undeclared = skips?.other.length ? `; not declared: ${skips.other.map(s => `${s.count} × "${s.reason || '(no reason)'}"`).join('; ')}` : '';
+  const listed = (accepted.length ? `; declared skips not applicable on this host: ${accepted.map(s => `${s.count} × "${s.reason}"`).join('; ')}` : '')
+    + (suites.length ? `; declared skipped suites: ${suites.map(s => `${s.count} × "${s.reason}"`).join('; ')}` : '');
+  if ((totals.skipped > 0 && !declaredOnly) || totals.todo > 0 || skips?.other.length > 0) {
+    const undeclared = skips?.other.length ? `; not declared: ${skips.other.map(s => `${s.count} × "${s.reason || '(no reason)'}"${s.suite ? ' (a suite)' : ''}`).join('; ')}` : '';
     return {status: 'BLOCKED', reason: `${totals.skipped} skipped and ${totals.todo} TODO of ${totals.tests}: required coverage did not run${undeclared}`};
   }
   if (totals.pass + totals.skipped !== totals.tests) return {status: 'FAIL', reason: `${totals.pass} of ${totals.tests} passed`};
@@ -279,12 +341,17 @@ const FORBIDDEN = [
   [/(^|\/)\.build\//, 'build output'],
   [/(^|\/)node_modules\//, 'installed dependencies'],
   [/(^|\/)(auth\.json|\.env|credentials[^/]*)$/i, 'a credential file'],
-  [/\.(log|sock)$/i, 'a log or socket'],
+  // Tracked, a log is allowed under the evidence trees alone, each passing the privacy scan (ruling 1310,
+  // ./tracked-files.mjs, `evidenceLogs`); packed, none; a socket nowhere.
+  [/\.(log|sock)$/i, 'a log or socket', path => isExemptLog(path)],
   [/(^|\/)current\.json$/, 'an active-release pointer'],
 ];
-export function forbiddenPaths(paths) {
-  return paths.flatMap(path => FORBIDDEN.filter(([pattern]) => pattern.test(path)).map(([, why]) => `${path} (${why})`));
+export function forbiddenPaths(paths, {evidenceLogs = false} = {}) {
+  return paths.flatMap(path => FORBIDDEN.filter(([pattern, , exempt]) => pattern.test(path) && !(evidenceLogs && exempt?.(path))).map(([, why]) => `${path} (${why})`));
 }
+// The trees whose tracked logs are evidence (ruling 1310): docs/evidence/ (live runs) and docs/doperpowers/research/.
+export const EVIDENCE_LOG_TREES = Object.freeze(['docs/evidence/', 'docs/doperpowers/research/']);
+export const isExemptLog = path => /\.log$/i.test(path) && EVIDENCE_LOG_TREES.some(tree => path.startsWith(tree));
 
 export const PACKAGE_REQUIRED = [
   'bin/cua.mjs', 'cua-shim.mjs', 'verify.mjs', 'scripts/probe/lib.mjs', 'scripts/probe/pinned-engine.mjs', 'scripts/accept/window-close.mjs', 'scripts/accept/key-guard.mjs', 'scripts/accept/front-window.swift', 'README.md', '.claude-plugin/plugin.json',
@@ -297,11 +364,14 @@ export function missingFromPackage(files) {
   return missing;
 }
 
-// Strings that look like credentials or personal tokens in tracked text.
+// Strings that look like credentials or personal tokens in tracked text, and in the evidence logs' privacy scan
+// (./tracked-files.mjs): the one definition of both.
 export const TOKEN_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/,
   /\bgh[pousr]_[A-Za-z0-9]{30,}/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/,
   /\bxox[abpr]-[A-Za-z0-9-]{10,}/,
   /\bAKIA[0-9A-Z]{16}\b/,
 ];
@@ -316,8 +386,9 @@ export const MINI_LAYOUT_FILES = [
   'scripts/mini-rules.mjs', 'test/mini-pause.test.mjs', 'test/mini-rules.test.mjs', 'test/mini-worker-probe.test.mjs',
   'test/fixtures/sandbox/seatbelt/tmpdir-relative.json',
 ];
-// -> {home, token}: whether `text` (the tracked file `path`) breaks either rule.
-export const personalText = (path, text, home) => ({home: !MINI_LAYOUT_FILES.includes(path) && text.includes(home + '/'), token: tokenLike(text)});
+// -> {home, token}: whether `text` (the tracked file `path`) breaks either rule; a null `home` has no home rule (a
+// GitHub-hosted runner's own, ./tracked-files.mjs).
+export const personalText = (path, text, home) => ({home: Boolean(home) && !MINI_LAYOUT_FILES.includes(path) && text.includes(home + '/'), token: tokenLike(text)});
 
 // Acceptance 10's "clean clone needs no research trees": the lines of code that name `pattern`, a local research tree
 // (the pattern itself lives only in accept-native.mjs, which the check does not search). A comment that cites one (a
@@ -385,3 +456,33 @@ export function approvalObservation(connections, {engine} = {}) {
   const unasked = judged.problems.every(p => /first bind asked nothing/.test(p));
   return {status: unasked && engine !== 'cua' ? 'BLOCKED' : 'FAIL', detail: `${judged.problems.join('; ')} (${judged.detail})`};
 }
+
+// accept-native's subprocess read: the command's whole stdout, whatever its exit (pgrep finding nothing and git grep -l
+// with no match exit 1), or '' when it could not start. An output past `maxBuffer` throws OutputOverflow, carrying none
+// of what was read: execFileSync's default 1 MiB once cut `git ls-files` at 11,227 of ~20k paths (sitting D's first
+// run), and a cut read is never evidence. runItem turns the throw into the item's named FAIL.
+export const COMMAND_MAX_BUFFER = 256 * 1024 * 1024;
+export class OutputOverflow extends Error {}
+const mib = bytes => `${Number((bytes / (1024 * 1024)).toFixed(3))} MiB`;
+export function commandOutput(command, args, opts = {}) {
+  const maxBuffer = opts.maxBuffer ?? COMMAND_MAX_BUFFER;
+  try { return execFileSync(command, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts, maxBuffer}); } catch (error) {
+    if (error.code === 'ENOBUFS') throw new OutputOverflow(`output of ${[command, ...args].join(' ')} exceeded ${mib(maxBuffer)}; a truncated read is no evidence`);
+    return error.stdout ?? '';
+  }
+}
+
+// One accept-native item run: `item()` adds its own result; an OutputOverflow inside it becomes the item's one FAIL
+// (its partial checks dropped, the overflow named), through `addItem(id, title, checks)`, and the run goes on to its
+// report. Any other throw is the run's, as before.
+export async function runItem(id, item, {addItem}) {
+  try { await item(); } catch (error) {
+    if (!(error instanceof OutputOverflow)) throw error;
+    addItem(id, `item ${id}, stopped by a subprocess output past its buffer`, [{name: 'subprocess output read whole', status: 'FAIL', detail: error.message}]);
+  }
+}
+
+// The bound on one whole npm test (item 1, and item 10's clean clone): a hard bound, never removed. CI's two shards take
+// about 7 to 9 min each on hosted runners, so the whole suite on a hosted runner's 3 CPUs needs well over the 5 min that
+// timed out both of sitting D's first runs; 30 min fits it with room and still ends a stall.
+export const SUITE_TIMEOUT_MS = 1_800_000;

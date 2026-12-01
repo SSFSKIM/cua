@@ -1,0 +1,200 @@
+{
+  "about": "Ruling 1308: ready-to-paste accepted-miss entries for the three near-parity speed rows the owner is asked about beside #614's two (textedit/getScreenshot, textedit/method.typeText.replace, chrome/method.pressKey.tab). Each carries its record, 46290854952's re-measure (this directory), built by scripts/native-matrix/acceptance-record.mjs, and its history: every sitting whose summary measured the row (in the re-measures 46052931439 and 46183449035, only the rows they re-measured; 46095539139, the proof run for 587, timed none of them). This file is evidence, never a declaration: the judge does not read it and nothing reads it in a judgment. Adding an entry to scripts/native-matrix/expected/departures.json acceptedMisses is the owner's call (ruling 1308); ticket and ruling stay null until the owner answers.",
+  "acceptedMisses": [
+    {
+      "section": "speed",
+      "id": "chrome/method.pressKey.tab",
+      "ticket": null,
+      "ruling": null,
+      "record": {
+        "ruling": "1308",
+        "run": "46290854952",
+        "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+        "runs": [
+          {"run": 1, "n": 10, "cua": {"median": 5.696, "p95": 12.325}, "vendor": {"median": 12.024, "p95": 19.273}},
+          {"run": 2, "n": 10, "cua": {"median": 13.53, "p95": 24.249}, "vendor": {"median": 8.794, "p95": 11.335}},
+          {"run": 3, "n": 10, "cua": {"median": 5.02, "p95": 9.016}, "vendor": {"median": 6.638, "p95": 9.456}}
+        ]
+      },
+      "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 6.2, "p95": 7.3},
+          "vendor": {"median": 27.2, "p95": 40.1},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
+          "run": "46165236186",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 8.3, "p95": 19.4},
+          "vendor": {"median": 20.5, "p95": 20.8},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
+          "run": "46204340204",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-full-1288",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 5.5, "p95": 27.6},
+          "vendor": {"median": 17.6, "p95": 24.2},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46290854952",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 6.207, "p95": 19.095},
+          "vendor": {"median": 8.83, "p95": 16.774},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        }
+      ]
+    },
+    {
+      "section": "speed",
+      "id": "textedit/getScreenshot",
+      "ticket": null,
+      "ruling": null,
+      "record": {
+        "ruling": "1308",
+        "run": "46290854952",
+        "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+        "runs": [
+          {"run": 1, "n": 10, "cua": {"median": 95.465, "p95": 156.507}, "vendor": {"median": 106.249, "p95": 169.337}},
+          {"run": 2, "n": 10, "cua": {"median": 70.603, "p95": 89.81}, "vendor": {"median": 106.992, "p95": 133.663}},
+          {"run": 3, "n": 10, "cua": {"median": 82.157, "p95": 100.386}, "vendor": {"median": 60.547, "p95": 83.02}}
+        ]
+      },
+      "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 30,
+          "form": "full",
+          "cua": {"median": 65.8, "p95": 89.1},
+          "vendor": {"median": 100.6, "p95": 309.4},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
+          "run": "46165236186",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
+          "n": 30,
+          "form": "full",
+          "cua": {"median": 53.6, "p95": 86},
+          "vendor": {"median": 118.8, "p95": 178.6},
+          "verdict": "yes",
+          "precision": "as printed"
+        },
+        {
+          "run": "46204340204",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-full-1288",
+          "n": 30,
+          "form": "full",
+          "cua": {"median": 100, "p95": 171.4},
+          "vendor": {"median": 98.8, "p95": 183.4},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46290854952",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 78.801, "p95": 129.204},
+          "vendor": {"median": 85.53, "p95": 150.22},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        }
+      ]
+    },
+    {
+      "section": "speed",
+      "id": "textedit/method.typeText.replace",
+      "ticket": null,
+      "ruling": null,
+      "note": "#593's acceptance of this row (ruling 1240) was withdrawn by 1285 when #593 closed (departures.json withdrawnAcceptances): a new acceptance cites its own ticket and ruling",
+      "record": {
+        "ruling": "1308",
+        "run": "46290854952",
+        "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+        "runs": [
+          {"run": 1, "n": 10, "cua": {"median": 295.039, "p95": 405.137}, "vendor": {"median": 300.106, "p95": 331.247}},
+          {"run": 2, "n": 10, "cua": {"median": 284.418, "p95": 352.74}, "vendor": {"median": 284.951, "p95": 391.479}},
+          {"run": 3, "n": 10, "cua": {"median": 227.844, "p95": 351.342}, "vendor": {"median": 268.08, "p95": 273.242}}
+        ]
+      },
+      "history": [
+        {
+          "run": "45468052791",
+          "evidence": "docs/evidence/2026-11-24-m5-sitting-c-full",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 289.3, "p95": 304.6},
+          "vendor": {"median": 300.8, "p95": 319.5},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46052931439",
+          "evidence": "docs/evidence/2026-11-27-m5-sitting-c-split",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 300.682, "p95": 441.99},
+          "vendor": {"median": 304.937, "p95": 406.007},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        },
+        {
+          "run": "46165236186",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-full-0.3.3",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 187.5, "p95": 376.8},
+          "vendor": {"median": 328.2, "p95": 335.6},
+          "verdict": "accepted miss (#593, ruling 1240)",
+          "precision": "as printed"
+        },
+        {
+          "run": "46183449035",
+          "evidence": "docs/evidence/2026-11-28-m5-sitting-c-1278d",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 235.187, "p95": 300.355},
+          "vendor": {"median": 275.644, "p95": 321.18},
+          "verdict": "passes on re-measurement",
+          "precision": "exact"
+        },
+        {
+          "run": "46204340204",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-full-1288",
+          "n": 3,
+          "form": "full",
+          "cua": {"median": 299.4, "p95": 340.1},
+          "vendor": {"median": 280.7, "p95": 311.3},
+          "verdict": "no",
+          "precision": "as printed"
+        },
+        {
+          "run": "46290854952",
+          "evidence": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+          "n": 30,
+          "form": "re-measure",
+          "cua": {"median": 277.664, "p95": 357.809},
+          "vendor": {"median": 281.674, "p95": 331.247},
+          "verdict": "no on re-measurement",
+          "precision": "exact"
+        }
+      ]
+    }
+  ]
+}

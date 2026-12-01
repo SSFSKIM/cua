@@ -35,7 +35,7 @@ enum Probe {
     case "cursor":
       return CursorProbe.run(Array(arguments.dropFirst()))
     default:
-      return emit(["error": "usage: --probe input-source current|<id> [--at <unix ms>] | keystroke --user-pid <n> --user-bounds <x,y,w,h> [--at <unix ms>] [--key-codes-only|--ansi-keys] <text> | keystroke --user-pid <n> --user-bounds <x,y,w,h> [--at <unix ms>] --keys <press_key spec>... | focus [--window <pid,x,y,w,h>] | text-view --pid <n> [--set-horizontal <0..1>] [--set-vertical <0..1>] | window-frame --pid <n> --window <cgWindowID> --frame <x,y,w,h> | watch-activations | cursor [--window <n> [--seconds <n>]]"],
+      return emit(["error": "usage: --probe input-source current|<id> [--at <unix ms>] | keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>] [--key-codes-only|--ansi-keys] <text> | keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>] --keys <press_key spec>... | focus [--window <pid,x,y,w,h>] | text-view --pid <n> [--set-horizontal <0..1>] [--set-vertical <0..1>] | window-frame --pid <n> --window <cgWindowID> --frame <x,y,w,h> | watch-activations | cursor [--window <n> [--seconds <n>]]"],
                   status: 64)
     }
   }
@@ -108,14 +108,13 @@ enum Probe {
     return (String(decoding: buffer.prefix(Int(length)), as: UTF8.self) as NSString).resolvingSymlinksInPath
   }
 
-  /// Whether the frontmost on-screen window is the named one, by owner pid and bounds (no window name is read). The
-  /// engine's own windows (the agent cursor's panels, #235: display-wide, never key, ordered above the window they act
-  /// in) are not the front window: the windows of a process running from this probe's bundle, the approved engine's.
-  static func frontWindowIs(pid: pid_t, bounds: CGRect) -> Bool {
+  /// The frontmost on-screen window's window-list entry, or nil when the list is unread or shows none. The engine's own
+  /// windows (the agent cursor's panels, #235: display-wide, never key, ordered above the window they act in) are not the
+  /// front window: the windows of a process running from this probe's bundle, the approved engine's.
+  static func frontWindow() -> [String: Any]? {
     let engine = runsFrom(bundle: (Bundle.main.bundlePath as NSString).resolvingSymlinksInPath, path: executablePath)
-    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
-          let front = frontLayer0Window(list, skipping: engine) else { return false }
-    return matchesFront(front, pid: pid, bounds: bounds)
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+    return frontLayer0Window(list, skipping: engine)
   }
 
   /// One window-list entry against the named window: same owner, and bounds within a point.

@@ -1,0 +1,15 @@
+wrote /Users/runner/work/_temp/m5-out/sitting/comparison.md
+VERDICT: FAIL
+  blocking: unicode: textedit/midSwitch/typeText.long failed on cua
+  missing: 4 cell(s) do not qualify: fewer than 3 complete run pairs (NO VERDICT by cell)
+  owner: speed: chrome/method.pressKey.tab missed the 10% beat (cua 5.5 ms against 17.6 ms, p95 27.6 against 24.2)
+  owner: speed: textedit/getAXState missed the 10% beat (cua 89.7 ms against 83.3 ms, p95 163.7 against 205.1)
+  owner: speed: textedit/getScreenshot missed the 10% beat (cua 100 ms against 98.8 ms, p95 171.4 against 183.4)
+  owner: speed: textedit/method.pressKey.selectAll missed the 10% beat (cua 17.3 ms against 13.4 ms, p95 22.7 against 29.3)
+  owner: speed: textedit/method.typeText.replace missed the 10% beat (cua 299.4 ms against 280.7 ms, p95 340.1 against 311.3)
+  owner: finding elements: parity on the resolved sum (the owner decides)
+  not judged: perContext (54 rows): ticket #577
+  not judged: openPanelSearch (1 row): ticket #588
+  not judged: openPanelSearchTiming (1 row): ticket #588
+  not judged: savePanelNameTiming (1 row): ticket #592
+  not judged: electron/background/launch@finder (sharedVenue): evidence cua run 1 sample 1 interference.windowOrder.after; vendor run 1 sample 1 interference.windowOrder.after; cua run 2 sample 2 interference.windowOrder.after; vendor run 2 sample 2 interference.windowOrder.after; cua run 3 sample 3 interference.windowOrder.after; vendor run 3 sample 3 interference.windowOrder.after

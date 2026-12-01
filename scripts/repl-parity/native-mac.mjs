@@ -24,9 +24,13 @@
 //     result's engine attestation (`_meta['cua/nativeEngine']`): the first result before any scene, then each one, so a
 //     run is stopped the moment another engine or build answers. Never the selection alone.
 //   - Per scene, its app frontmost for every cell (the driven-app-frontmost regime of the baseline and the goldens): up
-//     and its setup steps; bind; prime; cua's settled read of the fixed state (goldens-device.mjs observe); the fixed
-//     text; cua's strict read (verify); the action's texts; verify again; the texts copied off the device; teardown and
-//     down. A text whose state cua's read refused is removed on the device unread: the fixed text is taken again (three
+//     and its setup steps; its windows placed clear of replayd's alerts from a fresh reading (rulings 1154, 1160, 1164:
+//     ../hosted-sittings/alert-guard.mjs placeWindows, meta.scenes[id].placement); bind; prime; cua's settled read of
+//     the fixed state (goldens-device.mjs observe); the fixed text; cua's strict read (verify); the action's texts, its
+//     click sent only when a fresh reading shows no alert over the scene's windows and none holding front or key (else
+//     NO VERDICT `alert` or `unread`, the scene ended and named in meta.guardRefused, apart from the run's problems,
+//     meta.alertGuardStop for the hosted check; never retried; the lane goes on to the next scene), its row carrying
+//     #528's diagnostics; verify again; the texts copied off the device; teardown and down. A text whose state cua's read refused is removed on the device unread: the fixed text is taken again (three
 //     attempts), the action's end the scene. A lane cell that fails is the lane's outcome, recorded for the diff.
 //   - Always ends with every scene down, the lane closed, the approved home given back with the engine stopped
 //     (prepare.mjs cleanupRun), and the owner's front app back in front. A scene's down is tried even when its teardown
@@ -49,6 +53,8 @@ import {FIRST, parseCell} from '../native-baseline/cells.mjs';
 import {attestEngine, attestedBuild, checkApprovedEngine} from '../native-baseline/engine.mjs';
 import {preflightScript} from '../native-baseline/remote.mjs';
 import {hostAttestationOf} from '../native-baseline.mjs';
+import {guardCause, keyWindowCause, placeWindows, recordKeyWindowReading, recordRefusal} from '../hosted-sittings/alert-guard.mjs';
+import {hostedRunOf} from '../hosted-sittings/runner.mjs';
 import {writeCellResult} from '../native-matrix/cell-result.mjs';
 import {checkVendorPreflight, checkoutCli, controllerCheckout, deviceOps, frontPutBackHeld, frontPutBackProblem, isSceneApproval, settleRecordingProbes} from '../native-matrix/goldens.mjs';
 import {isSessionFile} from '../native-matrix/goldens-cells.mjs';
@@ -70,6 +76,10 @@ const lastJson = text => JSON.parse(String(text).trim().split('\n').at(-1));
 
 // A scene that cannot go on: recorded as the run's problem, the scene taken down, the next one run.
 class SceneProblem extends Error {}
+// A scene the alert guard ended (actionGuard): its proof missing, not a problem of the run's; `cell` names it.
+class GuardRefused extends SceneProblem {
+  constructor(message, cell) { super(message); this.cell = cell; }
+}
 // A signal the caller recorded (io.interrupt.signal): the run stops at its next step, then puts everything back.
 class Interrupted extends Error {}
 const SIGNAL_CODES = {SIGINT: 130, SIGTERM: 143};
@@ -79,8 +89,10 @@ const describeProblems = problems => problems.map(p => `${p.code}: ${p.message}`
 // preflight and the serve of the lane's own host and engine.
 export function nativeMacOps(device, {exec} = {}) {
   const base = deviceOps(device, exec ? {exec} : {});
-  const {ssh} = checkoutCli(device, exec ? {exec} : {});
+  const {ssh, cli} = checkoutCli(device, exec ? {exec} : {});
   return {...base,
+    // The shared alert guard's device side (../hosted-sittings/guard-device.mjs): a fresh reading, a window placed.
+    guard: args => cli('scripts/hosted-sittings/guard-device.mjs', args),
     preflight: (prepared, {host, engine, approvedEngine}) => lastJson(ssh(preflightScript({host, engine, approvedEngine, prepared, surface: 'computer'}))),
     serveSpec: ({pre, prepared, host, engine, approvedEngine}) => nativeMacCommand({device, host, engine, approvedEngine, pre, prepared}),
   };
@@ -157,7 +169,12 @@ export async function runNativeMac(options, io) {
     const {approved, checkoutBuild} = checkApprovedEngine(pre.engine, approvedEngine);
     Object.assign(meta, {runtimeRelease: pre.release, checkoutBuild, approved: {build: approved.build, engineVersion: approved.engineVersion, signature: approved.signature ?? null},
       hardware: pre.hardware ?? null, os: pre.os ?? null, display: pre.display ?? null});
-    const scenesPreflight = ops.scenes(['preflight', '--run', ctx.run]);
+    // On a GitHub-hosted runner the device's own record of this job's run (../hosted-sittings/runner.mjs), its install
+    // the approved runtime and engine the lane serves: meta.hosted and meta.runner, which the diff holds equal.
+    Object.assign(meta, hostedRunOf(pre.runner ?? null, io.env ?? process.env, {approvedRuntime, approvedEngine, ...(io.vmIdentity ? {controllerVm: io.vmIdentity} : {})}));
+    // The sitting's Finder snapshot is read for this lane's sitting only (ruling 1181; ./finder-baseline.mjs).
+    const scenesPreflight = ops.scenes(['preflight', '--run', ctx.run, '--finder-baseline', sitting]);
+    meta.finderBaseline = scenesPreflight.finderBaseline ?? null;
     if (scenesPreflight.refusals?.length) throw new Error(`the scenes refuse: ${scenesPreflight.refusals.map(r => r.message).join('; ')}`);
 
     checkpoint();
@@ -176,12 +193,12 @@ export async function runNativeMac(options, io) {
     ctx.js = async (code, timeoutMs = CELL_MS) => {
       const result = await client.request('tools/call', {name: 'js', arguments: {code, timeout_ms: timeoutMs}}, timeoutMs + 15_000);
       attestEngine(meta.engineAttestation, result);
-      if (!meta.hostAttestation) {
-        meta.hostAttestation = hostAttestationOf(serverInfo, result);
-        if (meta.hostAttestation.host !== host) throw new Error(`the ${meta.hostAttestation.host} host answered the lane, not the requested ${host}`);
-      }
+      meta.hostAttestation ??= hostAttestationOf(serverInfo, result);
+      // The engine first (ruling 1149): a cua lane fallen back to the vendor's engine runs on the vendor's host too,
+      // and the engine is the cause to name.
       const problem = laneAttestationProblem(meta.engineAttestation, expected);
       if (problem) throw new Error(problem);
+      if (meta.hostAttestation.host !== host) throw new Error(`the ${meta.hostAttestation.host} host answered the lane, not the requested ${host}`);
       const parsed = parseCell(textOf(result));
       if (!parsed) throw new Error(`a cell printed no result marker${result?.isError ? ' (an error result)' : ''}`);
       return parsed;
@@ -196,7 +213,10 @@ export async function runNativeMac(options, io) {
         meta.scenes[id].recorded = true;
       } catch (error) {
         if (!(error instanceof SceneProblem)) throw error;
-        meta.problems.push(`${id}: ${error.message}`);
+        // A refusal is kept apart from the problems, so the hosted check can tell a run the guard alone left incomplete
+        // (NO VERDICT) from one with a failure of its own as well (checks.mjs `record`).
+        if (error instanceof GuardRefused) (meta.guardRefused ??= []).push(error.cell);
+        else meta.problems.push(`${id}: ${error.message}`);
         log(`${id}: ${error.message}`);
       } finally {
         if (ctx.up.has(id)) takeDown(ctx, id);
@@ -215,7 +235,9 @@ export async function runNativeMac(options, io) {
     for (const id of [...ctx.up]) takeDown(ctx, id);
     const probesSettled = !ctx.prepared || settleRecordingProbes(ctx).ok === true;
     const outstanding = [...ctx.up];
-    for (const id of outstanding) meta.problems.push(`${id}: could not be brought down (${meta.scenes[id]?.takeDown?.failures.at(-1) ?? 'it stayed up'})`);
+    // Every distinct cause the take-downs met, so the one that kept the scene up is named (a Finder window minimized or on
+    // another Space: the activation's refusal, then down's "still open").
+    for (const id of outstanding) meta.problems.push(`${id}: could not be brought down (${[...new Set(meta.scenes[id]?.takeDown?.failures ?? [])].join('; ') || 'it stayed up'})`);
     if (client) {
       try { await client.call('end_task'); } catch {}
       try { await client.close(); } catch {}
@@ -262,7 +284,7 @@ export async function runNativeMac(options, io) {
       else fs.rmSync(dirname(ctx.serveStderr), {recursive: true, force: true});
     }
   }
-  log(`native-mac ${host}/${engine}: ${meta.complete ? 'complete' : `INCOMPLETE: ${meta.error ?? meta.problems.join('; ')}`}`);
+  log(`native-mac ${host}/${engine}: ${meta.complete ? 'complete' : `INCOMPLETE: ${meta.error ?? [...meta.problems, ...(meta.guardRefused ?? []).map(cell => `${cell} refused by the alert guard`)].join('; ')}`}`);
   return meta.interrupted ? SIGNAL_CODES[meta.interrupted] ?? 1 : meta.complete ? 0 : 1;
 }
 
@@ -281,11 +303,13 @@ async function runScene(ctx, id) {
     return answer;
   };
   const record = bringUp(ctx, id);
+  await placeScene(ctx, id, record);
   activate(ctx, id);
-  const lane = async (cell, code, timeoutMs) => {
+  // `extra(answer)`: what a failed cell's row carries besides its error, taken once the lane answered.
+  const lane = async (cell, code, timeoutMs, extra = () => ({})) => {
     ctx.checkpoint();
     const answer = await ctx.js(code, timeoutMs);
-    if (!answer.ok) { emit({scene: id, cell, ok: false, error: answer.error}); account.outcome = `${cell} failed on the lane`; }
+    if (!answer.ok) { emit({scene: id, cell, ok: false, error: answer.error, ...extra(answer)}); account.outcome = `${cell} failed on the lane`; }
     return answer;
   };
   // The lane's engine recorded for the cells' readers: cua's rendering escapes a value's line breaks (#526).
@@ -311,9 +335,12 @@ async function runScene(ctx, id) {
   if (!kept) throw new SceneProblem(`the fixed state did not hold in ${FIXED_ATTEMPTS} attempts (${last}); nothing of it was kept`);
   emit({scene: id, cell: 'fixed', ok: true, ...kept});
 
-  activate(ctx, id);
-  const action = await lane('action', ACTION(id, scene.window.title, scene.action));
+  const activated = activate(ctx, id);
+  // The click under the alert guard, read fresh right before it; the same reading is #528's front and key before it.
+  const before = actionGuard(ctx, id, record, activated);
+  const action = await lane('action', ACTION(id, scene.window.title, scene.action), undefined, answer => ({diagnostics: actionDiagnostics(before, answer.value)}));
   if (!action.ok) return;
+  const diagnostics = actionDiagnostics(before, action.value);
   const files = filesOf(ctx, action.value, TEXT_KINDS.action);
   const after = read('verify', 'action');
   if (after.problems.length) {
@@ -321,7 +348,7 @@ async function runScene(ctx, id) {
     throw new SceneProblem(`the state after the action is not the scene's (${describeProblems(after.problems)}); its texts were removed unread`);
   }
   const texts = Object.fromEntries(files.map(file => [file.kind, keep(ctx, id, file)]));
-  emit({scene: id, cell: 'action', ok: true, index: action.value.index, texts});
+  emit({scene: id, cell: 'action', ok: true, index: action.value.index, texts, diagnostics});
   const keptText = kind => fs.readFileSync(join(ctx.dir, texts[kind].file), 'utf8');
   emit({scene: id, cell: 'settle', ok: true, settled: isSettled(keptText('diff'), keptText('later'))});
 }
@@ -340,7 +367,7 @@ function bringUp(ctx, id) {
   // the run never brought up answers down).
   ctx.up.add(id);
   let record;
-  try { record = ops.scenes(['up', id, '--run', run, ...extra]); } catch (error) { throw new SceneProblem(`it did not come up: ${error.message}`); }
+  try { record = ops.scenes(['up', id, '--run', run, ...extra, '--finder-baseline', ctx.meta.sitting]); } catch (error) { throw new SceneProblem(`it did not come up: ${error.message}`); }
   steps(ctx, id, 'setup');
   return record;
 }
@@ -366,9 +393,68 @@ function takeDown(ctx, id) {
   } catch (error) { account.failures.push(error.message); }
   account.down = !ctx.up.has(id);
 }
+// The scene's app brought to the front (scenes-mac.mjs activate). -> its answer, which the action's diagnostics keep.
 function activate(ctx, id) {
   const front = ctx.ops.scenes(['activate', id, '--run', ctx.run]);
   if (!front.ok) throw new SceneProblem(`the scene did not come to the front (${front.reason ?? 'no answer'})`);
+  return front;
+}
+
+// ---- the alert guard (rulings 1154, 1160, 1164; ../hosted-sittings/alert-guard.mjs) -------------------------------------
+
+// The scene's windows as the guard's target: every window of a process the run launched, Finder's one recorded window.
+const guardTarget = (id, record) => [id, record.pid, record.window?.number, ...(SCENES[id].process === 'run' ? [] : ['only'])].filter(v => v !== undefined && v !== null).join(':');
+// The device's fresh reading (../hosted-sittings/guard-device.mjs read), or null when it could not be read: unread.
+function guardRead(ctx, id, record, {key = false} = {}) {
+  try { return ctx.ops.guard(['read', '--target', guardTarget(id, record), ...(key ? ['--key', '--key-window'] : [])]) ?? null; } catch { return null; }
+}
+// The scene's windows placed clear of the alerts once it is up and set up, from a fresh reading, by the shared rule
+// (placeWindows: Finder's moved by the frame probe, every other window recorded where it was read, with why), alike on
+// both lanes: kept in the scene's account (`placement`: from, to and the read-back per window). Nothing is placed again
+// during the scene.
+async function placeScene(ctx, id, record) {
+  ctx.checkpoint();
+  ctx.meta.scenes[id].placement = await placeWindows(guardRead(ctx, id, record)?.bounds ?? null, {move: ({scene, number, frame}) => {
+    try { return ctx.ops.guard(['place', ...(scene === 'openPanel' ? ['--panel'] : ['--pid', String(record.pid)]), '--window', String(number), '--frame', [frame.x, frame.y, frame.width, frame.height].join(',')]); }
+    catch (error) { return {error: error.message}; }
+  }});
+}
+// Before the action's click: the scene's windows clear of every alert, the alert holding neither front nor key, the
+// screen read; and the scene's app holding the scene window as its own key window (the key-window requirement,
+// ../hosted-sittings/alert-guard.mjs keyWindowCause; its reading is counted, taken in meta.keyWindowRead, not taken in
+// meta.keyWindowUnread and the click going on). A refusal sends nothing: the action's row carries its cause (NO VERDICT `alert`, `unread` or `keyWindow`), the lane's
+// meta keeps it per cell (alertGuards, alertGuardCounts) and its first (alertGuardStop, which the hosted record check
+// reads as NO VERDICT), and the scene ends there (GuardRefused: the lane goes on to its next scene, deciding again from
+// its own reading). Nothing is retried. -> {reading, activate}, the click's surroundings.
+function actionGuard(ctx, id, record, activated) {
+  const reading = guardRead(ctx, id, record, {key: true});
+  const before = {reading, activate: activationFacts(activated)};
+  const cell = `${id}/action`;
+  const cause = guardCause(reading?.bounds ?? null, {front: reading?.front ?? null, key: reading?.key ?? null}, {scenes: [id]}) ?? keyWindowCause(reading?.ownKey);
+  if (!cause) {
+    recordKeyWindowReading(ctx.meta, cell, reading?.ownKey ?? null);
+    return before;
+  }
+  ctx.emit({scene: id, cell: 'action', ok: false, ...recordRefusal(ctx.meta, cell, cause), diagnostics: actionDiagnostics(before, null)});
+  ctx.meta.scenes[id].outcome = 'action refused by the alert guard';
+  throw new GuardRefused(`the action was not sent: ${cause.detail} (the alert guard, ruling 1154)`, cell);
+}
+// scenes-mac.mjs activate's answer, value-free: whether it took, the front's bundle id, Finder's raise and its window's
+// place, the reason; never another process's pid or name.
+const activationFacts = answer => (answer ? {ok: answer.ok === true, front: answer.frontmost?.bundleId ?? null, ...(answer.raised ? {raised: true} : {}),
+  ...(answer.topWindow ? {topWindow: {number: answer.topWindow.number ?? null, bounds: answer.topWindow.bounds ?? null}} : {}),
+  ...(answer.windowOrder ? {runWindowFound: answer.windowOrder.runWindowFound === true, windowsAbove: Math.max(0, (answer.windowOrder.windows?.length ?? 1) - 1)} : {}),
+  ...(answer.reason ? {reason: answer.reason} : {})} : null);
+// #528's diagnostics on the action's row, never judged (no verdict reads them): before the click, the front and key
+// applications and the key window (whether it is the scene's, and its bounds when it is) and the activate step's
+// answer; what the click returned to the cell (its type and keys); the focused element right after the click as the
+// diff named it (its index, never its text). The click's own route is not among them: it cannot be read from the cell,
+// since the service resets its per-call result meta at every call (src/services/engine/service.mjs PER_CALL), so the
+// cell's _meta is the last observation's.
+function actionDiagnostics(before, value) {
+  const r = before?.reading;
+  return {before: {front: r?.front ?? null, key: r?.key ?? null, keyWindow: r?.keyWindow ?? null, ...(r?.ownKey ? {ownKey: r.ownKey} : {}), activate: before?.activate ?? null},
+    click: value?.click ?? null, focusAfterClick: value?.focusAfterClick ?? null};
 }
 
 // The files a lane cell names, exactly `kinds` in that order; anything else is removed on the device unread.

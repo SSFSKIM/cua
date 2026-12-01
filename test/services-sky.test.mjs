@@ -4,12 +4,14 @@
 // scripts/probe-secrets.mjs (opt-in). The macOS shapes are tested with platform darwin, the Linux one with linux.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {symlinkSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createSkyService, engineRecordTrusted, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
+import {PREPARATION_EFFECTS} from '../src/services/secret-input.mjs';
+import {EFFECT_PHRASES, ENTERING_EFFECTS} from '../src/services/engine/interruption.mjs';
 import {SecretStoreError} from '../src/secrets/store.mjs';
 
 const VALUES = {'WORK_PASSWORD': 'sentinel-Value-1f9c', 'OTHER_LABEL': 'sentinel-Other-77ab'};
@@ -285,6 +287,17 @@ test('ruling 1247 (d): no answer after a secret\'s first key may have posted adv
     ['typeUnconfirmed, a password field unclassified', engine('typeUnconfirmed', {...posted, typeReadback: record('fieldUnreadable', {secure: true})})],
     ['userIntervened changed, posted', engine('userIntervened', posted, changed)],
     ['userIntervened changed, posted, a password field', engine('userIntervened', {...posted, typeReadback: record('noLongerSecure', {secure: true})}, changed)],
+    ['userIntervened changed, the account: stopped after input', engine('userIntervened', {...posted, interruption: {phase: 'inFlight', effects: ['focus', 'input']}}, changed)],
+    ['userIntervened changed, the account: stopped part-way, a password field', engine('userIntervened',
+      {...posted, typeReadback: record('noLongerSecure', {secure: true}), interruption: {phase: 'inFlight', effects: []}}, changed)],
+    // #212's guard stopping keyText before its first key, without the engine's record (an older engine): the keyed route
+    // with nothing posted, and route 3 after its activation click; with the record but from the vendor's backend.
+    ['userIntervened changed, #212 stop before the first key, no record', engine('userIntervened',
+      {...UNRECORDED, inputRoute: "2'", interruption: {phase: 'inFlight', effects: []}}, changed)],
+    ['userIntervened changed, #212 stop after an activation click, no record', engine('userIntervened',
+      {...UNRECORDED, inputRoute: '3', interruption: {phase: 'inFlight', effects: ['activation', 'activationClick']}}, changed)],
+    ['the vendor backend: userIntervened changed, #212 stop before the first key, the record', engine('userIntervened',
+      {...NOTHING_POSTED, inputRoute: "2'", interruption: {phase: 'inFlight', effects: []}}, changed), {cuaEngine: false}],
     ['userIntervened changed, the vendor', engine('userIntervened', null, changed)],
     ['userIntervened still interacting', engine('userIntervened', posted, still)],
     ['userIntervened, another sentence', engine('userIntervened', posted)],
@@ -421,6 +434,135 @@ test('P2-4: the record is read only from cua\'s engine as the selected backend, 
   }
 });
 
+// Ruling 1269: secretUnentered's allowlist and the engine's InputEffect stay in step. Every case of the Swift enum is a
+// preparation step (PREPARATION_EFFECTS) or marked as entry (ENTERING_EFFECTS), never both, and neither list names a
+// case the engine lacks; so an effect the engine gains fails here until it is classified.
+const INTERVENTION_SWIFT = fileURLToPath(new URL('../native/engine/Sources/Engine/Intervention.swift', import.meta.url));
+// Swift source with its comments blanked (newlines kept) and its string literals kept, so neither a comment's word nor a
+// brace in a string misleads the parser below.
+function blankSwiftComments(source) {
+  let out = '', i = 0, block = 0, string = false;
+  while (i < source.length) {
+    const two = source.slice(i, i + 2);
+    if (block) {
+      if (two === '/*') { block++; out += '  '; i += 2; } else if (two === '*/') { block--; out += '  '; i += 2; } else { out += source[i] === '\n' ? '\n' : ' '; i++; }
+    } else if (string) {
+      if (source[i] === '\\') { out += two; i += 2; continue; }
+      if (source[i] === '"' || source[i] === '\n') string = false;
+      out += source[i++];
+    } else if (two === '//') {
+      while (i < source.length && source[i] !== '\n') { out += ' '; i++; }
+    } else if (two === '/*') { block = 1; out += '  '; i += 2; } else {
+      if (source[i] === '"') string = true;
+      out += source[i++];
+    }
+  }
+  return out;
+}
+// The wire values of InputEffect's cases, in order: each case's raw value when it gives one, else its name. Every line
+// at the enum's own level (not inside its members' bodies) naming `case` must be one or more cases, each a name with at
+// most a plain string raw value; any other such line fails, so no case can slip past the classification unread.
+const CASE_ITEM = '[A-Za-z_][A-Za-z0-9_]*(?:\\s*=\\s*"[^"\\\\\\n]*")?';
+const CASE_LINE = new RegExp(`^\\s*case\\s+(${CASE_ITEM}(?:\\s*,\\s*${CASE_ITEM})*)\\s*$`);
+function inputEffectCases(swift) {
+  const body = swift.match(/^enum InputEffect: String, CaseIterable \{\n([\s\S]*?)^\}/m)?.[1];
+  assert.ok(body, 'InputEffect found in Intervention.swift');
+  // Raw (#"…"#) and multi-line ("""…""") strings are not tokenized here: one holding a quote and a brace would throw the
+  // depth count off and skip a later case, so their syntax in the enum fails closed.
+  const form = blankSwiftComments(body).match(/#+"|"""/)?.[0];
+  assert.ok(!form, `an InputEffect string form the parser can't tokenize: ${form}`);
+  const cases = [];
+  let depth = 0;
+  for (const line of blankSwiftComments(body).split('\n')) {
+    const code = line.replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
+    if (depth === 0 && /\bcase\b/.test(code)) {
+      const items = line.match(CASE_LINE)?.[1];
+      assert.ok(items, `an InputEffect case line not parsed: ${line.trim()}`);
+      const item = /\s*([A-Za-z_][A-Za-z0-9_]*)(?:\s*=\s*"([^"]*)")?\s*(?:,|$)/y;
+      for (let found; item.lastIndex < items.length && (found = item.exec(items));) cases.push(found[2] ?? found[1]);
+    }
+    for (const char of code) depth += char === '{' ? 1 : char === '}' ? -1 : 0;
+  }
+  assert.ok(cases.length > 0, 'its cases parsed');
+  return cases;
+}
+function assertInputEffectsClassified(cases) {
+  for (const effect of cases) {
+    const preparation = PREPARATION_EFFECTS.includes(effect);
+    const entry = ENTERING_EFFECTS.includes(effect);
+    assert.ok(preparation || entry, `${effect}: neither a preparation step (PREPARATION_EFFECTS) nor marked as entry (ENTERING_EFFECTS)`);
+    assert.ok(!(preparation && entry), `${effect}: both a preparation step and entry`);
+  }
+  for (const effect of [...PREPARATION_EFFECTS, ...ENTERING_EFFECTS]) assert.ok(cases.includes(effect), `${effect}: not an InputEffect case`);
+  assert.deepEqual(Object.keys(EFFECT_PHRASES), cases, 'each case has its phrase, in the engine\'s order');
+}
+test('ruling 1269: every InputEffect case of the engine is a preparation step or marked as entry, parsed from the Swift source', () => {
+  assertInputEffectsClassified(inputEffectCases(readFileSync(INTERVENTION_SWIFT, 'utf8')));
+});
+
+// The parser on copies of the enum with one case added: every form Swift allows on a line is read as the wire value it
+// sends (the raw value when one is given), so an added case fails the classification; a case line it cannot read fails.
+test('ruling 1269: the InputEffect parser reads a raw value, a trailing comment and several cases on a line, and fails on a case line it cannot read', async t => {
+  const swift = readFileSync(INTERVENTION_SWIFT, 'utf8');
+  const withCase = line => {
+    assert.ok(swift.includes('\n  case activationRelease\n'), 'the last case, to add after');
+    return swift.replace('\n  case activationRelease\n', `\n  case activationRelease\n${line}\n`);
+  };
+  for (const [line, added] of [
+    ['  case caretMove', ['caretMove']],
+    ['  case caretMove = "caretMove"', ['caretMove']],
+    ['  case caretMove // note', ['caretMove']],
+    ['  case caretMove = "caret" /* the wire name */', ['caret']],
+    ['  case caretMove, caretJump', ['caretMove', 'caretJump']],
+    ['  case caretMove = "a, b", caretJump // note', ['a, b', 'caretJump']],
+  ]) {
+    await t.test(`added: ${line.trim()}`, () => {
+      const cases = inputEffectCases(withCase(line));
+      assert.deepEqual(cases.slice(-added.length), added, line);
+      assert.throws(() => assertInputEffectsClassified(cases), new RegExp(`${added[0]}: neither a preparation step`), line);
+    });
+  }
+  for (const line of ['  case caretMove,', '  case caretMove; case caretJump', '  @available(*, deprecated) case caretMove', '  case caretMove(Int)',
+    '  indirect case caretMove', '  case caretMove = caretRaw', '  case `caretMove`']) {
+    await t.test(`unreadable: ${line.trim()}`, () => assert.throws(() => inputEffectCases(withCase(line)), /an InputEffect case line not parsed/, line));
+  }
+  // A raw or multi-line string can hold a quote and a brace the depth count cannot see past, so a later case would be
+  // skipped: its syntax anywhere in the enum fails closed instead.
+  for (const line of ['  static let note = #"Use "{" to open"#\n  case caretMove', '  static let note = """\n  {\n  """\n  case caretMove']) {
+    await t.test(`string form: ${line.split('\n')[0].trim()}`, () => assert.throws(() => inputEffectCases(withCase(line)), /an InputEffect string form the parser can't tokenize/, line));
+  }
+});
+
+// #212 beside #602: type_text's in-flight guard stopping keyText before its first key answers "user changed" part-way,
+// as a stop between keys does, and only the engine's record tells them apart: with it nothing was entered and the
+// re-query stays; without it (an older engine) or from the vendor's backend the secret may have been entered, and the
+// user is asked to check with no advice to observe. The metas are the engine's: the keyed route with nothing posted, and
+// route 3 after its forced activation and its click, which the engine counts from what the activation posted
+// (`ActivationPosts`), not through the input's posting, so the action interval stays null.
+test('#212\'s stop before the first key says nothing was entered only on cua\'s engine\'s record', async () => {
+  const stops = [
+    ['the keyed route, nothing posted', {...UNRECORDED, inputRoute: "2'", interruption: {phase: 'inFlight', effects: []}}],
+    ['route 3 after its activation click', {...UNRECORDED, inputRoute: '3', interruption: {phase: 'inFlight', effects: ['activation', 'activationClick']}}],
+  ];
+  for (const [label, unrecorded] of stops) {
+    for (const [backend, meta, options] of [['the record', {...unrecorded, beforeInput: true}, {}], ['no record', unrecorded, {}],
+      ['the vendor backend', {...unrecorded, beforeInput: true}, {cuaEngine: false}]]) {
+      const at = `${label}, ${backend}`;
+      const error = await rejection(harness({answer: failing('userIntervened', meta, CHANGED), ...options}).service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+      if (backend === 'the record') {
+        assert.equal(error.code, 'secret_input_failed', at);
+        assert.match(error.message, /the user changed the app; re-query its state \(getAXState\) before sending more actions; nothing was entered; it was stopped part-way, and /, at);
+        assert.doesNotMatch(error.message, /may have been( partly)? entered|ask the user|screenshot/i, at);
+        assertValueFree(error);
+      } else {
+        mayHaveEntered(error, at);
+        assert.match(error.message, /the user changed the app, and the secret may have gone in; ask the user to check where it went/, at);
+        if (backend === 'no record') assert.match(error.message, /; entry could not be ruled out, so some or all of it may have been entered; cua's engine reports that the request was stopped part-way, and /, at);
+      }
+    }
+  }
+});
+
 test('userIntervened after substitution says which of its two sentences the model must act on, value-free, on both engines', async () => {
   const value = VALUES['WORK_PASSWORD'];
   const app = '/System/Applications/TextEdit.app';
@@ -456,7 +598,7 @@ test('userIntervened after substitution says which of its two sentences the mode
         assert.doesNotMatch(error.message, /re-query/i, label);
       } else if (entered) {
         // Ruling 1247 (d): once part of the secret may be in, the re-query becomes the user's check.
-        assert.match(error.message, /the user changed the app while the secret was being entered; ask the user to check where it went and to clear it if it shows/, label);
+        assert.match(error.message, /the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows/, label);
         assert.doesNotMatch(error.message, /getAXState|screenshot|re-query/i, label);
       } else {
         assert.match(error.message, /the user changed the app; re-query its state \(getAXState\) before sending more actions/, label);
@@ -474,6 +616,132 @@ test('userIntervened after substitution says which of its two sentences the mode
   assert.match(odd.message, /\(userIntervened\)/);
   assert.match(odd.message, /some or all of it may have been entered/);
   assertValueFree(odd);
+});
+
+// #212 (PR #218's concealed case, re-cut): cua's engine names where an intervention stopped the request and what may
+// have taken effect (the meta's `interruption`). The wrapper withholds the engine's text, so it says the same in fixed
+// phrases of its own: a refusal before the action took none of the input's steps; a stop part-way, or a refusal that
+// ended a held activation, names each step the engine reached. The account only describes (ruling 1268): whether the
+// secret may have been entered is the engine's `beforeInput` record, with an account of preparation steps only, so the
+// same account says nothing was entered beside the record and may have been entered without it.
+test('#212: userIntervened after substitution names what may have taken effect from the engine\'s interruption, in fixed phrases', async () => {
+  const value = VALUES['WORK_PASSWORD'];
+  const changed = 'Computer Use server error -10016: The user changed \'/System/Applications/TextEdit.app\'. Re-query the latest state with `get_app_state` before sending more actions.';
+  const cases = [
+    {label: 'refused before the action', interruption: {phase: 'beforeAction', effects: []}, entering: false, named: []},
+    {label: 'stopped after the focus', interruption: {phase: 'inFlight', effects: ['activation', 'activationClick', 'focus', 'focusClick']}, entering: false,
+      named: ['the app\'s activation in the background', 'an activation click, at the window\'s activation point or just outside the window', 'moving focus to the field', 'a click to focus the field']},
+    {label: 'stopped after the value write', interruption: {phase: 'inFlight', effects: ['focus', 'value']}, entering: true,
+      named: ['moving focus to the field', 'the value written to the field']},
+    // A stop before the first key (keyText's guard) is part-way with no step named: only the record tells it apart.
+    {label: 'stopped part-way, no step named', interruption: {phase: 'inFlight', effects: []}, entering: false, named: []},
+    {label: 'refused, a held activation ended', interruption: {phase: 'beforeAction', effects: ['activationRelease']}, entering: false,
+      named: ['the end of a held activation, which may have sent the app a deactivation']},
+    // An effect the wrapper does not know is never repeated, and counts as possible entry.
+    {label: 'an unknown effect is not repeated', interruption: {phase: 'inFlight', effects: ['focus', `leak ${value}`]}, entering: true,
+      named: ['moving focus to the field']},
+  ];
+  for (const {label, interruption, entering, named} of cases) {
+    for (const recorded of [true, false]) {
+      for (const request of [setValue(REF('WORK_PASSWORD')), typeText(REF('WORK_PASSWORD'))]) {
+        const meta = {...(recorded ? NOTHING_POSTED : UNRECORDED), interruption};
+        const entered = entering || !recorded;
+        const {service} = harness({answer: () => { const error = new EngineError('userIntervened', `${changed} ${value}`, meta); error.code = -10016; throw error; }});
+        const error = await rejection(service.handleRpc(request));
+        const at = `${request.method}, ${label}, ${recorded ? 'recorded' : 'no record'}`;
+        assert.equal(error.code, 'secret_input_failed', at);
+        // Ruling 1247 (d): once the secret may be in, the re-query becomes the user's check.
+        if (entered) {
+          assert.match(error.message, /the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows; entry could not be ruled out, so some or all of it may have been entered; cua's engine reports that the request /, at);
+          assert.doesNotMatch(error.message, /getAXState|screenshot|re-query/i, at);
+        } else assert.match(error.message, /the user changed the app; re-query its state \(getAXState\) before sending more actions; nothing was entered; /, at);
+        assert.equal(/nothing was entered/.test(error.message), !entered, at);
+        const subject = entered ? 'the request' : '; it';
+        if (interruption.phase === 'beforeAction' && interruption.effects.length === 0) assert.ok(error.message.includes(`${subject} was refused before its first step. `), at);
+        else {
+          assert.ok(error.message.includes(`${subject} ${interruption.phase === 'beforeAction' ? 'was refused before its first step' : 'was stopped part-way'}, and `), at);
+          assert.match(error.message, /; nothing was undone\. /, at);
+        }
+        for (const phrase of named) assert.ok(error.message.includes(phrase), `${at}: names ${phrase}`);
+        if (interruption.phase === 'inFlight' && named.length === 0) assert.match(error.message, /any step it had begun may have taken effect/, at);
+        assert.doesNotMatch(error.message, /TextEdit\.app|leak/, `${at}: nothing of the engine's text or an unknown effect`);
+        assertValueFree(error);
+      }
+    }
+  }
+  // An interruption the wrapper cannot read is not repeated, and beside it the record is not enough (ruling 1268).
+  const {service} = harness({answer: () => { const error = new EngineError('userIntervened', changed, {...NOTHING_POSTED, interruption: {phase: 'sideways', effects: ['focus']}}); error.code = -10016; throw error; }});
+  const unread = await rejection(service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+  assert.match(unread.message, /some or all of it may have been entered/);
+  assert.doesNotMatch(unread.message, /nothing was entered|moving focus/);
+  // The account is cua's engine's: from the vendor's service, which raises the same error, none is repeated.
+  const vendor = harness({cuaEngine: false, answer: () => { const error = new EngineError('userIntervened', changed, {...NOTHING_POSTED, interruption: {phase: 'inFlight', effects: ['focus']}}); error.code = -10016; throw error; }});
+  const fromVendor = await rejection(vendor.service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+  assert.match(fromVendor.message, /some or all of it may have been entered/);
+  assert.doesNotMatch(fromVendor.message, /stopped part-way|moving focus/);
+});
+
+// The whole sentence for every combination of the record (present or not), the account (none, either phase, with steps
+// or none) and a password field (#414), on both of the vendor's sentences. Without the record the account is the
+// engine's report beside the plain "entry could not be ruled out": a phase never reads as proof that nothing went in
+// (an older engine reports a refusal before the action without the record), and nothing says entry was under way. The
+// instruction is then the user's check, never an observation (ruling 1247, d); the password warning comes only with a
+// password field that may have been entered.
+test('#212 beside #602: userIntervened\'s whole sentence for each record, account and field', async () => {
+  const open = 'cua: type_text with secret "WORK_PASSWORD" failed (userIntervened) after the secret was read: ';
+  const close = 'The runtime\'s error is withheld because it can contain the secret [secret_input_failed]';
+  const passwordWarning = 'The password field may have stopped being one while the secret was typed, and may now show it: do not capture the screen or read the app\'s accessibility state; put it right with setValue. ';
+  const instructions = {
+    [CHANGED]: {
+      unentered: 'the user changed the app; re-query its state (getAXState) before sending more actions',
+      entered: 'the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
+      password: 'the user changed the app; ask the user to hide or clear the password field, before any setValue',
+    },
+    [STILL]: {
+      unentered: 'the user is still interacting with the app; wait 5 seconds and retry',
+      entered: 'the user is interacting with the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
+      password: 'the user is interacting with the app; ask the user to hide or clear the password field, before any setValue',
+    },
+  };
+  const reached = 'what may have taken effect: the app\'s activation in the background; an activation click, at the window\'s activation point or just outside the window; nothing was undone';
+  const released = 'what may have taken effect: the end of a held activation, which may have sent the app a deactivation; nothing was undone';
+  const notRuledOut = 'entry could not be ruled out, so some or all of it may have been entered; cua\'s engine reports that the request';
+  const accounts = [
+    {label: 'no account', interruption: undefined, unentered: 'nothing was entered', entered: 'some or all of it may have been entered'},
+    {label: 'refused before the action', interruption: {phase: 'beforeAction', effects: []},
+      unentered: 'nothing was entered; it was refused before its first step', entered: `${notRuledOut} was refused before its first step`},
+    {label: 'refused, a held activation ended', interruption: {phase: 'beforeAction', effects: ['activationRelease']},
+      unentered: `nothing was entered; it was refused before its first step, and ${released}`, entered: `${notRuledOut} was refused before its first step, and ${released}`},
+    {label: 'stopped part-way, no step named', interruption: {phase: 'inFlight', effects: []},
+      unentered: 'nothing was entered; it was stopped part-way, and any step it had begun may have taken effect; nothing was undone',
+      entered: `${notRuledOut} was stopped part-way, and any step it had begun may have taken effect; nothing was undone`},
+    {label: 'stopped part-way after route 3\'s activation click', interruption: {phase: 'inFlight', effects: ['activation', 'activationClick']},
+      unentered: `nothing was entered; it was stopped part-way, and ${reached}`, entered: `${notRuledOut} was stopped part-way, and ${reached}`},
+  ];
+  const passwordField = {typeReadback: {confirmed: false, reason: 'noLongerSecure', secure: true, concealed: true, snapshotMs: 1.5}};
+  const sentences = [];
+  for (const [message, instruction] of Object.entries(instructions)) {
+    for (const {label, interruption, unentered, entered} of accounts) {
+      for (const recorded of [true, false]) {
+        for (const password of [false, true]) {
+          const meta = {...(recorded ? NOTHING_POSTED : UNRECORDED), ...(interruption ? {interruption} : {}), ...(password ? passwordField : {})};
+          const error = await rejection(harness({answer: failing('userIntervened', meta, message)}).service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+          const state = recorded ? 'unentered' : password ? 'password' : 'entered';
+          const expected = `${open}${instruction[state]}; ${recorded ? unentered : entered}. ${!recorded && password ? passwordWarning : ''}${close}`;
+          assert.equal(error.message, expected, `${message === CHANGED ? 'changed' : 'still'}, ${label}, ${recorded ? 'the record' : 'no record'}${password ? ', a password field' : ''}`);
+          sentences.push(error.message);
+        }
+      }
+    }
+  }
+  assert.equal(new Set(sentences).size, 30, 'the record makes the field irrelevant; every other combination reads differently');
+  for (const sentence of sentences.filter(sentence => !sentence.includes('nothing was entered'))) {
+    assert.doesNotMatch(sentence, /being entered|was entering|wait 5 seconds|retry|getAXState|re-query|screenshot/i, sentence);
+  }
+  // The record beside an entering step: the step bars "nothing was entered", and the report names it.
+  const value = await rejection(harness({answer: failing('userIntervened', {...NOTHING_POSTED, interruption: {phase: 'inFlight', effects: ['focus', 'value']}}, CHANGED)})
+    .service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+  assert.equal(value.message, `cua: set_value with secret "WORK_PASSWORD" failed (userIntervened) after the secret was read: ${instructions[CHANGED].entered}; ${notRuledOut} was stopped part-way, and what may have taken effect: moving focus to the field; the value written to the field; nothing was undone. ${close}`);
 });
 
 // #616 (ruling 1291): every sentence cua's engine's inputSourceChanged count could feed. A concealed request's engine
@@ -540,6 +808,32 @@ test('cua\'s engine-only error names are admitted value-free; concealedInputUnav
     assert.ok(error.message.length <= 400, `${error.message.length} chars`);
     assertValueFree(error);
   }
+  // Ruling 1128: the sentence names the cause the engine found (its meta's concealedRefusal), never the input source
+  // when that is not the cause. An engine without the field (before ruling 1128) refused type_text only for the source.
+  const typeRefusal = async meta => rejection(harness({answer: () => { throw new EngineError('concealedInputUnavailable', `cannot key ${value}`, meta); }})
+    .service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+  const dropped = await typeRefusal({...NOTHING_POSTED, concealedRefusal: 'droppedCharacter'});
+  assert.equal(dropped.code, 'concealed_input_unavailable');
+  assert.match(dropped.message, /^cua: type_text with secret "WORK_PASSWORD" was refused and nothing was entered: /);
+  assert.match(dropped.message, /holds a character this app drops when typed, such as an emoji/);
+  assert.match(dropped.message, /never types part of a secret/);
+  assert.match(dropped.message, /setValue/);
+  assert.doesNotMatch(dropped.message, /input source/, 'the source is not the cause');
+  assertValueFree(dropped);
+  // Without the record a refusal is not read as one (ruling 1268, P1-2), so only recorded metas name a cause.
+  for (const meta of [{...NOTHING_POSTED, concealedRefusal: 'inputSource'}, NOTHING_POSTED]) {
+    const source = await typeRefusal(meta);
+    assert.match(source.message, /active input source cannot type it reliably/, JSON.stringify(meta));
+    assert.doesNotMatch(source.message, /drops when typed/);
+  }
+  const other = await typeRefusal({...NOTHING_POSTED, concealedRefusal: 'somethingNew'});
+  assert.match(other.message, /nothing was entered/);
+  assert.match(other.message, /setValue/);
+  assert.doesNotMatch(other.message, /input source|drops when typed|somethingNew/, 'an unknown cause blames nothing');
+  assertValueFree(other);
+  const pasted = await rejection(harness({answer: () => { throw new EngineError('concealedInputUnavailable', 'x', {...NOTHING_POSTED, concealedRefusal: 'droppedCharacter'}); }})
+    .service.handleRpc(paste(REF('WORK_PASSWORD'))));
+  assert.match(pasted.message, /a secret is never pasted/, 'a concealed paste keeps its own sentence');
   // A name the wrapper does not admit is still withheld.
   const unknown = await rejection(harness({answer: () => { throw new EngineError('somethingNew', value); }}).service.handleRpc(typeText(REF('WORK_PASSWORD'))));
   assert.match(unknown.message, /\(failed\)/);
@@ -866,16 +1160,86 @@ function timedHarness({answer = () => ({ok: true}), platform = 'darwin', ticks =
 test('cua/serviceMs is the wrapper\'s time around the delegated handleRpc, rounded to the microsecond, on every macOS call', async () => {
   const {service, metas} = timedHarness();
   assert.deepEqual(await service.handleRpc({type: 'execute', method: 'list_apps', args: []}), {ok: true});
-  assert.deepEqual(metas, [{'cua/serviceMs': 12.346}]);
+  assert.deepEqual(metas, [{'cua/serviceMs': 12.346, 'cua/errorName': null}]);
 });
 
 test('cua/serviceMs rides on a failure too, set before the error propagates, and on a substituted request', async () => {
   const failing = timedHarness({answer: () => { throw new EngineError('activationFailed', 'refused'); }});
   await rejection(failing.service.handleRpc({type: 'execute', method: 'click', args: [{app: 'a', element_index: 1}]}));
-  assert.deepEqual(failing.metas, [{'cua/serviceMs': 12.346}]);
+  assert.deepEqual(failing.metas, [{'cua/serviceMs': 12.346, 'cua/errorName': 'activationFailed'}]);
   const substituted = timedHarness({ticks: [5, 6]});
   await substituted.service.handleRpc(typeText(REF('WORK_PASSWORD')));
-  assert.deepEqual(substituted.metas, [{'cua/serviceMs': 1}]);
+  assert.deepEqual(substituted.metas, [{'cua/approval': null}, {'cua/serviceMs': 1, 'cua/errorName': null}], 'a substituted call clears the approval first (scalpel-3#4)');
+});
+
+// cua/errorName (T10b′, the M5 wave-1 record): the engine's own name for a call's error, which the REPL's boundary drops
+// from the rejection (the trusted worker passes its message alone), published as the call's result meta before the
+// rejection leaves the service; null on every other call, so a name never outlives its call; the rejection and the
+// result themselves the service's, unchanged.
+test('cua/errorName: an engine error\'s own name is published with the rejection, which is rethrown as it was', async () => {
+  const thrown = new EngineError('backgroundClickRefused', 'Computer Use server error -10005: refused');
+  const {service, metas} = timedHarness({answer: () => { throw thrown; }});
+  assert.equal(await rejection(service.handleRpc({type: 'execute', method: 'click', args: [{app: 'a', element_index: 1}]})), thrown, 'the same error object');
+  assert.deepEqual(metas.map(m => m['cua/errorName']), ['backgroundClickRefused']);
+  // The vendor's own names (a ServerErrorCode's) and cua's engine-only ones alike; never a name outside the set, nor
+  // anything that is not an engine error.
+  const nameOf = async error => {
+    const h = timedHarness({answer: () => { throw error; }});
+    await rejection(h.service.handleRpc({type: 'execute', method: 'click', args: [{app: 'a', element_index: 1}]}));
+    return h.metas[0]['cua/errorName'];
+  };
+  assert.equal(await nameOf(new EngineError('userIntervened', 'x')), 'userIntervened');
+  assert.equal(await nameOf(new EngineError('jsonRPCError', 'x')), 'jsonRPCError');
+  assert.equal(await nameOf(new EngineError('typeUnconfirmed', 'x')), 'typeUnconfirmed');
+  assert.equal(await nameOf(new EngineError('madeUpName', 'x')), null, 'a name outside the engines\' set');
+  assert.equal(await nameOf(new EngineError('sk-live-0123456789', 'x')), null);
+  assert.equal(await nameOf(Object.assign(new Error('x'), {errorName: 'typeUnconfirmed'})), null, 'not an engine error');
+  assert.equal(await nameOf(Object.assign(new Error('transport'), {name: 'SkyComputerUseTransportError'})), null);
+  assert.equal(await nameOf('a thrown string'), null);
+});
+
+test('cua/errorName is reset per call: a success or an unclassified failure after a refusal publishes null', async () => {
+  let next = [];
+  const metas = [];
+  const vendor = {handleRpc: async () => { const step = next.shift(); if (step instanceof Error) throw step; return step; }};
+  const service = createSkyService({loadVendor: async () => vendor, secrets: {read: async label => VALUES[label]}, platform: 'darwin',
+    now: () => 0, setResponseMeta: meta => metas.push(meta['cua/errorName'])});
+  const click = {type: 'execute', method: 'click', args: [{app: 'a', element_index: 1}]};
+  next = [new EngineError('clickUnconfirmed', 'x'), {ok: true}, new EngineError('backgroundClickRefused', 'x'), new Error('unclassified')];
+  await rejection(service.handleRpc(click));
+  assert.deepEqual(await service.handleRpc(click), {ok: true}, 'the result unchanged');
+  await rejection(service.handleRpc(click));
+  await rejection(service.handleRpc(click));
+  assert.deepEqual(metas, ['clickUnconfirmed', null, 'backgroundClickRefused', null]);
+  // A concealed request's failure is the wrapper's own diagnostic, which names its kind in its message: no engine name.
+  next = [new EngineError('typeUnconfirmed', 'x', {startedAt: 1})];
+  const concealed = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+  assert.notEqual(concealed.name, 'SkyComputerUseError');
+  assert.equal(metas.at(-1), null);
+});
+
+// The whole-branch review's scalpel-3#4: response meta merges by key across a cell's calls, and a substituted call the
+// wrapper refuses itself (an unusable reference, a shape it does not expand, no store, a failed read) never reaches the
+// service's per-call reset. Its approval provenance is reset first, so a cell ending on such a call does not carry an
+// earlier call's approval of another app as its own.
+test('a substituted call the wrapper refuses before the service carries no earlier call\'s cua/approval', async () => {
+  for (const [label, refused, options] of [
+    ['an unusable reference', typeText(REF('lowercase-label')), {}],
+    ['a shape it does not expand', paste(REF('WORK_PASSWORD'), {format: 'html'}), {}],
+    ['no store', typeText(REF('WORK_PASSWORD')), {secretsUnavailable: 'secrets_disabled'}],
+    ['a failed read', typeText(REF('MISSING_LABEL')), {}],
+  ]) {
+    const merged = {};
+    const vendor = {handleRpc: async () => { merged['cua/approval'] = {action: 'accept', answeredBy: 'client'}; return {ok: true}; }};
+    const service = createSkyService({loadVendor: async () => vendor, secrets: {read: async name => {
+      if (!(name in VALUES)) throw new SecretStoreError('not_found', {key: name});
+      return VALUES[name];
+    }}, platform: 'darwin', cuaEngine: true, now: () => 0, setResponseMeta: meta => Object.assign(merged, meta), ...options});
+    await service.handleRpc({type: 'execute', method: 'click', args: [{app: 'com.example.A', element_index: 1}]});
+    assert.equal(merged['cua/approval']?.action, 'accept', `${label}: app A's call was approved`);
+    await rejection(service.handleRpc(refused));
+    assert.equal(merged['cua/approval'], null, `${label}: the refused call asked nothing`);
+  }
 });
 
 test('Linux results carry no cua/serviceMs: the separation is the macOS comparisons\'', async () => {

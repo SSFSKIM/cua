@@ -2,7 +2,7 @@
 // and exit status as the vendor's diagnostic words them (observed on the pinned node_repl, 2026-10-14).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync, spawn} from 'node:child_process';
+import {execFileSync, spawn, spawnSync} from 'node:child_process';
 import {chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -150,7 +150,7 @@ test('a tree with no engine in it is killed at once, with nothing thawed', async
   assert.deepEqual(t.signals.filter(([, n]) => n === 'SIGKILL').map(([pid]) => pid).sort(), [10, 11, 12, 13, 14]);
 });
 
-const linuxOnly = {skip: process.platform !== 'linux' && 'reads /proc'};
+const linuxOnly = {skip: process.platform !== 'linux' && 'Linux only: the engine\'s identity and process tree are read from /proc'};
 
 test('the engine is the process running its executable, not one that only carries its name', linuxOnly, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cua-engine-exe-'));
@@ -227,7 +227,8 @@ test('a stop of a real tree lets its engine drain while the worker stays frozen,
   assert.deepEqual([child.pid, engine, named, engineChild].map(processExited), [true, true, true, true], 'the worker, the engine, the process named for it and what the engine started');
 });
 
-test('a second stop while the engine drains waits for the first, and the tree is stopped once', linuxOnly, async () => {
+// Its tree stop is the test's own (stopTree), so it reads no /proc: it runs on every host.
+test('a second stop while the engine drains waits for the first, and the tree is stopped once', async () => {
   let calls = 0;
   let release;
   const stopTree = root => { calls++; return new Promise(resolve => { release = () => resolve(killProcessTree(root)); }); };
@@ -329,7 +330,18 @@ test('overlapping reaps never stop or kill the engine one of them drains: each r
   assert.deepEqual(signals, ['STOP 400', 'STOP 500', 'TERM 400', 'CONT 400', 'KILL 400', 'KILL 500']);
 });
 
-test('holding a launcher stops it alone, so a signal to it waits there, while what it runs goes on', linuxOnly, async t => {
+// A process's state letter ('T' stopped, 'Z' a zombie, 'S' or 'R' running), or 'gone': the tests' own observer, from
+// /proc on Linux and through ps elsewhere, so the launcher tests that only watch a state run on macOS too.
+const stateOf = pid => {
+  if (process.platform === 'linux') { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '')[0]; } catch { return 'gone'; } }
+  const ps = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], {encoding: 'utf8'});
+  return ps.status === 0 && ps.stdout.trim() ? ps.stdout.trim()[0] : 'gone';
+};
+// Whether a process has exited (gone, or a zombie), by the same observer: processExited reads /proc, so off Linux it
+// would report every process exited.
+const exitedNow = pid => ['Z', 'X', 'gone'].includes(stateOf(pid));
+
+test('holding a launcher stops it alone, so a signal to it waits there, while what it runs goes on', async t => {
   // the launcher double does what codex-linux-sandbox does with SIGTERM: it ends what it runs at once (bwrap's
   // --die-with-parent ends the PID namespace) and exits by the signal; its child stands for the worker's engine
   const launcher = `const {spawn} = require('node:child_process');
@@ -350,12 +362,12 @@ setInterval(() => {}, 1000);`;
     await new Promise(resolve => setTimeout(resolve, 50));
     process.kill(child.pid, 'SIGTERM');   // the owned group's SIGTERM at upstream's by(0.4)
     await new Promise(resolve => setTimeout(resolve, 200));
-    const state = () => { try { return readFileSync(`/proc/${child.pid}/stat`, 'utf8').replace(/^.*\) /, '')[0]; } catch { return 'gone'; } };
-    const outcome = {launcher: ['Z', 'gone'].includes(state()) ? 'exited' : state(), engineAlive: !processExited(engine)};
+    const state = stateOf(child.pid);
+    const outcome = {launcher: ['Z', 'gone'].includes(state) ? 'exited' : state, engineAlive: !exitedNow(engine)};
     await child.stop();
-    for (let i = 0; i < 100 && !processExited(engine); i++) await delay(10);
-    assert.equal(processExited(engine), true);
-    assert.equal(processExited(child.pid), true, 'the stop takes the launcher, held or not, the SIGTERM it held back included');
+    for (let i = 0; i < 100 && !exitedNow(engine); i++) await delay(10);
+    assert.equal(exitedNow(engine), true);
+    assert.equal(exitedNow(child.pid), true, 'the stop takes the launcher, held or not, the SIGTERM it held back included');
     return outcome;
   };
   assert.deepEqual(await run(false), {launcher: 'exited', engineAlive: false}, 'the control: unheld, the launcher takes the engine down at once');
@@ -369,13 +381,12 @@ const engine = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {s
 require('node:fs').writeFileSync(process.argv[1], String(engine.pid));
 process.on('SIGTERM', () => { engine.kill('SIGKILL'); process.kill(process.pid, 'SIGKILL'); });
 setInterval(() => {}, 1000);`;
-const stateOf = pid => { try { return readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '')[0]; } catch { return 'gone'; } };
 async function pidIn(file) {
   for (let i = 0; i < 200 && !existsSync(file); i++) await delay(25);
   return Number(readFileSync(file, 'utf8'));
 }
 
-test('a held launcher whose worker ends on its own waits, held, for the stop, and the stop takes it', linuxOnly, async t => {
+test('a held launcher whose worker ends on its own waits, held, for the stop, and the stop takes it', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cua-hold-'));
   t.after(() => rmSync(dir, {recursive: true, force: true}));
   const pidFile = join(dir, 'engine');
@@ -388,7 +399,7 @@ test('a held launcher whose worker ends on its own waits, held, for the stop, an
   assert.equal(stateOf(child.pid), 'T', 'still held: the launcher keeps the pipes, so only a stop ends it');
   assert.equal(child.ended, false);
   await child.stop();
-  assert.equal(processExited(child.pid), true);
+  assert.equal(exitedNow(child.pid), true);
 });
 
 // A built cua-engine, the launcher shim's binary (native/linux-engine), or null where none is built.

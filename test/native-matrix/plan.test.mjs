@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {parseCell} from '../../scripts/native-baseline/cells.mjs';
-import {CASES, FOCUS_REASONS, METHODS, NOT_APPLICABLE, TARGETS, TYPE_UNCONFIRMED_NOT_TEXT, caseId, focusVerdict, typeIntoList} from '../../scripts/native-matrix/plan.mjs';
+import {CASES, CHROME_FIELD_ROWS, FIELD_LINES, FOCUS_REASONS, METHODS, NOT_APPLICABLE, TARGETS, TYPE_UNCONFIRMED_NOT_TEXT, caseId, chromeDragFromField, focusVerdict, framedCells, groundCase, typeIntoList} from '../../scripts/native-matrix/plan.mjs';
+import {PAGE_HTML} from '../../scripts/native-matrix/fixtures/scene-page.mjs';
 import {NO_SUCH_ACTION, caseCells, findingCell, panelCell, selectCell} from '../../scripts/native-matrix/matrix-cells.mjs';
 import {focusedIndexOf, selectedTextOf} from '../../scripts/native-matrix/matrix-text.mjs';
 import {NOTE} from '../../src/services/engine/render.mjs';
@@ -99,11 +100,14 @@ test('the tree case passes on both engines\' goldens of every scene, and returns
 // selection, changed by the fake's actions as the app would (or, for an inert engine, not).
 // `press`: the click keeps the field's selection, as cua's AXPress does on Chromium's textarea (#188), where a posted
 // click places a caret; `sticky`: no write clears the selection either.
-function electronField({value = '', inert = false, insertAtStart = false, press = false, sticky = false} = {}) {
+// `onClear`: what an emptying setValue("") does instead of emptying the field: 'gone' (the field leaves the text) or
+// 'renumber' (the field, its value kept, prints at index 99).
+function electronField({value = '', inert = false, insertAtStart = false, press = false, sticky = false, onClear = null} = {}) {
   const lines = golden('electron', 'vendor.txt').split('\n\nThe focused UI element')[0].split('\n');
-  const state = {value, focused: 5, selected: null};
+  const state = {value, focused: 5, selected: null, cleared: null};
   const render = () => {
-    const tree = lines.map(line => (/^\t+5 /.test(line) ? `${line}${state.value ? `, Value: ${state.value}` : ''}` : line)).join('\n');
+    const tree = lines.filter(line => !(state.cleared === 'gone' && /^\t+5 /.test(line)))
+      .map(line => (/^\t+5 /.test(line) ? `${state.cleared === 'renumber' ? line.replace(/^(\t+)5 /, '$199 ') : line}${state.value ? `, Value: ${state.value}` : ''}` : line)).join('\n');
     const focused = lines.find(l => new RegExp(`^\\t*${state.focused} `).test(l))?.trim() ?? '';
     return withTrailer(tree, state.selected ? {selectedText: state.selected} : {focused});
   };
@@ -114,7 +118,7 @@ function electronField({value = '', inert = false, insertAtStart = false, press 
   };
   const app = fakeApp('', {
     click: (_, index) => { if (Number.isInteger(index)) state.focused = index; if (!press) state.selected = null; },
-    setValue: (_, index, v) => { if (index !== 5) return; if (v !== state.value && !sticky) state.selected = null; state.value = v; },
+    setValue: (_, index, v) => { if (index !== 5) return; if (onClear && v === '') { state.cleared = onClear; return; } if (v !== state.value && !sticky) state.selected = null; state.value = v; },
     selectText: (_, index, word) => { if (index === 5 && state.value.includes(word)) state.selected = word; },
     typeText: (_, text) => write(text), paste: (_, text) => write(text),
   });
@@ -244,6 +248,63 @@ test('the caret click must collapse a selection it did not make; the drag must s
   assert.match((await runCase('electron', 'electron', squashed.app, 'drag', 'select')).prepare.value.reason, /shape/);
 });
 
+// The Chrome page's notes field (index 22 in the vendor's golden), focused, its value set by setValue; a click by point
+// leaves the focus where it is, as a click inside the field does.
+function chromeField() {
+  const lines = golden('chrome', 'vendor.txt').split('\n\nThe focused UI element')[0].split('\n');
+  const state = {value: ''};
+  const app = fakeApp('', {setValue: (_, index, v) => { if (index === 22) state.value = v; }});
+  Object.defineProperty(app, 'ax', {get: () => withTrailer(lines.map(line => (/^\t+22 /.test(line) && state.value ? `${line}, Value: ${state.value}` : line)).join('\n'),
+    {focused: lines.find(l => /^\t+22 /.test(l)).trim()}), set: () => {}});
+  return app;
+}
+const jpegOf = (w, h) => Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0, 0, 0, 0, 0, 0]);
+const dragPoints = async (c, shot) => {
+  const app = chromeField();
+  app.getScreenshot = async () => shot;
+  const prepare = await run(caseCells('chrome', c).prepare, {apps: {chrome: app}});
+  delete globalThis.__m;
+  return {ready: prepare.value?.ready, points: app.calls.filter(x => x[0] === 'click').map(x => x[1])};
+};
+
+// Ruling 1226 (replacing 1169's fixed points): Chrome's drag is grounded on the field-frame reading, whichever window
+// it was read in. Unread, the plan's own case is never prepared. Read on the hosted 800x760 window (1x: the shot is
+// 800x760, window points are its pixels) the prepare clicks the field's own points; read on the mini's 2x 1000x760 the
+// same window points are doubled. The mini's golden tree puts the field at 8,224 504x131 in its window (an infobar under
+// the toolbar); the hosted window is narrower, the field the same.
+test('ruling 1226: Chrome\'s drag is grounded on the field frame read; ungrounded, it is never prepared', async () => {
+  const drag = casesOf('chrome', 'drag', 'select');
+  assert.equal(groundCase(drag, null), drag);
+  assert.deepEqual(await dragPoints(drag, jpegOf(800, 760)), {ready: false, points: []}, 'no frame read: nothing clicked');
+  const field = {x: 8, y: 224, width: 504, height: 131};
+  const hosted = groundCase(drag, {window: {width: 800, height: 760}, field});
+  assert.notEqual(hosted, drag);
+  assert.deepEqual([hosted.method, hosted.case, hosted.expect, hosted.framed, hosted.prepareInFront], ['drag', 'select', 'outcome', 'window points', true]);
+  const {from, to} = chromeDragFromField({window: {width: 800, height: 760}, field});
+  assert.deepEqual({from, to}, {from: [16, 250], to: [310, 282]});
+  assert.deepEqual(await dragPoints(hosted, jpegOf(800, 760)), {ready: true, points: [to, from]});
+  const mini = groundCase(drag, {window: {width: 1000, height: 760}, field});
+  assert.deepEqual(await dragPoints(mini, jpegOf(2000, 1520)), {ready: true, points: [[620, 564], [32, 500]]});
+  // A reading in another window than the shot's fails the prepare's shape check (0.95 against 0.76): never dragged.
+  assert.equal((await dragPoints(mini, jpegOf(800, 760))).ready, false);
+  // The other targets' cases are never grounded on a reading but #259's point (ruling 1228): the fixture keeps its size
+  // (its drag's layout is the mini's), TextEdit's drag is in fractions of its window, Finder's cases address rows.
+  for (const target of ['textedit', 'finder', 'electron', 'openPanel']) for (const c of CASES[target].filter(x => !(target === 'electron' && x.method === 'click' && x.case === 'point'))) {
+    assert.equal(c.fieldFrame, undefined, `${target} ${c.method}.${c.case}`);
+    assert.equal(groundCase(c, {window: {width: 800, height: 760}, field}), c, `${target} ${c.method}.${c.case}`);
+  }
+});
+
+test('the cells grounded on a scene\'s frame are named from the plan, in both regimes', () => {
+  assert.deepEqual(framedCells('chrome'), [{id: 'chrome/frontmost/drag.select', framed: 'window points'}, {id: 'chrome/background/drag.select@textedit', framed: 'window points'}]);
+  assert.deepEqual(framedCells('electron').map(c => c.id), ['electron/frontmost/drag.select', 'electron/frontmost/click.point', 'electron/background/drag.select@finder']);
+  assert.deepEqual(framedCells('textedit').map(c => [c.id, c.framed]), [['textedit/frontmost/drag.select', 'window fractions'], ['textedit/background/drag.select@finder', 'window fractions'],
+    ['textedit/background/drag.select@chrome', 'window fractions']]);
+  assert.ok(framedCells('finder').every(c => c.framed === 'visible rows'));
+  assert.deepEqual(framedCells('finder').filter(c => !c.id.includes('@')).map(c => c.id),
+    ['finder/frontmost/click.row', 'finder/frontmost/pressKey.down', 'finder/frontmost/typeText.typeSelect', 'finder/frontmost/scroll.down', 'finder/frontmost/performSecondaryAction.down']);
+});
+
 test('a refused case passes only on the vendor\'s sentence with nothing changed', async () => {
   const refuse = sentence => fakeApp(golden('chrome', 'vendor.txt'), {setValue: () => { throw Object.assign(new Error(`Computer Use server error -10005: ${sentence}`), {errorName: 'valueNotSettable'}); }});
   const refused = await runCase('chrome', 'chrome', refuse('Cannot set a value for an element that is not settable'), 'setValue', 'notSettable');
@@ -258,6 +319,32 @@ test('a refused case passes only on the vendor\'s sentence with nothing changed'
   assert.equal((await runCase('textedit', 'textedit', moved, 'selectText', 'notText')).check.value.ok, false);
   const invalid = fakeApp(golden('textedit', 'vendor.txt'), {click: () => { throw new Error('Computer Use server error -10005: 99999 is an invalid element ID'); }});
   assert.equal((await runCase('textedit', 'textedit', invalid, 'click', 'invalidIndex')).check.value.ok, true);
+});
+
+// #190: Chromium answers a checkbox's AXSelectedTextRange settable, so the vendor's select_text passes its settability
+// check there and refuses at the search; hold 3 recorded that sentence from both engines in both runs. The Chrome row
+// expects it, exactly; TextEdit's and Finder's rows keep the settability refusal.
+test('selectText.notText expects each scene\'s own refusal sentence and no other', async () => {
+  const notFound = 'Could not find the requested text to select in the element';
+  const notSettable = 'Cannot select text for an element that does not support a settable selected text range';
+  const refuse = (scene, sentence) => fakeApp(golden(scene, 'vendor.txt'), {selectText: () => { throw new Error(`Computer Use server error -10005: ${sentence}`); }});
+  const check = async (scene, sentence) => (await runCase(scene, scene, refuse(scene, sentence), 'selectText', 'notText')).check.value;
+  const chrome = await check('chrome', notFound);
+  assert.equal(chrome.ok, true, JSON.stringify(chrome));
+  for (const other of [notSettable, 'Timed out waiting for the application to respond', 'The element did not accept the text selection.'])
+    assert.equal((await check('chrome', other)).ok, false, other);
+  // The whole refusal, in the server error's envelope or bare: the sentence quoted inside another error is not it.
+  const thrown = message => fakeApp(golden('chrome', 'vendor.txt'), {selectText: () => { throw new Error(message); }});
+  const whole = async message => (await runCase('chrome', 'chrome', thrown(message), 'selectText', 'notText')).check.value.ok;
+  assert.equal(await whole(notFound), true, 'bare');
+  assert.equal(await whole(`Computer Use server error -10005: ${notFound}`), true, 'in the envelope');
+  for (const quoted of [`Computer Use server error -10005: Timed out waiting for focus after: ${notFound}`, `${notFound}, then the focus timed out`,
+    `Error: ${notFound}`, `Computer Use server error -10005: ${notFound}.`])
+    assert.equal(await whole(quoted), false, quoted);
+  for (const scene of ['textedit', 'finder']) {
+    assert.equal((await check(scene, notSettable)).ok, true, scene);
+    assert.equal((await check(scene, notFound)).ok, false, scene);
+  }
 });
 
 test('the app with no window: its bind refused with the vendor\'s sentence, nothing bound', async () => {
@@ -316,6 +403,36 @@ test('a selection an earlier row left in the field is cleared as a stated step, 
   delete globalThis.__m;
   assert.deepEqual(prepared.value, {ready: true, focus: {index: 5, trailer: 'focused'}});
   assert.deepEqual(app.calls, [['click', 5]]);
+});
+
+// Ruling 1204: the clear is named only when the read-back shows the field empty; one that did not take is stated as
+// attempted, with what the field still read, and the selection still masking the trailer is the row's reason.
+test('a clear that does not take is stated as attempted, never as emptied', async () => {
+  const {app, state} = electronField({value: 'alpha one\nbravo two', press: true});
+  state.selected = 'bravo';
+  app.setValue = async () => {};
+  const prepared = await run(caseCells('electron', casesOf('electron', 'pressKey', 'tab')).prepare, {apps: {electron: app}});
+  delete globalThis.__m;
+  assert.deepEqual(prepared.value.prepared, ['emptying attempted to clear a selection, the field still read 19 characters']);
+  assert.ok(!prepared.value.prepared.includes(CLEARED));
+});
+
+// Final review, item 3: the clear's read-back finds the field again in the fresh observation. A field that left the text
+// is not an empty one, and a renumbered field's old index reads nothing of it.
+test('the clear\'s read-back re-finds the field: gone is not emptied, renumbered is read where it now is', async () => {
+  for (const [onClear, prepared, reason] of [
+    ['gone', ['emptying attempted to clear a selection, the field no longer in the text'], 'the field is not in the text'],
+    ['renumber', ['emptying attempted to clear a selection, the field still read 19 characters'], FOCUS_REASONS.masked],
+  ]) {
+    const {app, state} = electronField({value: 'alpha one\nbravo two', press: true, onClear});
+    state.selected = 'bravo';
+    const out = await run(caseCells('electron', casesOf('electron', 'pressKey', 'tab')).prepare, {apps: {electron: app}});
+    delete globalThis.__m;
+    assert.deepEqual(out.value.prepared, prepared, onClear);
+    assert.ok(!out.value.prepared.includes(CLEARED), onClear);
+    if (onClear === 'gone') assert.deepEqual([out.value.ready, out.value.reason], [false, reason]);
+    else assert.deepEqual(out.value.focus, {index: 99, trailer: 'masked'}, 'the field read at its new index');
+  }
 });
 
 test('rows no longer depend on the selection an earlier row left: Electron\'s selectText then paste, in one field', async () => {
@@ -497,14 +614,154 @@ test('the finding scorer starts Finder\'s list at its first rows, scrolled back 
   assert.equal('showing' in chrome.value, false);
 });
 
-test('#354: a list\'s type-select keeps cua\'s typeUnconfirmed for an element that is not a text field as its expected difference; any other error still throws', async () => {
-  const typeSelect = CASES.finder.find(c => c.method === 'typeText' && c.case === 'typeSelect');
-  assert.equal(typeSelect.act, typeIntoList('scene-file-012'));
-  const act = new AsyncFunction('__app', '__m', `${typeSelect.act}\nreturn __m;`);
+test('#354: Finder\'s type-select case lets cua\'s typeUnconfirmed through, so the row records the answer, the selection it read and whether the list stayed as prepared', async () => {
+  const text = await import('../../scripts/native-matrix/matrix-text.mjs');
+  const finder = golden('finder', 'vendor.txt');
+  const selecting = name => withTrailer(finder, {selected: [`${text.rowIndexOfName(finder, name)} row (selected)`]});
+  const unconfirmed = Object.assign(new Error(`Computer Use server error -10005: The text was typed, but ${TYPE_UNCONFIRMED_NOT_TEXT}, so it is not confirmed.`), {errorName: 'typeUnconfirmed'});
+  const app = (typed, thrown) => fakeApp(finder, {
+    click: app => { app.ax = selecting('scene-file-001'); },
+    typeText: app => { if (typed) app.ax = selecting('scene-file-012'); if (thrown) throw thrown; },
+  });
+  // Typed and selected, then unconfirmed: the row fails as cua answered, its effect read all the same.
+  const landed = await runCase('finder', 'finder', app(true, unconfirmed), 'typeText', 'typeSelect');
+  assert.equal(landed.prepare.value.ready, true, JSON.stringify(landed.prepare));
+  assert.deepEqual([landed.act.value.threw, landed.check.value.ok], [true, false]);
+  assert.deepEqual({effect: landed.check.value.outcome.effect, unchanged: landed.check.value.outcome.unchanged, errorName: landed.check.value.outcome.errorName, only: landed.check.value.outcome.only},
+    {effect: true, unchanged: false, errorName: 'typeUnconfirmed', only: true});
+  // Unconfirmed with nothing selected: no effect, the list as prepared.
+  const inert = await runCase('finder', 'finder', app(false, unconfirmed), 'typeText', 'typeSelect');
+  assert.deepEqual([inert.check.value.outcome.effect, inert.check.value.outcome.unchanged], [false, true]);
+  // The vendor's success.
+  assert.equal((await runCase('finder', 'finder', app(true, null), 'typeText', 'typeSelect')).check.value.ok, true);
+});
+
+test('#354: concurrent use\'s typing into a list keeps cua\'s typeUnconfirmed for an element that is not a text field as its expected difference; any other error still throws', async () => {
+  const act = new AsyncFunction('__app', '__m', `${typeIntoList('scene-file-012')}\nreturn __m;`);
   const answering = message => ({typeText: async () => { if (message) throw new Error(`Computer Use server error -10005: ${message}`); }});
   const unconfirmed = `The text was typed, but ${TYPE_UNCONFIRMED_NOT_TEXT}, so it is not confirmed and some or all of it may have gone in.`;
   assert.deepEqual(await act(answering(unconfirmed), {}), {typeUnconfirmed: true});
   assert.deepEqual(await act(answering(null), {}), {}, 'the vendor\'s success');
   await assert.rejects(act(answering('The text was typed, but the field does not read as expected'), {}), /does not read as expected/);
   await assert.rejects(act(answering('The user changed \'x\'.'), {}), /user changed/);
+});
+
+// T10b′ (the M5 wave-1 record): what the judge's conservative-answer rule reads (./answers.mjs conservativeEffect), on
+// an act that threw: the target's watched state read unchanged since the prepare (`unchanged`), and the case's own
+// check reading its intended effect all the same (`effect`), both read back from the fixture, never inferred.
+test('an act that threw records whether the state stayed as prepared and whether the intended effect was read anyway', async () => {
+  const thrower = (field, {write, name}) => {
+    field.app.typeText = async (...args) => {
+      field.app.calls.push(['typeText', ...args]);
+      if (write) field.state.value = field.state.value.replace(field.state.selected, args[0]);
+      field.state.selected = null;
+      throw Object.assign(new Error(`Computer Use server error -10005: ${name}`), {errorName: name});
+    };
+    return field;
+  };
+  const landed = await runCase('electron', 'electron', thrower(electronField(), {write: true, name: 'typeUnconfirmed'}).app, 'typeText', 'replace');
+  assert.equal(landed.act.value.threw, true);
+  assert.equal(landed.check.value.ok, false, 'an outcome case whose act threw fails whatever it reads');
+  assert.deepEqual([landed.check.value.outcome.effect, landed.check.value.outcome.unchanged, landed.check.value.outcome.errorName], [true, false, 'typeUnconfirmed']);
+  const refused = await runCase('electron', 'electron', thrower(electronField(), {write: false, name: 'backgroundClickRefused'}).app, 'typeText', 'replace');
+  assert.deepEqual([refused.check.value.outcome.effect, refused.check.value.outcome.unchanged], [false, false], 'the selection collapsed: not the state as prepared');
+  // Nothing at all moved: the state as prepared, selection and value alike.
+  const still = electronField();
+  still.app.typeText = async () => { throw Object.assign(new Error('Computer Use server error -10005: refused'), {errorName: 'backgroundClickRefused'}); };
+  const untouched = await runCase('electron', 'electron', still.app, 'typeText', 'replace');
+  assert.deepEqual([untouched.check.value.outcome.effect, untouched.check.value.outcome.unchanged], [false, true]);
+  // An act that answered: its outcome as before, no reading for an answer it did not give.
+  const ok = await runCase('electron', 'electron', electronField().app, 'typeText', 'replace');
+  assert.equal(ok.check.value.ok, true);
+  assert.equal('unchanged' in ok.check.value.outcome || 'effect' in ok.check.value.outcome, false);
+  assert.doesNotMatch(JSON.stringify([landed, refused, untouched]), /alpha|bravo|charlie|quick brown/, 'the watched state stays in the cell');
+});
+
+test('a fixed-string Unicode row whose act threw: the field read empty as prepared, or holding the expected text', async () => {
+  const {unicodeCase} = await import('../../scripts/native-matrix/unicode-plan.mjs');
+  const c = unicodeCase({field: 'electron', method: 'typeText', string: {id: 'hangul', text: '한글 테스트'}});
+  const cells = caseCells('electron', c);
+  const runOn = async app => { const apps = {electron: app}; await run(cells.prepare, {apps}); await run(cells.act, {apps}); const check = await run(cells.check, {apps}); delete globalThis.__m; return check.value; };
+  const unconfirmed = electronField();
+  unconfirmed.app.typeText = async text => { unconfirmed.state.value = text; throw Object.assign(new Error('Computer Use server error -10005: not confirmed'), {errorName: 'typeUnconfirmed'}); };
+  assert.deepEqual(await runOn(unconfirmed.app).then(v => [v.ok, v.outcome.exact, v.outcome.effect, v.outcome.unchanged]), [false, true, true, false]);
+  const refused = electronField();
+  refused.app.typeText = async () => { throw Object.assign(new Error('Computer Use server error -10005: refused before any key'), {errorName: 'concealedInputUnavailable'}); };
+  assert.deepEqual(await runOn(refused.app).then(v => [v.ok, v.outcome.exact, v.outcome.effect, v.outcome.unchanged]), [false, false, false, true]);
+});
+
+// C-6 (ruling 1223, R4): chrome/background/pressKey.tab@textedit read moved=false on both engines while cua's own
+// observation put the focus on the name field (index 22 to 23, as the frontmost row, which passed). The frontmost rows
+// before it leave a name in the field; Chrome selects a text input's whole value when Tab focuses it, and the trailer
+// then shows that selection in place of the focused element, so the check could not see the focus. The prepare empties
+// the name field first, so the Tab's landing reads as the frontmost row's does.
+function chromeFields({name = ''} = {}) {
+  const doc = golden('chrome', 'vendor.txt');
+  const tree = doc.split('\n\nThe focused UI element')[0].split('\n');
+  const state = {focused: 22, notes: '', name, selected: null};
+  const render = () => {
+    const lines = tree.map(line => (/^\t+22 /.test(line) && state.notes ? `${line}, Value: ${state.notes}` : /^\t+23 /.test(line) && state.name ? `${line}, Value: ${state.name}` : line));
+    const focused = tree.find(l => new RegExp(`^\\t*${state.focused} `).test(l))?.trim() ?? '';
+    return withTrailer(lines.join('\n'), state.selected ? {selectedText: state.selected} : {focused});
+  };
+  const app = fakeApp('', {
+    click: (_, index) => { state.focused = index; state.selected = null; },
+    setValue: (_, index, v) => { if (index === 22) state.notes = v; if (index === 23) state.name = v; state.selected = null; },
+    // Tab from the notes to the name field, which selects its whole value as Chrome does.
+    pressKey: (_, key) => { if (key === 'Tab' && state.focused === 22) { state.focused = 23; state.selected = state.name || null; } },
+  });
+  Object.defineProperty(app, 'ax', {get: render, set: () => {}});
+  return {app, state};
+}
+test('Chrome\'s Tab row: a name an earlier row left in the target field is emptied first, so the focus the Tab moved is read, not masked by its selection', async () => {
+  // C-6's background row, a name left by the frontmost rows.
+  const left = chromeFields({name: 'cua apply 1a2b'});
+  const out = await runCase('chrome', 'chrome', left.app, 'pressKey', 'tab');
+  assert.equal(out.prepare.value.ready, true, JSON.stringify(out.prepare.value));
+  assert.deepEqual(out.check.value, {ok: true, outcome: {moved: true, focus: 'focused'}});
+  assert.deepEqual(left.app.calls.filter(c => c[0] === 'setValue')[0], ['setValue', 23, ''], 'the name field emptied before the Tab');
+  assert.ok(out.prepare.value.prepared.includes('the Tab\'s target field emptied first'), JSON.stringify(out.prepare.value));
+  // The frontmost row's state, the field already empty: nothing emptied, nothing stated.
+  const empty = chromeFields();
+  const plain = await runCase('chrome', 'chrome', empty.app, 'pressKey', 'tab');
+  assert.deepEqual(plain.check.value, {ok: true, outcome: {moved: true, focus: 'focused'}});
+  assert.ok(!empty.app.calls.some(c => c[0] === 'setValue' && c[1] === 23));
+  // A Tab that did not move the focus fails, its reading said.
+  const stuck = chromeFields();
+  stuck.app.pressKey = async () => {};
+  assert.deepEqual((await runCase('chrome', 'chrome', stuck.app, 'pressKey', 'tab')).check.value, {ok: false, outcome: {moved: false, focus: 'unfocused'}});
+  // Fix wave M4: a selection that still masks the trailer after the Tab says nothing about the focus: invalid, never FAIL.
+  const masked = chromeFields();
+  masked.app.pressKey = async () => { masked.state.focused = 23; masked.state.name = 'x'; masked.state.selected = 'x'; };
+  assert.deepEqual((await runCase('chrome', 'chrome', masked.app, 'pressKey', 'tab')).check.value, {invalid: 'the focus could not be read: a selection masks the trailer', outcome: {moved: false, focus: 'masked'}});
+  // A target field that would not empty leaves the row unprepared, nothing sent.
+  const kept = chromeFields({name: 'cua apply 1a2b'});
+  const setValue = kept.app.setValue;
+  kept.app.setValue = async (index, v) => (index === 23 ? undefined : setValue(index, v));
+  const refused = await runCase('chrome', 'chrome', kept.app, 'pressKey', 'tab');
+  assert.deepEqual([refused.prepare.value.ready, refused.prepare.value.reason], [false, 'the Tab\'s target field could not be emptied first']);
+});
+
+// Ruling 1226: the fixed points ([24,192] to [200,237]) never landed in the notes field on the hosted 800x760 Chrome for
+// Testing window, C-2 to C-7, either lane, either regime. The drag is grounded on the field's own frame as read (its
+// window points): from just inside its left edge on its second line to its right part on its fourth.
+test('Chrome\'s drag points come from the notes field\'s own frame, inside it, on its second and fourth lines', () => {
+  // The line height divides by the field's rows, the fixture's own (review minor M2), not by the lines it is given.
+  assert.equal(Number(/<textarea id="notes"[^>]* rows="(\d+)"/.exec(PAGE_HTML)?.[1]), CHROME_FIELD_ROWS);
+  const window = {width: 800, height: 760}, field = {x: 16, y: 187, width: 444, height: 126};
+  const layout = chromeDragFromField({window, field});
+  assert.deepEqual(layout.window, [800, 760]);
+  const inside = ([x, y]) => x > field.x && x < field.x + field.width && y > field.y && y < field.y + field.height;
+  assert.ok(inside(layout.from) && inside(layout.to), JSON.stringify(layout));
+  const line = (field.height - 6) / CHROME_FIELD_ROWS, lineOf = y => Math.floor((y - field.y - 3) / line);
+  assert.deepEqual([lineOf(layout.from[1]), lineOf(layout.to[1])], [1, 3], 'the second line to the fourth: a drag across lines');
+  assert.ok(layout.from[0] - field.x <= 10, 'just inside the left edge, before the line\'s first character');
+  assert.ok(layout.to[0] > field.x + field.width / 2, 'in the field\'s right part');
+  assert.ok(FIELD_LINES.length >= 4);
+  // The case the run sends, rebuilt on that reading, carries these points.
+  const c = CASES.chrome.find(x => x.method === 'drag' && x.case === 'select');
+  assert.deepEqual(c.fieldFrame, {role: 'AXTextArea'});
+  const grounded = c.ground({window, field});
+  assert.ok(grounded.prepare.includes(JSON.stringify(layout)), 'the prepare\'s layout is the field\'s');
+  assert.ok(grounded.prepare.includes('a point of the drag is not in the field'), 'the prepare still proves both points land in the field');
 });

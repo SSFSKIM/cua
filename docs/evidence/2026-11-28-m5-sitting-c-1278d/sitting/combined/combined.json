@@ -1,0 +1,119 @@
+{
+  "combined": [
+    {
+      "run": 1,
+      "runId": "46183449035",
+      "attempt": "2",
+      "cells": [
+        "concurrent textedit/concurrent.sheet@electron",
+        "unicode chrome/korean/pressKey.rk",
+        "unicode electron/korean/pressKey.rk",
+        "unicode textedit/midSwitch/typeText.long",
+        "method chrome/frontmost/typeText.replace"
+      ]
+    },
+    {
+      "run": 2,
+      "runId": "46183449035",
+      "attempt": "1",
+      "cells": [
+        "concurrent textedit/concurrent.sheet@electron",
+        "unicode chrome/korean/pressKey.rk",
+        "unicode electron/korean/pressKey.rk",
+        "unicode textedit/midSwitch/typeText.long",
+        "method chrome/frontmost/typeText.replace"
+      ]
+    },
+    {
+      "run": 3,
+      "runId": "46183449035",
+      "attempt": "1",
+      "cells": [
+        "concurrent textedit/concurrent.sheet@electron",
+        "unicode chrome/korean/pressKey.rk",
+        "unicode electron/korean/pressKey.rk",
+        "unicode textedit/midSwitch/typeText.long",
+        "method chrome/frontmost/typeText.replace"
+      ]
+    }
+  ],
+  "flags": [
+    {
+      "run": 2,
+      "cell": "unicode chrome/korean/pressKey.rk",
+      "why": "its pair was judged fail in the full run and equal in the rerun",
+      "full": {
+        "runId": "46165236186",
+        "attempt": "1"
+      },
+      "rerun": {
+        "runId": "46183449035",
+        "attempt": "1"
+      }
+    },
+    {
+      "run": 2,
+      "cell": "unicode electron/korean/pressKey.rk",
+      "why": "its pair was judged fail in the full run and equal in the rerun",
+      "full": {
+        "runId": "46165236186",
+        "attempt": "1"
+      },
+      "rerun": {
+        "runId": "46183449035",
+        "attempt": "1"
+      }
+    }
+  ],
+  "vendorOnly": [
+    {
+      "run": 1,
+      "cell": "unicode chrome/korean/pressKey.rk",
+      "full": {
+        "runId": "46165236186",
+        "attempt": "1"
+      },
+      "rerun": {
+        "runId": "46183449035",
+        "attempt": "2"
+      }
+    },
+    {
+      "run": 1,
+      "cell": "unicode electron/korean/pressKey.rk",
+      "full": {
+        "runId": "46165236186",
+        "attempt": "1"
+      },
+      "rerun": {
+        "runId": "46183449035",
+        "attempt": "2"
+      }
+    },
+    {
+      "run": 3,
+      "cell": "unicode chrome/korean/pressKey.rk",
+      "full": {
+        "runId": "46165236186",
+        "attempt": "1"
+      },
+      "rerun": {
+        "runId": "46183449035",
+        "attempt": "1"
+      }
+    },
+    {
+      "run": 3,
+      "cell": "unicode electron/korean/pressKey.rk",
+      "full": {
+        "runId": "46165236186",
+        "attempt": "1"
+      },
+      "rerun": {
+        "runId": "46183449035",
+        "attempt": "1"
+      }
+    }
+  ],
+  "problems": []
+}

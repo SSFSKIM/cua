@@ -212,7 +212,7 @@ test("gate.mjs leftovers takes --remove <dir> and --confirm; --confirm alone is 
 // the suite under the lock: a parallel test's child holding its own removed scratch reached a start check through the
 // real /proc. A test names its fixture scope (`leftoverOptions`; `proc: null` reads no process table); the default is
 // always the real roots and /proc (fix wave 4, wave4-regressions.test.mjs).
-test("a test's fixture scope reads no real process: another test's child in a removed scratch is not a leftover", { skip: process.platform !== 'linux' }, async () => {
+test("a test's fixture scope reads no real process: another test's child in a removed scratch is not a leftover", { skip: process.platform !== 'linux' && 'Linux only: the fixture scope reads the real /proc' }, async () => {
   const held = mkdtempSync(join(fresh('real'), 'cua171-run-'));
   const child = spawn('sleep', ['30'], { cwd: held, stdio: 'ignore' });
   try {

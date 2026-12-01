@@ -103,6 +103,7 @@ import {DEFAULT_PLAN, hostProblem, readRuns, renderMarkdown, summarize} from './
 import {compare, compareLanes, compareSameHost, LANE_MODES, renderComparison} from './native-baseline/compare.mjs';
 import {assertEngineOptions, attestEngine, checkApprovedEngine, engineProblem, launchFailureOf} from './native-baseline/engine.mjs';
 import {mergeObservations} from './repl-parity/engine-answered.mjs';
+import {hostedRunOf} from './hosted-sittings/runner.mjs';
 
 // Cold connections cycle through this plan; each is labelled by the record it found.
 const COLD_PLAN = ['miss', 'hit', 'miss', 'hit', 'hit'];
@@ -183,7 +184,7 @@ export async function run(options) {
   return code;
 }
 
-async function runPrepared({device, out, host, engine, approvedEngine, engineBin, node, experiment, prepared, pinnedEngine = null, surface, samples = DEFAULT_PLAN.samples, cold = DEFAULT_PLAN.cold, tasks = DEFAULT_PLAN.tasks, display = prepared.xSession.DISPLAY ?? ':0', spikeWaitMs = 3 * 3600_000, activateMs, io, log = console.log}) {
+async function runPrepared({device, out, host, engine, approvedEngine, approvedRuntime, engineBin, node, experiment, prepared, pinnedEngine = null, surface, samples = DEFAULT_PLAN.samples, cold = DEFAULT_PLAN.cold, tasks = DEFAULT_PLAN.tasks, display = prepared.xSession.DISPLAY ?? ':0', spikeWaitMs = 3 * 3600_000, activateMs, io, log = console.log}) {
   if (device === 'local') throw new Error('the native baseline runs on a device (--device <ssh alias>), never on this machine');
   if (!HOSTS.includes(host)) throw new Error('run requires --host vendor|cua');
   assertOwnNode(host, node);
@@ -223,6 +224,9 @@ async function runPrepared({device, out, host, engine, approvedEngine, engineBin
     const {approved, checkoutBuild} = checkApprovedEngine(pre.engine, approvedEngine);
     nativeEngine = {requested: engine, approved, checkoutBuild, attested: [], unattested: 0};
   }
+  // On a GitHub-hosted runner (T10b′, ./hosted-sittings/runner.mjs): the device's own record of this job's run, whose
+  // install must be the approved runtime and engine the run was given. Off a runner, neither.
+  const hostedRun = pre.platform === 'darwin' ? hostedRunOf(pre.runner ?? null, io.env ?? process.env, {approvedRuntime, ...(approvedEngine ? {approvedEngine} : {}), ...(io.vmIdentity ? {controllerVm: io.vmIdentity} : {})}) : {hosted: false, runner: null};
   // A Linux computer run (#171): the executable its engine must run from in the run's home (the preflight's), and the
   // engine processes seen below the run's serves (ctx.observeEngines), judged when the run ends (engine.mjs).
   if (pre.platform === 'linux' && surface === 'computer') {
@@ -243,7 +247,8 @@ async function runPrepared({device, out, host, engine, approvedEngine, engineBin
     plan: {samples, cold, tasks, coldPlan: COLD_PLAN}, started: new Date().toISOString(), spikeWaitMs: Date.now() - waitStarted, elicitations: [], complete: false,
     ...(nativeEngine ? {nativeEngine, engineStop: {start: prepared.engineStop}} : {}),
     ...(pinnedEngine ? {pinnedEngine} : {})};
-  Object.assign(meta, {commit: pre.commit, checkout: pre.checkout, home: pre.home, node: pre.node, ...(pre.ownNode ? {ownNode: pre.ownNode} : {}), runtime: {release: pre.release}, sandbox: pre.sandbox, hardware: pre.hardware, os: pre.os, display: pre.display});
+  Object.assign(meta, {commit: pre.commit, checkout: pre.checkout, home: pre.home, node: pre.node, ...(pre.ownNode ? {ownNode: pre.ownNode} : {}), runtime: {release: pre.release}, sandbox: pre.sandbox, hardware: pre.hardware, os: pre.os, display: pre.display,
+    hosted: hostedRun.hosted, runner: hostedRun.runner, ...(hostedRun.venue ? {venue: hostedRun.venue} : {})});
   adapter.start(meta, pre);
   log(`device ${device} (${pre.platform}): ${[pre.hardware?.model, pre.hardware?.chip].filter(Boolean).join(', ')} ${pre.os?.name ?? ''} ${pre.os?.version ?? ''}, runtime ${pre.release}, clone ${pre.commit.slice(0, 10)}, host ${host}${nativeEngine?.approved ? `, engine ${engine} (approved build ${nativeEngine.approved.build.slice(0, 12)})` : nativeEngine ? `, engine ${engine} (${nativeEngine.expected})` : ''}, ${surface} surface`);
   const ops = io.device ? io.device(adapter, {pre, display}) : adapter.device(remote, {pre, display});
@@ -333,10 +338,13 @@ async function runPrepared({device, out, host, engine, approvedEngine, engineBin
     if (r.timedOut) stop(`${what} timed out; no further input was sent (a prompt may be waiting on the device, never answered by the harness)`);
     return r;
   };
-  // `hold`: the rows are returned, not written, for a caller that validates the series afterwards.
-  const measure = async (op, n, code, {hold = false} = {}) => {
+  // `hold`: the rows are returned, not written, for a caller that validates the series afterwards. `before(sample,
+  // held)`: run before each sample's cell, outside its time (the alert guard's check, scripts/native-baseline/macos.mjs),
+  // which may refuse it by throwing; `held` is the series' rows taken and not yet written (none without `hold`).
+  const measure = async (op, n, code, {hold = false, before = null} = {}) => {
     const rows = [];
     for (let sample = 1; sample <= n; sample++) {
+      if (before) await before(sample, hold ? rows : []);
       const r = record(op, sample, guard(await js(warm, code), `${op} sample ${sample}`));
       rows.push(hold ? r : emit(r));
     }
@@ -459,7 +467,26 @@ export function summary(dir) {
 // failure (`UNDETERMINED AFTER TOP-UP ...`), or unproved under a declared gap (`UNPROVED ...`, not a pass). `declared`
 // replaces compare.mjs DECLARED_ENGINE_GAPS, for tests; the command line takes no declaration. -> 0 only on a PASS
 // verdict: an unproved series is reported from the comparison's list, never from this status.
+// A lane with no complete run to compare: none at all (a hosted sitting skips the runs after one the alert guard stopped,
+// scripts/hosted-sittings/plan.mjs), a run directory not whole, or only incomplete runs. -> why, or null when it has one.
+function noCompleteRun(dir) {
+  let runs;
+  try { runs = readRuns(dir); } catch (error) { return error.message; }
+  return runs.some(run => run.meta?.complete === true) ? null : `no complete run among ${runs.length} (${runs.map(run => run.name).join(', ')})`;
+}
+
 export function compareDirs(baselineDir, candidateDir, {out, sameHost = false, lanes, topUp, declared} = {}) {
+  // Missing proof, never a failure: the comparison has nothing to judge on such a lane, and says which.
+  const missing = Object.entries({baseline: baselineDir, candidate: candidateDir, ...(topUp ? {'top-up baseline': topUp.baseline, 'top-up candidate': topUp.candidate} : {})})
+    .map(([side, dir]) => [side, dir, noCompleteRun(resolve(dir))]).filter(([, , why]) => why);
+  if (missing.length) {
+    const lines = missing.map(([side, dir, why]) => `the ${side} lane (${resolve(dir)}) has no complete run to compare: ${why}`);
+    const text = `# Comparison not made\n\n${lines.map(line => `- ${line}`).join('\n')}\n\nVERDICT: NO VERDICT\n`;
+    if (out) writeFileSync(resolve(out), text); else process.stdout.write(text);
+    for (const line of lines) console.error(`problem: ${line}`);
+    console.error('VERDICT: NO VERDICT');
+    return 1;
+  }
   const [baseline, candidate] = [baselineDir, candidateDir].map(dir => readRuns(resolve(dir)));
   const extra = topUp && {baseline: readRuns(resolve(topUp.baseline)), candidate: readRuns(resolve(topUp.candidate))};
   const options = {...(extra ? {topUp: extra} : {}), ...(declared ? {declared} : {})};

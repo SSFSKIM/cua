@@ -78,10 +78,11 @@ async function session(t, {handlers = {}, answer = () => ({action: 'accept', con
     'execute:type_text': () => ({meta: {...INPUT_META, inputRoute: "2'"}}),
     ...handlers,
   }});
-  const memory = approvalMemory();
+  // cua's own host: its worker's setting, and the connection's memory stamping every answer it passes on.
+  const memory = approvalMemory({connection: 'a5a26df15524', stamped: true});
   const meta = {};
   const nodeRepl = {
-    env: {CUA_ENGINE_APP: join(s.dir, 'cua Engine.app'), TMPDIR: join(s.dir, 'tmp'), CUA_ENGINE_SCREENSHOTS: join(s.dir, 'screenshots'), ...env},
+    env: {CUA_REPL_TRUSTED_SERVICES: '{}', CUA_ENGINE_APP: join(s.dir, 'cua Engine.app'), TMPDIR: join(s.dir, 'tmp'), CUA_ENGINE_SCREENSHOTS: join(s.dir, 'screenshots'), ...env},
     requestMeta: {'x-codex-turn-metadata': {call_id: 'call-7'}},
     nativePipe: nativePipe(),
     launchServices: {openApplication: async () => assert.fail('the engine is running; nothing launches it')},
@@ -90,13 +91,11 @@ async function session(t, {handlers = {}, answer = () => ({action: 'accept', con
       record.elicitations.push(structuredClone(request));
       const message = {message: request.message, _meta: request.meta};
       const recalled = memory.recall(message);
-      if (recalled) return {...recalled, _meta: null};
+      if (recalled) return recalled;
       record.asked.push(structuredClone(request));
       const reply = answer(request);
-      const outcome = {ok: true, ...reply};
       memory.record(message, {result: reply});
-      const {ok, ...fields} = outcome;
-      return fields;
+      return memory.fromClient(message, {result: reply}).result;
     },
     setResponseMeta: value => { record.meta.push(structuredClone(value)); Object.assign(meta, structuredClone(value)); },
     emitContentItem: item => { record.items.push(item); },
@@ -254,31 +253,18 @@ test('model code reaches the raw methods, but only the vendor\'s fields reach th
   assert.deepEqual(engine.executes().at(-1).args, {app, key: 'a'}, 'and on no other');
 });
 
-test('CUA_ENGINE_SPIKE_ROUTE=1 (the route A/B\'s serve only) forwards a click\'s spikeRoute, a known route only, and no other method\'s or switch', async t => {
+// Hold 3's route A/B switch is gone (ruling 1108, #184): no environment lets model code choose a click's route.
+test('a click\'s spikeRoute never reaches the engine, whatever the worker\'s environment', async t => {
   const handlers = Object.fromEntries(METHODS.filter(m => !['list_apps', 'get_app_state'].includes(m)).map(m => [`execute:${m}`, () => ({meta: INPUT_META})]));
-  const {getApp, call, sky, engine} = await session(t, {handlers, env: {CUA_ENGINE_SPIKE_ROUTE: '1'}});
-  await getApp('TextEdit');
   const app = APPS.TextEdit.appPath;
-  for (const route of ['1', "2'", '2', '3']) {
-    await call(() => sky.click({app, element_index: 1, spikeRoute: route, spikeKeyed: true}));
-    assert.deepEqual(engine.executes().at(-1).args, {app, element: 't1', spikeRoute: route}, route);
+  for (const env of [{}, {CUA_ENGINE_SPIKE_ROUTE: '1'}]) {
+    const {getApp, call, sky, engine} = await session(t, {handlers, env});
+    await getApp('TextEdit');
+    for (const route of ['1', "2'", '2', '3', 4]) {
+      await call(() => sky.click({app, element_index: 1, spikeRoute: route}));
+      assert.deepEqual(engine.executes().at(-1).args, {app, element: 't1'}, `${JSON.stringify(env)} ${route}`);
+    }
   }
-  await call(() => sky.click({app, x: 1, y: 2}));
-  assert.deepEqual(engine.executes().at(-1).args, {app, x: 1, y: 2}, 'a click without one sends none');
-  const before = engine.executes().length;
-  for (const route of [3, '4', '', null]) {
-    await assert.rejects(call(() => sky.click({app, element_index: 1, spikeRoute: route})), /\[invalid_spike_route\]/, String(route));
-  }
-  assert.equal(engine.executes().length, before, 'an invalid route reaches no engine');
-  await call(() => sky.press_key({app, key: 'Return', spikeRoute: '3'}));
-  assert.deepEqual(engine.executes().at(-1).args, {app, key: 'Return'}, 'only a click');
-  await call(() => sky.type_text({app, text: 'a', spikeRoute: '3', spikeKeyed: true}));
-  assert.deepEqual(engine.executes().at(-1).args, {app, text: 'a'}, 'only a click');
-
-  const other = await session(t, {handlers, env: {CUA_ENGINE_SPIKE_ROUTE: 'true'}});
-  await other.getApp('TextEdit');
-  await other.call(() => other.sky.click({app, element_index: 1, spikeRoute: '1'}));
-  assert.deepEqual(other.engine.executes().at(-1).args, {app, element: 't1'}, 'only the value 1 turns it on');
 });
 
 test('an index never issued answers "<n> is an invalid element ID", a retired one the "no longer valid" sentence, before the engine is asked', async t => {
@@ -444,6 +430,52 @@ test('intervention, entered and routeAdvice ride as cua/ meta on results and on 
   assert.equal(meta['cua/intervention'], null);
   await call(() => app.getAXState({emit: false}));
   for (const key of ['cua/intervention', 'cua/entered', 'cua/routeAdvice', 'cua/delivery']) assert.equal(meta[key], null, key);
+});
+
+// #212 (PR #218's act -> observe -> next-execution regression, ported): a userIntervened error's account rides as
+// cua/interruption, a snapshot of the interrupted action (its phase, what may have taken effect, its receipt, route,
+// interval and activation data) that stays standing through the rest of the execution: the advised getAXState in the
+// same cell, or a later action, clears every other cua/* key but not it. The next execution starts with none (the host
+// starts response meta fresh per execution; `call` here). Ordinary and concealed alike: the secret wrapper withholds
+// the engine's text, not the meta.
+for (const concealed of [false, true]) test(`#212: the interrupted action's snapshot survives the same cell's observation and a later action, and no next execution inherits it (concealed=${concealed})`, async t => {
+  const engineText = phase => `The user changed '/System/Applications/TextEdit.app'. Re-query the latest state with \`get_app_state\` before sending more actions. ${phase === 'beforeAction' ? 'The requested input was refused before its first step.' : 'The action was stopped part-way. What may have taken effect: moving focus to the field; a click to focus the field. Nothing was undone.'}`;
+  let phase;
+  const effects = () => phase === 'beforeAction' ? [] : ['focus', 'focusClick'];
+  const {getApp, call, meta} = await session(t, {secrets: {fixture: 'private-value'}, handlers: {
+    // Stopped before its value write either way, so the engine's record that nothing was posted rides beside the account (#602).
+    'execute:set_value': () => { throw new EngineFailure(-10016, engineText(phase), 'userIntervened', {meta: {...INPUT_META, startedAt: null, endedAt: null, beforeInput: true,
+      ...(phase === 'beforeAction' ? {inputRoute: null, activationClick: undefined, activationClickKind: undefined, activationJoin: undefined, activationGuardMs: undefined} : {}),
+      interruption: {phase, effects: effects()}}}); },
+    'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'", receivedAt: 2000}}),
+  }});
+  const {app} = await getApp('TextEdit');
+  for (phase of ['inFlight', 'beforeAction']) {
+    const interrupted = phase === 'inFlight'
+      ? {phase, effects: effects(), inputRoute: 3, actionInterval: {startedAt: null, endedAt: null}, receivedAt: 990, hidIdleMs: 31000,
+        activationGuardMs: 41.5, activationClick: 'posted', activationClickKind: {kind: 'activationPoint'}, activationJoin: 'rearmed'}
+      : {phase, effects: [], inputRoute: null, actionInterval: {startedAt: null, endedAt: null}, receivedAt: 990, hidIdleMs: 31000,
+        activationGuardMs: null, activationClick: null, activationClickKind: null, activationJoin: null};
+    let caught;
+    await call(async () => {
+      await assert.rejects(app.setValue(1, concealed ? '{{secret:fixture}}' : 'report.txt'), error => { caught = error; return true; });
+      const at = `${phase}, concealed=${concealed}`;
+      if (concealed) {
+        assert.match(caught.message, phase === 'beforeAction' ? /nothing was entered; it was refused before its first step\./ : /nothing was entered; it was stopped part-way/, at);
+        assert.doesNotMatch(caught.message, /private-value|TextEdit\.app/, at);
+      } else assert.equal(caught.message, `Computer Use server error -10016: ${engineText(phase)}`, at);
+      assert.deepEqual(meta['cua/interruption'], interrupted, at);
+      await app.getAXState({emit: false});
+      assert.deepEqual(meta['cua/interruption'], interrupted, `${at}: the interrupted action survives the same cell's observation`);
+      assert.equal(meta['cua/inputRoute'], null, `${at}: every other cua/* key stays per call`);
+      assert.equal(meta['cua/receivedAt'], null, at);
+      await app.pressKey('a');
+      assert.deepEqual(meta['cua/interruption'], interrupted, `${at}: and a later action that was not interrupted`);
+      assert.equal(meta['cua/receivedAt'], 2000, at);
+    });
+    await call(() => app.getAXState({emit: false}));
+    assert.equal(meta['cua/interruption'], undefined, 'a new execution does not inherit an old interruption');
+  }
 });
 
 test('#616: an inputSourceChanged stop carries cua/enteredRange {0, total} and no count after a key down, or cua/entered 0 with cua/beforeInput before any; the next call starts over', async t => {
@@ -858,9 +890,9 @@ test('#367: a window off screen or on another Space: the state says so in one li
 
 test('a declined app fails "Computer Use was not approved to use <app>" with nothing observed; a forbidden one the vendor\'s sentence with nothing asked', async t => {
   const declined = await session(t, {answer: () => ({action: 'decline', content: null, _meta: null})});
-  await assert.rejects(declined.getApp('TextEdit'), {message: 'Computer Use was not approved to use TextEdit'});
+  await assert.rejects(declined.getApp('TextEdit'), {message: 'Computer Use was not approved to use TextEdit: the client declined the approval request; it is not asked again on this connection.'});
   assert.equal(declined.meta['cua/engineMs'], null, 'the policy\'s resolve_app is not the declined call\'s round trip');
-  await assert.rejects(declined.getApp('TextEdit'), {message: 'Computer Use was not approved to use TextEdit'});
+  await assert.rejects(declined.getApp('TextEdit'), {message: 'Computer Use was not approved to use TextEdit: it was declined earlier on this connection, so it was not asked again.'}, 'the repeat names the connection\'s memory (#216)');
   assert.deepEqual(declined.engine.executes().map(p => p.method), ['resolve_app'], 'nothing past the policy');
   assert.equal(declined.record.asked.length, 1, 'the decline is remembered for the connection');
 
@@ -992,6 +1024,18 @@ test('list_apps: no policy, the tool surface naming no app, the vendor\'s row sh
   assert.equal(record.elicitations.length, 0);
   assert.deepEqual(record.suspendedAt.list_apps, [false]);
   assert.deepEqual(engine.executes().map(p => p.method), ['list_apps']);
+});
+
+test('#216: cua/approval is per call: a list_apps after an app-scoped call in the same execution carries null, not the earlier approval', async t => {
+  const {sky, call, meta} = await session(t);
+  let approved;
+  await call(async () => {
+    await sky.get_app_state({app: 'TextEdit', disableDiff: true});
+    approved = meta['cua/approval'];
+    await sky.list_apps();
+  });
+  assert.equal(approved?.action, 'accept', 'the app-scoped call carried its approval');
+  assert.equal(meta['cua/approval'], null, 'list_apps reset it');
 });
 
 test('Chrome: the tool surface carries the vendor\'s Chrome flag, and the approval is high risk with the subtitle', async t => {

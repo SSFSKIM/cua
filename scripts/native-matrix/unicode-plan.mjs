@@ -13,15 +13,19 @@
 //               every row (the focus probe's hash)
 //   perContext  the per-context preference on, the driven scene holding the Korean source in its context (selected while
 //               it was in front) and the user window in front under the Latin source: the case the Text rule routes to
-//               paste; valid only when the readings show it held
-// and one pressKey row, `r k`, under the Latin and the Korean source, which must enter `rk` under both. Every row is read
-// back inside its cell and compared by SHA-256 with the expected string. A failed row with a named cause is declared in
-// the expected file (EXPECTED_FILE), per row id and engine, never silently absorbed: a declaration no failed row needed
-// is itself named (applyDeclarations' `unused`).
-import * as fs from 'node:fs';
+//               paste; valid only when the readings show it held. Its rows run and are reported, out of every verdict
+//               (NOT_JUDGED, ruling 1119)
+// and one pressKey row, `r k`, under the Latin and the Korean source, which must enter `rk` under Latin and compose 가
+// under Korean 2-Set engaged (PRESS_KEY, ruling 1119). Every row is read back inside its cell and compared by SHA-256
+// with the expected string; a mismatch is a failed row. Nothing here declares a row: the matrix's one declaration
+// mechanism is R3's declared-departures file (./departures.mjs), which may name a Unicode row only where cua refused or
+// answered unconfirmed and the vendor answered ok, and never the pressKey row.
 import {ABC, KOREAN_2SET} from './live-checks.mjs';
+import {NOT_JUDGED} from './not-judged.mjs';
 import {emptyField, fieldCheck} from './probe-plan.mjs';
-import {TYPED} from './plan.mjs';
+import {sha256Hex} from './matrix-text.mjs';
+import {TEXT_FIELDS, TYPED} from './plan.mjs';
+import {SETTLE_CAP_MS, SETTLE_STABLE_MS, settleRead} from './settle-read.mjs';
 
 const j = JSON.stringify;
 export {ABC, KOREAN_2SET};
@@ -33,8 +37,19 @@ export const UNICODE_STRINGS = Object.freeze([
 ].map(Object.freeze));
 export const UNICODE_FIELDS = Object.freeze(['textedit', 'chrome', 'electron']);
 export const UNICODE_METHODS = Object.freeze(['typeText', 'paste']);
-// The pressKey row: r then k, which Korean 2-Set would compose to 가 through the input method; a key name is a key.
-export const PRESS_KEY = Object.freeze({id: 'rk', text: 'rk', keys: 'r k'});
+// The pressKey row: r then k. pressKey sends physical keys, which the active input method composes (ruling 1119, #189):
+// under the Latin source they enter rk, under Korean 2-Set engaged (its source and layout read after the refocus,
+// ./unicode-run.mjs koreanIn) they compose 가. One row id under both; the text read back is the condition's. typeText
+// keeps its exact-text contract: its rows expect the string sent under either source.
+export const PRESS_KEY = Object.freeze({id: 'rk', keys: 'r k', expected: Object.freeze({latin: 'rk', korean: '가'})});
+const pressKeyString = condition => Object.freeze({id: PRESS_KEY.id, keys: PRESS_KEY.keys, text: PRESS_KEY.expected[condition]});
+// Whether a Unicode row id is the pressKey row's, which no departure may name (ruling 1119).
+export const isPressKeyRow = id => typeof id === 'string' && id.endsWith(`/pressKey.${PRESS_KEY.id}`);
+// Whether a Unicode row is the mid-switch's, judged by its answer and the prefix it measured (midSwitchAnswer, #616), not
+// by an absolute expected string: ruling 1144's shared failures are not its.
+export const isMidSwitchRow = id => typeof id === 'string' && id.split('/')[1] === 'midSwitch';
+// The conditions whose rows run and are reported but are out of every verdict (./not-judged.mjs).
+export {NOT_JUDGED};
 // The mid-switch row's long keyed text, so the switch lands inside it.
 export const MID_SWITCH = Object.freeze({id: 'long', text: Array.from({length: 24}, () => TYPED).join(' ')});
 // The engine's inputSourceChanged sentence (native/engine/Sources/Engine/Input.swift inputSourceChanged): after a key
@@ -65,18 +80,35 @@ export const UNICODE_USERS = Object.freeze({textedit: 'electron', chrome: 'texte
 export const COMPOSITION = Object.freeze({key: 'r', composed: 'ㄱ'});
 export const CONDITIONS = Object.freeze(['latin', 'midSwitch', 'korean', 'composing', 'perContext']);
 export const UNICODE_PLAN = Object.freeze({fields: UNICODE_FIELDS, conditions: CONDITIONS});
-export const EXPECTED_FILE = new URL('./expected/unicode.json', import.meta.url);
 
 // A row's id: `<field>/<condition>[@<user>]/<method>.<string>`.
 export const unicodeRowId = ({field, condition, user = null, method, string}) => `${field}/${condition}${user ? `@${user}` : ''}/${method}.${string.id}`;
 
+// The rows an acceptance item names, absolute: they land exactly on cua whatever the vendor does (S L239), so neither a
+// declared departure nor a shared limit satisfies them. Acceptance 4: typeText of its string into TextEdit's document,
+// under the Latin and the Korean source (the string's other rows, other fields and methods, are the matrix's own).
+const ACCEPTANCE_4 = UNICODE_STRINGS.find(s => s.id === 'acceptance4');
+export const ACCEPTANCE_ROWS = Object.freeze(['latin', 'korean'].map(condition => unicodeRowId({field: 'textedit', condition, method: 'typeText', string: ACCEPTANCE_4})));
+export const isAcceptanceRow = id => ACCEPTANCE_ROWS.includes(id);
+
 // A row's case (./matrix-cells.mjs caseCells): the field emptied and focused, one facade call sent under the key guard,
-// the field read back by hash.
+// the field read back by hash; the pressKey row's once it settles (settledFieldCheck).
 export function unicodeCase({field, method, string}) {
   const act = method === 'pressKey' ? `await __app.pressKey(${j(string.keys)});` : `await __app.${method}(${j(string.text)});`;
   return {method, case: string.id, expect: 'outcome', keys: method === 'pressKey' ? string.keys.split(' ') : [method],
-    prepare: emptyField(field), act, check: fieldCheck(field, string.text)};
+    prepare: emptyField(field), act, check: method === 'pressKey' ? settledFieldCheck(field, string.text) : fieldCheck(field, string.text)};
 }
+
+// The pressKey row's read-back (ruling 1197): a field's accessibility value can trail the input method composing its
+// keys (pilot C-2's vendor read ㄱ for r k in Chrome and Electron, 가 in TextEdit), so the field is read until it settles
+// (./settle-read.mjs, the same cell on both lanes). The last reading is judged as ./probe-plan.mjs fieldCheck's one is,
+// and the outcome adds how many reads it took (`reads`) and how long after the first the last was taken (`settleMs`).
+export {SETTLE_CAP_MS, SETTLE_STABLE_MS};
+const settledFieldCheck = (scene, expected) => `const __want = ${j(sha256Hex(expected))};
+${settleRead({find: TEXT_FIELDS[scene], done: 'sha256Hex(__value) === __want'})}
+const __hash = sha256Hex(__value);
+const exact = __hash === __want;
+return {ok: exact, outcome: {exact, nfcEqual: __value.normalize("NFC") === ${j(expected.normalize('NFC'))}, length: __value.length, expectedLength: ${expected.length}, hash: __hash, reads: __reads, settleMs: Math.round(__last - __from), ...(__late ? {late: true} : {})}};`;
 
 // Every row of `plan` ({fields, conditions}) in run order. -> [{condition, field, user, regime, method, string, id}].
 export function unicodeRowsOf(plan) {
@@ -89,40 +121,8 @@ export function unicodeRowsOf(plan) {
     for (const field of UNICODE_FIELDS.filter(f => plan.fields.includes(f))) {
       if (condition === 'midSwitch') { add(condition, field, 'typeText', MID_SWITCH); continue; }
       for (const string of UNICODE_STRINGS) for (const method of UNICODE_METHODS) add(condition, field, method, string);
-      if (condition === 'latin' || condition === 'korean') add(condition, field, 'pressKey', PRESS_KEY);
+      if (condition === 'latin' || condition === 'korean') add(condition, field, 'pressKey', pressKeyString(condition));
     }
   }
   return out;
-}
-
-// ---- the expected file --------------------------------------------------------------------------------------------------
-
-// The declarations, each checked. -> [{id, engine, kind, cause}].
-export function parseDeclarations(json) {
-  const list = Array.isArray(json?.declarations) ? json.declarations : [];
-  const seen = new Set();
-  for (const d of list) {
-    if (!(typeof d?.id === 'string' && ['vendor', 'cua'].includes(d.engine) && typeof d.kind === 'string' && d.kind && typeof d.cause === 'string' && d.cause)) {
-      throw new Error(`${EXPECTED_FILE.pathname}: a declaration needs an id, an engine, a kind and a cause (${JSON.stringify(d).slice(0, 120)})`);
-    }
-    const key = `${d.id}\0${d.engine}`;
-    if (seen.has(key)) throw new Error(`${EXPECTED_FILE.pathname}: ${d.id} on ${d.engine} is declared twice`);
-    seen.add(key);
-  }
-  return list.map(({id, engine, kind, cause}) => ({id, engine, kind, cause}));
-}
-export const readDeclarations = (file = EXPECTED_FILE) => parseDeclarations(JSON.parse(fs.readFileSync(file, 'utf8')));
-
-// The declarations applied to the Unicode rows, in place: a valid row that is not ok gets its engine's declaration.
-// -> {unused: the declarations no row needed}.
-export function applyDeclarations(rows, declarations) {
-  const used = new Set();
-  for (const row of rows) {
-    if (row.section !== 'unicode' || row.invalid || row.ok) continue;
-    const d = declarations.find(x => x.id === row.id && x.engine === row.engine);
-    if (!d) continue;
-    row.declared = {kind: d.kind, cause: d.cause};
-    used.add(d);
-  }
-  return {unused: declarations.filter(d => !used.has(d))};
 }

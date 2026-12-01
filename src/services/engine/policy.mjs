@@ -10,7 +10,9 @@
 //   5. a resolved bundle on the forbidden list is refused here too, with the same sentence;
 //   6. the approval is asked on every call through nodeRepl.createElicitation, with the vendor's message and meta
 //      (`tool_params.app` the resolved bundle id, which the host's per-connection memory keys on and answers repeats
-//      from: src/repl-host/elicitation.mjs), and anything but accept fails `Computer Use was not approved to use <app>`;
+//      from: src/mcp/approval-memory.mjs), and anything but accept fails `Computer Use was not approved to use <app>`,
+//      followed by where the refusal came from (notApproved, #216); the answer's provenance is the call's
+//      `cua/approval` result meta (approvalMeta);
 //   7. the action runs on a frozen copy of the input whose `app` is the resolved path, the bound identity.
 //
 // The lists are data, below: the forbidden list (password managers and the keychain; system security processes) and
@@ -77,6 +79,70 @@ export function approvalRequest({toolName, target, callId, risk = riskOf(target.
   };
 }
 
+// Where an approval's answer came from (#216), told only where it can be told reliably. On cua's own REPL host, cua's
+// MCP connection stamps every computer-use answer it passes on with `_meta["cua/approval"]` (src/mcp/approval-memory.mjs):
+// its opaque id, the runtime generation, the scope and who answered, "memory" (the connection's memory; the client was
+// not asked) or "client"; a client cannot claim the memory's answer, since the connection overwrites that key and removes
+// the persisted-state mark from a client's content. The stamp is read there and nowhere else. On the vendor's node_repl
+// nothing stamps (it gets every answer as before #216) and a client's reply passes through as sent, so neither a stamp
+// nor the persisted-state mark (`content.source`) is the connection's word: an answer with the mark may be a remembered
+// one or a client's copy, and its provenance is unavailable (null). Without the mark it is the client's: every
+// remembered answer carries the mark, the connection's and the vendor host's own store's alike. The mark keeps the
+// meaning it had before #216 for the vendor's own code, which reads it from the unaltered reply.
+const PERSISTED_STATE_SOURCE = 'computer-use-persisted-state';
+export const APPROVAL_META = 'cua/approval';
+const ANSWERED_BY = ['memory', 'client'];
+const plainRecord = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+// Whether the policy runs under cua's own host: its trusted worker is configured by cua's own setting
+// (CUA_REPL_TRUSTED_SERVICES, which src/repl-host/trusted-worker.mjs cannot start without and src/runtime/launch.mjs
+// names only for the own host; the vendor's worker reads NODE_REPL_TRUSTED_SERVICES). A cell cannot set the worker's env.
+export const onCuaHost = nodeRepl => typeof nodeRepl?.env?.CUA_REPL_TRUSTED_SERVICES === 'string';
+// -> the stamp cua's connection put on `answer` (on cua's host only), or null.
+function stampOf(answer, cuaHost) {
+  const stamp = cuaHost && plainRecord(answer?._meta) ? answer._meta[APPROVAL_META] : undefined;
+  return plainRecord(stamp) && ANSWERED_BY.includes(stamp.answeredBy) ? stamp : null;
+}
+// -> 'memory', 'client', or null when it cannot be told.
+function answeredBy(answer, cuaHost) {
+  if (cuaHost) return stampOf(answer, true)?.answeredBy ?? null;
+  return plainRecord(answer?.content) && answer.content.source === PERSISTED_STATE_SOURCE ? null : 'client';
+}
+
+// The approval's result meta, `cua/approval`, on every app-scoped call that asked (null when none did): the answer's
+// action and who gave it (null: unavailable), and on cua's host the connection's id, runtime generation and scope from
+// its stamp. Only these fields, each checked; never the answer's content or any other part of the client's reply.
+export function approvalMeta(answer, cuaHost = false) {
+  const stamp = stampOf(answer, cuaHost);
+  const action = ['accept', 'decline', 'cancel'].includes(answer?.action) ? answer.action : null;
+  return {
+    action, answeredBy: answeredBy(answer, cuaHost),
+    connection: typeof stamp?.connection === 'string' && /^[0-9a-f]{1,32}$/.test(stamp.connection) ? stamp.connection : null,
+    runtimeGeneration: Number.isSafeInteger(stamp?.runtimeGeneration) && stamp.runtimeGeneration >= 0 ? stamp.runtimeGeneration : null,
+    scope: stamp?.scope === 'connection' ? 'connection' : null,
+  };
+}
+
+// The refusal of an approval answered with anything but accept (#216): the vendor's sentence, then where the answer came
+// from, so a refusal is never read as one a person gave, nor a cancel as a decline. A decline the memory answered was
+// given earlier on this connection and the client was not asked. A decline or a cancel the client gave is its answer to
+// this request; the client may be a person, a hook answering for them, or the client itself (Claude Code 2.1.330 answers
+// decline when an Elicitation hook blocks, and cancel when the request is aborted, refused by its own limits or its
+// handler fails; docs/evidence/2026-11-23-own-native-engine/gates/216.md). A declined app is remembered for the connection
+// and a cancelled one is asked again, as the memory does; neither sentence suggests a way around the answer. A decline
+// whose provenance cannot be told (approvalMeta) says only that it was declined. A cancel is always the client's: the
+// memory never answers one.
+export function notApproved(displayName, answer, cuaHost = false) {
+  const refused = `Computer Use was not approved to use ${displayName}`;
+  if (answer?.action === 'decline') {
+    const by = answeredBy(answer, cuaHost);
+    if (by === 'memory') return `${refused}: it was declined earlier on this connection, so it was not asked again.`;
+    if (by === 'client') return `${refused}: the client declined the approval request; it is not asked again on this connection.`;
+    return `${refused}: the approval request was declined.`;
+  }
+  if (answer?.action === 'cancel') return `${refused}: the client cancelled the approval request without an answer.`;
+  return refused;
+}
+
 // The response meta naming the app a call works on (null: none yet), as the vendor's policy sets it.
 export function toolSurface(bundleIdentifier) {
   return {
@@ -133,7 +199,7 @@ export function createPolicy({nodeRepl, resolve}) {
 
   // Runs `fn(input with app = the resolved path, target)` once the app is resolved, allowed and approved.
   async function withPolicy(toolName, input, fn) {
-    setMeta(toolSurface(null));
+    setMeta({...toolSurface(null), [APPROVAL_META]: null});
     const checked = checkedInput(input);
     const createElicitation = required(nodeRepl, 'createElicitation');
     const target = await targetOf(checked.app);
@@ -141,7 +207,8 @@ export function createPolicy({nodeRepl, resolve}) {
     const refused = refusal(target.bundleIdentifier);
     if (refused) throw new Error(refused);
     const answer = await createElicitation(approvalRequest({toolName, target, callId: toolCallId(nodeRepl)}));
-    if (answer?.action !== 'accept') throw new Error(`Computer Use was not approved to use ${target.displayName}`);
+    setMeta({[APPROVAL_META]: approvalMeta(answer, onCuaHost(nodeRepl))});
+    if (answer?.action !== 'accept') throw new Error(notApproved(target.displayName, answer, onCuaHost(nodeRepl)));
     return fn(checkedInput(checked, target.appPath), target);
   }
 
@@ -213,11 +280,13 @@ export function createLinuxPolicy({nodeRepl, listWindows}) {
   }
 
   async function approve(request, method) {
+    nodeRepl?.setResponseMeta?.({[APPROVAL_META]: null});
     const scope = await scopeOf(request, method);
     if (!scope) return;
     const createElicitation = required(nodeRepl, 'createElicitation');
     const answer = await createElicitation(linuxApprovalRequest({...scope, callId: toolCallId(nodeRepl)}));
-    if (answer?.action !== 'accept') throw new Error(`Computer Use was not approved to use ${scope.display}`);
+    nodeRepl?.setResponseMeta?.({[APPROVAL_META]: approvalMeta(answer, onCuaHost(nodeRepl))});
+    if (answer?.action !== 'accept') throw new Error(notApproved(scope.display, answer, onCuaHost(nodeRepl)));
   }
 
   return {approve};

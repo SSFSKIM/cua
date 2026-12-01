@@ -1,0 +1,64 @@
+Window: "cua scene page", App: Google Chrome for Testing.
+0 standard window cua scene page - Google Chrome for Testing, URL: 127.0.0.1:49340/, Secondary Actions: Raise
+	1 container cua scene page - Google Chrome for Testing, URL: 127.0.0.1:49340/
+		2 container
+			3 toolbar
+				4 scroll area
+					5 container chrome://webui-toolbar.top-chrome/
+						6 toolbar
+							7 button (disabled) Back, Help: Click to go back, hold to see history
+							8 button (disabled) Forward, Help: Click to go forward, hold to see history
+							9 button Reload, Help: Reload this page
+				10 container
+					11 pop up button View site information
+					12 text field (settable) Address and search bar, Value: 127.0.0.1:49340, Placeholder: Search Google or type a URL
+					13 button Bookmark this tab
+				14 button You
+				15 pop up button Chromium
+			16 container
+				17 scroll area
+					18 HTML content cua scene page, URL: 127.0.0.1:49340/
+						19 container
+							20 heading cua scene page, Value: 1
+								21 text cua scene page
+							22 text entry area (settable) Scene notes
+							23 text field (settable) Scene name
+							24 button Apply
+							25 checkbox Scene option, Value: 0
+							26 container Mode
+								27 text Mode
+								28 radio button Mode A, Value: 1
+								29 radio button Mode B, Value: 0
+							30 pop up button Scene choice, Value: One
+								31 (selected) One
+							32 link Scene section, Value: 127.0.0.1:49340/#section
+							33 container Scene status
+								34 text Ready
+							35 heading Section, Value: 2
+								36 text Section
+			37 container Infobar Container
+				38 container Infobar
+					39 text Chrome for Testing v155.0.8059.84 is only for automated testing. For regular browsing, use a standard version of Chrome that updates automatically.
+					40 link Download Chrome
+			41 pop up button Tab search
+			42 container
+				43 tab group
+					44 tab (selected, settable, boolean) cua scene page, Value: on
+						45 button Close
+			46 button New Tab
+	47 close button
+	48 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	49 minimize button
+50 menu bar
+	51 Google Chrome for Testing
+	52 File
+	53 Edit
+	54 View
+	55 History
+	56 Bookmarks
+	57 Profiles
+	58 Tab
+	59 Window
+	60 Help
+
+The focused UI element is 22 text entry area (settable) Scene notes

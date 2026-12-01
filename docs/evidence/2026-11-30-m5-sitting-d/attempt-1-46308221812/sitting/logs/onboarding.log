@@ -1,0 +1,32 @@
+hosted-sittings: onboarding none: rows none, relaunch by engine stop
+hosted-sittings: writing TCC rows on a GitHub-hosted runner under the design spec's Decision Log at db775127652ebae5e0c7d90b5f5e2785f8e5711e, entry: Decision (2026-11-23, the owner: TCC rows may be written by kits on GitHub-hosted runners only, never on any of the owner's Macs (O0; ruling 1111)), docs/doperpowers/specs/2026-10-18-own-native-engine-design.md
+hosted-sittings: onboarding none accessibility: refused (accessibility)
+hosted-sittings: onboarding none screenRecording: not sent (alert)
+hosted-sittings: onboarding accessibility: rows accessibility, relaunch by engine stop
+hosted-sittings: writing TCC rows on a GitHub-hosted runner under the design spec's Decision Log at db775127652ebae5e0c7d90b5f5e2785f8e5711e, entry: Decision (2026-11-23, the owner: TCC rows may be written by kits on GitHub-hosted runners only, never on any of the owner's Macs (O0; ruling 1111)), docs/doperpowers/specs/2026-10-18-own-native-engine-design.md
+hosted-sittings: onboarding accessibility accessibility: refused (screenRecording)
+hosted-sittings: onboarding accessibility screenRecording: not sent (activation)
+hosted-sittings: onboarding screenRecording: rows accessibility, screenRecording, relaunch by product
+hosted-sittings: writing TCC rows on a GitHub-hosted runner under the design spec's Decision Log at db775127652ebae5e0c7d90b5f5e2785f8e5711e, entry: Decision (2026-11-23, the owner: TCC rows may be written by kits on GitHub-hosted runners only, never on any of the owner's Macs (O0; ruling 1111)), docs/doperpowers/specs/2026-10-18-own-native-engine-design.md
+hosted-sittings: onboarding screenRecording accessibility: not sent (activation)
+hosted-sittings: onboarding screenRecording screenRecording: not sent (activation)
+hosted-sittings: onboarding full: rows accessibility, screenRecording, inputMonitoring, postEvent, relaunch by engine stop
+hosted-sittings: writing TCC rows on a GitHub-hosted runner under the design spec's Decision Log at db775127652ebae5e0c7d90b5f5e2785f8e5711e, entry: Decision (2026-11-23, the owner: TCC rows may be written by kits on GitHub-hosted runners only, never on any of the owner's Macs (O0; ruling 1111)), docs/doperpowers/specs/2026-10-18-own-native-engine-design.md
+hosted-sittings: onboarding full accessibility: not sent (activation)
+hosted-sittings: onboarding full screenRecording: not sent (activation)
+{
+  "complete": true,
+  "problem": null,
+  "cleanup": {
+    "code": 0,
+    "signal": null,
+    "disposed": true,
+    "exited": true
+  },
+  "stages": [
+    "none",
+    "accessibility",
+    "screenRecording",
+    "full"
+  ]
+}

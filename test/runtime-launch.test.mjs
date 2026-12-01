@@ -1,7 +1,7 @@
 import './helpers/scratch-home.mjs'; // first: the native engine's selection must not read the account's own settings
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chmodSync, existsSync, mkdirSync, statSync, writeFileSync, realpathSync, symlinkSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, statSync, writeFileSync, realpathSync, rmSync, symlinkSync} from 'node:fs';
 import {join, dirname} from 'node:path';
 import {PassThrough} from 'node:stream';
 import {createInterface} from 'node:readline';
@@ -14,7 +14,7 @@ import {parsePin, resolveRuntime, runtimeFor} from '../src/runtime/manifest.mjs'
 import {scratch, scratchUserHome, fixturePin} from './fixtures/runtime-fixture.mjs';
 import {fakeInstalledHome} from './fixtures/installed-home.mjs';
 import {fakeInstalledEngine} from './fixtures/own-linux-runtime.mjs';
-import {MIN_ENGINE_VERSION} from '../src/services/engine/linux/client.mjs';
+import {MIN_ENGINE_VERSION as MIN_LINUX_ENGINE_VERSION} from '../src/services/engine/linux/client.mjs';
 import {CuaError} from '../src/runtime/errors.mjs';
 import {hashColor} from '../src/runtime/cursor-identity.mjs';
 import {STORE_RELATIVE, connectionSecrets} from '../src/secrets/store.mjs';
@@ -23,6 +23,9 @@ import {listLiveBackends} from '../src/profiles/inventory.mjs';
 import {inspectRuntime, summarize} from '../src/runtime/doctor.mjs';
 import {hostIdentity, REPL_HOST_META_KEY, REPL_HOST_NAME, REPL_HOST_VERSION} from '../src/repl-host/identity.mjs';
 import {toolOverrides} from '../src/repl-host/instructions.mjs';
+import {MIN_ENGINE_VERSION} from '../src/services/engine/client.mjs';
+import {infoPlist} from '../src/runtime/engine-bundle.mjs';
+import {pendingEngine} from '../src/runtime/engine-minimum.mjs';
 
 const SESSION = '6f1c2d3e-0000-4000-8000-000000000001';
 const AMBIENT = {
@@ -768,7 +771,7 @@ test('doctor\'s repl.host row explains the M5 defaults, and warns with the remed
   assert.equal(browserOnly.status, 'pass');
   assert.ok(browserOnly.detail.startsWith(`cua host (browser_only) on Node ${NODE24}: CUA_REPL_HOST is unset, and cua's own host is the default for a browser-only session;`), browserOnly.detail);
   assert.match(browserOnly.detail, /CUA_REPL_HOST=vendor/, 'names the rollback');
-  fakeInstalledEngine(s.dir, MIN_ENGINE_VERSION);   // a Linux computer session needs one since #171 M6a
+  fakeInstalledEngine(s.dir, MIN_LINUX_ENGINE_VERSION);   // a Linux computer session needs one since #171 M6a
   const linux = await row(LINUX, {CUA_SHIM_SURFACES: 'computer', DISPLAY: ':0'}, withNode);
   assert.ok(linux.detail.startsWith(`cua host (linux) on Node ${NODE24}: CUA_REPL_HOST is unset, and cua's own host is the only one on Linux`), linux.detail);
   assert.match(linux.detail, /the vendor host is retired there, #115/);
@@ -937,6 +940,14 @@ test('a projects/ whose tiers cannot be established (0111, 0000, 0444) refuses a
 // The approved engine as installedEngine answers it, and the inputs of every cell: the engine setting (and where it
 // comes from), the default (vendor until M5 flips it), CUA_REPL_HOST, Node 24 and whether an approved engine exists.
 const APP = {bundlePath: '/Users/someone/Library/Application Support/cua/engine/cua Engine.app', engineVersion: '0.2.0', build: 'f'.repeat(64), approvedAt: '2026-10-20T00:00:00.000Z'};
+// An approved engine older than the minimum the service drives (#117 M5, R4). The shipped minimum is 0.1.0 until the
+// flip (ruling 1126), which today's approved builds meet, so the below-minimum rows run against a fixture minimum
+// (nativeEngineFor's `minimumVersion` seam), the 0.2.0 the flip will ship.
+const FIXTURE_MINIMUM = '0.2.0';
+const OLD_APP = {...APP, engineVersion: '0.1.0', build: 'e'.repeat(64)};
+const PENDING_BUILD = 'd'.repeat(64);
+// A build pending beside the approved one, as engine-minimum.mjs pendingEngine reads it.
+const PENDING = {build: PENDING_BUILD, engineVersion: '0.2.0', bundlePath: '/Users/someone/Library/Application Support/cua/engine/pending/cua Engine.app', builtAt: 'later'};
 const SETTINGS = {
   'unset': {env: {}, config: {}, explicit: false},
   'CUA_NATIVE_ENGINE=vendor': {env: {CUA_NATIVE_ENGINE: 'vendor'}, config: {engine: 'cua'}, explicit: true, engine: 'vendor'},
@@ -947,7 +958,9 @@ const SETTINGS = {
   'engine.json own': {env: {}, config: {engine: 'own'}, invalid: true},
 };
 // The table as the spec writes it, row by row (an independent statement of it, not a call into launch.mjs): the outcome
-// of one cell -> {code} | {host, reason, engine, status}.
+// of one cell -> {code} | {host, reason, engine, status}. `installed` 'outdated' is an approved engine older than the
+// service's minimum (R4, Linux's rule): refused where the setting is explicit, the vendor's with a warning for the
+// default, as no approved engine is; it is checked with the approved engine, so before Node.
 function tableCell({setting, defaultEngine, host, node, installed}) {
   if (setting.invalid) return {code: 'invalid_setting'};
   const engine = setting.engine ?? defaultEngine;
@@ -958,22 +971,26 @@ function tableCell({setting, defaultEngine, host, node, installed}) {
   }
   if (explicit) {
     if (!installed) return {code: 'engine_not_installed'};
+    if (installed === 'outdated') return {code: 'engine_outdated'};
     if (host === 'vendor') return {host: 'vendor', reason: 'explicit', engine: 'cua', status: 'pass'};   // comparison A's lane
     if (!node) return {code: 'repl_host_node'};
     return {host: 'cua', reason: host === 'cua' ? 'explicit' : 'cua_engine', engine: 'cua', status: 'pass'};
   }
   // The default cua (M5 on), CUA_REPL_HOST unset or vendor, until M6.
   if (!installed) return {host: 'vendor', reason: 'engine_not_installed', engine: 'vendor', status: 'warn'};
+  if (installed === 'outdated') return {host: 'vendor', reason: 'engine_outdated', engine: 'vendor', status: 'warn'};
   if (host === 'vendor') return {host: 'vendor', reason: 'explicit', engine: 'cua', status: 'pass'};
   if (!node) return {host: 'vendor', reason: 'own_host_node_unavailable', engine: 'vendor', status: 'warn'};
   return {host: 'cua', reason: 'cua_engine', engine: 'cua', status: 'pass'};
 }
-// replHostFor on macOS computer with the cell's inputs injected; counts what it asked for.
-function selectCell({setting, defaultEngine, host, node, installed}, surfaces = COMPUTER) {
-  const asked = {config: 0, installed: 0, node: 0};
+// replHostFor on macOS computer with the cell's inputs injected; counts what it asked for. `pending` is the build
+// pending.json names beside the approved one (null for none).
+function selectCell({setting, defaultEngine, host, node, installed, pending = null}, surfaces = COMPUTER) {
+  const asked = {config: 0, installed: 0, node: 0, pending: 0};
   const ambient = {...setting.env, ...(host === undefined ? {} : {CUA_REPL_HOST: host})};
   const result = outcome(() => replHostFor({platform: 'darwin', surfaces, ambient, resolveOwnNode: () => { asked.node++; return (node ? withNode : withoutNode)(); },
-    engine: {defaultEngine, config: () => { asked.config++; return setting.config; }, installed: () => { asked.installed++; return installed ? APP : null; }}}));
+    engine: {defaultEngine, config: () => { asked.config++; return setting.config; }, installed: () => { asked.installed++; return installed === 'outdated' ? OLD_APP : installed ? APP : null; },
+      pending: () => { asked.pending++; return pending; }, minimumVersion: FIXTURE_MINIMUM}}));
   return {result, asked};
 }
 const shapeOf = result => (result.code ? {code: result.code} : {host: result.host, reason: result.reason, engine: result.engine.engine, status: result.engine.status});
@@ -981,23 +998,25 @@ const shapeOf = result => (result.code ? {code: result.code} : {host: result.hos
 test('the engine selection covers every cell of the table: setting, default, CUA_REPL_HOST, Node 24 and an approved engine', () => {
   let cells = 0;
   for (const [settingLabel, setting] of Object.entries(SETTINGS)) for (const defaultEngine of ['vendor', 'cua']) for (const host of [undefined, 'vendor', 'cua'])
-    for (const node of [true, false]) for (const installed of [true, false]) for (const surfaces of [COMPUTER, BOTH]) {
+    for (const node of [true, false]) for (const installed of [true, false, 'outdated']) for (const surfaces of [COMPUTER, BOTH]) {
       const cell = {setting, defaultEngine, host, node, installed};
-      const label = `${settingLabel}, default ${defaultEngine}, CUA_REPL_HOST=${host ?? 'unset'}, ${node ? 'Node 24' : 'no Node 24'}, ${installed ? 'installed' : 'not installed'}, ${surfaces}`;
+      const label = `${settingLabel}, default ${defaultEngine}, CUA_REPL_HOST=${host ?? 'unset'}, ${node ? 'Node 24' : 'no Node 24'}, ${installed === 'outdated' ? 'installed, below the minimum' : installed ? 'installed' : 'not installed'}, ${surfaces}`;
       const {result, asked} = selectCell(cell, surfaces);
       assert.deepEqual(shapeOf(result), tableCell(cell), label);
       // What a cell may ask for: engine.json only when CUA_NATIVE_ENGINE is unset or empty, the approved engine only when
       // the setting is cua (its codesign read is the costly one), Node only on the own host's path; each at most once.
-      assert.ok(asked.config <= 1 && asked.installed <= 1 && asked.node <= 1, `${label}: ${JSON.stringify(asked)}`);
+      assert.ok(asked.config <= 1 && asked.installed <= 1 && asked.node <= 1 && asked.pending <= 1, `${label}: ${JSON.stringify(asked)}`);
       assert.equal(asked.config, setting.env.CUA_NATIVE_ENGINE ? 0 : 1, `${label}: engine.json read`);
       const engine = setting.invalid ? null : setting.engine ?? defaultEngine;
       assert.equal(asked.installed, engine === 'cua' ? 1 : 0, `${label}: the approved engine is read only for cua's engine`);
-      if (asked.node) assert.ok(engine === 'cua' && installed && host !== 'vendor', `${label}: Node only on the own host's path`);
+      if (asked.node) assert.ok(engine === 'cua' && installed === true && host !== 'vendor', `${label}: Node only on the own host's path`);
+      // pending.json is read only to word the remedy for an engine below the minimum.
+      assert.equal(asked.pending, engine === 'cua' && installed === 'outdated' ? 1 : 0, `${label}: pending read`);
       if (result.engine?.engine === 'cua') assert.deepEqual(result.engine.app, {bundlePath: APP.bundlePath, engineVersion: APP.engineVersion, build: APP.build}, label);
       if (result.host === 'cua') assert.equal(result.node, NODE24, label);
       cells++;
     }
-  assert.equal(cells, 7 * 2 * 3 * 2 * 2 * 2);
+  assert.equal(cells, 7 * 2 * 3 * 2 * 3 * 2);
 });
 
 test('the rows written out: today\'s path, the target, comparison A\'s lane and the until-M6 fallbacks of a default cua', () => {
@@ -1060,6 +1079,112 @@ test('the three engine_not_installed refusals and the refusal precedence: unknow
   const unreadable = outcome(() => replHostFor({platform: 'darwin', surfaces: COMPUTER, ambient: {}, resolveOwnNode: withNode,
     engine: {config: () => { throw new CuaError('engine_settings_invalid', '/Users/someone/.config/cua/engine.json is not a JSON object'); }, installed: () => APP}}));
   assert.deepEqual(unreadable, {code: 'invalid_setting', message: '/Users/someone/.config/cua/engine.json is not a JSON object'});
+});
+
+// #117 M5, R4 (Linux's rule, #171 F5) and ruling 1118: the service names the oldest engine it drives
+// (MIN_ENGINE_VERSION). A default selection whose approved engine is older keeps the vendor's with a warning; an explicit
+// one is refused; the remedy is `cua engine approve` when a build pending beside it meets the minimum, else
+// `cua install --engine` then `cua engine approve`. An approved engine at or above the minimum is driven whatever is
+// pending beside it.
+test('the shipped minimum is 0.1.0 until the flip (ruling 1126): an approved 0.1.0 engine selects', () => {
+  assert.equal(MIN_ENGINE_VERSION, '0.1.0');
+  for (const [settingLabel, defaultEngine] of [['CUA_NATIVE_ENGINE=cua', 'vendor'], ['unset', 'cua']]) {
+    const selected = outcome(() => replHostFor({platform: 'darwin', surfaces: COMPUTER, ambient: SETTINGS[settingLabel].env, resolveOwnNode: withNode,
+      engine: {defaultEngine, config: () => SETTINGS[settingLabel].config, installed: () => OLD_APP, pending: () => assert.fail('nothing to remedy')}}));
+    assert.deepEqual(shapeOf(selected), {host: 'cua', reason: 'cua_engine', engine: 'cua', status: 'pass'}, settingLabel);
+    assert.equal(selected.engine.app.engineVersion, '0.1.0');
+  }
+  const unread = outcome(() => replHostFor({platform: 'darwin', surfaces: COMPUTER, ambient: {}, resolveOwnNode: withNode,
+    engine: {defaultEngine: 'cua', config: () => ({}), installed: () => ({...APP, engineVersion: '0.0.0-fixture'}), pending: () => null}}));
+  assert.equal(unread.reason, 'engine_outdated', 'a version this cua cannot read is below even 0.1.0');
+});
+
+test('below the minimum the default keeps the vendor\'s with a warning and an explicit selection is refused, naming the remedy', () => {
+  const pick = (settingLabel, {defaultEngine = 'vendor', host, node = true, installed = 'outdated', pending = null} = {}) => selectCell({setting: SETTINGS[settingLabel], defaultEngine, host, node, installed, pending});
+  const BUILD_ALONE = 'build it with `cua install --engine`, which builds it pending approval, then approve it with `cua engine approve` with the owner at the console';
+  // The default: the vendor host and engine, with the warning's reason, whatever is pending.
+  for (const pending of [null, PENDING]) for (const host of [undefined, 'vendor']) for (const node of [true, false]) {
+    const {result} = pick('unset', {defaultEngine: 'cua', host, node, pending});
+    assert.deepEqual(shapeOf(result), {host: 'vendor', reason: 'engine_outdated', engine: 'vendor', status: 'warn'}, `${pending} ${host} ${node}`);
+    assert.deepEqual(result.engine.outdated, {bundlePath: OLD_APP.bundlePath, engineVersion: '0.1.0', build: OLD_APP.build}, 'the approved engine it kept off');
+    assert.equal(result.engine.pending, pending, 'what the remedy turns on');
+    assert.equal(result.engine.minimum, FIXTURE_MINIMUM);
+  }
+  // Explicit (the env, engine.json, or CUA_REPL_HOST=cua over the default): refused before Node, naming the version, the
+  // minimum, where the setting came from and the remedy.
+  for (const [label, options, source] of [['CUA_NATIVE_ENGINE=cua', {}, /^CUA_NATIVE_ENGINE=cua selects/], ['engine.json cua', {}, /^"engine": "cua" in ~\/\.config\/cua\/engine\.json selects/],
+    ['unset', {defaultEngine: 'cua', host: 'cua'}, /^the default engine \(cua\) selects/], ['CUA_NATIVE_ENGINE=cua', {host: 'vendor', node: false}, /^CUA_NATIVE_ENGINE=cua selects/],
+    ['CUA_NATIVE_ENGINE=cua', {host: 'cua'}, /^CUA_NATIVE_ENGINE=cua selects/]]) {
+    const built = pick(label, options).result;
+    assert.equal(built.code, 'engine_outdated', `${label} ${JSON.stringify(options)}`);
+    assert.match(built.message, source);
+    assert.ok(built.message.includes(`and the approved engine on this Mac (${OLD_APP.bundlePath}) is version 0.1.0, older than 0.2.0, the oldest this cua drives: ${BUILD_ALONE}; or set CUA_NATIVE_ENGINE=vendor for the vendor engine`), built.message);
+    // With CUA_REPL_HOST=cua the vendor engine is refused too, so the way back names the host.
+    if (options.host === 'cua') assert.ok(built.message.endsWith('or set CUA_NATIVE_ENGINE=vendor for the vendor engine and unset CUA_REPL_HOST (or set CUA_REPL_HOST=vendor), the vendor engine\'s only host'), built.message);
+    else assert.ok(built.message.endsWith('or set CUA_NATIVE_ENGINE=vendor for the vendor engine'), built.message);
+    // A pending build that meets the minimum: approve it, nothing to build.
+    const pending = pick(label, {...options, pending: PENDING}).result;
+    assert.equal(pending.code, 'engine_outdated');
+    assert.ok(pending.message.includes('a newer build (dddddddddddd, version 0.2.0) is pending beside it: approve it with `cua engine approve` with the owner at the console; or set CUA_NATIVE_ENGINE=vendor'), pending.message);
+    assert.doesNotMatch(pending.message, /cua install/, 'nothing to build: the pending build is the remedy');
+    // One below the minimum, or one no bundle holds (pending.json alone), is no upgrade: build, then approve.
+    for (const stale of [{...PENDING, engineVersion: '0.1.5'}, {...PENDING, engineVersion: null, bundlePath: null}]) {
+      const refused = pick(label, {...options, pending: stale}).result;
+      assert.ok(refused.message.includes(`the oldest this cua drives: ${BUILD_ALONE}`), `${JSON.stringify(stale)}: ${refused.message}`);
+    }
+  }
+  // At or above the minimum, cua's engine, and a pending build changes nothing (ruling 1118: no fallback); a version this
+  // cua cannot read is below it.
+  for (const engineVersion of ['0.2.0', '0.2.1', '0.10.0', '1.0.0', '0.2.0+fixture']) {
+    const at = outcome(() => replHostFor({platform: 'darwin', surfaces: COMPUTER, ambient: {}, resolveOwnNode: withNode,
+      engine: {defaultEngine: 'cua', config: () => ({}), installed: () => ({...APP, engineVersion}), minimumVersion: FIXTURE_MINIMUM,
+        pending: () => assert.fail('the pending build is not read for an engine the service drives')}}));
+    assert.deepEqual(shapeOf(at), {host: 'cua', reason: 'cua_engine', engine: 'cua', status: 'pass'}, engineVersion);
+    assert.equal(at.engine.app.engineVersion, engineVersion);
+  }
+  for (const engineVersion of ['0.1.9', '0.1.0', '0.0.0-fixture', '0.2', 'v0.2.0', '']) {
+    const below = outcome(() => replHostFor({platform: 'darwin', surfaces: COMPUTER, ambient: {}, resolveOwnNode: withNode,
+      engine: {defaultEngine: 'cua', config: () => ({}), installed: () => ({...APP, engineVersion}), pending: () => null, minimumVersion: FIXTURE_MINIMUM}}));
+    assert.equal(below.reason, 'engine_outdated', JSON.stringify(engineVersion));
+  }
+});
+
+// pendingEngine over both layouts of the approved location: ruling 1118's pending slot (M4's `pending/cua Engine.app`,
+// c021e44a), and before it the bundle at the approved path that pending.json names and approved.json does not.
+test('the build pending beside the approved engine, read from the files in either layout, words the remedy', t => {
+  const s = scratch();
+  t.after(s.cleanup);
+  const user = realpathSync(s.dir);
+  const dir = join(user, 'Library', 'Application Support', 'cua', 'engine');
+  const bundleAt = (path, version, build) => { mkdirSync(join(path, 'Contents'), {recursive: true}); writeFileSync(join(path, 'Contents', 'Info.plist'), infoPlist({version, build})); };
+  const json = (name, value) => writeFileSync(join(dir, name), JSON.stringify(value));
+  mkdirSync(dir, {recursive: true});
+  const read = () => pendingEngine({dir});
+  const refusal = () => outcome(() => replHostFor({platform: 'darwin', surfaces: COMPUTER, ambient: {HOME: user, CUA_NATIVE_ENGINE: 'cua'}, resolveOwnNode: withNode,
+    engine: {installed: () => OLD_APP, minimumVersion: FIXTURE_MINIMUM}}));
+  assert.equal(read(), null, 'nothing there');
+  assert.match(refusal().message, /`cua install --engine`/);
+  bundleAt(join(dir, 'cua Engine.app'), '0.1.0', OLD_APP.build);
+  json('approved.json', {build: OLD_APP.build, identity: 'x', approvedAt: 'then'});
+  json('pending.json', {build: OLD_APP.build, identity: 'x', builtAt: 'then'});
+  assert.equal(read(), null, 'pending.json naming the approved build');
+  json('pending.json', {build: PENDING_BUILD, identity: 'x', builtAt: 'later'});
+  assert.deepEqual(read(), {build: PENDING_BUILD, engineVersion: null, bundlePath: null, builtAt: 'later'}, 'pending.json alone: no bundle holds it');
+  assert.match(refusal().message, /`cua install --engine`/, 'nothing on disk to approve');
+  // Ruling 1118's slot (M4): the pending bundle beside the approved one.
+  const slot = join(dir, 'pending', 'cua Engine.app');
+  bundleAt(slot, '0.2.0', PENDING_BUILD);
+  assert.deepEqual(read(), {build: PENDING_BUILD, engineVersion: '0.2.0', bundlePath: slot, builtAt: 'later'});
+  assert.match(refusal().message, /a newer build \(dddddddddddd, version 0\.2\.0\) is pending beside it: approve it with `cua engine approve`/);
+  bundleAt(slot, '0.1.5', PENDING_BUILD);
+  assert.match(refusal().message, /`cua install --engine`/, 'a pending build below the minimum is no upgrade');
+  // The slot is authoritative: a re-signed copy of the approved build there (M4's builder stages one) is pending.
+  bundleAt(slot, '0.1.0', OLD_APP.build);
+  assert.deepEqual(read(), {build: OLD_APP.build, engineVersion: '0.1.0', bundlePath: slot, builtAt: null});
+  rmSync(join(dir, 'pending'), {recursive: true});
+  // Before ruling 1118: the build replaced the approved bundle at its path, and pending.json names it.
+  bundleAt(join(dir, 'cua Engine.app'), '0.2.0', PENDING_BUILD);
+  assert.deepEqual(read(), {build: PENDING_BUILD, engineVersion: '0.2.0', bundlePath: join(dir, 'cua Engine.app'), builtAt: 'later'});
 });
 
 // On Linux the computer surface reads it too since #171 (test/runtime-linux-engine-selection.test.mjs).
@@ -1164,19 +1289,6 @@ test('with cua\'s engine the worker gets the session\'s cursor label, colour and
   assert.deepEqual(cursorOf(vendor.env), {}, 'the vendor engine draws its own cursor and reads none of these');
 });
 
-// The route A/B's switch (src/services/engine/service.mjs) never comes from the caller's environment: only the harness
-// serve's launch hook adds it (scripts/native-baseline/spike-route.mjs).
-test('an ambient CUA_ENGINE_SPIKE_ROUTE=1 never reaches the worker, whichever host or engine', t => {
-  const {home, runtime} = fixtureRuntime(t);
-  const cuaEngine = {engine: 'cua', reason: 'explicit', status: 'pass', app: {bundlePath: APP.bundlePath, engineVersion: APP.engineVersion, build: APP.build}};
-  const ambient = {...AMBIENT, CUA_ENGINE_SPIKE_ROUTE: '1'};
-  for (const replHost of [{host: 'cua', reason: 'cua_engine', node: NODE24, engine: cuaEngine}, {host: 'vendor', reason: 'explicit', engine: cuaEngine},
-    {host: 'vendor', reason: 'macos_native_peer_requires_vendor', engine: {engine: 'vendor', reason: 'default', status: 'pass'}}]) {
-    const launch = buildLaunch({runtime, home, sessionId: SESSION, ambient, surfaces: COMPUTER, services: {sky: SKY_SERVICE}, replHost});
-    assert.equal('CUA_ENGINE_SPIKE_ROUTE' in launch.env, false, `${replHost.host} host, ${replHost.engine.engine} engine`);
-  }
-});
-
 test('the vendor engine\'s attestation names the helper bundle\'s version and the runtime release', t => {
   const {home, runtime} = fixtureRuntime(t);
   mkdirSync(join(runtime.paths.skyServiceApp, 'Contents'), {recursive: true});
@@ -1193,8 +1305,8 @@ test('doctor\'s repl.host row follows the engine selection: host and reason, the
   t.after(s.cleanup);
   const stubs = {host: DARWIN, inspectHelper: async () => ({socket: '/x', holders: []}), inspectSecrets: async () => ({dir: '/none', exists: false}), inspectAgent: async () => [],
     inspectChrome: async () => [], verifySignatures: async () => []};
-  const row = async (env, {installed = true, defaultEngine = 'vendor', resolveOwnNode = withNode} = {}) => (await inspectRuntime({home: s.dir, env: {CUA_SHIM_SURFACES: 'computer,browser', ...env}, resolveOwnNode,
-    engine: {defaultEngine, config: () => ({}), installed: () => (installed ? APP : null)}, ...stubs})).checks.find(c => c.name === 'repl.host');
+  const row = async (env, {installed = true, defaultEngine = 'vendor', resolveOwnNode = withNode, pending = null} = {}) => (await inspectRuntime({home: s.dir, env: {CUA_SHIM_SURFACES: 'computer,browser', ...env}, resolveOwnNode,
+    engine: {defaultEngine, config: () => ({}), installed: () => (installed === 'outdated' ? OLD_APP : installed ? APP : null), pending: () => pending, minimumVersion: FIXTURE_MINIMUM}, ...stubs})).checks.find(c => c.name === 'repl.host');
   const today = await row({});
   assert.equal(today.status, 'pass');
   assert.match(today.detail, /^vendor host \(macos_native_peer_requires_vendor\): .*; native engine vendor \(default\): /);
@@ -1215,6 +1327,15 @@ test('doctor\'s repl.host row follows the engine selection: host and reason, the
   const notInstalled = await row({}, {defaultEngine: 'cua', installed: false});
   assert.equal(notInstalled.status, 'warn');
   assert.match(notInstalled.detail, /^vendor host \(engine_not_installed\): .*cua install --engine.*; native engine vendor \(engine_not_installed\)/);
+  // R4: an approved engine below the minimum, the remedy by ruling 1118's cases.
+  const outdated = await row({}, {defaultEngine: 'cua', installed: 'outdated'});
+  assert.equal(outdated.status, 'warn');
+  assert.match(outdated.detail, /^vendor host \(engine_outdated\): the default engine is cua's, but the approved engine on this Mac is version 0\.1\.0, older than 0\.2\.0, the oldest this cua drives, so this session keeps the vendor host and engine until a newer one is approved: build it with `cua install --engine`, which builds it pending approval, then approve it with `cua engine approve` with the owner at the console; native engine vendor \(engine_outdated\)/);
+  const outdatedPending = await row({}, {defaultEngine: 'cua', installed: 'outdated', pending: PENDING});
+  assert.match(outdatedPending.detail, /until a newer one is approved: a newer build \(dddddddddddd, version 0\.2\.0\) is pending beside it: approve it with `cua engine approve` with the owner at the console; native engine/);
+  const outdatedExplicit = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: 'outdated'});
+  assert.equal(outdatedExplicit.status, 'fail');
+  assert.ok(outdatedExplicit.detail.startsWith('refused (engine_outdated): CUA_NATIVE_ENGINE=cua selects cua\'s own engine, and the approved engine on this Mac'), outdatedExplicit.detail);
   const noNode = await row({}, {defaultEngine: 'cua', resolveOwnNode: withoutNode});
   assert.equal(noNode.status, 'warn');
   assert.match(noNode.detail, /^vendor host \(own_host_node_unavailable\): .*; native engine vendor \(own_host_node_unavailable\)/);

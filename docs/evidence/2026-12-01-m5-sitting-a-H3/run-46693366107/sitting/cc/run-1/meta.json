@@ -1,0 +1,905 @@
+{
+  "measurement": {
+    "schema": 2,
+    "experiment": "hosted-46693366107-1-a",
+    "freshInstall": false
+  },
+  "runtimeReuse": {
+    "approvedHome": "/Users/runner/Library/Application Support/cua",
+    "release": "26.928.40906-darwin-arm64",
+    "runtimeRoot": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64",
+    "helper": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+    "executable": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+    "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
+  },
+  "nodeMode": "managed",
+  "preparation": {
+    "device": "hosted-macos",
+    "home": "/Users/runner/Library/Application Support/cua",
+    "userHome": "/Users/runner",
+    "configHome": "/Users/runner/.local/share/cua-native-baseline/run-7AvHgI/config",
+    "tmpdir": "/Users/runner/.local/share/cua-native-baseline/run-7AvHgI/tmp",
+    "scratch": "/Users/runner/.local/share/cua-native-baseline/run-7AvHgI",
+    "token": "bcd02dd9-7d93-4e0c-b28c-028e7ac681ca",
+    "admission": "bcd02dd9-7d93-4e0c-b28c-028e7ac681ca",
+    "xSession": {},
+    "nodeMode": "managed",
+    "nodeOverride": null,
+    "runtimeReuse": {
+      "approvedHome": "/Users/runner/Library/Application Support/cua",
+      "release": "26.928.40906-darwin-arm64",
+      "runtimeRoot": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64",
+      "helper": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+      "executable": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+      "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
+    },
+    "stashed": [
+      "state",
+      "run"
+    ],
+    "ownNode": {
+      "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+      "version": "v24.22.0"
+    },
+    "engineStop": {
+      "wasRunning": false
+    }
+  },
+  "controllerIdentity": {
+    "hostname": "runner-host-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx-xxxxxxxxxxxx",
+    "platform": "darwin",
+    "arch": "arm64",
+    "os": "27.0.0",
+    "node": "v24.22.3",
+    "cpu": {
+      "model": "Apple M1 (Virtual)",
+      "count": 3
+    }
+  },
+  "userHome": "/Users/runner",
+  "xSession": {},
+  "deviceIdentity": {
+    "alias": "hosted-macos",
+    "arch": "arm64",
+    "hostname": "runner-host-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx-xxxxxxxxxxxx",
+    "os": {
+      "name": "macOS",
+      "version": "27.0.1",
+      "build": "26A434"
+    },
+    "cpu": {
+      "model": "Apple M1 (Virtual)",
+      "count": 3
+    }
+  },
+  "load": {
+    "device": {
+      "before": "16:50  up 11 mins, 1 user, load averages: 14.21 27.41 26.33",
+      "after": "16:52  up 13 mins, 1 user, load averages: 22.51 25.32 25.58"
+    },
+    "controller": {
+      "before": "16:50  up 11 mins, 1 user, load averages: 14.21 27.41 26.33",
+      "after": "16:52  up 13 mins, 1 user, load averages: 22.51 25.32 25.58"
+    }
+  },
+  "device": "hosted-macos",
+  "platform": "darwin",
+  "host": "cua",
+  "surface": "computer",
+  "hostAttestations": [
+    {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 4.933,
+        "codex/nodeReplExecutionDurationMs": 153,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.7",
+          "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+        },
+        "cua/taskId": "87574640-c79a-42eb-a6e0-db915bf7611b",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 3.807,
+        "codex/nodeReplExecutionDurationMs": 171,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.7",
+          "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+        },
+        "cua/taskId": "bbc298f9-ff45-470f-aa88-e8ea35a21a8a",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 4.96,
+        "codex/nodeReplExecutionDurationMs": 125,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.7",
+          "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+        },
+        "cua/taskId": "012d1395-b1a9-4f41-822d-c6c7381a48cf",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 4.076,
+        "codex/nodeReplExecutionDurationMs": 179,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.7",
+          "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+        },
+        "cua/taskId": "93ee4283-679a-42b9-9fa1-1e0f2a1bc2fc",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 9.258,
+        "codex/nodeReplExecutionDurationMs": 142,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.7",
+          "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+        },
+        "cua/taskId": "53a01c65-5f99-421a-adee-a4c0d5a0795b",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    },
+    {
+      "host": "cua",
+      "serverInfo": {
+        "name": "cua-repl-host",
+        "version": "0.5.3"
+      },
+      "_meta": {
+        "cua/errorName": null,
+        "cua/serviceMs": 8.769,
+        "codex/nodeReplExecutionDurationMs": 308,
+        "cua/replHost": {
+          "host": "cua",
+          "version": "0.5.3"
+        },
+        "cua/nativeEngine": {
+          "engine": "cua",
+          "version": "0.3.7",
+          "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+        },
+        "cua/taskId": "3f286f8c-108a-4822-a07c-884795638755",
+        "cua/nativeExecution": {
+          "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+          "version": "v24.22.0"
+        },
+        "cua/sandboxLaunch": {
+          "launcher": "cua",
+          "tmpdir": "session"
+        }
+      }
+    }
+  ],
+  "connections": 6,
+  "protocolVersion": "2025-06-18",
+  "environment": {
+    "CUA_REPL_HOST": "cua",
+    "CUA_NATIVE_ENGINE": "cua",
+    "CUA_SHIM_SURFACES": "computer",
+    "CUA_SHIM_PERSIST": "session",
+    "CUA_SHIM_SECRETS": "off"
+  },
+  "plan": {
+    "samples": 30,
+    "cold": 5,
+    "tasks": 10,
+    "coldPlan": [
+      "miss",
+      "hit",
+      "miss",
+      "hit",
+      "hit"
+    ]
+  },
+  "started": "2026-12-01T16:50:34.197Z",
+  "spikeWaitMs": 1252,
+  "elicitations": [
+    {
+      "t": "2026-12-01T16:50:45.642Z",
+      "at": 14611.78025,
+      "app": "com.apple.TextEdit",
+      "action": "accept"
+    }
+  ],
+  "complete": true,
+  "nativeEngine": {
+    "requested": "cua",
+    "approved": {
+      "bundlePath": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+      "engineVersion": "0.3.7",
+      "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f",
+      "signature": {
+        "kind": "adhoc",
+        "identityMatches": null
+      }
+    },
+    "checkoutBuild": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f",
+    "attested": [
+      {
+        "engine": "cua",
+        "version": "0.3.7",
+        "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f"
+      }
+    ],
+    "unattested": 0
+  },
+  "engineStop": {
+    "start": {
+      "wasRunning": false
+    },
+    "end": {
+      "wasRunning": true,
+      "pid": 26011
+    }
+  },
+  "commit": "1b63cbd5034a3fdc11cbfc28a347c554e127e89f",
+  "checkout": "/Users/runner/Developer/GitHub/cua-parity",
+  "home": "/Users/runner/Library/Application Support/cua",
+  "node": "v24.22.3",
+  "ownNode": {
+    "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+    "version": "v24.22.0"
+  },
+  "runtime": {
+    "release": "26.928.40906-darwin-arm64"
+  },
+  "sandbox": {
+    "mode": "scoped",
+    "explicit": false
+  },
+  "hardware": {
+    "model": "VirtualMac2,1",
+    "chip": "Apple M1 (Virtual)",
+    "memoryBytes": 7516192768
+  },
+  "os": {
+    "name": "macOS",
+    "version": "27.0.1",
+    "build": "26A434"
+  },
+  "display": null,
+  "hosted": true,
+  "runner": {
+    "kind": "github-hosted",
+    "image": {
+      "name": "macos27",
+      "version": "20261123.0387.2"
+    },
+    "run": {
+      "id": "46693366107",
+      "attempt": "1"
+    },
+    "vm": {
+      "id": "22b9c99e-db7d-4d0e-952e-58b4635c2309",
+      "platformUuid": "C5A3496E-6140-5911-9168-E007A05F9861",
+      "bootedAt": "2026-12-01T16:39:11.000Z"
+    },
+    "install": {
+      "home": "/Users/runner/Library/Application Support/cua",
+      "release": "26.928.40906-darwin-arm64"
+    },
+    "engine": {
+      "bundle": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+      "build": "5018cc9d956546442bdcbd29357314963cf1a2543a99ce979d61662da19e8b6f",
+      "engineVersion": "0.3.7"
+    },
+    "writtenAt": "2026-12-01T16:45:43.243Z"
+  },
+  "venue": {
+    "alerts": [
+      {
+        "number": 60,
+        "bounds": {
+          "height": 364,
+          "width": 260,
+          "x": 893,
+          "y": 244
+        }
+      },
+      {
+        "number": 34,
+        "bounds": {
+          "height": 348,
+          "width": 260,
+          "x": 830,
+          "y": 188
+        }
+      }
+    ],
+    "display": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "frames": {
+      "chrome": {
+        "x": 22,
+        "y": 60,
+        "width": 800,
+        "height": 760
+      },
+      "electron": {
+        "x": 102,
+        "y": 100,
+        "width": 720,
+        "height": 560
+      },
+      "finder": {
+        "x": 22,
+        "y": 80,
+        "width": 800,
+        "height": 520
+      },
+      "openPanel": {
+        "x": 80,
+        "y": 80,
+        "width": 720,
+        "height": 440
+      }
+    },
+    "textEdit": {
+      "domain": "com.apple.TextEdit",
+      "container": "/Users/runner/Library/Containers/com.apple.TextEdit/Data/Library/Preferences/com.apple.TextEdit",
+      "writes": [
+        {
+          "key": "WidthInChars",
+          "value": "60",
+          "written": true,
+          "readBack": "60",
+          "container": {
+            "readBack": "60"
+          },
+          "matched": true
+        },
+        {
+          "key": "NSRequiresOpenUntitledWindowAtLaunch",
+          "value": "NO",
+          "readsAs": "0",
+          "written": true,
+          "readBack": "0",
+          "container": {
+            "readBack": "0"
+          },
+          "matched": true
+        },
+        {
+          "key": "ApplePersistenceIgnoreState",
+          "value": "YES",
+          "readsAs": "1",
+          "written": true,
+          "readBack": "1",
+          "container": {
+            "readBack": "1"
+          },
+          "matched": true
+        },
+        {
+          "key": "NSWindow Frame NSNavPanelAutosaveName",
+          "value": "80 560 720 440 0 0 1920 1055 ",
+          "written": true,
+          "readBack": "80 560 720 440 0 0 1920 1055",
+          "container": {
+            "readBack": "80 560 720 440 0 0 1920 1055"
+          },
+          "matched": true
+        },
+        {
+          "key": "NSNavPanelExpandedSizeForOpenMode",
+          "value": "{720, 440}",
+          "written": true,
+          "readBack": "{720, 440}",
+          "container": {
+            "readBack": "{720, 440}"
+          },
+          "matched": true
+        }
+      ],
+      "ok": true,
+      "savedState": [
+        {
+          "path": "/Users/runner/Library/Saved Application State/com.apple.TextEdit.savedState",
+          "existed": false,
+          "removed": false
+        }
+      ]
+    },
+    "textEditDocument": {
+      "document": "cua-scene.rtf",
+      "view": {
+        "width": 480,
+        "height": 792
+      },
+      "controlWords": "\\vieww9600\\viewh15840",
+      "sha256": {
+        "default": {
+          "mini": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+          "hosted": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd"
+        },
+        "wide-page": {
+          "mini": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3",
+          "hosted": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+        }
+      }
+    },
+    "differences": [
+      {
+        "scene": "chrome",
+        "mini": {
+          "x": 80,
+          "y": 60,
+          "width": 1000,
+          "height": 760
+        },
+        "hosted": {
+          "x": 22,
+          "y": 60,
+          "width": 800,
+          "height": 760
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini's 80,60 1000x760 would overlap them; Chrome is 800x760 on a hosted runner (ruling 1169); the frame 22,60 800x760",
+        "grounding": "window points grounded on the notes field's frame as read in the run's window, toolbar and infobars whatever they are (../native-matrix/plan.mjs chromeDragFromField, ruling 1226); a frame not read leaves the drag invalid",
+        "cells": [
+          "chrome/frontmost/drag.select",
+          "chrome/background/drag.select@textedit",
+          "native-mac chrome (its tree: the page in the window, both lanes alike)"
+        ]
+      },
+      {
+        "scene": "electron",
+        "mini": {
+          "x": 140,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "hosted": {
+          "x": 102,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini's 140,100 720x560 would overlap them; the frame 102,100 720x560",
+        "grounding": "window points on the fixture's size, unchanged at 720x560: its drag's layout (ELECTRON_FIELD_LAYOUT) holds as it is; #259's point is grounded on the field's frame as read (../native-matrix/plan.mjs electronPointFromField, ruling 1228); only the origin moved",
+        "cells": [
+          "electron/frontmost/drag.select",
+          "electron/frontmost/click.point",
+          "electron/background/drag.select@finder",
+          "native-mac electron (its tree)"
+        ]
+      },
+      {
+        "scene": "finder",
+        "mini": {
+          "x": 80,
+          "y": 80,
+          "width": 920,
+          "height": 520
+        },
+        "hosted": {
+          "x": 22,
+          "y": 80,
+          "width": 800,
+          "height": 520
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini's 80,80 920x520 would overlap them; the frame 22,80 800x520",
+        "grounding": "element-addressed rows; the height is the mini's, so the same rows are visible",
+        "cells": [
+          "finder/frontmost/click.row",
+          "finder/frontmost/pressKey.down",
+          "finder/frontmost/typeText.typeSelect",
+          "finder/frontmost/scroll.down",
+          "finder/frontmost/performSecondaryAction.down",
+          "finder/background/click.row@textedit",
+          "finder/background/pressKey.down@textedit",
+          "finder/background/typeText.typeSelect@textedit",
+          "finder/background/scroll.down@textedit",
+          "finder/background/performSecondaryAction.down@textedit",
+          "finder/background/click.row@electron",
+          "finder/background/pressKey.down@electron",
+          "finder/background/typeText.typeSelect@electron",
+          "finder/background/scroll.down@electron",
+          "finder/background/performSecondaryAction.down@electron",
+          "native-mac finder (its tree: the rows its height shows; the diff pairs equal frames only)"
+        ]
+      },
+      {
+        "scene": "textedit",
+        "mini": {
+          "WidthInChars": 75,
+          "NSRequiresOpenUntitledWindowAtLaunch": "YES (AppKit's default)",
+          "ApplePersistenceIgnoreState": "NO (AppKit's default: windows restored)"
+        },
+        "hosted": {
+          "WidthInChars": 60,
+          "NSRequiresOpenUntitledWindowAtLaunch": "NO",
+          "ApplePersistenceIgnoreState": "YES",
+          "saved application state": "to be removed after the warm-ups, outside the container (venue.textEdit.savedState says what was)"
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); at 1920x1080 TextEdit's default width put its new document at 242,107 603x505 (pilot A, run 45252131587), over alert 31; its origin is AppKit's cascade, read back by each run; the untitled document AppKit opens at launch stood at 241,87 586x488 on the runner's first TextEdit launch and 213,78 387x505 on the next (pilot A, run 45272465181), so none is opened (the design session); vv-1's launch window again stood at 241,87 586x488 with that key in force and its new document took 603x505, the default width, though the domain read WidthInChars 60 back (pilot A's re-run, run 45277221729): a window the warm-ups' saved state restored, and a domain write the sandboxed TextEdit does not read, so restoration is turned off, removing the saved state outside the container is attempted (venue.textEdit.savedState records the outcome) and every key is read back from TextEdit's container",
+        "grounding": "fractions of the document window (its drag) and its own rows: valid at any width the text view fills, the prepare's clicks proving each end",
+        "cells": [
+          "textedit/frontmost/drag.select",
+          "textedit/background/drag.select@finder",
+          "textedit/background/drag.select@chrome",
+          "native-mac textedit (its tree)"
+        ]
+      },
+      {
+        "scene": "textedit document",
+        "mini": {
+          "view size": "none: TextEdit takes the paper's width",
+          "sha256 default": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+          "sha256 wide-page": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3"
+        },
+        "hosted": {
+          "view size": "480x792 (\\vieww9600\\viewh15840)",
+          "sha256 default": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd",
+          "sha256 wide-page": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+        },
+        "reason": "the scene's cua-scene.rtf, opened as a file with no view size, stood at 213,78 627x877 on both sides (pilot B, run 45274556933): the paper's width, which WidthInChars does not change, its right edge 840 over alert 31; a view 480 wide ends left of the strip's 822 from the cascade origins read so far, one step more; its origin is AppKit's cascade, read back by each run",
+        "grounding": "the window's size only: the file is the mini's with the view size inserted, so its text and attribute runs are the mini's (textutil's text and HTML of both files are equal, test/repl-parity/scenes-mac.test.mjs); the cells' fractions and rows hold as for TextEdit's preferences; the wide page stays wider than the window (its 200% zoom)",
+        "cells": [
+          "textedit/frontmost/drag.select",
+          "textedit/background/drag.select@finder",
+          "textedit/background/drag.select@chrome",
+          "native-mac textedit (its tree)",
+          "hscroll/textedit-wide-page/right (the wide-page layout: its page wider than the window)"
+        ]
+      },
+      {
+        "scene": "openPanel",
+        "mini": "AppKit's: centred on the screen",
+        "hosted": {
+          "x": 80,
+          "y": 80,
+          "width": 720,
+          "height": 440
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 60 (893,244 260x364), alert 34 (830,188 260x348); the mini leaves the panel centred, where the alerts are; the frame 80,80 720x440",
+        "grounding": "element-addressed (its Cancel, its search field, the Save sheet's name field, A's New Document): the frame decides only whether the guard refuses them; on a hosted runner the matrix moves each opening into the strip by Accessibility (ruling 1195), and a read-back outside it is NO VERDICT venue",
+        "cells": [
+          "openPanel/frontmost/getAXState.panel",
+          "openPanel/frontmost/typeText.search",
+          "openPanel/frontmost/pressKey.escape",
+          "openPanel/frontmost/click.cancel",
+          "openPanel/background/getAXState.panel@finder",
+          "openPanel/background/click.cancel@finder",
+          "savePanel/frontmost/pressKey.escape",
+          "savePanel/frontmost/typeText.name",
+          "savePanel/frontmost/setValue.name",
+          "native-baseline setup.newDocument (the panel at TextEdit's launch, where one shows: the mini's)"
+        ]
+      }
+    ],
+    "inputSources": {
+      "via": "TISEnableInputSource (./input-sources.swift)",
+      "restored": "nothing: the VM is thrown away (ruling 1189)",
+      "sources": [
+        {
+          "id": "com.apple.keylayout.ABC",
+          "selects": true,
+          "enable": {
+            "status": 0
+          },
+          "tis": {
+            "installed": true,
+            "type": "TISTypeKeyboardLayout",
+            "enabled": true,
+            "listed": true,
+            "selectCapable": true
+          },
+          "preference": true,
+          "held": true
+        },
+        {
+          "id": "com.apple.inputmethod.Korean",
+          "selects": false,
+          "enable": {
+            "status": 0
+          },
+          "tis": {
+            "installed": true,
+            "type": "TISTypeKeyboardInputMethodModeEnabled",
+            "enabled": true,
+            "listed": true,
+            "selectCapable": false
+          },
+          "preference": true,
+          "held": true
+        },
+        {
+          "id": "com.apple.inputmethod.Korean.2SetKorean",
+          "selects": true,
+          "enable": {
+            "status": 0
+          },
+          "tis": {
+            "installed": true,
+            "type": "TISTypeKeyboardInputMode",
+            "enabled": true,
+            "listed": true,
+            "selectCapable": true
+          },
+          "preference": true,
+          "held": true
+        }
+      ],
+      "preference": [
+        {
+          "InputSourceKind": "Keyboard Layout",
+          "KeyboardLayout ID": 0,
+          "KeyboardLayout Name": "U.S."
+        },
+        {
+          "Bundle ID": "com.apple.CharacterPaletteIM",
+          "InputSourceKind": "Non Keyboard Input Method"
+        },
+        {
+          "InputSourceKind": "Keyboard Layout",
+          "KeyboardLayout ID": 252,
+          "KeyboardLayout Name": "ABC"
+        },
+        {
+          "Bundle ID": "com.apple.inputmethod.Korean",
+          "InputSourceKind": "Keyboard Input Method"
+        },
+        {
+          "Bundle ID": "com.apple.inputmethod.Korean",
+          "Input Mode": "com.apple.inputmethod.Korean.2SetKorean",
+          "InputSourceKind": "Input Mode"
+        }
+      ],
+      "missing": [],
+      "reads": 1
+    },
+    "keyWindowTrust": {
+      "trusted": true,
+      "via": "loopback ssh"
+    }
+  },
+  "textEdit": {
+    "runningBefore": false,
+    "launchedByRun": true,
+    "pid": 26053,
+    "started": "Tue Dec  1 16:50:45 2026",
+    "scratchDocument": true,
+    "quitByRun": true
+  },
+  "helperAtStart": {
+    "helper": "none observed",
+    "helpers": []
+  },
+  "answeringNode": {
+    "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+    "version": "v24.22.0"
+  },
+  "sandboxLaunch": {
+    "launcher": "cua",
+    "tmpdir": "session"
+  },
+  "service": {
+    "surface": "computer",
+    "engine": "cua",
+    "answered": "cua",
+    "helper": "approved engine",
+    "helpers": [
+      {
+        "path": "~/Library/Application Support/cua/engine/cua Engine.app/Contents/MacOS/cua-engine",
+        "kind": "cua",
+        "origin": "approved engine",
+        "ageSeconds": 3,
+        "startedDuringRun": true
+      }
+    ]
+  },
+  "placement": [
+    {
+      "at": "setup.activate",
+      "alerts": [
+        {
+          "x": 893,
+          "y": 244,
+          "width": 260,
+          "height": 364
+        },
+        {
+          "x": 830,
+          "y": 188,
+          "width": 260,
+          "height": 348
+        }
+      ],
+      "displays": [
+        {
+          "height": 1080,
+          "width": 1920,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "windows": [
+        {
+          "scene": "textedit",
+          "number": 262,
+          "from": {
+            "x": 213,
+            "y": 78,
+            "width": 387,
+            "height": 505
+          },
+          "moved": false
+        }
+      ]
+    },
+    {
+      "at": "setup.newDocument",
+      "alerts": [
+        {
+          "x": 893,
+          "y": 244,
+          "width": 260,
+          "height": 364
+        },
+        {
+          "x": 830,
+          "y": 188,
+          "width": 260,
+          "height": 348
+        }
+      ],
+      "displays": [
+        {
+          "height": 1080,
+          "width": 1920,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "windows": [
+        {
+          "scene": "textedit",
+          "number": 274,
+          "from": {
+            "x": 242,
+            "y": 107,
+            "width": 387,
+            "height": 505
+          },
+          "moved": false
+        },
+        {
+          "scene": "textedit",
+          "number": 262,
+          "from": {
+            "x": 213,
+            "y": 78,
+            "width": 387,
+            "height": 505
+          },
+          "moved": false
+        }
+      ]
+    }
+  ],
+  "keyWindowRead": {
+    "task.act": 20,
+    "task.close": 10,
+    "quit": 1
+  },
+  "leftovers": {
+    "serves": 0,
+    "textEditRunning": false
+  },
+  "finished": "2026-12-01T16:52:34.437Z",
+  "preparationCleanup": {
+    "removed": true,
+    "restored": [
+      "state",
+      "run"
+    ],
+    "helpersStopped": [],
+    "engineStop": {
+      "wasRunning": true,
+      "pid": 26011
+    }
+  }
+}

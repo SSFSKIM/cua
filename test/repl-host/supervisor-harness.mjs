@@ -8,7 +8,7 @@ import {spawn, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {delimiter, join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {quote} from '../../scripts/browser-parity/topology.mjs';
@@ -49,9 +49,16 @@ export function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { if (error.code === 'ESRCH') return false; throw error; }
 }
 
-// Every live process below `pid` with its command line.
-export function descendants(pid) {
-  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], {encoding: 'utf8'}).trim().split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
+// Every live process below `pid` with its command line. `run`: execFileSync, a test's double.
+export function descendants(pid, {run = execFileSync} = {}) {
+  // The whole process table: past execFileSync's 1 MB default on a busy Mac (ENOBUFS, and then no teardown). A failure
+  // is rethrown fresh, naming only the operation and its code: the error execFileSync throws carries what ps printed,
+  // every process's arguments, and a teardown's error becomes the test's failure message.
+  let listing;
+  try { listing = run('ps', ['-axo', 'pid=,ppid=,command='], {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024}); } catch (error) {
+    throw new Error(`listing processes (ps) failed: ${error?.code ?? (Number.isInteger(error?.status) ? `exit ${error.status}` : 'error')}`);
+  }
+  const rows = listing.trim().split('\n').map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
     .map(m => ({pid: Number(m[1]), ppid: Number(m[2]), command: m[3]}));
   const owned = new Set([pid]);
   for (let changed = true; changed;) {
@@ -72,9 +79,10 @@ export const SCOPED = cwd => ({type: 'managed', file_system: {type: 'restricted'
 // 'seatbelt' (default: CUA_REPL_SANDBOX_EXEC, the macOS route) or 'helper' (CUA_REPL_SANDBOX_HELPER and its pinned
 // SHA-256, the Linux route), each with a deny list of <root>/denied. `services` ({name: module source}) are fixture trusted
 // services, written as <root>/trusted/<name>.mjs (the one trusted code path) and registered with rpc enabled.
+// `trustedPaths`: more trusted code paths beside it (a checkout directory whose modules a fixture service imports).
 // `capabilities` are the client's in initialize; `onServerRequest(msg)` answers the requests the host sends the client
 // (elicitations), returning the reply's {result} or {error}, or nothing to leave it unanswered.
-export async function startHost(t, {node, env = {}, sandbox = 'double', launcher = 'seatbelt', denyLifeline = null, initialize = true, services = null, capabilities = {}, onServerRequest = () => undefined} = {}) {
+export async function startHost(t, {node, env = {}, sandbox = 'double', launcher = 'seatbelt', denyLifeline = null, initialize = true, services = null, trustedPaths = [], capabilities = {}, onServerRequest = () => undefined} = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'cua-host-')));
   const cwd = join(root, 'run');
   const codexHome = join(root, 'codex');
@@ -85,7 +93,7 @@ export async function startHost(t, {node, env = {}, sandbox = 'double', launcher
   if (services) {
     for (const [name, source] of Object.entries(services)) writeFileSync(join(trusted, `${name}.mjs`), source);
     Object.assign(serviceEnv, {CUA_REPL_TRUSTED_SERVICES: JSON.stringify(Object.fromEntries(Object.keys(services).map(name => [name, join(trusted, `${name}.mjs`)]))),
-      CUA_REPL_TRUSTED_CODE_PATHS: trusted, CUA_REPL_TRUSTED_RPC_ENABLED: '1'});
+      CUA_REPL_TRUSTED_CODE_PATHS: [trusted, ...trustedPaths].join(delimiter), CUA_REPL_TRUSTED_RPC_ENABLED: '1'});
   }
   const denied = join(root, 'denied');
   const double = sandbox ? sandboxDouble(root, {refuse: sandbox === 'refusing', denyLifeline, exec: launcher === 'seatbelt'}) : null;

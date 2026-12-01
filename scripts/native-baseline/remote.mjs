@@ -58,16 +58,14 @@ export const assertDisplay = display => { if (!/^[A-Za-z0-9.-]*:\d+(\.\d+)?$/.te
 // moves under the run; with HOME the account's, the serve's selection finds the approved engine there.
 // `engineBin` (a Linux computer run's cua lane, --engine-bin) is CUA_LINUX_ENGINE_BIN, the cua-engine the serve runs in
 // place of the installed one; an unprepared serve clears an ambient one.
-// `spikeRoute` (the native matrix's route A/B serve only) adds CUA_ENGINE_SPIKE_ROUTE=1, under which cua's service
-// forwards a click's forced route (src/services/engine/service.mjs).
-export function nativeEnvironment({home, userHome, configHome, tmpdir, admission, host, engine, engineBin, display, platform, xSession, node, surface = 'computer', spikeRoute = false}) {
+export function nativeEnvironment({home, userHome, configHome, tmpdir, admission, host, engine, engineBin, display, platform, xSession, node, surface = 'computer'}) {
   assertHost(host); assertEngine(engine); assertOwnNode(host, node); assertSurface(surface); assertEngineBin(engine, engineBin);
   if (platform === 'linux') assertDisplay(xSession?.DISPLAY ?? display);
   const x = xSession === undefined ? (platform === 'linux' ? ` DISPLAY=${quote(display)} XAUTHORITY="$HOME/.Xauthority"` : '')
     : Object.entries(sessionEnvironment(xSession)).map(([key,value]) => ` ${key}=${quote(value)}`).join('');
   const clean = userHome ? `-i PATH="$PATH" LANG=${NATIVE_LOCALE.LANG} HOME=${quote(userHome)} XDG_CONFIG_HOME=${quote(configHome ?? userHome + '/.config')} ${tmpdir ? `TMPDIR=${quote(tmpdir)} ` : ''}`
     : '-u CUA_NODE -u CUA_LINUX_ENGINE_BIN ' + SESSION_KEYS.filter(key => xSession && !Object.hasOwn(xSession,key)).map(key => `-u ${key} `).join('');
-  return `${clean}CUA_HOME=${quote(home)} CUA_REPL_HOST=${host}${engine === undefined ? '' : ` CUA_NATIVE_ENGINE=${engine}`}${engineBin === undefined ? '' : ` CUA_LINUX_ENGINE_BIN=${quote(engineBin)}`}${node === undefined ? '' : ` CUA_NODE=${quote(node)}`} CUA_SHIM_SURFACES=${surface} CUA_SHIM_PERSIST=session CUA_SHIM_SECRETS=off${admission ? ` CUA_NATIVE_ADMISSION=${quote(admission)}` : ''}${spikeRoute ? ' CUA_ENGINE_SPIKE_ROUTE=1' : ''}${x}`;
+  return `${clean}CUA_HOME=${quote(home)} CUA_REPL_HOST=${host}${engine === undefined ? '' : ` CUA_NATIVE_ENGINE=${engine}`}${engineBin === undefined ? '' : ` CUA_LINUX_ENGINE_BIN=${quote(engineBin)}`}${node === undefined ? '' : ` CUA_NODE=${quote(node)}`} CUA_SHIM_SURFACES=${surface} CUA_SHIM_PERSIST=session CUA_SHIM_SECRETS=off${admission ? ` CUA_NATIVE_ADMISSION=${quote(admission)}` : ''}${x}`;
 }
 export function serveCommand(options) {
   const {device, checkout, userHome, node} = options;
@@ -143,7 +141,8 @@ export function servedRuntime({home, host = {platform: process.platform, arch: p
 // (src/repl-host/identity.mjs hostIdentity, as src/mcp/lazy-runtime.mjs handshakeRecords keys it), the sandbox policy
 // the serve resolves in this environment (src/runtime/sandbox.mjs sandboxModeFrom, the measured surface), the machine and what
 // is running that the run must know about (a cua-116-spike process, serves of the clone, the scratch app). macOS: model,
-// chip, memory, macOS, main display, TextEdit, and for the computer surface `engine`, the approved engine as the serve
+// chip, memory, macOS, main display, TextEdit, `runner` (a GitHub-hosted runner's record of its own run, null elsewhere:
+// ../hosted-sittings/runner.mjs readRunnerRecord), and for the computer surface `engine`, the approved engine as the serve
 // will resolve it and the checkout's build (./engine.mjs approvedEngineFacts, read in the serve's environment; its error
 // when it cannot be read). Linux: CPU and memory, distribution and kernel, the X display (DISPLAY `display`, the cookie
 // in the account's home; checked with xdpyinfo, only its size kept), the session bus, gedit, and for a computer run's
@@ -206,6 +205,7 @@ if (process.platform === 'linux') {
     os: {name: sh('/usr/bin/sw_vers', ['-productName']), version: sh('/usr/bin/sw_vers', ['-productVersion']), build: sh('/usr/bin/sw_vers', ['-buildVersion'])},
     display: main ? {pixels: main._spdisplays_pixels ?? null, resolution: points ? points.join(' x ') : null, scale: pixels && points ? pixels[0] / points[0] : null, virtual: /virtual|가상/i.test(main._name ?? '')} : null,
     textEditRunning: sh('/usr/bin/pgrep', ['-x', 'TextEdit']) !== '',
+    runner: await (async () => { try { const {readRunnerRecord} = await import('./scripts/hosted-sittings/runner.mjs'); return readRunnerRecord(); } catch (e) { return {error: String(e?.message ?? e)}; } })(),
     ${surface === 'computer' ? `engine: await (async () => { try { const {approvedEngineFacts} = await import('./scripts/native-baseline/engine.mjs'); return approvedEngineFacts({approvedEngine: ${JSON.stringify(approvedEngine ?? null)}}); } catch (e) { return {error: String(e?.message ?? e)}; } })(),` : ''}
   };
 }

@@ -9,7 +9,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {engineCheck} from '../src/runtime/doctor-engine.mjs';
+import {defaultPendingEngine, engineCheck} from '../src/runtime/doctor-engine.mjs';
+import {infoPlist} from '../src/runtime/engine-bundle.mjs';
 import {inspectRuntime} from '../src/runtime/doctor.mjs';
 import {replHostFor} from '../src/runtime/launch.mjs';
 import {CuaError} from '../src/runtime/errors.mjs';
@@ -36,10 +37,16 @@ const WITHOUT_NODE = () => { throw Object.assign(new CuaError('repl_host_node', 
 
 // The row for `env` (CUA_SHIM_SURFACES defaults to the computer surface), with the selection's inputs and the read
 // stubbed; the session's selection is repl.host's, computed as doctor computes it (replHostFor with the same inputs).
-async function row(env = {}, {read = facts(), installed = true, config = {}, defaultEngine = 'vendor', platform = 'darwin', records, node = true} = {}) {
+// `installed`: true for APP, false for none, or the approved engine itself; `pending` the build pending beside it
+// (engine-minimum.mjs pendingEngine's shape); `sourceBuild` this plugin's engine build (APP's unless a case says
+// otherwise); `minimumVersion` the service's minimum (FIXTURE_MINIMUM; null for the shipped one).
+const FIXTURE_MINIMUM = '0.2.0';
+async function row(env = {}, {read = facts(), installed = true, config = {}, defaultEngine = 'vendor', platform = 'darwin', records, node = true, pending = null, sourceBuild = BUILD,
+  minimumVersion = FIXTURE_MINIMUM} = {}) {
   const inspections = [];
   const fullEnv = {HOME: '/nonexistent-home', CUA_SHIM_SURFACES: 'computer,browser', ...env};
-  const engine = {defaultEngine, config: () => config, installed: () => (installed ? APP : null)};
+  const engine = {defaultEngine, config: () => config, installed: () => (installed === true ? APP : installed || null), pending: () => pending, sourceBuild: () => sourceBuild,
+    ...(minimumVersion ? {minimumVersion} : {})};
   let session;
   try { session = replHostFor({platform, surfaces: surfacesFrom(fullEnv.CUA_SHIM_SURFACES), ambient: fullEnv, home: '/nonexistent-home', resolveOwnNode: node ? WITH_NODE : WITHOUT_NODE, engine}); } catch (error) {
     if (!(error instanceof CuaError)) throw error;
@@ -96,14 +103,43 @@ test('cua\'s engine selected, approved, already running and fully granted: pass,
 });
 
 // Design ruling 1118: a build goes beside the approved engine, which keeps serving; doctor shows both builds.
-test('a build pending beside the approved engine is shown with it: the approved one serves, and the row still passes', async () => {
-  const {row: check, report} = await row({CUA_NATIVE_ENGINE: 'cua'}, {read: facts({pending: {build: OTHER_BUILD, builtAt: 'then', bundlePath: PENDING}})});
+test('a build pending beside the approved engine is shown once with it: the approved one serves, and the row still passes', async () => {
+  // engine.mjs's facts and engine-minimum.mjs's pendingEngine both read the pending slot; the row words it once.
+  const slot = {build: OTHER_BUILD, builtAt: 'then', bundlePath: PENDING};
+  const pending = {...slot, engineVersion: '0.4.1'};
+  const {row: check, report} = await row({CUA_NATIVE_ENGINE: 'cua'}, {read: facts({pending: slot}), pending});
   assert.equal(check.status, 'pass', check.detail);
   assert.match(check.detail, /the approved cua Engine\.app at .* \(version 0\.4\.0, build aaaaaaaaaaaa\)/);
-  assert.match(check.detail, /a new build cccccccccccc is pending beside it \(.*pending\/cua Engine\.app\): cua engine approve, with the owner at the console, puts it in place; this one serves until then/);
-  assert.deepEqual(report.pending, {build: OTHER_BUILD, builtAt: 'then', bundlePath: PENDING});
-  const vendor = await row({CUA_NATIVE_ENGINE: 'vendor'}, {records: () => ({bundlePath: BUNDLE, exists: true, approved: {build: BUILD, approvedAt: 'when'}, pending: {build: OTHER_BUILD, builtAt: 'then', bundlePath: PENDING}})});
-  assert.match(vendor.row.detail, /approved\.json approves build aaaaaaaaaaaa at .*cua Engine\.app, and build cccccccccccc is pending beside it \(cua engine approve, with the owner at the console, puts it in place\)$/);
+  assert.equal(check.detail.split('cccccccccccc').length, 2, check.detail);
+  assert.ok(check.detail.includes('a new build is pending; cua engine approve to use it (pending build cccccccccccc, version 0.4.1, built then)'), check.detail);
+  assert.deepEqual(report.pending, slot);
+  const vendor = await row({CUA_NATIVE_ENGINE: 'vendor'}, {pending, records: () => ({bundlePath: BUNDLE, exists: true, approved: {build: BUILD, approvedAt: 'when'}, pending: slot})});
+  assert.equal(vendor.row.detail.split('cccccccccccc').length, 2, vendor.row.detail);
+  assert.ok(vendor.row.detail.endsWith(`approved.json approves build aaaaaaaaaaaa at ${BUNDLE}; a new build is pending; cua engine approve to use it (pending build cccccccccccc, version 0.4.1, built then)`), vendor.row.detail);
+  // A stale approved.json (its bundle gone) with a build pending: still named once, and no remedy that contradicts it.
+  const stale = await row({CUA_NATIVE_ENGINE: 'vendor'}, {pending, records: () => ({bundlePath: BUNDLE, exists: false, approved: {build: BUILD, approvedAt: 'when'}, pending: slot})});
+  assert.equal(stale.row.detail.split('cccccccccccc').length, 2, stale.row.detail);
+  assert.ok(stale.row.detail.endsWith(`approved.json approves build aaaaaaaaaaaa, but no bundle is at ${BUNDLE}; a new build is pending; cua engine approve to use it (pending build cccccccccccc, version 0.4.1, built then)`), stale.row.detail);
+  const gone = await row({CUA_NATIVE_ENGINE: 'vendor'}, {records: () => ({bundlePath: BUNDLE, exists: false, approved: {build: BUILD, approvedAt: 'when'}, pending: null})});
+  assert.ok(gone.row.detail.endsWith(`approved.json approves build aaaaaaaaaaaa, but no bundle is at ${BUNDLE} (cua install --engine, then cua engine approve with the owner at the console)`), gone.row.detail);
+});
+
+// M4's builder stages a re-signed copy of the approved build (another identity, the same source hash) in the slot; the
+// slot is authoritative, so doctor's own reader names it though its build is approved.json's.
+test('a re-signed copy of the approved build in the pending slot is shown pending, read from the files', async t => {
+  const s = scratch();
+  t.after(s.cleanup);
+  const dir = join(s.dir, 'Library', 'Application Support', 'cua', 'engine');
+  const slot = join(dir, 'pending', 'cua Engine.app');
+  mkdirSync(join(slot, 'Contents'), {recursive: true});
+  writeFileSync(join(slot, 'Contents', 'Info.plist'), infoPlist({version: '0.4.0', build: BUILD}));
+  writeFileSync(join(dir, 'approved.json'), JSON.stringify({build: BUILD, identity: 'x', approvedAt: 'then'}));
+  writeFileSync(join(dir, 'pending.json'), JSON.stringify({build: BUILD, identity: 'y', builtAt: 'later'}));
+  const pending = defaultPendingEngine({env: {HOME: s.dir}});
+  assert.deepEqual(pending, {build: BUILD, engineVersion: '0.4.0', bundlePath: slot, builtAt: 'later'});
+  const {row: check} = await row({CUA_NATIVE_ENGINE: 'cua'}, {read: facts({pending: {build: BUILD, builtAt: 'later', bundlePath: slot}}), pending});
+  assert.equal(check.status, 'pass', check.detail);
+  assert.ok(check.detail.includes('a new build is pending; cua engine approve to use it (pending build aaaaaaaaaaaa, version 0.4.0, built later)'), check.detail);
 });
 
 test('with no engine running doctor reports the one it launched and stopped, or left running for a session, or could not stop', async () => {
@@ -272,6 +308,132 @@ test('cua\'s engine preferred with no approved engine: refused sessions fail the
   assert.match(foreign.row.detail, /is not cua's engine \(bundle id io\.github\.ssfskim\.cua\.fixture-engine\), so doctor does not launch it/);
 });
 
+// The whole-branch review's scalpel-3#5: with no engine approved, a pending build older than the minimum is no first
+// approval to recommend: approving it would leave sessions outdated. Install builds this plugin's engine pending in its
+// place, unless the bundle at the approved path already is this plugin's engine source, where install changes nothing
+// and approve would take the pending build first.
+test('no approved engine and a pending build below the minimum: the row does not recommend approving it', async () => {
+  const slot = {build: OTHER_BUILD, builtAt: 'then', bundlePath: PENDING};
+  const unapproved = facts({approved: false, approvedBuild: null, pending: slot, running: false, status: null});
+  const APPROVE = 'cua engine approve, with the owner at the console, puts it in place and approves it';
+  const STALE = `build cccccccccccc is pending beside it (${PENDING}), but its version 0.1.5 is older than 0.2.0, the oldest this cua drives, so approving it would not be used`;
+  const old = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: false, read: unapproved, pending: pendingBuild({engineVersion: '0.1.5'}), sourceBuild: 'd'.repeat(64)});
+  assert.ok(!old.row.detail.includes(APPROVE), old.row.detail);
+  assert.ok(old.row.detail.includes(`${STALE}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`), old.row.detail);
+  const inPlace = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: false, read: unapproved, pending: pendingBuild({engineVersion: '0.1.5'})});
+  assert.ok(!inPlace.row.detail.includes(APPROVE), inPlace.row.detail);
+  assert.ok(inPlace.row.detail.includes(`${STALE}, and the bundle at ${BUNDLE} already is this plugin's engine source, which cua install --engine leaves as it is: `
+    + `remove ${PENDING.replace('/cua Engine.app', '')} and ${BUNDLE.replace('/cua Engine.app', '/pending.json')}, then cua engine approve (the owner at the console) approves that bundle`), inPlace.row.detail);
+  // HIGH re-review G: install leaves the bundle only when it is also signed by the configured identity; a bundle of the
+  // source's build that is unsigned, unreadably signed, ad hoc or another identity's is rebuilt by install, and approve
+  // would refuse an unsigned or unreadable one, so nothing is advised removed.
+  for (const signature of [{kind: null, identityMatches: null}, {kind: 'unreadable', identityMatches: null, reason: 'codesign did not finish within 60 s'},
+    {kind: 'adhoc', identityMatches: false}, {kind: 'identity', identityMatches: false}]) {
+    const read = facts({approved: signature.kind === 'unreadable' ? null : false, approvedBuild: null, pending: slot, running: false, status: null, signature});
+    const unsigned = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: false, read, pending: pendingBuild({engineVersion: '0.1.5'})});
+    assert.ok(!/remove /.test(unsigned.row.detail), `${signature.kind}: ${unsigned.row.detail}`);
+    assert.ok(unsigned.row.detail.includes(`${STALE}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`), unsigned.row.detail);
+  }
+  // A pending build that meets the minimum, or one whose version is not read, is still the one to approve.
+  for (const pending of [pendingBuild(), null]) {
+    const fresh = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: false, read: unapproved, pending});
+    assert.ok(fresh.row.detail.includes(APPROVE), fresh.row.detail);
+  }
+});
+
+// #117 M5, R4 and ruling 1118: the service's minimum engine. Below it the default keeps the vendor's and the row warns,
+// an explicit selection is refused and the row fails, each naming the remedy; at or above it a newer pending build does
+// not fall back, and the row shows both builds; an approved build that is not this plugin's engine source warns where
+// cua's engine is preferred and is stated where the vendor's is. The shipped minimum is 0.1.0 until the flip (ruling
+// 1126), so these rows run against FIXTURE_MINIMUM, the 0.2.0 the flip will ship.
+const OLD = {bundlePath: BUNDLE, engineVersion: '0.1.0', build: BUILD};
+const oldFacts = over => facts({engineVersion: '0.1.0', running: false, status: null, ...over});
+const pendingBuild = over => ({build: OTHER_BUILD, engineVersion: '0.4.1', bundlePath: '/Users/someone/Library/Application Support/cua/engine/pending/cua Engine.app', builtAt: 'later', ...over});
+test('an approved engine below the minimum: the default\'s fallback warns and an explicit selection fails, each naming the remedy; nothing is launched', async () => {
+  const BUILD_ALONE = 'build it with `cua install --engine`, which builds it pending approval, then approve it with `cua engine approve` with the owner at the console';
+  const fallback = await row({}, {defaultEngine: 'cua', installed: OLD, read: oldFacts()});
+  assert.equal(fallback.session.reason, 'engine_outdated');
+  assert.equal(fallback.row.status, 'warn', fallback.row.detail);
+  assert.deepEqual([fallback.report.selected, fallback.report.reason, fallback.report.refused], ['vendor', 'engine_outdated', null]);
+  assert.deepEqual(fallback.report.preferred, {engine: 'cua', reason: 'default'});
+  assert.equal(fallback.mayLaunch, false, 'no session would use it');
+  assert.equal(fallback.row.detail, `cua's engine is preferred (the default engine), but the approved engine is version 0.1.0, older than 0.2.0, the oldest this cua drives, so macOS computer sessions keep the vendor host and engine (engine_outdated): `
+    + `the approved cua Engine.app at ${BUNDLE} (version 0.1.0, build aaaaaaaaaaaa) is installed, and doctor does not launch it while no session would use it; ${BUILD_ALONE}`);
+  const pending = await row({}, {defaultEngine: 'cua', installed: OLD, pending: pendingBuild(), read: oldFacts()});
+  assert.equal(pending.row.status, 'warn');
+  assert.ok(pending.row.detail.endsWith('; a newer build (cccccccccccc, version 0.4.1) is pending beside it: approve it with `cua engine approve` with the owner at the console'), pending.row.detail);
+  // A pending build itself below the minimum is no upgrade.
+  const stale = await row({}, {defaultEngine: 'cua', installed: OLD, pending: pendingBuild({engineVersion: '0.1.5'}), read: oldFacts()});
+  assert.ok(stale.row.detail.endsWith(BUILD_ALONE), stale.row.detail);
+  const explicit = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: OLD, read: oldFacts()});
+  assert.equal(explicit.row.status, 'fail');
+  assert.deepEqual([explicit.report.selected, explicit.report.reason, explicit.report.refused.code], [null, 'engine_outdated', 'engine_outdated']);
+  assert.equal(explicit.mayLaunch, false);
+  assert.match(explicit.row.detail, /^cua's engine is preferred \(CUA_NATIVE_ENGINE=cua\), but the approved engine is version 0\.1\.0, older than 0\.2\.0, the oldest this cua drives, so every macOS computer session is refused \(engine_outdated\): /);
+  assert.ok(explicit.row.detail.endsWith(BUILD_ALONE), explicit.row.detail);
+  // At the shipped minimum (0.1.0) the same approved engine is driven.
+  const shipped = await row({CUA_NATIVE_ENGINE: 'cua'}, {installed: OLD, minimumVersion: null, read: facts({engineVersion: '0.1.0'})});
+  assert.equal(shipped.report.selected, 'cua', shipped.row.detail);
+});
+
+test('an approved engine at or above the minimum with a newer build pending: no fallback, both builds shown; an approved build that is not this plugin\'s source warns', async () => {
+  const pending = await row({CUA_NATIVE_ENGINE: 'cua'}, {pending: pendingBuild({builtAt: '2026-11-23T10:00:00.000Z'}), sourceBuild: OTHER_BUILD});
+  assert.equal(pending.report.selected, 'cua', 'ruling 1118: the approved engine stays in use');
+  assert.equal(pending.mayLaunch, true);
+  assert.ok(pending.row.detail.includes(`the approved cua Engine.app at ${BUNDLE} (version 0.4.0, build aaaaaaaaaaaa)`), pending.row.detail);
+  assert.ok(pending.row.detail.includes('a new build is pending; cua engine approve to use it (pending build cccccccccccc, version 0.4.1, built 2026-11-23T10:00:00.000Z)'), pending.row.detail);
+  assert.ok(pending.row.detail.includes('the approved build is not this plugin\'s engine source (build cccccccccccc), which is the one pending'), pending.row.detail);
+  assert.equal(pending.row.status, 'warn', 'the source differs');
+  // Neither pending nor this plugin's: the warning names both steps.
+  const stale = await row({CUA_NATIVE_ENGINE: 'cua'}, {sourceBuild: OTHER_BUILD});
+  assert.equal(stale.row.status, 'warn');
+  assert.ok(stale.row.detail.includes('the approved build is not this plugin\'s engine source (build cccccccccccc): cua install --engine builds it pending approval, then cua engine approve with the owner at the console puts it in use'), stale.row.detail);
+  assert.doesNotMatch(stale.row.detail, /a new build is pending/);
+  // A pending build that is not the source, beside an approved one that is: shown, and nothing to warn of.
+  const other = await row({CUA_NATIVE_ENGINE: 'cua'}, {pending: pendingBuild()});
+  assert.equal(other.row.status, 'pass', other.row.detail);
+  assert.ok(other.row.detail.includes('a new build is pending; cua engine approve to use it (pending build cccccccccccc, version 0.4.1, built later)'), other.row.detail);
+  // A pending build below the minimum is shown as no upgrade; one only pending.json names, as nothing to approve.
+  // The whole-branch review's scalpel-3#6: install replaces it only when the approved build is not this plugin's source
+  // already; where it is, install is a no-op that keeps the pending build, and the row promises nothing of it.
+  const STALE = 'build cccccccccccc is pending beside it, but its version 0.1.5 is older than 0.2.0, the oldest this cua drives, so approving it would not be used';
+  const old = await row({CUA_NATIVE_ENGINE: 'cua'}, {pending: pendingBuild({engineVersion: '0.1.5'}), sourceBuild: 'd'.repeat(64)});
+  assert.ok(old.row.detail.includes(`${STALE}: cua install --engine builds this plugin's engine pending in its place`), old.row.detail);
+  assert.doesNotMatch(old.row.detail, /a new build is pending/);
+  const kept = await row({CUA_NATIVE_ENGINE: 'cua'}, {pending: pendingBuild({engineVersion: '0.1.5'})});
+  assert.ok(kept.row.detail.includes(`${STALE}; the approved build already is this plugin's engine source, so nothing needs approving (cua install --engine leaves this pending build as it is)`), kept.row.detail);
+  assert.doesNotMatch(kept.row.detail, /pending in its place/);
+  assert.equal(kept.row.status, 'pass', kept.row.detail);
+  const unheld = await row({CUA_NATIVE_ENGINE: 'cua'}, {pending: pendingBuild({engineVersion: null, bundlePath: null})});
+  assert.ok(unheld.row.detail.includes('pending.json names build cccccccccccc, which no bundle here holds: cua install --engine builds this plugin\'s engine pending'), unheld.row.detail);
+  // This plugin's source unread is not judged.
+  const same = await row({CUA_NATIVE_ENGINE: 'cua'}, {sourceBuild: null});
+  assert.equal(same.row.status, 'pass', same.row.detail);
+  assert.doesNotMatch(same.row.detail, /pending|engine source/);
+});
+
+test('the builds are reported whichever engine sessions use: the vendor\'s row states them without a verdict, a fallback row warns, nothing is launched', async () => {
+  // The vendor's engine preferred: a stale approved build and a pending one are named; the row stays a skip.
+  const vendor = await row({}, {sourceBuild: OTHER_BUILD, pending: pendingBuild({build: 'e'.repeat(64)}),
+    records: () => ({bundlePath: BUNDLE, exists: true, approved: {build: BUILD, approvedAt: 'when'}, pending: null})});
+  assert.equal(vendor.row.status, 'skip', vendor.row.detail);
+  assert.equal(vendor.inspected, 0, 'no codesign, no connection, no launch');
+  assert.ok(vendor.row.detail.includes(`approved.json approves build aaaaaaaaaaaa at ${BUNDLE}; a new build is pending; cua engine approve to use it (pending build eeeeeeeeeeee, version 0.4.1, built later); `
+    + 'the approved build is not this plugin\'s engine source (build cccccccccccc): cua install --engine builds it pending approval'), vendor.row.detail);
+  const current = await row({}, {records: () => ({bundlePath: BUNDLE, exists: true, approved: {build: BUILD, approvedAt: 'when'}, pending: null})});
+  assert.ok(current.row.detail.endsWith(`approved.json approves build aaaaaaaaaaaa at ${BUNDLE}`), current.row.detail);
+  // The default cua engine without Node 24: the fallback row names them too, and warns.
+  const noNode = await row({}, {defaultEngine: 'cua', node: false, sourceBuild: OTHER_BUILD, pending: pendingBuild(), read: facts({running: false, status: null})});
+  assert.equal(noNode.row.status, 'warn');
+  assert.equal(noNode.mayLaunch, false);
+  assert.ok(noNode.row.detail.endsWith('is installed, and doctor does not launch it while no session would use it; a new build is pending; cua engine approve to use it (pending build cccccccccccc, version 0.4.1, built later); '
+    + 'the approved build is not this plugin\'s engine source (build cccccccccccc), which is the one pending'), noNode.row.detail);
+  // Explicitly selected and refused for want of Node: the row fails, and the builds are named all the same.
+  const refused = await row({CUA_NATIVE_ENGINE: 'cua'}, {node: false, sourceBuild: OTHER_BUILD, read: facts({running: false, status: null})});
+  assert.equal(refused.row.status, 'fail');
+  assert.match(refused.row.detail, /the approved build is not this plugin's engine source \(build cccccccccccc\)/);
+});
+
 test('the default cua engine without Node 24: sessions keep the vendor engine, so the row warns, reports both selections and launches nothing', async () => {
   const fallback = await row({}, {defaultEngine: 'cua', node: false, read: facts({running: false, status: null})});
   assert.equal(fallback.session.reason, 'own_host_node_unavailable', 'repl.host\'s own selection');
@@ -362,7 +524,7 @@ test('cua doctor reports the engine row and the JSON `engine`, the selection\'s 
   const report = await inspectRuntime({home: s.dir, env: {HOME: s.dir, CUA_NATIVE_ENGINE: 'cua', CUA_SHIM_SURFACES: 'computer,browser'}, host: {platform: 'darwin', arch: 'arm64'},
     inspectHelper: async () => ({socket: '/x', holders: []}), inspectSecrets: async () => ({dir: '/none', exists: false}), inspectAgent: async () => [], inspectChrome: async () => [],
     verifySignatures: async () => [], resolveOwnNode: () => '/usr/local/bin/node',
-    engine: {config: () => ({}), installed: () => { installedAsked++; return APP; }},
+    engine: {config: () => ({}), installed: () => { installedAsked++; return APP; }, sourceBuild: () => BUILD},
     inspectEngine: async ({env}) => { read++; assert.equal(env.HOME, s.dir); return facts(); }});
   const check = report.checks.find(c => c.name === 'engine');
   assert.equal(check.status, 'pass', check.detail);

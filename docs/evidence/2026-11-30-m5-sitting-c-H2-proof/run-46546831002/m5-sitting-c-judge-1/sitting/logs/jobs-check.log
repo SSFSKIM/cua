@@ -1,0 +1,196 @@
+{
+  "refused": [],
+  "jobs": [
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-1-1/sitting",
+      "runs": [
+        1
+      ],
+      "runId": "46546831002",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "1037234a-cbbb-421b-8c01-0ce12286acae",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "fed21b7e6667635ecd6505fa24072870fa48c2c6"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.7 build 4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693"
+      ],
+      "scenes": [
+        "textedit"
+      ],
+      "saveSheet": [
+        {
+          "id": "save-sheet-vendor-1",
+          "status": "NO VERDICT",
+          "reason": "1 sample over 1 run: vendor run-1 sample 1 NO VERDICT (the focus probe did not read textedit's window title at its selection); the run's folder empty at the cancel; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        },
+        {
+          "id": "save-sheet-cua-1",
+          "status": "NO VERDICT",
+          "reason": "1 sample over 1 run: cua run-1 sample 1 NO VERDICT (the focus probe did not read textedit's window title at its selection); the run's folder empty at the cancel; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        }
+      ],
+      "lanes": {
+        "scheduled": [
+          "matrix-vendor-1",
+          "matrix-cua-1",
+          "save-sheet-vendor-1",
+          "save-sheet-cua-1"
+        ],
+        "missing": [],
+        "absent": []
+      },
+      "unread": [],
+      "stopped": [],
+      "slow": []
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-2-1/sitting",
+      "runs": [
+        2
+      ],
+      "runId": "46546831002",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "87f5112c-f1e3-483e-994d-afa86111c75c",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "fed21b7e6667635ecd6505fa24072870fa48c2c6"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.7 build 4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693"
+      ],
+      "scenes": [
+        "textedit"
+      ],
+      "saveSheet": [
+        {
+          "id": "save-sheet-cua-2",
+          "status": "NO VERDICT",
+          "reason": "1 sample over 1 run: cua run-2 sample 2 NO VERDICT (the focus probe did not read textedit's window title at its selection); the run's folder empty at the cancel; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        },
+        {
+          "id": "save-sheet-vendor-2",
+          "status": "NO VERDICT",
+          "reason": "1 sample over 1 run: vendor run-2 sample 2 NO VERDICT (the focus probe did not read textedit's window title at its selection); the run's folder empty at the cancel; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        }
+      ],
+      "lanes": {
+        "scheduled": [
+          "matrix-cua-2",
+          "matrix-vendor-2",
+          "save-sheet-cua-2",
+          "save-sheet-vendor-2"
+        ],
+        "missing": [],
+        "absent": []
+      },
+      "unread": [],
+      "stopped": [],
+      "slow": []
+    },
+    {
+      "dir": "/Users/runner/work/_temp/m5-jobs/m5-sitting-c-run-3-1/sitting",
+      "runs": [
+        3
+      ],
+      "runId": "46546831002",
+      "attempt": "1",
+      "planIds": [
+        "filtered"
+      ],
+      "image": "macos27 20261123.0387.2",
+      "vm": "291591a2-6a65-4716-9b3b-a995153fdf38",
+      "hardware": {
+        "model": "VirtualMac2,1",
+        "cpu": "Apple M1 (Virtual)",
+        "cpus": 3,
+        "memoryGB": 7,
+        "macOS": "27.0.1",
+        "image": "macos27 20261123.0387.2"
+      },
+      "commit": [
+        "fed21b7e6667635ecd6505fa24072870fa48c2c6"
+      ],
+      "vendor": [
+        "26.924.1001281"
+      ],
+      "cua": [
+        "0.3.7 build 4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693"
+      ],
+      "scenes": [
+        "textedit"
+      ],
+      "saveSheet": [
+        {
+          "id": "save-sheet-vendor-3",
+          "status": "NO VERDICT",
+          "reason": "1 sample over 1 run: vendor run-3 sample 3 NO VERDICT (the focus probe did not read textedit's window title at its selection); the run's folder empty at the cancel; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        },
+        {
+          "id": "save-sheet-cua-3",
+          "status": "NO VERDICT",
+          "reason": "1 sample over 1 run: cua run-3 sample 3 NO VERDICT (the focus probe did not read textedit's window title at its selection); the run's folder empty at the cancel; AXDocument none, AXEdited false (closeButton); Go To closed (Escape 0x)"
+        }
+      ],
+      "lanes": {
+        "scheduled": [
+          "matrix-vendor-3",
+          "matrix-cua-3",
+          "save-sheet-vendor-3",
+          "save-sheet-cua-3"
+        ],
+        "missing": [],
+        "absent": []
+      },
+      "unread": [],
+      "stopped": [],
+      "slow": []
+    }
+  ],
+  "base": null,
+  "commits": {
+    "jobs": [
+      "fed21b7e6667635ecd6505fa24072870fa48c2c6"
+    ],
+    "base": null
+  },
+  "lastJudged": {
+    "dir": "docs/evidence/2026-11-29-m5-sitting-c-remeasure-1303",
+    "cua": [
+      "0.3.4 build 24dd800aaebbc9023f2f4fe8cbb4aa9526877c2cd11714dd6285f3e9e4234df2"
+    ],
+    "jobs": [
+      "0.3.7 build 4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693"
+    ],
+    "same": false
+  }
+}

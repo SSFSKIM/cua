@@ -68,9 +68,43 @@ func clickFlags(_ route: InputRoute, targetActive: Bool) -> CGEventFlags {
   route == .commandPost && !targetActive ? .maskCommand : []
 }
 
+/// The steps of one request that may have taken effect (#212, `InputEffect`), noted as the request takes them. A
+/// reference, so every copy of the request's meta (a focusing click's own, `focusingClick`) notes into the one record.
+/// Route 3's activation and its clicks are read from what the fake activations actually posted on the request's thread
+/// since the record began (`ActivationPosts`), not from the meta's records, which a shared join, an inert click on a
+/// join or one as a hold unwinds would misstate.
+final class InputEffects {
+  private var counts: [InputEffect: Int] = [:]
+  private let activationPostsAtStart = ActivationPosts.reading
+
+  func note(_ effect: InputEffect) { counts[effect, default: 0] += 1 }
+
+  /// The effects noted and the activation posts made, in `InputEffect`'s order.
+  var reached: [InputEffect] {
+    let posted = ActivationPosts.effects(since: activationPostsAtStart)
+    return InputEffect.allCases.filter { counts[$0, default: 0] > 0 || posted.contains($0) }
+  }
+
+  /// Runs `body`, the input it posts noted as `effect` instead (a focusing click's events are the focus's, not the
+  /// action's own input).
+  func posting<T>(as effect: InputEffect, _ body: () throws -> T) rethrows -> T {
+    let before = counts[.input, default: 0]
+    defer {
+      let posted = counts[.input, default: 0] - before
+      if posted > 0 {
+        counts[.input] = before
+        counts[effect, default: 0] += posted
+      }
+    }
+    return try body()
+  }
+}
+
 /// The input meta of one request, whatever it answered. The route and the two times fill in as the action proceeds, so
 /// an error thrown midway carries the state reached then.
 struct InputMeta {
+  /// What the request did that may have taken effect, for an intervention's answer (#212); not on the wire otherwise.
+  let effects = InputEffects()
   var inputRoute: InputRoute? = nil  // null before a route is chosen
   var startedAt: Int64? = nil
   var endedAt: Int64? = nil
@@ -91,6 +125,9 @@ struct InputMeta {
   /// whose count would tell a secret's length. On an `inputSourceChanged` stop (#616, rulings 1291 and 1299) it is 0
   /// before any key down went out and absent after (`enteredRange`).
   var entered: Int?
+  /// Why a concealed type_text was refused before anything was posted (`ConcealedRefusal`, ruling 1128), so the wrapper
+  /// names the cause found; a cause only, never a character, a position or a length.
+  var concealedRefusal: ConcealedRefusal?
   /// #616 (rulings 1291, 1299): an `inputSourceChanged` stop after a key down went out: {0, the whole text}, no number
   /// cua could confirm. `entered` is then absent. Never for a concealed request.
   var enteredRange: (low: Int, high: Int)?
@@ -183,11 +220,13 @@ struct InputMeta {
   /// back to back) and answers whether it was posted. `startedAt` is stamped as the first post that succeeds begins and
   /// `endedAt` after the last one that succeeded, so a request that posts nothing (refused, stopped before its first
   /// event, empty, or whose first event could not be created) keeps both null (`cua/actionInterval`). The secret wrapper
-  /// does not read "nothing entered" from that: only from `beforeInput`, which the stretch that knows sets (#602).
+  /// does not read "nothing entered" from that: only from `beforeInput`, which the stretch that knows sets (#602). A post
+  /// is noted as `effect`, the action's own input unless a preparation step says otherwise (#212).
   @discardableResult
-  mutating func posting(_ post: () -> Bool) -> Bool {
+  mutating func posting(as effect: InputEffect = .input, _ post: () -> Bool) -> Bool {
     let begun = unixMilliseconds()
     guard post() else { return false }
+    effects.note(effect)
     if startedAt == nil { startedAt = begun }
     endedAt = unixMilliseconds()
     return true
@@ -208,6 +247,7 @@ struct InputMeta {
     if pointUnconfirmed { wire["pointUnconfirmed"] = true }
     if interventionOff { wire["intervention"] = "off" }
     if let entered { wire["entered"] = entered }
+    if let concealedRefusal { wire["concealedRefusal"] = concealedRefusal.rawValue }
     if let enteredRange { wire["enteredRange"] = ["low": enteredRange.low, "high": enteredRange.high] }
     if beforeInput { wire["beforeInput"] = true }
     // Only once keys were posted: a refusal before them claims nothing about where keys went.
@@ -241,13 +281,15 @@ struct InputMeta {
 }
 
 /// Attaches `meta` to an error (the wire's `meta` member, beside code, message and errorName), in place of any meta it
-/// had, except the permission boundary's marker (Permissions.swift), which an input method's permissionsPending keeps.
+/// had, except the permission boundary's marker (Permissions.swift), which an input method's permissionsPending keeps. A
+/// userIntervened answer names what the meta reached as what may have taken effect (#212), in its message and as the
+/// meta's `interruption`.
 func withMeta(_ error: EngineError, _ meta: InputMeta) -> EngineError {
   var error = error
   var wire = meta.wire
   if let permission = (error.extra["meta"] as? [String: Any])?["permission"] { wire["permission"] = permission }
   error.extra["meta"] = wire
-  return error
+  return error.interrupted(adding: meta.effects.reached)
 }
 
 /// A synthesized click's delivery: under route 3 the fake activation first (nothing when the app already believes it has
@@ -624,7 +666,7 @@ extension Engine {
           try holdMenuRecord(resolved.element, storedFrame: resolved.entry.frame, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
           return ["meta": meta.wire]
         }
-        let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding)
+        let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
         let pointing = ElementPointing(target.element, owner: target.owner, ax: ax)
         // #258 (ruling 1170): in the frontmost app, a web page's text field whose point hits the field itself is synthesized
         // there, as the vendor's click is; behind another app it keeps main's route. The field's web-area ancestry is read
@@ -998,9 +1040,9 @@ extension Engine {
       let source = currentInputSource()
       // macOS may hold a source per app; the session's reading then says nothing about a background app.
       let perContextUnknown = perContextInputEnabled() && frontmostPid() != pid
-      switch textRoute(keyboardLayout: source.keyboardLayout, perContextUnknown: perContextUnknown, concealed: concealed, spikeKeyed: spikeKeyed) {
-      case .refusedConcealed:
-        throw concealedInputUnavailable(sourceID: source.id, perContext: source.keyboardLayout && perContextUnknown)
+      // A concealed request is refused here, before any event and any pasteboard write (ruling 1128 included).
+      switch try typedTextRoute(text, concealed: concealed, source: source, perContextUnknown: perContextUnknown,
+                                chromiumFamily: webAccessibility.isChromiumFamily(app.appPath), spikeKeyed: spikeKeyed, meta: &meta) {
       case .paste:
         // #361: read back as the keyed route is, over the same live reads, its snapshot taken after the paste's activation.
         // The paste reads the keys' process again once its activation has run (`PasteTarget.reread`).

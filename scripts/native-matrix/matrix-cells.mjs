@@ -6,16 +6,20 @@
 // A method case (./plan.mjs) is three cells, because the facade's response meta carries only its last call's
 // `cua/inputRoute` (src/services/engine/service.mjs resets the per-call keys at each call):
 //   prepare  resets `globalThis.__m`, observes, finds the case's element by name and returns {ready} or {ready: false, reason},
-//            with the steps it states (`prepared`, ./plan.mjs) and its field's focus reading (`focus`) when it has them
+//            with the steps it states (`prepared`, ./plan.mjs) and its field's focus reading (`focus`) when it has them,
+//            and a refusal with what it read on the way (`seen`, small and value-free) when it says
 //   act      exactly one facade call, so the act's `_meta` carries that call's route; the device clock around it
 //            (`at`, attributing the activations watcher's events to the row) and the call's own time (`actMs`)
-//   check    observes and returns {ok, outcome}, or {invalid} when the case was not prepared
+//   check    observes and returns {ok, outcome}, or {invalid} when the case was not prepared; an outcome case whose act
+//            threw also records `effect` (its own check read the intended effect all the same) and `unchanged` (its
+//            target's watched state, ./plan.mjs WATCHED, read once the prepare was ready, read the same again), the
+//            readings the judge's conservative-answer rule needs (./answers.mjs conservativeEffect)
 // The cells reach the scene through `globalThis.__apps[<scene>]`, bound by path by the run (./goldens-cells.mjs BIND).
 import {cell} from '../native-baseline/cells.mjs';
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
 import {indexOfRowCell} from '../repl-parity/scenes-mac-text.mjs';
 import {EMBEDDED} from './matrix-text.mjs';
-import {SCENE_OF} from './plan.mjs';
+import {PANEL_UP, SCENE_OF, WATCHED} from './plan.mjs';
 
 const j = JSON.stringify;
 // The secondary action no element advertises: performing it resolves the element's index on either engine and does
@@ -60,14 +64,17 @@ const jpegSize = shot => {
 // The three cells of a case on the target `target` (a scene, 'openPanel' or 'windowless'). -> {prepare, act, check}.
 export function caseCells(target, c) {
   const head = prelude(SCENE_OF[target]);
+  const watched = WATCHED[target] && c.expect === 'outcome' ? `JSON.stringify((ax => (${WATCHED[target]}))(await observe()))` : null;
   return {
     prepare: cell(`${head}
 const __m = globalThis.__m = {ready: false, threw: null, prepared: []};
 const __r = await (async () => {${c.prepare}\n})();
 __m.ready = __r?.ready === true;
+${watched ? `if (__m.ready) __m.watched = ${watched};` : ''}
 const __prepared = [...__m.prepared, ...(Array.isArray(__r?.prepared) ? __r.prepared : [])].map(s => String(s).slice(0, 80));
 const __stated = {...(__m.ready && __m.focus ? {focus: __m.focus} : {}), ...(__prepared.length ? {prepared: __prepared} : {})};
-return __m.ready ? {ready: true, ...__stated} : {ready: false, reason: String(__r?.reason ?? "not ready").slice(0, 200), ...__stated};`),
+const __seen = __r?.seen && typeof __r.seen === "object" && JSON.stringify(__r.seen).length <= 600 ? {seen: __r.seen} : {};
+return __m.ready ? {ready: true, ...__stated} : {ready: false, reason: String(__r?.reason ?? "not ready").slice(0, 200), ...__stated, ...__seen};`),
     act: cell(`${head}
 const __m = globalThis.__m;
 if (!__m?.ready) throw new Error("the case was not prepared; nothing was sent");
@@ -81,8 +88,13 @@ return {actMs, at: [__from, Date.now()], threw: __m.threw !== null};`),
 const __m = globalThis.__m;
 if (!__m?.ready) return {invalid: "the case was not prepared"};
 const __r = await (async () => {${c.check}\n})();
-${c.expect === 'outcome' ? `// An outcome case whose action threw fails, whatever the state reads.
-if (__m.threw !== null) return {ok: false, outcome: {...(__r?.outcome ?? {}), threw: __m.threw, errorName: __m.errorName}};` : ''}
+${c.expect === 'outcome' && c.ownEffect ? `// A case judged by its own effect (./plan.mjs ownEffect): its outcome and verdict kept, the thrown reply beside them.
+if (__m.threw !== null && __r?.outcome) return {...__r, outcome: {...__r.outcome, effect: __r.ok === true, threw: __m.threw, errorName: __m.errorName}};` : ''}
+${c.expect === 'outcome' ? `// An outcome case whose action threw fails, whatever the state reads; what it read is kept for the judge.
+if (__m.threw !== null) {
+  ${watched ? `const __unchanged = typeof __m.watched === "string" && ${watched} === __m.watched;` : ''}
+  return {ok: false, outcome: {...(__r?.outcome ?? {}), effect: __r?.ok === true, ${watched ? 'unchanged: __unchanged, ' : ''}threw: __m.threw, errorName: __m.errorName}};
+}` : ''}
 return __r;`),
   };
 }
@@ -153,15 +165,32 @@ await __app.pressKey("super+o");
 for (const end = Date.now() + 10000; !panel(ax) && Date.now() < end;) ax = await observe();
 return {opened: panel(ax)};`);
 
-// The panel closed by the harness when its case did not close it (a click on Cancel: the panel, served out of process,
-// takes no keys sent to TextEdit). -> {closed}.
-export const CLOSE_PANEL = cell(`${prelude('textedit')}
+// A panel (`target`: openPanel or savePanel, ./plan.mjs PANEL_UP) closed by the harness when its case did not close it,
+// first by Escape (a key cell, sent under the key guard: a key the alert guard holds is never a click on the alert,
+// ruling 1154), awaited. The panel is served out of process and may take no key sent to TextEdit; then
+// closePanelClickCell clicks its Cancel, under the alert guard; then the device's own AX close (./panels.mjs
+// closePanel). -> {closed}.
+export const closePanelKeyCell = target => cell(`${prelude('textedit')}
 let ax = await observe();
-if (!panel(ax)) return {closed: true};
+if (!${PANEL_UP[target]}) return {closed: true};
+await __app.pressKey("Escape");
+for (const end = Date.now() + 5000; ${PANEL_UP[target]} && Date.now() < end;) ax = await observe();
+return {closed: !${PANEL_UP[target]}};`);
+// The panel's Cancel clicked when Escape did not close it. -> {closed}.
+export const closePanelClickCell = target => cell(`${prelude('textedit')}
+let ax = await observe();
+if (!${PANEL_UP[target]}) return {closed: true};
 const index = indexOfTarget(ax, "Cancel") ?? indexOfTarget(ax, "취소");
 if (index !== null) await __app.click(index);
-for (const end = Date.now() + 5000; panel(ax) && Date.now() < end;) ax = await observe();
-return {closed: !panel(ax)};`);
+for (const end = Date.now() + 5000; ${PANEL_UP[target]} && Date.now() < end;) ax = await observe();
+return {closed: !${PANEL_UP[target]}};`);
+// Whether the panel is gone (after the device's AX close), observed until it is or 5 s pass. -> {closed}.
+export const panelGoneCell = target => cell(`${prelude('textedit')}
+let ax = await observe();
+for (const end = Date.now() + 5000; ${PANEL_UP[target]} && Date.now() < end;) ax = await observe();
+return {closed: !${PANEL_UP[target]}};`);
+export const CLOSE_PANEL_KEY = closePanelKeyCell('openPanel');
+export const CLOSE_PANEL = closePanelClickCell('openPanel');
 
 // The launch path's act (part 4): the scene's app, not running, observed by its path through the engine's own call
 // (`cua.computer.get_app_state`, what getApp makes, without getApp's emission of the text), which must bring it up

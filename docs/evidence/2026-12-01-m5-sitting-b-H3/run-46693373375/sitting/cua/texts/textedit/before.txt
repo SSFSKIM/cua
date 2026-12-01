@@ -1,0 +1,60 @@
+Window: "cua-scene.rtf", App: TextEdit.
+0 standard window cua-scene.rtf, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/textedit/cua-scene.rtf, Secondary Actions: Raise
+	1 scroll area Secondary Actions: Scroll Left, Scroll Right, Scroll Up, Scroll Down
+		2 text entry area (settable) ID: First Text View, Value: cua scene document\n**Bold scene line**\nLine 01\nLine 02\nLine 03\nLine 04\nLine 05\nLine 06\nLine 07\nLine 08\nLine 09\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\nLine 16\nLine 17\nLine 18\nLine 19\nLine 20\nLine 21\nLine 22\nLine 23\nLine 24\nLine 25\nLine 26\nLine 27\nLine 28\nLine 29\nLine 30\nLine 31\nLine 32\nLine 33\nLine 34\nLine 35\nLine 36\nLine 37\nLine 38\nLine 39\nLine 40\nLine 41\nLine 42\nLine 43\nLine 44\nLine 45\nLine 46\nLine 47\nLine 48\nLine 49\nLine 50\nLine 51\nLine 52\nLine 53\nLine 54\nLine 55\nLine 56\nLine 57\nLine 58\nLine 59\nLine 60
+		3 scroll bar (disabled, settable, float) 0.1851851791143417
+		4 scroll bar (settable, float) 0.02
+			5 value indicator (settable, float) 0.02
+			6 increment arrow button
+			7 decrement arrow button
+			8 increment page button
+			9 decrement page button
+		10 ruler
+			11 ruler marker (settable, float) Value: 0, Secondary Actions: Delete
+			12 ruler marker (settable, float) Value: 6.666666666666667, Secondary Actions: Delete
+			13 ruler marker (settable, float) Value: 0, Secondary Actions: Delete
+			14 ruler marker (settable, float) Value: 0.5, Secondary Actions: Delete
+			15 ruler marker (settable, float) Value: 1, Secondary Actions: Delete
+			16 ruler marker (settable, float) Value: 1.5, Secondary Actions: Delete
+			17 ruler marker (settable, float) Value: 2, Secondary Actions: Delete
+			18 ruler marker (settable, float) Value: 2.5, Secondary Actions: Delete
+			19 ruler marker (settable, float) Value: 3, Secondary Actions: Delete
+			20 ruler marker (settable, float) Value: 3.5, Secondary Actions: Delete
+			21 ruler marker (settable, float) Value: 4, Secondary Actions: Delete
+			22 ruler marker (settable, float) Value: 4.5, Secondary Actions: Delete
+			23 ruler marker (settable, float) Value: 5, Secondary Actions: Delete
+			24 ruler marker (settable, float) Value: 5.5, Secondary Actions: Delete
+			25 ruler marker (settable, float) Value: 6, Secondary Actions: Delete
+	26 container Formatting
+		27 container
+			28 checkbox Description: bold, Help: Bold text, Value: 0
+			29 checkbox Description: italic, Help: Italicize text, Value: 0
+			30 checkbox Description: underline, Help: Underline text, Value: 0
+			31 checkbox Description: strikethrough, Help: Strikethrough text, Value: 0
+		32 button Description: text color, Help: Click to choose the text color, Value: Clear, Secondary Actions: Show color panel
+		33 button Description: text background color, Help: Click to choose the text background color, Value: Clear, Secondary Actions: Show color panel
+		34 pop up button Description: typeface, Help: Choose the typeface, Value: Helvetica
+		35 pop up button Description: style, Help: Choose the style, Value: Regular
+		36 combo box (settable) Description: font size, Help: Set the font size, Value: 14, Secondary Actions: Confirm
+			37 button font size
+		38 container
+			39 checkbox Description: align left, Help: Align text to left, Value: 0
+			40 checkbox Description: align center, Help: Center text, Value: 0
+			41 checkbox Description: align right, Help: Align text to right, Value: 0
+			42 checkbox Description: fully justify, Help: Justify text, Value: 0
+	43 close button
+	44 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	45 minimize button
+	46 menu button (disabled) document actions
+	47 image cua-scene.rtf
+	48 text cua-scene.rtf
+49 menu bar
+	50 TextEdit
+	51 File
+	52 Edit
+	53 Format
+	54 View
+	55 Window
+	56 Help
+
+The focused UI element is 2 text entry area (settable) ID: First Text View, Value: cua scene document\n**Bold scene line**\nLine 01\nLine 02\nLine 03\nLine 04\nLine 05\nLine 06\nLine 07\nLine 08\nLine 09\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\nLine 16\nLine 17\nLine 18\nLine 19\nLine 20\nLine 21\nLine 22\nLine 23\nLine 24\nLine 25\nLine 26\nLine 27\nLine 28\nLine 29\nLine 30\nLine 31\nLine 32\nLine 33\nLine 34\nLine 35\nLine 36\nLine 37\nLine 38\nLine 39\nLine 40\nLine 41\nLine 42\nLine 43\nLine 44\nLine 45\nLine 46\nLine 47\nLine 48\nLine 49\nLine 50\nLine 51\nLine 52\nLine 53\nLine 54\nLine 55\nLine 56\nLine 57\nLine 58\nLine 59\nLine 60

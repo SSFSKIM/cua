@@ -7,6 +7,7 @@
 import {isAbsolute} from 'node:path';
 import {SecretStoreError, STORE_ENV, fileStore, tieredStore} from '../secrets/store.mjs';
 import {LABEL_RULE, RESERVED_PREFIX, isReserved} from '../secrets/label.mjs';
+import {EFFECT_PHRASES} from './engine/interruption.mjs';
 
 export const NOTHING_ENTERED = 'nothing was entered';
 const LAUNCH_CODE = /^[a-z][a-z_]{0,63}$/;
@@ -105,10 +106,11 @@ const MAY_SHOW = {
 // a plain object, an unknown phase or effect, effects not an array) answers "may have been entered"; an input or value
 // effect always does.
 const INTERRUPTION_PHASES = ['beforeAction', 'inFlight'];
-// The engine's `InputEffect`s other than `value` and `input` (native/engine/Sources/Engine/Intervention.swift,
-// feat/117-m5): the scroll into view, the background activation, its click, the focus write, the focus fallback click,
-// and a held activation's end.
-const PREPARATION_EFFECTS = ['scroll', 'activation', 'activationClick', 'focus', 'focusClick', 'activationRelease'];
+// The engine's `InputEffect`s other than `value` and `input` (native/engine/Sources/Engine/Intervention.swift; the
+// two are ENTERING_EFFECTS, ./engine/interruption.mjs): the scroll into view, the background activation, its click, the
+// focus write, the focus fallback click, and a held activation's end. Ruling 1269: a test parses the enum and fails on
+// a case that is neither, so an effect the engine gains is classified here before it can count.
+export const PREPARATION_EFFECTS = Object.freeze(['scroll', 'activation', 'activationClick', 'focus', 'focusClick', 'activationRelease']);
 export const secretUnentered = meta => {
   if (!isPlainObject(meta) || meta.beforeInput !== true) return false;
   if (!Object.hasOwn(meta, 'interruption')) return true;
@@ -132,15 +134,16 @@ export const inputFailedUnentered = (what, label, kind) => new SecretInputError(
 // was entered in part unless the runtime records that nothing was posted (`unentered`, secretUnentered: cua's engine's
 // refusal before the action, or a stop before the first key, which is "changed" as a stop between keys is; ruling 1268:
 // not the sentence, nor the vendor, whose meta says nothing either way). Once it may be entered, neither waiting and
-// retrying nor the re-query is the instruction: the user's check is (ruling 1247, d). Never a count of what was entered,
-// which would tell the secret's length.
+// retrying nor the re-query is the instruction: the user's check is (ruling 1247, d); and it says only that the secret
+// may have gone in, never that its entry was under way, which nothing without the record tells from a stop before it.
+// Never a count of what was entered, which would tell the secret's length.
 const INTERVENED = {
   stillInteracting: 'the user is still interacting with the app; wait 5 seconds and retry',
   userChanged: 'the user changed the app; re-query its state (getAXState) before sending more actions',
 };
 const INTERVENED_ENTERED = {
   stillInteracting: 'the user is interacting with the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
-  userChanged: 'the user changed the app while the secret was being entered; ask the user to check where it went and to clear it if it shows',
+  userChanged: 'the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
 };
 // A password field that may now show the secret: the one instruction is the user's (the review of f35a42b8..cbce12e2, P1).
 const INTERVENED_MAY_SHOW = {
@@ -154,23 +157,57 @@ export function interventionKind(message) {
   if (message.includes('The user changed \'')) return 'userChanged';
   return null;
 }
-export function userIntervened(what, label, kind, unentered, mayShow = 'unplaced') {
+// #212: with cua's engine's account of the request (`interruption`, ./engine/interruption.mjs readInterruption), the
+// answer also says where the intervention stopped it and what may have taken effect, in the engine's fixed phrases: a
+// refusal before the action took none of the input's steps (not "did nothing": the request's prologue may have re-enabled
+// a Chromium app's accessibility); otherwise the account's phase and each step it names. The account only describes:
+// whether anything was entered is `unentered` alone (ruling 1268), never the phase or the effects. -> the predicate
+// of what the request did ("was refused …"), for entryAccount to give its subject.
+function interruptionAccount({phase, effects}) {
+  const opening = phase === 'beforeAction' ? 'was refused before its first step' : 'was stopped part-way';
+  if (phase === 'beforeAction' && effects.length === 0) return opening;
+  const reached = effects.length ? `what may have taken effect: ${effects.map(effect => EFFECT_PHRASES[effect]).join('; ')}` : 'any step it had begun may have taken effect';
+  return `${opening}, and ${reached}; nothing was undone`;
+}
+// Whether it was entered, with the account when there is one. When nothing was entered the account is what the request
+// did. When it may have been (no record, or an account the record cannot stand beside), the account is the engine's
+// report after the plain "entry could not be ruled out": a phase alone is no record (an older engine reports a refusal
+// before the action without one), so a refusal before the first step never reads as proof that nothing went in.
+function entryAccount(entered, interruption) {
+  if (!entered) return interruption ? `${NOTHING_ENTERED}; it ${interruptionAccount(interruption)}` : NOTHING_ENTERED;
+  return interruption ? `entry could not be ruled out, so some or all of it may have been entered; cua's engine reports that the request ${interruptionAccount(interruption)}` : 'some or all of it may have been entered';
+}
+// Whether the secret was entered is the runtime's record alone (`unentered`, secretUnentered); the instruction and the
+// password field's warning follow `mayShow`, the placement (secretMayShow), only once it may have been entered, so no
+// answer that may follow a key advises observing the app (ruling 1247, d). `interruption` (#212) adds its account.
+export function userIntervened(what, label, kind, unentered, mayShow = 'unplaced', interruption = null) {
   const entered = !unentered;
   const password = entered && mayShow === 'passwordField';
   const instruction = (!entered ? INTERVENED : password ? INTERVENED_MAY_SHOW : INTERVENED_ENTERED)[kind];
-  return new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (userIntervened) after the secret was read: ${instruction}; ${entered ? 'some or all of it may have been entered' : NOTHING_ENTERED}. ${password ? MAY_SHOW.passwordField : ''}The runtime's error is withheld because it can contain the secret`);
+  return new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (userIntervened) after the secret was read: ${instruction}; ${entryAccount(entered, interruption)}. ${password ? MAY_SHOW.passwordField : ''}The runtime's error is withheld because it can contain the secret`);
 }
 
 // cua's native engine refused a concealed request before entering anything (its concealedInputUnavailable, with the
 // record that nothing was posted; without it the sky service gives the failure's diagnostic instead): a secret is
 // never pasted, so a concealed paste is refused whatever the input source, and a concealed type_text is keyed only under
-// an input source whose reading the engine trusts. A fixed sentence per method, not the engine's, as every diagnostic
-// after the value was read is.
+// an input source whose reading the engine trusts and only when the app takes every character of it (ruling 1128: a
+// Chromium or Electron app drops a character above U+FFFF, so such a secret is refused rather than typed in part). A
+// fixed sentence per method and cause, not the engine's, as every diagnostic after the value was read is. The cause is
+// the engine's meta `concealedRefusal`; an engine without it (before ruling 1128) refused a type_text only for the input
+// source, and a cause this wrapper does not know names none, so a refusal never blames the source when it is not the cause.
+const CONCEALED_SET_VALUE = 'Use setValue on a settable field, which needs no keystrokes or clipboard';
 const CONCEALED_REASON = {
   paste: 'a secret is never pasted. Use typeText, which keys it, or setValue on a settable field, which needs no keystrokes or clipboard',
-  type_text: 'a secret is never pasted, and the active input source cannot type it reliably (a non-Latin source, or the app\'s own source while it is in the background). Use setValue on a settable field, which needs no keystrokes or clipboard, or switch to a Latin input source',
+  inputSource: `a secret is never pasted, and the active input source cannot type it reliably (a non-Latin source, or the app's own source while it is in the background). ${CONCEALED_SET_VALUE}, or switch to a Latin input source`,
+  droppedCharacter: `it holds a character this app drops when typed, such as an emoji, and cua never types part of a secret or pastes it. ${CONCEALED_SET_VALUE}`,
+  unknown: `cua's engine cannot type it whole here, and a secret is never pasted. ${CONCEALED_SET_VALUE}`,
 };
-export const concealedInputUnavailable = (what, label) => new SecretInputError('concealed_input_unavailable', `${what} with secret "${label}" was refused and ${NOTHING_ENTERED}: ${CONCEALED_REASON[what] ?? CONCEALED_REASON.type_text}`);
+const concealedReason = (what, cause) => {
+  if (what === 'paste') return CONCEALED_REASON.paste;
+  if (cause === undefined || cause === null || cause === 'inputSource') return CONCEALED_REASON.inputSource;
+  return cause === 'droppedCharacter' ? CONCEALED_REASON.droppedCharacter : CONCEALED_REASON.unknown;
+};
+export const concealedInputUnavailable = (what, label, cause = null) => new SecretInputError('concealed_input_unavailable', `${what} with secret "${label}" was refused and ${NOTHING_ENTERED}: ${concealedReason(what, cause)}`);
 
 // The store reader and the launch's reason there is none, as the trusted worker's environment configures them. With a
 // project directory too, a key is read from the project's store first and from the global one when the project has none.

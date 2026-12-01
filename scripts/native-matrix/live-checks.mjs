@@ -79,7 +79,7 @@ const ALERT_PROCESSES = Object.freeze({
   'com.apple.UserNotificationCenter': 'UserNotificationCenter',
   'com.apple.coreservices.uiagent': 'CoreServicesUIAgent',
   'com.apple.SecurityAgent': 'SecurityAgent',
-  'com.apple.universalAccessAuthWarn': 'universalAccessAuthWarn',
+  'com.apple.accessibility.universalAccessAuthWarn': 'universalAccessAuthWarn',
 });
 const ALERT_KEYWORDS = Object.freeze(['pasteboard', 'paste', 'clipboard', '붙여넣', '클립보드']);
 // The layer below which a new window of another process counts as a possible alert (the Dock, the menu bar, status
@@ -97,20 +97,37 @@ const alertProcessOf = w => {
 // may leave the device (`export`) is sanitized: an alert process's bundle id and layer; for a title match only the
 // keyword; for anything else only its layer, counted. `readable` names the alert processes whose text the engine may
 // read; no other owner is ever observed.
-// -> {abort, export: {alerts, keywords, unknown: {count, windows}}, readable: [{bundleId}]}.
-export function alertWatch(before, now, {runPids}) {
+// `hosted` (a run on a GitHub-hosted runner, rulings 1136 and 1141): replayd's capture alert stays up there, carried by
+// UserNotificationCenter, one for each copy that captured (cua's engine and the vendor's helper, H0), and nothing may
+// dismiss it; up to CAPTURE_ALERTS such windows with no pasteboard title are that known alert, reported as `held` and
+// no abort, so the run goes on "alert up, scene activated first" and a sample with it front or key is NO VERDICT
+// (./front-key.mjs). Any other alert, a pasteboard title, a new window or a third UserNotificationCenter window still
+// aborts, and an unread window list still stops the run (the device's check throws).
+// The hold is bounded, not an identification: H0 read the alert's owner, its one window a capturing copy and its
+// persistence, never its window's title, text or size, and on the runner the reading process may not read titles at all
+// (./system-windows.swift: `name` null without Screen Recording). So any UserNotificationCenter window, up to the bound,
+// is held; each held window keeps whether its title was readable and non-empty (`titled`, null when unreadable; never
+// the title) and its size, which the pilot reads (scripts/hosted-sittings/pilot-reads.mjs) to identify it later.
+// -> {abort, export: {alerts, keywords, unknown: {count, windows}, held?: {count, windows: [{bundleId, layer, titled, size}]}}, readable: [{bundleId}]}.
+export const CAPTURE_ALERT_PROCESS = 'com.apple.UserNotificationCenter';
+const CAPTURE_ALERTS = 2;
+export function alertWatch(before, now, {runPids, hosted = false}) {
   const known = new Set((before ?? []).map(w => w.number));
-  const alerts = [], keywords = [], unknown = [];
+  const alerts = [], keywords = [], unknown = [], held = [];
   for (const w of now ?? []) {
     if (runPids.includes(w.ownerPid)) continue;
     const bundleId = alertProcessOf(w);
     const keyword = ALERT_KEYWORDS.find(k => String(w.name ?? '').toLowerCase().includes(k));
-    if (bundleId) alerts.push({bundleId, layer: w.layer, isAlertProcess: true});
+    if (hosted && bundleId === CAPTURE_ALERT_PROCESS && !keyword)
+      held.push({bundleId, layer: w.layer, titled: typeof w.name === 'string' ? w.name.length > 0 : null, size: w.bounds ? [w.bounds.width, w.bounds.height] : null});
+    else if (bundleId) alerts.push({bundleId, layer: w.layer, isAlertProcess: true});
     else if (keyword) keywords.push({keyword, layer: w.layer, isAlertProcess: false});
     else if (!known.has(w.number) && w.layer >= 0 && w.layer < ALERT_LAYER_BELOW) unknown.push({layer: w.layer, isAlertProcess: false});
   }
+  if (held.length > CAPTURE_ALERTS) alerts.push(...held.splice(0).map(a => ({bundleId: a.bundleId, layer: a.layer, isAlertProcess: true})));
   const readable = [...new Set(alerts.map(a => a.bundleId))].map(bundleId => ({bundleId}));
-  return {abort: alerts.length + keywords.length + unknown.length > 0, export: {alerts, keywords, unknown: {count: unknown.length, windows: unknown}}, readable};
+  return {abort: alerts.length + keywords.length + unknown.length > 0,
+    export: {alerts, keywords, unknown: {count: unknown.length, windows: unknown}, ...(hosted ? {held: {count: held.length, windows: held}} : {})}, readable};
 }
 
 // ---- The HID composition row (MAWS P4-B2, a measurement) -----------------------------------------------------------
@@ -292,12 +309,16 @@ export function menuComparison(cua, vendor) {
 export function pasteVerdict(steps) {
   const {userInFront, text, markdown, typeText, inputSource, pasteAlert, clipboard} = steps ?? {};
   const measured = typeText?.measured === true;
+  // type_text unmeasured because the owner's input values are not the window's (ruling 1188, `ownerInput`) or the
+  // runner's setup could not enable Korean 2-Set (ruling 1189, `venueInput`): never a pass, never a failure.
+  const typeTextNoVerdict = typeText?.ownerInput ?? typeText?.venueInput ?? null;
   const expectations = {
     textLands: text?.ok === true && text.route === 'paste' && text.lands === true,
     markdownLands: markdown?.ok === true && markdown.route === 'paste' && markdown.lands === true,
-    ...(measured ? {typeTextPasteRoute: typeText.route === 'paste', typeTextLands: typeText.ok === true && typeText.lands === true} : {typeTextMeasured: false}),
+    ...(measured ? {typeTextPasteRoute: typeText.route === 'paste', typeTextLands: typeText.ok === true && typeText.lands === true} : typeTextNoVerdict ? {} : {typeTextMeasured: false}),
     userStaysInFront: Array.isArray(userInFront) && userInFront.length > 0 && userInFront.every(Boolean),
-    inputSourceRestored: inputSource?.restored === true,
+    // Off a hosted runner nothing was written (ruling 1188), so there is nothing to restore.
+    inputSourceRestored: inputSource?.written === false || inputSource?.restored === true,
     noPasteAlert: pasteAlert === false,
     clipboardTypesUnchanged: clipboard?.typesUnchanged === true,
   };
@@ -305,7 +326,10 @@ export function pasteVerdict(steps) {
   const finding = measured && typeText.ok === true && typeText.route !== 'paste'
     ? `engine finding: type_text keyed (route ${typeText.route}) with Korean 2-Set selected and read back and the per-context preference off; the engine reports no source on the wire, and the probe read ${typeText.sourceAfter ?? 'nothing'} right after`
     : null;
-  return {pass: failed.length === 0, failed, typeText: measured ? 'measured' : typeText?.reason ?? 'not reached', finding,
+  // Unmeasured type_text is the check's NO VERDICT only when nothing measured failed; beside a failure it stays a
+  // sub-result (`typeTextNoVerdict`), and the failure is the headline.
+  const noVerdict = failed.length ? null : typeTextNoVerdict;
+  return {pass: failed.length === 0 && !noVerdict, failed, ...(noVerdict ? {noVerdict} : {}), ...(typeTextNoVerdict ? {typeTextNoVerdict} : {}), typeText: measured ? 'measured' : typeText?.reason ?? 'not reached', finding,
     recorded: {markdownBold: markdown?.bold ?? null, entered: typeText?.entered ?? null, perContext: inputSource?.perContext ?? null, sourceAfter: typeText?.sourceAfter ?? null}};
 }
 
@@ -332,20 +356,6 @@ export function inputSourceVerdict({saved, selected, readBack, restored}) {
   return {pass: failed.length === 0, failed};
 }
 
-// `defaults read com.apple.HIToolbox AppleGlobalTextInputProperties` (old-style text): the per-context input preference
-// ("Automatically switch to a document's input source"), true or false, or null when it is not set.
-export function parsePerContext(text) {
-  const match = /TextInputGlobalPropertyPerContextInput\s*=\s*(\d+);/.exec(String(text ?? ''));
-  return match ? match[1] !== '0' : null;
-}
-// What restores the per-context preference to `saved` from `current`: nothing when equal, a write of the saved Boolean,
-// or, for a preference that was unset and is now set, nothing the harness can write back (defaults cannot remove a key
-// inside the dictionary without rewriting the rest), named for the owner.
-export function perContextRestore(saved, current) {
-  if (saved === current) return {write: false};
-  if (saved === null) return {unrestorable: 'the per-context input preference was unset before the run and is set now; set "Automatically switch to a document\'s input source" in System Settings → Keyboard → Input Sources as the owner had it'};
-  return {write: true, value: saved};
-}
 // The source a restore selects: the owner's, saved before the switch; ABC when no record was saved.
 export const restoreTarget = saved => saved?.source?.id || ABC;
 

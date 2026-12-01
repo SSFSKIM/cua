@@ -1,0 +1,32 @@
+{
+  "device": "hosted-macos",
+  "home": "/Users/runner/Library/Application Support/cua",
+  "userHome": "/Users/runner",
+  "configHome": "/Users/runner/.local/share/cua-native-baseline/run-3PIR4v/config",
+  "tmpdir": "/Users/runner/.local/share/cua-native-baseline/run-3PIR4v/tmp",
+  "scratch": "/Users/runner/.local/share/cua-native-baseline/run-3PIR4v",
+  "token": "2cdc22ad-ee4d-4b40-8ca4-11ac852e57d2",
+  "admission": "2cdc22ad-ee4d-4b40-8ca4-11ac852e57d2",
+  "xSession": {},
+  "nodeMode": "managed",
+  "nodeOverride": null,
+  "runtimeReuse": {
+    "approvedHome": "/Users/runner/Library/Application Support/cua",
+    "release": "26.928.40906-darwin-arm64",
+    "runtimeRoot": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64",
+    "helper": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app",
+    "executable": "/Users/runner/Library/Application Support/cua/runtimes/26.928.40906-darwin-arm64/cua_node/lib/node_modules/@oai/sky/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService",
+    "reason": "a new on-disk copy of the native helper raises a one-time screen-capture confirmation; the approved copy is reused"
+  },
+  "stashed": [
+    "state",
+    "run"
+  ],
+  "ownNode": {
+    "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+    "version": "v24.22.0"
+  },
+  "engineStop": {
+    "wasRunning": false
+  }
+}

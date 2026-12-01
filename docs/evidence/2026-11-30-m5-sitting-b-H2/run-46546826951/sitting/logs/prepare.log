@@ -1,0 +1,23 @@
+HEAD is now at fed21b7e6 Merge fix/117-h2: H' — every probe drive path binds the window title against one argument table; the harness Chrome with AI Mode off (rulings 1370, 1371) (refs #506)
+{
+  "route": "approved",
+  "device": "hosted-macos",
+  "platform": "darwin",
+  "commit": "fed21b7e6667635ecd6505fa24072870fa48c2c6",
+  "approvedRuntime": "/Users/runner/Library/Application Support/cua",
+  "approvedEngine": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+  "engine": {
+    "build": "4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693",
+    "engineVersion": "0.3.7",
+    "signature": {
+      "kind": "adhoc",
+      "identityMatches": null
+    }
+  },
+  "preparedAt": "2026-12-01T00:55:43.893Z",
+  "finderBaseline": {
+    "takenAt": "2026-12-01T00:55:45.241Z",
+    "bootedAt": "2026-12-01T00:50:49.000Z",
+    "windows": []
+  }
+}

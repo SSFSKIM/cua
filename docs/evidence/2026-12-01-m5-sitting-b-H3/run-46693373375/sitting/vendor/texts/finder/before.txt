@@ -1,0 +1,259 @@
+Window: "cua-scene-finder", App: Finder.
+0 standard window cua-scene-finder, ID: FinderWindow, Secondary Actions: Raise
+	1 split group
+		2 splitter (disabled, settable, float) -1
+		3 scroll area Secondary Actions: Scroll Up, Scroll Down
+			4 outline Description: list view, ID: ListView (showing 0-22 of 100 items)
+				5 row (selectable)
+					6 cell Secondary Actions: Open Finder item
+						7 image
+						8 text field (settable) Value: scene-file-001, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-001
+					9 cell
+						10 text Jan 15, 2026 at 12:00 PM
+					11 cell
+						12 text 15 bytes
+					13 cell
+						14 text Document
+				15 row (selectable)
+					16 cell Secondary Actions: Open Finder item
+						17 image
+						18 text field (settable) Value: scene-file-002, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-002
+					19 cell
+						20 text Jan 15, 2026 at 12:00 PM
+					21 cell
+						22 text 15 bytes
+					23 cell
+						24 text Document
+				25 row (selectable)
+					26 cell Secondary Actions: Open Finder item
+						27 image
+						28 text field (settable) Value: scene-file-003, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-003
+					29 cell
+						30 text Jan 15, 2026 at 12:00 PM
+					31 cell
+						32 text 15 bytes
+					33 cell
+						34 text Document
+				35 row (selectable)
+					36 cell Secondary Actions: Open Finder item
+						37 image
+						38 text field (settable) Value: scene-file-004, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-004
+					39 cell
+						40 text Jan 15, 2026 at 12:00 PM
+					41 cell
+						42 text 15 bytes
+					43 cell
+						44 text Document
+				45 row (selectable)
+					46 cell Secondary Actions: Open Finder item
+						47 image
+						48 text field (settable) Value: scene-file-005, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-005
+					49 cell
+						50 text Jan 15, 2026 at 12:00 PM
+					51 cell
+						52 text 15 bytes
+					53 cell
+						54 text Document
+				55 row (selectable)
+					56 cell Secondary Actions: Open Finder item
+						57 image
+						58 text field (settable) Value: scene-file-006, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-006
+					59 cell
+						60 text Jan 15, 2026 at 12:00 PM
+					61 cell
+						62 text 15 bytes
+					63 cell
+						64 text Document
+				65 row (selectable)
+					66 cell Secondary Actions: Open Finder item
+						67 image
+						68 text field (settable) Value: scene-file-007, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-007
+					69 cell
+						70 text Jan 15, 2026 at 12:00 PM
+					71 cell
+						72 text 15 bytes
+					73 cell
+						74 text Document
+				75 row (selectable)
+					76 cell Secondary Actions: Open Finder item
+						77 image
+						78 text field (settable) Value: scene-file-008, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-008
+					79 cell
+						80 text Jan 15, 2026 at 12:00 PM
+					81 cell
+						82 text 15 bytes
+					83 cell
+						84 text Document
+				85 row (selectable)
+					86 cell Secondary Actions: Open Finder item
+						87 image
+						88 text field (settable) Value: scene-file-009, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-009
+					89 cell
+						90 text Jan 15, 2026 at 12:00 PM
+					91 cell
+						92 text 15 bytes
+					93 cell
+						94 text Document
+				95 row (selectable)
+					96 cell Secondary Actions: Open Finder item
+						97 image
+						98 text field (settable) Value: scene-file-010, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-010
+					99 cell
+						100 text Jan 15, 2026 at 12:00 PM
+					101 cell
+						102 text 15 bytes
+					103 cell
+						104 text Document
+				105 row (selectable)
+					106 cell Secondary Actions: Open Finder item
+						107 image
+						108 text field (settable) Value: scene-file-011, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-011
+					109 cell
+						110 text Jan 15, 2026 at 12:00 PM
+					111 cell
+						112 text 15 bytes
+					113 cell
+						114 text Document
+				115 row (selectable)
+					116 cell Secondary Actions: Open Finder item
+						117 image
+						118 text field (settable) Value: scene-file-012, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-012
+					119 cell
+						120 text Jan 15, 2026 at 12:00 PM
+					121 cell
+						122 text 15 bytes
+					123 cell
+						124 text Document
+				125 row (selectable)
+					126 cell Secondary Actions: Open Finder item
+						127 image
+						128 text field (settable) Value: scene-file-013, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-013
+					129 cell
+						130 text Jan 15, 2026 at 12:00 PM
+					131 cell
+						132 text 15 bytes
+					133 cell
+						134 text Document
+				135 row (selectable)
+					136 cell Secondary Actions: Open Finder item
+						137 image
+						138 text field (settable) Value: scene-file-014, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-014
+					139 cell
+						140 text Jan 15, 2026 at 12:00 PM
+					141 cell
+						142 text 15 bytes
+					143 cell
+						144 text Document
+				145 row (selectable)
+					146 cell Secondary Actions: Open Finder item
+						147 image
+						148 text field (settable) Value: scene-file-015, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-015
+					149 cell
+						150 text Jan 15, 2026 at 12:00 PM
+					151 cell
+						152 text 15 bytes
+					153 cell
+						154 text Document
+				155 row (selectable)
+					156 cell Secondary Actions: Open Finder item
+						157 image
+						158 text field (settable) Value: scene-file-016, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-016
+					159 cell
+						160 text Jan 15, 2026 at 12:00 PM
+					161 cell
+						162 text 15 bytes
+					163 cell
+						164 text Document
+				165 row (selectable)
+					166 cell Secondary Actions: Open Finder item
+						167 image
+						168 text field (settable) Value: scene-file-017, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-017
+					169 cell
+						170 text Jan 15, 2026 at 12:00 PM
+					171 cell
+						172 text 15 bytes
+					173 cell
+						174 text Document
+				175 row (selectable)
+					176 cell Secondary Actions: Open Finder item
+						177 image
+						178 text field (settable) Value: scene-file-018, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-018
+					179 cell
+						180 text Jan 15, 2026 at 12:00 PM
+					181 cell
+						182 text 15 bytes
+					183 cell
+						184 text Document
+				185 row (selectable)
+					186 cell Secondary Actions: Open Finder item
+						187 image
+						188 text field (settable) Value: scene-file-019, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-019
+					189 cell
+						190 text Jan 15, 2026 at 12:00 PM
+					191 cell
+						192 text 15 bytes
+					193 cell
+						194 text Document
+				195 row (selectable)
+					196 cell Secondary Actions: Open Finder item
+						197 image
+						198 text field (settable) Value: scene-file-020, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-020
+					199 cell
+						200 text Jan 15, 2026 at 12:00 PM
+					201 cell
+						202 text 15 bytes
+					203 cell
+						204 text Document
+				205 row (selectable)
+					206 cell Secondary Actions: Open Finder item
+						207 image
+						208 text field (settable) Value: scene-file-021, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-021
+					209 cell
+						210 text Jan 15, 2026 at 12:00 PM
+					211 cell
+						212 text 15 bytes
+					213 cell
+						214 text Document
+				215 row (selectable)
+					216 cell Secondary Actions: Open Finder item
+						217 image
+						218 text field (settable) Value: scene-file-022, Secondary Actions: Open Finder item, URL: file:///Users/runner/Library/Caches/cua-harness/repl-parity-native-mac/finder/cua-scene-finder/scene-file-022
+					219 cell
+						220 text Jan 15, 2026 at 12:00 PM
+					221 cell
+						222 text 15 bytes
+					223 cell
+						224 text Document
+			225 scroll bar (settable, float) 0
+				226 value indicator (settable, float) 0
+				227 increment arrow button
+				228 decrement arrow button
+				229 increment page button
+				230 decrement page button
+	231 toolbar
+		232 container Back/Forward
+			233 button (disabled) back
+			234 button (disabled) forward
+		235 radio button Description: icon view, Value: 0
+		236 radio button Description: list view, Value: 1
+		237 radio button Description: column view, Value: 0
+		238 radio button Description: gallery view, Value: 0
+		239 menu button Description: Group, Help: Change the item grouping (hold down Option to change the sort), Secondary Actions: Move previous, Move next, Remove from toolbar
+		240 button (disabled) Description: Share, Help: Share the selected items, Secondary Actions: Move previous, Move next, Remove from toolbar
+		241 button (disabled) Description: Edit Tags, Secondary Actions: Move previous, Move next, Remove from toolbar
+		242 menu button Description: Action, Help: Perform tasks with the selected items, Secondary Actions: Move previous, Move next, Remove from toolbar
+		243 button Search
+	244 close button
+	245 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	246 minimize button
+	247 text cua-scene-finder
+248 menu bar
+	249 Finder
+	250 File
+	251 Edit
+	252 View
+	253 Go
+	254 Window
+	255 Help
+
+The focused UI element is 4 outline Description: list view, ID: ListView

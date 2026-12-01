@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { proofShellUsable } from '../../scripts/accept/host-tools.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,8 +13,9 @@ import test from 'node:test';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const PROOF = join(ROOT, 'scripts/linux-engine-gate/local-proof.sh');
-// GNU timeout bounds each part; macOS has none
-const usable = process.platform === 'linux';
+// The proof runs under the `bash` on PATH, 4.4 or later, and bounds each part with a `timeout`: it runs wherever both are
+// on PATH, a Mac with Homebrew's bash included. The same check gates this skip's declaration (scripts/accept/lib.mjs).
+const usable = proofShellUsable();
 
 /** local-proof.sh over a stand-in checkout whose `npm test` and harness suite run `test` and `harness`: its exit and records. */
 function proof({ test: testScript, harness, parts = 'npm-test,harness', hold = false }) {
@@ -37,7 +39,7 @@ function proof({ test: testScript, harness, parts = 'npm-test,harness', hold = f
   }
 }
 
-test("a failing part's own exit lands in the summary, and the summary and the proof fail", { skip: !usable && 'GNU timeout, Linux only' }, () => {
+test("a failing part's own exit lands in the summary, and the summary and the proof fail", { skip: !usable && 'needs bash 4.4 or later and timeout on PATH' }, () => {
   const r = proof({ test: 'echo the-failing-part-ran; exit 3', harness: 'echo the-passing-part-ran' });
   assert.match(r.summary, /^\S+ npm-test exit 3 /m, r.summary);
   assert.match(r.summary, /^\S+ harness exit 0 /m, r.summary);
@@ -47,7 +49,7 @@ test("a failing part's own exit lands in the summary, and the summary and the pr
   assert.match(r.part('npm-test'), /== npm-test exit 3 /);
 });
 
-test('every part exiting 0 is the only pass', { skip: !usable && 'GNU timeout, Linux only' }, () => {
+test('every part exiting 0 is the only pass', { skip: !usable && 'needs bash 4.4 or later and timeout on PATH' }, () => {
   const r = proof({ test: 'true', harness: 'true' });
   assert.match(r.summary, /^\S+ npm-test exit 0 /m);
   assert.match(r.summary, /^\S+ harness exit 0 /m);
@@ -55,14 +57,14 @@ test('every part exiting 0 is the only pass', { skip: !usable && 'GNU timeout, L
   assert.equal(r.status, 0, r.said);
 });
 
-test('a part the hold kept from running fails the proof, never passes it', { skip: !usable && 'GNU timeout, Linux only' }, () => {
+test('a part the hold kept from running fails the proof, never passes it', { skip: !usable && 'needs bash 4.4 or later and timeout on PATH' }, () => {
   const r = proof({ test: 'true', harness: 'true', hold: true });
   assert.match(r.summary, /npm-test not run: the hold \S+ is present/);
   assert.match(r.summary.trim().split('\n').at(-1), /^proof: FAIL: npm-test not run, harness not run$/);
   assert.notEqual(r.status, 0);
 });
 
-test('an unknown part is refused before anything runs', { skip: !usable && 'GNU timeout, Linux only' }, () => {
+test('an unknown part is refused before anything runs', { skip: !usable && 'needs bash 4.4 or later and timeout on PATH' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'cua171-proof-'));
   try {
     const run = spawnSync('bash', [PROOF, join(dir, 'out'), dir], { encoding: 'utf8', env: { ...process.env, PROOF_PARTS: 'npm-test,no-such-part' } });

@@ -35,6 +35,4 @@ Working rules:
   the owner, a TCC grant, branded Chrome or the owner's real profile, or its own state (`scripts/mini-rules.mjs`'s
   header). A change that moves a sandbox fingerprint on purpose re-records
   `docs/evidence/2026-10-18-hosted-macos-gate/baseline/` in the same pull request.
-- Board Write Hard Gate: issue creation and every state/edge change MUST go through the doperpowers issue-tracker
-  scripts, never raw `gh issue edit` for `status:*` labels or sub-issue/dependency edges. At registration, category +
-  status + parent + blocked-by are each either set or consciously N/A; silence is not N/A.
+- The board is this repository's GitHub issues, worked through the `task` CLI as the `task:tickets` skill describes.

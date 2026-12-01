@@ -129,6 +129,7 @@ class FakeElement {
   *descendants() { for (const child of this.children) { yield child; yield* child.descendants(); } }
   scrollIntoView(options) { this.scrolls.push(options); }
   getBoundingClientRect() { return {...this.rect}; }
+  getClientRects() { return this.visible ? [this.getBoundingClientRect()] : []; }
   get clientWidth() { return 300; }
   get clientHeight() { return 150; }
 }

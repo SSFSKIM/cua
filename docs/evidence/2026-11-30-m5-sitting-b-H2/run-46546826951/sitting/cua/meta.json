@@ -1,0 +1,1379 @@
+{
+  "schema": "native-mac-1",
+  "suite": "native-mac",
+  "device": "hosted-macos",
+  "platform": "darwin",
+  "host": "cua",
+  "engine": "cua",
+  "sitting": "2026-12-01T00:55:43.893Z",
+  "commit": "fed21b7e6667635ecd6505fa24072870fa48c2c6",
+  "approvedRuntime": "/Users/runner/Library/Application Support/cua",
+  "approvedEngine": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+  "started": "2026-12-01T00:58:56.200Z",
+  "plan": {
+    "scenes": [
+      "textedit",
+      "finder",
+      "chrome",
+      "electron"
+    ]
+  },
+  "problems": [],
+  "scenes": {
+    "textedit": {
+      "sideReads": [
+        {
+          "read": "observe",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "y": 78,
+            "height": 877,
+            "x": 213,
+            "width": 507
+          },
+          "timings": {
+            "watchedProcesses": 1,
+            "totalMs": 71.423,
+            "windowMs": 0.115,
+            "actionsMs": 7.758,
+            "screenshotWindowsListedMs": 0.581,
+            "resolveMs": 0.015,
+            "screenshotContentCached": true,
+            "focusMs": 0.889,
+            "monitorMs": 0.692,
+            "nullLabelSlots": 0,
+            "prepareMs": 0.319,
+            "focusableMs": 2.584,
+            "screenshotWindowNumberMs": 0.15,
+            "stalePointRecordMs": 0.399,
+            "screenshotJoinMs": 0.003,
+            "walkMs": 65.812,
+            "attributesMs": 43.429,
+            "screenshotReleaseWaitMs": 0.002,
+            "settableMs": 2.642,
+            "menuBarMs": 0.53,
+            "screenshotCaptureMs": 30.234,
+            "nodes": 59,
+            "estimatedBytes": 37941,
+            "chromiumReadyMs": 0.002,
+            "screenshotWriteMs": 0.387,
+            "markdownFetches": 1,
+            "screenshotEncodeMs": 3.711,
+            "actionDescriptionsMs": 0.053,
+            "screenshotWindowListMs": 0.573,
+            "webShaped": false,
+            "markdownMs": 0.76,
+            "fetchFailures": 0
+          }
+        },
+        {
+          "read": "verify",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "y": 78,
+            "height": 877,
+            "x": 213,
+            "width": 507
+          },
+          "timings": {
+            "watchedProcesses": 1,
+            "screenshotWindowsListedMs": 0.68,
+            "windowMs": 0.074,
+            "actionsMs": 7.532,
+            "totalMs": 78.012,
+            "resolveMs": 0.007,
+            "screenshotContentCached": true,
+            "focusMs": 0.705,
+            "monitorMs": 0.254,
+            "nullLabelSlots": 0,
+            "prepareMs": 0.289,
+            "focusableMs": 2.671,
+            "screenshotWindowNumberMs": 0.075,
+            "stalePointRecordMs": 0.336,
+            "screenshotJoinMs": 0.002,
+            "walkMs": 73.894,
+            "attributesMs": 47.689,
+            "screenshotReleaseWaitMs": 0.003,
+            "settableMs": 8.502,
+            "menuBarMs": 0.624,
+            "screenshotCaptureMs": 31.438,
+            "nodes": 59,
+            "screenshotWriteMs": 1.167,
+            "estimatedBytes": 37941,
+            "chromiumReadyMs": 0.001,
+            "markdownFetches": 1,
+            "screenshotEncodeMs": 3.846,
+            "actionDescriptionsMs": 0.054,
+            "screenshotWindowListMs": 0.311,
+            "webShaped": false,
+            "markdownMs": 0.388,
+            "fetchFailures": 0
+          }
+        },
+        {
+          "read": "verify",
+          "step": "action",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "width": 507,
+            "height": 877,
+            "x": 213,
+            "y": 78
+          },
+          "timings": {
+            "screenshotContentCached": true,
+            "actionDescriptionsMs": 0.226,
+            "screenshotJoinMs": 0.003,
+            "resolveMs": 0.012,
+            "screenshotWindowsListedMs": 0.437,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.398,
+            "screenshotWriteMs": 0.484,
+            "screenshotWindowNumberMs": 0.12,
+            "stalePointRecordMs": 0.654,
+            "totalMs": 71.993,
+            "focusableMs": 2.552,
+            "nodes": 59,
+            "menuBarMs": 0.477,
+            "screenshotEncodeMs": 4.243,
+            "estimatedBytes": 37941,
+            "watchedProcesses": 1,
+            "markdownMs": 0.44,
+            "attributesMs": 43.5,
+            "actionsMs": 7.849,
+            "fetchFailures": 0,
+            "prepareMs": 0.388,
+            "screenshotReleaseWaitMs": 0.003,
+            "chromiumReadyMs": 0.002,
+            "focusMs": 1.285,
+            "screenshotWindowListMs": 0.286,
+            "markdownFetches": 1,
+            "webShaped": false,
+            "windowMs": 0.149,
+            "settableMs": 3.485,
+            "screenshotCaptureMs": 34.086,
+            "walkMs": 66.686
+          }
+        }
+      ],
+      "placement": {
+        "alerts": [
+          {
+            "x": 893,
+            "y": 244,
+            "width": 260,
+            "height": 364
+          },
+          {
+            "x": 830,
+            "y": 188,
+            "width": 260,
+            "height": 348
+          }
+        ],
+        "displays": [
+          {
+            "height": 1080,
+            "width": 1920,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "windows": [
+          {
+            "scene": "textedit",
+            "number": 139,
+            "from": {
+              "x": 213,
+              "y": 78,
+              "width": 507,
+              "height": 877
+            },
+            "moved": false
+          }
+        ]
+      },
+      "fixedAttempts": 1,
+      "frame": {
+        "y": 78,
+        "height": 877,
+        "x": 213,
+        "width": 507
+      },
+      "recorded": true,
+      "takeDown": {
+        "attempts": 1,
+        "failures": [],
+        "down": true
+      }
+    },
+    "finder": {
+      "sideReads": [
+        {
+          "read": "observe",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "height": 520,
+            "y": 80,
+            "x": 22,
+            "width": 800
+          },
+          "timings": {
+            "screenshotContentCached": true,
+            "actionDescriptionsMs": 0.419,
+            "screenshotJoinMs": 0.007,
+            "resolveMs": 0.025,
+            "selectableMs": 7.833,
+            "screenshotWindowsListedMs": 0.836,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.453,
+            "screenshotWriteMs": 0.517,
+            "disclosableMs": 1.234,
+            "stalePointRecordMs": 2.841,
+            "screenshotWindowNumberMs": 0.18,
+            "focusableMs": 18.302,
+            "nodes": 263,
+            "menuBarMs": 0.383,
+            "totalMs": 233.16,
+            "screenshotEncodeMs": 4.732,
+            "estimatedBytes": 176773,
+            "watchedProcesses": 1,
+            "markdownMs": 6.355,
+            "attributesMs": 128.454,
+            "actionsMs": 30.137,
+            "fetchFailures": 0,
+            "prepareMs": 0.255,
+            "screenshotReleaseWaitMs": 0.002,
+            "chromiumReadyMs": 0.001,
+            "focusMs": 0.561,
+            "markdownFetches": 22,
+            "screenshotWindowListMs": 0.383,
+            "settableMs": 8.225,
+            "windowMs": 0.121,
+            "webShaped": false,
+            "screenshotCaptureMs": 23.734,
+            "widthMs": 0.184,
+            "walkMs": 225.86
+          }
+        },
+        {
+          "read": "verify",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "height": 520,
+            "y": 80,
+            "x": 22,
+            "width": 800
+          },
+          "timings": {
+            "screenshotContentCached": true,
+            "actionDescriptionsMs": 0.185,
+            "screenshotJoinMs": 0.002,
+            "resolveMs": 0.013,
+            "selectableMs": 7.441,
+            "screenshotWindowsListedMs": 0.513,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.698,
+            "screenshotWriteMs": 1.096,
+            "screenshotWindowNumberMs": 0.107,
+            "stalePointRecordMs": 1.315,
+            "totalMs": 177.681,
+            "focusableMs": 12.386,
+            "nodes": 263,
+            "menuBarMs": 0.356,
+            "disclosableMs": 1.363,
+            "screenshotEncodeMs": 5.543,
+            "estimatedBytes": 176773,
+            "watchedProcesses": 1,
+            "markdownMs": 6.105,
+            "attributesMs": 96.421,
+            "actionsMs": 20.902,
+            "fetchFailures": 0,
+            "prepareMs": 0.349,
+            "screenshotReleaseWaitMs": 0.002,
+            "chromiumReadyMs": 0.014,
+            "focusMs": 0.385,
+            "markdownFetches": 22,
+            "screenshotWindowListMs": 0.371,
+            "webShaped": false,
+            "widthMs": 0.39,
+            "windowMs": 0.181,
+            "screenshotCaptureMs": 29.064,
+            "settableMs": 6.128,
+            "walkMs": 172.27
+          }
+        },
+        {
+          "read": "verify",
+          "step": "action",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "width": 800,
+            "height": 520,
+            "y": 80,
+            "x": 22
+          },
+          "timings": {
+            "screenshotContentCached": true,
+            "actionDescriptionsMs": 0.389,
+            "screenshotJoinMs": 0.002,
+            "resolveMs": 0.025,
+            "selectableMs": 8.149,
+            "screenshotWindowsListedMs": 0.39,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.213,
+            "screenshotWriteMs": 0.86,
+            "screenshotWindowNumberMs": 0.067,
+            "stalePointRecordMs": 1.747,
+            "disclosableMs": 1.224,
+            "focusableMs": 14.685,
+            "nodes": 263,
+            "menuBarMs": 0.242,
+            "totalMs": 211.467,
+            "screenshotEncodeMs": 5.979,
+            "estimatedBytes": 176772,
+            "watchedProcesses": 1,
+            "markdownMs": 6.715,
+            "attributesMs": 116.498,
+            "fetchFailures": 0,
+            "actionsMs": 26.342,
+            "prepareMs": 0.217,
+            "screenshotReleaseWaitMs": 0.001,
+            "chromiumReadyMs": 0.001,
+            "focusMs": 0.437,
+            "screenshotWindowListMs": 0.255,
+            "markdownFetches": 22,
+            "settableMs": 6.934,
+            "windowMs": 0.096,
+            "webShaped": false,
+            "screenshotCaptureMs": 27.129,
+            "walkMs": 206.68,
+            "widthMs": 0.238
+          }
+        }
+      ],
+      "placement": {
+        "alerts": [
+          {
+            "x": 893,
+            "y": 244,
+            "width": 260,
+            "height": 364
+          },
+          {
+            "x": 830,
+            "y": 188,
+            "width": 260,
+            "height": 348
+          }
+        ],
+        "displays": [
+          {
+            "height": 1080,
+            "width": 1920,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "windows": [
+          {
+            "scene": "finder",
+            "number": 149,
+            "from": {
+              "x": 22,
+              "y": 80,
+              "width": 800,
+              "height": 520
+            },
+            "moved": false
+          }
+        ]
+      },
+      "fixedAttempts": 1,
+      "frame": {
+        "height": 520,
+        "y": 80,
+        "x": 22,
+        "width": 800
+      },
+      "recorded": true,
+      "takeDown": {
+        "attempts": 1,
+        "failures": [],
+        "down": true
+      }
+    },
+    "chrome": {
+      "sideReads": [
+        {
+          "read": "observe",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "height": 760,
+            "width": 800,
+            "y": 60,
+            "x": 22
+          },
+          "timings": {
+            "chromiumCheckMs": 0.44,
+            "screenshotContentCached": true,
+            "enablementPrior": "owned",
+            "actionDescriptionsMs": 0.049,
+            "screenshotJoinMs": 0.003,
+            "resolveMs": 0.008,
+            "selectableMs": 4.566,
+            "enableMs": 0.023,
+            "screenshotWindowsListedMs": 0.38,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.207,
+            "screenshotWriteMs": 0.48,
+            "screenshotWindowNumberMs": 0.098,
+            "stalePointRecordMs": 0.94,
+            "totalMs": 67.805,
+            "focusableMs": 4.478,
+            "nodes": 93,
+            "menuBarMs": 0.294,
+            "disclosableMs": 1.767,
+            "screenshotEncodeMs": 2.45,
+            "estimatedBytes": 63689,
+            "watchedProcesses": 1,
+            "webAreaSeen": true,
+            "attributesMs": 33.257,
+            "markdownMs": 0.272,
+            "fetchFailures": 0,
+            "actionsMs": 9.249,
+            "prepareMs": 0.166,
+            "chromium": true,
+            "screenshotReleaseWaitMs": 0.001,
+            "chromiumReadyMs": 0.001,
+            "focusMs": 0.574,
+            "markdownFetches": 1,
+            "screenshotWindowListMs": 0.183,
+            "appRoleReadMs": 0.315,
+            "webShaped": true,
+            "windowMs": 0.105,
+            "settableMs": 0.274,
+            "screenshotCaptureMs": 33.31,
+            "walkMs": 62.809
+          }
+        },
+        {
+          "read": "verify",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "y": 60,
+            "x": 22,
+            "height": 760,
+            "width": 800
+          },
+          "timings": {
+            "chromiumCheckMs": 0.665,
+            "screenshotContentCached": true,
+            "enablementPrior": "owned",
+            "actionDescriptionsMs": 0.046,
+            "screenshotJoinMs": 0.003,
+            "resolveMs": 0.011,
+            "selectableMs": 4.594,
+            "screenshotWindowsListedMs": 0.641,
+            "enableMs": 0.022,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.217,
+            "screenshotWriteMs": 0.854,
+            "disclosableMs": 2.304,
+            "stalePointRecordMs": 1.112,
+            "totalMs": 152.104,
+            "focusableMs": 5.229,
+            "nodes": 93,
+            "menuBarMs": 0.661,
+            "screenshotWindowNumberMs": 0.153,
+            "screenshotEncodeMs": 5.902,
+            "webAreaSeen": true,
+            "watchedProcesses": 1,
+            "markdownMs": 0.243,
+            "estimatedBytes": 63689,
+            "attributesMs": 69.325,
+            "fetchFailures": 0,
+            "actionsMs": 16.827,
+            "prepareMs": 0.247,
+            "chromium": true,
+            "screenshotReleaseWaitMs": 0.002,
+            "chromiumReadyMs": 0.002,
+            "focusMs": 0.923,
+            "markdownFetches": 1,
+            "screenshotWindowListMs": 0.291,
+            "appRoleReadMs": 0.18,
+            "webShaped": true,
+            "windowMs": 0.081,
+            "settableMs": 0.211,
+            "screenshotCaptureMs": 49.31,
+            "walkMs": 146.393
+          }
+        },
+        {
+          "read": "verify",
+          "step": "action",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "height": 760,
+            "width": 800,
+            "y": 60,
+            "x": 22
+          },
+          "timings": {
+            "chromiumCheckMs": 0.725,
+            "enablementPrior": "owned",
+            "screenshotContentCached": true,
+            "actionDescriptionsMs": 0.077,
+            "screenshotJoinMs": 0.003,
+            "resolveMs": 0.009,
+            "selectableMs": 5.787,
+            "screenshotWindowsListedMs": 0.88,
+            "enableMs": 0.018,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.613,
+            "screenshotWriteMs": 0.867,
+            "screenshotWindowNumberMs": 0.143,
+            "disclosableMs": 2.933,
+            "totalMs": 102.012,
+            "focusableMs": 5.658,
+            "nodes": 93,
+            "stalePointRecordMs": 1.044,
+            "menuBarMs": 0.333,
+            "screenshotEncodeMs": 4.076,
+            "webAreaSeen": true,
+            "watchedProcesses": 1,
+            "estimatedBytes": 63689,
+            "attributesMs": 50.374,
+            "markdownMs": 0.35,
+            "actionsMs": 13.523,
+            "fetchFailures": 0,
+            "prepareMs": 0.358,
+            "chromium": true,
+            "screenshotReleaseWaitMs": 0.002,
+            "chromiumReadyMs": 0.002,
+            "focusMs": 0.892,
+            "markdownFetches": 1,
+            "screenshotWindowListMs": 0.394,
+            "appRoleReadMs": 0.246,
+            "webShaped": true,
+            "settableMs": 0.146,
+            "windowMs": 0.074,
+            "screenshotCaptureMs": 43.077,
+            "walkMs": 95.644
+          }
+        }
+      ],
+      "placement": {
+        "alerts": [
+          {
+            "x": 893,
+            "y": 244,
+            "width": 260,
+            "height": 364
+          },
+          {
+            "x": 830,
+            "y": 188,
+            "width": 260,
+            "height": 348
+          }
+        ],
+        "displays": [
+          {
+            "height": 1080,
+            "width": 1920,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "windows": [
+          {
+            "scene": "chrome",
+            "number": 164,
+            "from": {
+              "x": 22,
+              "y": 60,
+              "width": 800,
+              "height": 760
+            },
+            "moved": false
+          }
+        ]
+      },
+      "fixedAttempts": 1,
+      "frame": {
+        "y": 60,
+        "x": 22,
+        "height": 760,
+        "width": 800
+      },
+      "recorded": true,
+      "takeDown": {
+        "attempts": 1,
+        "failures": [],
+        "down": true
+      }
+    },
+    "electron": {
+      "sideReads": [
+        {
+          "read": "observe",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "width": 720,
+            "x": 102,
+            "height": 560,
+            "y": 100
+          },
+          "timings": {
+            "chromiumCheckMs": 0.814,
+            "screenshotContentCached": true,
+            "enablementPrior": "owned",
+            "actionDescriptionsMs": 0.178,
+            "screenshotJoinMs": 9.269,
+            "resolveMs": 0.006,
+            "selectableMs": 0.819,
+            "screenshotWindowsListedMs": 0.573,
+            "enableMs": 0.036,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.451,
+            "screenshotWriteMs": 0.804,
+            "screenshotWindowNumberMs": 0.049,
+            "disclosableMs": 0.672,
+            "totalMs": 38.136,
+            "focusableMs": 1.657,
+            "nodes": 32,
+            "menuBarMs": 0.578,
+            "stalePointRecordMs": 0.19,
+            "screenshotEncodeMs": 2.078,
+            "webAreaSeen": true,
+            "estimatedBytes": 21452,
+            "watchedProcesses": 1,
+            "attributesMs": 12.872,
+            "fetchFailures": 0,
+            "actionsMs": 4.354,
+            "prepareMs": 0.224,
+            "chromium": true,
+            "screenshotReleaseWaitMs": 0.001,
+            "chromiumReadyMs": 0.003,
+            "focusMs": 0.617,
+            "screenshotWindowListMs": 0.194,
+            "markdownFetches": 0,
+            "appRoleReadMs": 0.386,
+            "settableMs": 0.037,
+            "webShaped": true,
+            "windowMs": 0.137,
+            "screenshotCaptureMs": 30.269,
+            "walkMs": 23.924
+          }
+        },
+        {
+          "read": "verify",
+          "step": "fixed 1",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "height": 560,
+            "y": 100,
+            "width": 720,
+            "x": 102
+          },
+          "timings": {
+            "chromiumCheckMs": 0.535,
+            "screenshotContentCached": true,
+            "enablementPrior": "owned",
+            "actionDescriptionsMs": 0.042,
+            "screenshotJoinMs": 2.206,
+            "resolveMs": 0.005,
+            "selectableMs": 1.278,
+            "screenshotWindowsListedMs": 0.372,
+            "enableMs": 0.021,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.214,
+            "screenshotWriteMs": 0.373,
+            "screenshotWindowNumberMs": 0.044,
+            "disclosableMs": 0.63,
+            "totalMs": 28.96,
+            "focusableMs": 1.187,
+            "nodes": 32,
+            "menuBarMs": 0.207,
+            "stalePointRecordMs": 0.216,
+            "screenshotEncodeMs": 1.938,
+            "webAreaSeen": true,
+            "estimatedBytes": 21452,
+            "watchedProcesses": 1,
+            "attributesMs": 13.059,
+            "fetchFailures": 0,
+            "actionsMs": 2.616,
+            "prepareMs": 0.244,
+            "chromium": true,
+            "screenshotReleaseWaitMs": 0.001,
+            "chromiumReadyMs": 0.001,
+            "focusMs": 0.312,
+            "screenshotWindowListMs": 0.201,
+            "markdownFetches": 0,
+            "appRoleReadMs": 0.143,
+            "settableMs": 0.113,
+            "webShaped": true,
+            "windowMs": 0.063,
+            "screenshotCaptureMs": 23.238,
+            "walkMs": 22.469
+          }
+        },
+        {
+          "read": "verify",
+          "step": "action",
+          "engine": "cua",
+          "problems": [],
+          "frame": {
+            "x": 102,
+            "height": 560,
+            "y": 100,
+            "width": 720
+          },
+          "timings": {
+            "chromiumCheckMs": 0.723,
+            "screenshotContentCached": true,
+            "enablementPrior": "owned",
+            "actionDescriptionsMs": 0.063,
+            "screenshotJoinMs": 5.197,
+            "resolveMs": 0.008,
+            "selectableMs": 0.946,
+            "enableMs": 0.029,
+            "screenshotWindowsListedMs": 0.467,
+            "nullLabelSlots": 0,
+            "monitorMs": 0.23,
+            "screenshotWriteMs": 0.808,
+            "screenshotWindowNumberMs": 0.057,
+            "stalePointRecordMs": 0.353,
+            "disclosableMs": 0.944,
+            "focusableMs": 1.6,
+            "nodes": 32,
+            "menuBarMs": 0.21,
+            "totalMs": 28.476,
+            "screenshotEncodeMs": 1.995,
+            "estimatedBytes": 21451,
+            "webAreaSeen": true,
+            "watchedProcesses": 1,
+            "attributesMs": 10.493,
+            "fetchFailures": 0,
+            "actionsMs": 2.447,
+            "prepareMs": 0.216,
+            "chromium": true,
+            "screenshotReleaseWaitMs": 0.001,
+            "chromiumReadyMs": 0.002,
+            "focusMs": 0.4,
+            "markdownFetches": 0,
+            "screenshotWindowListMs": 0.187,
+            "appRoleReadMs": 0.142,
+            "settableMs": 0.07,
+            "windowMs": 0.069,
+            "webShaped": true,
+            "screenshotCaptureMs": 21.323,
+            "walkMs": 19.343
+          }
+        }
+      ],
+      "placement": {
+        "alerts": [
+          {
+            "x": 893,
+            "y": 244,
+            "width": 260,
+            "height": 364
+          },
+          {
+            "x": 830,
+            "y": 188,
+            "width": 260,
+            "height": 348
+          }
+        ],
+        "displays": [
+          {
+            "height": 1080,
+            "width": 1920,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "windows": [
+          {
+            "scene": "electron",
+            "number": 182,
+            "from": {
+              "x": 102,
+              "y": 100,
+              "width": 720,
+              "height": 560
+            },
+            "moved": false
+          }
+        ]
+      },
+      "fixedAttempts": 1,
+      "frame": {
+        "height": 560,
+        "y": 100,
+        "width": 720,
+        "x": 102
+      },
+      "recorded": true,
+      "takeDown": {
+        "attempts": 1,
+        "failures": [],
+        "down": true
+      }
+    }
+  },
+  "elicitations": [
+    {
+      "t": "2026-12-01T00:59:14.361Z",
+      "app": "com.apple.TextEdit",
+      "action": "accept"
+    },
+    {
+      "t": "2026-12-01T01:00:01.794Z",
+      "app": "com.apple.finder",
+      "action": "accept"
+    },
+    {
+      "t": "2026-12-01T01:00:47.775Z",
+      "app": "com.google.chrome.for.testing",
+      "action": "accept"
+    },
+    {
+      "t": "2026-12-01T01:01:08.634Z",
+      "app": "io.github.ssfskim.cua.fixture.electron",
+      "action": "accept"
+    }
+  ],
+  "complete": true,
+  "harness": {
+    "commit": "fed21b7e6667635ecd6505fa24072870fa48c2c6",
+    "dirty": false
+  },
+  "frontmost": {
+    "bundleId": "com.apple.UserNotificationCenter",
+    "putBack": {
+      "reactivated": true,
+      "inFront": true
+    }
+  },
+  "fixtures": {
+    "chrome": {
+      "version": "155.0.8059.84"
+    },
+    "electron": {
+      "electronVersion": "44.9.0",
+      "sourceHash": "1357256d7cf8"
+    }
+  },
+  "engineStop": {
+    "start": {
+      "wasRunning": false
+    },
+    "end": {
+      "wasRunning": true,
+      "pid": 14430
+    }
+  },
+  "runtimeRelease": "26.928.40906-darwin-arm64",
+  "checkoutBuild": "4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693",
+  "approved": {
+    "build": "4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693",
+    "engineVersion": "0.3.7",
+    "signature": {
+      "kind": "adhoc",
+      "identityMatches": null
+    }
+  },
+  "hardware": {
+    "model": "VirtualMac2,1",
+    "chip": "Apple M1 (Virtual)",
+    "memoryBytes": 7516192768
+  },
+  "os": {
+    "name": "macOS",
+    "version": "27.0.1",
+    "build": "26A434"
+  },
+  "display": null,
+  "hosted": true,
+  "runner": {
+    "kind": "github-hosted",
+    "image": {
+      "name": "macos27",
+      "version": "20261123.0387.2"
+    },
+    "run": {
+      "id": "46546826951",
+      "attempt": "1"
+    },
+    "vm": {
+      "id": "2da23f10-1fb5-4363-bc5e-20dd996c74c8",
+      "platformUuid": "C5A3496E-6140-5911-9168-E007A05F9861",
+      "bootedAt": "2026-12-01T00:50:49.000Z"
+    },
+    "install": {
+      "home": "/Users/runner/Library/Application Support/cua",
+      "release": "26.928.40906-darwin-arm64"
+    },
+    "engine": {
+      "bundle": "/Users/runner/Library/Application Support/cua/engine/cua Engine.app",
+      "build": "4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693",
+      "engineVersion": "0.3.7"
+    },
+    "writtenAt": "2026-12-01T00:55:38.092Z"
+  },
+  "venue": {
+    "alerts": [
+      {
+        "number": 58,
+        "bounds": {
+          "height": 364,
+          "width": 260,
+          "x": 893,
+          "y": 244
+        }
+      },
+      {
+        "number": 32,
+        "bounds": {
+          "height": 348,
+          "width": 260,
+          "x": 830,
+          "y": 188
+        }
+      }
+    ],
+    "display": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "frames": {
+      "chrome": {
+        "x": 22,
+        "y": 60,
+        "width": 800,
+        "height": 760
+      },
+      "electron": {
+        "x": 102,
+        "y": 100,
+        "width": 720,
+        "height": 560
+      },
+      "finder": {
+        "x": 22,
+        "y": 80,
+        "width": 800,
+        "height": 520
+      },
+      "openPanel": {
+        "x": 80,
+        "y": 80,
+        "width": 720,
+        "height": 440
+      }
+    },
+    "textEdit": {
+      "domain": "com.apple.TextEdit",
+      "container": "/Users/runner/Library/Containers/com.apple.TextEdit/Data/Library/Preferences/com.apple.TextEdit",
+      "writes": [
+        {
+          "key": "WidthInChars",
+          "value": "60",
+          "written": true,
+          "readBack": "60",
+          "container": {
+            "readBack": "60",
+            "readBackBefore": null,
+            "written": true
+          },
+          "matched": true
+        },
+        {
+          "key": "NSRequiresOpenUntitledWindowAtLaunch",
+          "value": "NO",
+          "readsAs": "0",
+          "written": true,
+          "readBack": "0",
+          "container": {
+            "readBack": "0"
+          },
+          "matched": true
+        },
+        {
+          "key": "ApplePersistenceIgnoreState",
+          "value": "YES",
+          "readsAs": "1",
+          "written": true,
+          "readBack": "1",
+          "container": {
+            "readBack": "1"
+          },
+          "matched": true
+        },
+        {
+          "key": "NSWindow Frame NSNavPanelAutosaveName",
+          "value": "80 560 720 440 0 0 1920 1055 ",
+          "written": true,
+          "readBack": "80 560 720 440 0 0 1920 1055",
+          "container": {
+            "readBack": "80 560 720 440 0 0 1920 1055"
+          },
+          "matched": true
+        },
+        {
+          "key": "NSNavPanelExpandedSizeForOpenMode",
+          "value": "{720, 440}",
+          "written": true,
+          "readBack": "{720, 440}",
+          "container": {
+            "readBack": "{720, 440}"
+          },
+          "matched": true
+        }
+      ],
+      "ok": true,
+      "savedState": [
+        {
+          "path": "/Users/runner/Library/Saved Application State/com.apple.TextEdit.savedState",
+          "existed": false,
+          "removed": false
+        }
+      ]
+    },
+    "textEditDocument": {
+      "document": "cua-scene.rtf",
+      "view": {
+        "width": 480,
+        "height": 792
+      },
+      "controlWords": "\\vieww9600\\viewh15840",
+      "sha256": {
+        "default": {
+          "mini": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+          "hosted": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd"
+        },
+        "wide-page": {
+          "mini": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3",
+          "hosted": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+        }
+      }
+    },
+    "differences": [
+      {
+        "scene": "chrome",
+        "mini": {
+          "x": 80,
+          "y": 60,
+          "width": 1000,
+          "height": 760
+        },
+        "hosted": {
+          "x": 22,
+          "y": 60,
+          "width": 800,
+          "height": 760
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 58 (893,244 260x364), alert 32 (830,188 260x348); the mini's 80,60 1000x760 would overlap them; Chrome is 800x760 on a hosted runner (ruling 1169); the frame 22,60 800x760",
+        "grounding": "window points grounded on the notes field's frame as read in the run's window, toolbar and infobars whatever they are (../native-matrix/plan.mjs chromeDragFromField, ruling 1226); a frame not read leaves the drag invalid",
+        "cells": [
+          "chrome/frontmost/drag.select",
+          "chrome/background/drag.select@textedit",
+          "native-mac chrome (its tree: the page in the window, both lanes alike)"
+        ]
+      },
+      {
+        "scene": "electron",
+        "mini": {
+          "x": 140,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "hosted": {
+          "x": 102,
+          "y": 100,
+          "width": 720,
+          "height": 560
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 58 (893,244 260x364), alert 32 (830,188 260x348); the mini's 140,100 720x560 would overlap them; the frame 102,100 720x560",
+        "grounding": "window points on the fixture's size, unchanged at 720x560: its drag's layout (ELECTRON_FIELD_LAYOUT) holds as it is; #259's point is grounded on the field's frame as read (../native-matrix/plan.mjs electronPointFromField, ruling 1228); only the origin moved",
+        "cells": [
+          "electron/frontmost/drag.select",
+          "electron/frontmost/click.point",
+          "electron/background/drag.select@finder",
+          "native-mac electron (its tree)"
+        ]
+      },
+      {
+        "scene": "finder",
+        "mini": {
+          "x": 80,
+          "y": 80,
+          "width": 920,
+          "height": 520
+        },
+        "hosted": {
+          "x": 22,
+          "y": 80,
+          "width": 800,
+          "height": 520
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 58 (893,244 260x364), alert 32 (830,188 260x348); the mini's 80,80 920x520 would overlap them; the frame 22,80 800x520",
+        "grounding": "element-addressed rows; the height is the mini's, so the same rows are visible",
+        "cells": [
+          "finder/frontmost/click.row",
+          "finder/frontmost/pressKey.down",
+          "finder/frontmost/typeText.typeSelect",
+          "finder/frontmost/scroll.down",
+          "finder/frontmost/performSecondaryAction.down",
+          "finder/background/click.row@textedit",
+          "finder/background/pressKey.down@textedit",
+          "finder/background/typeText.typeSelect@textedit",
+          "finder/background/scroll.down@textedit",
+          "finder/background/performSecondaryAction.down@textedit",
+          "finder/background/click.row@electron",
+          "finder/background/pressKey.down@electron",
+          "finder/background/typeText.typeSelect@electron",
+          "finder/background/scroll.down@electron",
+          "finder/background/performSecondaryAction.down@electron",
+          "native-mac finder (its tree: the rows its height shows; the diff pairs equal frames only)"
+        ]
+      },
+      {
+        "scene": "textedit",
+        "mini": {
+          "WidthInChars": 75,
+          "NSRequiresOpenUntitledWindowAtLaunch": "YES (AppKit's default)",
+          "ApplePersistenceIgnoreState": "NO (AppKit's default: windows restored)"
+        },
+        "hosted": {
+          "WidthInChars": 60,
+          "NSRequiresOpenUntitledWindowAtLaunch": "NO",
+          "ApplePersistenceIgnoreState": "YES",
+          "saved application state": "to be removed after the warm-ups, outside the container (venue.textEdit.savedState says what was)"
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 58 (893,244 260x364), alert 32 (830,188 260x348); at 1920x1080 TextEdit's default width put its new document at 242,107 603x505 (pilot A, run 45252131587), over alert 31; its origin is AppKit's cascade, read back by each run; the untitled document AppKit opens at launch stood at 241,87 586x488 on the runner's first TextEdit launch and 213,78 387x505 on the next (pilot A, run 45272465181), so none is opened (the design session); vv-1's launch window again stood at 241,87 586x488 with that key in force and its new document took 603x505, the default width, though the domain read WidthInChars 60 back (pilot A's re-run, run 45277221729): a window the warm-ups' saved state restored, and a domain write the sandboxed TextEdit does not read, so restoration is turned off, removing the saved state outside the container is attempted (venue.textEdit.savedState records the outcome) and every key is read back from TextEdit's container",
+        "grounding": "fractions of the document window (its drag) and its own rows: valid at any width the text view fills, the prepare's clicks proving each end",
+        "cells": [
+          "textedit/frontmost/drag.select",
+          "textedit/background/drag.select@finder",
+          "textedit/background/drag.select@chrome",
+          "native-mac textedit (its tree)"
+        ]
+      },
+      {
+        "scene": "textedit document",
+        "mini": {
+          "view size": "none: TextEdit takes the paper's width",
+          "sha256 default": "e3703ac3a303696332910efb44330a6604f403849695ca011bfacf2a23ad4a76",
+          "sha256 wide-page": "e228c76974983f74cbd27e31eefca527584ceb5eac25771eecab205446a391a3"
+        },
+        "hosted": {
+          "view size": "480x792 (\\vieww9600\\viewh15840)",
+          "sha256 default": "dff8383ef0c0a5142279fd1d536a562bff45a4f06be68bbd5d603e270e988ffd",
+          "sha256 wide-page": "f32e9d20e9a2c43fe0f76ebb08e70a0b7e14dbc3b2629e7c913a8af9248e08ef"
+        },
+        "reason": "the scene's cua-scene.rtf, opened as a file with no view size, stood at 213,78 627x877 on both sides (pilot B, run 45274556933): the paper's width, which WidthInChars does not change, its right edge 840 over alert 31; a view 480 wide ends left of the strip's 822 from the cascade origins read so far, one step more; its origin is AppKit's cascade, read back by each run",
+        "grounding": "the window's size only: the file is the mini's with the view size inserted, so its text and attribute runs are the mini's (textutil's text and HTML of both files are equal, test/repl-parity/scenes-mac.test.mjs); the cells' fractions and rows hold as for TextEdit's preferences; the wide page stays wider than the window (its 200% zoom)",
+        "cells": [
+          "textedit/frontmost/drag.select",
+          "textedit/background/drag.select@finder",
+          "textedit/background/drag.select@chrome",
+          "native-mac textedit (its tree)",
+          "hscroll/textedit-wide-page/right (the wide-page layout: its page wider than the window)"
+        ]
+      },
+      {
+        "scene": "openPanel",
+        "mini": "AppKit's: centred on the screen",
+        "hosted": {
+          "x": 80,
+          "y": 80,
+          "width": 720,
+          "height": 440
+        },
+        "reason": "the capture alerts read fresh after the mode switch: alert 58 (893,244 260x364), alert 32 (830,188 260x348); the mini leaves the panel centred, where the alerts are; the frame 80,80 720x440",
+        "grounding": "element-addressed (its Cancel, its search field, the Save sheet's name field, A's New Document): the frame decides only whether the guard refuses them; on a hosted runner the matrix moves each opening into the strip by Accessibility (ruling 1195), and a read-back outside it is NO VERDICT venue",
+        "cells": [
+          "openPanel/frontmost/getAXState.panel",
+          "openPanel/frontmost/typeText.search",
+          "openPanel/frontmost/pressKey.escape",
+          "openPanel/frontmost/click.cancel",
+          "openPanel/background/getAXState.panel@finder",
+          "openPanel/background/click.cancel@finder",
+          "savePanel/frontmost/pressKey.escape",
+          "savePanel/frontmost/typeText.name",
+          "savePanel/frontmost/setValue.name",
+          "native-baseline setup.newDocument (the panel at TextEdit's launch, where one shows: the mini's)"
+        ]
+      }
+    ],
+    "inputSources": {
+      "via": "TISEnableInputSource (./input-sources.swift)",
+      "restored": "nothing: the VM is thrown away (ruling 1189)",
+      "sources": [
+        {
+          "id": "com.apple.keylayout.ABC",
+          "selects": true,
+          "enable": {
+            "status": 0
+          },
+          "tis": {
+            "installed": true,
+            "type": "TISTypeKeyboardLayout",
+            "enabled": true,
+            "listed": true,
+            "selectCapable": true
+          },
+          "preference": true,
+          "held": true
+        },
+        {
+          "id": "com.apple.inputmethod.Korean",
+          "selects": false,
+          "enable": {
+            "status": 0
+          },
+          "tis": {
+            "installed": true,
+            "type": "TISTypeKeyboardInputMethodModeEnabled",
+            "enabled": true,
+            "listed": true,
+            "selectCapable": false
+          },
+          "preference": true,
+          "held": true
+        },
+        {
+          "id": "com.apple.inputmethod.Korean.2SetKorean",
+          "selects": true,
+          "enable": {
+            "status": 0
+          },
+          "tis": {
+            "installed": true,
+            "type": "TISTypeKeyboardInputMode",
+            "enabled": true,
+            "listed": true,
+            "selectCapable": true
+          },
+          "preference": true,
+          "held": true
+        }
+      ],
+      "preference": [
+        {
+          "InputSourceKind": "Keyboard Layout",
+          "KeyboardLayout ID": 0,
+          "KeyboardLayout Name": "U.S."
+        },
+        {
+          "Bundle ID": "com.apple.CharacterPaletteIM",
+          "InputSourceKind": "Non Keyboard Input Method"
+        },
+        {
+          "InputSourceKind": "Keyboard Layout",
+          "KeyboardLayout ID": 252,
+          "KeyboardLayout Name": "ABC"
+        },
+        {
+          "Bundle ID": "com.apple.inputmethod.Korean",
+          "InputSourceKind": "Keyboard Input Method"
+        },
+        {
+          "Bundle ID": "com.apple.inputmethod.Korean",
+          "Input Mode": "com.apple.inputmethod.Korean.2SetKorean",
+          "InputSourceKind": "Input Mode"
+        }
+      ],
+      "missing": [],
+      "reads": 1
+    },
+    "keyWindowTrust": {
+      "trusted": true,
+      "via": "loopback ssh"
+    }
+  },
+  "finderBaseline": {
+    "takenAt": "2026-12-01T00:55:45.241Z"
+  },
+  "engineAttestation": {
+    "attested": [
+      {
+        "engine": "cua",
+        "version": "0.3.7",
+        "build": "4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693"
+      }
+    ],
+    "unattested": 0
+  },
+  "hostAttestation": {
+    "host": "cua",
+    "serverInfo": {
+      "name": "cua-repl-host",
+      "version": "0.5.3"
+    },
+    "_meta": {
+      "cua/errorName": null,
+      "cua/serviceMs": 3.941,
+      "codex/nodeReplExecutionDurationMs": 122,
+      "cua/replHost": {
+        "host": "cua",
+        "version": "0.5.3"
+      },
+      "cua/nativeEngine": {
+        "engine": "cua",
+        "version": "0.3.7",
+        "build": "4046722dfa515e9b10243cd4c2e684284ffd36ecbf4895f10d77c2942f83a693"
+      },
+      "cua/taskId": "c43e944e-e350-4924-9036-7c1e3e52e14e",
+      "cua/nativeExecution": {
+        "path": "/Users/runner/Library/Application Support/cua/node/24.22.0/bin/node",
+        "version": "v24.22.0"
+      },
+      "cua/sandboxLaunch": {
+        "launcher": "cua",
+        "tmpdir": "session"
+      }
+    }
+  },
+  "keyWindowRead": {
+    "textedit/action": 1,
+    "finder/action": 1,
+    "chrome/action": 1,
+    "electron/action": 1
+  },
+  "probeSettlement": {
+    "ok": true,
+    "survivors": [],
+    "probeWait": null
+  },
+  "preparationCleanup": {
+    "removed": true
+  },
+  "finished": "2026-12-01T01:01:24.584Z"
+}

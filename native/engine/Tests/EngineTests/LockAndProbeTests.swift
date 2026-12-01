@@ -164,6 +164,30 @@ final class FocusProbeTests: XCTestCase {
     return focusReport(named: named, source: focus.source, now: { clock }, sleep: { clock += $0 })
   }
 
+  /// Ruling 1383's reading: the focused window's role, and with a sheet focused whether its AXParent is the named window
+  /// by pid and bounds, that parent's title leaving as its hash only then (the identity the keystroke probe checks through
+  /// the sheet). A parent unread is reported as unread; no sheet focused reports no parent.
+  func testAFocusedSheetReportsWhetherItsParentIsTheNamedWindow() {
+    let sheetFrame = CGRect(x: 60, y: 48, width: 200, height: 150)
+    func sheetReport(_ parent: ParentWindow?) -> [String: Any] {
+      let source = FocusSource(reading: { FocusReading(appPid: 7, bundleIdentifier: nil, windowPid: 7, windowFrame: sheetFrame, windowTitle: nil, windowRole: "AXSheet",
+                                                       sheetParent: parent) }, focusedElement: { nil })
+      var clock: Double = 0
+      return focusReport(named: named, source: source, now: { clock }, sleep: { clock += $0 })
+    }
+    let onNamed = sheetReport(ParentWindow(pid: 7, frame: named.bounds, title: "notes"))
+    XCTAssertEqual(onNamed["named"] as? Bool, false, "the sheet itself is not the named window")
+    XCTAssertEqual((onNamed["focusedWindow"] as? [String: Any])?["role"] as? String, "AXSheet")
+    XCTAssertEqual((onNamed["sheetParent"] as? [String: Any])?["named"] as? Bool, true)
+    XCTAssertEqual((onNamed["sheetParent"] as? [String: Any])?["titleHash"] as? String, valueHash("notes"))
+    let onOther = sheetReport(ParentWindow(pid: 7, frame: sheetFrame.insetBy(dx: -40, dy: -40), title: "other"))
+    XCTAssertEqual((onOther["sheetParent"] as? [String: Any])?["named"] as? Bool, false)
+    XCTAssertTrue((onOther["sheetParent"] as? [String: Any])?["titleHash"] is NSNull, "never another window's title")
+    XCTAssertTrue(sheetReport(nil)["sheetParent"] is NSNull, "a parent unread")
+    let plain = report(ScriptedFocus(windows: [namedWindow], elementWindows: [namedWindow], value: "x"), named: named)
+    XCTAssertNil(plain["sheetParent"], "no sheet focused")
+  }
+
   /// The value is read only when the focused window is the named one; otherwise it is never read, and only pids and
   /// bounds are reported.
   func testTheValueIsReadOnlyForTheNamedWindow() {

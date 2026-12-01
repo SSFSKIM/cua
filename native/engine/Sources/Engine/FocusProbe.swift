@@ -46,6 +46,18 @@ struct FocusReading {
   let windowPid: pid_t?
   let windowFrame: CGRect?
   var windowTitle: String? = nil
+  /// The focused window's AXRole (nil: unread). An AXSheet is a part of the window it lies on in Accessibility, though
+  /// a window of its own in the window list.
+  var windowRole: String? = nil
+  /// A focused AXSheet's AXParent as read (nil: no sheet focused, or its parent unread): the window it lies on.
+  var sheetParent: ParentWindow? = nil
+}
+
+/// The window a focused sheet lies on, read through the sheet's AXParent: its pid, frame and title, each nil when unread.
+struct ParentWindow: Equatable {
+  let pid: pid_t?
+  let frame: CGRect?
+  let title: String?
 }
 
 /// The SHA-256 of a value's UTF-8, lowercase hex.
@@ -109,11 +121,19 @@ func focusReport(named: NamedWindow?, source: FocusSource, timeoutMs: Double = 1
   let isNamed = named?.matches(pid: reading.windowPid, frame: reading.windowFrame) ?? false
   var report: [String: Any] = [
     "focusedApp": reading.appPid.map { ["pid": Int($0), "bundleId": reading.bundleIdentifier ?? NSNull()] as [String: Any] } ?? NSNull(),
-    "focusedWindow": reading.windowPid.map { ["pid": Int($0), "bounds": rectWire(reading.windowFrame)] as [String: Any] } ?? NSNull(),
+    "focusedWindow": reading.windowPid.map { ["pid": Int($0), "bounds": rectWire(reading.windowFrame), "role": reading.windowRole ?? NSNull()] as [String: Any] } ?? NSNull(),
     "named": isNamed,
     "valueHash": NSNull(),
     "titleHash": (isNamed ? reading.windowTitle.map(valueHash) : nil) ?? NSNull(),
   ]
+  // A focused sheet's AXParent (ruling 1383): whether it is the named window by pid and bounds, its title leaving as its
+  // hash only then, the identity the keystroke probe checks through the sheet; null when the parent was unread.
+  if reading.windowRole == kAXSheetRole as String {
+    report["sheetParent"] = reading.sheetParent.map { parent -> Any in
+      let parentNamed = named?.matches(pid: parent.pid, frame: parent.frame) ?? false
+      return ["named": parentNamed, "titleHash": (parentNamed ? parent.title.map(valueHash) : nil) ?? NSNull()] as [String: Any]
+    } ?? NSNull()
+  }
   if isNamed, let named, let value = awaitValue(timeoutMs: timeoutMs, now: now, sleep: sleep, read: { pollNamedValue(named, source: source) }) {
     report["valueHash"] = valueHash(value)
   }
@@ -151,9 +171,13 @@ extension Probe {
         let application = application()
         let window = application.flatMap { elementAttribute($0, kAXFocusedWindowAttribute) }
         let appPid = application.map { pid(of: $0) }
+        let role = window.flatMap { stringAttribute($0, kAXRoleAttribute) }
+        // A focused sheet's parent, the window it lies on (ruling 1383): read only for a sheet.
+        let parent = role == kAXSheetRole as String ? window.flatMap { elementAttribute($0, kAXParentAttribute) } : nil
         return FocusReading(appPid: appPid, bundleIdentifier: appPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
                             windowPid: window.map { pid(of: $0) }, windowFrame: window.flatMap { frame(of: $0) },
-                            windowTitle: window.flatMap { stringAttribute($0, kAXTitleAttribute) })
+                            windowTitle: window.flatMap { stringAttribute($0, kAXTitleAttribute) }, windowRole: role,
+                            sheetParent: parent.map { ParentWindow(pid: pid(of: $0), frame: frame(of: $0), title: stringAttribute($0, kAXTitleAttribute)) })
       },
       focusedElement: {
         guard let focused = application().flatMap({ elementAttribute($0, kAXFocusedUIElementAttribute) }) else { return nil }

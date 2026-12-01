@@ -44,6 +44,20 @@ test('read: the run\'s own pids and bounds, another app by bundle id only, the w
   assert.equal(isWatcher([{pid: 5, command: '/A/cua Engine.app/Contents/MacOS/cua-engine --probe watch-activations'}], 5), true);
 });
 
+// Ruling 1383: the focus probe's reading of a focused sheet, what the keystroke probe's gate holds the keyboard through.
+test('ownedFocus: a focused sheet\'s role and whether its parent is the named window, that title as its hash only then; the run\'s own app alone', () => {
+  const named = {pid: 7, bounds: {x: 820, y: 261, width: 920, height: 492}};
+  const sheet = {focusedApp: {pid: 7}, focusedWindow: {pid: 7, bounds: {x: 1085, y: 289, width: 390, height: 318}, role: 'AXSheet'}, named: false, valueHash: null, accessibility: true};
+  const on = ownedFocus({...sheet, sheetParent: {named: true, titleHash: 'cd'.repeat(32)}}, [7], named);
+  assert.equal(on.focusedRole, 'AXSheet');
+  assert.deepEqual(on.sheetParent, {named: true, titleHash: 'cd'.repeat(32)});
+  assert.deepEqual(ownedFocus({...sheet, sheetParent: {named: false, titleHash: 'cd'.repeat(32)}}, [7], named).sheetParent, {named: false}, 'never another window\'s title');
+  assert.equal(ownedFocus({...sheet, sheetParent: null}, [7], named).sheetParent, null, 'a parent unread');
+  assert.equal('sheetParent' in ownedFocus({focusedApp: {pid: 7}, named: true}, [7]), false, 'no sheet focused');
+  const foreign = ownedFocus({...sheet, focusedApp: {pid: 99}, focusedWindow: {...sheet.focusedWindow, pid: 99}, sheetParent: {named: false, titleHash: null}}, [7], named);
+  assert.deepEqual([foreign.focusedRole, foreign.sheetParent], [undefined, undefined], 'another app\'s windows say nothing');
+});
+
 test('ownedFocus: why the named window was not the focused one, recorded for the run\'s own window only', () => {
   const named = {pid: 7, bounds: {x: 820, y: 261, width: 920, height: 492}};
   // Hold 2a: the probe read no focused application at all (every background row, every user app, both engines).

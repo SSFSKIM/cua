@@ -37,7 +37,14 @@ final class ProbeExitStatusTests: XCTestCase {
 
   func testKeystroke() throws {
     try assertStatus(["keystroke"], 64)
-    try assertStatus(["keystroke", "--user-pid", "1", "--user-bounds", "0,0,1,1", "--keys", "r", "Bogus"], 5)
+    // Off the hosted VM its runner record names, the probe refuses at its entry before a key spec is read (ruling 1392).
+    let bogus = ["--user-pid", "1", "--user-bounds", "0,0,1,1", "--keys", "r", "Bogus"]
+    try assertStatus(["keystroke"] + bogus, liveKeystrokeVenueRefusal() == nil ? 5 : 6)
+    // On its venue an unknown key spec is refused, nothing sent.
+    lines = []
+    let status = Probe.keystroke(bogus, venue: { nil })
+    let object = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(lines.last)) as? [String: Any])
+    XCTAssertEqual([status, Int32(object["exitStatus"] as? Int ?? -1)], [5, 5])
   }
 
   func testInputSource() throws {

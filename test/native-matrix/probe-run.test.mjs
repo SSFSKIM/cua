@@ -13,6 +13,7 @@ import {FIRES_PASTE_OBSERVATION, FIRES_PASTE_TEXT, PRE_ACTION_DELAY_MS, PRE_MS, 
 import {planOf} from '../../scripts/native-matrix/run.mjs';
 import {sceneKeyWindow} from '../../scripts/native-matrix/matrix-device.mjs';
 import {sampleCause} from '../../scripts/native-matrix/front-key.mjs';
+import {SHEET_DIAGNOSTIC_ENV, SHEET_DIAGNOSTIC_ROW} from '../../scripts/native-matrix/probe-run.mjs';
 import {runVerdict} from '../../scripts/native-matrix/summary.mjs';
 import {matrixSteps, names, runWith as runDoubles, stopWith} from './run-doubles.mjs';
 
@@ -41,13 +42,20 @@ const runWith = opts => {
     if (tag === 'sheet.cleanup') untitled = false;
     return opts.cell ? opts.cell(code) : null;
   };
-  const given = opts.ops?.matrix;
-  const matrix = (base, a) => {
-    const out = given ? given(base, a) : base(a);
-    return untitled && a[0] === 'read' && out?.alertBounds
-      ? {...out, alertBounds: {...out.alertBounds, windows: [...out.alertBounds.windows, {scene: 'textedit', number: UNTITLED, recorded: false, bounds: {x: 240, y: 100, width: 500, height: 400}}]}} : out;
+  let textedit = null;
+  const givenScenes = opts.ops?.scenes;
+  const scenes = (base, a) => { const out = givenScenes ? givenScenes(base, a) : base(a); if (a[0] === 'up' && a[1] === 'textedit') textedit = out.pid; return out; };
+  // The untitled document, while it is open, TextEdit's top window (by its number) and among the windows on screen; a
+  // test's own matrix double sees it so and may change it.
+  const untitledRead = base => a => {
+    const out = base(a);
+    if (!untitled || a[0] !== 'read') return out;
+    const top = out?.reading?.topWindow?.ownerPid === textedit ? {reading: {...out.reading, topWindow: {...out.reading.topWindow, number: UNTITLED}}} : {};
+    return {...out, ...top, ...(out?.alertBounds ? {alertBounds: {...out.alertBounds, windows: [...out.alertBounds.windows, {scene: 'textedit', number: UNTITLED, recorded: false, bounds: {x: 240, y: 100, width: 500, height: 400}}]}} : {})};
   };
-  return runDoubles({...opts, cell, ops: {...opts.ops, matrix}});
+  const given = opts.ops?.matrix;
+  const matrix = (base, a) => (given ? given(untitledRead(base), a) : untitledRead(base)(a));
+  return runDoubles({...opts, cell, ops: {...opts.ops, scenes, matrix}});
 };
 const probeSteps = steps => matrixSteps(steps, 'probe').map(a => a.slice(0, 2).join(' '));
 const sourceSteps = steps => matrixSteps(steps, 'source').map(a => [a[1], ...(a.includes('--source') ? [a[a.indexOf('--source') + 1]] : []), ...(a.includes('--value') ? [a[a.indexOf('--value') + 1]] : [])].join(' '));
@@ -747,6 +755,57 @@ test('#212\'s save sheet: super+n, the text typed and super+s under the key guar
   assert.equal(all[all.indexOf('savesheet.cancel') - 1], 'requery');
 });
 
+// Ruling 1383: with the Save sheet up the front and focused window is the sheet, its own title unread, and the document
+// it lies on is not the focused window. The probe is bound to the document, read before super+s while it holds the
+// focus (KeystrokeProbe.swift focusHold accepts the sheet only through its parent, by that pid, bounds and title), and
+// the sheet the probe's keys went through is kept on the row.
+test('#212\'s save sheet binds the document window read before super+s, not the sheet in front after it; the sheet the keys went through is kept', async () => {
+  const SHEET = {x: 250, y: 128, width: 390, height: 318}, sheetAt = `,${SHEET.x},${SHEET.y},${SHEET.width},${SHEET.height}`;
+  let up = false;
+  const focusReads = [];
+  const sheetUp = (base, a) => {
+    const out = base(a);
+    if (a[0] === 'probe' && a[1] === 'finish' && up) return {...out, answer: {...out.answer, answer: {...out.answer.answer, throughSheet: [SHEET]}}};
+    if (a[0] !== 'read') return out;
+    const at = a.includes('--focus') ? a[a.indexOf('--focus') + 1] : null;
+    if (at) focusReads.push({at, up});
+    if (!up) return out;
+    const reading = out.reading?.topWindow ? {...out.reading, topWindow: {...out.reading.topWindow, bounds: SHEET}} : out.reading;
+    const focus = at === null ? {} : {focus: at.endsWith(sheetAt) ? {...out.focus, titleHash: undefined} : {...out.focus, named: false, valueHash: null, titleHash: undefined}};
+    return {...out, reading, ...focus};
+  };
+  const cells = saveCells();
+  const {result, steps} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', ops: {matrix: sheetUp},
+    cell: c => { const tag = tagOf(c); if (tag === 'savesheet.open') up = true; if (tag === 'savesheet.cancel') up = false; return cells(c); }});
+  const row = rowOf(result, SAVE_SHEET);
+  assert.deepEqual([row.ok, row.invalid], [true, undefined], JSON.stringify(row.invalid));
+  const probe = matrixSteps(steps, 'probe').find(a => a[1] === 'keystroke');
+  const bound = probe?.[probe.indexOf('--window') + 1];
+  assert.match(bound ?? '', /^\d+,100,100,800,600$/, 'the document, not the sheet');
+  assert.equal(probe[probe.indexOf('--title-hash') + 1], USER_TITLE_HASH);
+  assert.ok(focusReads.some(r => r.at === bound && !r.up), `the document's title read before super+s: ${JSON.stringify(focusReads)}`);
+  assert.deepEqual(row.outcome.probeThroughSheet, [SHEET]);
+});
+
+// HIGH review P1-3: the window bound is the run's own untitled document, by the number ownWindowOpened recorded; another
+// TextEdit document in front and focused at the binding leaves the row without a verdict, and no probe is started.
+test('#212\'s save sheet: another document in front at the binding is no verdict, naming both windows, and starts no probe', async () => {
+  const OTHER = 9001;
+  let typed = false, opened = false;
+  const otherInFront = (base, a) => {
+    const out = base(a);
+    if (a[0] !== 'read' || !typed || opened || !out?.reading?.topWindow) return out;
+    return {...out, reading: {...out.reading, topWindow: {...out.reading.topWindow, number: OTHER}}};
+  };
+  const cells = saveCells();
+  const {result, steps} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', ops: {matrix: otherInFront},
+    cell: c => { const tag = tagOf(c); if (tag === 'sheet.type') typed = true; if (tag === 'savesheet.open') opened = true; return cells(c); }});
+  const row = rowOf(result, SAVE_SHEET);
+  assert.equal(row.ok, false);
+  assert.equal(row.invalid, `the window in front at the binding is not the run's own untitled document (window ${OTHER}, the run's ${UNTITLED})`);
+  assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'keystroke'), [], 'no probe');
+});
+
 test('#212\'s save sheet: the sheet gone after the act fails the row, whatever the answer', async () => {
   const closed = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', cell: saveCells({check: {sheetOpen: false, nameWritten: false}})});
   const committed = rowOf(closed.result, SAVE_SHEET);
@@ -759,6 +818,55 @@ test('#212\'s save sheet on the vendor\'s lane: its set_value is never stopped, 
     cell: saveCells({act: c => ({...saveAct(c, {threw: null}), _meta: {}})})});
   const row = rowOf(result, SAVE_SHEET);
   assert.deepEqual([row.engine, row.ok, row.invalid, row.outcome.stopped, row.outcome.sheetOpen], ['vendor', true, undefined, false, true]);
+});
+
+// Ruling 1377's hosted diagnostic, on its dispatch alone: with the Save sheet up the row records the gate's readings and
+// the sheet is cancelled; no keystroke probe and no act. Without the environment's flag the cell runs as it always does.
+test('#212\'s save sheet under the sheet diagnostic: the readings recorded with the sheet up, no probe and no act; off without its flag', async () => {
+  const calls = [];
+  const {result, steps} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', calls, cell: saveCells(), env: {[SHEET_DIAGNOSTIC_ENV]: '1'}});
+  const row = rowOf(result, SAVE_SHEET);
+  assert.deepEqual([row.ok, row.invalid], [false, SHEET_DIAGNOSTIC_ROW]);
+  assert.deepEqual(matrixSteps(steps, 'probe').filter(a => a[1] === 'keystroke'), [], 'no probe');
+  const tags = calls.map(c => tagOf(c.code)).filter(Boolean);
+  assert.ok(!tags.includes('savesheet.act'), 'no act');
+  assert.ok(tags.includes('savesheet.cancel'), 'the sheet cancelled');
+  const d = row.outcome.sheetDiagnostic;
+  assert.equal(d.focusAtFront.named, true);
+  assert.match(d.focusAtFront.titleHash, /^[0-9a-f]{64}$/);
+  assert.deepEqual(d.front.bounds, d.topWindow.bounds, 'the window the probe would be named is the front one');
+  assert.ok(d.keyWindow && 'focusedWindow' in d.keyWindow, JSON.stringify(d.keyWindow));
+  const reads = matrixSteps(steps, 'read').filter(a => a.includes('--key-window'));
+  assert.ok(reads.some(a => a.includes('--focus')), 'the focus probe beside the key-window reading');
+  const plain = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', cell: saveCells()});
+  assert.equal(rowOf(plain.result, SAVE_SHEET).outcome.sheetDiagnostic, undefined);
+  assert.deepEqual(probeSteps(plain.steps), ['probe keystroke', 'probe finish']);
+});
+
+// The hosted reading (run 46665385648): the key-window reading names the document the focused sheet lies on as
+// `focused.parent`, with no `sheet` key of its own; the diagnostic then reads the focus probe at that document's bounds.
+test('#212\'s save sheet under the sheet diagnostic: the focused sheet\'s parent named by the key-window reading is read at its own bounds', async () => {
+  const PARENT = {x: 240, y: 100, width: 500, height: 400}, parentAt = `,${PARENT.x},${PARENT.y},${PARENT.width},${PARENT.height}`;
+  let up = false;
+  const atParent = [];
+  const sheetUp = (base, a) => {
+    const out = base(a);
+    if (!up || a[0] !== 'read') return out;
+    const at = a.includes('--focus') ? a[a.indexOf('--focus') + 1] : null;
+    const keyWindow = a.includes('--key-window') ? {ownKey: {...out.ownKey, scene: 'textedit', number: UNTITLED, focusedWindow: 'sheet', mainWindow: 'run', own: true,
+      focused: {number: 501, frame: {x: 250, y: 128, width: 390, height: 318}, role: 'AXSheet', subrole: null, parent: UNTITLED,
+        sheetAx: {sheetOf: true, parentRole: 'AXWindow', listed: false}, of: 'own'}}} : {};
+    if (at?.endsWith(parentAt)) atParent.push(at);
+    const focus = at?.endsWith(parentAt) ? {focus: {...out.focus, named: false, valueHash: null, titleHash: undefined, focusedRole: 'AXSheet', sheetParent: {named: true, titleHash: USER_TITLE_HASH}}} : {};
+    return {...out, ...keyWindow, ...focus};
+  };
+  const cells = saveCells();
+  const {result} = await runWith({plan: planOf('intervention-save-sheet'), cellName: 'intervention-save-sheet', ops: {matrix: sheetUp}, env: {[SHEET_DIAGNOSTIC_ENV]: '1'},
+    cell: c => { if (tagOf(c) === 'savesheet.open') up = true; if (tagOf(c) === 'savesheet.cancel') up = false; return cells(c); }});
+  const d = rowOf(result, SAVE_SHEET).outcome.sheetDiagnostic;
+  assert.deepEqual(d.parent, {number: UNTITLED, bounds: PARENT});
+  assert.equal(atParent.length, 1, 'the focus probe read once at the parent\'s bounds');
+  assert.deepEqual(d.focusAtParent?.sheetParent, {named: true, titleHash: USER_TITLE_HASH});
 });
 
 test('#212\'s save sheet is its own registered cell, not a row of the full matrix', () => {

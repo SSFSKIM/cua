@@ -744,6 +744,19 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   const typed = await keys(SHEET_TYPE_CELL, ['typeText']);
   alertCheck(ctx, `after ${id} typing`);
   if (!typed?.ok || typed.value?.typed !== true) return span.end(untypedRow(ctx, typed), {cleanup});
+  // The probe's window bound before super+s, while the untitled document is in front and holds the focus (rulings 1362,
+  // 1370, 1383): the document itself, by its pid, bounds and title. With the Save sheet up the sheet is the front and
+  // focused window, its own title unread, and the probe holds the keyboard through it only when its AXParent is this
+  // window by the same pid, bounds and title (KeystrokeProbe.swift focusHold). The window in front must be the run's own
+  // untitled document, by the number ownWindowOpened recorded, not another TextEdit document (HIGH review P1-3).
+  const bindRead = read(ctx, null, {frontKey: true});
+  const inFront = bindRead.reading?.topWindow?.number ?? null, own = ctx.ownWindow?.number ?? null;
+  if (own === null || inFront !== own) {
+    return unprepared(`the window in front at the binding is not the run's own untitled document (window ${inFront ?? 'unread'}, the run's ${own ?? 'unrecorded'})`);
+  }
+  const document = userWindowOf(bindRead.reading, ctx.records[scene].pid);
+  const window = document ? selectedWindow(document, read(ctx, focusOf(document))) : null;
+  if (!window) return unprepared(`the focus probe did not read ${scene}'s window title at its selection`);
   const sheet = await keys(SAVE_SHEET_OPEN_CELL, ['super+s']);
   if (!sheet?.ok || sheet.value?.opened !== true) return unprepared(`the Save sheet did not open (${sheet?.error ?? sheet?.value?.reason ?? 'not sent'})`);
   const destination = await keys(SAVE_SHEET_DESTINATION_CELL, ['super+shift+g', 'typeText', 'Return']);
@@ -772,9 +785,8 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   const ready = read(ctx, null, {frontKey: true});
   const atFront = userWindowOf(ready.reading, ctx.records[scene].pid);
   if (!atFront) return proved({invalid: `${scene}'s window was not in front`, outcome: kept});
-  // The window's title bound at its selection (rulings 1362, 1370), read with the sheet up: the document window holds it.
-  const window = selectedWindow(atFront, read(ctx, focusOf(atFront)));
-  if (!window) return proved({invalid: `the focus probe did not read ${scene}'s window title at its selection`, outcome: kept});
+  // Ruling 1377's hosted reading, on its dispatch alone (SHEET_DIAGNOSTIC_ENV): the sheet up, no probe and no act.
+  if (ctx.sheetDiagnostic) return proved({invalid: SHEET_DIAGNOSTIC_ROW, outcome: {...kept, sheetDiagnostic: sheetDiagnosticReading(ctx, scene, atFront)}});
   const readings = {apps: [app], activate: activationOf(ctx, app), before: keyReading(ready)};
   alertCheck(ctx, `before ${id}`);
   // A set_value posts no key, so it goes without the key guard, as the sheet variant's follow-up click does.
@@ -804,6 +816,8 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   const outcome = {refused, stopped, agree, effectsNamed, interruption: act.engine?.interruption ?? null, sheetOpen, nameWritten: check.value?.nameWritten === true, destinationFiles: files,
       initialWhere, ...kept, ...unsavedOutcome(unsaved),
       threw: value.threw, errorName: errorNameOf(act), message: value.message ?? null, probeBeforeMs: SAVE_SHEET_PROBE_BEFORE_MS,
+      // The sheet the probe's keys went through, by its own frame (ruling 1383): recorded, never judged; null when none.
+      probeThroughSheet: Array.isArray(probe.answer?.throughSheet) ? probe.answer.throughSheet : null,
       postedAt: Number.isFinite(postedAt) ? postedAt : null, receivedAt, callAt: value.callAt ?? null, endAt: value.endAt ?? null,
       postBeforeReceiptMs: Number.isFinite(postedAt) && receivedAt !== null ? receivedAt - postedAt : null, late: value.late ?? null};
   // The row's verdict is its findings' (probe-plan.mjs saveSheetFindings), kept on it so a reader names them as judged.
@@ -824,6 +838,32 @@ async function saveSheetAttempt(ctx, {id, key, span}) {
   // cua acted: the witness decides once the run ends (finishSaveSheetWitness); until then the row says nothing.
   if (cua && !refused) return span.end({...row, ok: false, invalid: SAVE_SHEET_PENDING}, {cleanup, pendingWitness: {kind: 'saveSheet', probePid: probe.pid, receivedAt, userPid: ctx.records[scene]?.pid ?? null}});
   return span.end(row, {cleanup});
+}
+// Ruling 1377's hosted diagnostic: what the keystroke probe's gate would read with the Save sheet up, taken where the
+// probe would be scheduled and recorded on the row (never judged: the row is no verdict, the sheet cancelled as any
+// exit's). Only a run whose environment sets SHEET_DIAGNOSTIC_ENV to '1' takes it: the sittings workflow's split run job
+// sets it on its sheet_diagnostic dispatch input alone, off by default. The readings are the gate's own read paths
+// where they run without a key: the front layer-0 window (the gate's frontLost check), the focus probe's system-wide
+// focused window by pid and frame and its title as a hash (the gate's FocusReading; `named` its pid-and-bounds match),
+// at the front window and at the document window the sheet lies on; ax-state's key-window reading (the app's
+// AXFocusedWindow and AXMainWindow, the focused window's role and subrole, whether a front window Accessibility lists
+// no window for is an AXSheet of the window behind it, and whether the app's AXWindows lists the sheet: the list the
+// probe's namedWindowTitle reads); and the scene's on-screen windows by number and bounds.
+export const SHEET_DIAGNOSTIC_ENV = 'CUA_SHEET_DIAGNOSTIC';
+export const SHEET_DIAGNOSTIC_ROW = 'the sheet diagnostic (ruling 1377): readings only, no probe and no act';
+export function sheetDiagnosticReading(ctx, scene, atFront) {
+  const r = read(ctx, focusOf(atFront), {frontKey: true, windowOrder: true, alertBounds: true, keyWindow: scene});
+  const windows = (r?.alertBounds?.windows ?? []).filter(w => w.scene === scene).map(w => ({number: w.number ?? null, bounds: w.bounds ?? null}));
+  // The window the sheet lies on: the focused sheet's AXParent as the key-window reading resolved it (`focused.parent`,
+  // the reading hosted run 46665385648 took), else the reading's own window when it resolved the front window as that
+  // window's sheet.
+  const own = r?.ownKey, named = own?.focused?.parent;
+  const number = Number.isSafeInteger(named) ? named : own && 'sheet' in own ? own.number : null;
+  const parent = number === null ? null : windows.find(w => w.number === number && w.bounds) ?? null;
+  const atParent = parent ? read(ctx, focusOf({pid: atFront.pid, bounds: parent.bounds})) : null;
+  return {at: r?.at ?? null, front: atFront, topWindow: r?.reading?.topWindow ?? null, frontKey: r?.frontKey ?? null,
+    windowOrder: (r?.windowOrder ?? []).filter(w => w.owned), sceneWindows: windows, keyWindow: r?.ownKey ?? null,
+    focusAtFront: r?.focus ?? null, parent, focusAtParent: atParent?.focus ?? null};
 }
 // What a row waiting for R3's witness says until the tap is read: #212's cua rows that acted, every sheet-variant row.
 const SAVE_SHEET_PENDING = 'cua acted: the witness tap was not read', SHEET_PENDING = 'the witness tap was not read';

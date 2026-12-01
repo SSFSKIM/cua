@@ -496,6 +496,122 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(selectedWindowTitle([(frame: at, title: "notes 2")], bounds: at, titleHash: nil), .success("notes 2"))
   }
 
+  // MARK: A sheet on the named window (ruling 1383)
+
+  /// The named window's sheet: a window of its own in the window list, in front of the window it lies on.
+  private let sheetFrame = CGRect(x: 505, y: 48, width: 390, height: 318)
+  private var sheetUp: [[String: Any]] { [listed(600, layer: 0, sheetFrame, owner: "TextEdit")] + session }
+  private var namedParent: ParentWindow { ParentWindow(pid: 600, frame: named.bounds, title: "notes") }
+  /// The front layer-0 window a key down reads fresh: the sheet itself.
+  private var sheetInFront: () -> [String: Any]? { { self.listed(600, layer: 0, self.sheetFrame) } }
+  /// The focused window a sheet (by default; `role` another), its own title unread as a sheet's reads, lying on `parent`.
+  private func sheet(on parent: ParentWindow?, role: String? = "AXSheet", pid: pid_t = 600) -> FocusReading {
+    FocusReading(appPid: pid, bundleIdentifier: nil, windowPid: pid, windowFrame: sheetFrame, windowTitle: nil, windowRole: role, sheetParent: parent)
+  }
+  private func opens(_ result: KeystrokeGate) -> Bool {
+    switch result { case .open, .openThroughSheet: return true; case .frontLost, .refused: return false }
+  }
+
+  /// A focused sheet in front whose AXParent is the named window by its pid, bounds and title holds the named window's
+  /// keyboard, at the unit's gate and at every key down alike; the send records the sheet's own frame, and so does the
+  /// answer. The sheet must be the window in front: one behind another window of the app is the front lost.
+  func testASheetWhoseParentIsTheNamedWindowHoldsItsKeyboard() {
+    let focused = sheet(on: namedParent)
+    XCTAssertEqual(gate(sheetUp, focus: focused), .openThroughSheet(sheetFrame))
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: sheetInFront), .openThroughSheet(sheetFrame))
+    XCTAssertEqual(gate([listed(600, layer: 0, elsewhere)] + sheetUp, focus: focused), .frontLost, "the sheet not in front")
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71]), keyPressEvents(KeyPress(keyCode: 6, modifiers: []), text: [0x7A])]
+    let send = postKeystrokeUnits(typed, gate: { self.gate(self.sheetUp, focus: focused) }, keyDown: { keyDownCheck(named: self.named, frontmost: 600, focus: focused, front: self.sheetInFront) },
+                                  post: { _ in true }, pause: {}, unixNow: { 7 })
+    XCTAssertEqual(send.outcome, .posted)
+    XCTAssertEqual(send.throughSheet, [sheetFrame])
+    let (answer, status) = keystrokeAnswer(send, report: [:], postedAt: 5, units: 2, size: ["chars": 2])
+    XCTAssertEqual(status, 0)
+    XCTAssertEqual(answer["throughSheet"] as? [[String: Double]], [["x": 505, "y": 48, "width": 390, "height": 318]])
+    let (plain, _) = keystrokeAnswer(KeystrokeSend(outcome: .posted, sentAt: 7, sentDoneAt: 8), report: [:], postedAt: 5, units: 2, size: [:])
+    XCTAssertNil(plain["throughSheet"], "a send through the named window itself records none")
+  }
+
+  /// A sheet on another window refuses at the gate and at the key down: another document of the named app (the same
+  /// pid, another frame or another title), a parent in another process, or a sheet in another process.
+  func testASheetOnAnotherWindowRefuses() {
+    let others = [ParentWindow(pid: 600, frame: elsewhere, title: "notes"), ParentWindow(pid: 600, frame: named.bounds, title: "notes 2"),
+                  ParentWindow(pid: 610, frame: named.bounds, title: "notes")]
+    for parent in others {
+      XCTAssertFalse(opens(gate(sheetUp, focus: sheet(on: parent))), "\(parent)")
+      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: parent), front: sheetInFront)).contains("not the named one"), "\(parent)")
+    }
+    let foreign = sheet(on: ParentWindow(pid: 610, frame: named.bounds, title: "notes"), pid: 610)
+    XCTAssertFalse(opens(gate([listed(610, layer: 0, sheetFrame)] + session, focus: foreign)))
+    XCTAssertFalse(opens(keyDownCheck(named: named, frontmost: 600, focus: foreign, front: { self.listed(610, layer: 0, self.sheetFrame) })))
+  }
+
+  /// A sheet whose AXParent could not be read, or whose parent's title could not be read, refuses at the gate and at the
+  /// key down: nothing ties it to the named window.
+  func testASheetWhoseParentCannotBeReadRefuses() {
+    for parent in [nil, ParentWindow(pid: nil, frame: nil, title: nil), ParentWindow(pid: 600, frame: named.bounds, title: nil)] as [ParentWindow?] {
+      XCTAssertFalse(opens(gate(sheetUp, focus: sheet(on: parent))), "\(String(describing: parent))")
+      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: parent), front: sheetInFront)).contains("could not be read"), "\(String(describing: parent))")
+    }
+  }
+
+  /// A focused window over the named one that is no sheet refuses at the gate and at the key down, whatever parent it
+  /// names: an ordinary window, a floating panel, or one whose role could not be read.
+  func testAWindowOverTheNamedOneThatIsNoSheetRefuses() {
+    for role in ["AXWindow", "AXFloatingWindow", nil] as [String?] {
+      XCTAssertFalse(opens(gate(sheetUp, focus: sheet(on: namedParent, role: role))), "\(String(describing: role))")
+      XCTAssertTrue(refusal(keyDownCheck(named: named, frontmost: 600, focus: sheet(on: namedParent, role: role), front: sheetInFront)).contains("not the named one"), "\(String(describing: role))")
+    }
+  }
+
+  /// HIGH review P1-1: the key down judges the front window as the gate does (`frontHolds`), read fresh: Accessibility
+  /// naming the bound document's sheet focused while another window is the front layer-0 one (or none is read) is the
+  /// front lost, and the send stops there with no key down posted.
+  func testAKeyDownThroughASheetThatIsNotInFrontStops() {
+    let focused = sheet(on: namedParent)
+    let another: () -> [String: Any]? = { self.listed(600, layer: 0, self.elsewhere) }
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: sheetInFront), .openThroughSheet(sheetFrame))
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: another), .frontLost)
+    XCTAssertEqual(keyDownCheck(named: named, frontmost: 600, focus: focused, front: { nil }), .frontLost, "a front unread")
+    let typed = [keyPressEvents(KeyPress(keyCode: 12, modifiers: []), text: [0x71])]
+    var posted: [KeyEvent.Kind] = []
+    let send = postKeystrokeUnits(typed, gate: { .open }, keyDown: { keyDownCheck(named: self.named, frontmost: 600, focus: focused, front: another) },
+                                  post: { posted.append($0.kind); return true }, pause: {})
+    XCTAssertEqual(send.outcome, .aborted)
+    XCTAssertFalse(posted.contains(.down), "\(posted)")
+  }
+
+  /// HIGH review P1-2: a title is the bound one by its bytes, never by Swift's canonical equivalence: a window, or a
+  /// sheet's parent, titled with the decomposed spelling of the bound precomposed title (equal as Swift Strings, another
+  /// SHA-256) is another window, at the gate and at the key down.
+  func testATitleIsTheBoundOneByItsBytesNotByCanonicalEquivalence() {
+    let bound = "Caf\u{E9}", decomposed = "Cafe\u{301}"
+    XCTAssertEqual(bound, decomposed, "the premise: String == is canonical equivalence")
+    XCTAssertNotEqual(valueHash(bound), valueHash(decomposed))
+    let cafe = NamedWindow(pid: 600, bounds: named.bounds, title: bound)
+    func gateOf(_ windows: [[String: Any]], _ focus: FocusReading) -> KeystrokeGate {
+      keystrokeGate(named: cafe, windows: windows, isEngine: { _ in false }, bundleId: { _ in nil }, focus: focus, frontmost: 600)
+    }
+    let window = { (title: String) in FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: 600, windowFrame: self.named.bounds, windowTitle: title) }
+    XCTAssertEqual(gateOf(session, window(bound)), .open)
+    XCTAssertFalse(opens(gateOf(session, window(decomposed))))
+    XCTAssertFalse(opens(keyDownCheck(named: cafe, frontmost: 600, focus: window(decomposed))))
+    let onDecomposed = sheet(on: ParentWindow(pid: 600, frame: named.bounds, title: decomposed))
+    XCTAssertEqual(gateOf(sheetUp, sheet(on: ParentWindow(pid: 600, frame: named.bounds, title: bound))), .openThroughSheet(sheetFrame))
+    XCTAssertFalse(opens(gateOf(sheetUp, onDecomposed)))
+    XCTAssertFalse(opens(keyDownCheck(named: cafe, frontmost: 600, focus: onDecomposed, front: sheetInFront)))
+  }
+
+  /// HIGH review P2-7: the sheet itself must be the named pid's: a sheet whose own pid is another, or 0 (a failed pid
+  /// read), refuses at the gate and at the key down though the focused application and the parent are the named ones.
+  func testASheetWhoseOwnPidIsNotTheNamedOneRefuses() {
+    for pid: pid_t in [610, 0] {
+      let focus = FocusReading(appPid: 600, bundleIdentifier: nil, windowPid: pid, windowFrame: sheetFrame, windowTitle: nil, windowRole: "AXSheet", sheetParent: namedParent)
+      XCTAssertFalse(opens(gate(sheetUp, focus: focus)), "\(pid)")
+      XCTAssertFalse(opens(keyDownCheck(named: named, frontmost: 600, focus: focus, front: sheetInFront)), "\(pid)")
+    }
+  }
+
   /// Another window of the named app taking the key between the unit's gate and its key down (a second Chrome window):
   /// the application is unchanged, the focused window is not the named one, so the key down does not go.
   func testASameAppWindowSwitchBeforeTheKeyDownStopsIt() {
@@ -553,5 +669,51 @@ final class KeystrokeProbeTests: XCTestCase {
     XCTAssertEqual(send.outcome, .refused("moved"))
     XCTAssertEqual(posted.map(\.kind), [.flags, .flags])
     XCTAssertEqual(posted.last?.flags, [], "the option key released")
+  }
+
+  // MARK: The venue (ruling 1392): a hosted VM's bound record, or nothing is posted
+
+  private let here = MachineIdentity(platformUuid: "6F1A2B3C-0000-4000-8000-00000000ABCD", bootSeconds: 1_796_000_000)
+  /// A runner record as setup writes it (scripts/hosted-sittings/runner.mjs runnerRecord), the VM fields given.
+  private func record(kind: String = "github-hosted", uuid: String? = "6F1A2B3C-0000-4000-8000-00000000ABCD", bootedAt: String? = "2026-11-30T00:53:20.000Z") -> Data {
+    var vm: [String: Any] = ["id": "vm-1"]
+    if let uuid { vm["platformUuid"] = uuid }
+    if let bootedAt { vm["bootedAt"] = bootedAt }
+    let r: [String: Any] = ["kind": kind, "image": ["name": "macos27", "version": "1"], "run": ["id": "1", "attempt": "1"], "vm": vm]
+    return try! JSONSerialization.data(withJSONObject: r)
+  }
+
+  /// The keystroke probe posts only on the GitHub-hosted VM its runner record was written on, in that boot: a record of
+  /// this machine's platform UUID and boot time opens; no record, another kind, a malformed one, another VM or another
+  /// boot, or an identity that cannot be read refuses, naming why.
+  func testTheProbePostsOnlyOnTheHostedVMItsRecordIsBoundTo() {
+    XCTAssertNil(keystrokeVenueRefusal(record: record(), here: here))
+    XCTAssertNil(keystrokeVenueRefusal(record: record(bootedAt: "2026-11-30T00:53:20Z"), here: here), "without fractional seconds alike")
+    let refusals: [(Data?, MachineIdentity?, String)] = [
+      (nil, here, "no runner record"),
+      (Data("not json".utf8), here, "not a hosted runner's record"),
+      (record(kind: "mini"), here, "not a hosted runner's record"),
+      (record(uuid: nil), here, "not a hosted runner's record"),
+      (record(bootedAt: "yesterday"), here, "not a hosted runner's record"),
+      (record(uuid: "00000000-0000-4000-8000-000000000000"), here, "another VM or in another boot"),
+      (record(bootedAt: "2026-11-30T00:53:21.000Z"), here, "another VM or in another boot"),
+      (record(), nil, "identity"),
+    ]
+    for (data, identity, why) in refusals {
+      let refused = keystrokeVenueRefusal(record: data, here: identity)
+      XCTAssertNotNil(refused, why)
+      XCTAssertTrue(refused?.contains(why) == true, "\(refused ?? "nil") lacks \(why)")
+      XCTAssertTrue(refused?.contains("GitHub-hosted") == true)
+    }
+  }
+
+  /// Off the bound venue the probe's entry refuses before its wait and before anything is read or sent: a far `--at`
+  /// is not waited out, and the answer is the refusal, exit 6.
+  func testTheProbesEntryRefusesOffTheBoundVenueBeforeItsWait() {
+    let at = Int64(Date().timeIntervalSince1970 * 1000) + 5_000
+    let started = Date()
+    let status = Probe.keystroke(["--user-pid", "1", "--user-bounds", "0,0,10,10", "--at", String(at), "q"], venue: { "no runner record on this machine" })
+    XCTAssertEqual(status, 6)
+    XCTAssertLessThan(Date().timeIntervalSince(started), 1, "refused before the wait")
   }
 }

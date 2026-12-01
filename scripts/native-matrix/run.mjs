@@ -74,7 +74,7 @@ import {accountActivations, judgeInterference, userWindowOf} from './oracle.mjs'
 import {manifestOf} from './manifest.mjs';
 import {caseId, casesOf, FOCUS_REASONS, isPanelTarget, MATRIX_SCENE_ARGS, methodTimingId, OWNER_OPTIONS, SCENE_OF, SPEED_EXTRA, SPEED_EXTRA_JUDGE, speedExtraCases, speedExtraOpIds, speedExtraOps, WINDOWLESS_BUNDLE_ID} from './plan.mjs';
 import {closePanel, closeUntitledDocument, openPanelOf, PanelCloseStopped, panelWindowsIn, PanelStuck, tagOpening, untitledDocument} from './panels.mjs';
-import {finishProbeWitness, isObservationRow, PROBE_ROWS, probeCells, ResetBlocked} from './probe-run.mjs';
+import {finishProbeWitness, isObservationRow, PROBE_ROWS, probeCells, ResetBlocked, SHEET_DIAGNOSTIC_ENV} from './probe-run.mjs';
 import {finishWitness, postControls, rowPosts, startWitness} from './witness.mjs';
 import {keyRouteSection, refuseKeyRouteOffRunner, refuseKeyRouteUnattested} from './key-route-run.mjs';
 import {guardCause, sendsPointer} from './alert-guard.mjs';
@@ -307,7 +307,7 @@ async function runOnce(options, io) {
   // accessibility record already exported (exportElectronMode).
   const ctx = {ops, run, rows, problems, meta, samples, n, engine, approvedRuntime, approvedEngine, records: {}, lane: null, checkpoint, log, now, sleep: io.sleep ?? (ms => new Promise(done => setTimeout(done, ms))),
     watcher: null, witness: null, windows: [], judged: new Map(), posted: {}, activated: null, latin: false, perContextOff: false, ownerInput: null, venueMissing: [], out: dryRun ? null : dir, electronExported: false,
-    only: plan.only ?? null};
+    only: plan.only ?? null, sheetDiagnostic: (io.env ?? process.env)[SHEET_DIAGNOSTIC_ENV] === '1'};
   let prepared = null, pre = null, laneStarted = null;
   const helpers = [];
   const snapshot = () => {

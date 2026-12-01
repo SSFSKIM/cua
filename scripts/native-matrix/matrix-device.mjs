@@ -218,7 +218,14 @@ export function ownedFocus(report, owned, window = null) {
   const hash = named && /^[0-9a-f]{64}$/.test(report?.valueHash ?? '') ? report.valueHash : null;
   // The named window's title as its hash (ruling 1362): the identity a keystroke probe on it is handed (probeStart).
   const title = named && /^[0-9a-f]{64}$/.test(report?.titleHash ?? '') ? {titleHash: report.titleHash} : {};
-  const out = {appOwned: mine, appPid: mine ? pid : null, named, valueHash: hash, ...title};
+  // Ruling 1383, the run's own app alone: the focused window's role and, a sheet focused, whether its AXParent is the
+  // named window, that parent's title as its hash only then (what the keystroke probe holds the keyboard through); null
+  // when the parent was unread.
+  const role = mine && typeof report?.focusedWindow?.role === 'string' ? {focusedRole: report.focusedWindow.role.slice(0, 40)} : {};
+  const sp = report?.sheetParent, parentNamed = sp?.named === true;
+  const parent = mine && sp !== undefined ? {sheetParent: sp && typeof sp === 'object'
+    ? {named: parentNamed, ...(parentNamed && /^[0-9a-f]{64}$/.test(sp.titleHash ?? '') ? {titleHash: sp.titleHash} : {})} : null} : {};
+  const out = {appOwned: mine, appPid: mine ? pid : null, named, valueHash: hash, ...title, ...role, ...parent};
   if (named || !window) return out;
   const focused = report?.focusedWindow ?? null, windowNamed = Number.isInteger(focused?.pid) && focused.pid === window.pid;
   const frame = focused?.bounds, axes = ['x', 'y', 'width', 'height'];

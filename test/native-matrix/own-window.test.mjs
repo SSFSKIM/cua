@@ -194,11 +194,14 @@ function c4TextEdit(calls, {frontmost = false, aux = false, holdAfter = null, sh
     const out = base(a);
     const shown = isGuardRead(a) ? {alertBounds: {...out.alertBounds, windows: [...out.alertBounds.windows.filter(w => w.scene !== 'textedit'),
       ...windows().map(w => ({scene: 'textedit', number: w.number, recorded: w === DOC, bounds: w.bounds}))]}} : {};
-    if (keyScene(a) !== 'textedit') return {...out, ...shown};
+    // The run's document in front once ⌘N made it, by its number, as #212's binding reads it before super+s.
+    const {untitled, sheet} = world(), top = out?.reading?.topWindow;
+    const front = untitled && !sheet && top ? {reading: {...out.reading, topWindow: {...top, number: DOCUMENT.number}}} : {};
+    if (keyScene(a) !== 'textedit') return {...out, ...shown, ...front};
     const own = a.includes('--key-window-number') ? a[a.indexOf('--key-window-number') + 1] : null;
     const ownKey = sceneKeyWindow('textedit', io, own);
     readings.push({own, focusedWindow: ownKey.focusedWindow, tags: calls.map(c => tagOf(c.code)).filter(Boolean).length});
-    return {...out, ...shown, ...(holding ? {frontKey: {...out.frontKey, key: UNC}} : {}), ownKey};
+    return {...out, ...shown, ...front, ...(holding ? {frontKey: {...out.frontKey, key: UNC}} : {}), ownKey};
   };
   return {ops: {matrix}, readings, world, DOCUMENT, SHEET};
 }

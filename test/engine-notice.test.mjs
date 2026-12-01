@@ -8,7 +8,7 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {shortScratch} from './fixtures/runtime-fixture.mjs';
 import {CuaError} from '../src/runtime/errors.mjs';
-import {engineFallback, engineFallbackFor, fallbackLine, sessionNotice} from '../src/runtime/engine-notice.mjs';
+import {engineFallback, engineFallbackFor, fallbackLine, removesStaleSlot, sessionNotice} from '../src/runtime/engine-notice.mjs';
 import {buildFailureCause, buildFailureFix, clearBuildFailure, readBuildFailure, recordBuildFailure} from '../src/runtime/engine-build-failure.mjs';
 import {ENGINE_DIRECTORY_IN_HOME} from '../src/runtime/layout.mjs';
 
@@ -58,6 +58,32 @@ test('a pending build below the minimum and a failure record: the newer one name
 test('a failed build: its cause, and the remedy fixes it, then builds and approves', () => {
   const fallback = engineFallback({selection: NOT_INSTALLED, pending: null, buildFailure: {code: 'engine_build_failed', cause: 'Xcode is not installed (no swift)'}, minimum: MINIMUM});
   assert.deepEqual(fallback, {why: 'no approved cua engine (build failed: Xcode is not installed (no swift))', remedy: `fix that, then ${BUILD_THEN_APPROVE}`});
+});
+
+// The stale slot in place (F's review, after P1-2): approve would take the build below the minimum first, and install
+// leaves the bundle in place as it is, so the remedy removes the slot, then approves. Asked only when the stale pending
+// build is the reason.
+test('the stale slot in place: the remedy removes the slot, then approves, and is asked only for a stale pending build', () => {
+  const REMOVE = 'to use cua\'s engine, remove the stale pending build (pending/ and pending.json in cua\'s engine directory), then run `cua engine approve` with the owner at the console, '
+    + 'which approves the engine already in place (`cua install --engine` leaves it as it is)';
+  let asked = 0;
+  const staleSlot = () => { asked++; return true; };
+  const stale = {...PENDING, engineVersion: '0.1.0'};
+  assert.deepEqual(engineFallback({selection: NOT_INSTALLED, pending: stale, minimum: MINIMUM, staleSlot}),
+    {why: 'no approved cua engine (build a1b2c3d4e5f6 pending is version 0.1.0, older than 0.2.0, the oldest this cua drives)', remedy: REMOVE});
+  assert.equal(asked, 1);
+  engineFallback({selection: NOT_INSTALLED, pending: PENDING, minimum: MINIMUM, staleSlot});
+  engineFallback({selection: NOT_INSTALLED, pending: {...stale, builtAt: '2026-11-01T00:00:00.000Z'}, buildFailure: {code: 'x', cause: 'y', failedAt: '2026-11-02T00:00:00.000Z'}, minimum: MINIMUM, staleSlot});
+  engineFallback({selection: NOT_INSTALLED, pending: null, minimum: MINIMUM, staleSlot});
+  assert.equal(asked, 1, 'not for a build awaiting approve, a newer failure or nothing pending');
+  assert.equal(engineFallbackFor({selection: NOT_INSTALLED, env: {HOME: '/nowhere'}, engine: {pending: () => stale, buildFailure: () => null, minimumVersion: MINIMUM, staleSlot: () => true}}).remedy, REMOVE);
+  // The predicate: the slot's build below the minimum, and the bundle in place this plugin's source, signed as configured.
+  const facts = {exists: true, build: 'd'.repeat(64), signature: {identityMatches: true}, pending: {build: stale.build, bundlePath: stale.bundlePath}};
+  const builds = {pending: stale, source: 'd'.repeat(64), minimum: MINIMUM};
+  assert.equal(removesStaleSlot(facts, builds), true);
+  for (const [label, f, b] of [['another source', facts, {...builds, source: 'e'.repeat(64)}], ['signed otherwise', {...facts, signature: {identityMatches: false}}, builds],
+    ['no bundle in place', {...facts, exists: false}, builds], ['a build meeting the minimum', facts, {...builds, pending: PENDING}], ['not in the slot', {...facts, pending: null}, builds]])
+    assert.equal(removesStaleSlot(f, b), false, label);
 });
 
 // A bundle's Info.plist is the bundle's own text, and a notice crosses to remote clients: a version this cua cannot

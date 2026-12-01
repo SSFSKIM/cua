@@ -188,3 +188,36 @@ test('serve and doctor agree on the pending slot: approved bundle gone, approved
     } else assert.match(row('engine'), /build eeeeeeeeeeee is pending beside it \(.*pending\/cua Engine\.app\): cua engine approve, with the owner at the console, puts it in place and approves it/);
   }
 });
+
+// The stale slot in place (F's review, after P1-2): the bundle at the approved path already is this plugin's signed
+// source, which `cua install --engine` leaves as it is, and a build below the minimum waits in the slot, which `cua
+// engine approve` would take first. Wherever the fallback's line appears it then names removing the slot, then approve,
+// and never install then approve: the first js result, the refusal of an open with no runtime, an explicit selection's
+// refusal, and doctor's repl.host row.
+const REMOVE_SLOT = 'to use cua\'s engine, remove the stale pending build (pending/ and pending.json in cua\'s engine directory), then run `cua engine approve` with the owner at the console, '
+  + 'which approves the engine already in place (`cua install --engine` leaves it as it is)';
+const STALE_WHY = 'no approved cua engine (build cccccccccccc pending is version 0.1.0, older than 0.2.0, the oldest this cua drives)';
+test('the stale slot in place: the session notice, the refusals and repl.host name removing the slot, then approve, never install then approve', async t => {
+  const stale = {build: 'c'.repeat(64), engineVersion: '0.1.0', bundlePath: '/e/pending/cua Engine.app', builtAt: null};
+  const engine = {...engineWith({pending: stale}), staleSlot: () => true};
+  const home = fakeInstalledHome(t, {host: DARWIN});
+  const served = await session(t, {home, engine});
+  assert.equal(served.results?.[0]._meta[ENGINE_NOTICE_META], `cua: this session keeps the vendor engine: ${STALE_WHY}; ${REMOVE_SLOT}`, served.error?.message);
+  const s = shortScratch('cua-staleslot-');
+  t.after(s.cleanup);
+  const refused = await session(t, {home: realpathSync(s.dir), engine});
+  assert.equal(refused.error?.engineNotice, `cua's engine cannot serve macOS computer sessions instead: ${STALE_WHY}; ${REMOVE_SLOT}`);
+  const explicit = await session(t, {home, env: {CUA_NATIVE_ENGINE: 'cua'}, engine});
+  assert.equal(explicit.error?.code, 'engine_not_installed');
+  assert.ok(explicit.error.message.includes(REMOVE_SLOT.replace('to use cua\'s engine, ', '')), explicit.error.message);
+  for (const text of [served.results[0]._meta[ENGINE_NOTICE_META], refused.error.engineNotice, refused.error.hint, explicit.error.message])
+    assert.doesNotMatch(text, /build it with `cua install --engine`|run `cua install --engine`, then/);
+  const report = await inspectRuntime({home, env: {HOME: SCRATCH_HOME, CUA_SHIM_SURFACES: 'computer'}, host: DARWIN, engine,
+    inspectHelper: async () => ({socket: '/x', holders: []}), inspectSecrets: async () => ({dir: '/none', exists: false}), inspectAgent: async () => [], inspectChrome: async () => [],
+    verifySignatures: async () => [], resolveOwnNode: () => process.execPath});
+  const host = report.checks.find(check => check.name === 'repl.host').detail;
+  assert.ok(host.startsWith(`vendor host (engine_not_installed): this session keeps the vendor engine: ${STALE_WHY}; ${REMOVE_SLOT}; native engine`), host);
+  // Not in place (the default seam answers false, or the pending build meets the minimum): the remedy is as before.
+  const plain = await session(t, {home, engine: {...engineWith({pending: stale}), staleSlot: () => false}});
+  assert.match(plain.results[0]._meta[ENGINE_NOTICE_META], /; to use cua's engine, build it with `cua install --engine`/);
+});

@@ -59,7 +59,7 @@ import {CuaError} from './errors.mjs';
 import {BUNDLE_ID, engineBuild} from './engine-bundle.mjs';
 import {ENGINE_GRANTS, engineDirectory, engineRecords, grantSteps, inspectEngine, shortBuild} from './engine.mjs';
 import {outdatedRemedy, pendingEngine, pendingMeetsMinimum} from './engine-minimum.mjs';
-import {engineFallbackFor, fallbackLine} from './engine-notice.mjs';
+import {engineFallbackFor, fallbackLine, pendingOf, removesStaleSlot} from './engine-notice.mjs';
 import {readEngineSettings} from './engine-sign.mjs';
 import {desktopModeFor, nativeEngineSetting} from './launch.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION} from '../services/engine/client.mjs';
@@ -159,7 +159,8 @@ export async function engineCheck({env, platform, arch = process.arch, home, ses
   const settings = settingsOf(config);
   if (selection.selected === 'cua') return installedRow(selection, facts, settings, deviceMode({env, config}), builds);
   // The default's fallback says why and what to run in the words a session's first js result uses (ruling 1148).
-  const fallback = selection.refused ? null : engineFallbackFor({selection: session.engine, env, engine: {...engine, pending: () => builds.pending, minimumVersion: builds.minimum}});
+  const fallback = selection.refused ? null : engineFallbackFor({selection: session.engine, env,
+    engine: {...engine, pending: () => builds.pending, minimumVersion: builds.minimum, staleSlot: () => removesStaleSlot(facts, builds)}});
   return notInUseRow(selection, facts, settings, builds, fallback);
 }
 
@@ -394,9 +395,9 @@ function notInUseRow(selection, facts, settings, builds, fallback) {
   else if (!outdated && facts.approved === true) parts.push(...buildWords(facts.build, builds, (_, text) => text));
   if (settings.problem) parts.push(settings.problem);
   const status = selection.refused || settings.problem ? 'fail' : 'warn';
-  // Where the bundle's state advises removing a stale pending slot (removesStaleSlot), the fallback's generic remedy
-  // (install, then approve) would leave the slot for approve to take first, so the row gives the reason alone and the
-  // state's advice is its one instruction.
+  // Where the bundle's state advises removing a stale pending slot (removesStaleSlot, engine-notice.mjs), the fallback's
+  // line names the same step; the row gives its reason alone, so the state's advice, with its paths, is the one
+  // instruction.
   if (fallback) {
     const opening = facts.approved !== true && removesStaleSlot(facts, builds) ? `macOS computer sessions keep the vendor engine: ${fallback.why}`
       : fallbackLine('macOS computer sessions keep', fallback);
@@ -414,18 +415,6 @@ function notInUseRow(selection, facts, settings, builds, fallback) {
 // install rebuilds pending, and approve would refuse it, so then nothing is advised removed. The pending build is
 // `builds.pending` (engine-minimum.mjs pendingEngine, the slot authoritative): the one answer the session's notice and
 // this row's opening line read too (ruling 1148); only a build in the pending slot (`facts.pending`) is advised removed.
-// The pending build installState names: `builds.pending`, or the slot's own read when pendingEngine names no bundle.
-const pendingOf = (facts, found) => (found?.bundlePath ? found : facts.pending ?? null);
-
-// Whether installState advises removing the pending slot: its build is below the minimum and is the slot's, and the
-// bundle at the approved path already is this plugin's engine source signed by the configured identity, which install
-// leaves as it is.
-function removesStaleSlot(facts, {pending: found, source, minimum}) {
-  const pending = pendingOf(facts, found);
-  return Boolean(pending) && pending === found && !pendingMeetsMinimum(pending, minimum) && facts.pending?.bundlePath === pending.bundlePath
-    && facts.exists && Boolean(source) && facts.build === source && facts.signature?.identityMatches === true;
-}
-
 function installState(facts, builds) {
   const {pending: found, minimum} = builds;
   const at = facts.bundlePath;

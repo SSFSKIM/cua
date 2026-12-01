@@ -212,7 +212,7 @@ import {removeCompatSettings, SESSION_ID, writeCompatSettings} from '../sandbox/
 import {engineDirectory, enginePaths, installedEngine} from './engine.mjs';
 import {outdatedRemedy, pendingEngine} from './engine-minimum.mjs';
 import {readBuildFailure} from './engine-build-failure.mjs';
-import {missingEngine} from './engine-notice.mjs';
+import {missingEngine, staleSlotIn} from './engine-notice.mjs';
 import {engineSettingsPath, readEngineSettings} from './engine-sign.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION, belowMinimum, plistString} from '../services/engine/client.mjs';
 import {cursorContext, cursorEnv} from './cursor-identity.mjs';
@@ -555,7 +555,7 @@ const engineSource = (reason, value) => (reason === 'settings' ? `"engine": "${v
 // approve`, else `cua install --engine` builds one first (ruling 1118; outdatedRemedy). An approved engine at or above
 // the minimum is driven whatever is pending. The service's client checks the minimum again at each connect.
 export function nativeEngineFor({env, platform = 'darwin', home, requestedHost = null, defaultEngine = defaultNativeEngine(platform), config = () => readEngineSettings({env}), installed, installedVersion, probeTimeoutMs, pending,
-  buildFailure, minimumVersion = MIN_MACOS_ENGINE_VERSION}) {
+  buildFailure, staleSlot, minimumVersion = MIN_MACOS_ENGINE_VERSION}) {
   if (platform === 'linux') return linuxEngineFor({env, home, defaultEngine, config, installed, installedVersion, probeTimeoutMs});
   installed ??= () => installedEngine({dir: engineDirectory(env.HOME || homedir())});
   pending ??= () => pendingEngine({dir: engineDirectory(env.HOME || homedir())});
@@ -574,8 +574,10 @@ export function nativeEngineFor({env, platform = 'darwin', home, requestedHost =
     if (setting.reason !== 'default' || requestedHost === 'cua') {
       const bundle = enginePaths(engineDirectory(env.HOME || homedir())).bundle;
       // The fallback's own reason and remedy (engine-notice.mjs, ruling 1148): approve alone for a compatible build
-      // already pending, a failed build's cause.
-      const {why, remedy} = missingEngine({pending: pending(), buildFailure: buildFailure(), minimum: minimumVersion});
+      // already pending, a failed build's cause, removing a stale slot the bundle in place would leave (`staleSlot`).
+      const found = pending();
+      const {why, remedy} = missingEngine({pending: found, buildFailure: buildFailure(), minimum: minimumVersion,
+        staleSlot: staleSlot ?? (() => staleSlotIn({env: {...env, HOME: env.HOME || homedir()}, pending: found, minimum: minimumVersion}))});
       fail('engine_not_installed', `${engineSource(setting.reason, 'cua')} selects cua's own engine, and this Mac has ${why} (${bundle}): ${remedy}; ${rollback}`);
     }
     return {engine: 'vendor', reason: 'engine_not_installed', status: 'warn'};

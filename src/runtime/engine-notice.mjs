@@ -11,9 +11,11 @@
 // built. For an approved engine older than the service's minimum (`engine_outdated`) its version, with outdatedRemedy's
 // remedy. No other selection has a notice (an explicit selection gets its engine or a refusal; a missing Node 24 is
 // repl.host's own warning).
-import {engineDirectory, shortBuild} from './engine.mjs';
+import {engineDirectory, readApprovedLocation, shortBuild} from './engine.mjs';
+import {engineBuild} from './engine-bundle.mjs';
 import {outdatedRemedy, pendingEngine, pendingMeetsMinimum} from './engine-minimum.mjs';
 import {readBuildFailure} from './engine-build-failure.mjs';
+import {configuredIdentity, signatureReport} from './engine-sign.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION, versionParts} from '../services/engine/client.mjs';
 
 // A notice crosses to remote clients (src/mcp/connection.mjs withEngineFallback, src/mcp/http.mjs), and a bundle's
@@ -28,12 +30,42 @@ const remedyFor = (pending, minimum) => (pendingMeetsMinimum(pending, minimum) &
   : outdatedRemedy(pending, minimum));
 
 const BUILD_THEN_APPROVE = 'run `cua install --engine`, then `cua engine approve` with the owner at the console';
+// The stale slot in place (removesStaleSlot): install leaves the bundle in place as it is, and approve would take the
+// stale pending build first, so the slot goes, then approve. Path-free: a notice crosses to remote clients.
+const REMOVE_SLOT_THEN_APPROVE = 'remove the stale pending build (pending/ and pending.json in cua\'s engine directory), then run `cua engine approve` with the owner at the '
+  + 'console, which approves the engine already in place (`cua install --engine` leaves it as it is)';
+
+// The pending build a doctor row names: `found` (engine-minimum.mjs pendingEngine's), or the slot's own read
+// (`facts.pending`) when pendingEngine names no bundle.
+export const pendingOf = (facts, found) => (found?.bundlePath ? found : facts.pending ?? null);
+
+// Whether the remedy for no approved engine is to remove the pending slot, then approve: the slot's build is below the
+// minimum, and the bundle at the approved path already is this plugin's engine source signed by the configured identity,
+// which `cua install --engine` leaves as it is (engine.mjs buildEngine), so approve would take the stale build first.
+// `facts` {exists, build, signature: {identityMatches}, pending: the slot's build}, as inspectEngine reports the approved
+// location; `builds` {pending, source, minimum}.
+export function removesStaleSlot(facts, {pending: found, source, minimum}) {
+  const pending = pendingOf(facts, found);
+  return Boolean(pending) && pending === found && !pendingMeetsMinimum(pending, minimum) && facts.pending?.bundlePath === pending.bundlePath
+    && facts.exists && Boolean(source) && facts.build === source && facts.signature?.identityMatches === true;
+}
+
+// removesStaleSlot read from the engine directory under `env.HOME`: the approved location once (`engine.location`, as
+// doctor shares it, else readApprovedLocation, one codesign), and this plugin's engine build (`engine.sourceBuild`, else
+// engine-bundle.mjs engineBuild).
+export function staleSlotIn({env, engine = {}, pending, minimum}) {
+  const {onDisk, pending: slot} = (engine.location ?? (() => readApprovedLocation({dir: engineDirectory(env.HOME)})))();
+  let source;
+  try { source = (engine.sourceBuild ?? engineBuild)(); } catch { source = null; }
+  return removesStaleSlot({exists: onDisk.exists, build: onDisk.build ?? null, signature: signatureReport(onDisk.signature, configuredIdentity({env})), pending: slot},
+    {pending, source, minimum});
+}
 
 // -> {why, remedy} | null. `pending` (engine-minimum.mjs pendingEngine's) and `buildFailure` (readBuildFailure's) are
 // read for engine_not_installed; an outdated selection carries its own.
-export function engineFallback({selection, pending = null, buildFailure = null, minimum = MIN_MACOS_ENGINE_VERSION}) {
+export function engineFallback({selection, pending = null, buildFailure = null, minimum = MIN_MACOS_ENGINE_VERSION, staleSlot}) {
   if (selection?.engine !== 'vendor') return null;
-  if (selection.reason === 'engine_not_installed') return missingEngine({pending, buildFailure, minimum});
+  if (selection.reason === 'engine_not_installed') return missingEngine({pending, buildFailure, minimum, staleSlot});
   if (selection.reason === 'engine_outdated')
     return {why: `the approved cua engine is ${versionWords(selection.outdated.engineVersion)}, older than ${selection.minimum}, the oldest this cua drives`,
       remedy: remedyFor(selection.pending, selection.minimum)};
@@ -44,31 +76,32 @@ export function engineFallback({selection, pending = null, buildFailure = null, 
 // selection's refusal (launch.mjs nativeEngineFor) say it alike. A build pending at or above the minimum speaks first
 // (approving it is what works). Otherwise the newer of the last failure and a build pending below the minimum, by
 // failedAt against the pending build's builtAt; a pending build with no recorded build time yields to the failure,
-// whose time is always recorded.
-export function missingEngine({pending = null, buildFailure = null, minimum = MIN_MACOS_ENGINE_VERSION}) {
+// whose time is always recorded. `staleSlot` (asked only when a stale pending build is the reason) says whether the
+// bundle in place makes the remedy removing the slot (removesStaleSlot), never install then approve.
+export function missingEngine({pending = null, buildFailure = null, minimum = MIN_MACOS_ENGINE_VERSION, staleSlot = () => false}) {
   if (pendingMeetsMinimum(pending, minimum))
     return {why: `no approved cua engine (${buildWords(pending.build)} built, awaiting approve)`, remedy: 'to use it, run `cua engine approve` with the owner at the console'};
   // A build pending below the minimum: approving it would leave the session on the vendor engine (ruling 1118's rule,
   // as outdatedRemedy words it for an approved engine).
-  const stale = pending?.bundlePath
-    ? {why: `no approved cua engine (${buildWords(pending.build)} pending is ${versionWords(pending.engineVersion)}, older than ${minimum}, the oldest this cua drives)`,
-      remedy: `to use cua's engine, ${remedyFor(pending, minimum)}`}
-    : null;
   const failed = buildFailure ? {why: `no approved cua engine (build failed: ${buildFailure.cause})`, remedy: `fix that, then ${BUILD_THEN_APPROVE}`} : null;
-  if (stale && failed) return newer(pending.builtAt, buildFailure.failedAt) ? stale : failed;
-  return stale ?? failed ?? {why: 'no approved cua engine (not built)', remedy: `to use cua's engine, ${BUILD_THEN_APPROVE}`};
+  if (pending?.bundlePath && (!failed || newer(pending.builtAt, buildFailure.failedAt)))
+    return {why: `no approved cua engine (${buildWords(pending.build)} pending is ${versionWords(pending.engineVersion)}, older than ${minimum}, the oldest this cua drives)`,
+      remedy: `to use cua's engine, ${staleSlot() ? REMOVE_SLOT_THEN_APPROVE : remedyFor(pending, minimum)}`};
+  return failed ?? {why: 'no approved cua engine (not built)', remedy: `to use cua's engine, ${BUILD_THEN_APPROVE}`};
 }
 const newer = (at, than) => Boolean(at) && Boolean(than) && Date.parse(at) > Date.parse(than);
 
-// engineFallback with its inputs read: `engine` carries nativeEngineFor's seams (`pending`, `minimumVersion`) and
-// `buildFailure`; without them, the files of the engine directory under `env.HOME`. Nothing is read for a selection
-// with no notice.
+// engineFallback with its inputs read: `engine` carries nativeEngineFor's seams (`pending`, `minimumVersion`,
+// `staleSlot`) and `buildFailure`; without them, the files of the engine directory under `env.HOME` (staleSlotIn for
+// `staleSlot`, read only when asked). Nothing is read for a selection with no notice.
 export function engineFallbackFor({selection, env, engine = {}}) {
   if (selection?.engine !== 'vendor' || selection.reason !== 'engine_not_installed') return engineFallback({selection});
   const dir = () => engineDirectory(env.HOME);
   const pending = (engine.pending ?? (() => pendingEngine({dir: dir()})))();
   const buildFailure = (engine.buildFailure ?? (() => readBuildFailure({dir: dir()})))();
-  return engineFallback({selection, pending, buildFailure, minimum: engine.minimumVersion ?? MIN_MACOS_ENGINE_VERSION});
+  const minimum = engine.minimumVersion ?? MIN_MACOS_ENGINE_VERSION;
+  const staleSlot = engine.staleSlot ?? (() => staleSlotIn({env, engine, pending, minimum}));
+  return engineFallback({selection, pending, buildFailure, minimum, staleSlot});
 }
 
 // `subject` with its verb ('this session keeps', 'macOS computer sessions keep').

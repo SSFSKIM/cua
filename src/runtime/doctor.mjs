@@ -80,8 +80,8 @@ import {execFile} from 'node:child_process';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {CuaError} from './errors.mjs';
-import {engineDirectory, installedFrom, readApprovedLocation, shortBuild} from './engine.mjs';
-import {outdatedRemedy, pendingEngine} from './engine-minimum.mjs';
+import {approveCandidate, engineDirectory, installedFrom, readApprovedLocation, shortBuild} from './engine.mjs';
+import {engineFallbackFor, fallbackLine} from './engine-notice.mjs';
 import {defaultEngineRecords, defaultInspectEngine, engineCheck} from './doctor-engine.mjs';
 import {homeLayout, realHome} from './layout.mjs';
 import {BROWSER_SERVICE, BROWSER_SERVICE_IMPL_DIR, COMPAT_EXECUTABLE, compatExecutable, CUA_API_DIR, CUA_API_DOCS_DIR, REPL_HOST_DIR, SANDBOX_DIR, SERVICE_SUPPORT_DIRS, SKY_SERVICE, NODE_FLOOR, assertRunOutsideVendorTree, linuxDenyList, linuxHomeRoots, ownHostNode, replHostFor} from './launch.mjs';
@@ -239,7 +239,7 @@ function sharedEngineInputs(engine = {}, env) {
   const installed = engine.installed ?? (() => { try { return installedFrom(once()); } catch { return null; } });
   // The build pending beside the approved one (files only, no codesign), read at most once for the selection and the
   // engine row.
-  const pending = engine.pending ?? (() => pendingEngine({dir: engineDirectory(env.HOME || homedir())}));
+  const pending = engine.pending ?? (() => approveCandidate({dir: engineDirectory(env.HOME || homedir())}));
   let answer, pendingAnswer;
   return {...engine, location: once, installed: () => (answer ??= {value: installed()}).value, pending: () => (pendingAnswer ??= {value: pending()}).value};
 }
@@ -249,12 +249,13 @@ const REPL_HOST_REASONS = {
   explicit: ({host}) => `CUA_REPL_HOST=${host}`,
   macos_native_peer_requires_vendor: () => 'the computer surface on macOS with the vendor engine, whose helper accepts only the vendor host\'s node_repl as a peer',
   cua_engine: () => 'CUA_REPL_HOST is unset, and cua\'s engine runs on cua\'s own host (CUA_REPL_HOST=vendor runs it on the vendor host, comparison A\'s lane)',
-  engine_not_installed: () => 'the default engine is cua\'s, but no approved engine is installed on this Mac, so this session keeps the vendor host and engine until one is: run `cua install --engine`, which builds it pending approval, then approve it with `cua engine approve` with the owner at the console',
+  // The default cua engine with no approved engine, or one older than the service drives (#117 M5, R4): the session's
+  // own line (engine-notice.mjs, ruling 1148), as its first js result carries it.
+  engine_not_installed: ({notice}) => notice,
   linux: () => 'CUA_REPL_HOST is unset, and cua\'s own host is the only one on Linux (the browser surface, if on, uses cua\'s browser service; the vendor host is retired there, #115)',
   browser_only: () => `CUA_REPL_HOST is unset, and cua's own host is the default for a browser-only session; ${ROLLBACK}`,
   own_host_node_unavailable: ({nodeTried}) => `CUA_REPL_HOST is unset, and this session would default to cua's own host, but cua's own host needs Node ${NODE_FLOOR} or later and none was found (${nodeTried.join(', ')}), so it keeps the vendor host. To move it to cua's own host, run \`cua install\` (it installs the pinned Node ${NODE_FLOOR} for it under $CUA_HOME/node), install Node ${NODE_FLOOR} or later yourself, or set CUA_NODE to the absolute path of one`,
-  // #117 M5, R4: the default cua engine's approved engine is older than the service drives.
-  engine_outdated: ({engine}) => `the default engine is cua's, but the approved engine on this Mac is version ${engine.outdated.engineVersion}, older than ${engine.minimum}, the oldest this cua drives, so this session keeps the vendor host and engine until a newer one is approved: ${outdatedRemedy(engine.pending, engine.minimum)}`,
+  engine_outdated: ({notice}) => notice,
 };
 
 // The native engine a macOS computer selection drives, after the host's explanation.
@@ -304,8 +305,12 @@ function replHostCheck(home, env, host, resolve, engine) {
   const session = replHostSelection(home, env, host, surfaces, resolve, engine);
   const listing = replHostSelection(home, env, host, ['browser'], resolve, engine);
   // A Linux session's engine never changes its host (#171): the engine row names it, this one does not.
+  const notice = r => {
+    const fallback = platform === 'darwin' ? engineFallbackFor({selection: r.engine, env, engine}) : null;
+    return fallback ? fallbackLine('this session keeps', fallback) : null;
+  };
   const words = r => (r.code ? `refused (${r.code}): ${r.message}${r.hint ? `; ${r.hint}` : ''}`
-    : `${r.host} host (${r.reason})${r.node ? ` on Node ${r.node}` : ''}: ${REPL_HOST_REASONS[r.reason](r)}${r.engine && platform !== 'linux' ? `; ${engineWords(r.engine)}` : ''}`);
+    : `${r.host} host (${r.reason})${r.node ? ` on Node ${r.node}` : ''}: ${REPL_HOST_REASONS[r.reason]({...r, notice: notice(r)})}${r.engine && platform !== 'linux' ? `; ${engineWords(r.engine)}` : ''}`);
   const status = session.code || listing.code ? 'fail' : [session, listing].some(r => r.reason === 'own_host_node_unavailable' || r.engine?.status === 'warn') ? 'warn' : 'pass';
   // `session` is also the engine row's effective selection: the engine a session here actually drives.
   return {session, row: result('repl.host', status,

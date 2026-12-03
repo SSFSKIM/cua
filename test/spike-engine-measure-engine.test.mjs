@@ -8,7 +8,8 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {approveEngine, stopEngine, engineStatus, buildProblems, assertApprovedBuild, EngineRefusal} from '../scripts/spike/engine/measure/engine-control.mjs';
-import {inputSource, rpc, writeApproved, readApproved, probeCopyDir, main as engineDevice} from '../scripts/spike/engine/measure/engine-device.mjs';
+import {inputSource, launch, rpc, writeApproved, readApproved, probeCopyDir, main as engineDevice} from '../scripts/spike/engine/measure/engine-device.mjs';
+import {infoPlist} from '../src/runtime/engine-bundle.mjs';
 import {engineOps} from '../scripts/spike/engine/measure/device.mjs';
 import {startFakeEngine, EngineFailure} from './helpers/fake-engine.mjs';
 
@@ -176,6 +177,9 @@ test('engine-device writes approved.json beside the bundle with exactly build, i
   const dir = fs.mkdtempSync(join(tmpdir(), 'cua-measure-approved-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const bundle = join(dir, 'cua Engine.app');
+  // A bundle the product drives (ruling 1385 refuses one below its minimum).
+  fs.mkdirSync(join(bundle, 'Contents'), {recursive: true});
+  fs.writeFileSync(join(bundle, 'Contents', 'Info.plist'), infoPlist({version: '0.3.0', build: BUILD}));
   assert.equal(readApproved(bundle), null);
   writeApproved(bundle, {build: BUILD, identity: IDENTITY, approvedAt: '2026-10-18T12:00:00.000Z', extra: 'dropped'});
   assert.deepEqual(readApproved(bundle), {build: BUILD, identity: IDENTITY, approvedAt: '2026-10-18T12:00:00.000Z'});
@@ -268,4 +272,52 @@ test('the spike\'s input-source probe: a selection off a hosted runner is refuse
   assert.deepEqual(inputSource('/A/cua Engine.app', 'current', {exec, ...owners}), {id: 'com.apple.keylayout.ABC'});
   assert.deepEqual(inputSource('/A/cua Engine.app', 'com.apple.keylayout.ABC', {exec, env: {RUNNER_ENVIRONMENT: 'github-hosted'}, platform: 'darwin'}), {id: 'com.apple.keylayout.ABC'});
   assert.equal(launched.length, 2);
+});
+
+// Design ruling 1385: the spike's device side launches the bundle at the engine path and writes its approved.json, so it
+// refuses a bundle below the product's minimum, or of a version it cannot read, before either (src/runtime/engine.mjs
+// refuseBelowMinimum, imported): the approve loop and the direct launch and write-approved commands alike. A temporary
+// engine directory; `open` is a recording fake, so no app runs.
+function belowMinimumEngine(t, version = '0.1.0') {
+  const dir = fs.mkdtempSync(join(tmpdir(), 'cua-measure-min-'));
+  t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const bundle = join(dir, 'engine', 'cua Engine.app');
+  fs.mkdirSync(join(bundle, 'Contents'), {recursive: true});
+  fs.writeFileSync(join(bundle, 'Contents', 'Info.plist'), infoPlist({version, build: BUILD}));
+  const opened = [];
+  const exec = (file, args) => { opened.push([file, ...args]); return ''; };
+  const remedy = `remove ${join(dir, 'engine', 'pending')} and ${join(dir, 'engine', 'pending.json')}, then run cua install --engine`;
+  return {bundle, opened, exec, remedy, approvedJson: join(dir, 'engine', 'approved.json')};
+}
+
+test('the measure approve loop refuses a below-minimum bundle before it launches it or writes approved.json', async t => {
+  for (const running of [false, true]) {
+    const e = belowMinimumEngine(t);
+    const ops = {...fakeDevice({running, approvals: [{accessibility: true, screenRecording: true, captured: false}, {accessibility: true, screenRecording: true, captured: true}], bundlePath: e.bundle}),
+      bundle: () => ({bundle: e.bundle, exists: true, engineVersion: '0.1.0', build: BUILD, identity: IDENTITY}),
+      launch: ({plain = false} = {}) => launch(e.bundle, {plain, exec: e.exec}), writeApproved: record => writeApproved(e.bundle, record)};
+    await assert.rejects(approveEngine(ops, {confirm: confirmYes, log: () => {}, ...fast}), error => error.code === 'engine_below_minimum' && error.hint === e.remedy, `running ${running}`);
+    assert.deepEqual(e.opened, [], 'nothing launched');
+    assert.ok(!fs.existsSync(e.approvedJson), 'no approved.json');
+  }
+});
+
+test('engine-device launch and write-approved refuse a below-minimum or unreadable bundle, with the product\'s remedy', async t => {
+  for (const version of ['0.1.0', 'nightly']) {
+    const e = belowMinimumEngine(t, version);
+    assert.throws(() => launch(e.bundle, {exec: e.exec}), error => error.code === 'engine_below_minimum' && error.hint === e.remedy);
+    assert.throws(() => writeApproved(e.bundle, {build: BUILD, identity: IDENTITY, approvedAt: '2026-11-30T00:00:00.000Z'}), error => error.code === 'engine_below_minimum' && error.hint === e.remedy);
+    assert.deepEqual(e.opened, []);
+    assert.ok(!fs.existsSync(e.approvedJson));
+    // The command line prints the refusal and its remedy.
+    const printed = await engineDevice(['write-approved', JSON.stringify({build: BUILD, identity: IDENTITY, approvedAt: '2026-11-30T00:00:00.000Z'}), '--engine', e.bundle]).then(() => null, error => error);
+    assert.equal(printed?.code, 'engine_below_minimum');
+    assert.ok(!fs.existsSync(e.approvedJson));
+  }
+  // At or above the minimum, both go ahead.
+  const ok = belowMinimumEngine(t, '0.3.0');
+  assert.deepEqual(launch(ok.bundle, {exec: ok.exec}), {launched: true, plain: false});
+  assert.deepEqual(ok.opened, [['/usr/bin/open', '-n', '-g', '-a', ok.bundle]]);
+  writeApproved(ok.bundle, {build: BUILD, identity: IDENTITY, approvedAt: '2026-11-30T00:00:00.000Z'});
+  assert.ok(fs.existsSync(ok.approvedJson));
 });

@@ -57,8 +57,9 @@ import {dirname, join} from 'node:path';
 import {homedir} from 'node:os';
 import {CuaError} from './errors.mjs';
 import {BUNDLE_ID, engineBuild} from './engine-bundle.mjs';
-import {ENGINE_GRANTS, engineDirectory, engineRecords, grantSteps, inspectEngine, shortBuild} from './engine.mjs';
-import {outdatedRemedy, pendingEngine, pendingMeetsMinimum} from './engine-minimum.mjs';
+import {ENGINE_GRANTS, approveCandidate, engineDirectory, engineRecords, grantSteps, inspectEngine, shortBuild} from './engine.mjs';
+import {outdatedRemedy, pendingMeetsMinimum} from './engine-minimum.mjs';
+import {engineFallbackFor, fallbackLine, pendingOf, removesStaleSlot} from './engine-notice.mjs';
 import {readEngineSettings} from './engine-sign.mjs';
 import {desktopModeFor, nativeEngineSetting} from './launch.mjs';
 import {MIN_ENGINE_VERSION as MIN_MACOS_ENGINE_VERSION} from '../services/engine/client.mjs';
@@ -80,8 +81,9 @@ export const defaultInspectEngine = ({env, mayLaunch, location}) => inspectEngin
 export const defaultEngineRecords = ({env}) => engineRecords({dir: engineDirectory(env.HOME || homedir())});
 // This plugin's engine build (the hash `cua engine build` would give its native/engine source), or null when unreadable.
 export const defaultSourceBuild = () => { try { return engineBuild(); } catch { return null; } };
-// The build pending beside the approved engine under HOME (engine-minimum.mjs pendingEngine: files only).
-export const defaultPendingEngine = ({env}) => pendingEngine({dir: engineDirectory(env.HOME || homedir())});
+// The build pending beside the approved engine under HOME: what `cua engine approve` would take (engine.mjs
+// approveCandidate: files only).
+export const defaultPendingEngine = ({env}) => approveCandidate({dir: engineDirectory(env.HOME || homedir())});
 
 // The Linux engine placed in the cua home, against this cua's pin (src/runtime/linux-engine.mjs inspectLinuxEngine); a
 // pin this checkout cannot parse is reported as none, with why (`pinProblem`). The engine and its record are read where
@@ -156,8 +158,11 @@ export async function engineCheck({env, platform, arch = process.arch, home, ses
   if (preferred.engine === 'vendor') return vendorRow(selection, records({env}), builds);
   const facts = await inspect({env, mayLaunch: selection.selected === 'cua', location: engine.location});
   const settings = settingsOf(config);
-  return selection.selected === 'cua' ? installedRow(selection, facts, settings, deviceMode({env, config}), builds)
-    : notInUseRow(selection, facts, settings, builds);
+  if (selection.selected === 'cua') return installedRow(selection, facts, settings, deviceMode({env, config}), builds);
+  // The default's fallback says why and what to run in the words a session's first js result uses (ruling 1148).
+  const fallback = selection.refused ? null : engineFallbackFor({selection: session.engine, env,
+    engine: {...engine, pending: () => builds.pending, minimumVersion: builds.minimum, staleSlot: () => removesStaleSlot(facts, builds)}});
+  return notInUseRow(selection, facts, settings, builds, fallback);
 }
 
 // The device mode sessions here run cua's engine in (launch.mjs desktopModeFor; Linux since #171, macOS since #282) ->
@@ -370,8 +375,10 @@ const real = path => { try { return realpathSync(path); } catch { return path; }
 const ownsSocket = facts => facts.approved === true && real(facts.status.bundlePath) === real(facts.bundlePath) && facts.status.build === facts.build;
 
 // cua's engine preferred, and sessions do not drive it: refused, or kept on the vendor's engine by the default's
-// fallback (no approved engine, or no Node 24 for cua's own host). Nothing is launched (inspectEngine's mayLaunch).
-function notInUseRow(selection, facts, settings, builds) {
+// fallback (no approved engine, or no Node 24 for cua's own host). Nothing is launched (inspectEngine's mayLaunch). A
+// fallback for want of a usable approved engine (`fallback`, engine-notice.mjs) opens the row with the session's line
+// (ruling 1148), its reason and remedy, then the bundle's state.
+function notInUseRow(selection, facts, settings, builds, fallback) {
   const source = SOURCE_WORDS[selection.preferred.reason]('cua');
   const code = selection.refused?.code ?? selection.reason;
   const notInstalled = code === 'engine_not_installed';
@@ -383,28 +390,44 @@ function notInUseRow(selection, facts, settings, builds) {
   const parts = [facts.approved === true
     ? `the approved cua Engine.app at ${facts.bundlePath} (version ${facts.engineVersion}, build ${shortBuild(facts.build)}) is installed, and doctor does not launch it while no session would use it`
     : installState(facts, builds)];
-  // Below the minimum the remedy speaks for the pending build and the source; otherwise the builds are named as in use.
-  if (outdated) parts.push(outdatedRemedy(builds.pending, builds.minimum));
-  else if (facts.approved === true) parts.push(...buildWords(facts.build, builds, (_, text) => text));
+  // Below the minimum the remedy speaks for the pending build and the source (the fallback's line says it first);
+  // otherwise the builds are named as in use.
+  if (outdated && !fallback) parts.push(outdatedRemedy(builds.pending, builds.minimum));
+  else if (!outdated && facts.approved === true) parts.push(...buildWords(facts.build, builds, (_, text) => text));
   if (settings.problem) parts.push(settings.problem);
-  return {row: result('engine', selection.refused || settings.problem ? 'fail' : 'warn', `cua's engine is preferred (${source}), but ${cause}, ${consequence}: ${parts.join('; ')}`),
+  const status = selection.refused || settings.problem ? 'fail' : 'warn';
+  // Where the bundle's state advises removing a stale pending slot (removesStaleSlot, engine-notice.mjs), the fallback's
+  // line names the same step; the row gives its reason alone, so the state's advice, with its paths, is the one
+  // instruction.
+  if (fallback) {
+    const opening = facts.approved !== true && removesStaleSlot(facts, builds) ? `macOS computer sessions keep the vendor engine: ${fallback.why}`
+      : fallbackLine('macOS computer sessions keep', fallback);
+    return {row: result('engine', status, `${opening} (${code}). cua's engine is preferred (${source}): ${parts.join('; ')}`), report: factsReport(selection, facts, settings)};
+  }
+  return {row: result('engine', status, `cua's engine is preferred (${source}), but ${cause}, ${consequence}: ${parts.join('; ')}`),
     report: factsReport(selection, facts, settings)};
 }
 
 // Why the bundle at the approved location is not the approved engine, and what to run. A build pending beside it is
-// what approve takes first, so one older than the minimum (`builds.pending`'s version, when read) is not recommended
-// (the whole-branch review's scalpel-3#5): install builds this plugin's engine pending in its place, unless the bundle
-// at the approved path already is this plugin's engine source signed by the configured identity, which install leaves as
-// it is, pending build and all (engine.mjs buildEngine: the same build signed as asked); one unsigned, unreadably signed
-// or signed otherwise install rebuilds pending, and approve would refuse it, so then nothing is advised removed.
-function installState(facts, {pending, source, minimum}) {
+// what approve takes first, unless it is older than the minimum, when approving it would not be used (the whole-branch
+// review's scalpel-3#5): install builds this plugin's engine pending in its place, unless the bundle at the approved path
+// already is this plugin's engine source signed by the configured identity, which install leaves as it is, pending build
+// and all (engine.mjs buildEngine: the same build signed as asked); one unsigned, unreadably signed or signed otherwise
+// install rebuilds pending, and approve would refuse it, so then nothing is advised removed. The pending build is
+// `builds.pending` (engine.mjs approveCandidate, what approve would take): the one answer the session's notice and
+// this row's opening line read too (ruling 1148); only a build in the pending slot (`facts.pending`) is advised removed.
+function installState(facts, builds) {
+  const {pending: found, minimum} = builds;
   const at = facts.bundlePath;
-  if (facts.pending) {
-    const state = `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(facts.pending.build)} is pending beside it (${facts.pending.bundlePath})`;
-    if (!pending?.bundlePath || pendingMeetsMinimum(pending, minimum)) return `${state}: cua engine approve, with the owner at the console, puts it in place and approves it`;
+  // The slot's own read stands in when approveCandidate names no bundle; a build whose version is not read is still the one
+  // to approve.
+  const pending = pendingOf(facts, found);
+  if (pending) {
+    const state = `${facts.exists ? `the bundle at ${at} is not approved` : `no bundle at ${at}`}, and build ${shortBuild(pending.build)} is pending beside it (${pending.bundlePath})`;
+    if (pending !== found || pendingMeetsMinimum(pending, minimum)) return `${state}: cua engine approve, with the owner at the console, puts it in place and approves it`;
     const stale = `${state}, but its version ${pending.engineVersion} is older than ${minimum}, the oldest this cua drives, so approving it would not be used`;
-    if (!(facts.exists && source && facts.build === source && facts.signature?.identityMatches === true)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
-    const slot = dirname(facts.pending.bundlePath);
+    if (!removesStaleSlot(facts, builds)) return `${stale}: cua install --engine builds this plugin's engine pending in its place, then approve it with cua engine approve (the owner at the console)`;
+    const slot = dirname(pending.bundlePath);
     return `${stale}, and the bundle at ${at} already is this plugin's engine source, which cua install --engine leaves as it is: `
       + `remove ${slot} and ${join(dirname(slot), 'pending.json')}, then cua engine approve (the owner at the console) approves that bundle`;
   }
@@ -438,7 +461,7 @@ function installedRow(selection, facts, settings, device, builds) {
 }
 
 // The approved build `approvedBuild` against what else there is (#117 M5, R4 and ruling 1118): the build pending beside
-// it (`builds.pending`, engine-minimum.mjs pendingEngine's), which sessions do not use until it is approved, and this
+// it (`builds.pending`, engine.mjs approveCandidate's), which sessions do not use until it is approved, and this
 // plugin's engine source (`builds.source`, null when unread, which is not judged). `say` records a verdict: a source
 // that differs warns, as the caller's row judges it (notInUseRow's row is a warning or worse already; vendorRow passes
 // one that records nothing).

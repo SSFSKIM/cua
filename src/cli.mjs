@@ -16,6 +16,7 @@ import {describeLeftovers, describeRemoval, findCodexLeftovers, removeCodexLefto
 import {installNode} from './runtime/node-install.mjs';
 import {approveEngine, buildEngine, candidateRunningText, engineStatus, holdersText, lineReader, shortBuild, stopEngine} from './runtime/engine.mjs';
 import {signWaitMs} from './runtime/engine-sign.mjs';
+import {buildFailureFix} from './runtime/engine-build-failure.mjs';
 import {loadNodePins, nodeDistName, selectNodePin} from './runtime/managed-node.mjs';
 import {inspectRuntime, summarize} from './runtime/doctor.mjs';
 import {resolveRuntime} from './runtime/manifest.mjs';
@@ -254,15 +255,17 @@ async function install(args, {installRuntime: runtimeInstaller = installRuntime,
   if (platform === 'darwin') {
     const remedy = `${result.release} is installed and active; for the engine, run cua install --engine again`;
     try {
-      macosEngine = await macosEngineInstaller({explicit: values.engine === true, sign: values['engine-sign'], signWait: values['sign-wait'], env,
+      macosEngine = await macosEngineInstaller({explicit: values.engine === true, sign: values['engine-sign'], signWait: values['sign-wait'], env, home,
         log: line => process.stderr.write(`${line}\n`)});
     } catch (error) {
       if (!(error instanceof CuaError)) throw error;
       throw new CuaError(error.code, `cua's engine was not installed: ${error.message}`, {hint: error.hint ? `${remedy}; ${error.hint}` : remedy, cause: error});
     }
-    if (macosEngine.status === 'warn') macosEngine.hint = macosEngine.hint ? `${remedy}; ${macosEngine.hint}` : remedy;
+    if (macosEngine.status === 'warn') macosEngine.hint = macosEngine.cause ? failedBuildRemedy(macosEngine, result.release)
+      : macosEngine.hint ? `${remedy}; ${macosEngine.hint}` : remedy;
     if (!values.json) print(macosEngine.skipped
       ? 'cua\'s engine is not selected, so install left it alone: cua install --engine builds it (CUA_NATIVE_ENGINE=cua, or "engine": "cua" in ~/.config/cua/engine.json, selects it)'
+      : macosEngine.cause ? failedBuildText(macosEngine)
       : macosEngine.status === 'warn' ? `cua's engine was not installed: ${macosEngine.message} (${macosEngine.code}); ${macosEngine.hint}`
         : `${engineBuildText(macosEngine)}${afterBuildText(macosEngine)}`);
   }
@@ -846,11 +849,49 @@ const signatureText = ({kind, identityMatches, reason}) => (kind === null ? 'uns
   : `signed with ${kind === 'adhoc' ? 'ad hoc' : identityMatches === null ? 'an identity (none is configured)'
     : identityMatches ? 'the configured identity' : 'an identity that is not the configured one'}`);
 // A build's outcome, as engine build and install say it.
+// A build below the minimum in the pending slot (install's `stalePending`), as `cua engine approve` would refuse it.
+const staleRefused = ({build, version, minimum}) => `build ${shortBuild(build)} pending beside it is version ${version}, below the minimum ${minimum}; cua engine approve refuses it: `;
+// A build that failed under the selection, without --engine (design ruling 1148): the install stands, and its warning
+// says on one line the cause; what sessions get now, with what makes them usable now (a refusal's own remedy, Node, or
+// approving a build already pending, only where the engine is what they lack); then retrying this build. A compile
+// error's detail follows the line.
+const APPROVE_UNBLOCKS = ['engine_not_installed', 'engine_outdated'];
+function failedBuildRemedy(warning, release) {
+  const {serves, pending} = warning;
+  const fix = buildFailureFix(warning);
+  // An approved build sessions can use: it serves, or would but for the own host's Node (launch.mjs macosComputerHost).
+  const approved = serves.engine === 'cua' || serves.reason === 'own_host_node_unavailable' || serves.refused === 'repl_host_node';
+  const unblocks = serves.engine === 'cua' || APPROVE_UNBLOCKS.includes(serves.reason ?? serves.refused);
+  const now = !pending ? '' : `build ${shortBuild(pending.build)} (version ${pending.engineVersion}), from an earlier build, is pending${unblocks
+    ? ': `cua engine approve` with the owner at the console takes it now; ' : ' (`cua engine approve` with the owner at the console takes it); '}`;
+  const retry = pending ? 'to retry this build' : approved ? 'to use a newer build than the approved one' : 'to use cua\'s engine';
+  // A build below the minimum in the slot, which approve would take first and refuses (design ruling 1376): removed first.
+  const stale = warning.stalePending ? `${staleRefused(warning.stalePending)}remove ${warning.stalePending.slot} and ${warning.stalePending.record}, then ` : '';
+  return `${now}${retry}, ${fix ? `${fix}, then ` : ''}${stale}run \`cua install --engine\`, then \`cua engine approve\` with the owner at the console; ${release} is installed and active`;
+}
+// What a macOS computer session gets meanwhile (installMacosEngine's `serves`): a refusal in its own words.
+const SERVES_WORDS = {
+  own_host_node_unavailable: 'sessions keep the vendor engine, since cua\'s own host finds no Node 24 (`cua install` without --no-node places one), until it does',
+};
+function servesText({serves}) {
+  if (serves.refused) return `macOS computer sessions are refused (${serves.refused}): ${serves.message}`;
+  if (serves.engine === 'cua') return `sessions keep the approved build ${shortBuild(serves.build)} until a newer build is approved`;
+  return SERVES_WORDS[serves.reason] ?? 'sessions keep the vendor engine until a build is approved';
+}
+function failedBuildText(warning) {
+  const detail = warning.message.split('\n').slice(1).join('\n');
+  return `cua's engine was not built: ${warning.cause} (${warning.code}); ${servesText(warning)}; ${warning.hint}${detail ? `\n${detail}` : ''}`;
+}
+
 const engineBuildText = built => (built.changed ? `built cua's engine ${shortBuild(built.build)} at ${built.bundlePath}, ${signatureText(built.signature)}`
   : `cua's engine ${shortBuild(built.build)} at ${built.bundlePath} is already this build, ${signatureText(built.signature)}`);
 // What follows a build: pending beside the approved engine (design ruling 1118), or at the approved path.
 const PENDING_BUILD = 'a new build is pending; cua engine approve to use it (the owner at the console)';
-const afterBuildText = built => (built.pending ? `; ${PENDING_BUILD}` : built.approved ? ', and approved' : '; not approved yet: cua engine approve (the owner at the console)');
+// Not approved, beside a build below the minimum in the slot (install's `stalePending`), which approve would take first
+// and refuses (design rulings 1376 and 1384): its version, the minimum and the refusal, then the slot removed first.
+const staleText = stale => `${staleRefused(stale)}remove ${stale.slot} and ${stale.record}, then cua engine approve (the owner at the console) approves this build`;
+const afterBuildText = built => (built.pending ? `; ${PENDING_BUILD}` : built.approved ? ', and approved'
+  : `; not approved yet: ${built.stalePending ? staleText(built.stalePending) : 'cua engine approve (the owner at the console)'}`);
 
 export function engineStatusLines(status) {
   const lines = [status.exists ? `engine: ${status.bundlePath} (version ${status.engineVersion}, build ${shortBuild(status.build)}), ${signatureText(status.signature)}`

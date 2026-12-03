@@ -32,11 +32,14 @@ test('independent M5 table preserves explicit refusals and Node fallback, whatev
  assert.deepEqual(expectedSelection({...base,node24:false}),{host:'vendor',reason:'own_host_node_unavailable',status:'warn'});
  assert.equal(expectedSelection({...base,override:'cua',node24:false}).error,'repl_host_node');
  for(const registration of ['none','chatgpt','cua-then-chatgpt'])assert.deepEqual(expectedSelection({...base,registration}),expectedSelection(base),registration);
- assert.equal(expectedSelection({...base,surfaces:['computer','browser']}).reason,'macos_native_peer_requires_vendor');
+ // #117 M5: the default cua engine, none approved in these rows, keeps the vendor host; the vendor engine named keeps it too
+ assert.equal(expectedSelection({...base,surfaces:['computer','browser']}).reason,'engine_not_installed');
+ assert.equal(expectedSelection({...base,surfaces:['computer','browser'],engine:'vendor'}).reason,'macos_native_peer_requires_vendor');
  assert.equal(expectedSelection({...base,registration:'chatgpt',maws:true}).host,'cua');
  assert.equal(expectedSelection({...base,surfaces:['computer','browser'],maws:true}).host,'vendor');
  assert.deepEqual(expectedSelection({...base,registration:'chatgpt',override:'cua'}),{host:'cua',reason:'explicit',status:'pass'});
- assert.equal(expectedSelection({...base,registration:'chatgpt',surfaces:['computer','browser'],override:'cua'}).error,'repl_host_refused');
+ assert.equal(expectedSelection({...base,registration:'chatgpt',surfaces:['computer','browser'],override:'cua'}).error,'engine_not_installed');
+ assert.equal(expectedSelection({...base,registration:'chatgpt',surfaces:['computer','browser'],override:'cua',engine:'vendor'}).error,'repl_host_refused');
  assert.equal(expectedSelection({...base,override:'invalid'}).error,'invalid_setting');
  assert.equal(expectedSelection({...base,override:'invalid',lane:'profiles'}).error,'invalid_repl_host');
  assert.equal(expectedSelection({...base,platform:'linux',surfaces:['computer'],registration:'none',installed:true,managedNode:true}).reason,'linux');
@@ -122,10 +125,14 @@ const liveEnv=row=>({...envFor(row),...(row.maws?{CUA_BROWSER_BACKENDS:'/maws-fi
 const doctorAs=(t,row,registration=row.registration)=>doctorReplHost(t,{platform:row.platform,env:liveEnv(row),node:MANAGED,registration});
 // The real call's result on a macOS computer session carries the proxy's engine attestation (#117).
 const attestation=engine=>engine?{'cua/nativeEngine':engine==='cua'?{engine,version:'0.0.0-selection',build:'f'.repeat(64)}:{engine,version:'26.924.1001281',build:'26.928.40906-darwin-arm64'}}:{};
+// A deliberate fallback row's first result also carries the engine notice (ruling 1148), the exact line: the live lane's
+// scratch home holds no build, pending or failed.
+const NOT_BUILT='cua: this session keeps the vendor engine: no approved cua engine (not built); to use cua\'s engine, run `cua install --engine`, then `cua engine approve` with the owner at the console';
+const noticeFor=expected=>(expected.engine==='vendor'&&expected.reason==='engine_not_installed'?{'cua/engineNotice':NOT_BUILT}:{});
 const observationFor=(row,commit)=>{
  const expected=expectedSelection(row),engine=attestation(expected.engine);
  if(expected.host==='cua'){const own=ownObservation(commit);return {...own,_meta:{...own._meta,...engine}};}
- return {host:'vendor',serverInfo:{name:'rmcp',version:'1.5.0'},_meta:expected.engine?engine:null};
+ return {host:'vendor',serverInfo:{name:'rmcp',version:'1.5.0'},_meta:expected.engine?{...engine,...noticeFor(expected)}:null};
 };
 test('every selectable row passes on doctor\'s actual row, whatever the registration ordering or MAWS',async t=>{
  const reviewed=reviewedSource(t);
@@ -144,7 +151,12 @@ const engineInputs=row=>({config:()=>(row.engineFrom==='settings'?{engine:row.en
 const engineEnv=row=>(row.engine&&row.engine!=='unset'&&row.engineFrom!=='settings'?{CUA_NATIVE_ENGINE:row.engine==='empty'?'':row.engine}:{});
 test('the oracle\'s engine table: today\'s path, the target, comparison A, the refusals in order and the default cua\'s until-M6 rows',()=>{
  const row=fields=>expectedSelection({platform:'darwin',registration:'cua',maws:false,surfaces:['computer'],lane:'ordinary',override:'unset',node24:true,managedNode:true,engine:'unset',installed:false,...fields});
- assert.deepEqual(row({}),{host:'vendor',reason:'macos_native_peer_requires_vendor',engine:'vendor',status:'pass'});
+ // the default is cua's engine (#117 M5): none approved, the vendor host and engine with a warning; approved, cua's
+ assert.deepEqual(row({}),{host:'vendor',reason:'engine_not_installed',engine:'vendor',status:'warn'});
+ assert.deepEqual(row({installed:true}),{host:'cua',reason:'cua_engine',engine:'cua',status:'pass'});
+ assert.deepEqual(row({engine:'vendor'}),{host:'vendor',reason:'macos_native_peer_requires_vendor',engine:'vendor',status:'pass'},'the rollback');
+ assert.deepEqual(row({engine:'vendor',engineFrom:'settings'}),{host:'vendor',reason:'macos_native_peer_requires_vendor',engine:'vendor',status:'pass'},'the rollback for a Mac');
+ assert.deepEqual(row({defaultEngine:'vendor'}),{host:'vendor',reason:'macos_native_peer_requires_vendor',engine:'vendor',status:'pass'});
  // An empty CUA_NATIVE_ENGINE is unset; an unknown engine in engine.json is refused as one in the environment is.
  assert.deepEqual(row({engine:'empty',installed:true}),row({installed:true}));
  assert.deepEqual(row({engine:'invalid',engineFrom:'settings'}),{error:'invalid_setting'});
@@ -158,7 +170,7 @@ test('the oracle\'s engine table: today\'s path, the target, comparison A, the r
  assert.deepEqual(row({engine:'vendor',override:'cua',installed:true}),{error:'repl_host_refused'});
  assert.deepEqual(row({engine:'invalid',override:'cua',node24:false,managedNode:false}),{error:'invalid_setting',sentence:'CUA_NATIVE_ENGINE must be vendor or cua'});
  assert.deepEqual(row({engine:'cua',engineFrom:'settings',installed:true}),{host:'cua',reason:'cua_engine',engine:'cua',status:'pass'});
- // The default cua (M5 on), until M6.
+ // The default cua (M5 on), until M6, stated whatever the oracle's default.
  assert.deepEqual(row({defaultEngine:'cua',installed:true}),{host:'cua',reason:'cua_engine',engine:'cua',status:'pass'});
  assert.deepEqual(row({defaultEngine:'cua'}),{host:'vendor',reason:'engine_not_installed',engine:'vendor',status:'warn'});
  assert.deepEqual(row({defaultEngine:'cua',override:'vendor'}),{host:'vendor',reason:'engine_not_installed',engine:'vendor',status:'warn'});
@@ -240,7 +252,20 @@ test('every engine row agrees with doctor\'s actual row and the real call\'s att
   assert.throws(()=>assertSelection(row,{doctor,observation:{...observation,_meta:{...observation._meta,...attestation(other)}}},reviewed),/attests engine/,'another attested engine');
   assert.throws(()=>assertSelection(row,{doctor,observation:{...observation,_meta:{...observation._meta,'cua/nativeEngine':undefined}}},reviewed),/attests engine/,'no attestation');
   assert.throws(()=>assertSelection(row,{doctor:{...doctor,detail:doctor.detail.replace(`native engine ${expected.engine} (`,`native engine ${other} (`)},observation},reviewed),/Doctor engine/,'another engine in doctor\'s row');
+  // Ruling 1148: the engine notice, the exact line on a deliberate fallback row, and none anywhere else.
+  if(observation._meta?.['cua/engineNotice']){
+   assert.throws(()=>assertSelection(row,{doctor,observation:{...observation,_meta:{...observation._meta,'cua/engineNotice':undefined}}},reviewed),/engine notice/,'a fallback row without the notice');
+   assert.throws(()=>assertSelection(row,{doctor,observation:{...observation,_meta:{...observation._meta,'cua/engineNotice':NOT_BUILT.replace('not built','build failed: x')}}},reviewed),/engine notice/,'another line');
+  }else assert.throws(()=>assertSelection(row,{doctor,observation:{...observation,_meta:{...observation._meta,'cua/engineNotice':NOT_BUILT}}},reviewed),/engine notice/,'a notice where none belongs');
  });
+});
+test('the engine notice\'s rows: the default\'s fallback carries it; cua\'s engine, an explicit vendor engine and no computer surface never do',()=>{
+ const rows=selectionCases('darwin').filter(r=>r.engine&&r.override==='unset'&&r.node24&&!expectedSelection(r).error);
+ const kinds=rows.map(r=>[r,expectedSelection(r)]);
+ assert.ok(kinds.some(([,e])=>e.reason==='engine_not_installed'),'a deliberate fallback row');
+ assert.ok(kinds.some(([,e])=>e.engine==='cua'),'a cua row');
+ assert.ok(kinds.some(([r,e])=>r.engine==='vendor'&&e.engine==='vendor'),'an explicit vendor row');
+ for(const [r,e] of kinds)assert.equal(Boolean(noticeFor(e)['cua/engineNotice']),e.reason==='engine_not_installed'&&r.engine!=='vendor',JSON.stringify(r));
 });
 test('rows outside the macOS computer surface must attest no engine, and doctor names none',async t=>{
  const reviewed=reviewedSource(t),row=ownRows[0],doctor=await doctorFor(t,row),observation=ownObservation(reviewed.reviewedCommit);

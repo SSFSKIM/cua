@@ -15,6 +15,7 @@
 //     approved                      {approved: approved.json beside the bundle, or null}
 //     write-approved <JSON>         writes approved.json {build, identity, approvedAt} beside the bundle (0600, atomic)
 //     launch [--plain]              `open -n -g -a <bundle>`; --plain is `open -a <bundle>` (probe (c)'s activation check)
+//                                   (both refuse a bundle below the product's minimum, as `cua engine approve` does)
 //     checkout-build                {build, engineVersion}: this checkout's engine build (assemble.mjs engineBuild)
 //     input-source <current|id>     the bundle's `--probe input-source` as a separate instance through
 //                                   `open -n -g -W --stdout <file>`; the probe's JSON
@@ -33,6 +34,8 @@ import {pathToFileURL} from 'node:url';
 import {encodeFrame, FrameDecoder, socketPathFor} from '../client.mjs';
 import {engineBuild, engineVersion} from '../assemble.mjs';
 import {assertInputWrite, selectsSource} from '../../../native-matrix/hitoolbox.mjs';
+import {enginePaths, refuseBelowMinimum} from '../../../../src/runtime/engine.mjs';
+import {bundleIdentity} from '../../../../src/services/engine/client.mjs';
 
 export const APPROVED_ENGINE = join(homedir(), 'Library', 'Application Support', 'cua', 'engine', 'cua Engine.app');
 const RPC_TIMEOUT_MS = {approve: 120_000};
@@ -93,10 +96,28 @@ export function readApproved(bundle) {
 export function writeApproved(bundle, record) {
   const {build, identity, approvedAt} = record ?? {};
   if (![build, identity, approvedAt].every(v => typeof v === 'string' && v)) throw new Error('approved.json needs {build, identity, approvedAt}');
+  refuseBelowMinimumAt(bundle);
   const path = approvedPath(bundle), temporary = `${path}.${process.pid}`;
   fs.writeFileSync(temporary, JSON.stringify({build, identity, approvedAt}, null, 2) + '\n', {mode: 0o600});
   fs.renameSync(temporary, path);
   return {written: path};
+}
+
+// Design ruling 1385: a bundle older than the minimum cua drives, or of a version it cannot read, is neither launched
+// nor approved here, as the product's approve refuses it (src/runtime/engine.mjs refuseBelowMinimum, its remedy
+// naming the pending slot beside the bundle). The version is read as the product reads it (client.mjs bundleIdentity).
+function refuseBelowMinimumAt(bundle) {
+  let version = null;
+  try { version = bundleIdentity(bundle).engineVersion ?? null; } catch { /* unreadable: refused */ }
+  refuseBelowMinimum(enginePaths(dirname(bundle)), version, bundle);
+}
+
+// `open -n -g -a <bundle>`, or `open -a <bundle>` with `plain` (probe (c)'s activation check); refused below the
+// minimum (refuseBelowMinimumAt).
+export function launch(bundle, {plain = false, exec = execFileSync} = {}) {
+  refuseBelowMinimumAt(bundle);
+  exec('/usr/bin/open', plain ? ['-a', bundle] : ['-n', '-g', '-a', bundle], {stdio: 'ignore', timeout: 30_000});
+  return {launched: true, plain};
 }
 
 // A probe copy lives beside the approved engine's directory, in a directory of its own named engine-probe-*, so its
@@ -187,9 +208,7 @@ export async function main(argv) {
     case 'bundle': return bundleFacts(engine);
     case 'approved': return {approved: readApproved(engine)};
     case 'write-approved': return writeApproved(engine, JSON.parse(rest[0] ?? 'null'));
-    case 'launch':
-      execFileSync('/usr/bin/open', rest[0] === '--plain' ? ['-a', engine] : ['-n', '-g', '-a', engine], {stdio: 'ignore', timeout: 30_000});
-      return {launched: true, plain: rest[0] === '--plain'};
+    case 'launch': return launch(engine, {plain: rest[0] === '--plain'});
     case 'checkout-build': return {build: engineBuild(), engineVersion: engineVersion()};
     case 'input-source': return inputSource(engine, rest[0] ?? 'current');
     case 'keystroke': return keystroke(engine, rest[0], rest[1], rest[2]);
@@ -213,5 +232,5 @@ export async function main(argv) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then(
     out => process.stdout.write(JSON.stringify(out) + '\n'),
-    error => { process.stdout.write(JSON.stringify({ok: false, error: {errorName: 'device', message: error.message}}) + '\n'); process.exitCode = error.usage ? 2 : 0; });
+    error => { process.stdout.write(JSON.stringify({ok: false, error: {errorName: 'device', message: error.hint ? `${error.message}; ${error.hint}` : error.message}}) + '\n'); process.exitCode = error.usage ? 2 : 0; });
 }

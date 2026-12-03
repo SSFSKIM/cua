@@ -70,6 +70,16 @@ import {credentialMatches} from '../remote/device.mjs';
 import {WORK_TOOLS, statusResult} from './surface.mjs';
 import {jsonLine, lines, stringify} from '../repl-host/jsonl.mjs';
 
+// A device open that finds no runtime: the step on the device, in fixed words with no path (ruling 1148). On Linux the
+// runtime comes only from the installer of the plugin copy serving the device (#171 M6a: a `cua` on PATH may install
+// another checkout's), and runtime_not_installed also covers a module tree that blocks the install, which the device's
+// own diagnosis names; the local hint, which names paths, never crosses.
+const RUNTIME_MISSING = new Set(['runtime_not_installed', 'release_not_installed']);
+const INSTALL_RUNTIME = {
+  darwin: 'the device has no runtime installed: run `cua install` on it first',
+  linux: 'the device has no runtime installed: run the install of the plugin copy that serves the device (its own bin/cua.mjs install) on it first, as the device\'s own diagnosis says, which names any prerequisite',
+};
+
 // MCP-Protocol-Version values accepted on any request; a session also accepts the version its runtime negotiated.
 const PROTOCOL_VERSIONS = new Set(['2025-03-26', '2025-06-18', '2025-11-25']);
 // no-transform: a CDN or tunnel in front (the relay's TLS proxy) neither buffers nor compresses the stream.
@@ -138,7 +148,7 @@ const onAbort = (signal, fn) => {
 export function createMcpHttp({home, env = process.env, clientCredential, allowedOrigins = [], maxSessions = 1,
   idleMs = 15 * 60_000, bufferLimit = 16 * 1024 * 1024, keepaliveMs = 20_000, bodyLimit = 4 * 1024 * 1024,
   streamGraceMs = 90_000, abandonedMs = 60_000, console: consoleState = () => ({onConsole: true, locked: false}),
-  diagnostics = line => process.stderr.write(`cua agent: ${line}\n`), open = openConnection, onProfilesList}) {
+  diagnostics = line => process.stderr.write(`cua agent: ${line}\n`), open = openConnection, onProfilesList, platform = process.platform}) {
   const sessions = new Map();
   const ending = new Set();        // close promises of sessions on their way out
   const opening = new Set();       // opens in progress, each holding a place under the cap
@@ -373,7 +383,12 @@ export function createMcpHttp({home, env = process.env, clientCredential, allowe
     let connection;
     try { connection = await opened; } catch (error) {
       diagnostics(`session ${sessionId}: could not open: ${error.message}${error.code ? ` [${error.code}]` : ''}`);
-      return rpcError(res, 500, -32000, `cua: ${error.code ?? 'open_failed'}`, message.id);
+      // Only the code crosses, with a missing runtime's fixed prerequisite and a refusal's engine notice (ruling 1148: the
+      // reason and remedy, one line with no path, src/mcp/connection.mjs withEngineFallback); never the error's message
+      // or hint, which name this machine's paths. The runtime comes first: it is resolved before either engine.
+      const said = [RUNTIME_MISSING.has(error.code) ? INSTALL_RUNTIME[platform === 'linux' ? 'linux' : 'darwin'] : null,
+        typeof error.engineNotice === 'string' && /^[^\n\r]{1,500}$/.test(error.engineNotice) ? error.engineNotice : null].filter(Boolean);
+      return rpcError(res, 500, -32000, `cua: ${error.code ?? 'open_failed'}${said.length ? `: ${said.join('; ')}` : ''}`, message.id);
     } finally { opening.delete(opened); }
     session = createSession(sessionId, connection, input, output);
     if (shutdown) {

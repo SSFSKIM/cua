@@ -548,6 +548,7 @@ test('the waits for a response head are bounded: an open and a request that get 
   d.front = null;
   const upstream = d.upstreamOf(0);
   const late = session.request(...call('js', {code: 'long'}));
+  late.catch(() => {});    // a rejection fails the assertion below, not the run as an unhandled rejection
   const js = await upstream.nextCall('js');
   await tick(300);    // past the head bound: an answered stream reads as long as it lives
   upstream.text(js, 'slow but fine');

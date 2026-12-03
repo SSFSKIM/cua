@@ -47,6 +47,12 @@ const mediaType = response => (response.headers.get('content-type') ?? '').split
 const isResponse = msg => msg !== null && typeof msg === 'object' && msg.method === undefined && msg.id !== undefined;
 const replyOf = msg => (msg.error !== undefined ? {error: msg.error} : {result: msg.result});
 
+// A fetch with a ref'd no-op immediate queued behind it (#643). undici 8.9.0, which Node 26.7 bundles, checks an idle
+// keep-alive socket in an unref'd setImmediate before writing a request on it, so the loop's poll blocks and the request
+// waits 0.1-3 s for an unrelated wake (nodejs/undici#5600, fixed in undici 8.10.1). Remove this once cua's Node floor
+// bundles undici 8.10.1 or later; on earlier undici it does nothing.
+const nudged = pending => { setImmediate(() => {}); return pending; };
+
 // The JSON-RPC error message in a refusal's body, when there is one (the device's and the relay's are `cua: …` and
 // `cua-relay: …`; neither ever carries a credential), shortened, with room for a device's one-line engine notice (ruling 1148).
 async function refusalMessage(response) {
@@ -132,8 +138,8 @@ export async function openDeviceSession({endpoint, credential, initializeParams,
     ...(protocolVersion ? {'mcp-protocol-version': protocolVersion} : {}),
     ...extra,
   });
-  const post = (message, signal) => fetch(endpoint, {method: 'POST', signal, body: JSON.stringify(message),
-    headers: headers('application/json, text/event-stream', {'content-type': 'application/json'})});
+  const post = (message, signal) => nudged(fetch(endpoint, {method: 'POST', signal, body: JSON.stringify(message),
+    headers: headers('application/json, text/event-stream', {'content-type': 'application/json'})}));
 
   // A POST whose wait for the response head is bounded by `headTimeoutMs` (a DeviceError device_offline past it) and
   // stopped by the session's end or `extra`; once the head is in, its body reads for as long as the session lives.
@@ -252,8 +258,8 @@ export async function openDeviceSession({endpoint, credential, initializeParams,
 
   // ---- the standing GET ----
 
-  const get = (signal, lastEventId) => fetch(endpoint, {method: 'GET', signal,
-    headers: headers('text/event-stream', lastEventId ? {'last-event-id': lastEventId} : {})});
+  const get = (signal, lastEventId) => nudged(fetch(endpoint, {method: 'GET', signal,
+    headers: headers('text/event-stream', lastEventId ? {'last-event-id': lastEventId} : {})}));
 
   (async () => {
     let delay = firstMs;
@@ -405,7 +411,7 @@ export async function openDeviceSession({endpoint, credential, initializeParams,
 
   async function remove() {
     try {
-      const answer = await fetch(endpoint, {method: 'DELETE', headers: headers('application/json'), signal: AbortSignal.timeout(CLOSE_MS)});
+      const answer = await nudged(fetch(endpoint, {method: 'DELETE', headers: headers('application/json'), signal: AbortSignal.timeout(CLOSE_MS)}));
       await answer.body?.cancel().catch(() => {});
       if (!answer.ok && answer.status !== 404) diagnostics(`DELETE of the device session answered ${answer.status}; the device's idle rule will free it`);
     } catch (error) {
@@ -441,9 +447,9 @@ export async function openDeviceSession({endpoint, credential, initializeParams,
 export async function probeDevice({endpoint, credential, fetch = globalThis.fetch, timeoutMs = 3000}) {
   let response;
   try {
-    response = await fetch(endpoint, {method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+    response = await nudged(fetch(endpoint, {method: 'POST', signal: AbortSignal.timeout(timeoutMs),
       headers: {authorization: `Bearer ${credential}`, accept: 'application/json, text/event-stream', 'content-type': 'application/json'},
-      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'ping'})});
+      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'ping'})}));
   } catch (error) {
     return {status: 'offline', code: error?.name === 'TimeoutError' ? 'timeout' : 'relay_unreachable'};
   }

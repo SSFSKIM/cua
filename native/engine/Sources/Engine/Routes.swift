@@ -780,14 +780,19 @@ func webAreaPressDecision<Element>(_ control: Element, walkedRole: String, fresh
 ///
 /// #664: every route-1 element click on such a role takes it too (`unconfirmed`, its own sentence), so a press with no
 /// effect answers clickUnconfirmed whatever the cause; and a radio button (a tab) whose value read selected (1) before
-/// its press is success once pressed, since pressing it again changes nothing it can show.
+/// its press is success once it still reads selected after, since pressing it again changes nothing it can show.
 func pressConfirmingValue(app: String, checksValue: Bool, role: String? = nil, unconfirmed: EngineError? = nil, readValue: () -> String?,
                           now: () -> Double, sleep: (Double) -> Void, press: () throws -> Void) throws {
   guard checksValue else { return try press() }
   let baseline = readValue()
   try press()
-  if role == kAXRadioButtonRole, baseline == "1" { return }
   let refusal = unconfirmed ?? pressUnconfirmed(app)
+  // Selected before and still selected after: pressing it again changes nothing it can show. One deselected meanwhile
+  // (an asynchronous switch before the press) is not the requested state.
+  if role == kAXRadioButtonRole, baseline == "1" {
+    if readValue() == "1" { return }
+    throw refusal
+  }
   guard let before = baseline else { throw refusal }
   let started = now()
   repeat {

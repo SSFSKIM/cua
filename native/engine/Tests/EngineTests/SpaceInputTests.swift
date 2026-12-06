@@ -80,5 +80,7 @@ final class PressConfirmingValueTests: XCTestCase {
     XCTAssertNil(error)
     XCTAssertEqual(pressed, 1)
     XCTAssertEqual(press(role: kAXCheckBoxRole, values: ["1"]).error?.errorName, "clickUnconfirmed", "a checkbox toggles: no change is none")
+    XCTAssertEqual(press(role: kAXRadioButtonRole, values: ["1", "0"]).error?.errorName, "clickUnconfirmed",
+                   "deselected by the time of the press: not the requested state")
   }
 }

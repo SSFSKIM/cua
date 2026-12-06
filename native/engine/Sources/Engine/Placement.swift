@@ -199,10 +199,14 @@ func spaceRefusal(_ read: TargetWindowRead, appOnAnotherSpace: () -> Bool, app: 
 /// The roles of the menu bar and its menus, which have no window and act wherever the app's windows are.
 let menuBarRoles: Set<String> = [kAXMenuBarRole, kAXMenuBarItemRole, kAXMenuRole, kAXMenuItemRole]
 
-/// `window`'s placement read live, against its own process's hidden flag.
+/// `window`'s placement read live, against its own process's hidden flag. A window whose number cannot be read has no
+/// placement the window server can confirm (the frame fallback searches only windows on screen): it is read as no
+/// window, so the app-level check stands in.
 func liveTargetWindowRead(_ window: AXUIElement?) -> TargetWindowRead {
   guard let window else { return .noWindow }
-  return .window(livePlacement(of: window, application: AXUIElementCreateApplication(pid(of: window)), frame: frame(of: window)))
+  let owner = pid(of: window), windowFrame = frame(of: window)
+  guard windowNumber(of: window, pid: owner, frame: windowFrame) != nil else { return .noWindow }
+  return .window(livePlacement(of: window, application: AXUIElementCreateApplication(owner), frame: windowFrame))
 }
 
 /// Whether the app `pid` has its windows on another Space and none here (`windowsOnAnotherSpace` over the live reads).

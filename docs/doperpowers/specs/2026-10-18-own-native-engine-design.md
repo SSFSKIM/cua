@@ -9577,9 +9577,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     modifiers) within 5 s of a type_text that keyed into the same app needs the focus that type_text was anchored to,
     read now; a read that fails three times 50 ms apart is not it. The anchor is the type_text's baseline, the field it
     meant, kept whether it completed or stopped, so a Return after a stopped type_text goes only once the focus is back
-    on that field.
+    on that field. Only a focused element anchors (an app that names none, as Safari in the background does, gives no
+    evidence to hold a key to, and its Return goes unchecked as before), and an observation or any input other than
+    keys and paste clears the anchor: the agent's own retarget, and the re-query its refusal asks for.
   - The driven app coming to the front mid-sequence (behind at the start, frontmost at a boundary) is the person's doing
-    (a ⌘-Tab's Tab and a Dock click are attributed to other apps): the keys stop as "The user changed". The engine's own
+    (a ⌘-Tab's Tab and a Dock click are attributed to other apps): the keys stop as "The user changed"; the front is read
+    before the settle's wait, so a switch during it counts. The engine's own
     activations never count (`EngineActivations`): route 3's subtype 1 for 1.5 s (its guard restores the person's app
     within its 1 s poll), route 4's from its activation to its restore and 1.5 s after.
   - Answers reuse the intervention's vocabulary: `userIntervened` (-10016) with #212's account and `entered` as the
@@ -9589,6 +9592,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     role?} (cua/focusSettle, cua/focusChanged). The secret wrapper reads the third sentence as `focusChanged`, with its
     own fixed instruction: the re-query while nothing was entered, the user's check once the secret may have gone in
     elsewhere.
+  - Ordering (the medium review of 5a008731d..6303d75be): the keys' process is read after the settle, so a panel that
+    took focus meanwhile gets them; the anchor's reads run before the intervention guard's ledger check, so a person's
+    event during them still stops the next key; a settle read that ends past the cap settles nothing; press_key and the
+    paste's keys check the deadline again after the focus reads.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them.
@@ -9600,7 +9607,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   let route-1 actions run; a window really on another Space would have been refused only for a Raise (ruling 782) or
   an observation with no accessible window. Both are fixed. Engine 0.4.1 (with #663), plugin 0.33.1.
   - Another Space, for every input (Placement.swift `spaceRefusal`): `windowOnAnotherSpace`, nothing sent, read live on
-    the target's window (`livePlacement`, about 0.2-0.4 ms): an element's own window (the element when it is a window)
+    the target's window (`livePlacement`, about 0.2-0.4 ms): an element's own window (the element when it is a window; one whose number cannot be read counts as none)
     once its token resolves, the app's key window for press_key, type_text and paste (beside the minimized refusal),
     the screenshot's window before a coordinate is placed. Where no window can be read (an Electron window on another
     Space leaves AXWindows; an element with no window), ruling 782's app-level check stands in; the menu bar's elements
@@ -9614,7 +9621,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - Route-1 presses on value-bearing roles: an element click carried by its action on AXCheckBox or AXRadioButton
     (Chromium's toggle, switch and tab included) is confirmed by its value with #282's `pressConfirmingValue` (500 ms,
     20 ms samples), in any app, so a press with no effect answers `clickUnconfirmed` ("…the control's state did not
-    change") whatever the cause. A radio button or tab already selected (value 1 before the press) is success; this
+    change") whatever the cause. A radio button or tab already selected (value 1 before the press, and still after) is success; this
     holds on #282's web-area route too, which until now answered an already-selected tab as unconfirmed.
   - With #654's automatic route 4: the Space refusal comes before any route is chosen (the token's resolution, the
     coordinate's placement), so route 4 never activates an app whose window is on another Space, which would move the

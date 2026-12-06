@@ -129,7 +129,7 @@ const windowMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Nu
 // is in front, the letter the keystroke probe types (keyed without a modifier on any layout the runner has), and the
 // page's title, which its observation's web area carries.
 export const ROUTE4_AUTO_LANDS = 3;
-export const ROUTE4_AUTO_ATTEMPTS = 16;
+export const ROUTE4_AUTO_ATTEMPTS = 24;
 // The plain-use lane: clicks paced as a person's, 1.5 to 3 s apart, no probe key anywhere near.
 export const ROUTE4_AUTO_PLAIN = 12;
 export const ROUTE4_AUTO_PLAIN_PACE_MS = Object.freeze([1_500, 2_400, 3_000, 1_800, 2_700, 2_000]);
@@ -162,10 +162,11 @@ export function pageTarget(shot, title = ROUTE4_AUTO_PAGE_TITLE) {
 export const route4AutoProbeArgs = ({pid, bounds, at, awaitFrontMs, afterFrontMs = null, letter = ROUTE4_AUTO_LETTER}) => ['keystroke', '--user-pid', String(pid),
   '--user-bounds', [bounds.x, bounds.y, bounds.width, bounds.height].map(String).join(','), '--at', String(Math.round(at)), '--await-front', String(awaitFrontMs),
   ...(afterFrontMs === null ? [] : ['--after-front', String(afterFrontMs)]), letter];
-// How long each attempt's probe waits once the page's window is in front before typing, cycled: the app's moment in front
-// runs past the automatic assist's checks in front (hosted: 100-300 ms before the events), so a key typed at once lands
-// before the events; later ones land after them.
-export const ROUTE4_AUTO_AFTER_FRONT_MS = Object.freeze([0, 120, 200, 280, 360, 160, 240, 320]);
+// How long each attempt's probe waits once the page's window is in front before typing, cycled. The app's moment in
+// front varies from run to run (hosted: the checks before the events took 100-300 ms in some runs and little in others,
+// and the person's app comes back some 50 ms after them), so half the attempts type at once and the rest a little later
+// (run 47682163684: delays of 120 ms and more all found the front lost).
+export const ROUTE4_AUTO_AFTER_FRONT_MS = Object.freeze([0, 30, 0, 60, 0, 90, 0, 45]);
 
 // The page's events of one click or attempt (the loopback server's record, in arrival order, each {type, isTrusted,
 // button?, key?, at}), counted: the trusted and untrusted clicks, the trusted key downs at or after `from` (the click's

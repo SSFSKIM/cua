@@ -810,7 +810,7 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   const none = (await autoRun({keys: [null, 'textEdit', null, null, null, null, null, null]})).v;
   assert.equal(none.result, 'NO VERDICT');
   assert.deepEqual(none.failures, []);
-  assert.match(none.unjudged.keyAfterPostReported, /not exercised: no attempt of 16 put a key into the page after the click's posting ended/);
+  assert.match(none.unjudged.keyAfterPostReported, /not exercised: no attempt of 24 put a key into the page after the click's posting ended/);
   assert.equal(none.checks.keyAttemptClicksAsAnswered, true);
   // A key sent in the gap that landed in the person's TextEdit exercises nothing, reported or not: still no verdict.
   for (const reportKeys of [true, false]) {

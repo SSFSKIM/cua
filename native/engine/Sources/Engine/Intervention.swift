@@ -129,6 +129,8 @@ enum InputEffect: String, CaseIterable {
   /// An activation's own click: at the window's activation point, or the inert one just outside its frame (early, on a
   /// join or as a hold unwinds), read from what was posted (`ActivationPosts`).
   case activationClick
+  /// Route 4's activation (#655, ForegroundAssist): the app brought to the front for its foreground click.
+  case foregroundActivation
   /// The field's focus written: AXFocused, or a WebKit field's caret or press (#324).
   case focus
   /// focusFieldIfNeeded's fallback click on the field.
@@ -148,6 +150,7 @@ enum InputEffect: String, CaseIterable {
     case .scroll: return "a scroll to bring the element into view"
     case .activation: return "the app's activation in the background"
     case .activationClick: return "an activation click, at the window's activation point or just outside the window"
+    case .foregroundActivation: return "the app brought to the front for its foreground click"
     case .focus: return "moving focus to the field"
     case .focusClick: return "a click to focus the field"
     case .value: return "the value written to the field"

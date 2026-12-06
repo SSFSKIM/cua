@@ -56,7 +56,7 @@ final class ForegroundAssistTests: XCTestCase {
   func testTheAppIsBroughtToTheFrontThenTheUsersAppAndWindowAreRestored() throws {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     var order: [String] = []
-    try ForegroundAssist(appPid: target, app: "x", system: seam.system).run {
+    try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { _ in
       order.append("deliver with \(seam.frontmost.map(String.init) ?? "none") in front")
     }
     XCTAssertEqual(order, ["deliver with \(target) in front"])
@@ -70,7 +70,7 @@ final class ForegroundAssistTests: XCTestCase {
   func testTheUsersKeyWindowIsReadAgainAfterTheRestoreAndReported() throws {
     let same = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let assist = ForegroundAssist(appPid: target, app: "x", system: same.system)
-    try assist.run {}
+    try assist.run { _ in }
     XCTAssertEqual(assist.keyWindowRestored, true)
 
     for after in [CGWindowID(43), nil] {
@@ -96,7 +96,7 @@ final class ForegroundAssistTests: XCTestCase {
   func testNoRestoreReportsNoKeyWindow() throws {
     let inFront = GuardSeam(frontmost: target, reactivationTakesFront: true)
     let assist = ForegroundAssist(appPid: target, app: "x", system: inFront.system)
-    try assist.run {}
+    try assist.run { _ in }
     XCTAssertNil(assist.keyWindowRestored)
     var meta = meta()
     try deliverClick(clickTarget(), route: .activation, button: .left, count: 1, activation: nil, targetActive: { true },
@@ -107,7 +107,7 @@ final class ForegroundAssistTests: XCTestCase {
   func testAnAppAlreadyInFrontIsNeitherActivatedNorRestored() throws {
     let seam = GuardSeam(frontmost: target, reactivationTakesFront: true)
     var delivered = 0
-    try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { delivered += 1 }
+    try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { _ in delivered += 1 }
     XCTAssertEqual(delivered, 1)
     XCTAssertEqual(seam.reactivated, [])
     XCTAssertEqual(seam.raises, 0)
@@ -118,7 +118,7 @@ final class ForegroundAssistTests: XCTestCase {
   func testAnAppThatNeverComesToTheFrontIsRefusedAndNothingIsDelivered() {
     let seam = GuardSeam(frontmost: user, reactivates: false)
     var delivered = 0
-    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { delivered += 1 }) { error in
+    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { _ in delivered += 1 }) { error in
       XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed")
       XCTAssertTrue((error as? EngineError)?.message.contains("front") == true)
     }
@@ -130,7 +130,7 @@ final class ForegroundAssistTests: XCTestCase {
 
   func testADeliveryThatFailsStillRestoresTheUsersApp() {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
-    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { throw userChanged("x") })
+    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { _ in throw userChanged("x") })
     XCTAssertEqual(seam.reactivated, [target, user])
   }
 
@@ -183,8 +183,16 @@ final class ForegroundAssistTests: XCTestCase {
   func testADeliverysFailureComesBeforeTheRestores() {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     seam.reactivationRefused = [user]
-    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { throw userChanged("x") }) { error in
-      XCTAssertEqual((error as? EngineError)?.errorName, "userIntervened")
+    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: seam.system).run { _ in throw userChanged("x") }) { error in
+      let error = error as? EngineError
+      XCTAssertEqual(error?.errorName, "userIntervened")
+      XCTAssertTrue(error?.message.hasPrefix(userChanged("x").message) == true, error?.message ?? "")
+      XCTAssertTrue(error?.message.hasSuffix(foregroundRestoreFailedNotice) == true, "the restore's failure is said, not hidden")
+      XCTAssertEqual(error?.interruption?.notice, foregroundRestoreFailedNotice, "kept through the meta's restatement")
+    }
+    let refusing = GuardSeam(frontmost: user, reactivates: false)
+    XCTAssertThrowsError(try ForegroundAssist(appPid: target, app: "x", system: refusing.system).run { _ in }) { error in
+      XCTAssertFalse((error as? EngineError)?.message.hasSuffix(foregroundRestoreFailedNotice) == true, "the user's app stayed in front")
     }
   }
 
@@ -212,12 +220,12 @@ final class ForegroundIdleTests: XCTestCase {
   private let target: pid_t = 990_041, user: pid_t = 990_042
   private let frame = CGRect(x: 80, y: 60, width: 610, height: 860)
 
-  private func click(_ seam: GuardSeam, system: ActivationSystem? = nil, meta: inout InputMeta) throws {
+  private func click(_ seam: GuardSeam, system: ActivationSystem? = nil, beforePosting: () throws -> Void = {}, meta: inout InputMeta) throws {
     let system = system ?? seam.system
     try deliverClick(ClickTarget(point: CGPoint(x: 300, y: 400), windowFrame: frame, windowID: 41, pid: target),
                      route: .foreground, button: .left, count: 1, activation: nil,
                      foreground: ForegroundAssist(appPid: target, app: "/Applications/Discord.app", system: system),
-                     targetActive: { true }, post: system.post, meta: &meta)
+                     targetActive: { true }, beforePosting: beforePosting, post: system.post, meta: &meta)
   }
 
   private func meta() -> InputMeta {
@@ -251,6 +259,25 @@ final class ForegroundIdleTests: XCTestCase {
     }
   }
 
+  /// The user's window is read over Accessibility before the activation, which may block: a press during that read
+  /// refuses on the reading taken again immediately before the activation, nothing activated.
+  func testAPressDuringTheUsersWindowReadRefusesBeforeTheActivation() {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    var system = seam.system
+    var pressed = false
+    system.userWindow = { _ in pressed = true; return nil }
+    system.secondsSincePress = { pressed ? 0.02 : 30 }
+    var meta = meta()
+    XCTAssertThrowsError(try click(seam, system: system, meta: &meta)) { error in
+      let error = withMeta(error as! EngineError, meta)
+      XCTAssertTrue(error.message.contains("was not brought to the front"), error.message)
+      XCTAssertEqual(((error.extra["meta"] as? [String: Any])?["interruption"] as? [String: Any])?["phase"] as? String, "beforeAction")
+    }
+    XCTAssertEqual(seam.reactivated, [], "nothing activated")
+    XCTAssertEqual(seam.posts.count, 0)
+    XCTAssertEqual(meta.foregroundIdle, ForegroundIdleRecord(beforeActivationMs: 20, beforePostMs: nil), "the latest reading")
+  }
+
   /// Idle for the bound: the activation, the second reading just before the events, the click, the restore.
   func testAnIdleMachineProceedsAndBothReadingsAreReported() throws {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
@@ -264,7 +291,8 @@ final class ForegroundIdleTests: XCTestCase {
   }
 
   /// The check runs again once the app is in front, just before the events: a press during the activation refuses the
-  /// click unposted, the user's app is restored, and the answer says the press may have reached the app.
+  /// click unposted, the user's app is restored, and the answer is a stop part-way after the activation, which may have
+  /// let the press reach the app.
   func testAPressWhileTheAppComesToTheFrontRefusesTheClickBeforeItsEvents() {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     var system = seam.system
@@ -279,13 +307,50 @@ final class ForegroundIdleTests: XCTestCase {
       XCTAssertEqual(error.errorName, "userIntervened")
       XCTAssertTrue(error.message.hasPrefix("The user is still interacting with '/Applications/Discord.app'"), error.message)
       XCTAssertTrue(error.message.contains("may have reached"), error.message)
+      XCTAssertTrue(error.message.contains("The action was stopped part-way. What may have taken effect: the app brought to the front for its foreground click."),
+                    error.message)
+      let account = (error.extra["meta"] as? [String: Any])?["interruption"] as? [String: Any]
+      XCTAssertEqual(account?["phase"] as? String, "inFlight")
+      XCTAssertEqual(account?["effects"] as? [String], ["foregroundActivation"])
     }
-    XCTAssertEqual(readings, [user, target], "once before the activation, once with the app in front")
+    XCTAssertEqual(readings, [user, user, target], "twice before the activation, once with the app in front")
     XCTAssertEqual(seam.posts.count, 0, "the click never posted")
     XCTAssertEqual(seam.reactivated, [target, user], "the user's app restored")
     XCTAssertEqual(seam.frontmost, user)
     XCTAssertNil(meta.startedAt)
     XCTAssertEqual(meta.foregroundIdle, ForegroundIdleRecord(beforeActivationMs: 30_000, beforePostMs: 50))
+  }
+
+  /// The last reading is at the posting boundary, after the delivery's own preparation (the in-flight check, a
+  /// coordinate click's reads): a press during it refuses the events unposted.
+  func testThePostingBoundaryReadingComesAfterThePreparation() {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    var system = seam.system
+    var pressed = false
+    system.secondsSincePress = { pressed ? 0.1 : 30 }
+    var meta = meta()
+    XCTAssertThrowsError(try click(seam, system: system, beforePosting: { pressed = true }, meta: &meta)) { error in
+      XCTAssertTrue((error as? EngineError)?.message.contains("may have reached") == true)
+    }
+    XCTAssertEqual(seam.posts.count, 0)
+    XCTAssertEqual(meta.foregroundIdle?.beforePostMs, 100)
+    XCTAssertEqual(seam.reactivated, [target, user])
+  }
+
+  /// The refusal after the activation, with a restore that does not take: the restore's failure ends the answer.
+  func testARefusalAfterTheActivationSaysWhenTheRestoreFailed() {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    seam.reactivationRefused = [user]
+    var system = seam.system
+    system.secondsSincePress = { seam.frontmost == self.target ? 0.05 : 30 }
+    var meta = meta()
+    XCTAssertThrowsError(try click(seam, system: system, meta: &meta)) { error in
+      let error = withMeta(error as! EngineError, meta)
+      XCTAssertEqual(error.errorName, "userIntervened")
+      XCTAssertTrue(error.message.hasSuffix(foregroundRestoreFailedNotice), error.message)
+      XCTAssertTrue(error.message.contains("What may have taken effect: the app brought to the front"), error.message)
+    }
+    XCTAssertEqual(seam.posts.count, 0)
   }
 
   /// An app already frontmost is not activated, so neither reading is taken: the person's keys were going to it already.

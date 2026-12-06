@@ -450,10 +450,12 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     reportsArm = standing === activation
   }
   // The interval is stamped as the events are posted, so an error after them (route 4's restore) still says they were.
-  func send() throws {
+  // `ready` is route 4's last idle reading (ForegroundAssist), taken once only the events' posting is left.
+  func send(_ ready: () throws -> Void = {}) throws {
     try beforePosting()
     let made = events()
     guard !made.isEmpty else { throw EngineError(name: "eventCreationFailed", "The mouse events could not be created.") }
+    try ready()
     // The interval is the events' own posting, inside the delivery guard's hold when one stands: the guard's setup and its
     // samples after the events are its own time (`delivery.guardMs`), not the action's.
     func postAll() {
@@ -475,6 +477,7 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     defer {  // on a refusal or a restore failure too
       meta.keyWindowRestored = foreground.keyWindowRestored
       meta.foregroundIdle = foreground.idle
+      if foreground.activated { meta.effects.note(.foregroundActivation) }
     }
     try foreground.run(send)
   } else {
@@ -936,11 +939,16 @@ extension Engine {
         }
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
+            // Route 4 reads the frame before its activation, so the app is in front for the posting alone (#655).
+            if route == .foreground { frameBeforePost = frame(of: placed.window) }
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
                              foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
                              targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
                              beforeActivating: guarding.checkInFlight,
-                             beforePosting: { try guarding.checkInFlight(); frameBeforePost = frame(of: placed.window) },
+                             beforePosting: {
+                               try guarding.checkInFlight()
+                               if route != .foreground { frameBeforePost = frame(of: placed.window) }
+                             },
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .click(placed.point)) },
                              pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },
                              post: gatedPost, meta: &meta) }

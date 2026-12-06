@@ -133,6 +133,7 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
     if (!textArea(shot)) return {problem: 'the fixture\'s observation shows no text area; nothing was sent', steps};
     const top = io.frontWindow()?.topWindow ?? null;
     steps.textEditInFront = textEditInFront() && top?.ownerPid === textEdit.pid;
+    steps.namedBounds = top?.bounds ?? null;
     if (!steps.textEditInFront) return {steps};
     const b = top.bounds, first = io.now() + timing.leadMs;
     const handles = ROUTE4_IDLE_TYPED.map((piece, i) => io.probeLaunch(['keystroke', '--user-pid', String(textEdit.pid), '--user-bounds', `${b.x},${b.y},${b.width},${b.height}`,
@@ -144,6 +145,11 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
       try { const out = io.probeAwait(handle); return {exitStatus: out?.exitStatus ?? null, postedAt: out?.postedAt ?? null, units: out?.units ?? null, ...(out?.error ? {error: String(out.error).slice(0, 300)} : {}), ...(out?.refused ? {refused: String(out.refused).slice(0, 300)} : {})}; }
       catch (error) { return {exitStatus: null, error: String(error.message).slice(0, 300)}; }
     });
+    // A probe stopped by its gate: the windows in front then, for the record (owner, pid and bounds only).
+    if (steps.probes.some(p => p.exitStatus !== 0) && io.windowOrder) {
+      try { steps.orderAfterTyping = (io.windowOrder() ?? []).slice(0, 4).map(w => ({ownerName: w.ownerName ?? null, ownerPid: w.ownerPid ?? null, bounds: w.bounds ?? null})); }
+      catch (error) { steps.orderAfterTyping = {error: String(error.message).slice(0, 200)}; }
+    }
     steps.fixtureUnchangedAfterTyping = io.fixtureText() === '';
     steps.textEditInFrontAfterTyping = textEditInFront();
     let person = await observe(textEdit.app);

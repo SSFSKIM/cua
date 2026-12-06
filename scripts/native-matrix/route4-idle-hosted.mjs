@@ -24,7 +24,7 @@ import {parseArgs} from 'node:util';
 import {installedEngine} from '../../src/runtime/engine.mjs';
 import {assertGithubHosted, runnerRecord, runnerRecordPath, vmIdentity} from '../hosted-sittings/runner.mjs';
 import {TEXTEDIT_BUNDLE_ID} from '../repl-parity/scenes-mac.mjs';
-import {enginePids, frontWindow, frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
+import {enginePids, frontWindow, frontmostProcess, runningApps, windowOrder} from '../repl-parity/scenes-mac-device.mjs';
 import {engineClientFor} from './goldens-device.mjs';
 import {awaitProbe, launchProbe} from './live-device.mjs';
 import {route4IdleVerdict} from './residue-checks.mjs';
@@ -127,6 +127,7 @@ export async function main(argv = process.argv.slice(2)) {
       client, now: Date.now, sleep,
       frontmost: () => frontmostProcess(),
       frontWindow: () => frontWindow({skipPids: enginePids()}),
+      windowOrder: () => windowOrder(),
       // launchProbe's own `open -n -g …`, the disposable home passed to the probe as its HOME.
       probeLaunch: args => launchProbe(bundle, args, {exec: (command, given, options) => {
         if (command !== '/usr/bin/open' || given[0] !== '-n' || given[1] !== '-g') throw new Error('an unexpected probe launch');

@@ -618,6 +618,34 @@ test('userIntervened after substitution says which of its two sentences the mode
   assertValueFree(odd);
 });
 
+// #663: cua's engine's focus stops (FocusAnchor.swift) are userIntervened with the same account and a third sentence,
+// opening "The focus in '": the wrapper repeats its own fixed instruction, the re-query's before anything was entered and
+// the user's check once it may have been, never the engine's text.
+test('#663: a focus stop after substitution repeats a fixed focus sentence, value-free, nothing entered only on the record', async () => {
+  const app = '/Applications/MAWS.app';
+  const sentences = [
+    `Computer Use server error -10016: The focus in '${app}' was still moving after the last action, so no key was sent. Re-query the latest state with \`get_app_state\` before sending more actions. The requested input was refused before its first step.`,
+    `Computer Use server error -10016: The focus in '${app}' moved off the element the keys were going to (it is now on an element of role AXTextField), so no key was sent after that. Re-query the latest state with \`get_app_state\` before sending more actions. The action was stopped part-way. What may have taken effect: the action's own input, in part or whole. Nothing was undone.`,
+  ];
+  for (const message of sentences) {
+    for (const [meta, entered] of [[NOTHING_POSTED, false], [{...UNRECORDED, inputRoute: "2'", startedAt: 1000, endedAt: 1042, entered: 4}, true]]) {
+      const {service} = harness({answer: () => { const error = new EngineError('userIntervened', message, meta); error.code = -10016; throw error; }});
+      const error = await rejection(service.handleRpc(typeText(REF('WORK_PASSWORD'))));
+      const label = `${message.slice(40, 90)} ${entered}`;
+      assert.match(error.message, /\(userIntervened\)/, label);
+      if (entered) {
+        assert.match(error.message, /the app's focus moved away from where the keys were going, and the secret may have gone in elsewhere; ask the user to check where it went/, label);
+        assert.doesNotMatch(error.message, /getAXState|screenshot|re-query/i, label);
+      } else {
+        assert.match(error.message, /the app's focus moved away from where the keys were going; re-query its state \(getAXState\) before sending more actions/, label);
+      }
+      assert.match(error.message, entered ? /some or all of it may have been entered/ : /nothing was entered/, label);
+      assert.doesNotMatch(error.message, /MAWS\.app|AXTextField/, `${label}: a fixed sentence, nothing of the engine's text`);
+      assertValueFree(error);
+    }
+  }
+});
+
 // #212 (PR #218's concealed case, re-cut): cua's engine names where an intervention stopped the request and what may
 // have taken effect (the meta's `interruption`). The wrapper withholds the engine's text, so it says the same in fixed
 // phrases of its own: a refusal before the action took none of the input's steps; a stop part-way, or a refusal that

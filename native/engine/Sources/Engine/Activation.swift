@@ -878,6 +878,7 @@ final class FakeActivation {
   /// never of this one.
   private func postActivation(_ planned: PlannedClick) {
     if post(subtype: NSEvent.EventSubtype.applicationActivated.rawValue) { ActivationPosts.current.activations += 1 }
+    engineActivations.note([pid, appPid])  // #663: its guard may bring the app forward; never the person's doing
     activated = true
     epoch = realEpoch?()  // right after subtype 1: a real event from here on supersedes this activation
     activatedAt = system.now()

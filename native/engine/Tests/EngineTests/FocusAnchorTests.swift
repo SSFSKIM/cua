@@ -1,0 +1,271 @@
+import CoreGraphics
+import Foundation
+import XCTest
+@testable import Engine
+
+// #663 (FocusAnchor.swift): the settle before the first key, the anchor between units and presses with its loose
+// compare, the cross-call anchor before a submitting key, and the driven app coming to the front. Every read is a stub:
+// a fake clock and a scripted focus, nothing posted or read live.
+
+/// A field the stubs name: an id for identity, a role and a frame.
+private struct Field: Equatable {
+  let id: Int
+  let role: String
+  let frame: CGRect
+}
+
+private let composer = Field(id: 1, role: "AXTextArea", frame: CGRect(x: 0, y: 400, width: 600, height: 80))
+private let palette = Field(id: 2, role: "AXTextField", frame: CGRect(x: 100, y: 50, width: 400, height: 30))
+/// The composer re-mounted in place: another element of the same role and frame.
+private let remounted = Field(id: 3, role: "AXTextArea", frame: CGRect(x: 0, y: 400, width: 600, height: 80))
+
+/// A fake clock and a scripted focus over time: `script(t)` is what a read at `t` finds.
+private final class Scene {
+  var t: Double = 0
+  var reads = 0
+  var script: (Double) -> FocusLookup<Field>
+
+  init(_ script: @escaping (Double) -> FocusLookup<Field>) { self.script = script }
+
+  var focusReads: FocusReads<Field> {
+    FocusReads(focused: { [unowned self] in self.reads += 1; return self.script(self.t) }, role: { $0.role }, frame: { $0.frame },
+               same: { $0.id == $1.id }, now: { [unowned self] in self.t }, sleep: { [unowned self] in self.t += $0 })
+  }
+}
+
+private func state(_ field: Field?) -> FocusState<Field> { field.map { .focused($0, role: $0.role, frame: $0.frame) } ?? .none }
+
+final class FocusCompareTests: XCTestCase {
+  func testTheSameElementOrOneOfTheSameRoleAndFrameIsTheSameFocus() {
+    let same: (Field, Field) -> Bool = { $0.id == $1.id }
+    XCTAssertEqual(sameFocus(state(composer), state(composer), same: same), true)
+    XCTAssertEqual(sameFocus(state(composer), state(remounted), same: same), true, "a page re-mounts a field in place")
+    XCTAssertEqual(sameFocus(state(composer), state(palette), same: same), false)
+    XCTAssertEqual(sameFocus(state(nil), state(nil), same: same), true)
+    XCTAssertEqual(sameFocus(state(composer), state(nil), same: same), false)
+    XCTAssertNil(sameFocus(state(composer), .unknown, same: same), "an unread focus is unknown")
+    let moved = Field(id: 4, role: "AXTextArea", frame: CGRect(x: 0, y: 300, width: 600, height: 80))
+    XCTAssertEqual(sameFocus(state(composer), state(moved), same: same), false, "same role, another place")
+    XCTAssertNil(sameFocus(state(composer), .focused(moved, role: nil, frame: moved.frame), same: same), "an unread role tells nothing")
+  }
+
+  func testOnlyKeysThatCannotMoveFocusKeepPressKeysCompare() throws {
+    XCTAssertTrue(focusNeutral(KeyPress(keyCode: 0x00, modifiers: [])))  // a
+    XCTAssertTrue(focusNeutral(KeyPress(keyCode: 0x00, modifiers: .shift)))
+    XCTAssertTrue(focusNeutral(KeyPress(keyCode: 0x33, modifiers: [])))  // BackSpace
+    for name in ["Tab", "Return", "Escape", "Up", "space", "KP_Enter", "F5"] {
+      XCTAssertFalse(focusNeutral(try XCTUnwrap(parseKeySequence(name).first)), name)
+    }
+    XCTAssertFalse(focusNeutral(try XCTUnwrap(parseKeySequence("super+k").first)), "a chord may be a menu's key equivalent")
+    XCTAssertTrue(submits(try parseKeySequence("shift+Tab")))
+    XCTAssertTrue(submits(try parseKeySequence("super+Return")))
+    XCTAssertFalse(submits(try parseKeySequence("a b super+k")))
+  }
+}
+
+final class FocusSettleTests: XCTestCase {
+  func testNoRecentInputTakesOneRead() throws {
+    let scene = Scene { _ in .element(composer) }
+    let (settled, record) = try settleFocus(lastInputAt: nil, reads: scene.focusReads)
+    XCTAssertNil(record)
+    XCTAssertEqual(scene.reads, 1)
+    XCTAssertEqual(sameFocus(settled, state(composer), same: { $0.id == $1.id }), true)
+    // An input longer ago than the window settles nothing either.
+    scene.t = 5_000
+    XCTAssertNil(try settleFocus(lastInputAt: 5_000 - focusSettleWindowMs - 1, reads: scene.focusReads).record)
+  }
+
+  /// The palette race: ⌘K at 0, the palette's input takes focus 80 ms later. Two reads that agree before it moved do not
+  /// settle it: the floor holds the settle until 150 ms after the input, so the keys start on the palette.
+  func testThePaletteTakingFocusAfterTheInputIsSeenBeforeTheFirstKey() throws {
+    let scene = Scene { $0 < 80 ? .element(composer) : .element(palette) }
+    scene.t = 5
+    let (settled, record) = try settleFocus(lastInputAt: 0, reads: scene.focusReads)
+    XCTAssertEqual(settled.role, "AXTextField")
+    XCTAssertGreaterThanOrEqual(scene.t, focusSettleQuietMs)
+    XCTAssertEqual(record?.capped, false)
+  }
+
+  func testAFocusStillMovingAtTheCapRefuses() {
+    var flip = false
+    let scene = Scene { _ in flip.toggle(); return .element(flip ? composer : palette) }
+    XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: scene.focusReads)) { error in
+      let capped = error as? FocusSettleCapped
+      XCTAssertEqual(capped?.record.capped, true)
+      XCTAssertLessThanOrEqual(scene.t, focusSettleCapMs)
+    }
+  }
+
+  func testUnreadFocusNeverAgrees() {
+    let scene = Scene { _ in .unknown }
+    XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: scene.focusReads))
+    XCTAssertEqual(focusUnsettled("X").interruption?.phase, .beforeAction)
+    XCTAssertEqual(focusUnsettled("X").errorName, "userIntervened")
+  }
+}
+
+final class FocusAnchorTests: XCTestCase {
+  private func anchor(_ scene: Scene, front: @escaping () -> pid_t? = { 1 }, engine: @escaping (Set<pid_t>) -> Bool = { _ in false },
+                      posted: @escaping () -> Bool = { true }) -> FocusAnchor<Field> {
+    FocusAnchor(app: "MAWS", reads: scene.focusReads, pids: [42], frontmost: front, engineActivated: engine, posted: posted)
+  }
+
+  func testAFocusThatMovesStopsTheKeysWithItsRole() throws {
+    var focused = composer
+    let scene = Scene { _ in .element(focused) }
+    let focus = anchor(scene)
+    focus.arm(state(composer))
+    try focus.check()
+    focused = palette
+    scene.t += focusAnchorSampleMs
+    XCTAssertThrowsError(try focus.check()) { error in
+      let engine = error as? EngineError
+      XCTAssertEqual(engine?.errorName, "userIntervened")
+      XCTAssertEqual(engine?.interruption?.phase, .inFlight)
+      XCTAssertTrue(engine?.message.contains("The focus in 'MAWS' moved off") == true)
+      XCTAssertTrue(engine?.message.contains("AXTextField") == true)
+    }
+    XCTAssertEqual(focus.stop, FocusStop(stage: .sequence, role: "AXTextField"))
+  }
+
+  func testTheAnchorSamplesInTimeAndAReturnForcesARead() throws {
+    let scene = Scene { _ in .element(composer) }
+    let focus = anchor(scene)
+    focus.arm(state(composer))
+    try focus.check()
+    try focus.check()
+    XCTAssertEqual(scene.reads, 1, "a boundary within the sampling step reads nothing")
+    try focus.check(force: true)
+    XCTAssertEqual(scene.reads, 2)
+    scene.t += focusAnchorSampleMs
+    try focus.check()
+    XCTAssertEqual(scene.reads, 3)
+  }
+
+  /// The false-positive guards: a re-mounted field, an unread focus, and press_key's compare turned off after a press
+  /// that moves focus on purpose.
+  func testARemountAnUnreadFocusAndAnIntendedMoveStopNothing() throws {
+    var lookup: FocusLookup<Field> = .element(remounted)
+    let scene = Scene { _ in lookup }
+    let focus = anchor(scene)
+    focus.arm(state(composer))
+    try focus.check()
+    lookup = .unknown
+    scene.t += focusAnchorSampleMs
+    try focus.check()
+    lookup = .element(palette)
+    focus.comparesFocus = false
+    scene.t += focusAnchorSampleMs
+    try focus.check()
+    XCTAssertNil(focus.stop)
+  }
+
+  func testAnUnknownBaselineIsTakenAtTheNextRead() throws {
+    var lookup: FocusLookup<Field> = .element(composer)
+    let scene = Scene { _ in lookup }
+    let focus = anchor(scene)
+    focus.arm(.unknown)
+    XCTAssertNil(focus.anchored)
+    try focus.check()
+    XCTAssertEqual(focus.anchored?.role, "AXTextArea")
+    lookup = .element(palette)
+    scene.t += focusAnchorSampleMs
+    XCTAssertThrowsError(try focus.check())
+  }
+
+  /// Item 4: the app coming to the front mid-sequence is the person's doing, unless the engine activated it.
+  func testTheAppComingToTheFrontIsUserChangedUnlessTheEngineDidIt() throws {
+    let scene = Scene { _ in .element(composer) }
+    var front: pid_t = 7
+    var engineDidIt = false
+    let focus = anchor(scene, front: { front }, engine: { _ in engineDidIt })
+    focus.arm(state(composer))
+    try focus.check()
+    front = 42
+    engineDidIt = true
+    scene.t += focusAnchorSampleMs
+    try focus.check()
+    engineDidIt = false
+    scene.t += focusAnchorSampleMs
+    XCTAssertThrowsError(try focus.check()) { error in
+      XCTAssertTrue((error as? EngineError)?.message.hasPrefix("The user changed 'MAWS'") == true)
+      XCTAssertEqual((error as? EngineError)?.interruption?.phase, .inFlight)
+    }
+    // An app in front at the start takes no front check: the person working in it is the tap's to see.
+    let inFront = anchor(scene, front: { 42 })
+    inFront.arm(state(composer))
+    scene.t += focusAnchorSampleMs
+    XCTAssertNoThrow(try inFront.check())
+  }
+
+  /// The anchor rides the intervention guard's in-flight check, detection on or off.
+  func testTheGuardRunsTheAnchorWithDetectionOff() {
+    var ran = 0
+    let guarding = InterventionGuard.off(app: "X").alsoChecking { ran += 1 }
+    XCTAssertNoThrow(try guarding.checkInFlight())
+    XCTAssertEqual(ran, 1)
+  }
+
+  /// keyText reports what was entered when the anchor stops it, as the guard's stops do.
+  func testKeyTextStoppedByTheAnchorReportsWhatWasEntered() {
+    var focused = composer
+    let scene = Scene { _ in .element(focused) }
+    var posted = 0
+    let focus = anchor(scene, posted: { posted > 0 })
+    focus.arm(state(composer))
+    var meta = InputMeta(ExecutionContext(connection: ConnectionState(id: 1, fd: -1), receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+    let units = (0..<6).map { _ in TypedUnit(press: KeyPress(keyCode: 0, modifiers: []), text: [0x61], consumed: 1) }
+    XCTAssertThrowsError(try keyText(units, concealed: false, checkSource: { _, _ in }, checkIntervention: {
+      if posted == 12 { focused = palette }  // after three units
+      scene.t += focusAnchorSampleMs
+      try focus.check()
+    }, post: { _ in posted += 1; return true }, pause: {}, meta: &meta))
+    XCTAssertEqual(meta.entered, 3)
+  }
+}
+
+final class SubmitAnchorTests: XCTestCase {
+  func testASubmittingKeyNeedsTheTypedFieldsFocus() throws {
+    var lookup: FocusLookup<Field> = .element(composer)
+    let scene = Scene { _ in lookup }
+    let returnKey = try parseKeySequence("Return")
+    XCTAssertNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+    lookup = .element(remounted)
+    XCTAssertNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+    lookup = .element(palette)
+    let refused = try XCTUnwrap(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+    XCTAssertEqual(refused.0.interruption?.phase, .beforeAction)
+    XCTAssertEqual(refused.1, FocusStop(stage: .submit, role: "AXTextField"))
+    XCTAssertNil(submitAnchorRefusal(try parseKeySequence("a"), anchor: state(composer), reads: scene.focusReads, app: "MAWS"),
+                 "a key that does not submit needs nothing")
+    XCTAssertNil(submitAnchorRefusal(returnKey, anchor: nil, reads: scene.focusReads, app: "MAWS"), "no type_text within the window")
+  }
+
+  func testAnUnreadFocusIsReadAgainThenRefused() throws {
+    var answers: [FocusLookup<Field>] = [.unknown, .element(composer)]
+    let scene = Scene { _ in answers.isEmpty ? .unknown : answers.removeFirst() }
+    let returnKey = try parseKeySequence("Return")
+    XCTAssertNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+    answers = []
+    XCTAssertNotNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+  }
+
+  func testTheAnchorsKeepOnlyTheWindow() {
+    let anchors = TypedFocusAnchors<Field>()
+    anchors.record(pid: 9, state(composer), at: 1_000)
+    XCTAssertNotNil(anchors.recent(pid: 9, at: 1_000 + submitAnchorWindowMs))
+    XCTAssertNil(anchors.recent(pid: 9, at: 1_001 + submitAnchorWindowMs))
+    XCTAssertNil(anchors.recent(pid: 8, at: 1_000))
+  }
+
+  func testEngineActivationsCoverRouteFoursHoldAndAGrace() {
+    let activations = EngineActivations()
+    activations.note([5], at: 100)
+    XCTAssertTrue(activations.activated([5], at: 100 + engineActivationGraceMs))
+    XCTAssertFalse(activations.activated([5], at: 101 + engineActivationGraceMs))
+    activations.begin([6])
+    XCTAssertTrue(activations.activated([6], at: .greatestFiniteMagnitude))
+    activations.end([6], at: 200)
+    XCTAssertFalse(activations.activated([6], at: 201 + engineActivationGraceMs))
+  }
+}

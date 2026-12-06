@@ -9555,6 +9555,45 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     a background right click (#463), which keep their answers.
   Date/Author: 2026-12-06, cursor235's builder for #654.
 
+- Decision (#663, 2026-12-06; the diagnosis on #663 of the same day is the statement of work): **keys are held to the
+  element they were meant for**, so a key never lands in a field the agent did not mean. The 11:07Z case on MAWS was a
+  focus race, not a missing per-key check: ⌘K, `typeText` and Return ran in one cell right after a "New chat" click, the
+  guard ran between every unit and press and saw no person's event, and the keys raced the app's own asynchronous focus
+  moves (the new tab's composer mounting, the palette opening). Engine 0.4.1 (FocusAnchor.swift), plugin 0.33.1.
+  - Settle before the first key: within 1 s of an input request's end on the app (any input method, `RecentInputs`),
+    type_text and press_key read `AXFocusedUIElement` every 50 ms until two reads in a row agree and at least 150 ms
+    have passed since that input, for at most 400 ms; past the cap nothing is sent. The 150 ms floor is ours, beyond the
+    diagnosis's "two reads ~50 ms apart": two reads that agree before a palette's input takes focus 30-80 ms after the
+    ⌘K would have settled on the old field. Cost: a key sequence soon after another input waits 150-400 ms. The paste
+    route settles after its route-3 activation, which can move a page's focus, before the pasteboard is touched.
+  - Anchor during the sequence: the focused element is read again at typed units, presses and paste keys, time-sampled
+    (at most one read per 5 ms; always right before a typed Return or Tab), each read with a 100 ms messaging timeout.
+    A focus that moved stops the keys. The false-positive guards: the compare is loose (the same element, or the same
+    role and frame, since React re-mounts a field in place; an unread role or frame tells nothing); a read that fails is
+    unknown and stops nothing (an app busy with the keys times out); an unknown baseline is taken at the next read; and
+    press_key compares only while every press before it is one that cannot move focus by itself (a character or an
+    editing key with at most Shift), since a Tab, Return, Space, arrow, function key or chord moves focus on purpose.
+  - Across calls, before a submitting key: a press_key holding Return, the keypad's Enter, Tab or Escape (any
+    modifiers) within 5 s of a type_text that keyed into the same app needs the focus that type_text was anchored to,
+    read now; a read that fails three times 50 ms apart is not it. The anchor is the type_text's baseline, the field it
+    meant, kept whether it completed or stopped, so a Return after a stopped type_text goes only once the focus is back
+    on that field.
+  - The driven app coming to the front mid-sequence (behind at the start, frontmost at a boundary) is the person's doing
+    (a ⌘-Tab's Tab and a Dock click are attributed to other apps): the keys stop as "The user changed". The engine's own
+    activations never count (`EngineActivations`): route 3's subtype 1 for 1.5 s (its guard restores the person's app
+    within its 1 s poll), route 4's from its activation to its restore and 1.5 s after.
+  - Answers reuse the intervention's vocabulary: `userIntervened` (-10016) with #212's account and `entered` as the
+    guard's stops report it, and new sentences opening "The focus in '<app>'": still moving (before the first key), moved
+    off the element (with the new focus's role, never a value), or not on the typed text's element (the submitting
+    key). The input meta adds `focusSettle` {reads, ms, capped?} and `focusChanged` {stage settle | sequence | submit,
+    role?} (cua/focusSettle, cua/focusChanged). The secret wrapper reads the third sentence as `focusChanged`, with its
+    own fixed instruction: the re-query while nothing was entered, the user's check once the secret may have gone in
+    elsewhere.
+  - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
+    Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
+    which land wherever focus is when it handles them.
+  Date/Author: 2026-12-06, cursor235's builder for #663.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

@@ -45,6 +45,10 @@ final class Engine: @unchecked Sendable {
   let heldActivations = HeldActivations()
   /// press_key's last post per app, which settles a type_text's snapshot soon after (TypeReadbackSettle.swift, #354).
   let recentKeys = RecentKeyPosts()
+  /// Every input request's last end per app, which settles a key sequence's focus soon after (FocusAnchor.swift, #663).
+  let recentInputs = RecentInputs()
+  /// The focus each app's last keying type_text was anchored to, which a submitting press_key soon after needs (#663).
+  let typedFocusAnchors = TypedFocusAnchors<AXUIElement>()
   /// The posted pointer presses and select_text's ranges per process, which an accessibility action on the process's
   /// text waits for or type_text expects (ClickOrdering.swift, #359).
   let clickOrdering = ClickOrdering()
@@ -298,6 +302,8 @@ final class Engine: @unchecked Sendable {
                                        connection: connection.id, access: .live(pid: active.pid, launched: active.generation))
     }
     defer { if let active { webAccessibility.noteActivity(pid: active.pid, launched: active.generation, connection: connection.id) } }
+    // #663: an input's end opens the window in which a key sequence on the app settles its focus first.
+    defer { if let active, inputMethods.contains(method) { recentInputs.record(pid: active.pid) } }
     timingSignposts.emitEvent("cursor.begin")
     cursor.begin(connection: connection.id, app: target?.key, keyboardOnly: keyboardOnlyMethods.contains(method))
     defer {

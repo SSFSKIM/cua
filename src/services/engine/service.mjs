@@ -143,7 +143,7 @@ const PER_CALL = {
   'cua/delivery': null, 'cua/afterActionRepairs': null, 'cua/paste': null, 'cua/elementClick': null, 'cua/coordinateClick': null,
   'cua/pointerEstablish': null, 'cua/stalePoint': null, 'cua/scroll': null, 'cua/typeReadback': null, 'cua/keyEffect': null, 'cua/menu': null,
   'cua/overlayClick': null, 'cua/pointerRefusal': null, 'cua/approval': null, 'cua/permission': null, 'cua/keyTargetCutOff': null,
-  'cua/foregroundReason': null, 'cua/foregroundRestored': null, 'cua/foregroundPressedInFront': null,
+  'cua/foregroundReason': null, 'cua/foregroundRestored': null, 'cua/foregroundPressedInFront': null, 'cua/focusSettle': null, 'cua/focusChanged': null,
 };
 // The grants a permissionsPending names in `meta.permission`, carried as cua/permission.
 const PERMISSIONS = new Set(['accessibility', 'screenRecording']);
@@ -170,10 +170,12 @@ const NOTE_CHARS = 500;
 // activation stood for it while another app was in front, {reason "keyFocusOnly", frontmostPid, keyFocusPid,
 // keyFocusIsTarget}, on the refusal and on the element route that carried it instead, #538; `keyTargetCutOff`: {pid}, the
 // process a press_key's, type_text's or paste's keys went to by ordinary routing when the check for a remote-view panel
-// was cut off at its time budget, #582).
+// was cut off at its time budget, #582; `focusSettle`: {reads, ms, capped?}, the settle of the app's focus a type_text or
+// press_key ran before its first key after a recent input to the app, and `focusChanged`: {stage "settle" | "sequence" |
+// "submit", role?}, the focus check that stopped its keys, roles only, #663).
 const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
   'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff',
-  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront'];
+  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle', 'focusChanged'];
 
 // The Skyshot timings the native matrix keeps per call (scripts/native-matrix/lane.mjs engineMetaOf), so a row on a
 // web-shaped app shows how its observations went: whether the app is web-shaped and Chromium's, the application

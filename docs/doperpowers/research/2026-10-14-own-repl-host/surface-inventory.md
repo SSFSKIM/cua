@@ -1240,3 +1240,11 @@ person opted the app out (`"routes": {"<bundle id>": 3}` in `~/.config/cua/engin
 and `macos/background-web-pages` opens:
 
 > A web page in a Chromium-based app (Chrome, Electron apps) or in Firefox that is in the background does not take a pointer: unless this Mac is a dedicated desktop, a double click or drag there is refused with "<App>'s web page does not accept a background click; use a dedicated desktop, or ask the person to bring <App> forward", and nothing is sent. A plain click there that neither of the routes below can carry (on a `div`, a list or tree item, an icon) brings the app to the front for the moment of the click and puts the person's app back (`inputRoute` 4, `foregroundReason` "autoForeground" in the result's meta); it is not done while the person is typing or clicking (the error says the user is still interacting: wait and retry), and when the person pressed something while the app was in front the result says the input may have reached the app. An app the person opted out (`"routes": {"<bundle id>": 3}` in `~/.config/cua/engine.json`) keeps the refusal instead. …
+
+### Table 3 amendment (2026-12-06, #663)
+
+#663 (the own native engine spec's Decision Log, the #663 entry) holds cua's macOS engine's keys to the element they
+were meant for. `macos/typing` now ends:
+
+> Within a second after another action in the same app, `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, and send nothing if it does not. While they send their keys, the focus moving off the element they started on, or the app coming to the front, stops them; and a `pressKey` of Return, Tab or Escape within 5 s of a `typeText` in the same app is sent only while the focus is still on the element that text went to. Each fails saying the focus moved, or that the user changed the app, and that no key went after that; part of the text may already have gone in, so observe the app before typing again.
+

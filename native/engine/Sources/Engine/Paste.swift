@@ -891,7 +891,7 @@ extension Engine {
   /// pastes nothing and reads nothing.
   func typeTextByPaste<Element>(_ text: String, _ target: PasteTarget, _ context: ExecutionContext, selection: NSRange?,
                                 settle: @escaping () -> Bool, pointerPending: @escaping () -> Bool, reads: ReadbackReads<Element>,
-                                meta: inout InputMeta) throws -> String? {
+                                focusStart: @escaping () throws -> Void = {}, meta: inout InputMeta) throws -> String? {
     let parts = pasteParts(typing: text)
     let units = pasteReadbackUnits(typing: text)
     var readback: TypeReadback<Element>?
@@ -906,6 +906,7 @@ extension Engine {
       }
     }
     let typing = units.isEmpty ? nil : PasteTyping(snapshot: { activationClickPending in
+      try focusStart()  // #663: the focus settled and anchored once the activation has run, before the snapshot
       // The literal text only: a concealed request never reaches the paste route.
       let made = TypeReadback(units: units, concealed: false, settle: settle(),
                               baseline: baselineWait(selection: selection, pointerPending: activationClickPending || pointerPending()), reads: reads,

@@ -1481,7 +1481,8 @@ final class TypeReadback<Element> {
 /// nothing and answers `typeUnconfirmed` (`selectionChanged`).
 func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Bool = false, baseline: BaselineWait? = nil,
                               reads: ReadbackReads<Element>, remainingMs: @escaping () -> Double = { .infinity },
-                              checkSource: (_ entered: Int, _ total: Int) throws -> Void, checkIntervention: () throws -> Void,
+                              checkSource: (_ entered: Int, _ total: Int) throws -> Void,
+                              beforeUnitCheck: (_ index: Int) throws -> Void = { _ in }, checkIntervention: () throws -> Void,
                               post: (KeyEvent) -> Bool, pause: () -> Void, meta: inout InputMeta) throws {
   guard !units.isEmpty else {
     return try keyText(units, concealed: concealed, checkSource: checkSource, checkIntervention: checkIntervention, post: post,
@@ -1500,7 +1501,10 @@ func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Boo
   // the posting stamps `endedAt` (`InputMeta.posting`), so its cutoff counts from what an observer sees; the
   // key-ups, pauses and work after it never move it.
   var lastPost: Double?
-  try keyText(units, concealed: concealed, checkSource: checkSource, beforeUnit: readback.beforeUnit,
+  try keyText(units, concealed: concealed, checkSource: checkSource, beforeUnit: { index in
+                try readback.beforeUnit(index)
+                try beforeUnitCheck(index)  // #663: the focus anchor's read right before a Return or Tab
+              },
               checkIntervention: checkIntervention, post: { event in
                 guard post(event) else { return false }
                 let now = reads.now()

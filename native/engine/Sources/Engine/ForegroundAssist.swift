@@ -179,6 +179,8 @@ final class ForegroundAssist {
     let userWindow = system.userWindow(previous)
     try refuseWhilePressing()  // again immediately before the activation, after that read's wait
     activated = true
+    engineActivations.begin([appPid])  // #663: the app in front by the engine's doing, never the person's, until the restore
+    defer { engineActivations.end([appPid]) }
     var refusedInFront = false  // the reading at the posting boundary refused: its answer already names the press
     var postedAt: Double?
     var cameToFront = false  // the app was seen in front: the person's presses may have reached it

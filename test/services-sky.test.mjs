@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {symlinkSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createSkyService, engineRecordTrusted, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
-import {FOREGROUND_NOT_RESTORED, PREPARATION_EFFECTS} from '../src/services/secret-input.mjs';
+import {FOREGROUND_NOT_RESTORED, FOREGROUND_PRESSED_IN_FRONT, PREPARATION_EFFECTS} from '../src/services/secret-input.mjs';
 import {EFFECT_PHRASES, ENTERING_EFFECTS} from '../src/services/engine/interruption.mjs';
 import {SecretStoreError} from '../src/secrets/store.mjs';
 
@@ -1273,4 +1273,26 @@ test('#655: route 4\'s failed restore is said first, ahead of the retry advice, 
       assert.ok(!error.message.includes(FOREGROUND_NOT_RESTORED), label);
     }
   }
+});
+
+// #654: a press by the person while route 4 held the target app in front, after the last idle reading: the engine's
+// value-free `foregroundPressedInFront: true` is said first, as the failed restore is; only cua's engine's record counts.
+test('#654: a press while the target app was in front is said first, from cua\'s engine\'s record only', async () => {
+  const failed = 'Computer Use server error -10005: The mouse events could not be created. A key or mouse button was pressed on this Mac while \'/Applications/Discord.app\' was in front for its click, so that input may have reached it.';
+  for (const [label, meta, options, leads] of [
+    ['pressed', {...NOTHING_POSTED, inputRoute: 4, foregroundRestored: true, foregroundPressedInFront: true}, {}, true],
+    ['not pressed', {...NOTHING_POSTED, inputRoute: 4, foregroundRestored: true, foregroundPressedInFront: false}, {}, false],
+    ['the vendor backend', {...NOTHING_POSTED, inputRoute: 4, foregroundPressedInFront: true}, {cuaEngine: false}, false],
+  ]) {
+    const {service} = harness({answer: () => { const error = new EngineError('eventCreationFailed', failed, meta); error.code = -10005; throw error; }, ...options});
+    const error = await rejection(service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+    assert.equal(error.code, 'secret_input_failed', label);
+    assertValueFree(error);
+    assert.equal(error.message.startsWith(`cua: ${FOREGROUND_PRESSED_IN_FRONT}. `), leads, `${label}: ${error.message}`);
+  }
+  // A restore that timed out with a press read at its bound: both, the restore's first.
+  const both = {...NOTHING_POSTED, inputRoute: 4, foregroundRestored: false, foregroundPressedInFront: true};
+  const {service} = harness({answer: () => { const error = new EngineError('foregroundRestoreFailed', failed, both); error.code = -10005; throw error; }});
+  const error = await rejection(service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+  assert.ok(error.message.startsWith(`cua: ${FOREGROUND_NOT_RESTORED}. ${FOREGROUND_PRESSED_IN_FRONT}. `), error.message);
 });

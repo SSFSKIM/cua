@@ -307,12 +307,23 @@ extension Engine {
     return (CGPoint(x: windowFrame.minX + local.x, y: windowFrame.minY + local.y), window, windowFrame, local)
   }
 
+  /// The click's route-4 assist: the owner's override's for route 4, #654's automatic one for a click route 3 may refuse
+  /// with nothing posted (`autoForegroundApplies`, `automatic` when the caller is the click method), else none.
+  func foregroundAssist(route: InputRoute, forced: InputRoute?, button: MouseButton, count: Int, automatic: Bool, app: ResolvedApp,
+                        appPid: pid_t, guarding: InterventionGuard, context: ExecutionContext) -> ForegroundAssist? {
+    if route == .foreground { return ForegroundAssist(appPid: appPid, app: guarding.app, reason: .override) }
+    guard automatic, autoForegroundApplies(route: route, forced: forced, button: button, count: count, desktop: context.connection.desktop,
+                                           optedOut: routeThreeOverride(app.bundleIdentifier, routes: routes)) else { return nil }
+    return ForegroundAssist(appPid: appPid, app: guarding.app, reason: .autoForeground)
+  }
+
   /// Route 3's guard outcome per app for `routeAdvice`: a refusal by the guard counts, a delivery past it resets the run.
+  /// A click #654's fallback carried by route 4 counts as delivered, its own activationFailed (route 4's) not at all.
   func recordingRouteAdvice(_ route: InputRoute, app: ResolvedApp, meta: inout InputMeta, _ deliver: (inout InputMeta) throws -> Void) throws {
     do {
       try deliver(&meta)
       if route == .activation { _ = routeAdvice.record(app.bundleIdentifier, guardFailed: false) }
-    } catch let error as EngineError where route == .activation && error.errorName == "activationFailed" {
+    } catch let error as EngineError where route == .activation && meta.inputRoute == .activation && error.errorName == "activationFailed" {
       meta.routeAdvice = routeAdvice.record(app.bundleIdentifier, guardFailed: true)
       throw error
     } catch let error as EngineError where route == .activation && error.errorName == "clickUnconfirmed" {
@@ -348,8 +359,11 @@ extension Engine {
   /// A left click by route 3 is a pointer into the view the hit-test answered (#282, `pointerTarget`): in shared mode,
   /// one into a Chromium or (#315) Gecko web area takes the hit's own action instead when `webAreaElementRoute` allows it
   /// (an element click's, never focusField's fallback) and it advertises one, else it is refused with nothing posted.
+  /// `forced` (#654): the click's route was forced (the spike's), so no refusal falls back to route 4; only the click
+  /// method's own clicks pass `autoForeground`, focusField's fallback keeping its refusal.
   func synthesizedClick(_ pointing: ElementPointing, route: InputRoute, button: MouseButton, count: Int, app: ResolvedApp, appPid: pid_t,
-                        guarding: InterventionGuard, context: ExecutionContext, webAreaElementRoute: Bool = true, meta: inout InputMeta) throws {
+                        guarding: InterventionGuard, context: ExecutionContext, webAreaElementRoute: Bool = true, autoForeground: Bool = false,
+                        forced: InputRoute? = nil, identity: ElementIdentity? = nil, meta: inout InputMeta) throws {
     let connection = context.connection.id
     // A point in a minimized window reaches nothing on screen (Minimized.swift); a route-1 action never comes here.
     try refuseMinimizedWindow(minimized: pointing.window.map(isMinimized) ?? false, app: app.displayName)
@@ -398,12 +412,39 @@ extension Engine {
       return FakeActivation(pid: owner, appPid: appPid, window: primaryWindow(of: application) ?? application, sparing: sparing)
     }
     let target = ClickTarget(point: point, windowFrame: pointing.windowFrame, windowID: pointing.windowID, pid: owner)
+    let assist = foregroundAssist(route: route, forced: forced, button: button, count: count, automatic: autoForeground, app: app, appPid: appPid,
+                                  guarding: guarding, context: context)
+    let automatic = assist?.reason == .autoForeground
+    // #654: the automatic assist's target check: the element read again, its clickable point, window and frame the same
+    // and not covered, and its identity the token's (a virtualized list reuses a handle and its bounds for another row).
+    func fallbackTargetHolds() -> Bool {
+      let again = ElementPointing(pointing.element, owner: owner)
+      guard again.point == point, again.windowFrame == pointing.windowFrame, again.windowID == pointing.windowID,
+            !again.relation.covered else { return false }
+      guard let identity else { return true }
+      guard let data = ElementSource().data(pointing.element) else { return false }
+      // Its value ignored (a control's changes with use), but a static text's, which can be its only label.
+      return ElementIdentity(data, pid: identity.pid).matches(identity, ignoringValue: identity.role != kAXStaticTextRole as String, sameElement: true,
+                                                              ignoringPlaceholder: true)
+    }
     try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
       try deliverClick(target, route: route, button: button, count: count, activation: route == .activation ? activation() : nil,
                        activations: heldActivations,
-                       foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
+                       foreground: assist, pointer: pointer,
                        targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
-                       beforeActivating: guarding.checkInFlight, beforePosting: guarding.checkInFlight,
+                       beforeActivating: {
+                         try guarding.checkInFlight()
+                         // #654: behind the app, a changed element declines the fallback (route 3's refusal stands).
+                         guard automatic, assist?.engaged == true else { return }
+                         if !fallbackTargetHolds() { throw AutoForegroundDeclined() }
+                       }, beforePosting: {
+                         try guarding.checkInFlight()
+                         // #654: in front, before the last idle reading: a changed element posts nothing; the
+                         // intervention guard is asked again after these reads, which can block.
+                         guard automatic, assist?.engaged == true else { return }
+                         guard fallbackTargetHolds() else { throw targetChangedInFront(app.displayName, element: true) }
+                         try guarding.checkInFlight()
+                       },
                        announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },
                        pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },
                        post: gatedPost, meta: &meta)

@@ -382,3 +382,29 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve
       HOME="$H" node scripts/native-matrix/route4-idle-hosted.mjs --out route4-idle-out
     artifacts: ["route4-idle-out/**"]
+  # #654: route 4 taken automatically, live (scripts/native-matrix/route4-auto-hosted.mjs): the run's own engine built and
+  # approved in a disposable home, as route4-idle does, the pinned Chrome for Testing (~190 MB, downloaded in the cell)
+  # behind the person's TextEdit on a loopback page whose clickable div route 3 refuses. Three coordinate clicks land
+  # by route 4 for the automatic reason, TextEdit frontmost again, each gap from the last idle reading to the restore
+  # measured; keystroke probes that type while the page's window is in front must each be reported by the click's
+  # answer (no verdict when none reached the page); with routes {Chrome for Testing: 3} the click is refused, nothing
+  # posted. Dispatch only: `ci-gate <sha> --gates route4-auto`.
+  - name: route4-auto
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "route4-auto: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-route4-auto-home.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/route4-auto-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve
+      HOME="$H" node scripts/native-matrix/route4-auto-hosted.mjs --out route4-auto-out
+    artifacts: ["route4-auto-out/**"]

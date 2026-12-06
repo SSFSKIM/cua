@@ -339,6 +339,14 @@ test('a declaration carried on a full run\'s row excuses nothing (R3: the depart
   assert.deepEqual([oracle.blocking, oracle.missing], [[], []]);
   assert.ok(oracle.owner.some(o => /not interfering: textedit\/background\/click.control@finder: TextEdit activated/.test(o)));
   assert.equal(oracle.verdict, 'OWNER');
+  // #654: the engine's own route 4 (the oracle's declaration for `foregroundReason: "autoForeground"`) counts as an
+  // owner-accepted family: no route-4 action outside one, no interference failure, the owner's to read.
+  const auto = judged({vendor: {resolved: 9}, cua: {tweak: set(BACK, {interference: {ok: false, frontmost: true, topWindow: true, activations: 2, route4: true,
+    declared: {kind: 'route4-accepted', cause: 'route 4 taken by the engine for a click route 3 refused (#654), which the owner accepted on every family'}}})}});
+  assert.deepEqual([auto.blocking, auto.missing], [[], []]);
+  assert.equal(auto.interference.cua.route4, 0);
+  assert.deepEqual(auto.interference.cua.failed, []);
+  assert.ok(auto.owner.some(o => /not interfering: textedit\/background\/click.control@finder: route 4 taken by the engine/.test(o)), auto.owner.join('\n'));
 });
 
 const CONCURRENT = 'chrome/concurrent@textedit', FIRES = 'textedit/intervention.fires', KOREAN = 'textedit/korean/typeText.acceptance4';

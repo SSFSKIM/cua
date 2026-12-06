@@ -207,6 +207,13 @@ struct ActivationSystem {
     [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
       .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
   }
+  /// The same reading split in two, for route 4's reading after its restore (#654): seconds since the last key down, and
+  /// since the last mouse button down, machine-wide on the HID system state.
+  var secondsSinceKeyPress: () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) }
+  var secondsSinceButtonPress: () -> Double = {
+    [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown]
+      .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+  }
   /// Runs `work` after the given milliseconds on another thread: the after-action watch's samples, whose window-order
   /// reads and repairs (an AXRaise) may block up to the AX timeout, so never on the hold's release queue.
   var schedule: (Double, @escaping @Sendable () -> Void) -> Void = { ms, work in

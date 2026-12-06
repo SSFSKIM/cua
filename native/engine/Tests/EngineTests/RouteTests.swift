@@ -1907,6 +1907,10 @@ final class GuardSeam {
   var secondsSinceInput: Double = 1_000
   /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
   var secondsSincePress: Double = 1_000
+  /// When the person last pressed a key, and a mouse button, on the fake clock (route 4's readings after its restore,
+  /// #654); never by default.
+  var keyPressedAt: Double?
+  var buttonPressedAt: Double?
   /// When set, the window order by window: the target process's windows above the user's (a guard's read names the one
   /// it checks). A raise of the user's window puts it back above them all. Takes precedence over `targetAbove`.
   var windowsAbove: Set<CGWindowID>?
@@ -2008,6 +2012,8 @@ final class GuardSeam {
     system.keyFocus = { self.keyFocus }
     system.secondsSinceInput = { self.secondsSinceInput }
     system.secondsSincePress = { self.secondsSincePress }
+    system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
+    system.secondsSinceButtonPress = { self.buttonPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
     system.holdScreenUpdates = { stamp in
       self.holds += 1
       self.heldAt = self.clock

@@ -11,7 +11,7 @@ import {TEXTEDIT_BUNDLE_ID} from '../repl-parity/scenes-mac.mjs';
 import {ownershipProblems} from './goldens-device.mjs';
 import {activationsOf, attempt, getState, until} from './live-device.mjs';
 import {enablementOf, minimizeButton, textArea} from './live-checks.mjs';
-import {ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, preparedEngineSettings, rangeOf} from './residue-checks.mjs';
+import {ROUTE4_AUTO_AFTER_FRONT_MS, ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_PLAIN, ROUTE4_AUTO_PLAIN_PACE_MS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, pageEventsOf, pageTarget, preparedEngineSettings, rangeOf, route4AutoProbeArgs} from './residue-checks.mjs';
 
 // ---- `--probe text-view` -----------------------------------------------------------------------------------------
 
@@ -99,16 +99,18 @@ export async function route4Check({record, user, io, run, screenshots}) {
 // the control, past route 4's bound.
 export const ROUTE4_IDLE_TIMING = Object.freeze({leadMs: 6_000, spacingMs: 400, clickAfterMs: 250, quietMs: 2_000});
 
-// An answer as the route4-idle verdict reads it: ok or the error's name and bounded sentence, and the input meta's
-// route, interval, receipt, idle readings and interruption account (all value-free).
+// An answer as the route4-idle and route4-auto verdicts read it: ok (with its note, a bounded sentence, when it has
+// one) or the error's name, code and bounded sentence, and the input meta's route, interval, receipt, idle readings,
+// interruption account and, for route 4, its reason, restore and press report (all value-free).
 async function answered(fn) {
   const keep = meta => (meta ? {inputRoute: meta.inputRoute ?? null, startedAt: meta.startedAt ?? null, endedAt: meta.endedAt ?? null, receivedAt: meta.receivedAt ?? null,
-    ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}), ...(meta.interruption ? {interruption: meta.interruption} : {})} : null);
+    ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}), ...(meta.interruption ? {interruption: meta.interruption} : {}),
+    ...Object.fromEntries(['foregroundReason', 'foregroundRestored', 'foregroundPressedInFront'].filter(k => meta[k] !== undefined).map(k => [k, meta[k]]))} : null);
   try {
     const {result} = await fn();
-    return {ok: true, meta: keep(result?.meta)};
+    return {ok: true, meta: keep(result?.meta), ...(typeof result?.note === 'string' ? {note: result.note.slice(0, 600)} : {})};
   } catch (error) {
-    return {ok: false, errorName: error?.errorName ?? null, message: String(error?.message ?? error).slice(0, 600), meta: keep(error?.meta)};
+    return {ok: false, errorName: error?.errorName ?? null, ...(Number.isInteger(error?.code) ? {code: error.code} : {}), message: String(error?.message ?? error).slice(0, 600), meta: keep(error?.meta)};
   }
 }
 
@@ -168,6 +170,185 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
   } catch (error) {
     return {problem: `the route4-idle check stopped: ${String(error.message).slice(0, 300)}`, steps};
   }
+}
+
+// ---- route4-auto (#654) -------------------------------------------------------------------------------------------
+
+// The cell's pace: how long the machine is left without the cell's own presses before a click (past route 4's 1000 ms
+// idle bound), how long the page's events are given to arrive after an answer, how long the page's web area is waited
+// for in Chrome for Testing's observation, how far ahead of its start a keystroke probe is launched (its `open` and
+// identification fit inside it), how long after that start the click goes, and how long the probe then waits for the
+// page's window to come in front.
+export const ROUTE4_AUTO_TIMING = Object.freeze({quietMs: 1_500, settleMs: 750, warmMs: 20_000, probeLeadMs: 2_500, afterAtMs: 150, awaitFrontMs: 5_000});
+
+// A keystroke probe's answer as the cell keeps it: its exit, when its key went (unix ms), and its bounded sentence.
+const probeOutcome = out => ({exitStatus: out?.exitStatus ?? null,
+  outcome: out?.exitStatus === 0 ? 'typed' : out?.aborted ? 'aborted' : out?.refused ? 'refused' : out?.exitStatus === 4 ? 'not in front' : out?.error ? 'error' : 'unknown',
+  ...(Number.isFinite(out?.sentAt) ? {sentAt: out.sentAt} : {}), ...(Number.isFinite(out?.sentDoneAt) ? {sentDoneAt: out.sentDoneAt} : {}),
+  ...(out?.error ? {error: String(out.error).slice(0, 300)} : {}), ...(out?.refused ? {refused: String(out.refused).slice(0, 300)} : {})});
+
+// Route 4 taken automatically (#654), on a hosted runner (./route4-auto-hosted.mjs supplies `io` and `record`): the
+// person's TextEdit in front, Chrome for Testing behind it on the cell's loopback page (a full-page div with a click
+// listener: no role, link or tabindex, which route 3 refuses to click in the background), the page reporting each trusted
+// or untrusted click and key down to the cell's server. Each click is a coordinate click at the page's centre in the
+// observation's screenshot (pageTarget), sent only with TextEdit frontmost and the machine left quiet of the cell's own
+// presses past route 4's bound. Lands: the engine launched with no route entry for Chrome for Testing, three clicks.
+// Key in front: ROUTE4_AUTO_ATTEMPTS attempts, each a keystroke probe naming the page's window (pid and bounds from the
+// window list) that waits for it to come in front and types one letter at the HID tap, then the click; the probe's
+// answer, the page's events since the click was sent, and whether TextEdit's text grew (its length only). Opted out:
+// the engine relaunched with routes {<Chrome for Testing>: 3} and read back, one click. A phase whose precondition fails
+// records it as its `problem` and sends nothing more; the next phase checks its own.
+// record: {chrome: {app, bundleId}, textEdit: {app, pid}, pageTitle?, letter?}. io: {relaunch(routes) -> client (the
+// engine stopped and started again on engine.json holding `routes`, or none), frontmost, chromeWindow -> {pid, bounds} |
+// null, probeLaunch, probeAwait, events -> [page event] (the server's, in arrival order), screenshots, now, sleep}.
+// Only booleans, counts, times, routes, error names and bounded sentences are returned.
+export async function route4AutoCheck({record, io, timing = ROUTE4_AUTO_TIMING}) {
+  const {chrome, textEdit} = record, letter = record.letter ?? ROUTE4_AUTO_LETTER, title = record.pageTitle ?? ROUTE4_AUTO_PAGE_TITLE;
+  const steps = {lands: {clicks: []}, plainUse: {clicks: []}, keyInFront: {attempts: []}, optOut: {}};
+  const stopped = (phase, error) => `the ${phase} phase stopped: ${String(error?.message ?? error).slice(0, 300)}`;
+  const textEditInFront = () => io.frontmost()?.pid === textEdit.pid;
+  // The cell's own last press (a click's button, a probe's key), which route 4's machine-wide idle reading counts.
+  let lastOwn = io.now();
+  const quiet = async () => { const wait = lastOwn + timing.quietMs - io.now(); if (wait > 0) await io.sleep(wait); return io.now() - lastOwn; };
+  const aim = async client => { const shot = await getState(client, chrome.app, io.screenshots); return {shot, target: pageTarget(shot, title)}; };
+  // The page's target found at one point in two observations in a row: Chrome builds its tree once asked, and a bar
+  // that comes in later (Chrome for Testing's) moves the page.
+  const steadyAim = async client => {
+    let previous = null;
+    for (const t0 = io.now(); ;) {
+      const {shot, target} = await aim(client);
+      if (target && previous && target.x === previous.x && target.y === previous.y) return {shot, target};
+      if (io.now() - t0 >= timing.warmMs) return {shot, target: null};
+      previous = target;
+      await io.sleep(500);
+    }
+  };
+  const click = (client, {shot, target}) => answered(() => client.execute('click', {app: chrome.app, x: target.x, y: target.y}, {lineage: shot.lineage}));
+  const pageEvents = async (from, sentAt) => { await io.sleep(timing.settleMs); return pageEventsOf(io.events().slice(from), {from: sentAt, letter}); };
+  const textLength = async client => {
+    const value = textArea((await client.execute('get_app_state', {app: textEdit.app, includeScreenshot: false})).result)?.value;
+    return typeof value === 'string' ? value.length : null;
+  };
+
+  let client = null;
+  try {
+    client = await io.relaunch(null);
+    const routes = (await client.status())?.routes ?? {};
+    steps.routesRead = {...routes};
+    if (routes[chrome.bundleId] !== undefined) steps.lands.problem = steps.plainUse.problem = steps.keyInFront.problem = `the engine read route ${routes[chrome.bundleId]} for Chrome for Testing where it should have none; nothing was sent`;
+  } catch (error) {
+    steps.lands.problem = steps.plainUse.problem = steps.keyInFront.problem = `the engine could not be launched with no route entry: ${String(error.message).slice(0, 300)}`;
+    client = null;
+  }
+
+  // Lands.
+  const lands = steps.lands;
+  if (!lands.problem) {
+    try {
+      const warm = await steadyAim(client);
+      if (!warm.target) lands.problem = 'the page was not found at one point in Chrome for Testing\'s observations; nothing was sent';
+      for (let i = 0; !lands.problem && i < ROUTE4_AUTO_LANDS; i++) {
+        const aimed = i === 0 ? warm : await aim(client);
+        if (!aimed.target) { lands.problem = `the page was not in the observation before click ${i + 1}; nothing more was sent`; break; }
+        const quietMs = await quiet();
+        if (!textEditInFront()) { lands.problem = `TextEdit was not frontmost before click ${i + 1}; nothing more was sent`; break; }
+        const from = io.events().length, sentAt = io.now();
+        const answer = await click(client, aimed);
+        lastOwn = io.now();
+        const frontAfter = textEditInFront();
+        lands.clicks.push({quietMs, target: aimed.target, answer, frontAfter, events: await pageEvents(from, sentAt)});
+      }
+    } catch (error) { lands.problem = stopped('lands', error); }
+  }
+
+  // Plain use: clicks paced as a person's, no probe anywhere near, each observed first as the agent would.
+  const plain = steps.plainUse;
+  if (!plain.problem && lands.problem) plain.problem = 'the lands phase stopped; nothing was sent';
+  if (!plain.problem) {
+    try {
+      await quiet();
+      for (let i = 0; i < ROUTE4_AUTO_PLAIN; i++) {
+        const paceMs = ROUTE4_AUTO_PLAIN_PACE_MS[i % ROUTE4_AUTO_PLAIN_PACE_MS.length];
+        await io.sleep(paceMs);
+        const aimed = await aim(client);
+        if (!aimed.target) { plain.problem = `the page was not in the observation before plain click ${i + 1}; nothing more was sent`; break; }
+        if (!textEditInFront()) { plain.problem = `TextEdit was not frontmost before plain click ${i + 1}; nothing more was sent`; break; }
+        const from = io.events().length, sentAt = io.now();
+        const answer = await click(client, aimed);
+        const frontAfter = textEditInFront();
+        plain.clicks.push({paceMs, answer, frontAfter, events: await pageEvents(from, sentAt)});
+      }
+      lastOwn = io.now();
+    } catch (error) { plain.problem = stopped('plain-use', error); }
+  }
+
+  // A key while the app is in front.
+  const key = steps.keyInFront;
+  if (!key.problem) {
+    try {
+      const window = io.chromeWindow();
+      if (!window) key.problem = 'Chrome for Testing\'s window was not in the window list; nothing was sent';
+      else key.windowBounds = window.bounds;
+      let length = key.problem ? null : await textLength(client);
+      for (let i = 0; !key.problem && i < ROUTE4_AUTO_ATTEMPTS; i++) {
+        const aimed = await aim(client);
+        if (!aimed.target) { key.problem = `the page was not in the observation before attempt ${i + 1}; nothing more was sent`; break; }
+        const from = io.events().length, at = io.now() + timing.probeLeadMs;
+        const afterFrontMs = ROUTE4_AUTO_AFTER_FRONT_MS[i % ROUTE4_AUTO_AFTER_FRONT_MS.length];
+        const handle = io.probeLaunch(route4AutoProbeArgs({pid: window.pid, bounds: window.bounds, at, awaitFrontMs: timing.awaitFrontMs, afterFrontMs, letter}));
+        const collect = () => { try { return probeOutcome(io.probeAwait(handle)); } catch (error) { return {exitStatus: null, outcome: 'error', error: String(error.message).slice(0, 300)}; } };
+        const launchSlackMs = at - io.now();
+        if (handle?.pid == null) {
+          const probe = collect();
+          lastOwn = io.now();
+          key.problem = `attempt ${i + 1}: the keystroke probe's process was not identified at its launch (${probe.outcome}); nothing more was sent`;
+          break;
+        }
+        await io.sleep(Math.max(0, at + timing.afterAtMs - io.now()));
+        const quietMs = await quiet();
+        if (!textEditInFront()) {
+          collect();
+          lastOwn = io.now();
+          key.problem = `TextEdit was not frontmost before attempt ${i + 1}'s click; nothing more was sent`;
+          break;
+        }
+        const sentAt = io.now();
+        const answer = await click(client, aimed);
+        const frontAfter = textEditInFront();
+        const probe = collect();
+        lastOwn = io.now();
+        const events = await pageEvents(from, sentAt);
+        const now = await textLength(client);
+        const textEditGotKey = Number.isInteger(now) && Number.isInteger(length) ? now > length : null;
+        length = now;
+        key.attempts.push({launchSlackMs, quietMs, sentAt, target: aimed.target, probe, answer, frontAfter, events, textEditGotKey});
+      }
+    } catch (error) { key.problem = stopped('key-in-front', error); }
+  }
+
+  // Opted out.
+  const out = steps.optOut;
+  try {
+    client = await io.relaunch({[chrome.bundleId]: 3});
+    out.routeRead = (await client.status())?.routes?.[chrome.bundleId] ?? null;
+    if (out.routeRead !== 3) out.problem = `the relaunched engine read route ${out.routeRead} for Chrome for Testing, not 3; nothing was sent`;
+    else {
+      const aimed = await steadyAim(client);
+      if (!aimed.target) out.problem = 'the page was not found at one point in Chrome for Testing\'s observations; nothing was sent';
+      else {
+        const quietMs = await quiet();
+        if (!textEditInFront()) out.problem = 'TextEdit was not frontmost before the opted-out click; nothing was sent';
+        else {
+          const from = io.events().length, sentAt = io.now();
+          const answer = await click(client, aimed);
+          lastOwn = io.now();
+          const frontAfter = textEditInFront();
+          Object.assign(out, {quietMs, target: aimed.target, answer, frontAfter, events: await pageEvents(from, sentAt)});
+        }
+      }
+    }
+  } catch (error) { out.problem = stopped('opted-out', error); }
+  return {steps};
 }
 
 // ---- minimized-select --------------------------------------------------------------------------------------------

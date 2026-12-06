@@ -534,16 +534,21 @@ function grantWords(status, bundle, say) {
   });
 }
 
-// The route-4 overrides (the running engine's, read at its launch; else engine.json's, read at the next) and the apps
-// route 3's guard has failed three actions in a row for.
+// The per-app route overrides (the running engine's, read at its launch; else engine.json's, read at the next): 4 brings
+// the app forward for every click, 3 keeps it in the background with no automatic route 4 (#654); and the apps route 3's
+// guard has failed three actions in a row for.
 function routeWords(report, settings, status, say) {
   const words = [];
   if (settings.problem) words.push(say('fail', settings.problem));
-  const apps = Object.keys(report.routes ?? {}).sort();
-  words.push(apps.length ? `route 4 (the foreground assist) for ${apps.join(', ')}, by the owner's override${status ? '' : ` in ${SETTINGS}, read at the engine's next launch`}` : 'no route-4 override');
+  const listed = table => Object.entries(table ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, route]) => `${id}=${route}`);
+  const apps = route => Object.keys(report.routes ?? {}).filter(id => report.routes[id] === route).sort();
+  const forced = apps(4), background = apps(3), where = status ? '' : ` in ${SETTINGS}, read at the engine's next launch`;
+  if (forced.length) words.push(`route 4 (the foreground assist) for ${forced.join(', ')}, by the owner's override${where}`);
+  if (background.length) words.push(`background clicks only for ${background.join(', ')} (no automatic route 4), by the owner's override${where}`);
+  if (!forced.length && !background.length) words.push('no route override');
   if (status && settings.routes) {
-    const filed = Object.keys(settings.routes).sort();
-    if (filed.join('\n') !== apps.join('\n'))
+    const filed = listed(settings.routes);
+    if (filed.join('\n') !== listed(report.routes).join('\n'))
       words.push(`${SETTINGS} now lists ${filed.length ? filed.join(', ') : 'no override'}, which the running engine has not read: cua engine stop applies it at the next launch`);
   }
   if (report.routeAdvice?.length)
@@ -563,9 +568,9 @@ function settingsOf(config) {
   let routes = {};
   if (settings.routes !== undefined) {
     const table = settings.routes;
-    const valid = table && typeof table === 'object' && !Array.isArray(table) && Object.entries(table).every(([id, route]) => id && route === 4);
+    const valid = table && typeof table === 'object' && !Array.isArray(table) && Object.entries(table).every(([id, route]) => id && (route === 4 || route === 3));
     if (valid) routes = {...table};
-    else { routes = null; problems.push(`routes in ${SETTINGS} must map bundle ids to 4, the foreground route (or be absent)`); }
+    else { routes = null; problems.push(`routes in ${SETTINGS} must map bundle ids to 4, the foreground route for every click, or 3, background clicks only (or be absent)`); }
   }
   return {routes, cursor: typeof settings.cursor === 'boolean' ? settings.cursor : undefined,
     problem: problems.length ? `${problems.join(', and ')}, so the engine refuses to start (exit 78)` : null};

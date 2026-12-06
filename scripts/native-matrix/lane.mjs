@@ -200,7 +200,9 @@ export async function connectLane({ops, pre, prepared, host, engine, connect, bu
     const at = atOf(text);
     if (!at) throw new Error('a cell printed no device-clock window: its activations could not be accounted for; the lane stopped');
     const route = result?._meta?.['cua/inputRoute'];
-    return {...parsed, wallMs, route: route === undefined ? null : route, engine: engineMetaOf(result?._meta), at};
+    // #654: why route 4 carried the act (the oracle counts the engine's own fallback as owner-accepted).
+    const foregroundReason = result?._meta?.['cua/foregroundReason'] ?? null;
+    return {...parsed, wallMs, route: route === undefined ? null : route, foregroundReason, engine: engineMetaOf(result?._meta), at};
   };
   const first = await js(FIRST, BIND_MS).catch(closing);
   if (!first.ok) await closing(new Error(`the lane's first cell failed: ${first.error}`));

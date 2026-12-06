@@ -5,7 +5,11 @@ import Foundation
 import IOKit
 
 // `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>]
-// [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--user-title-hash`: the SHA-256 of the named window's
+// [--await-front <ms> [--after-front <ms>]] [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--await-front`: the named window
+// need not be in front when the wait is over; the probe polls for it up to that many milliseconds and types as soon as
+// it is (every gate below unchanged), else exits as a front lost. #654's cell types so into an app route 4 brought
+// forward for a moment, as a person pressing a key just then would (`awaitFront`); `--after-front` waits that many
+// milliseconds more once it is in front, before the gates, so a key can land later in the app's moment in front. `--user-title-hash`: the SHA-256 of the named window's
 // title as the harness read it when it selected the window (the focus probe's `titleHash`; ruling 1362), so the window
 // is bound at its selection and not by whatever holds its bounds once the wait is over.
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
@@ -55,6 +59,10 @@ struct KeystrokeRequest: Equatable {
   let text: String
   /// The SHA-256 of the named window's title when the harness selected it, or nil when it gave none.
   var titleHash: String? = nil
+  /// How long to wait for the named window to come in front after `at`; nil: it must be in front then.
+  var awaitFrontMs: Int? = nil
+  /// How long to wait once the awaited window is in front, before the gates (only with `awaitFrontMs`).
+  var afterFrontMs: Int? = nil
 
   /// The flags in any order, one text argument (one or more spec arguments with `--keys`); throws ProbeUsage naming
   /// what is wrong.
@@ -63,6 +71,8 @@ struct KeystrokeRequest: Equatable {
     var bounds: CGRect?
     var at: Int64?
     var titleHash: String?
+    var awaitFrontMs: Int?
+    var afterFrontMs: Int?
     var modes: [KeystrokeMode] = []
     var texts: [String] = []
     var index = 0
@@ -78,6 +88,16 @@ struct KeystrokeRequest: Equatable {
       case "--at":
         guard let time = value().flatMap({ Int64($0) }) else { throw ProbeUsage(message: "--at needs a unix ms number") }
         at = time; index += 2
+      case "--await-front":
+        guard let ms = value().flatMap({ Int($0) }), ms >= 0, value()?.allSatisfy(\.isNumber) == true else {
+          throw ProbeUsage(message: "--await-front needs the milliseconds to wait")
+        }
+        awaitFrontMs = ms; index += 2
+      case "--after-front":
+        guard let ms = value().flatMap({ Int($0) }), ms >= 0, value()?.allSatisfy(\.isNumber) == true else {
+          throw ProbeUsage(message: "--after-front needs the milliseconds to wait")
+        }
+        afterFrontMs = ms; index += 2
       case "--user-title-hash":
         guard let hash = value(), hash.count == 64, hash.allSatisfy({ "0123456789abcdef".contains($0) }) else {
           throw ProbeUsage(message: "--user-title-hash needs a SHA-256, 64 lowercase hex digits")
@@ -101,7 +121,8 @@ struct KeystrokeRequest: Equatable {
     guard Set(modes).count <= 1 else { throw ProbeUsage(message: "keystroke takes at most one of --key-codes-only, --ansi-keys and --keys") }
     let mode = modes.first ?? .typed
     guard mode == .keySpecs || texts.count == 1 else { throw ProbeUsage(message: "keystroke takes one text argument") }
-    return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "), titleHash: titleHash)
+    return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "), titleHash: titleHash,
+                            awaitFrontMs: awaitFrontMs, afterFrontMs: afterFrontMs)
   }
 
   private static func parseBounds(_ text: String) -> CGRect? {
@@ -383,6 +404,18 @@ struct KeystrokeSend: Equatable {
   }
 }
 
+/// Whether the named window holds the front (`holds`, the check before anything is sent): read once, or with
+/// `--await-front` (`boundMs`) read again every `sleep` until it does or the bound has passed since the first read.
+func awaitFront(_ boundMs: Int?, now: () -> Int64, sleep: () -> Void, holds: () -> Bool) -> Bool {
+  guard let boundMs else { return holds() }
+  let started = now()
+  while true {
+    if holds() { return true }
+    guard now() - started < Int64(boundMs) else { return false }
+    sleep()
+  }
+}
+
 /// The check immediately before a key down (HIGH round 3, S1; the closing check's r4 item 1): the frontmost
 /// application, read fresh (`freshFrontmost`), then Accessibility's focused application and its focused window (`focus`),
 /// read after it: the application the named window's, and its focused window the named one (pid, bounds and title), as
@@ -581,9 +614,22 @@ extension Probe {
     let focus = liveFocusSource()
     // The front window the named one, or the sheet on it through which it holds the keyboard (ruling 1383), judged as
     // the gate judges it (`frontHolds` by `focusHold`), once its title is bound and before anything is sent.
-    guard let front = frontWindow(), frontHolds(front, named: named, hold: focusHold(named: named, title: title, focus: focus.reading())) else {
+    let windowHeld = { frontWindow().map { frontHolds($0, named: named, hold: focusHold(named: named, title: title, focus: focus.reading())) } ?? false }
+    // Awaiting the front (#654), the named window's application must be the frontmost one too, read fresh as the gate
+    // reads it: the window list alone can put the named window first while another application holds the keyboard
+    // (the hosted cell's first run, 47640087848: every probe refused at its gate with TextEdit frontmost).
+    // The frontmost read first, the cheaper one: the window list and Accessibility only once it names the app, so the
+    // poll keeps pace with an app in front for some tens of milliseconds (#654's gaps, 13-176 ms hosted).
+    let frontHeld = {
+      (request.awaitFrontMs == nil || freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) == request.pid)
+        && windowHeld()
+    }
+    guard awaitFront(request.awaitFrontMs, now: unixMilliseconds, sleep: { usleep(500) }, holds: frontHeld) else {
+      if let bound = request.awaitFrontMs { return emit(["error": "the named window did not come in front within \(bound) ms; nothing was sent"], status: 4) }
       return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
     }
+    if request.awaitFrontMs != nil, let after = request.afterFrontMs { usleep(UInt32(after) * 1000) }  // the gates read again after it
     let send = postKeystrokeUnits(units, gate: {
       // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
       // agree with it (freshFrontmost).

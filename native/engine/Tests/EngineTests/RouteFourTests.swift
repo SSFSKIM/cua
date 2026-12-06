@@ -286,8 +286,11 @@ final class ForegroundIdleTests: XCTestCase {
     try click(seam, meta: &meta)
     XCTAssertEqual(seam.posts.map(\.kind), [.mouse(.leftMouseDown), .mouse(.leftMouseUp)])
     XCTAssertEqual(seam.reactivated, [target, user])
-    XCTAssertEqual(meta.foregroundIdle, ForegroundIdleRecord(beforeActivationMs: 1_000, beforePostMs: 1_000))
-    XCTAssertEqual(meta.wire["foregroundIdle"] as? [String: Int], ["beforeActivationMs": 1_000, "beforePostMs": 1_000])
+    // #654: and the reading once the user's app is in front again, with the stretch since the last one.
+    XCTAssertEqual(meta.foregroundIdle, ForegroundIdleRecord(beforeActivationMs: 1_000, beforePostMs: 1_000, afterRestoreMs: 1_000_000, gapMs: 0))
+    XCTAssertEqual(meta.wire["foregroundIdle"] as? [String: Int],
+                   ["beforeActivationMs": 1_000, "beforePostMs": 1_000, "afterRestoreMs": 1_000_000, "gapMs": 0])
+    XCTAssertEqual(meta.wire["foregroundPressedInFront"] as? Bool, false)
   }
 
   /// The check runs again once the app is in front, just before the events: a press during the activation refuses the
@@ -318,7 +321,7 @@ final class ForegroundIdleTests: XCTestCase {
     XCTAssertEqual(seam.reactivated, [target, user], "the user's app restored")
     XCTAssertEqual(seam.frontmost, user)
     XCTAssertNil(meta.startedAt)
-    XCTAssertEqual(meta.foregroundIdle, ForegroundIdleRecord(beforeActivationMs: 30_000, beforePostMs: 50))
+    XCTAssertEqual(meta.foregroundIdle, ForegroundIdleRecord(beforeActivationMs: 30_000, beforePostMs: 50, afterRestoreMs: 1_000_000, gapMs: 0))
   }
 
   /// The last reading is at the posting boundary, after the delivery's own preparation (the in-flight check, a

@@ -315,7 +315,7 @@ async function concurrentAttempt(ctx, driven, {lead, id, key, span}) {
   // landed and R3's witness of the cell (ruling 1225): the run adds it when its tap is stopped (./run.mjs finishWatch,
   // ./witness.mjs rowPosts), the row's span then known, judged from the act's start (`actFrom`): the prepare before it
   // runs through the engine under test too, its posts recorded apart.
-  return span.end(row, {oracle: {before: before.reading, after: after.reading, named: {before: before.frontWindow?.top ?? null, after: after.frontWindow?.top ?? null}, focus: after.focus ?? null, inputRoute: act.route, scene: driven, userPid: userWindow.pid,
+  return span.end(row, {oracle: {before: before.reading, after: after.reading, named: {before: before.frontWindow?.top ?? null, after: after.frontWindow?.top ?? null}, focus: after.focus ?? null, inputRoute: act.route, foregroundReason: act.foregroundReason ?? null, scene: driven, userPid: userWindow.pid,
     userLanded, actFrom: act.at?.[0] ?? null, ...windowOrderOf(before, after, [SCENES[driven].bundleId], userWindow)}});
 }
 // The window-order oracle's data for a background attempt (./oracle.mjs judgeInterference, #485): the order read before

@@ -79,6 +79,25 @@ test('a row passes only with the front unchanged, no activation and no route 4 o
   const accepted = judgeInterference({...same, inputRoute: 4, accepted: {route4: ['AppKit text'], selfActivating: []}});
   assert.equal(accepted.ok, true);
   assert.equal(accepted.declared.kind, 'route4-accepted');
+  // #654: the engine's own route 4 for a click route 3 refused is owner-accepted on every family, declared as such; the
+  // override's route 4 (foregroundReason "override") outside an accepted family is still not.
+  const auto = judgeInterference({...same, inputRoute: 4, foregroundReason: 'autoForeground', activations: [{kind: 'activated', bundleId: 'com.apple.TextEdit', at: 1}]});
+  assert.equal(auto.ok, false, 'its activation is still read');
+  assert.equal(auto.route4, true);
+  assert.deepEqual(auto.declared, {kind: 'route4-accepted', cause: 'route 4 taken by the engine for a click route 3 refused (#654), which the owner accepted on every family'});
+  assert.equal(judgeInterference({...same, inputRoute: 4, foregroundReason: 'autoForeground'}).ok, true);
+  assert.equal(judgeInterference({...same, inputRoute: 4, foregroundReason: 'override'}).declared, undefined);
+  assert.equal(judgeInterference({...same, inputRoute: [3, 4], foregroundReason: [null, 'autoForeground']}).declared?.kind, 'route4-accepted');
+  assert.equal(judgeInterference({...same, inputRoute: [4, 4], foregroundReason: ['autoForeground', 'override']}).declared, undefined,
+    'every route-4 act of the row must be the automatic one');
+  // Only where it put everything back: the person left in the target app, or the focus moved, is interference.
+  const leftBehind = judgeInterference({...same, after: ownedReading(raw(8), [7, 8]), inputRoute: 4, foregroundReason: 'autoForeground'});
+  assert.equal(leftBehind.ok, false);
+  assert.equal(leftBehind.declared, undefined);
+  assert.equal(judgeInterference({...same, userPid: 7, focus: {appOwned: true, appPid: 11, named: false}, inputRoute: 4, foregroundReason: 'autoForeground'}).declared,
+    undefined);
+  assert.equal(judgeInterference({...same, after: ownedReading(raw(8), [7, 8]), inputRoute: 4, accepted: {route4: ['AppKit text'], selfActivating: []}}).declared,
+    undefined, 'an accepted family too');
   assert.equal(judgeInterference({...same, activations: [{kind: 'activated', bundleId: 'com.apple.TextEdit', at: 1}]}).ok, false, 'a steal handed back is still one');
   assert.equal(judgeInterference({...same, after: ownedReading(raw(8), [7, 8])}).ok, false);
 });

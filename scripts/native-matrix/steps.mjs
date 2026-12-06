@@ -657,7 +657,7 @@ export async function caseRow(ctx, target, regime, c, {user = null, userWindow =
   const witnessed = !witness || (witness.keystroke.posted && witness.keystroke.finderSelected && witness.keystroke.documentUnchanged);
   const pushed = finish({ok: check.value?.ok === true && kept !== false && witnessed && caret?.ok !== false, outcome});
   ctx.judged.set(key, {row: pushed, oracle: regime === 'background'
-    ? {before: before.reading, after: oracleAfter.reading, focus: oracleAfter.focus ?? null, inputRoute: act.route, scene, userPid: userWindow.pid,
+    ? {before: before.reading, after: oracleAfter.reading, focus: oracleAfter.focus ?? null, inputRoute: act.route, foregroundReason: act.foregroundReason ?? null, scene, userPid: userWindow.pid,
       order: {before: before.windowOrder ?? null, after: oracleAfter.windowOrder ?? null}, targets: targetsOf(target),
       userWindow: {pid: userWindow.pid, number: before.reading?.topWindow?.number ?? null}} : null});
   if (speed) push(ctx, {section: 'speed', id: methodTimingId(target, c), engine: ctx.engine, sample: ctx.n, ok: true, inCellMs: act.value.actMs, wallMs: act.wallMs, frontKey: pushed.frontKey});

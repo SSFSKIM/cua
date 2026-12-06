@@ -66,6 +66,7 @@ import {readInterruption} from './engine/interruption.mjs';
 import {
   SecretInputError, NOTHING_ENTERED, isPlainObject, propertyKey, matchesShape, refuseUnusable, unavailable, readFailure, inputFailed, inputFailedUnentered, concealedInputUnavailable,
   interventionKind, userIntervened, secretMayShow, secretUnentered, secretsFromEnv, foregroundNotRestored, leadingForegroundNotRestored,
+  foregroundPressedInFront, leadingForegroundPressedInFront,
 } from './secret-input.mjs';
 
 export {SecretInputError};
@@ -268,10 +269,13 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     try {
       return await service.handleRpc({type: 'execute', method, args: [{...input, [field]: value, ...(rule.conceal ? {concealed: true} : {})}]});
     } catch (error) {
-      // #655: route 4 left another app in front (cua's macOS engine's value-free record), said before anything else.
-      const notRestored = cuaEngine && error?.name === 'SkyComputerUseError' && foregroundNotRestored(error.meta);
-      const failure = secretFailure(error, method, reference);
-      throw notRestored ? leadingForegroundNotRestored(failure) : failure;
+      // #655: route 4 left another app in front, and #654: the person pressed something while it was in front (cua's
+      // macOS engine's value-free records), said before anything else, the restore's first.
+      const engineMeta = cuaEngine && error?.name === 'SkyComputerUseError' ? error.meta : null;
+      let failure = secretFailure(error, method, reference);
+      if (foregroundPressedInFront(engineMeta)) failure = leadingForegroundPressedInFront(failure);
+      if (foregroundNotRestored(engineMeta)) failure = leadingForegroundNotRestored(failure);
+      throw failure;
     }
   }
 

@@ -720,10 +720,12 @@ function autoWorld({reason = 'autoForeground', restored = true, lands = true, do
       if (lands) { page('click', {button: 0}); if (doubled) page('click', {button: 0}); }
       tick();
       if (mode === 'after') { page('keydown', {key: ROUTE4_AUTO_LETTER}); probe.sentAt = w.now; }
-      if (mode === 'textEdit') { w.textEdit += ROUTE4_AUTO_LETTER; probe.sentAt = w.now; }
+      // In the gap, the key lands in TextEdit as the restore beats it (run 47641168176); after it, outside the gap.
+      if (mode === 'inGap') { w.textEdit += ROUTE4_AUTO_LETTER; probe.sentAt = w.now; }
       tick(30);
+      if (mode === 'textEdit') { w.textEdit += ROUTE4_AUTO_LETTER; probe.sentAt = w.now + 100; }
       if (!restored) w.front = 900;
-      const pressed = mode === 'after' && reportKeys;
+      const pressed = (mode === 'after' || mode === 'inGap') && reportKeys;
       return {result: {meta: {...base, startedAt, endedAt: startedAt + 1, foregroundPressedInFront: pressed, foregroundIdle: {...idle, afterRestoreMs: pressed ? 5 : 1_700, gapMs: 42 + w.clicks++}},
         ...(pressed ? {note: noteFor(args.app)} : {})}};
     },
@@ -799,8 +801,15 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   const none = (await autoRun({keys: [null, 'textEdit', null, null, null, null, null, null]})).v;
   assert.equal(none.result, 'NO VERDICT');
   assert.deepEqual(none.failures, []);
-  assert.match(none.unjudged.keyInFrontReported, /not exercised: no attempt of 8 put a key into the page/);
+  assert.match(none.unjudged.keyInFrontReported, /not exercised: no attempt of 8 put a key into the page or sent one while the page was in front/);
   assert.equal(none.checks.keyAttemptClicksAsAnswered, true);
+  // A key sent inside the measured gap exercises the report wherever it landed: reported, a pass; unreported, a failure.
+  const inGap = await autoRun({keys: [null, 'inGap', null, null, null, null, null, null]});
+  assert.equal(inGap.v.result, 'PASS', JSON.stringify(inGap.v.unjudged));
+  assert.deepEqual(inGap.v.outcome.attempts[1].keySentInGap, true);
+  assert.equal(inGap.v.outcome.attempts[1].pageGotKey, false);
+  const inGapUnreported = (await autoRun({keys: [null, 'inGap', null, null, null, null, null, null], reportKeys: false})).v;
+  assert.deepEqual(inGapUnreported.failures, ['keyInFrontReported']);
 });
 
 test('route4-auto: an opted-out click that went through, or landed, fails', async () => {

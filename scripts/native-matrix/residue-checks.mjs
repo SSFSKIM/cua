@@ -208,7 +208,16 @@ export function route4AutoVerdict(steps) {
   const landsComplete = !lands.problem && clicks.length === ROUTE4_AUTO_LANDS;
   const landsWhy = lands.problem ?? `${clicks.length} of ${ROUTE4_AUTO_LANDS} clicks were sent`;
   const key = s.keyInFront ?? {}, attempts = Array.isArray(key.attempts) ? key.attempts : [];
-  const exercised = attempts.filter(a => a.events?.keys > 0);
+  // An attempt exercises the report when the page got the probe's key, or when the probe's key down went out inside the
+  // interval route 4 measured, from the click's events to the person's app frontmost again (`gapMs` is from the last
+  // idle reading, just before the events, so this window is its end or later): wherever that key landed, the person's
+  // input then may have reached the page (run 47641168176: two keys went out 36 and 88 ms after the events, inside
+  // gaps of 88 and 152 ms, and landed in TextEdit as the restore beat them).
+  const sentInGap = a => {
+    const sent = a.probe?.sentAt, started = a.answer?.meta?.startedAt, gapMs = a.answer?.meta?.foregroundIdle?.gapMs;
+    return Number.isFinite(sent) && Number.isFinite(started) && Number.isFinite(gapMs) && sent >= started && sent <= started + gapMs;
+  };
+  const exercised = attempts.filter(a => a.events?.keys > 0 || sentInGap(a));
   const keyComplete = !key.problem && attempts.length === ROUTE4_AUTO_ATTEMPTS;
   const keyWhy = key.problem ?? `${attempts.length} of ${ROUTE4_AUTO_ATTEMPTS} attempts were made`;
   const out = s.optOut ?? {};
@@ -222,7 +231,7 @@ export function route4AutoVerdict(steps) {
     landsTextEditBack: judged(clicks, c => c.frontAfter === true, landsComplete, landsWhy),
     landsNoPressReported: judged(clicks, c => c.answer?.ok !== true || (c.answer.meta?.foregroundPressedInFront === false && !PRESSED_IN_FRONT_NOTE.test(c.answer.note ?? '')), landsComplete, landsWhy),
     keyInFrontReported: judged(exercised, a => pressReport(a.answer) !== null, keyComplete && exercised.length > 0,
-      keyComplete ? `not exercised: no attempt of ${attempts.length} put a key into the page` : keyWhy),
+      keyComplete ? `not exercised: no attempt of ${attempts.length} put a key into the page or sent one while the page was in front` : keyWhy),
     keyAttemptClicksAsAnswered: judged(attempts, a => {
       const n = a.events?.clicks, posted = a.answer?.meta?.startedAt != null;
       return Number.isInteger(n) && n <= 1 && a.events.untrustedClicks === 0 && (a.answer?.ok === true ? n === 1 : posted || n === 0);
@@ -239,7 +248,7 @@ export function route4AutoVerdict(steps) {
   const gap = item => item?.answer?.meta?.foregroundIdle?.gapMs;
   const outcome = {
     gapMs: {lands: clicks.map(gap), stats: timeStats(clicks.map(gap)), attempts: attempts.map(gap).filter(Number.isFinite)},
-    attempts: attempts.map(a => ({probe: a.probe?.outcome ?? null, pageGotKey: a.events?.keys > 0, keyBeforeClick: a.events?.keysBefore > 0, textEditGotKey: a.textEditGotKey ?? null,
+    attempts: attempts.map(a => ({probe: a.probe?.outcome ?? null, pageGotKey: a.events?.keys > 0, keySentInGap: sentInGap(a), keyBeforeClick: a.events?.keysBefore > 0, textEditGotKey: a.textEditGotKey ?? null,
       answer: a.answer?.ok === true ? 'ok' : a.answer?.errorName ?? null, phase: a.answer?.meta?.interruption?.phase ?? null,
       pressedInFront: a.answer?.meta?.foregroundPressedInFront ?? null, report: pressReport(a.answer), pageClicks: a.events?.clicks ?? null, gapMs: gap(a) ?? null,
       // When the probe's key went against the click's own events (both on this Mac's clock): negative, before them.

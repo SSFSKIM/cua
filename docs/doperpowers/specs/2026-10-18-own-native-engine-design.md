@@ -9515,7 +9515,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     tap, and an engine that dies mid-hold drops what it held with no answer, so in each of those cases keys reach the
     brought-forward app or are lost unsaid. It would need all of those covered by detection anyway. A mouse press made
     during the events' own posting (under a millisecond) is not told from the click's: tech-debt-tracker. The residual
-    risk: a key the person starts typing inside the post-to-restore gap (measured 3-352 ms, mostly 20-170 ms), after the
+    risk: a key the person starts typing inside the post-to-restore gap (measured 3-1203 ms, mostly 10-180 ms), after the
     idle check passed, lands in the target and is reported, not prevented.
   - The non-interference metric declares a row whose route-4 acts were all automatic `route4-accepted` (scripts/native-
     matrix/oracle.mjs), an owner-accepted family, never interference, but only when the front, the top window, the focus
@@ -9523,24 +9523,32 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     family's too.
   - Hosted proof, the dispatch-only ci-kit gate `route4-auto` (scripts/native-matrix/route4-auto-hosted.mjs): Chrome for
     Testing behind the person's TextEdit on a loopback page whose full-page `div` reports trusted clicks and keys.
-    Run 47673203308 on cd9ab0c4e passed every check. With no `routes` entry, three coordinate clicks were refused by
-    route 3 and each landed once on the page by route 4 for the automatic reason, with TextEdit frontmost again and no
-    press reported. In plain use, twelve clicks paced 1.5 to 3 s apart with no probe near, each observed first, all
-    twelve landed once by the automatic route 4: no idle refusal, no decline in front. With `routes:
-    {com.google.chrome.for.testing: 3}` the click answered `backgroundClickRefused` (-10005), `startedAt` null, and
-    nothing reached the page.
-    - The interval, measured (`gapMs`, the last idle reading to TextEdit frontmost again) over seven runs and 104
-      route-4 clicks: 3 to 352 ms, median 58, the middle 80% 18 to 167.
-    - Keystroke probes (`--await-front`) typed one letter as the page's window came forward, 16 attempts a run, each
-      page key required to be reported whatever its timing, and counted toward the gap's coverage only when the probe's
-      stamp and the page's both fall strictly after the click's posting ended. Two keys reached the page after
-      the click's events (0 and 31 ms, gaps of 32 and 111 ms) and each click answered `foregroundPressedInFront` with
-      the note; five reached it with nothing posted, each stopped in flight with the press notice; one landed in
-      TextEdit and was reported all the same. Run 47669063707 (05468cb92) had four after the events, all reported, and
-      one decline in front (`screenChangedSinceScreenshot`), which the plain-use lane did not meet. Earlier runs
-      (47640087848 to 47643520562) shaped the probe and the verdict; on run 47642679498 one key sent 115 ms after the
-      events inside a 132 ms gap landed in TextEdit before the counters showed it: a key the HID system had not yet
-      processed when the person's app was read frontmost goes to that app, so a late count errs toward the person's app.
+    Run 47673203308 on cd9ab0c4e passed every check, and the six runs on the final code (47678758393 to 47689905948,
+    c8123e8e9 to b05dc0bc1) held every check they measured. With no `routes` entry, three coordinate clicks were refused
+    by route 3 and each landed once on the page by route 4 for the automatic reason, with TextEdit frontmost again and
+    no press reported. In plain use, twelve clicks paced 1.5 to 3 s apart with no probe near, each observed first,
+    landed once by the automatic route 4 in every one of those seven runs (84 of 84): no idle refusal, no decline in
+    front. With `routes: {com.google.chrome.for.testing: 3}` the click answered `backgroundClickRefused` (-10005),
+    `startedAt` null, and nothing reached the page.
+    - The interval, measured (`gapMs`, the last idle reading to TextEdit frontmost again) over thirteen runs and 289
+      route-4 clicks: 3 to 1203 ms, median 54, the middle 80% 9 to 182. The 1203 is a restore that did not take
+      within its 1 s bound (below).
+    - Keystroke probes (`--await-front`, `--after-front`) typed one letter as the page's window came forward, each page
+      key required to be reported whatever its timing, and counted toward the gap's coverage only when the probe's
+      stamp and the page's both fall strictly after the click's posting ended. Every key the page got in those runs was
+      reported: on a success by its note, on a stop in flight by #655's account or the intervention guard's "The user
+      changed …" with the press notice. Keys that went out inside the gap and landed in TextEdit were reported too.
+    - The coverage check itself was exercised on earlier code: four keys after the events on 05468cb92 (run
+      47669063707) and two on cd9ab0c4e (47673203308), each reported by its note. On the final code it read no verdict
+      in all six runs: the automatic assist's checks in front put the app in front for 100-300 ms before the events, so
+      a key the person presses as the app comes forward lands before them and stops the click, while the stretch after
+      the events is some 50 ms. One key stamped 2 ms before the events reached the page and was reported (unqualified).
+    - Run 47680155623: after a probe's key went into the brought-forward page, the person's app could not be brought
+      back within 1 s (`foregroundRestored: false`, answered with both notices). The cell then stopped on its
+      precondition.
+    - Run 47642679498 (d9ac51228): one key sent 115 ms after the events inside a 132 ms gap landed in TextEdit before
+      the counters showed it: a key the HID system had not yet processed when the person's app was read frontmost goes
+      to that app, so a late count errs toward the person's app.
   - Not done: a first-mouse route that keeps the window behind and the fallback for `activationFailed` (phase 2 of
     #654); the fallback for set_value's and
     select_text's focusing click, a double click, a drag, and the refusals of a Chromium view's own popup button and of

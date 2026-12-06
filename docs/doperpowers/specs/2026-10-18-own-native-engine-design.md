@@ -9514,7 +9514,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     route 3 and each landed once on the page by route 4 for the automatic reason, with TextEdit frontmost again and no
     press reported. With `routes: {com.google.chrome.for.testing: 3}` the click answered `backgroundClickRefused`
     (-10005), `startedAt` null, and nothing reached the page.
-    - The interval, measured (`gapMs`, the last idle reading to TextEdit frontmost again) over four runs and 50
+    - The interval, measured (`gapMs`, the last idle reading to TextEdit frontmost again) over five runs and 67
       route-4 clicks: 5 to 337 ms, most between 20 and 110.
     - Keystroke probes (`--await-front`) typed one letter as the page's window came forward, 16 attempts a run. Run
       47643520562: one key reached the page 45 ms after the click's events inside a 165 ms gap, and the click answered

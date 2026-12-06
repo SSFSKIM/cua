@@ -358,3 +358,27 @@ gates:
       done < "$RUNNER_TEMP/decision.env"
       sh scripts/accept/macos-default-selection-hosted.sh
     artifacts: ["default-selection-approved-out/**"]
+  # #655: route 4's idle check live (scripts/native-matrix/route4-idle-hosted.mjs, the native matrix's route4 family):
+  # the run's own engine built and approved in a disposable home, as default-selection-approved does, then a route-4
+  # click on a fixture app refused while keystroke probes type into TextEdit at the HID tap, nothing reaching the
+  # fixture; and the control, the engine's own type_text and two route-4 clicks back to back, none refused. Dispatch
+  # only: `ci-gate <sha> --gates route4-idle`.
+  - name: route4-idle
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 30
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "route4-idle: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-route4-idle-home.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/route4-idle-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve
+      HOME="$H" node scripts/native-matrix/route4-idle-hosted.mjs --out route4-idle-out
+    artifacts: ["route4-idle-out/**"]

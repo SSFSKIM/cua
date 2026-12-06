@@ -61,6 +61,63 @@ export function route4Verdict(steps) {
   return {valid: !invalid, ...(invalid ? {invalid} : {}), ok, outcome};
 }
 
+// ---- route4-idle (#655) -------------------------------------------------------------------------------------------
+
+// Route 4's idle bound (ForegroundAssist.swift foregroundPressIdleMs): a press within it refuses the activation.
+export const ROUTE4_IDLE_BOUND_MS = 1_000;
+// What the person types into their TextEdit while the click comes, one keystroke probe per piece at its own time, so
+// the typing goes on across the click; and what the engine's own type_text writes there before the control's clicks.
+export const ROUTE4_IDLE_TYPED = Object.freeze(['ab', 'cd', 'ef', 'gh']);
+export const ROUTE4_IDLE_CONTROL_TEXT = 'xy';
+
+// The route4-idle cell (#655), from what ./residue-device.mjs route4IdleCheck returns. Refused: a route-4 click on the
+// fixture sent while HID-level typing into the person's TextEdit goes on is refused by route 4's idle check (its
+// sentence, nothing posted, the reading under the bound taken before any activation), no character reaches the fixture,
+// every piece of the typing lands in TextEdit and TextEdit stays in front. Control: once the typing has been idle past
+// the bound, the engine's own type_text into TextEdit and then two route-4 clicks on the fixture, each sent within the
+// bound of the engine's own last posting, are not refused (route 4, posted, both readings at or past the bound): the
+// engine's own pid-posted keys and clicks do not count as the person's. A run whose timing or typing did not happen as
+// planned (the click not inside the typing, a probe that did not type, a control not back to back) has no verdict.
+// -> {valid, invalid?, ok, failures, outcome}.
+export function route4IdleVerdict(steps) {
+  const s = steps ?? {};
+  const probes = Array.isArray(s.probes) ? s.probes : [];
+  const posted = probes.map(p => p?.postedAt).filter(Number.isFinite);
+  const clickAt = s.refusal?.meta?.receivedAt;
+  const clicks = Array.isArray(s.controlClicks) ? s.controlClicks : [];
+  const gaps = [gapMs(s.typeText, clicks[0]), gapMs(clicks[0], clicks[1])];
+  const invalid = s.override !== true ? 'the engine did not read the prepared home\'s route-4 override for the fixture'
+    : s.textEditInFront !== true ? 'the person\'s TextEdit was not in front before the typing'
+      : !s.refusal ? 'the click during the typing was not sent'
+        : probes.length !== ROUTE4_IDLE_TYPED.length || probes.some(p => p?.exitStatus !== 0) ? 'a keystroke probe did not type all of its piece'
+          : !(Number.isFinite(clickAt) && posted.length === probes.length && Math.min(...posted) <= clickAt && clickAt <= Math.max(...posted))
+            ? 'the click did not arrive while the typing went on'
+            : !s.typeText?.ok ? 'the control\'s type_text into TextEdit did not succeed'
+              : clicks.length !== 2 || gaps.some(g => !(g >= 0 && g < ROUTE4_IDLE_BOUND_MS)) ? 'the control\'s clicks were not each sent within the bound of the engine\'s own last posting'
+                : null;
+  const idle = r => r?.meta?.foregroundIdle ?? null;
+  const refusedByIdle = s.refusal?.ok === false && s.refusal.errorName === 'userIntervened' && /^The user is still interacting with '.*' or another app: /.test(s.refusal.message ?? '')
+    && s.refusal.meta?.inputRoute === 4 && s.refusal.meta?.startedAt == null && idle(s.refusal)?.beforeActivationMs < ROUTE4_IDLE_BOUND_MS
+    && idle(s.refusal)?.beforePostMs === undefined && s.refusal.meta?.interruption?.phase === 'beforeAction';
+  const clickPassed = c => c?.ok === true && c.meta?.inputRoute === 4 && c.meta?.startedAt != null
+    && idle(c)?.beforeActivationMs >= ROUTE4_IDLE_BOUND_MS && idle(c)?.beforePostMs >= ROUTE4_IDLE_BOUND_MS;
+  const checks = {
+    refusedByIdleCheck: refusedByIdle,
+    fixtureUntouchedByTyping: s.fixtureUnchangedAfterTyping === true,
+    typingLandedInTextEdit: s.textEditHoldsTyped === true,
+    textEditStayedInFront: s.textEditInFrontAfterTyping === true,
+    controlClicksNotRefused: clicks.length === 2 && clicks.every(clickPassed),
+    fixtureUntouchedByControl: s.fixtureUnchangedAfterControl === true,
+    textEditFrontAfterControl: s.textEditInFrontAfterControl === true,
+  };
+  const failures = Object.entries(checks).filter(([, held]) => !held).map(([name]) => name);
+  const outcome = {checks, refusalReading: idle(s.refusal), controlReadings: clicks.map(idle), clickIntoTypingMs: Number.isFinite(clickAt) && posted.length ? clickAt - Math.min(...posted) : null,
+    controlGapsMs: gaps};
+  return {valid: !invalid, ...(invalid ? {invalid} : {}), ok: !invalid && failures.length === 0, failures, outcome};
+}
+// Milliseconds from an answer's last posted event (`endedAt`) to the next request's receipt, or null.
+const gapMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Number.isFinite(next?.meta?.receivedAt) ? next.meta.receivedAt - before.meta.endedAt : null);
+
 // ---- minimized-select ------------------------------------------------------------------------------------------------
 
 // The selection's range in the document (UTF-16 offsets, as AXSelectedTextRange counts them). -> {location, length} or null.

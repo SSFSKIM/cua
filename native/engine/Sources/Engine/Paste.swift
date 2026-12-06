@@ -629,6 +629,8 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         // the key-focus reading, the delivery guard's and the gate's reads all come after the check that follows a
         // write, and a person's event during them stops the key it would otherwise go after.
         do { try checkInFlight() } catch { gated = error; return }
+        // #663: the check's focus reads take time too: past the deadline nothing goes after them either.
+        if transport != nil, remainingMs() <= 0 { gated = pasteDeadlineReached; return }
         let at = unixNow()
         posted = meta.posting(events)
         let doneAt = unixNow()

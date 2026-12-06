@@ -1138,29 +1138,32 @@ extension Engine {
       }
       let release = try forcedActivation(forced, pid: pid, application: application, guarding: guarding, meta: &meta)
       defer { _ = release?() }  // every path out of the posting, error or success, ends a forced activation's lease
-      // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run.
+      // #663 (FocusAnchor.swift): the focus settled after a recent input to the app (the front read before that wait);
+      // a submitting key soon after a type_text only where that text's focus still is; then the focus anchored between
+      // presses while none before could move it by itself, and the app coming to the front stops the rest.
+      let focusReads = FocusReads.live(pid: pid)
+      var keyed = false
+      let focus = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { keyed })
+      defer { if let stop = focus.stop { meta.focusChanged = stop } }
+      let settled = try signposted("pressKey.focusSettle") { try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta) }
+      // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run (and,
+      // #663, once the focus settled, so a panel that took it meanwhile gets them).
       let keys = try signposted("pressKey.finalKeyTarget") { try finalKeyTarget(application, pid: pid, app: app, context: context) }
       meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
       let poster = EventPoster.toProcess(keys.pid, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
-      // #663 (FocusAnchor.swift): the focus settled after a recent input to the app; a submitting key soon after a
-      // type_text only where that text's focus still is; then the focus anchored between presses while none before could
-      // move it by itself, and the app coming to the front stops the rest.
-      let focusReads = FocusReads.live(pid: pid)
-      let settled = try signposted("pressKey.focusSettle") { try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta) }
+      focus.include(keys.pid)
       if let (refusal, stop) = submitAnchorRefusal(presses, anchor: typedFocusAnchors.recent(pid: pid, at: monotonicMilliseconds()),
                                                    reads: focusReads, app: guarding.app) {
         meta.focusChanged = stop
         throw refusal
       }
-      var keyed = false
-      let focus = focusAnchor(pid: pid, keys: keys.pid, app: guarding.app, reads: focusReads, posted: { keyed })
       focus.arm(settled)
-      defer { if let stop = focus.stop { meta.focusChanged = stop } }
       var pressIndex = 0
       let anchored = guarding.alsoChecking {
         focus.comparesFocus = presses[..<min(pressIndex, presses.count)].allSatisfy(focusNeutral)
         pressIndex += 1
         try focus.check()
+        if pressIndex == 1 { try refuseLateKeys(deadline: context.deadline) }  // the check's reads took time
       }
       defer { context.connection.markActed(app) }  // a sequence stopped midway changed the app too
       defer { if meta.startedAt != nil { recentKeys.record(pid: pid) } }  // its effect may land after a type_text's snapshot
@@ -1233,7 +1236,8 @@ extension Engine {
         // The paste reads the keys' process again once its activation has run (`PasteTarget.reread`).
         // #663: the focus settled and the anchor armed there too, after the activation (which can move a page's focus),
         // before the pasteboard; until then the anchor checks the front alone. Its stops are said as part-way.
-        let anchor = focusAnchor(pid: pid, keys: early, app: guarding.app, reads: focusReads, posted: { true })
+        let anchor = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { true })
+        anchor.include(early)
         focus = anchor
         var settle: (record: FocusSettleRecord?, capped: Bool) = (nil, false)
         defer {
@@ -1259,6 +1263,7 @@ extension Engine {
                                          }
                                        },
                                        meta: &meta)
+        meta.focusSettle = settle.record  // the scope's defer runs only after the answer is made
         return keyInputResult(meta, note: note, appPid: pid, appName: app.displayName)
       case .keyed: break
       }
@@ -1268,21 +1273,24 @@ extension Engine {
       meta.inputRoute = keyRoute(forced: forced)
       let release = try forcedActivation(meta.inputRoute, pid: pid, application: application, guarding: guarding, meta: &meta)
       defer { _ = release?() }  // an inputSourceChanged mid-typing ends a forced activation's lease too
-      // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run.
+      var posted = false
+      // #663: the settle before the first key (a cap refuses with nothing typed), the front read before its wait, then the
+      // keys' process read and the anchor armed on the settled focus, checked at every unit's guard and always right
+      // before a Return or Tab.
+      let anchor = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { posted })
+      focus = anchor
+      let settled = try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta)
+      // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run (and the
+      // focus settled).
       let keys = try finalKeyTarget(application, pid: pid, app: app, context: context)
       meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
       let target = keys.pid
       let poster = EventPoster.toProcess(target, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
-      var posted = false
       let initialSource = currentInputSourceID()
       defer { context.connection.markActed(app) }  // text stopped midway changed the app too
-      // #663: the settle before the first key, the last step before the read-back's snapshot (a cap refuses with nothing
-      // typed), then the anchor armed on it, checked at every unit's guard and always right before a Return or Tab.
       let units = typedUnits(text, press: layout.press(for:))
-      let settled = try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta)
-      let anchor = focusAnchor(pid: pid, keys: target, app: guarding.app, reads: focusReads, posted: { posted })
+      anchor.include(target)
       anchor.arm(settled)
-      focus = anchor
       // #354: the focused field snapshotted here, the last thing before the first event, and read back after the last;
       // settled first when press_key posted to the app within the window (ruling 1ea561bc:754); before that, #359's wait
       // for select_text's range or, within a posted click's window, a stable range (ruling 1ea561bc:785). In Safari, by

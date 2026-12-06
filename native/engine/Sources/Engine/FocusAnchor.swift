@@ -189,6 +189,8 @@ func settleFocus<Element>(lastInputAt: Double?, reads: FocusReads<Element>) thro
     let next = reads.state()
     record.reads += 1
     record.ms = reads.now() - started
+    // A read that ended past the cap (a slow app) settles nothing: the cap bounds the acceptance, not only the waits.
+    if record.ms > focusSettleCapMs { break }
     if sameFocus(previous, next, same: reads.same) == true, reads.now() - lastInputAt >= focusSettleQuietMs { return (next, record) }
     previous = next
   }
@@ -250,7 +252,7 @@ final class FocusAnchor<Element> {
   let app: String
   private let reads: FocusReads<Element>
   /// The app's processes (its own and the keys'): any of them frontmost is the app in front.
-  private let pids: Set<pid_t>
+  private var pids: Set<pid_t>
   private let frontmost: () -> pid_t?
   /// Whether the engine activated any of `pids` lately or holds one in front now (`EngineActivations`).
   private let engineActivated: (Set<pid_t>) -> Bool
@@ -278,10 +280,15 @@ final class FocusAnchor<Element> {
   /// The focus the keys are anchored to; an unknown baseline is taken again at the next sample.
   func arm(_ state: FocusState<Element>) { baseline = state }
 
-  /// The anchored focus, for the cross-call anchor (nil until armed or while unknown).
+  /// The keys' process, read once the settle is over, counted as the app's too.
+  func include(_ pid: pid_t) { pids.insert(pid) }
+
+  /// The anchored focus, for the cross-call anchor: a focused element only. Nil until armed, while unknown, and when the
+  /// app named no focused element, which is no evidence of a field a later key could be held to (Safari in the
+  /// background names none while its page field has focus).
   var anchored: FocusState<Element>? {
-    if case .unknown? = baseline { return nil }
-    return baseline
+    if case .focused? = baseline { return baseline }
+    return nil
   }
 
   /// A boundary: nothing when the last sample was under `focusAnchorSampleMs` ago (unless `force`); else the front, then
@@ -340,6 +347,9 @@ final class TypedFocusAnchors<Element>: @unchecked Sendable {
       entries[pid] = (state, time)
     }
   }
+
+  /// Forgets `pid`'s anchor: the caller observed the app or acted on it otherwise since.
+  func clear(pid: pid_t) { lock.withLock { entries[pid] = nil } }
 
   /// The anchored focus of a type_text on `pid` that ended within the window before `time`.
   func recent(pid: pid_t, at time: Double) -> FocusState<Element>? {
@@ -420,9 +430,10 @@ extension Engine {
     }
   }
 
-  /// A key sequence's anchor on the app `pid`, its keys going to `keys` (items 2 and 4).
-  func focusAnchor(pid: pid_t, keys: pid_t, app: String, reads: FocusReads<AXUIElement>, posted: @escaping () -> Bool) -> FocusAnchor<AXUIElement> {
-    FocusAnchor(app: app, reads: reads, pids: [pid, keys], frontmost: frontmostPid,
+  /// A key sequence's anchor on the app `pid` (items 2 and 4), made before the settle so the front it starts from is the
+  /// one before that wait; the keys' process is added once read (`include`).
+  func focusAnchor(pid: pid_t, app: String, reads: FocusReads<AXUIElement>, posted: @escaping () -> Bool) -> FocusAnchor<AXUIElement> {
+    FocusAnchor(app: app, reads: reads, pids: [pid], frontmost: frontmostPid,
                 engineActivated: { engineActivations.activated($0) }, posted: posted)
   }
 }

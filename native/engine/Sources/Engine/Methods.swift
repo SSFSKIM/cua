@@ -304,6 +304,9 @@ final class Engine: @unchecked Sendable {
     defer { if let active { webAccessibility.noteActivity(pid: active.pid, launched: active.generation, connection: connection.id) } }
     // #663: an input's end opens the window in which a key sequence on the app settles its focus first.
     defer { if let active, inputMethods.contains(method) { recentInputs.record(pid: active.pid) } }
+    // #663: an observation or a non-key input is the caller's own retarget: a submitting key no longer needs the last
+    // type_text's field (a paste keeps it, as typed text does).
+    defer { if let active, !["type_text", "press_key", "paste"].contains(method) { typedFocusAnchors.clear(pid: active.pid) } }
     timingSignposts.emitEvent("cursor.begin")
     cursor.begin(connection: connection.id, app: target?.key, keyboardOnly: keyboardOnlyMethods.contains(method))
     defer {

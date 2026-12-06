@@ -96,6 +96,16 @@ final class FocusSettleTests: XCTestCase {
     }
   }
 
+  /// A read that ends past the cap (a slow app) settles nothing, even when it agrees.
+  func testAReadEndingPastTheCapSettlesNothing() {
+    var reads = 0
+    let scene = Scene { _ in .element(composer) }
+    var focusReads = scene.focusReads
+    let inner = focusReads.focused
+    focusReads.focused = { reads += 1; if reads == 2 { scene.t += focusSettleCapMs } ; return inner() }
+    XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: focusReads))
+  }
+
   func testUnreadFocusNeverAgrees() {
     let scene = Scene { _ in .unknown }
     XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: scene.focusReads))
@@ -196,6 +206,24 @@ final class FocusAnchorTests: XCTestCase {
     inFront.arm(state(composer))
     scene.t += focusAnchorSampleMs
     XCTAssertNoThrow(try inFront.check())
+  }
+
+  /// An app that names no focused element gives the cross-call anchor nothing to hold a submitting key to.
+  func testNoFocusedElementIsNoAnchor() throws {
+    let scene = Scene { _ in .none }
+    let focus = anchor(scene)
+    focus.arm(.none)
+    XCTAssertNil(focus.anchored)
+    focus.arm(state(composer))
+    XCTAssertNotNil(focus.anchored)
+  }
+
+  /// The anchor's reads run first, so a person's event during them still stops the next key.
+  func testAPersonsEventDuringTheAnchorsReadsStillStops() {
+    var sequence = 0
+    let guarding = InterventionGuard.reading(app: "X", cleared: 0, now: 0, latest: { AttributedEvent(sequence: sequence, at: -10_000) })
+      .alsoChecking { sequence = 1 }
+    XCTAssertThrowsError(try guarding.checkInFlight()) { XCTAssertEqual(($0 as? EngineError)?.errorName, "userIntervened") }
   }
 
   /// The anchor rides the intervention guard's in-flight check, detection on or off.

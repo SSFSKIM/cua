@@ -5,8 +5,9 @@
 // cell to ./residue-device.mjs route4IdleCheck, judged by ./residue-checks.mjs route4IdleVerdict:
 //   - engine.json in the home gives the fixture's bundle id route 4; the approval's engine is stopped, so the next
 //     launch (`open --env HOME=<home>`, the route4 cell's way) reads it;
-//   - the runner record the keystroke probe requires (ruling 1392) is written into this home, the probes launched with
-//     it as their HOME, so nothing is written outside the disposable home;
+//   - the runner record the keystroke probe requires (ruling 1392) is written where the probe reads it, the runner
+//     user's own home (NSHomeDirectory ignores HOME; the first dispatch's probes all refused on the venue), which only
+//     a GitHub-hosted VM reaches;
 //   - the fixture (./fixtures/route4-idle-fixture.swift) built into a bundle, signed ad hoc and launched in the
 //     background; then the person's TextEdit, on an empty document of the run's, opened in front.
 //
@@ -16,7 +17,7 @@
 // 2 refused or a setup step failed.
 import {execFileSync, spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
-import {homedir} from 'node:os';
+import {homedir, userInfo} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
@@ -101,13 +102,14 @@ export async function main(argv = process.argv.slice(2)) {
     report.engine = {build: installed.build, engineVersion: installed.engineVersion};
     const bundle = fs.realpathSync(installed.bundlePath);
     const underHome = args => ['-n', '-g', '--env', `HOME=${home}`, ...args];
-    // The probe's venue (ruling 1392): this VM in this boot, recorded in the disposable home it is launched under.
+    // The probe's venue (ruling 1392): this VM in this boot, recorded in the runner user's home, where it reads it.
     const vm = vmIdentity();
     if (!vm) throw new Error('this VM\'s identity could not be read');
     const record = runnerRecord(process.env, {install: {home, release: 'none (the route4-idle cell installs no runtime)'}, engine: {bundle, build: installed.build, engineVersion: installed.engineVersion},
       vm: {id: `route4-idle-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`, ...vm}});
-    fs.mkdirSync(join(runnerRecordPath(home), '..'), {recursive: true});
-    fs.writeFileSync(runnerRecordPath(home), `${JSON.stringify(record, null, 2)}\n`);
+    const recordPath = runnerRecordPath(userInfo().homedir);
+    fs.mkdirSync(join(recordPath, '..'), {recursive: true});
+    fs.writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
     fs.mkdirSync(join(home, '.config/cua'), {recursive: true, mode: 0o700});
     fs.writeFileSync(join(home, '.config/cua/engine.json'), `${JSON.stringify({routes: {[FIXTURE_BUNDLE_ID]: 4}})}\n`, {mode: 0o600});
     report.engineStopBefore = stopEngine().status;

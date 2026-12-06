@@ -141,7 +141,7 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
     await io.sleep(Math.max(0, first + timing.clickAfterMs - io.now()));
     steps.refusal = await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage}));
     steps.probes = handles.map(handle => {
-      try { const out = io.probeAwait(handle); return {exitStatus: out?.exitStatus ?? null, postedAt: out?.postedAt ?? null, units: out?.units ?? null, ...(out?.error ? {error: String(out.error).slice(0, 300)} : {})}; }
+      try { const out = io.probeAwait(handle); return {exitStatus: out?.exitStatus ?? null, postedAt: out?.postedAt ?? null, units: out?.units ?? null, ...(out?.error ? {error: String(out.error).slice(0, 300)} : {}), ...(out?.refused ? {refused: String(out.refused).slice(0, 300)} : {})}; }
       catch (error) { return {exitStatus: null, error: String(error.message).slice(0, 300)}; }
     });
     steps.fixtureUnchangedAfterTyping = io.fixtureText() === '';

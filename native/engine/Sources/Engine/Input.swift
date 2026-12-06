@@ -9,7 +9,9 @@ import Foundation
 // the hit-test gate passes (route 3's held activation first when the app does not believe it has focus), else by route
 // 3, whose failed guard is refused as activationFailed with the click's own events never posted, or by route 4 in its
 // place for an app the owner's override names (ForegroundAssist.swift), refused while the person is pressing keys or
-// buttons anywhere on the Mac (#655). The engine never activates an app on its own, never moves the real pointer, posts
+// buttons anywhere on the Mac (#655); in shared mode a click's plain left click that route 3 refuses before anything
+// of it reached the app takes route 4 too (#654, `deliverPointer`), unless the owner opted the app out (`routes:
+// {<bundle id>: 3}`). The engine activates an app only for route 4, never moves the real pointer, posts
 // to the process that owns the target element, and refuses a target served by a forbidden process before anything is
 // posted (OwnerPolicy.swift). Every input request passes the intervention guard
 // (Intervention.swift) before anything is posted, and a sequence checks it again between its events: between the
@@ -23,8 +25,9 @@ import Foundation
 // connection whose after-action watch has repaired carries `afterActionRepairs` (Activation.swift AfterActionWatches).
 // Route 3's left pointers follow the connection's device mode (#282, Routes.swift): in shared mode one into a Chromium web
 // area is refused as backgroundClickRefused with nothing posted, or a plain click there is carried by the hit's own
-// action (`elementClick.reason` webArea); one whose own down consumed the activation's arm in a view not known to accept
-// first mouse answers clickUnconfirmed after its events.
+// action (`elementClick.reason` webArea), and a click's plain left click still refused takes route 4 (#654); one whose
+// own down consumed the activation's arm in a view not known to accept first mouse answers clickUnconfirmed after its
+// events.
 // A type_text, keyed or pasted (#361, Paste.swift), reads the focused field back and answers `typeUnconfirmed` unless
 // it holds the text (#354, TypeReadback.swift, meta `typeReadback`), a password field by its length, its success with a
 // note (#414, TypeReadbackLength.swift); a focused element that is not a text field, or none, answers success with a
@@ -43,7 +46,7 @@ enum InputRoute: Equatable {
   case plainPost    // 2′: the events posted to the owning pid, no ⌘ flag, no fake activation
   case commandPost  // 2: the same post, ⌘ added for a click into an inactive app (the vendor's background click); spike only
   case activation   // 3: the fake activation (nothing when the app already believes it has focus), then the plain post
-  case foreground   // 4: the app activated, the plain post, the user's app restored; only by the owner's override
+  case foreground   // 4: the app activated, the plain post, the user's app restored (the owner's override, or #654's fallback)
   case paste        // type_text's paste route
 
   /// The wire's spelling: the numbered routes as numbers, 2′ as the string "2'".
@@ -146,6 +149,11 @@ struct InputMeta {
   var foregroundIdle: ForegroundIdleRecord?
   /// Route 4 only: whether the user's app was frontmost again after the activation (#655); nil when none ran.
   var foregroundRestored: Bool?
+  /// Route 4 only (#654): why it carried the click, the owner's override or the engine's fallback after route 3's refusal.
+  var foregroundReason: ForegroundReason?
+  /// Route 4 only (#654): whether a press by the person came while the app was in front, after the last idle reading
+  /// (ForegroundAssist `pressedWhileInFront`); nil when it was not read.
+  var foregroundPressedInFront: Bool?
   /// Route 3's pointer actions: what the delivery guard after the action's events saw and did (#200); nil when none ran.
   var delivery: DeliveryGuardOutcome?
   /// #538: a shared pointer refused before its events, no activation standing and another app in front, with the
@@ -261,6 +269,8 @@ struct InputMeta {
     if let keyWindowRestored { wire["keyWindowRestored"] = keyWindowRestored }
     if let foregroundIdle { wire["foregroundIdle"] = foregroundIdle.wire }
     if let foregroundRestored { wire["foregroundRestored"] = foregroundRestored }
+    if let foregroundReason { wire["foregroundReason"] = foregroundReason.rawValue }
+    if let foregroundPressedInFront { wire["foregroundPressedInFront"] = foregroundPressedInFront }
     if let delivery { wire["delivery"] = delivery.wire }
     if let pointerRefusal { wire["pointerRefusal"] = pointerRefusal.wire }
     if let paste { wire["paste"] = paste.wire }
@@ -432,27 +442,6 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     if reportsArm, let kind = standing?.clickKind { meta.activationClickKind = kind }  // a release's inert click included
   }
   defer { activation?.releaseOpenHold() }  // a stop before the events ends the activation's hold with the action
-  if route == .activation, let activation {
-    activation.holdsThroughDelivery = shared
-    activation.holdsUntilOrderReadsBack = shared  // #321: when its activation clicks its in-window activation point
-    let hold = postsLeftMouseDown
-      ? PointerHold(defersArmClick: shared, rearmsSpentArm: shared && pointer.view == .acceptsFirstMouse,
-                    refusedWithoutActivationPointClick: shared && pointer.view.mayBeWebArea)
-      : nil
-    // A failed guard says how long it held; a shared activation runs none and leaves the meta's time in place (a
-    // focusing click inside set_value's held activation), unless the action re-arms a hold of its own connection whose
-    // arm was spent early (`HeldActivations.acquire`), whose new activation's guard and click are recorded as a run's.
-    do {
-      release = try activations.acquire(pid: activation.pid, holder: ActivationHolder(connection: meta.context.connection.id),
-                                        pointer: hold, beforeActivating: beforeActivating, make: { activation }, meta: &meta)
-    } catch is PointerRefused {
-      guard let elementRoute = pointer.elementRoute else { throw backgroundClickRefused(pointer.app, engine: pointer.engine) }
-      try elementRoute(&meta)
-      return
-    }
-    standing = activations.activation(of: activation.pid)
-    reportsArm = standing === activation
-  }
   // The interval is stamped as the events are posted, so an error after them (route 4's restore) still says they were.
   // `ready` is route 4's last idle reading (ForegroundAssist), taken once only the events' posting is left.
   func send(_ ready: () throws -> Void = {}) throws {
@@ -477,32 +466,98 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
       meta.delivery = try standing.deliver(window: stampedWindow(of: made), watches: watches, pointer: true, ranBy: activation, postEvents)
     } else { postEvents() }
   }
-  if route == .foreground, let foreground {
+  // Route 4: the events posted while the assist holds the app in front, its readings and reason into the meta.
+  func assisted(_ foreground: ForegroundAssist) throws {
+    meta.inputRoute = .foreground
     defer {  // on a refusal or a restore failure too
+      meta.foregroundReason = foreground.reason
       meta.keyWindowRestored = foreground.keyWindowRestored
       meta.foregroundIdle = foreground.idle
       meta.foregroundRestored = foreground.restored
+      meta.foregroundPressedInFront = foreground.pressedWhileInFront
       if foreground.activated { meta.effects.note(.foregroundActivation) }
     }
+    foreground.engaged = true
     try beforeActivating()  // route 4's too: after the stale point's and the press route's turns, before the assist
     try foreground.run(send)
+    if foreground.pressedWhileInFront == true {
+      meta.note = [meta.note, pressedInFrontNotice(foreground.app)].compactMap { $0 }.joined(separator: " ")
+    }
+  }
+  // #654: route 3's refusal of a click nothing of which reached the app, carried by route 4 instead when the caller gave
+  // the automatic assist (`autoForegroundApplies`) and the app is not frontmost; `error` stands otherwise. Route 3's
+  // lease is given back first (an activation it ran is undone, its kept inert click outside the window and subtype 2),
+  // so the assist starts from nothing of route 3's standing and posts its events plainly.
+  let automatic = route == .activation && foreground?.reason == .autoForeground ? foreground : nil
+  func fallingBack(_ error: EngineError) throws {
+    guard let automatic, !automatic.appIsFrontmost else { throw error }
+    _ = release?()
+    release = nil
+    activation?.releaseOpenHold()
+    standing = nil
+    reportsArm = false
+    try assisted(automatic)
+  }
+  // #282's and #538's refusal, nothing posted: the pointer's element route when it has one, else `refusal`. A
+  // `backgroundClickRefused` from either, with nothing of the request's input, focus or activation click reached since
+  // its start (`InputEffects`), falls back (#654); every other answer of the element route stands, its press included.
+  func refused(_ refusal: EngineError) throws {
+    do {
+      guard let elementRoute = pointer.elementRoute else { throw refusal }
+      try elementRoute(&meta)
+    } catch let error as EngineError where error.errorName == "backgroundClickRefused" {
+      guard meta.startedAt == nil, meta.effects.reached.allSatisfy(autoForegroundTolerates.contains) else { throw error }
+      try fallingBack(error)
+    }
+  }
+  if route == .activation, let activation {
+    activation.holdsThroughDelivery = shared
+    activation.holdsUntilOrderReadsBack = shared  // #321: when its activation clicks its in-window activation point
+    let hold = postsLeftMouseDown
+      ? PointerHold(defersArmClick: shared, rearmsSpentArm: shared && pointer.view == .acceptsFirstMouse,
+                    refusedWithoutActivationPointClick: shared && pointer.view.mayBeWebArea)
+      : nil
+    // A failed guard says how long it held; a shared activation runs none and leaves the meta's time in place (a
+    // focusing click inside set_value's held activation), unless the action re-arms a hold of its own connection whose
+    // arm was spent early (`HeldActivations.acquire`), whose new activation's guard and click are recorded as a run's.
+    do {
+      release = try activations.acquire(pid: activation.pid, holder: ActivationHolder(connection: meta.context.connection.id),
+                                        pointer: hold, beforeActivating: beforeActivating, make: { activation }, meta: &meta)
+    } catch is PointerRefused {
+      try refused(backgroundClickRefused(pointer.app, engine: pointer.engine))
+      return
+    } catch let error as EngineError where error.errorName == "activationFailed" && activation.guardFailedBeforeItsClick {
+      // #654: the guard failed before the activation posted a click of its own, and the click's events never go after a
+      // failed guard: nothing of the click reached the app. A failure after its activation click stands (no retry).
+      try fallingBack(error)
+      return
+    }
+    standing = activations.activation(of: activation.pid)
+    reportsArm = standing === activation
+  }
+  if route == .foreground, let foreground {
+    try assisted(foreground)
   } else {
     do {
       try send()
-    } catch let refused as PointerRefused {
+    } catch let refusedHere as PointerRefused {
       // #538: refused by the delivery guard, nothing posted. The lease of an activation that never ran is given back
       // first, so the element route starts from what #282's refusal before the activation leaves.
-      guard let record = refused.keyFocusOnly else { throw refused }
+      guard let record = refusedHere.keyFocusOnly else { throw refusedHere }
       meta.pointerRefusal = record
       _ = release?()
       release = nil
-      guard let elementRoute = pointer.elementRoute else { throw keyFocusOnlyRefused(pointer.app, noun: pointer.noun, record) }
-      try elementRoute(&meta)
+      try refused(keyFocusOnlyRefused(pointer.app, noun: pointer.noun, record))
       return
     }
   }
   if consumedArm, pointer.view != .acceptsFirstMouse { throw clickUnconfirmed(pointer.app, noun: pointer.noun) }
 }
+
+/// #654: what a request may have done before route 3's refusal and still fall back to route 4: a scroll into view, and an
+/// activation's subtype 1 and its undoing (no click). An activation click, a focus step, a value or the action's own input
+/// bars it: something of the request may have reached the app, and a click after it could be a second one.
+let autoForegroundTolerates: Set<InputEffect> = [.scroll, .activation, .activationRelease]
 
 /// Typed text keyed unit by unit (the spec's Design, "Text"): the input source checked before every event and after the
 /// last, the intervention guard between units (never between a key down and its key up), `pause` after every event. The
@@ -651,8 +706,9 @@ extension Engine {
   /// colour well goes as its AXPress and one on a page's `<input list>` by the element click's route, each confirmed by
   /// what it opens; in shared mode a click on a Chromium view's own popup button and every kept right click are refused,
   /// nothing posted.
-  /// Route 4 takes route 3's place for an app the owner's override names. The process serving the target receives the
-  /// input, after the forbidden list has been checked against it.
+  /// Route 4 takes route 3's place for an app the owner's override names, and in shared mode for a plain left click route
+  /// 3 refuses before anything of it reached the app (#654), unless the owner opted the app out. The process serving the
+  /// target receives the input, after the forbidden list has been checked against it.
   func click(_ args: [String: Any], _ context: ExecutionContext) throws -> Any {
     let token = try elementTokenArg(args, lineage: context.lineage)
     let hasElement = token != nil
@@ -745,7 +801,7 @@ extension Engine {
             try carryAction(action, &meta)
           case .synthesized(let route):
             try synthesizedClick(pointing, route: route, button: button, count: count, app: app, appPid: appPid, guarding: guarding,
-                                 context: context, meta: &meta)
+                                 context: context, autoForeground: true, forced: forced, meta: &meta)
           case .frontmostField(let fallback):
             // #258 (ruling 1171): the plain click while the app is in front, read again just before the events; an app
             // that lost the front by then gets main's action, nothing posted, and the record says so.
@@ -943,20 +999,22 @@ extension Engine {
             pointer.elementRoute = elementRoute
           }
         }
+        let assist = foregroundAssist(route: route, forced: forced, button: button, count: count, automatic: true, app: app, appPid: appPid,
+                                      guarding: guarding, context: context)
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
-                             foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
+                             foreground: assist, pointer: pointer,
                              targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
                              // Route 4 reads the frame before its activation (after the stale point's refusal), so the
-                             // app is in front for the posting alone (#655).
+                             // app is in front for the posting alone (#655); #654's fallback engages the assist first.
                              beforeActivating: {
                                try guarding.checkInFlight()
-                               if route == .foreground { frameBeforePost = frame(of: placed.window) }
+                               if assist?.engaged == true { frameBeforePost = frame(of: placed.window) }
                              },
                              beforePosting: {
                                try guarding.checkInFlight()
-                               if route != .foreground { frameBeforePost = frame(of: placed.window) }
+                               if assist?.engaged != true { frameBeforePost = frame(of: placed.window) }
                              },
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .click(placed.point)) },
                              pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },

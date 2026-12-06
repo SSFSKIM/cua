@@ -21,6 +21,26 @@ final class KeystrokeProbeTests: XCTestCase {
     // Ruling 1362 (r6 item 4): the title the harness read when it selected the window, as its SHA-256.
     XCTAssertEqual(try KeystrokeRequest.parse(base + ["--user-title-hash", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "rk"]).titleHash, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     XCTAssertNil(plain.titleHash)
+    // #654: wait for the named window to come in front.
+    XCTAssertEqual(try KeystrokeRequest.parse(base + ["--await-front", "8000", "rk"]).awaitFrontMs, 8_000)
+    XCTAssertNil(plain.awaitFrontMs)
+    for bad in ["x", "", "-5", "+5"] {
+      XCTAssertThrowsError(try KeystrokeRequest.parse(base + ["--await-front", bad, "rk"]), bad)
+    }
+  }
+
+  /// #654: without the flag the front is read once; with it, read again until it holds or the bound has passed.
+  func testTheProbeAwaitsTheFrontOnlyWhenAskedAndOnlyForItsBound() {
+    var clock: Int64 = 0, reads = 0
+    let tick = { clock += 1 }
+    XCTAssertFalse(awaitFront(nil, now: { clock }, sleep: tick) { reads += 1; return false })
+    XCTAssertEqual(reads, 1, "one read without the flag")
+    reads = 0
+    XCTAssertTrue(awaitFront(50, now: { clock }, sleep: tick) { reads += 1; return reads == 5 })
+    XCTAssertEqual(reads, 5)
+    clock = 0; reads = 0
+    XCTAssertFalse(awaitFront(10, now: { clock }, sleep: tick) { reads += 1; return false })
+    XCTAssertEqual(reads, 11, "read until the bound has passed")
   }
 
   func testMalformedArgumentsAreUsageErrors() {

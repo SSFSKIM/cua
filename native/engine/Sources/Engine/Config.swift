@@ -4,8 +4,10 @@ import Foundation
 // is shared: `engine` and `signingIdentity` are other readers' and left alone here. The engine reads four keys, once at
 // launch. `peerPolicy` selects the peer check: in #117 its only value is "uid" (absent means "uid"), the policy the owner
 // accepted on 2026-10-18; a second value (#174's trusted-ancestor policy) is a new case of PeerPolicy. `routes` is the
-// owner's per-app route-4 override (the spec's Design, "Input" route 4): `{<bundle id>: 4}`, absent or empty meaning no
-// app gets route 4. `cursor` is the agent cursor's per-device switch (#235's spec, "Settings"): `false` turns every
+// owner's per-app route override (the spec's Design, "Input" route 4): `{<bundle id>: 4}` gives the app route 4 for every
+// synthesized click, `{<bundle id>: 3}` keeps it on route 3 alone, its refusals standing, with no automatic route 4
+// (#654); an app not named takes route 3 and, in shared mode, route 4 for a plain left click route 3 refuses with
+// nothing posted (Routes.swift `autoForegroundApplies`). `cursor` is the agent cursor's per-device switch (#235's spec, "Settings"): `false` turns every
 // session's cursor off, absent or `true` leaves it on. `cursorDebug` names one diagnostic arm of the cursor for an attended
 // sitting (CursorDebug; #235's Decision Log, 2026-10-31), absent meaning none. Any other value of any of them, or a file
 // that is not a JSON object, stops the engine at start with a sentence naming the setting, so a policy, an override or a
@@ -46,7 +48,7 @@ enum CursorDebug: String, CaseIterable, Sendable {
 
 struct EngineSettings {
   let peerPolicy: PeerPolicy
-  /// Bundle id → route; the only route an override names is 4.
+  /// Bundle id → route: 4 (the foreground route for every synthesized click) or 3 (no automatic route 4, #654).
   var routes: [String: Int] = [:]
   /// Whether sessions on this device draw the agent cursor.
   var cursor = true
@@ -99,16 +101,16 @@ struct EngineSettings {
     return flag.boolValue
   }
 
-  /// `routes`: absent, or an object of bundle ids each mapped to the number 4.
+  /// `routes`: absent, or an object of bundle ids each mapped to the number 4 or 3.
   private static func parseRoutes(_ given: Any?, path: String) throws -> [String: Int] {
     guard let given else { return [:] }
-    let invalid = Invalid(message: "routes in \(path) must map bundle ids to 4, the foreground route (or be absent); this engine has no other route override")
+    let invalid = Invalid(message: "routes in \(path) must map bundle ids to 4, the foreground route for every click, or 3, background clicks only (or be absent); this engine has no other route override")
     guard let table = given as? [String: Any] else { throw invalid }
     var routes: [String: Int] = [:]
     for (bundle, route) in table {
       guard !bundle.isEmpty, let number = route as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-            number.doubleValue == 4 else { throw invalid }
-      routes[bundle] = 4
+            number.doubleValue == 4 || number.doubleValue == 3 else { throw invalid }
+      routes[bundle] = number.intValue
     }
     return routes
   }

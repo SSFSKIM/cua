@@ -39,12 +39,16 @@ final class EngineSettingsTests: XCTestCase {
     XCTAssertEqual(try parse(#"{"routes": {}}"#).routes, [:])
     XCTAssertEqual(try parse(#"{"routes": {"com.example.canvas": 4, "com.example.paint": 4}}"#).routes,
                    ["com.example.canvas": 4, "com.example.paint": 4])
+    // #654: 3 opts an app out of the automatic route 4.
+    XCTAssertEqual(try parse(#"{"routes": {"com.hnc.Discord": 3, "com.example.canvas": 4}}"#).routes,
+                   ["com.hnc.Discord": 3, "com.example.canvas": 4])
   }
 
   /// A route the engine does not have, or a malformed table, stops the engine naming the setting, as peerPolicy does:
   /// an override the owner wrote is never silently dropped.
   func testAnyOtherRoutesValueStopsTheEngineNamingTheSetting() {
-    for text in [#"{"routes": {"com.example.app": 3}}"#, #"{"routes": {"com.example.app": "4"}}"#, #"{"routes": {"com.example.app": true}}"#,
+    for text in [#"{"routes": {"com.example.app": 2}}"#, #"{"routes": {"com.example.app": 1}}"#, #"{"routes": {"com.example.app": 3.5}}"#,
+                 #"{"routes": {"com.example.app": "3"}}"#, #"{"routes": {"com.example.app": "4"}}"#, #"{"routes": {"com.example.app": true}}"#,
                  #"{"routes": {"com.example.app": 4.5}}"#, #"{"routes": {"": 4}}"#, #"{"routes": [4]}"#, #"{"routes": null}"#] {
       XCTAssertThrowsError(try parse(text), text) { error in
         let message = (error as? EngineSettings.Invalid)?.message ?? ""

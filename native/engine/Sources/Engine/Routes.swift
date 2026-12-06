@@ -12,8 +12,12 @@ import Foundation
 // the field itself: #258), and route 3, the fake activation then the plain post, for every synthesized click (an element without the
 // action, any other button or count, every coordinate click) — or route
 // 4, the foreground assist, in its place for an app the owner's per-app override names (`routes: {<bundle id>: 4}` in
-// engine.json), and never otherwise. When route 3's guard has failed three actions in a row for an app, the refusal's
-// meta names the override (`routeAdvice`), so the owner learns of the case rather than the engine deciding it. A click
+// engine.json). #654 (the owner's direction, 2026-12-06): in shared mode a click's plain left click that route 3 refuses
+// while nothing of it has reached the app (`backgroundClickRefused` before anything is posted, or an `activationFailed`
+// known before the activation's click) takes route 4 automatically, with #655's idle checks, reported with
+// `foregroundReason: "autoForeground"` (`autoForegroundApplies`, `deliverPointer`); `routes: {<bundle id>: 3}` opts an
+// app out and keeps the refusal. When route 3's guard has failed three actions in a row for an app, the refusal's
+// meta names the override (`routeAdvice`). A click
 // on a menu-bar item that is not the record path's plain left click (MenuRecord.swift) is refused here. Route 2,
 // the ⌘ post, and a forced 2′ click are reachable only through the spike's `spikeRoute`. Everything here is pure, so the
 // choice is unit-tested.
@@ -271,6 +275,28 @@ func routeFourOverride(_ bundleIdentifier: String?, routes: [String: Int]) -> Bo
   bundleIdentifier.map { routes[$0] == 4 } ?? false
 }
 
+/// Whether the owner's per-app override keeps `bundleIdentifier` on route 3 alone (#654: `routes: {<bundle id>: 3}`),
+/// its refusals standing, with no automatic route 4.
+func routeThreeOverride(_ bundleIdentifier: String?, routes: [String: Int]) -> Bool {
+  bundleIdentifier.map { routes[$0] == 3 } ?? false
+}
+
+/// Why route 4 carried a click (#654), on the wire as `foregroundReason`: the owner's override, or the engine's own
+/// fallback for a click route 3 refused with nothing of it posted.
+enum ForegroundReason: String {
+  case override
+  case autoForeground
+}
+
+/// #654: whether a synthesized click may fall back to route 4 when route 3 refuses it before anything of it reached the
+/// app: a plain left click (one left press; the design's scope, a drag or another button keeps route 3's answer) in
+/// shared mode on the ladder's own route 3 (not a forced route, the spike's), for an app the owner has not opted out
+/// (`routeThreeOverride`). Dedicated mode is unchanged: it posts the click by route 3, its window allowed forward. Which
+/// refusals reach the fallback is `deliverPointer`'s to decide, from what was posted.
+func autoForegroundApplies(route: InputRoute, forced: InputRoute?, button: MouseButton, count: Int, desktop: DesktopMode, optedOut: Bool) -> Bool {
+  route == .activation && forced == nil && button == .left && count == 1 && desktop == .shared && !optedOut
+}
+
 /// How many route-3 guard failures in a row for one app make its refusal name the override.
 let routeAdviceThreshold = 3
 
@@ -405,7 +431,8 @@ func hitRelation<Element>(_ hit: Element?, to target: Element, parent: (Element)
 // - shared (the default): a left pointer into a Chromium or (#315) a Gecko web area, where the activation it meets clicked
 //   no activation point (Firefox's lies on a toolbar control, so it clicks none), is never posted: a plain click takes
 //   the hit element's own action when it advertises one (the element route), anything else is refused
-//   (`backgroundClickRefused`), with nothing posted;
+//   (`backgroundClickRefused`), with nothing posted; a click's plain left click so refused then takes route 4, the app
+//   brought forward for the click alone (#654, `autoForegroundApplies`), unless the owner opted the app out;
 // - dedicated: the inert click goes right after subtype 1 for left pointers too, so their own down meets a key window and
 //   is delivered, and nothing puts the person's window order back for that action (nobody is at the desktop);
 // - everywhere: a pointer whose own down consumed the arm, into a view not known to accept first mouse, answers

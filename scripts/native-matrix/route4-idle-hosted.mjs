@@ -9,7 +9,9 @@
 //     user's own home (NSHomeDirectory ignores HOME; the first dispatch's probes all refused on the venue), which only
 //     a GitHub-hosted VM reaches;
 //   - the fixture (./fixtures/route4-idle-fixture.swift) built into a bundle, signed ad hoc and launched in the
-//     background; then the person's TextEdit, on an empty document of the run's, opened in front.
+//     background; then the person's TextEdit, on an empty document of the run's, opened in front, with the system's
+//     typing aids off on this throwaway VM (inline prediction, completion, the input-source indicator, autocorrection):
+//     their small windows over the document take the front from the keystroke probe's named window (run 47628514773).
 //
 //   node scripts/native-matrix/route4-idle-hosted.mjs --out <dir>
 //
@@ -117,6 +119,8 @@ export async function main(argv = process.argv.slice(2)) {
     fs.rmSync(fixtureText, {force: true});
     execFileSync('/usr/bin/open', ['-n', '-g', '-a', fixtureApp, '--args', fixtureText], {stdio: 'ignore', timeout: 15_000});
     const fixturePid = await waitFor(() => fs.existsSync(fixtureText) && runningApps(FIXTURE_BUNDLE_ID)[0]?.pid, 'the fixture did not start');
+    for (const [domain, key] of [['-g', 'NSAutomaticInlinePredictionEnabled'], ['-g', 'NSAutomaticTextCompletionEnabled'], ['-g', 'NSAutomaticSpellingCorrectionEnabled'],
+      ['kCFPreferencesAnyApplication', 'TSMLanguageIndicatorEnabled']]) execFileSync('/usr/bin/defaults', ['write', domain, key, '-bool', 'false'], {stdio: 'ignore', timeout: 15_000});
     const document = join(scratch, 'person.txt');
     fs.writeFileSync(document, '');
     execFileSync('/usr/bin/open', ['-a', 'TextEdit', document], {stdio: 'ignore', timeout: 15_000});

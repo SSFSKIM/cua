@@ -118,7 +118,7 @@ async function answered(fn) {
 // every spacingMs, and a click on the fixture's text view is sent while they do; then whether anything reached the
 // fixture (its own record of its text), whether TextEdit holds every piece and stayed in front. The control, once the
 // typing has been idle for quietMs: an observation of the fixture, the engine's own type_text into TextEdit, a click on
-// the fixture at once, a fresh observation and a second click at once; then the fixture's text and the front again.
+// the fixture at once and a second as soon as it answers; then the fixture's text and the front again.
 // record: {fixture: {app, bundleId, pid}, textEdit: {app, pid}}. io: {client, frontmost, frontWindow, probeLaunch,
 // probeAwait, fixtureText, now, sleep}. Only booleans, times, readings, routes and bounded sentences are returned.
 export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING}) {
@@ -158,9 +158,10 @@ export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING})
     shot = await observe(fixture.app);
     person = await observe(textEdit.app);
     steps.typeText = await answered(() => io.client.execute('type_text', {app: textEdit.app, text: ROUTE4_IDLE_CONTROL_TEXT}, {lineage: person.lineage}));
-    steps.controlClicks = [await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage}))];
-    shot = await observe(fixture.app);
-    steps.controlClicks.push(await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage})));
+    // Both clicks on the one observation, the second sent as soon as the first answers: an observation between them
+    // took the second past the bound of the first's events (run 47628514773).
+    steps.controlClicks = [];
+    for (let i = 0; i < 2; i++) steps.controlClicks.push(await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage})));
     steps.fixtureUnchangedAfterControl = io.fixtureText() === '';
     steps.textEditInFrontAfterControl = textEditInFront();
     return {steps};

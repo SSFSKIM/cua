@@ -335,6 +335,19 @@ setting with the app in the background) it pastes the text a line at a time with
 reads the field back and fails `typeUnconfirmed` when the field does not hold the text. A `{{secret:…}}` is never
 pasted on this engine (Secrets).
 
+**Background clicks.** On a shared desktop (the default, `CUA_DESKTOP_MODE`), the engine clicks an app in the
+background without bringing it forward. Where that cannot work, a plain left click that the background route refuses
+before anything is sent (a Chromium or Electron page's `div`, list or tree item, which accepts no click while its
+window is behind yours) brings the app to the front for the moment of the click and then gives the front back to the
+app you were in (route 4, reported as `cua/inputRoute` 4 with `cua/foregroundReason` `autoForeground`). It waits for
+you: while you have pressed a key or mouse button in the last second it refuses instead (`userIntervened`), and when
+you press one while the app is in front anyway, the result says that input may have reached the app
+(`cua/foregroundPressedInFront`). A click that may already have reached the app is never sent again. Per app,
+`"routes"` in `~/.config/cua/engine.json` overrides it, read when the engine starts (`cua engine stop` applies a
+change at the next session): `{"<bundle id>": 3}` keeps the app in the background, its clicks refused
+(`backgroundClickRefused`, nothing sent) where they cannot land there, and `{"<bundle id>": 4}` brings it forward for
+every click the engine synthesizes. Any other value stops the engine at start. `cua doctor`'s `engine` row lists both.
+
 **Status, stop and doctor.** `cua engine status` shows the approved bundle, whether its signature matches the
 configured identity, whether it is approved, a build pending beside it, the running engine's grants and the agent
 cursor's switch. `cua engine stop` stops the running engine (refused while a session uses it; the next session launches

@@ -8,7 +8,9 @@
 // A row passes the oracle when, after its action, the frontmost application and the top window (owner pid, number and
 // bounds) are the ones read before it; no application activated between the action's start and its end plus
 // ACTIVATION_MARGIN_MS (an activation handed back inside an action is still one); and its route is not 4, unless the
-// scene's family is one whose route 4 the owner accepted (OWNER_ACCEPTED). An activation of the driven app at its
+// scene's family is one whose route 4 the owner accepted (OWNER_ACCEPTED), or the engine took route 4 on its own for a
+// click route 3 refused (#654, the act's `cua/foregroundReason` "autoForeground"), which the owner accepted on every
+// family (2026-12-06): such a row is declared `route4-accepted`, never counted as interference. An activation of the driven app at its
 // launch (a launch-path row) is recorded with a declared cause for the owner's acceptance, as the spec rules for a
 // family that activates itself at launch, rather than as a pass.
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -146,7 +148,7 @@ function userAppWindow({same, after, userPid, userWindow, order, focusKept, user
 // witness tap's record of the cell (./witness.mjs rowPosts), null when none covered it (userAppWindow). `noVerdict`:
 // the witness's gap, set only when the row would pass but for it, so the run records the row NO VERDICT.
 // -> {..., noVerdict?}.
-export function judgeInterference({before, after, activations = [], inputRoute = null, scene, launched = null, focus = null, userPid = null, accepted = OWNER_ACCEPTED,
+export function judgeInterference({before, after, activations = [], inputRoute = null, foregroundReason = null, scene, launched = null, focus = null, userPid = null, accepted = OWNER_ACCEPTED,
   order = null, targets = [], userWindow = null, named = null, userLanded = null, posts = null}) {
   const same = sameFront(before, after);
   const focusKept = focus === null ? null : focus.appOwned === true && focus.appPid === userPid && focus.named === true;
@@ -155,9 +157,13 @@ export function judgeInterference({before, after, activations = [], inputRoute =
   const topWindowWith = ownPass => (same.topWindow || ownPass) && focusKept !== false && (windowOrder === null || windowOrder.after === false);
   const frontmost = same.frontmost, topWindow = topWindowWith(ownApp?.pass === true);
   const family = SCENES[scene]?.family ?? null;
-  // One action's route, or every route of a row made of several actions (the sheet variant's).
-  const route4 = (Array.isArray(inputRoute) ? inputRoute : [inputRoute]).includes(4);
-  const route4Accepted = route4 && accepted.route4.includes(family);
+  // One action's route, or every route of a row made of several actions (the sheet variant's), with each one's
+  // `foregroundReason` in the same place (#654).
+  const routes = Array.isArray(inputRoute) ? inputRoute : [inputRoute];
+  const reasons = Array.isArray(foregroundReason) ? foregroundReason : [foregroundReason];
+  const route4 = routes.includes(4);
+  const route4Auto = route4 && routes.every((route, i) => route !== 4 || reasons[i] === 'autoForeground');
+  const route4Accepted = route4 && (accepted.route4.includes(family) || route4Auto);
   const own = launched ? activations.filter(e => e.bundleId === launched) : [];
   const others = activations.filter(e => !own.includes(e));
   const selfAccepted = own.length > 0 && accepted.selfActivating.includes(family);
@@ -174,6 +180,7 @@ export function judgeInterference({before, after, activations = [], inputRoute =
     ...(ok && ownApp?.pass ? {topWindowBy: 'user app\'s own window'} : {}), ...(noVerdict ? {noVerdict} : {})};
   if (own.length && !selfAccepted && frontmost && topWindow && others.length === 0)
     return {...out, declared: {kind: 'self-activating', cause: `${launched} activated at its launch: the family's own activation, recorded for the owner's acceptance`}};
-  if (route4Accepted) return {...out, declared: {kind: 'route4-accepted', cause: `route 4 on ${family}, a family the owner accepted`}};
+  if (route4Accepted) return {...out, declared: {kind: 'route4-accepted', cause: accepted.route4.includes(family) ? `route 4 on ${family}, a family the owner accepted`
+    : 'route 4 taken by the engine for a click route 3 refused (#654), which the owner accepted on every family'}};
   return out;
 }

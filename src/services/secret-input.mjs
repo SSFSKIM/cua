@@ -42,6 +42,13 @@ export const foregroundNotRestored = meta => isPlainObject(meta) && meta.foregro
 // `error` (a SecretInputError) with FOREGROUND_NOT_RESTORED said first.
 export const leadingForegroundNotRestored = error => new SecretInputError(error.code, `${FOREGROUND_NOT_RESTORED}. ${error.sentence}`);
 
+// #654: route 4 brought the target app to the front, and the person pressed a key or mouse button before their own app
+// was back (its input meta's `foregroundPressedInFront: true`, value-free): that input may have reached the target app.
+// Said first, as the failed restore is: the engine's message, which says so, is withheld.
+export const FOREGROUND_PRESSED_IN_FRONT = 'a key or mouse button was pressed while the target app was brought to the front for a click, so that input may have reached the target app instead of the app the user was using; tell the user before anything is retried';
+export const foregroundPressedInFront = meta => isPlainObject(meta) && meta.foregroundPressedInFront === true;
+export const leadingForegroundPressedInFront = error => new SecretInputError(error.code, `${FOREGROUND_PRESSED_IN_FRONT}. ${error.sentence}`);
+
 export const isPlainObject = value => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 
 // The property key a vendor service would look a name up by: lookups by request field coerce (["paste"] reaches

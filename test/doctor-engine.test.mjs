@@ -99,7 +99,7 @@ test('cua\'s engine selected, approved, already running and fully granted: pass,
   assert.deepEqual(report.routeAdvice, []);
   assert.ok(check.detail.startsWith('cua\'s engine is selected (CUA_NATIVE_ENGINE=cua): the approved cua Engine.app at '), check.detail);
   for (const part of ['version 0.4.0, build aaaaaaaaaaaa', 'signed by the configured identity', 'pid 4242', 'already running', 'left alone',
-    'Accessibility granted', 'Screen Recording granted', 'Input Monitoring granted', '--probe keystroke', 'no route-4 override']) assert.ok(check.detail.includes(part), part);
+    'Accessibility granted', 'Screen Recording granted', 'Input Monitoring granted', '--probe keystroke', 'no route override']) assert.ok(check.detail.includes(part), part);
   noIdentity({check, report});
 });
 
@@ -236,7 +236,16 @@ test('route-4 overrides and the apps routeAdvice names are listed; advice warns;
   assert.deepEqual(advised.report.routeAdvice, ['com.example.paint', 'com.example.draw']);
   assert.match(advised.row.detail, /route 3 could not prepare com\.example\.paint, com\.example\.draw for a background click .*"routes": \{"<bundle id>": 4\}/);
   const unread = await row({CUA_NATIVE_ENGINE: 'cua'}, {config: {routes: {'com.example.canvas': 4}}});
-  assert.match(unread.row.detail, /~\/\.config\/cua\/engine\.json now lists com\.example\.canvas, which the running engine has not read: cua engine stop applies it at the next launch/);
+  assert.match(unread.row.detail, /~\/\.config\/cua\/engine\.json now lists com\.example\.canvas=4, which the running engine has not read: cua engine stop applies it at the next launch/);
+  // #654: 3 keeps an app in the background; a change of value the running engine has not read is noted too.
+  const optedOut = await row({CUA_NATIVE_ENGINE: 'cua'}, {config: {routes: {'com.hnc.Discord': 3, 'com.example.canvas': 4}},
+    read: facts({status: status({routes: {'com.hnc.Discord': 3, 'com.example.canvas': 4}})})});
+  assert.equal(optedOut.row.status, 'pass');
+  assert.match(optedOut.row.detail, /route 4 \(the foreground assist\) for com\.example\.canvas, by the owner's override/);
+  assert.match(optedOut.row.detail, /background clicks only for com\.hnc\.Discord \(no automatic route 4\), by the owner's override/);
+  assert.doesNotMatch(optedOut.row.detail, /has not read/);
+  const changed = await row({CUA_NATIVE_ENGINE: 'cua'}, {config: {routes: {'com.hnc.Discord': 3}}, read: facts({status: status({routes: {'com.hnc.Discord': 4}})})});
+  assert.match(changed.row.detail, /engine\.json now lists com\.hnc\.Discord=3, which the running engine has not read/);
   // Not running: the overrides come from engine.json, which the engine reads at launch.
   const fromFile = await row({CUA_NATIVE_ENGINE: 'cua'}, {config: {routes: {'com.example.canvas': 4}}, read: facts({running: false, status: null, launch: {error: 'x'}})});
   assert.deepEqual(fromFile.report.routes, {'com.example.canvas': 4});
@@ -266,7 +275,7 @@ test('the row reports cursor: on, or cursor: off (engine.json), from the running
 });
 
 test('an engine.json the engine refuses to start with fails the row', async () => {
-  for (const [config, words] of [[{routes: {'com.example.canvas': 3}}, /routes in ~\/\.config\/cua\/engine\.json must map bundle ids to 4/],
+  for (const [config, words] of [[{routes: {'com.example.canvas': 2}}, /routes in ~\/\.config\/cua\/engine\.json must map bundle ids to 4, the foreground route for every click, or 3/],
     [{routes: []}, /routes in ~\/\.config\/cua\/engine\.json must map bundle ids to 4/], [{peerPolicy: 'ancestor'}, /peerPolicy in ~\/\.config\/cua\/engine\.json must be "uid"/],
     [{cursor: 'false'}, /cursor in ~\/\.config\/cua\/engine\.json must be true or false/], [{cursor: 0}, /cursor in ~\/\.config\/cua\/engine\.json must be true or false/]]) {
     const {row: check} = await row({CUA_NATIVE_ENGINE: 'cua'}, {config, read: facts({running: false, status: null, launch: {error: 'did not answer'}})});

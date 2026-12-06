@@ -67,7 +67,10 @@
 //   stale-point guard at a coordinate click's or drag's point, {verdict "kept" | "refused", reason, identity?,
 //   recordedRole?, hitRole?, ms, rechecked?, afterActivation?}, roles only), and cua/overlayClick (#453: a coordinate
 //   click on a row of the app's own overlay carried by the row's AXPress, {window, by, kind, route "action", confirmed,
-//   row {role, frame}}, or why #452's refusal stood, {window, by, kind?, refused, row?, refusedBy? {role, reason}}). cua/afterActionRepairs rides on
+//   row {role, frame}}, or why #452's refusal stood, {window, by, kind?, refused, row?, refusedBy? {role, reason}}), and
+//   route 4's cua/foregroundReason ("override", the owner's routes entry, or "autoForeground", the engine's fallback for a
+//   click route 3 refused with nothing posted, #654), cua/foregroundRestored (the person's app frontmost again, #655) and
+//   cua/foregroundPressedInFront (a press by the person while the app was in front, #654). cua/afterActionRepairs rides on
 //   input results and on observations alike once the connection's after-action watch has repaired (#200: the repairs
 //   route 3's watch made after an action had answered, the connection's total and the last actions', each keyed by its
 //   delivery's postedAt). cua/interruption rides on a userIntervened error (#212: {phase "beforeAction" | "inFlight",
@@ -140,6 +143,7 @@ const PER_CALL = {
   'cua/delivery': null, 'cua/afterActionRepairs': null, 'cua/paste': null, 'cua/elementClick': null, 'cua/coordinateClick': null,
   'cua/pointerEstablish': null, 'cua/stalePoint': null, 'cua/scroll': null, 'cua/typeReadback': null, 'cua/keyEffect': null, 'cua/menu': null,
   'cua/overlayClick': null, 'cua/pointerRefusal': null, 'cua/approval': null, 'cua/permission': null, 'cua/keyTargetCutOff': null,
+  'cua/foregroundReason': null, 'cua/foregroundRestored': null, 'cua/foregroundPressedInFront': null,
 };
 // The grants a permissionsPending names in `meta.permission`, carried as cua/permission.
 const PERMISSIONS = new Set(['accessibility', 'screenRecording']);
@@ -168,7 +172,8 @@ const NOTE_CHARS = 500;
 // process a press_key's, type_text's or paste's keys went to by ordinary routing when the check for a remote-view panel
 // was cut off at its time budget, #582).
 const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
-  'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff'];
+  'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff',
+  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront'];
 
 // The Skyshot timings the native matrix keeps per call (scripts/native-matrix/lane.mjs engineMetaOf), so a row on a
 // web-shaped app shows how its observations went: whether the app is web-shaped and Chromium's, the application

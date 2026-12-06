@@ -609,9 +609,12 @@ extension Probe {
     // Awaiting the front (#654), the named window's application must be the frontmost one too, read fresh as the gate
     // reads it: the window list alone can put the named window first while another application holds the keyboard
     // (the hosted cell's first run, 47640087848: every probe refused at its gate with TextEdit frontmost).
+    // The frontmost read first, the cheaper one: the window list and Accessibility only once it names the app, so the
+    // poll keeps pace with an app in front for some tens of milliseconds (#654's gaps, 13-176 ms hosted).
     let frontHeld = {
-      windowHeld() && (request.awaitFrontMs == nil || freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
-                                                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) == request.pid)
+      (request.awaitFrontMs == nil || freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) == request.pid)
+        && windowHeld()
     }
     guard awaitFront(request.awaitFrontMs, now: unixMilliseconds, sleep: { usleep(500) }, holds: frontHeld) else {
       if let bound = request.awaitFrontMs { return emit(["error": "the named window did not come in front within \(bound) ms; nothing was sent"], status: 4) }

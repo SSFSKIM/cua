@@ -129,7 +129,7 @@ const windowMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Nu
 // is in front, the letter the keystroke probe types (keyed without a modifier on any layout the runner has), and the
 // page's title, which its observation's web area carries.
 export const ROUTE4_AUTO_LANDS = 3;
-export const ROUTE4_AUTO_ATTEMPTS = 8;
+export const ROUTE4_AUTO_ATTEMPTS = 16;
 export const ROUTE4_AUTO_LETTER = 'k';
 export const ROUTE4_AUTO_PAGE_TITLE = 'cua route4-auto';
 // The sentence a route-4 success carries when a press came while the app was in front (ForegroundAssist.swift

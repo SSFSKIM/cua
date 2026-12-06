@@ -801,7 +801,7 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   const none = (await autoRun({keys: [null, 'textEdit', null, null, null, null, null, null]})).v;
   assert.equal(none.result, 'NO VERDICT');
   assert.deepEqual(none.failures, []);
-  assert.match(none.unjudged.keyInFrontReported, /not exercised: no attempt of 8 put a key into the page or sent one while the page was in front/);
+  assert.match(none.unjudged.keyInFrontReported, /not exercised: no attempt of 16 put a key into the page or sent one while the page was in front/);
   assert.equal(none.checks.keyAttemptClicksAsAnswered, true);
   // A key sent inside the measured gap exercises the report wherever it landed: reported, a pass; unreported, a failure.
   const inGap = await autoRun({keys: [null, 'inGap', null, null, null, null, null, null]});

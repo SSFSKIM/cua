@@ -607,8 +607,8 @@ extension Probe {
     // the gate judges it (`frontHolds` by `focusHold`), once its title is bound and before anything is sent.
     let frontHeld = { frontWindow().map { frontHolds($0, named: named, hold: focusHold(named: named, title: title, focus: focus.reading())) } ?? false }
     guard awaitFront(request.awaitFrontMs, now: unixMilliseconds, sleep: { usleep(500) }, holds: frontHeld) else {
-      return emit(["error": request.awaitFrontMs == nil ? "the front window is not the named one; nothing was sent"
-                     : "the named window did not come in front within \(request.awaitFrontMs!) ms; nothing was sent"], status: 4)
+      if let bound = request.awaitFrontMs { return emit(["error": "the named window did not come in front within \(bound) ms; nothing was sent"], status: 4) }
+      return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
     }
     let send = postKeystrokeUnits(units, gate: {
       // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must

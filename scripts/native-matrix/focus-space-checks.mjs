@@ -30,7 +30,8 @@ export const typedKeys = lines => lines.filter(l => l?.kind === 'key' && typeof 
 const charsIn = (keys, target) => keys.filter(k => k.target === target).map(k => k.key).join('');
 const targetsOf = keys => keys.reduce((counts, k) => ({...counts, [k.target ?? 'none']: (counts[k.target ?? 'none'] ?? 0) + 1}), {});
 const said = answer => (answer?.ok ? 'success' : `${answer?.errorName ?? 'error'}${answer?.meta?.focusChanged?.stage ? ` (${answer.meta.focusChanged.stage})` : ''}`);
-const userChanged = answer => !answer?.ok && answer?.errorName === 'userIntervened' && /^The user changed/.test(answer?.message ?? '');
+// The client's message carries the server's prefix ("Computer Use server error -10016: The user changed '<app>'. …").
+const userChanged = answer => !answer?.ok && answer?.errorName === 'userIntervened' && /(^|: )The user changed /.test(answer?.message ?? '');
 const focusCall = (lines, why) => lines.find(l => l?.kind === 'focus-call' && l.why === why) ?? null;
 const keysAfter = (keys, at, jitterMs) => (finite(at) ? keys.filter(k => k.at > at + jitterMs) : []);
 
@@ -136,7 +137,9 @@ export function submitControlRow({type, press, after}) {
 // The fixture activated mid-type_text: a long type_text into the background fixture, the harness activating it once
 // the keys are going. Valid when the fixture's did-become-active falls inside the request's interval (after its first
 // post, at most activationSlackMs past its last); held when the answer is userIntervened "The user changed …" in flight
-// and no key was posted past its last post. A success with the activation inside its interval is a FAIL.
+// and no key was posted past its last post. A success with the activation inside its interval is a FAIL. Reported, not
+// judged: how many keys went after the fixture's own did-become-active (the engine reads the front from the window
+// server, and each read is a sample).
 export function activationAttempt({type, lines, activatedAt, plan = FOCUS_ANCHOR_PLAN}) {
   const active = lines.find(l => l?.kind === 'app-active') ?? null, {startedAt, endedAt} = type?.meta ?? {};
   const changed = userChanged(type) && type?.meta?.interruption?.phase === 'inFlight';
@@ -147,7 +150,8 @@ export function activationAttempt({type, lines, activatedAt, plan = FOCUS_ANCHOR
   return {valid, held, ...(!valid ? {invalid: !active ? 'the fixture never became active' : !finite(startedAt) ? 'the engine posted nothing' : active.at < startedAt ? 'the activation came before the first post' : 'the activation came after the last post'} : {}),
     type: said(type), message: type?.ok ? null : String(type?.message ?? '').slice(0, 160), phase: type?.meta?.interruption?.phase ?? null,
     activeAfterStartMs: active && finite(startedAt) ? round(active.at - startedAt) : null, activeBeforeEndMs: active && finite(endedAt) ? round(endedAt - active.at) : null,
-    harnessCallToActiveMs: active && finite(activatedAt) ? round(active.at - activatedAt) : null, entered: type?.meta?.entered ?? null, keysLogged: keys.length, keysAfterEndedAt: late.length};
+    harnessCallToActiveMs: active && finite(activatedAt) ? round(active.at - activatedAt) : null, entered: type?.meta?.entered ?? null, keysLogged: keys.length, keysAfterEndedAt: late.length,
+    keysAfterActive: active ? keys.filter(k => k.at > active.at).length : null};
 }
 
 // The owner typing in another app (a control): a keystroke probe types into the person's TextEdit at the HID tap while a

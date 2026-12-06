@@ -145,7 +145,7 @@ test('the autofocus control holds only with no settle; route 3\'s control fails 
   assert.equal(autofocusAttempt({text: 'ab', press: ok(), type: ok({receivedAt: 1700, focusSettle: {reads: 2}}), lines}).held, false);
   const attempt = type => ({press: ok({inputRoute: 3}), type});
   assert.equal(routeThreeRow([attempt(ok())]).result, 'PASS');
-  assert.equal(routeThreeRow([attempt(refused('userIntervened', {}, 'The user changed \'x\' while …'))]).result, 'FAIL');
+  assert.equal(routeThreeRow([attempt(refused('userIntervened', {}, 'Computer Use server error -10016: The user changed \'x\'. '))]).result, 'FAIL');
   assert.equal(routeThreeRow([{press: ok({inputRoute: "2'"}), type: ok()}]).result, 'NO VERDICT');
 });
 
@@ -165,7 +165,7 @@ test('a move attempt: the bound is the poll\'s landing plus one interval; keys p
 
 test('activation: valid inside the interval (with slack only for a userChanged), held only for userChanged in flight', () => {
   const lines = [...keysOf('abc', 'keysA', 1000), {kind: 'app-active', at: 1100}];
-  const changed = refused('userIntervened', {startedAt: 1000, endedAt: 1090, interruption: {phase: 'inFlight'}}, 'The user changed \'cua Electron Fixture\' …');
+  const changed = refused('userIntervened', {startedAt: 1000, endedAt: 1090, interruption: {phase: 'inFlight'}}, 'Computer Use server error -10016: The user changed \'cua Electron Fixture\'. ');
   assert.deepEqual((({valid, held}) => [valid, held])(activationAttempt({type: changed, lines, activatedAt: 980})), [true, true]);
   const completed = activationAttempt({type: ok({startedAt: 1000, endedAt: 1200}), lines});
   assert.deepEqual([completed.valid, completed.held], [true, false], 'a success with the activation inside is a failure');

@@ -11,7 +11,7 @@ import {TEXTEDIT_BUNDLE_ID} from '../repl-parity/scenes-mac.mjs';
 import {ownershipProblems} from './goldens-device.mjs';
 import {activationsOf, attempt, getState, until} from './live-device.mjs';
 import {enablementOf, minimizeButton, textArea} from './live-checks.mjs';
-import {ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_PLAIN, ROUTE4_AUTO_PLAIN_PACE_MS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, pageEventsOf, pageTarget, preparedEngineSettings, rangeOf, route4AutoProbeArgs} from './residue-checks.mjs';
+import {ROUTE4_AUTO_AFTER_FRONT_MS, ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_PLAIN, ROUTE4_AUTO_PLAIN_PACE_MS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, pageEventsOf, pageTarget, preparedEngineSettings, rangeOf, route4AutoProbeArgs} from './residue-checks.mjs';
 
 // ---- `--probe text-view` -----------------------------------------------------------------------------------------
 
@@ -294,7 +294,8 @@ export async function route4AutoCheck({record, io, timing = ROUTE4_AUTO_TIMING})
         const aimed = await aim(client);
         if (!aimed.target) { key.problem = `the page was not in the observation before attempt ${i + 1}; nothing more was sent`; break; }
         const from = io.events().length, at = io.now() + timing.probeLeadMs;
-        const handle = io.probeLaunch(route4AutoProbeArgs({pid: window.pid, bounds: window.bounds, at, awaitFrontMs: timing.awaitFrontMs, letter}));
+        const afterFrontMs = ROUTE4_AUTO_AFTER_FRONT_MS[i % ROUTE4_AUTO_AFTER_FRONT_MS.length];
+        const handle = io.probeLaunch(route4AutoProbeArgs({pid: window.pid, bounds: window.bounds, at, awaitFrontMs: timing.awaitFrontMs, afterFrontMs, letter}));
         const collect = () => { try { return probeOutcome(io.probeAwait(handle)); } catch (error) { return {exitStatus: null, outcome: 'error', error: String(error.message).slice(0, 300)}; } };
         const launchSlackMs = at - io.now();
         if (handle?.pid == null) {

@@ -24,6 +24,8 @@ final class KeystrokeProbeTests: XCTestCase {
     // #654: wait for the named window to come in front.
     XCTAssertEqual(try KeystrokeRequest.parse(base + ["--await-front", "8000", "rk"]).awaitFrontMs, 8_000)
     XCTAssertNil(plain.awaitFrontMs)
+    XCTAssertEqual(try KeystrokeRequest.parse(base + ["--await-front", "8000", "--after-front", "150", "rk"]).afterFrontMs, 150)
+    XCTAssertThrowsError(try KeystrokeRequest.parse(base + ["--after-front", "x", "rk"]))
     for bad in ["x", "", "-5", "+5"] {
       XCTAssertThrowsError(try KeystrokeRequest.parse(base + ["--await-front", bad, "rk"]), bad)
     }

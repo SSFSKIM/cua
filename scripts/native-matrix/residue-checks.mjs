@@ -159,8 +159,13 @@ export function pageTarget(shot, title = ROUTE4_AUTO_PAGE_TITLE) {
 
 // The keystroke probe's arguments (./probe-args.json's engine side): the named window by its owner's pid and bounds, the
 // moment it starts and how long it then waits for that window to come in front, the one letter. -> [argument].
-export const route4AutoProbeArgs = ({pid, bounds, at, awaitFrontMs, letter = ROUTE4_AUTO_LETTER}) => ['keystroke', '--user-pid', String(pid),
-  '--user-bounds', [bounds.x, bounds.y, bounds.width, bounds.height].map(String).join(','), '--at', String(Math.round(at)), '--await-front', String(awaitFrontMs), letter];
+export const route4AutoProbeArgs = ({pid, bounds, at, awaitFrontMs, afterFrontMs = null, letter = ROUTE4_AUTO_LETTER}) => ['keystroke', '--user-pid', String(pid),
+  '--user-bounds', [bounds.x, bounds.y, bounds.width, bounds.height].map(String).join(','), '--at', String(Math.round(at)), '--await-front', String(awaitFrontMs),
+  ...(afterFrontMs === null ? [] : ['--after-front', String(afterFrontMs)]), letter];
+// How long each attempt's probe waits once the page's window is in front before typing, cycled: the app's moment in front
+// runs past the automatic assist's checks in front (hosted: 100-300 ms before the events), so a key typed at once lands
+// before the events; later ones land after them.
+export const ROUTE4_AUTO_AFTER_FRONT_MS = Object.freeze([0, 120, 200, 280, 360, 160, 240, 320]);
 
 // The page's events of one click or attempt (the loopback server's record, in arrival order, each {type, isTrusted,
 // button?, key?, at}), counted: the trusted and untrusted clicks, the trusted key downs at or after `from` (the click's

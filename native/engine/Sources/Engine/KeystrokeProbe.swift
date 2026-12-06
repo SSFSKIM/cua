@@ -5,10 +5,11 @@ import Foundation
 import IOKit
 
 // `cua-engine --probe keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>]
-// [--await-front <ms>] [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--await-front`: the named window
+// [--await-front <ms> [--after-front <ms>]] [--key-codes-only|--ansi-keys] <text>` or `… --keys <spec>…`. `--await-front`: the named window
 // need not be in front when the wait is over; the probe polls for it up to that many milliseconds and types as soon as
 // it is (every gate below unchanged), else exits as a front lost. #654's cell types so into an app route 4 brought
-// forward for a moment, as a person pressing a key just then would (`awaitFront`). `--user-title-hash`: the SHA-256 of the named window's
+// forward for a moment, as a person pressing a key just then would (`awaitFront`); `--after-front` waits that many
+// milliseconds more once it is in front, before the gates, so a key can land later in the app's moment in front. `--user-title-hash`: the SHA-256 of the named window's
 // title as the harness read it when it selected the window (the focus probe's `titleHash`; ruling 1362), so the window
 // is bound at its selection and not by whatever holds its bounds once the wait is over.
 // (Interfaces, UserProbe): the stand-in user. Waits for `--at`, checks that the front window is the named one, then
@@ -60,6 +61,8 @@ struct KeystrokeRequest: Equatable {
   var titleHash: String? = nil
   /// How long to wait for the named window to come in front after `at`; nil: it must be in front then.
   var awaitFrontMs: Int? = nil
+  /// How long to wait once the awaited window is in front, before the gates (only with `awaitFrontMs`).
+  var afterFrontMs: Int? = nil
 
   /// The flags in any order, one text argument (one or more spec arguments with `--keys`); throws ProbeUsage naming
   /// what is wrong.
@@ -69,6 +72,7 @@ struct KeystrokeRequest: Equatable {
     var at: Int64?
     var titleHash: String?
     var awaitFrontMs: Int?
+    var afterFrontMs: Int?
     var modes: [KeystrokeMode] = []
     var texts: [String] = []
     var index = 0
@@ -89,6 +93,11 @@ struct KeystrokeRequest: Equatable {
           throw ProbeUsage(message: "--await-front needs the milliseconds to wait")
         }
         awaitFrontMs = ms; index += 2
+      case "--after-front":
+        guard let ms = value().flatMap({ Int($0) }), ms >= 0, value()?.allSatisfy(\.isNumber) == true else {
+          throw ProbeUsage(message: "--after-front needs the milliseconds to wait")
+        }
+        afterFrontMs = ms; index += 2
       case "--user-title-hash":
         guard let hash = value(), hash.count == 64, hash.allSatisfy({ "0123456789abcdef".contains($0) }) else {
           throw ProbeUsage(message: "--user-title-hash needs a SHA-256, 64 lowercase hex digits")
@@ -113,7 +122,7 @@ struct KeystrokeRequest: Equatable {
     let mode = modes.first ?? .typed
     guard mode == .keySpecs || texts.count == 1 else { throw ProbeUsage(message: "keystroke takes one text argument") }
     return KeystrokeRequest(pid: pid, bounds: bounds, at: at, mode: mode, text: texts.joined(separator: " "), titleHash: titleHash,
-                            awaitFrontMs: awaitFrontMs)
+                            awaitFrontMs: awaitFrontMs, afterFrontMs: afterFrontMs)
   }
 
   private static func parseBounds(_ text: String) -> CGRect? {
@@ -620,6 +629,7 @@ extension Probe {
       if let bound = request.awaitFrontMs { return emit(["error": "the named window did not come in front within \(bound) ms; nothing was sent"], status: 4) }
       return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)
     }
+    if request.awaitFrontMs != nil, let after = request.afterFrontMs { usleep(UInt32(after) * 1000) }  // the gates read again after it
     let send = postKeystrokeUnits(units, gate: {
       // The frontmost application first, then the window list and Accessibility's focus, synchronous queries that must
       // agree with it (freshFrontmost).

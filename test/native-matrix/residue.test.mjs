@@ -913,6 +913,9 @@ test('route4AutoProbeArgs: the keystroke probe\'s table takes them', () => {
   const args = route4AutoProbeArgs({pid: 900, bounds: AUTO_WINDOW, at: 1_765_000_000_000.4, awaitFrontMs: 5_000});
   assert.equal(probeArgsProblem('engine', args), null);
   assert.deepEqual(args, ['keystroke', '--user-pid', '900', '--user-bounds', '0,60,800,600', '--at', '1765000000000', '--await-front', '5000', ROUTE4_AUTO_LETTER]);
+  const later = route4AutoProbeArgs({pid: 900, bounds: AUTO_WINDOW, at: 1_765_000_000_000, awaitFrontMs: 5_000, afterFrontMs: 200});
+  assert.equal(probeArgsProblem('engine', later), null);
+  assert.deepEqual(later.slice(-3), ['--after-front', '200', ROUTE4_AUTO_LETTER]);
 });
 
 test('pageEventsOf, timeStats and pressReport: counts, the key downs either side of the click, the stats and the two reports', () => {

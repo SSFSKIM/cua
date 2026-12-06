@@ -29,6 +29,7 @@
       "--user-title-hash": {"required": false, "shape": "sha256", "needs": "--user-title-hash needs a SHA-256, 64 lowercase hex digits"},
       "--at": {"required": false, "shape": "ms", "needs": "--at needs a unix ms number"},
       "--await-front": {"required": false, "shape": "ms", "needs": "--await-front needs the milliseconds to wait"},
+      "--after-front": {"required": false, "shape": "ms", "needs": "--after-front needs the milliseconds to wait"},
       "--ansi-keys": {"required": false, "shape": null},
       "--key-codes-only": {"required": false, "shape": null}
     },

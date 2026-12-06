@@ -1905,6 +1905,8 @@ final class GuardSeam {
   /// Seconds since the last HID input, as the delivery guard reads it after the hold's release (no person's input by
   /// default).
   var secondsSinceInput: Double = 1_000
+  /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
+  var secondsSincePress: Double = 1_000
   /// When set, the window order by window: the target process's windows above the user's (a guard's read names the one
   /// it checks). A raise of the user's window puts it back above them all. Takes precedence over `targetAbove`.
   var windowsAbove: Set<CGWindowID>?
@@ -2005,6 +2007,7 @@ final class GuardSeam {
     }
     system.keyFocus = { self.keyFocus }
     system.secondsSinceInput = { self.secondsSinceInput }
+    system.secondsSincePress = { self.secondsSincePress }
     system.holdScreenUpdates = { stamp in
       self.holds += 1
       self.heldAt = self.clock

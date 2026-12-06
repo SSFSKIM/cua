@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {symlinkSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createSkyService, engineRecordTrusted, isCuaEngineService, skyServiceFromEnv} from '../src/services/sky.mjs';
-import {PREPARATION_EFFECTS} from '../src/services/secret-input.mjs';
+import {FOREGROUND_NOT_RESTORED, PREPARATION_EFFECTS} from '../src/services/secret-input.mjs';
 import {EFFECT_PHRASES, ENTERING_EFFECTS} from '../src/services/engine/interruption.mjs';
 import {SecretStoreError} from '../src/secrets/store.mjs';
 
@@ -1246,4 +1246,31 @@ test('Linux results carry no cua/serviceMs: the separation is the macOS comparis
   const {service, metas} = timedHarness({platform: 'linux'});
   await service.handleRpc({type: 'execute', method: 'list_apps', args: []});
   assert.deepEqual(metas, []);
+});
+
+// #655: a concealed set_value whose focus fallback took route 4 and was refused after the activation, its restore failed
+// too: the engine's record says nothing was entered (the activation is preparation), and the wrapper, which withholds
+// the engine's message and with it the restore's notice, says from the value-free `foregroundRestored: false` that the
+// user may be left in front of the target app, before its advice to wait and retry. Only cua's engine's record counts.
+test('#655: route 4\'s failed restore is said first, ahead of the retry advice, from cua\'s engine\'s record only', async () => {
+  const app = '/Applications/Discord.app';
+  const still = `Computer Use server error -10016: The user is still interacting with '${app}' or another app: a key or mouse button was pressed while '${app}' was in front for its foreground click, so no pointer event was posted, and that press may have reached '${app}'. Wait 5 seconds and retry.`;
+  const stopped = {...NOTHING_POSTED, inputRoute: 4, interruption: {phase: 'inFlight', effects: ['foregroundActivation']}};
+  for (const [label, meta, options, leads] of [
+    ['restore failed', {...stopped, foregroundRestored: false}, {}, true],
+    ['restore took', {...stopped, foregroundRestored: true}, {}, false],
+    ['the vendor backend', {...stopped, foregroundRestored: false}, {cuaEngine: false}, false],
+  ]) {
+    const {service} = harness({answer: () => { const error = new EngineError('userIntervened', still, meta); error.code = -10016; throw error; }, ...options});
+    const error = await rejection(service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+    assert.equal(error.code, 'secret_input_failed', label);
+    assertValueFree(error);
+    if (leads) {
+      assert.ok(error.message.startsWith(`cua: ${FOREGROUND_NOT_RESTORED}. `), `${label}: ${error.message}`);
+      assert.ok(error.message.indexOf(FOREGROUND_NOT_RESTORED) < error.message.indexOf('wait 5 seconds and retry'), label);
+      assert.match(error.message, /nothing was entered/, label);
+    } else {
+      assert.ok(!error.message.includes(FOREGROUND_NOT_RESTORED), label);
+    }
+  }
 });

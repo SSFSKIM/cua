@@ -401,7 +401,7 @@ extension Engine {
     try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
       try deliverClick(target, route: route, button: button, count: count, activation: route == .activation ? activation() : nil,
                        activations: heldActivations,
-                       foreground: route == .foreground ? ForegroundAssist(appPid: appPid) : nil, pointer: pointer,
+                       foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
                        targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
                        beforeActivating: guarding.checkInFlight, beforePosting: guarding.checkInFlight,
                        announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },

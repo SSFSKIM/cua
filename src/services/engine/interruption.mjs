@@ -8,6 +8,7 @@ export const EFFECT_PHRASES = Object.freeze({
   scroll: 'a scroll to bring the element into view',
   activation: 'the app\'s activation in the background',
   activationClick: 'an activation click, at the window\'s activation point or just outside the window',
+  foregroundActivation: 'the app brought to the front for its foreground click',
   focus: 'moving focus to the field',
   focusClick: 'a click to focus the field',
   value: 'the value written to the field',

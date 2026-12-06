@@ -11,7 +11,7 @@ import {TEXTEDIT_BUNDLE_ID} from '../repl-parity/scenes-mac.mjs';
 import {ownershipProblems} from './goldens-device.mjs';
 import {activationsOf, attempt, getState, until} from './live-device.mjs';
 import {enablementOf, minimizeButton, textArea} from './live-checks.mjs';
-import {SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, preparedEngineSettings, rangeOf} from './residue-checks.mjs';
+import {ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, preparedEngineSettings, rangeOf} from './residue-checks.mjs';
 
 // ---- `--probe text-view` -----------------------------------------------------------------------------------------
 
@@ -90,6 +90,84 @@ export async function route4Check({record, user, io, run, screenshots}) {
     fs.rmSync(home, {recursive: true, force: true});
   }
   return {...(problem ? {problem} : {}), steps};
+}
+
+// ---- route4-idle (#655) -------------------------------------------------------------------------------------------
+
+// The typing's schedule: the first piece this long after the probes are launched (their launches fit inside it), each
+// next piece this much later, the click this long after the first piece; and how long the typing is left idle before
+// the control, past route 4's bound.
+export const ROUTE4_IDLE_TIMING = Object.freeze({leadMs: 6_000, spacingMs: 400, clickAfterMs: 250, quietMs: 2_000});
+
+// An answer as the route4-idle verdict reads it: ok or the error's name and bounded sentence, and the input meta's
+// route, interval, receipt, idle readings and interruption account (all value-free).
+async function answered(fn) {
+  const keep = meta => (meta ? {inputRoute: meta.inputRoute ?? null, startedAt: meta.startedAt ?? null, endedAt: meta.endedAt ?? null, receivedAt: meta.receivedAt ?? null,
+    ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}), ...(meta.interruption ? {interruption: meta.interruption} : {})} : null);
+  try {
+    const {result} = await fn();
+    return {ok: true, meta: keep(result?.meta)};
+  } catch (error) {
+    return {ok: false, errorName: error?.errorName ?? null, message: String(error?.message ?? error).slice(0, 600), meta: keep(error?.meta)};
+  }
+}
+
+// Route 4 while the person types (#655), on a hosted runner (./route4-idle-hosted.mjs supplies `io` and `record`): the
+// person's TextEdit in front, the fixture app (./fixtures/route4-idle-fixture.swift, given route 4 by the prepared
+// engine.json) behind it. The refusal: keystroke probes type ROUTE4_IDLE_TYPED into TextEdit at the HID tap, one piece
+// every spacingMs, and a click on the fixture's text view is sent while they do; then whether anything reached the
+// fixture (its own record of its text), whether TextEdit holds every piece and stayed in front. The control, once the
+// typing has been idle for quietMs: an observation of the fixture, the engine's own type_text into TextEdit, a click on
+// the fixture at once and a second as soon as it answers; then the fixture's text and the front again.
+// record: {fixture: {app, bundleId, pid}, textEdit: {app, pid}}. io: {client, frontmost, frontWindow, probeLaunch,
+// probeAwait, fixtureText, now, sleep}. Only booleans, times, readings, routes and bounded sentences are returned.
+export async function route4IdleCheck({record, io, timing = ROUTE4_IDLE_TIMING}) {
+  const steps = {}, {fixture, textEdit} = record;
+  const observe = async app => (await io.client.execute('get_app_state', {app, includeScreenshot: false})).result;
+  const textEditInFront = () => io.frontmost()?.pid === textEdit.pid;
+  try {
+    const status = await io.client.status();
+    steps.override = status?.routes?.[fixture.bundleId] === 4;
+    if (!steps.override) return {problem: 'the engine did not read the prepared route-4 override for the fixture; nothing was sent', steps};
+    let shot = await observe(fixture.app);
+    if (!textArea(shot)) return {problem: 'the fixture\'s observation shows no text area; nothing was sent', steps};
+    const top = io.frontWindow()?.topWindow ?? null;
+    steps.textEditInFront = textEditInFront() && top?.ownerPid === textEdit.pid;
+    steps.namedBounds = top?.bounds ?? null;
+    if (!steps.textEditInFront) return {steps};
+    const b = top.bounds, first = io.now() + timing.leadMs;
+    const handles = ROUTE4_IDLE_TYPED.map((piece, i) => io.probeLaunch(['keystroke', '--user-pid', String(textEdit.pid), '--user-bounds', `${b.x},${b.y},${b.width},${b.height}`,
+      '--at', String(first + i * timing.spacingMs), piece]));
+    steps.launchSlackMs = first - io.now();
+    await io.sleep(Math.max(0, first + timing.clickAfterMs - io.now()));
+    steps.refusal = await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage}));
+    steps.probes = handles.map(handle => {
+      try { const out = io.probeAwait(handle); return {exitStatus: out?.exitStatus ?? null, postedAt: out?.postedAt ?? null, units: out?.units ?? null, ...(out?.error ? {error: String(out.error).slice(0, 300)} : {}), ...(out?.refused ? {refused: String(out.refused).slice(0, 300)} : {})}; }
+      catch (error) { return {exitStatus: null, error: String(error.message).slice(0, 300)}; }
+    });
+    // A probe stopped by its gate: the windows in front then, for the record (owner, pid and bounds only).
+    if (steps.probes.some(p => p.exitStatus !== 0) && io.windowOrder) {
+      try { steps.orderAfterTyping = (io.windowOrder() ?? []).slice(0, 4).map(w => ({ownerName: w.ownerName ?? null, ownerPid: w.ownerPid ?? null, bounds: w.bounds ?? null})); }
+      catch (error) { steps.orderAfterTyping = {error: String(error.message).slice(0, 200)}; }
+    }
+    steps.fixtureUnchangedAfterTyping = io.fixtureText() === '';
+    steps.textEditInFrontAfterTyping = textEditInFront();
+    let person = await observe(textEdit.app);
+    steps.textEditHoldsTyped = typeof textArea(person)?.value === 'string' && textArea(person).value.includes(ROUTE4_IDLE_TYPED.join(''));
+    await io.sleep(timing.quietMs);
+    shot = await observe(fixture.app);
+    person = await observe(textEdit.app);
+    steps.typeText = await answered(() => io.client.execute('type_text', {app: textEdit.app, text: ROUTE4_IDLE_CONTROL_TEXT}, {lineage: person.lineage}));
+    // Both clicks on the one observation, the second sent as soon as the first answers: an observation between them
+    // took the second past the bound of the first's events (run 47628514773).
+    steps.controlClicks = [];
+    for (let i = 0; i < 2; i++) steps.controlClicks.push(await answered(() => io.client.execute('click', {app: fixture.app, element: textArea(shot).token}, {lineage: shot.lineage})));
+    steps.fixtureUnchangedAfterControl = io.fixtureText() === '';
+    steps.textEditInFrontAfterControl = textEditInFront();
+    return {steps};
+  } catch (error) {
+    return {problem: `the route4-idle check stopped: ${String(error.message).slice(0, 300)}`, steps};
+  }
 }
 
 // ---- minimized-select --------------------------------------------------------------------------------------------

@@ -29,8 +29,18 @@ export class SecretInputError extends Error {
     super(`cua: ${sentence} [${code}]`);
     this.name = 'SecretInputError';
     this.code = code;
+    this.sentence = sentence;
   }
 }
+
+// #655: cua's macOS engine's route 4 brought the target app to the front and then could not bring back the app that
+// was there (its input meta's `foregroundRestored: false`, value-free). The engine's own message says so, but the
+// wrapper withholds it, so it says so itself, ahead of any advice to wait or retry: the person may be left typing into
+// the target app.
+export const FOREGROUND_NOT_RESTORED = 'the app that was in front could not be brought back after the target app was brought to the front, so the user may now be looking at the target app and typing into it; tell the user, and have them check which app is in front, before anything is retried';
+export const foregroundNotRestored = meta => isPlainObject(meta) && meta.foregroundRestored === false;
+// `error` (a SecretInputError) with FOREGROUND_NOT_RESTORED said first.
+export const leadingForegroundNotRestored = error => new SecretInputError(error.code, `${FOREGROUND_NOT_RESTORED}. ${error.sentence}`);
 
 export const isPlainObject = value => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 
@@ -107,10 +117,10 @@ const MAY_SHOW = {
 // effect always does.
 const INTERRUPTION_PHASES = ['beforeAction', 'inFlight'];
 // The engine's `InputEffect`s other than `value` and `input` (native/engine/Sources/Engine/Intervention.swift; the
-// two are ENTERING_EFFECTS, ./engine/interruption.mjs): the scroll into view, the background activation, its click, the
-// focus write, the focus fallback click, and a held activation's end. Ruling 1269: a test parses the enum and fails on
+// two are ENTERING_EFFECTS, ./engine/interruption.mjs): the scroll into view, the background activation, its click,
+// route 4's activation in front (#655), the focus write, the focus fallback click, and a held activation's end. Ruling 1269: a test parses the enum and fails on
 // a case that is neither, so an effect the engine gains is classified here before it can count.
-export const PREPARATION_EFFECTS = Object.freeze(['scroll', 'activation', 'activationClick', 'focus', 'focusClick', 'activationRelease']);
+export const PREPARATION_EFFECTS = Object.freeze(['scroll', 'activation', 'activationClick', 'foregroundActivation', 'focus', 'focusClick', 'activationRelease']);
 export const secretUnentered = meta => {
   if (!isPlainObject(meta) || meta.beforeInput !== true) return false;
   if (!Object.hasOwn(meta, 'interruption')) return true;

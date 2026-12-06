@@ -210,7 +210,8 @@ struct ElementClickRecord: Equatable {
 /// given the same point, landed on target), meta `coordinateClick`: the screenshot point as the model gave it (its
 /// pixels), the window-local point the conversion computed (points), the global location the events are posted at and
 /// the window location they are stamped with (`stampWindow`; nil when no window number names the window and none is
-/// stamped), the AX frame the conversion used, and the frame read again just before the events (nil when not read).
+/// stamped), the AX frame the conversion used, and the frame read again just before the events (route 4: before its
+/// activation, #655; nil when not read).
 /// Value-free: numbers only.
 struct CoordinateClickRecord {
   let screenshotPoint: CGPoint

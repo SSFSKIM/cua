@@ -10,9 +10,9 @@ import {validateCellResult} from '../../scripts/native-matrix/cell-result.mjs';
 import {DRY_ANSWERS} from '../../scripts/native-matrix/live.mjs';
 import {
   CHROME_NOT_JUDGED, HSCROLL_DEFECT, RESIDUE_CELLS, hscrollLane, hscrollStartProblem, hscrollVerticalStart, SELECT_BEFORE, SELECT_MINIMIZED, asCellResult, enablementVerdict, hscrollVerdict, minimizedSelectRanges,
-  minimizedSelectVerdict, modeAt, parseAccessibilityRecord, preparedEngineSettings, rangeOf, residueGaps, residueRows, route4Verdict,
+  minimizedSelectVerdict, modeAt, parseAccessibilityRecord, preparedEngineSettings, rangeOf, residueGaps, residueRows, route4IdleVerdict, route4Verdict,
 } from '../../scripts/native-matrix/residue-checks.mjs';
-import {HSCROLL_START, HSCROLL_VERTICAL_SCAN, ROUTE4_HOME, enablementCheck, hscrollCheck, hscrollRead, minimizedSelectCheck, route4Check, stripRestoredText, textViewOf} from '../../scripts/native-matrix/residue-device.mjs';
+import {HSCROLL_START, HSCROLL_VERTICAL_SCAN, ROUTE4_HOME, enablementCheck, hscrollCheck, hscrollRead, minimizedSelectCheck, route4Check, route4IdleCheck, stripRestoredText, textViewOf} from '../../scripts/native-matrix/residue-device.mjs';
 
 const scratches = [];
 const scratch = () => { const dir = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'cua-residue-'))); scratches.push(dir); return dir; };
@@ -562,4 +562,105 @@ test('minimizedSelectVerdict: only the minimized-window refusal with nothing pos
   const rows = residueRows('minimized-select', errored('elementNoLongerValid'));
   assert.equal(rows[0].ok, false);
   assert.equal(cell(errored('elementNoLongerValid')).verdict, 'fail');
+});
+
+// ---- route4-idle (#655) ---------------------------------------------------------------------------------------------
+
+const IDLE_FIXTURE = {app: '/tmp/Route4IdleFixture.app', bundleId: 'dev.cua.route4-idle-fixture', pid: 801};
+const IDLE_TEXTEDIT = {app: '/System/Applications/TextEdit.app', pid: 600};
+// The engine and the machine of the route4-idle cell as doubles: a clock that moves only when slept, probes that type
+// into TextEdit at their `--at`, and an engine that refuses a route-4 click while a key is within the bound (as
+// ForegroundAssist does) unless `refuses` is false, and whose own posts reset the reading when `ownPostsCount`.
+function idleWorld({refuses = true, ownPostsCount = false, override = true, typedReachFixture = false} = {}) {
+  const w = {now: 1_000_000, lastPress: 0, textEdit: '', fixture: '', sent: [], probes: []};
+  const reading = () => Math.min(w.now - w.lastPress, 2_147_483_647);
+  const typeDue = () => { for (const p of w.probes) if (!p.done && p.at <= w.now) { p.done = true; w.lastPress = p.at; if (typedReachFixture) w.fixture += p.text; else w.textEdit += p.text; } };
+  const meta = extra => ({inputRoute: 4, startedAt: null, endedAt: null, receivedAt: w.now, ...extra});
+  const client = {
+    status: async () => ({routes: override ? {[IDLE_FIXTURE.bundleId]: 4} : {}}),
+    execute: async (method, args) => {
+      typeDue();
+      w.sent.push(method);
+      w.now += 20;
+      if (method === 'get_app_state') return {result: {lineage: 'L', nodes: [{role: 'AXTextArea', token: 't', value: args.app === IDLE_TEXTEDIT.app ? w.textEdit : w.fixture}]}};
+      if (method === 'type_text') { w.textEdit += args.text; if (ownPostsCount) w.lastPress = w.now; return {result: {meta: {inputRoute: "2'", startedAt: w.now - 5, endedAt: w.now, receivedAt: w.now - 20}}}; }
+      const before = reading();
+      if (refuses && before < 1_000) {
+        throw Object.assign(new Error(`Computer Use server error -10016: The user is still interacting with '${args.app}' or another app: a key or mouse button was pressed on this Mac within the last 1000 ms, so '${args.app}' was not brought to the front for its foreground click. Wait 5 seconds and retry. The requested input was refused before its first step.`),
+          {errorName: 'userIntervened', meta: meta({foregroundIdle: {beforeActivationMs: before}, interruption: {phase: 'beforeAction', effects: []}})});
+      }
+      const result = {meta: meta({startedAt: w.now, endedAt: w.now + 1, foregroundIdle: {beforeActivationMs: before, beforePostMs: before + 10}})};
+      if (ownPostsCount) w.lastPress = w.now;
+      w.now += 1;
+      return {result};
+    },
+  };
+  const io = {
+    client, now: () => w.now, sleep: async ms => { w.now += ms; typeDue(); },
+    frontmost: () => ({pid: IDLE_TEXTEDIT.pid}),
+    frontWindow: () => ({topWindow: {ownerPid: IDLE_TEXTEDIT.pid, bounds: {x: 0, y: 25, width: 600, height: 400}}}),
+    probeLaunch: args => { w.now += 300; const p = {at: Number(args[args.indexOf('--at') + 1]), text: args.at(-1), done: false}; w.probes.push(p); return p; },
+    probeAwait: p => { if (!p.done) { w.now = Math.max(w.now, p.at); typeDue(); } return {exitStatus: 0, postedAt: p.at, units: p.text.length}; },
+    fixtureText: () => w.fixture,
+  };
+  return {w, io};
+}
+
+test('route4-idle: a click refused while the typing goes on, the control not refused, passes', async () => {
+  const {io} = idleWorld();
+  const {steps, problem} = await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io});
+  assert.equal(problem, undefined);
+  const v = route4IdleVerdict(steps);
+  assert.equal(v.valid, true, v.invalid);
+  assert.deepEqual(v.failures, []);
+  assert.equal(v.ok, true);
+  assert.ok(v.outcome.refusalReading.beforeActivationMs < 1_000);
+  assert.ok(steps.launchSlackMs > 0, 'the probes were launched inside the lead');
+});
+
+test('route4-idle: an engine that does not refuse fails, as does one whose own posts count as the person\'s', async () => {
+  const unguarded = idleWorld({refuses: false, typedReachFixture: true});
+  const missed = route4IdleVerdict((await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io: unguarded.io})).steps);
+  assert.equal(missed.ok, false);
+  assert.ok(missed.failures.includes('refusedByIdleCheck'));
+  assert.ok(missed.failures.includes('fixtureUntouchedByTyping'));
+  const selfRefusing = idleWorld({ownPostsCount: true});
+  const own = route4IdleVerdict((await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io: selfRefusing.io})).steps);
+  assert.equal(own.valid, true, own.invalid);
+  assert.deepEqual(own.failures, ['controlClicksNotRefused']);
+});
+
+test('route4-idle: no override, or a click outside the typing, has no verdict', async () => {
+  const none = await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io: idleWorld({override: false}).io});
+  assert.match(none.problem, /override/);
+  const {io} = idleWorld();
+  const {steps} = await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io, timing: {leadMs: 6_000, spacingMs: 400, clickAfterMs: 5_000, quietMs: 2_000}});
+  const v = route4IdleVerdict(steps);
+  assert.equal(v.valid, false);
+  assert.match(v.invalid, /while the typing went on/);
+});
+
+// The control proves its claim only with its times (the re-review of 5fa31054f..74d07e3f1): each click's own events
+// within the bound of the engine's previous posting, and each reading longer than that window.
+test('route4-idle: a control posted past the bound, or missing a time, has no verdict; a reading no longer than its window fails', async () => {
+  const passing = async () => (await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io: idleWorld().io})).steps;
+  const late = await passing();
+  // Received at once but posted 1.5 s after the click before it: the readings may postdate the window's end.
+  late.controlClicks[1].meta.startedAt = late.controlClicks[0].meta.endedAt + 1_500;
+  late.controlClicks[1].meta.receivedAt = late.controlClicks[0].meta.endedAt + 5;
+  assert.equal(route4IdleVerdict(late).valid, false);
+  for (const drop of [s => { s.typeText.meta.endedAt = null; }, s => { s.controlClicks[0].meta.endedAt = undefined; }, s => { s.controlClicks[1].meta.startedAt = null; }]) {
+    const missing = await passing();
+    drop(missing);
+    const v = route4IdleVerdict(missing);
+    assert.equal(v.valid, false, JSON.stringify(v.outcome.controlWindowsMs));
+    assert.equal(v.ok, false);
+  }
+  const reset = await passing();
+  // A reading no longer than the time since the engine's own previous post: what a reset by that post would read.
+  const window = reset.controlClicks[0].meta.startedAt - reset.typeText.meta.endedAt;
+  reset.controlClicks[0].meta.foregroundIdle = {beforeActivationMs: 1_000 + window, beforePostMs: window};
+  const v = route4IdleVerdict(reset);
+  assert.equal(v.valid, true, v.invalid);
+  assert.deepEqual(v.failures, ['controlClicksNotRefused']);
 });

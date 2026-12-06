@@ -9598,7 +9598,21 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     paste's keys check the deadline again after the focus reads.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
-    which land wherever focus is when it handles them.
+    which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost
+    and the sampling): a stop came up to ~100 ms after the app's activation, though no key in the hosted key log was
+    handled after it.
+  - Hosted proof, the dispatch-only ci-kit gate `focus-anchor` (scripts/native-matrix/focus-anchor-hosted.mjs) on the
+    Electron fixture's key-log page (`--cua-fixture-page=keylog`), keys judged by its event-ordered log: run
+    47716597097 on 367d87a2d (engine d851488ad) passed every row. Palette race 8/8 (⌘K by route 3, the palette taking
+    focus 30-80 ms later, type_text sent 29-67 ms before it did: settled in 4 reads over 162-184 ms, all 15 keys in
+    the palette each time); ⌘K by route 3 never made the next type_text userChanged (10/10); an autofocus finished
+    before typing took no settle (2/2). Focus moved after 5 characters, 3/3: stage "sequence", the engine's stop 37-58
+    ms after the move (its AX landing 40-73 ms after it), 5-8 keys in the second field, every one posted before the
+    move reached accessibility, none after `endedAt`; 600 characters into a steady field all landed. The submitting
+    Return after the page moved focus was refused with nothing posted; its control landed. The fixture activated
+    mid-type_text: userChanged in flight, no key after its activation (2 of 3 attempts valid; the third the anchor
+    stopped first, as the activation moved the focused element). The owner typing in TextEdit during a 2000-character
+    type_text stopped nothing (2000/2000).
   Date/Author: 2026-12-06, cursor235's builder for #663.
 - Decision (#664, 2026-12-06; the diagnosis on #664 of the same day is the statement of work): **an action whose
   effect cannot happen is refused or reported, never answered as success.** In the MAWS run an AX click on a tab
@@ -9628,6 +9642,13 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     person to that Space; the minimized refusal and the unconfirmed press are not `backgroundClickRefused`, so an
     element route that answers either keeps its answer and never falls back (a pressed control never gets a second
     click); a synthesized click into a minimized window was already refused before delivery (AutoForegroundTests).
+  - Hosted proof, the dispatch-only ci-kit gate `space-minimized` (scripts/native-matrix/space-minimized-hosted.mjs):
+    run 47716639399 on 367d87a2d passed every row. Chromium's tabs read AXRadioButton (AXTabButton), value 1/0: the
+    selected tab's press is success with no change, a tab whose page ignores the press is `clickUnconfirmed`, an
+    unselected tab's selects it. The minimized Electron window: the tab's click `windowMinimized`, unchanged after the
+    restore; a minimized AppKit window's checkbox still toggled by route 1 (0 to 1, success). Another Space by #367's
+    route (the window put fullscreen, its Space entered and left): the click by a token taken on screen and a
+    type_text each answered `windowOnAnotherSpace`, no tab change and no key; the same click on screen selected the tab.
   Date/Author: 2026-12-06, cursor235's builder for #664.
 
 ## Outcomes & Retrospective

@@ -796,10 +796,18 @@ extension Engine {
             let element = target.element
             // #359: a text field's action, within the window of a pointer press posted to the app, after its range settles.
             if entry != .press { awaitPendingClick(on: element, pids: [appPid, target.owner], meta: &meta) }
+            // #664: a checkbox's or radio button's (a tab's) press is confirmed by its value, so a press with no effect
+            // answers clickUnconfirmed whatever the cause; a radio button already selected is success.
+            let role = target.entry.identity.role
             try carryActionClick(entry, app: app.displayName, press: {
               let route = forced == nil ? actionRoute(for: target, app: app, connection: context.connection) : .action
-              try elementActionClick(element, owner: target.owner, action: action, route: route, point: pointing.point,
-                                     windowID: pointing.windowID, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
+              try pressConfirmingValue(app: app.displayName, checksValue: entry == .press && webAreaValueCheckedRoles.contains(role), role: role,
+                                       unconfirmed: actionValueUnconfirmed(app.displayName),
+                                       readValue: { attribute(element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
+                                       sleep: { usleep(UInt32($0 * 1000)) }) {
+                try elementActionClick(element, owner: target.owner, action: action, route: route, point: pointing.point,
+                                       windowID: pointing.windowID, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
+              }
             }, focused: { bool(attribute(element, kAXFocusedAttribute)) }, caretOffset: {
               // #283's caret from the field's own boxes; a password field's value and range are never read.
               textEntryCaretOffset(point: pointing.point, secure: {
@@ -1122,6 +1130,7 @@ extension Engine {
       try signposted("pressKey.minimizedCheck") {  // keys land nowhere (Minimized.swift)
         try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
       }
+      try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)  // #664 (Placement.swift)
       meta.inputRoute = pressKeyRoute(forced: forced, presses: presses, believesFocus: ActivationSystem().believesItHasFocus(pid),
                                       engine: webAccessibility.pageEngine(app.appPath))
       if forced == nil, meta.inputRoute == .activation {
@@ -1199,6 +1208,7 @@ extension Engine {
       let early = try earlyKeyTarget(application, pid: pid, app: app, context: context)
       // Neither route reaches a minimized window (Minimized.swift); a concealed request is refused the same way.
       try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
+      try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)  // #664 (Placement.swift)
 
       // #359: select_text's range, taken whichever route types, so a later type_text never expects it again.
       let selection = clickOrdering.takeSelection(pid: pid)

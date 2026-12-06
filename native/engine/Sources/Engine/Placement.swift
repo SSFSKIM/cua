@@ -9,8 +9,10 @@ import Foundation
 // nothing saying why. The observation names the placement in the Skyshot's `window.placement` ("offScreen",
 // "anotherSpace"), which the service prints as one line, and takes no screenshot, as for a minimized window, the reason
 // in `screenshotOmitted` ("windowOffScreen", "windowOnAnotherSpace") and the facade's screenshot error naming the remedy.
-// Nothing else changes: an on-screen window's Skyshot gains no key, and no input is refused for it (ruling 782, below,
-// refuses a Raise on a window on another Space, and an app whose windows there accessibility does not list).
+// Nothing else changes: an on-screen window's Skyshot gains no key. Ruling 782, below, refuses a Raise on a window on
+// another Space, and an app whose windows there accessibility does not list; and since #664 every input whose window
+// is on another Space is refused before anything is sent (`spaceRefusal`, below): an action there answered success and
+// did nothing. A window off every display still takes input.
 //
 // Detection, cheap and claiming only what it read:
 // - Off screen: the window's AX frame (already read for the walk and the capture) overlaps no screen's frame (the
@@ -165,6 +167,66 @@ enum SpaceMembership {
 /// The absence check the observation's preparation runs before it would reopen an app with no accessible window: the
 /// refusal when that app's windows are on another Space, else nil.
 func absentWindowRefusal(pid: pid_t, app: String) -> EngineError? {
+  appWindowsOnAnotherSpace(pid: pid) ? windowOnAnotherSpace(app: app) : nil
+}
+
+// #664 (the Decision Log's #664 entry): an action on a window on another Space answers success with no effect (ruling
+// 782's Raise, and an AXPress), the false-success class, and a pointer or key there cannot land. So every input is refused
+// with `windowOnAnotherSpace` before anything is sent, on its target's window read live (`livePlacement`, about 0.2-0.4
+// ms): an element's own window (the element itself when it is one) once its token resolves, the app's key window for
+// keys, typed text and pastes, the screenshot's window before a coordinate is placed. Where no window can be read (an
+// Electron app's window on another Space is not listed in AXWindows; an element with no window), the app-level check
+// stands in (`windowsOnAnotherSpace`: none of its windows here, some on another Space); an element of the menu bar takes
+// neither, since a menu acts wherever the app's windows are. A token that no longer resolves takes the app-level check
+// before its own error. A window on the current Space reads no placement, so background work there is unchanged.
+
+/// What a request read of its target's window: the window's placement (nil: shown here, or nothing read says not), or no
+/// window to read.
+enum TargetWindowRead: Equatable {
+  case window(WindowPlacement?)
+  case noWindow
+}
+
+/// The refusal of input whose target window is on another Space (#664): the window's placement, else, with no window to
+/// read, the app-level check (`appOnAnotherSpace`, read only then). A window off every display is not refused.
+func spaceRefusal(_ read: TargetWindowRead, appOnAnotherSpace: () -> Bool, app: String) -> EngineError? {
+  switch read {
+  case .window(let placement): return placement == .anotherSpace ? windowOnAnotherSpace(app: app) : nil
+  case .noWindow: return appOnAnotherSpace() ? windowOnAnotherSpace(app: app) : nil
+  }
+}
+
+/// The roles of the menu bar and its menus, which have no window and act wherever the app's windows are.
+let menuBarRoles: Set<String> = [kAXMenuBarRole, kAXMenuBarItemRole, kAXMenuRole, kAXMenuItemRole]
+
+/// `window`'s placement read live, against its own process's hidden flag.
+func liveTargetWindowRead(_ window: AXUIElement?) -> TargetWindowRead {
+  guard let window else { return .noWindow }
+  return .window(livePlacement(of: window, application: AXUIElementCreateApplication(pid(of: window)), frame: frame(of: window)))
+}
+
+/// Whether the app `pid` has its windows on another Space and none here (`windowsOnAnotherSpace` over the live reads).
+func appWindowsOnAnotherSpace(pid: pid_t) -> Bool {
   windowsOnAnotherSpace(listedWindows(pid: pid), currentSpaces: SpaceMembership.current, spaces: SpaceMembership.of,
-                        appHidden: { NSRunningApplication(processIdentifier: pid)?.isHidden }) ? windowOnAnotherSpace(app: app) : nil
+                        appHidden: { NSRunningApplication(processIdentifier: pid)?.isHidden })
+}
+
+/// #664: an element's input refused when its window is on another Space: its own window, or the element when it is a
+/// window; with none, the app-level check, except for the menu bar's elements.
+func refuseElementOnAnotherSpace(_ element: AXUIElement, role: String?, appPid: pid_t, app: String) throws {
+  let window = role == kAXWindowRole ? element : elementAttribute(element, kAXWindowAttribute)
+  if window == nil, let role, menuBarRoles.contains(role) { return }
+  if let refusal = spaceRefusal(liveTargetWindowRead(window), appOnAnotherSpace: { appWindowsOnAnotherSpace(pid: appPid) }, app: app) {
+    throw refusal
+  }
+}
+
+/// #664: keys, typed text and pastes refused when the app's key window (picked as `refuseMinimizedKeyboardInput` picks
+/// it) is on another Space, or, with no window to read, when the app's windows are.
+func refuseKeysOnAnotherSpace(application: AXUIElement, pid: pid_t, app: String, ax: AXOps) throws {
+  let window = ax.element(application, kAXFocusedWindowAttribute) ?? ax.element(application, kAXMainWindowAttribute)
+    ?? elementList(ax.read(application, kAXWindowsAttribute)).last
+  if let refusal = spaceRefusal(liveTargetWindowRead(window), appOnAnotherSpace: { appWindowsOnAnotherSpace(pid: pid) }, app: app) {
+    throw refusal
+  }
 }

@@ -258,11 +258,21 @@ extension Engine {
                      readsValue: Bool = true) throws -> ElementTarget {
     guard let lineage = context.lineage else { throw EngineError.invalidArguments("lineage is required with an element token") }
     let readiness = entryReadiness(app: app, pid: appPid, launched: processGeneration(launchDate: app.running?.launchDate, pid: appPid))
-    let entry = try context.connection.element(token, app: app, lineage: lineage, refetch: refetch, readiness: readiness) {
-      ElementResolver.live($0, pid: appPid, readsValue: readsValue)
+    let entry: LineageEntry
+    do {
+      entry = try context.connection.element(token, app: app, lineage: lineage, refetch: refetch, readiness: readiness) {
+        ElementResolver.live($0, pid: appPid, readsValue: readsValue)
+      }
+    } catch let error as EngineError where error.errorName.hasPrefix("element") {
+      // #664: a token that no longer resolves because the app's windows went to another Space (an Electron window there
+      // leaves AXWindows) answers the placement, which tells the agent why.
+      if let refusal = absentWindowRefusal(pid: appPid, app: app.displayName) { throw refusal }
+      throw error
     }
     let owner = ownerPid(of: entry.element, fallback: appPid)
     try refuseForbiddenOwner(owner)
+    // #664 (Placement.swift): nothing is sent to an element whose window is on another Space.
+    try refuseElementOnAnotherSpace(entry.element, role: entry.identity.role, appPid: appPid, app: app.displayName)
     actionTargets(owner, app: app, connection: context.connection)
     return ElementTarget(entry: entry, owner: owner)
   }
@@ -299,7 +309,14 @@ extension Engine {
     guard x.isFinite, y.isFinite else { throw EngineError.invalidArguments("x and y must be finite coordinates") }
     let application = prepare(AXUIElementCreateApplication(appPid))
     guard let window = primaryWindow(of: application), let windowFrame = frame(of: window) else {
+      // #664: an app whose windows are all on another Space lists none here (Electron): the placement, not "no window".
+      if let refusal = absentWindowRefusal(pid: appPid, app: app.displayName) { throw refusal }
       throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable")
+    }
+    // #664: a point in a window on another Space reaches nothing here.
+    if let refusal = spaceRefusal(.window(livePlacement(of: window, application: application, frame: windowFrame)), appOnAnotherSpace: { false },
+                                  app: app.displayName) {
+      throw refusal
     }
     let local = try placeCoordinate(in: window, app: app.displayName) {
       try context.connection.screenshotPoint(x, y, app: app, window: window, lineage: context.lineage, dragEnd: dragEnd)
@@ -594,7 +611,7 @@ extension Engine {
       actionTargets(owner, app: app, connection: context.connection)
       meta.elementClick = ElementClickRecord(plan: .action(action), reason: .webArea, hit: nil, pressedRole: role, pressedAncestor: resolved.ancestor,
                                              walk: walk)
-      try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(role),
+      try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(role), role: role,
                                readValue: { attribute(control, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
                                sleep: { usleep(UInt32($0 * 1000)) }) {
         try elementActionClick(control, owner: owner, action: action, route: actionRoute(owner: owner, app: app, connection: context.connection),
@@ -849,6 +866,11 @@ extension Engine {
                           app: ResolvedApp, appPid: pid_t, guarding: InterventionGuard, context: ExecutionContext,
                           finalCheck: ((_ afterHold: Bool, _ meta: inout InputMeta) throws -> Void)? = nil,
                           tolerates: ((AXError) -> Bool)? = nil, meta: inout InputMeta) throws {
+    // #664 (Minimized.swift): a Chromium-family page in a minimized window does not act on the action.
+    if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
+                                                minimized: { elementWindowMinimized(element, ax: .live) }, app: app.displayName) {
+      throw refusal
+    }
     try pressAfterFinalCheck(holds: route == .activation, hold: {
       try holdElementFocus(element: element, owner: owner, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
     }, finalCheck: { afterHold in try finalCheck?(afterHold, &meta) }, perform: {

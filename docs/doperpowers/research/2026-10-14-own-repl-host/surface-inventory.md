@@ -1248,3 +1248,15 @@ were meant for. `macos/typing` now ends:
 
 > Within a second after another action in the same app, `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, and send nothing if it does not. While they send their keys, the focus moving off the element they started on, or the app coming to the front, stops them; and a `pressKey` of Return, Tab or Escape within 5 s of a `typeText` in the same app is sent only while the focus is still on the element that text went to. Each fails saying the focus moved, or that the user changed the app, and that no key went after that; part of the text may already have gone in, so observe the app before typing again.
 
+### Table 3 amendment (2026-12-06, #664)
+
+#664 (the own native engine spec's Decision Log, the #664 entry) refuses every input to a window on another Space, a
+route-1 action in a Chromium-family app's minimized window, and confirms an element click on a checkbox or radio button
+by its state. In `macos/accessibility-tree`, the sentence after the off-screen line now reads:
+
+> Some apps' windows on another Space make observing the app fail with `windowOnAnotherSpace` instead, and any input aimed at a window on another Space (a click, a secondary action such as Raise, a key, typed text, a paste, a scroll, a drag or a value) fails the same way, with nothing sent.
+
+and `macos/action-answers` now ends:
+
+> An element click on a checkbox, radio button or tab, in any app, succeeds only once its state changes, or when a radio button or tab was already selected, and otherwise fails with `clickUnconfirmed`: observe the app before any retry. In a Chromium-based app (Chrome, Electron apps), a click on an element or a secondary action in a minimized window fails with `windowMinimized` and nothing is pressed, since its page does not act while minimized: ask the user to restore the window.
+

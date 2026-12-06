@@ -777,19 +777,31 @@ func webAreaPressDecision<Element>(_ control: Element, walkedRole: String, fresh
 /// baseline could not be read is still pressed (the model's intended action) and answers clickUnconfirmed, since nothing
 /// can show the control changed (the review of c768d2bb..1c8f2229). Success means the control changed; the events Chrome
 /// itself synthesizes for the action are its own.
-func pressConfirmingValue(app: String, checksValue: Bool, readValue: () -> String?, now: () -> Double, sleep: (Double) -> Void,
-                          press: () throws -> Void) throws {
+///
+/// #664: every route-1 element click on such a role takes it too (`unconfirmed`, its own sentence), so a press with no
+/// effect answers clickUnconfirmed whatever the cause; and a radio button (a tab) whose value read selected (1) before
+/// its press is success once pressed, since pressing it again changes nothing it can show.
+func pressConfirmingValue(app: String, checksValue: Bool, role: String? = nil, unconfirmed: EngineError? = nil, readValue: () -> String?,
+                          now: () -> Double, sleep: (Double) -> Void, press: () throws -> Void) throws {
   guard checksValue else { return try press() }
   let baseline = readValue()
   try press()
-  guard let before = baseline else { throw pressUnconfirmed(app) }
+  if role == kAXRadioButtonRole, baseline == "1" { return }
+  let refusal = unconfirmed ?? pressUnconfirmed(app)
+  guard let before = baseline else { throw refusal }
   let started = now()
   repeat {
     if let after = readValue(), after != before { return }
     sleep(webAreaValueSampleMs)
   } while now() - started < webAreaValueSettleMs
   if let after = readValue(), after != before { return }
-  throw pressUnconfirmed(app)
+  throw refusal
+}
+
+/// #664: `clickUnconfirmed` for a route-1 element click on a checkbox or radio button whose value did not change.
+func actionValueUnconfirmed(_ app: String) -> EngineError {
+  EngineError(name: "clickUnconfirmed",
+    "The click could not be confirmed: it was carried by the control's accessibility action in \(app), but the control's state did not change. Observe the app with get_app_state before any retry, and never retry blindly.")
 }
 
 /// Shared mode's refusal of a left pointer into a Chromium or (#315) Gecko web area (#282), in the Linux engine's form (the

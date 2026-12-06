@@ -1,0 +1,84 @@
+import XCTest
+@testable import Engine
+
+// #664: every input whose target window is on another Space is refused (Placement.swift `spaceRefusal`); a Chromium-family
+// page's minimized window refuses an advertised action (Minimized.swift `minimizedPageActionRefusal`); and a route-1 press
+// on a checkbox or radio button is confirmed by its value (Routes.swift `pressConfirmingValue`). The decisions over
+// injected readings; nothing is read live or posted.
+
+final class SpaceRefusalTests: XCTestCase {
+  func testAWindowOnAnotherSpaceRefusesAndAWindowHereOrOffScreenDoesNot() {
+    var asked = 0
+    let app: () -> Bool = { asked += 1; return true }
+    XCTAssertEqual(spaceRefusal(.window(.anotherSpace), appOnAnotherSpace: app, app: "MAWS")?.errorName, "windowOnAnotherSpace")
+    XCTAssertEqual(spaceRefusal(.window(.anotherSpace), appOnAnotherSpace: app, app: "MAWS")?.message,
+                   "The MAWS window is on another Space. Ask the user to bring it here or switch to its Space.")
+    XCTAssertNil(spaceRefusal(.window(nil), appOnAnotherSpace: app, app: "MAWS"), "a window here: background work unchanged")
+    XCTAssertNil(spaceRefusal(.window(.offScreen), appOnAnotherSpace: app, app: "MAWS"), "off every display still takes input")
+    XCTAssertEqual(asked, 0, "the app-level check is read only with no window")
+  }
+
+  func testWithNoWindowTheAppLevelCheckStandsIn() {
+    XCTAssertEqual(spaceRefusal(.noWindow, appOnAnotherSpace: { true }, app: "MAWS")?.errorName, "windowOnAnotherSpace")
+    XCTAssertNil(spaceRefusal(.noWindow, appOnAnotherSpace: { false }, app: "MAWS"))
+  }
+
+  /// The app-level check's own rule (#367's ruling 782): a window here vetoes, a Space unread claims nothing.
+  func testTheAppLevelCheckNeedsEveryWindowElsewhere() {
+    let away = [SpacedWindow(number: 7, layer: 0, onScreen: false)]
+    XCTAssertTrue(windowsOnAnotherSpace(away, currentSpaces: { [1] }, spaces: { _ in [2] }, appHidden: { false }))
+    XCTAssertFalse(windowsOnAnotherSpace(away + [SpacedWindow(number: 8, layer: 0, onScreen: true)], currentSpaces: { [1] }, spaces: { _ in [2] },
+                                         appHidden: { false }))
+    XCTAssertFalse(windowsOnAnotherSpace(away, currentSpaces: { [] }, spaces: { _ in [2] }, appHidden: { false }))
+  }
+}
+
+final class MinimizedPageActionTests: XCTestCase {
+  func testAChromiumFamilyMinimizedWindowRefusesAnActionAndAnAppKitOneDoesNot() {
+    let refusal = minimizedPageActionRefusal(chromium: true, minimized: { true }, app: "MAWS")
+    XCTAssertEqual(refusal?.errorName, "windowMinimized")
+    XCTAssertNil(minimizedPageActionRefusal(chromium: true, minimized: { false }, app: "MAWS"))
+    var read = false
+    XCTAssertNil(minimizedPageActionRefusal(chromium: false, minimized: { read = true; return true }, app: "TextEdit"),
+                 "an AppKit app keeps Accessibility's exemption")
+    XCTAssertFalse(read, "the window is read only for a Chromium-family app")
+  }
+}
+
+final class PressConfirmingValueTests: XCTestCase {
+  private func press(role: String, values: [String?], unconfirmed: EngineError? = nil) -> (error: EngineError?, pressed: Int) {
+    var reads = values
+    var pressed = 0
+    var clock = 0.0
+    do {
+      try pressConfirmingValue(app: "MAWS", checksValue: true, role: role, unconfirmed: unconfirmed,
+                               readValue: { reads.count > 1 ? reads.removeFirst() : reads.first ?? nil }, now: { clock },
+                               sleep: { clock += $0 }) { pressed += 1 }
+      return (nil, pressed)
+    } catch {
+      return (error as? EngineError, pressed)
+    }
+  }
+
+  func testAPressThatChangesTheValueSucceeds() {
+    XCTAssertNil(press(role: kAXRadioButtonRole, values: ["0", "0", "1"]).error)
+    XCTAssertNil(press(role: kAXCheckBoxRole, values: ["1", "0"]).error)
+  }
+
+  func testAPressWithNoEffectIsUnconfirmedInItsOwnSentence() {
+    let (error, pressed) = press(role: kAXCheckBoxRole, values: ["0"], unconfirmed: actionValueUnconfirmed("MAWS"))
+    XCTAssertEqual(pressed, 1, "pressed once, never again")
+    XCTAssertEqual(error?.errorName, "clickUnconfirmed")
+    XCTAssertTrue(error?.message.contains("accessibility action in MAWS, but the control's state did not change") == true)
+    XCTAssertEqual(press(role: kAXRadioButtonRole, values: ["0"]).error?.errorName, "clickUnconfirmed")
+    XCTAssertEqual(press(role: kAXCheckBoxRole, values: [nil]).error?.errorName, "clickUnconfirmed", "an unread baseline confirms nothing")
+  }
+
+  /// A radio button (a tab) already selected stays selected: its press is success.
+  func testAPressOnAnAlreadySelectedRadioButtonSucceeds() {
+    let (error, pressed) = press(role: kAXRadioButtonRole, values: ["1"])
+    XCTAssertNil(error)
+    XCTAssertEqual(pressed, 1)
+    XCTAssertEqual(press(role: kAXCheckBoxRole, values: ["1"]).error?.errorName, "clickUnconfirmed", "a checkbox toggles: no change is none")
+  }
+}

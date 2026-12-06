@@ -9593,6 +9593,35 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them.
   Date/Author: 2026-12-06, cursor235's builder for #663.
+- Decision (#664, 2026-12-06; the diagnosis on #664 of the same day is the statement of work): **an action whose
+  effect cannot happen is refused or reported, never answered as success.** In the MAWS run an AX click on a tab
+  answered success and the tab did not change. Most likely the window was minimized (the observation walked the tree
+  with no placement line, and the screenshot's bare failure comes only from the minimized plan), where Minimized.swift
+  let route-1 actions run; a window really on another Space would have been refused only for a Raise (ruling 782) or
+  an observation with no accessible window. Both are fixed. Engine 0.4.1 (with #663), plugin 0.33.1.
+  - Another Space, for every input (Placement.swift `spaceRefusal`): `windowOnAnotherSpace`, nothing sent, read live on
+    the target's window (`livePlacement`, about 0.2-0.4 ms): an element's own window (the element when it is a window)
+    once its token resolves, the app's key window for press_key, type_text and paste (beside the minimized refusal),
+    the screenshot's window before a coordinate is placed. Where no window can be read (an Electron window on another
+    Space leaves AXWindows; an element with no window), ruling 782's app-level check stands in; the menu bar's elements
+    take neither, since a menu acts wherever the app's windows are. A token that no longer resolves, and a coordinate
+    with no window listed, answer the app-level check before their own error, so the agent learns why. A window on the
+    current Space reads no placement, so background work there is unchanged; a window off every display still takes
+    input (this amends Placement.swift's "no input is refused for it").
+  - A Chromium-family app's minimized window (Minimized.swift `minimizedPageActionRefusal`): a route-1 click and a
+    secondary action are refused as `windowMinimized`, since its page does not act on them while minimized. AppKit apps
+    keep the exemption (an advertised action, set_value and select_text still act in a minimized window).
+  - Route-1 presses on value-bearing roles: an element click carried by its action on AXCheckBox or AXRadioButton
+    (Chromium's toggle, switch and tab included) is confirmed by its value with #282's `pressConfirmingValue` (500 ms,
+    20 ms samples), in any app, so a press with no effect answers `clickUnconfirmed` ("…the control's state did not
+    change") whatever the cause. A radio button or tab already selected (value 1 before the press) is success; this
+    holds on #282's web-area route too, which until now answered an already-selected tab as unconfirmed.
+  - With #654's automatic route 4: the Space refusal comes before any route is chosen (the token's resolution, the
+    coordinate's placement), so route 4 never activates an app whose window is on another Space, which would move the
+    person to that Space; the minimized refusal and the unconfirmed press are not `backgroundClickRefused`, so an
+    element route that answers either keeps its answer and never falls back (a pressed control never gets a second
+    click); a synthesized click into a minimized window was already refused before delivery (AutoForegroundTests).
+  Date/Author: 2026-12-06, cursor235's builder for #664.
 
 ## Outcomes & Retrospective
 

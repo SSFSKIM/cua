@@ -94,6 +94,11 @@ extension Engine {
       }, app: app.displayName) {
         throw refusal
       }
+      // #664 (Minimized.swift): a Chromium-family page in a minimized window does not act on an accessibility action.
+      if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
+                                                  minimized: { elementWindowMinimized(target.element, ax: ax) }, app: app.displayName) {
+        throw refusal
+      }
       if target.entry.identity.role == kAXMenuBarItemRole {
         if chosen.name == kAXPickAction, menuOfMenuBarItem(target.element, ax: ax) != nil {
           try holdMenuRecord(target.element, storedFrame: target.entry.frame, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)

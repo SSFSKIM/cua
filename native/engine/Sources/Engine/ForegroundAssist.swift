@@ -190,13 +190,20 @@ final class ForegroundAssist {
                           "The action was not performed: the app did not come to the front for its foreground click within 1 s. Nothing was clicked; try again.")
       }
       try deliver {
-        let beforePost = pressIdleMs()
+        // The last reading covers the whole stretch since the one before the activation (#654's review: the caller's
+        // checks in front can take longer than the bound), not the bound alone; then the app must still be the
+        // frontmost one, another app activated meanwhile declining with nothing sent.
+        let beforePost = pressIdleMs(), at = system.now()
         idle?.beforePostMs = beforePost
-        guard Double(beforePost) >= foregroundPressIdleMs else {
+        guard Double(beforePost) >= max(foregroundPressIdleMs, at - (lastReadingAt ?? at)) else {
           refusedInFront = true
           throw stillPressing(app, activated: true)
         }
-        lastReadingAt = system.now()
+        lastReadingAt = at
+        guard system.frontmost() == appPid else {
+          throw EngineError(name: "activationFailed",
+                            "The action was not performed: another app came to the front before the click's events, so nothing was clicked; try again.")
+        }
       }
       postedAt = system.now()  // the delivery returned: its events are out
     }

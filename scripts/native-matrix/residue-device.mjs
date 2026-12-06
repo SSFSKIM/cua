@@ -11,7 +11,7 @@ import {TEXTEDIT_BUNDLE_ID} from '../repl-parity/scenes-mac.mjs';
 import {ownershipProblems} from './goldens-device.mjs';
 import {activationsOf, attempt, getState, until} from './live-device.mjs';
 import {enablementOf, minimizeButton, textArea} from './live-checks.mjs';
-import {ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, pageEventsOf, pageTarget, preparedEngineSettings, rangeOf, route4AutoProbeArgs} from './residue-checks.mjs';
+import {ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_PLAIN, ROUTE4_AUTO_PLAIN_PACE_MS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, ROUTE4_IDLE_CONTROL_TEXT, ROUTE4_IDLE_TYPED, SELECT_BEFORE, SELECT_MINIMIZED, hscrollStartProblem, hscrollVerticalStart, minimizedSelectRanges, modeAt, parseAccessibilityRecord, pageEventsOf, pageTarget, preparedEngineSettings, rangeOf, route4AutoProbeArgs} from './residue-checks.mjs';
 
 // ---- `--probe text-view` -----------------------------------------------------------------------------------------
 
@@ -204,7 +204,7 @@ const probeOutcome = out => ({exitStatus: out?.exitStatus ?? null,
 // Only booleans, counts, times, routes, error names and bounded sentences are returned.
 export async function route4AutoCheck({record, io, timing = ROUTE4_AUTO_TIMING}) {
   const {chrome, textEdit} = record, letter = record.letter ?? ROUTE4_AUTO_LETTER, title = record.pageTitle ?? ROUTE4_AUTO_PAGE_TITLE;
-  const steps = {lands: {clicks: []}, keyInFront: {attempts: []}, optOut: {}};
+  const steps = {lands: {clicks: []}, plainUse: {clicks: []}, keyInFront: {attempts: []}, optOut: {}};
   const stopped = (phase, error) => `the ${phase} phase stopped: ${String(error?.message ?? error).slice(0, 300)}`;
   const textEditInFront = () => io.frontmost()?.pid === textEdit.pid;
   // The cell's own last press (a click's button, a probe's key), which route 4's machine-wide idle reading counts.
@@ -235,9 +235,9 @@ export async function route4AutoCheck({record, io, timing = ROUTE4_AUTO_TIMING})
     client = await io.relaunch(null);
     const routes = (await client.status())?.routes ?? {};
     steps.routesRead = {...routes};
-    if (routes[chrome.bundleId] !== undefined) steps.lands.problem = steps.keyInFront.problem = `the engine read route ${routes[chrome.bundleId]} for Chrome for Testing where it should have none; nothing was sent`;
+    if (routes[chrome.bundleId] !== undefined) steps.lands.problem = steps.plainUse.problem = steps.keyInFront.problem = `the engine read route ${routes[chrome.bundleId]} for Chrome for Testing where it should have none; nothing was sent`;
   } catch (error) {
-    steps.lands.problem = steps.keyInFront.problem = `the engine could not be launched with no route entry: ${String(error.message).slice(0, 300)}`;
+    steps.lands.problem = steps.plainUse.problem = steps.keyInFront.problem = `the engine could not be launched with no route entry: ${String(error.message).slice(0, 300)}`;
     client = null;
   }
 
@@ -259,6 +259,27 @@ export async function route4AutoCheck({record, io, timing = ROUTE4_AUTO_TIMING})
         lands.clicks.push({quietMs, target: aimed.target, answer, frontAfter, events: await pageEvents(from, sentAt)});
       }
     } catch (error) { lands.problem = stopped('lands', error); }
+  }
+
+  // Plain use: clicks paced as a person's, no probe anywhere near, each observed first as the agent would.
+  const plain = steps.plainUse;
+  if (!plain.problem && lands.problem) plain.problem = 'the lands phase stopped; nothing was sent';
+  if (!plain.problem) {
+    try {
+      await quiet();
+      for (let i = 0; i < ROUTE4_AUTO_PLAIN; i++) {
+        const paceMs = ROUTE4_AUTO_PLAIN_PACE_MS[i % ROUTE4_AUTO_PLAIN_PACE_MS.length];
+        await io.sleep(paceMs);
+        const aimed = await aim(client);
+        if (!aimed.target) { plain.problem = `the page was not in the observation before plain click ${i + 1}; nothing more was sent`; break; }
+        if (!textEditInFront()) { plain.problem = `TextEdit was not frontmost before plain click ${i + 1}; nothing more was sent`; break; }
+        const from = io.events().length, sentAt = io.now();
+        const answer = await click(client, aimed);
+        const frontAfter = textEditInFront();
+        plain.clicks.push({paceMs, answer, frontAfter, events: await pageEvents(from, sentAt)});
+      }
+      lastOwn = io.now();
+    } catch (error) { plain.problem = stopped('plain-use', error); }
   }
 
   // A key while the app is in front.

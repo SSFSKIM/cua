@@ -571,6 +571,11 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
 /// app was known to be in front; the assist lock was not had in time): route 3's answer stands instead.
 struct AutoForegroundDeclined: Error {}
 
+/// #654: how long the automatic assist's coordinate check hits the point again when its first answer is not the hit route
+/// 3 refused, and how often: past a Chromium page's measured settling (#442, 25-61 ms).
+let fallbackHitSettleMs: Double = 100
+let fallbackHitSettleStepMs: Double = 10
+
 /// #654: the automatic assist's check at the posting boundary, the app in front, found the click's target changed since
 /// it was aimed (an app may swap a control as it comes forward): nothing is posted, and the person's app is restored.
 func targetChangedInFront(_ app: String, element: Bool) -> EngineError {
@@ -1032,12 +1037,23 @@ extension Engine {
         let refusedHit = pointerHit
         func fallbackTargetHolds() -> Bool {
           guard frame(of: placed.window) == placed.windowFrame else { return false }
-          let fresh = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
-          switch (fresh.element, refusedHit) {
-          case (nil, nil): break
-          case let (now?, then?): guard CFEqual(now, then), ownerPid(of: now, fallback: appPid) == owner else { return false }
-          default: return false
+          // A Chromium page's first answer can be a container that settles on the real hit tens of milliseconds later
+          // (#442: 25-61 ms): on a disagreement the point is hit again for up to `fallbackHitSettleMs`, and only the
+          // settled hit is compared; a known replacement is never clicked.
+          func same(_ hit: AXUIElement?) -> Bool {
+            switch (hit, refusedHit) {
+            case (nil, nil): return true
+            case let (now?, then?): return CFEqual(now, then) && ownerPid(of: now, fallback: appPid) == owner
+            default: return false
+            }
           }
+          var fresh = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
+          let settling = monotonicMilliseconds()
+          while !same(fresh.element), monotonicMilliseconds() - settling < fallbackHitSettleMs {
+            usleep(UInt32(fallbackHitSettleStepMs * 1000))
+            fresh = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
+          }
+          guard same(fresh.element) else { return false }
           return stalePointGuard(at: placed.point, windowOrigin: placed.windowFrame.origin, windowID: windowID,
                                  hit: fresh.element, place: fresh.place, hitMs: fresh.ms,
                                  rehit: { hitTest(window: placed.window, pid: appPid, at: placed.point) },
@@ -1062,8 +1078,12 @@ extension Engine {
                              beforePosting: {
                                try guarding.checkInFlight()
                                guard assist?.engaged == true else { frameBeforePost = frame(of: placed.window); return }
-                               // #654: in front, before the last idle reading: a changed target posts nothing.
-                               if automatic, !fallbackTargetHolds() { throw targetChangedInFront(app.displayName, element: false) }
+                               // #654: in front, before the last idle reading: a changed target posts nothing; the
+                               // intervention guard is asked again after these reads, which can block.
+                               if automatic {
+                                 guard fallbackTargetHolds() else { throw targetChangedInFront(app.displayName, element: false) }
+                                 try guarding.checkInFlight()
+                               }
                              },
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .click(placed.point)) },
                              pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },

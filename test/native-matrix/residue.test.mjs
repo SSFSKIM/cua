@@ -782,9 +782,9 @@ test('route4-auto: a doubled click, a click that did not land, no automatic reas
   assert.equal(missed.result, 'FAIL');
   assert.ok(missed.failures.includes('landsOnceOnPage'));
   const reasonless = (await autoRun({reason: null})).v;
-  assert.deepEqual(reasonless.failures, ['landsByAutoForeground']);
+  assert.deepEqual(reasonless.failures, ['landsByAutoForeground', 'plainUseLands']);
   const override = (await autoRun({reason: 'override'})).v;
-  assert.deepEqual(override.failures, ['landsByAutoForeground']);
+  assert.deepEqual(override.failures, ['landsByAutoForeground', 'plainUseLands']);
   // The person's app left behind: a failure, though the phases after it then stopped on their preconditions.
   const stuck = await autoRun({restored: false});
   assert.equal(stuck.v.result, 'FAIL');
@@ -813,12 +813,35 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   const before = (await autoRun({keys: [null, 'before', null, null, null, null, null, null]})).v;
   assert.equal(before.result, 'NO VERDICT');
   assert.equal(before.checks.keyBeforePostReported, true);
-  assert.deepEqual(before.outcome.keysOnPage, {afterPost: 0, beforePost: 1});
+  assert.deepEqual(before.outcome.keysOnPage, {afterPost: 0, beforePost: 1, unqualified: 0});
+  // Ordered by the stamps, not by the request: probes stamped 500 ms before the click's events, whose keys the page then
+  // got, are unqualified, and the gap's check is not exercised by them (the review's sixteen early probes).
+  const early = await autoRun();
+  for (const a of early.steps.keyInFront.attempts) if (a.events?.keys > 0 && a.answer?.ok === true) a.probe.sentAt = a.answer.meta.startedAt - 500;
+  const earlyV = route4AutoVerdict(early.steps);
+  assert.equal(earlyV.result, 'NO VERDICT');
+  assert.equal(earlyV.outcome.keysOnPage.afterPost, 0);
+  assert.ok(earlyV.outcome.keysOnPage.unqualified > 0);
+  // And the page's own stamp before the events disqualifies a key the probe stamped after them.
+  const disagree = await autoRun();
+  for (const a of disagree.steps.keyInFront.attempts) if (a.events?.keys > 0 && a.answer?.ok === true) a.events.keyTimes = [a.answer.meta.startedAt - 1];
+  assert.equal(route4AutoVerdict(disagree.steps).outcome.keysOnPage.afterPost, 0);
   // The intervention guard's stop with the notice at its end reports the key too (run 47642679498's attempts 4, 14, 16).
   const changed = {ok: false, errorName: 'userIntervened', message: "Computer Use server error -10016: The user changed '/A.app'. Re-query the latest state. The action was stopped part-way. What may have taken effect: the app brought to the front for its foreground click. Nothing was undone. A key or mouse button was pressed on this Mac while '/A.app' was in front for its click, so that",
     meta: {interruption: {phase: 'inFlight', effects: ['foregroundActivation']}, foregroundPressedInFront: true}};
   assert.equal(pressReport(changed), 'notice');
   assert.equal(pressReport({...changed, meta: {...changed.meta, foregroundPressedInFront: false}}), null, 'the flag is required');
+});
+
+test('route4-auto: plain use counts every paced click, and any declined or idle-refused one fails it', async () => {
+  const {steps, v} = await autoRun();
+  assert.equal(steps.plainUse.clicks.length, 12);
+  assert.ok(steps.plainUse.clicks.every(c => c.paceMs >= 1_500 && c.paceMs <= 3_000));
+  assert.deepEqual([v.checks.plainUseLands, v.outcome.plainUse.sent, v.outcome.plainUse.landed, v.outcome.plainUse.declined], [true, 12, 12, []]);
+  steps.plainUse.clicks[4].answer = {ok: false, errorName: 'screenChangedSinceScreenshot', meta: {inputRoute: 4}};
+  const declined = route4AutoVerdict(steps);
+  assert.deepEqual(declined.failures, ['plainUseLands']);
+  assert.deepEqual(declined.outcome.plainUse.declined, ['screenChangedSinceScreenshot']);
 });
 
 test('route4-auto: an opted-out click that went through, or landed, fails', async () => {
@@ -877,7 +900,7 @@ test('route4AutoProbeArgs: the keystroke probe\'s table takes them', () => {
 test('pageEventsOf, timeStats and pressReport: counts, the key downs either side of the click, the stats and the two reports', () => {
   const events = [{type: 'keydown', isTrusted: true, key: 'k', at: 5}, {type: 'click', isTrusted: true, at: 11}, {type: 'click', isTrusted: false, at: 12},
     {type: 'keydown', isTrusted: true, key: 'other', at: 13}, {type: 'keydown', isTrusted: false, key: 'k', at: 14}];
-  assert.deepEqual(pageEventsOf(events, {from: 10}), {clicks: 1, untrustedClicks: 1, keys: 1, keysBefore: 1, untrustedKeys: 1, keysAreLetter: false});
+  assert.deepEqual(pageEventsOf(events, {from: 10}), {clicks: 1, untrustedClicks: 1, keys: 1, keyTimes: [13], keysBefore: 1, untrustedKeys: 1, keysAreLetter: false});
   assert.deepEqual(timeStats([30, null, 10, 20, 40]), {count: 4, min: 10, median: 25, max: 40});
   assert.equal(timeStats([]), null);
   assert.equal(pressReport({ok: true, meta: {foregroundPressedInFront: true}, note: noteFor('x')}), 'note');

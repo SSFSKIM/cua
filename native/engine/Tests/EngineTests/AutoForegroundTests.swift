@@ -185,6 +185,44 @@ final class AutoForegroundTests: XCTestCase {
     XCTAssertTrue(clickMeta.effects.reached.contains(.foregroundActivation))
   }
 
+  /// The last reading covers the whole stretch since the one before the activation: a press while the caller's checks
+  /// in front ran, which then took 1.1 s more, is still seen (the 1 s bound alone would pass it), nothing posted.
+  func testTheLastReadingCoversTheChecksInFrontHoweverLongTheyTake() {
+    let seam = seam()
+    let assist = automatic(seam)
+    var posted = false
+    XCTAssertThrowsError(try assist.run { ready in
+      seam.advance(100)
+      seam.keyPressedAt = seam.clock      // the person types into the app now in front
+      seam.secondsSincePress = 1.1         // and the checks take 1.1 s more
+      seam.advance(1_100)
+      try ready()
+      posted = true
+    }) {
+      let error = $0 as? EngineError
+      XCTAssertEqual(error?.errorName, "userIntervened")
+      XCTAssertTrue(error?.message.contains("may have reached") == true, error?.message ?? "")
+    }
+    XCTAssertFalse(posted)
+    XCTAssertEqual(assist.pressedWhileInFront, true, "the reading after the restore sees it too")
+  }
+
+  /// Another app activated while the caller's checks in front ran: nothing sent, the person's app put back.
+  func testAnotherAppInFrontAtTheLastBoundaryDeclinesWithNothingSent() {
+    let seam = seam()
+    let assist = automatic(seam)
+    var posted = false
+    XCTAssertThrowsError(try assist.run { ready in
+      seam.frontmost = 990_049
+      try ready()
+      posted = true
+    }) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "activationFailed")
+    }
+    XCTAssertFalse(posted)
+    XCTAssertEqual(assist.restored, true)
+  }
+
   /// A restore that times out still reads the presses: the answer carries the restore's failure and the press notice.
   func testAPressIsReportedWhenTheRestoreTimesOut() {
     let seam = seam()

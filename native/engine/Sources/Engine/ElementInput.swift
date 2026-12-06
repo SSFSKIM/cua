@@ -423,7 +423,9 @@ extension Engine {
             !again.relation.covered else { return false }
       guard let identity else { return true }
       guard let data = ElementSource().data(pointing.element) else { return false }
-      return ElementIdentity(data, pid: identity.pid).matches(identity, ignoringValue: true, sameElement: true, ignoringPlaceholder: true)
+      // Its value ignored (a control's changes with use), but a static text's, which can be its only label.
+      return ElementIdentity(data, pid: identity.pid).matches(identity, ignoringValue: identity.role != kAXStaticTextRole as String, sameElement: true,
+                                                              ignoringPlaceholder: true)
     }
     try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
       try deliverClick(target, route: route, button: button, count: count, activation: route == .activation ? activation() : nil,
@@ -437,9 +439,11 @@ extension Engine {
                          if !fallbackTargetHolds() { throw AutoForegroundDeclined() }
                        }, beforePosting: {
                          try guarding.checkInFlight()
-                         // #654: in front, before the last idle reading: a changed element posts nothing.
+                         // #654: in front, before the last idle reading: a changed element posts nothing; the
+                         // intervention guard is asked again after these reads, which can block.
                          guard automatic, assist?.engaged == true else { return }
-                         if !fallbackTargetHolds() { throw targetChangedInFront(app.displayName, element: true) }
+                         guard fallbackTargetHolds() else { throw targetChangedInFront(app.displayName, element: true) }
+                         try guarding.checkInFlight()
                        },
                        announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },
                        pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },

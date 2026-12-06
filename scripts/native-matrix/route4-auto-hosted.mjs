@@ -119,12 +119,15 @@ export function render(report) {
   const lines = [`# route4-auto (#654): ${report.result}`, '', `- engine: ${report.engine?.engineVersion ?? '?'} build ${String(report.engine?.build ?? '?').slice(0, 12)}`];
   if (report.chrome) lines.push(`- Chrome for Testing ${report.chrome.version}`);
   if (report.problem) lines.push(`- problem: ${report.problem}`);
-  for (const phase of ['lands', 'keyInFront', 'optOut']) if (report.steps?.[phase]?.problem) lines.push(`- ${phase} stopped: ${report.steps[phase].problem}`);
+  for (const phase of ['lands', 'plainUse', 'keyInFront', 'optOut']) if (report.steps?.[phase]?.problem) lines.push(`- ${phase} stopped: ${report.steps[phase].problem}`);
   if (v) {
     for (const [name, value] of Object.entries(v.checks)) lines.push(`- ${name}: ${held(value)}${value === null ? ` (${v.unjudged[name]})` : ''}`);
     const g = v.outcome.gapMs;
     lines.push(`- gapMs, the last idle reading to the person's app frontmost again, lands: ${JSON.stringify(g.lands)}${g.stats ? ` (min ${g.stats.min}, median ${g.stats.median}, max ${g.stats.max})` : ''}; key attempts: ${JSON.stringify(g.attempts)}`);
-    v.outcome.attempts.forEach((a, i) => lines.push(`- attempt ${i + 1}: probe ${a.probe}; page got the key: ${a.pageGotKey ? 'yes' : 'no'}${a.keyBeforeClick ? ' (one before the click)' : ''}; TextEdit got it: ${a.textEditGotKey === null ? '?' : a.textEditGotKey ? 'yes' : 'no'}; click ${a.answer}${a.phase ? ` (${a.phase})` : ''}, pressed in front ${a.pressedInFront}, reported ${a.report ?? 'no'}; page clicks ${a.pageClicks}; gapMs ${a.gapMs}; key sent ${a.keySentAfterPostMs ?? '?'} ms after the click's events`));
+    const p = v.outcome.plainUse;
+    if (p) lines.push(`- plain use: ${p.landed} of ${p.sent} clicks landed once${p.declined.length ? `; declined: ${p.declined.join(', ')}` : ''}; gapMs ${JSON.stringify(p.gapMs)}`);
+    lines.push(`- keys on the page: ${JSON.stringify(v.outcome.keysOnPage)}`);
+    v.outcome.attempts.forEach((a, i) => lines.push(`- attempt ${i + 1}: probe ${a.probe}; page got the key: ${a.pageGotKey ? `yes (${a.order})` : 'no'}${a.keyBeforeClick ? ' (one before the click)' : ''}; TextEdit got it: ${a.textEditGotKey === null ? '?' : a.textEditGotKey ? 'yes' : 'no'}; click ${a.answer}${a.phase ? ` (${a.phase})` : ''}, pressed in front ${a.pressedInFront}, reported ${a.report ?? 'no'}; page clicks ${a.pageClicks}; gapMs ${a.gapMs}; key sent ${a.keySentAfterPostMs ?? '?'} ms after the click's events`));
     if (v.outcome.optOut) lines.push(`- opted out (route ${v.outcome.optOut.route}): ${v.outcome.optOut.errorName} (code ${v.outcome.optOut.code}), startedAt ${v.outcome.optOut.startedAt}, foregroundReason ${v.outcome.optOut.foregroundReason}`);
   }
   return `${lines.join('\n')}\n`;

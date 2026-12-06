@@ -123,6 +123,133 @@ export function route4IdleVerdict(steps) {
 // its idle readings precede), or null when either is missing.
 const windowMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Number.isFinite(next?.meta?.startedAt) ? next.meta.startedAt - before.meta.endedAt : null);
 
+// ---- route4-auto (#654) -------------------------------------------------------------------------------------------
+
+// The route4-auto cell's plan: the clicks that must land by the automatic route 4, the attempts at a key while the app
+// is in front, the letter the keystroke probe types (keyed without a modifier on any layout the runner has), and the
+// page's title, which its observation's web area carries.
+export const ROUTE4_AUTO_LANDS = 3;
+export const ROUTE4_AUTO_ATTEMPTS = 8;
+export const ROUTE4_AUTO_LETTER = 'k';
+export const ROUTE4_AUTO_PAGE_TITLE = 'cua route4-auto';
+// The sentence a route-4 success carries when a press came while the app was in front (ForegroundAssist.swift
+// pressedInFrontNotice), and the refusal at the posting boundary once the app was in front (stillPressing, activated).
+export const PRESSED_IN_FRONT_NOTE = /A key or mouse button was pressed on this Mac while '.*' was in front for its click, so that input may have reached '/;
+export const PRESSED_IN_FLIGHT = /The user is still interacting with '.*' or another app: a key or mouse button was pressed while '.*' was in front for its foreground click, so no pointer event was posted, and that press may have reached '/;
+
+// The page's centre as a coordinate click takes it: in the observation's screenshot pixels. The screenshot is the
+// observed window's image ({width, height}, Screenshot.swift CapturedScreenshot), sized from the window's frame (points,
+// `window.frame`), so a screen point maps by the image's size over the frame's; the page is the web area titled `title`,
+// its frame in screen points. -> {x, y} (whole pixels inside the image), or null when any of these is missing.
+export function pageTarget(shot, title = ROUTE4_AUTO_PAGE_TITLE) {
+  const image = shot?.screenshot, win = shot?.window?.frame;
+  const area = (Array.isArray(shot?.nodes) ? shot.nodes : []).find(n => n?.role === 'AXWebArea' && n.title === title);
+  const f = area?.frame, finite = (...v) => v.every(Number.isFinite);
+  if (!f || !win || !image || !finite(f.x, f.y, f.width, f.height, win.x, win.y, win.width, win.height, image.width, image.height)) return null;
+  if (!(f.width > 0 && f.height > 0 && win.width > 0 && win.height > 0)) return null;
+  const x = Math.floor((f.x + f.width / 2 - win.x) * image.width / win.width), y = Math.floor((f.y + f.height / 2 - win.y) * image.height / win.height);
+  return x >= 0 && y >= 0 && x < image.width && y < image.height ? {x, y} : null;
+}
+
+// The keystroke probe's arguments (./probe-args.json's engine side): the named window by its owner's pid and bounds, the
+// moment it starts and how long it then waits for that window to come in front, the one letter. -> [argument].
+export const route4AutoProbeArgs = ({pid, bounds, at, awaitFrontMs, letter = ROUTE4_AUTO_LETTER}) => ['keystroke', '--user-pid', String(pid),
+  '--user-bounds', [bounds.x, bounds.y, bounds.width, bounds.height].map(String).join(','), '--at', String(Math.round(at)), '--await-front', String(awaitFrontMs), letter];
+
+// The page's events of one click or attempt (the loopback server's record, in arrival order, each {type, isTrusted,
+// button?, key?, at}), counted: the trusted and untrusted clicks, the trusted key downs at or after `from` (the click's
+// sending, on the page's clock, which is this Mac's) and before it, and whether every trusted key down was the
+// probe's letter. Nothing of the page but these counts. -> {clicks, untrustedClicks, keys, keysBefore, untrustedKeys, keysAreLetter}.
+export function pageEventsOf(events, {from = -Infinity, letter = ROUTE4_AUTO_LETTER} = {}) {
+  const list = Array.isArray(events) ? events : [];
+  const of = (type, trusted) => list.filter(e => e?.type === type && (e.isTrusted === true) === trusted);
+  const keys = of('keydown', true);
+  return {clicks: of('click', true).length, untrustedClicks: of('click', false).length, keys: keys.filter(e => !(e.at < from)).length,
+    keysBefore: keys.filter(e => e.at < from).length, untrustedKeys: of('keydown', false).length, keysAreLetter: keys.every(e => e.key === letter)};
+}
+
+// min, median and max of a list of times, the non-numbers dropped. -> {count, min, median, max} or null when none.
+export function timeStats(values) {
+  const v = (Array.isArray(values) ? values : []).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const mid = v.length >> 1;
+  return {count: v.length, min: v[0], median: v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2, max: v.at(-1)};
+}
+
+// How a click's answer reported a press while its app was in front: `note` (a success with foregroundPressedInFront and
+// the sentence), `inFlight` (userIntervened at the posting boundary, the activation among its effects, the sentence
+// saying the press may have reached the app), or null (not reported).
+export function pressReport(answer) {
+  if (answer?.ok === true) return answer.meta?.foregroundPressedInFront === true && PRESSED_IN_FRONT_NOTE.test(answer.note ?? '') ? 'note' : null;
+  const interruption = answer?.meta?.interruption;
+  return answer?.ok === false && answer.errorName === 'userIntervened' && interruption?.phase === 'inFlight' && Array.isArray(interruption.effects)
+    && interruption.effects.includes('foregroundActivation') && PRESSED_IN_FLIGHT.test(answer.message ?? '') ? 'inFlight' : null;
+}
+
+// A check over the items measured: false when any item fails it (a failure is one whatever else happened), null with
+// `why` when it was not measured in full, else true.
+const judged = (items, holds, complete, why) => (items.some(item => !holds(item)) ? {held: false} : complete ? {held: true} : {held: null, why});
+
+// The route4-auto cell (#654), from what ./residue-device.mjs route4AutoCheck returns. Lands: with no route entry for
+// Chrome for Testing, a coordinate click into its background page's centre, TextEdit in front, answers ok by route 4
+// for the automatic reason, the person's TextEdit frontmost again (the engine's reading and lsappinfo's), the page
+// counting exactly one trusted click, and no press reported (nobody presses on the runner; the click's own button is
+// never the person's): three times. Key in front: a keystroke probe waits for the page's window to come in front and
+// types one letter at the HID tap; every attempt in which the page got a trusted key down once the click was sent must
+// have the click's answer report it (pressReport), and no attempt's click reaches the page other than as its answer
+// says (once when it answered ok, never when nothing was posted, never twice); with no attempt putting a key into the
+// page the report is not exercised (no verdict, never a pass). Opted out: with routes {<Chrome for Testing>: 3} read by
+// the relaunched engine, the same click is refused backgroundClickRefused with nothing posted and no foreground reason,
+// the page gets no click and TextEdit stays in front. A phase stopped by a failed precondition (`problem`) leaves what it
+// did not measure without a verdict. -> {result: 'PASS' | 'FAIL' | 'NO VERDICT', ok, failures, unjudged, checks, outcome}.
+export function route4AutoVerdict(steps) {
+  const s = steps ?? {};
+  const lands = s.lands ?? {}, clicks = Array.isArray(lands.clicks) ? lands.clicks : [];
+  const landsComplete = !lands.problem && clicks.length === ROUTE4_AUTO_LANDS;
+  const landsWhy = lands.problem ?? `${clicks.length} of ${ROUTE4_AUTO_LANDS} clicks were sent`;
+  const key = s.keyInFront ?? {}, attempts = Array.isArray(key.attempts) ? key.attempts : [];
+  const exercised = attempts.filter(a => a.events?.keys > 0);
+  const keyComplete = !key.problem && attempts.length === ROUTE4_AUTO_ATTEMPTS;
+  const keyWhy = key.problem ?? `${attempts.length} of ${ROUTE4_AUTO_ATTEMPTS} attempts were made`;
+  const out = s.optOut ?? {};
+  const optOutSent = Boolean(out.answer);
+  const optOutComplete = optOutSent && !out.problem;
+  const optOutWhy = out.problem ?? 'the opted-out click was not sent';
+  const results = {
+    landsAnswered: judged(clicks, c => c.answer?.ok === true, landsComplete, landsWhy),
+    landsByAutoForeground: judged(clicks, c => c.answer?.meta?.inputRoute === 4 && c.answer.meta.foregroundReason === 'autoForeground' && c.answer.meta.foregroundRestored === true, landsComplete, landsWhy),
+    landsOnceOnPage: judged(clicks, c => c.events?.clicks === 1 && c.events.untrustedClicks === 0, landsComplete, landsWhy),
+    landsTextEditBack: judged(clicks, c => c.frontAfter === true, landsComplete, landsWhy),
+    landsNoPressReported: judged(clicks, c => c.answer?.ok !== true || (c.answer.meta?.foregroundPressedInFront === false && !PRESSED_IN_FRONT_NOTE.test(c.answer.note ?? '')), landsComplete, landsWhy),
+    keyInFrontReported: judged(exercised, a => pressReport(a.answer) !== null, keyComplete && exercised.length > 0,
+      keyComplete ? `not exercised: no attempt of ${attempts.length} put a key into the page` : keyWhy),
+    keyAttemptClicksAsAnswered: judged(attempts, a => {
+      const n = a.events?.clicks, posted = a.answer?.meta?.startedAt != null;
+      return Number.isInteger(n) && n <= 1 && a.events.untrustedClicks === 0 && (a.answer?.ok === true ? n === 1 : posted || n === 0);
+    }, keyComplete, keyWhy),
+    optOutRefused: judged(optOutSent ? [out] : [], o => o.answer.ok === false && o.answer.errorName === 'backgroundClickRefused' && o.answer.meta?.startedAt == null
+      && o.answer.meta?.foregroundReason == null, optOutComplete, optOutWhy),
+    optOutNothingOnPage: judged(optOutSent ? [out] : [], o => o.events?.clicks === 0 && o.events.untrustedClicks === 0, optOutComplete, optOutWhy),
+    optOutTextEditFront: judged(optOutSent ? [out] : [], o => o.frontAfter === true, optOutComplete, optOutWhy),
+  };
+  const checks = Object.fromEntries(Object.entries(results).map(([name, r]) => [name, r.held]));
+  const failures = Object.keys(checks).filter(name => checks[name] === false);
+  const unjudged = Object.fromEntries(Object.entries(results).filter(([, r]) => r.held === null).map(([name, r]) => [name, r.why]));
+  const result = failures.length ? 'FAIL' : Object.keys(unjudged).length ? 'NO VERDICT' : 'PASS';
+  const gap = item => item?.answer?.meta?.foregroundIdle?.gapMs;
+  const outcome = {
+    gapMs: {lands: clicks.map(gap), stats: timeStats(clicks.map(gap)), attempts: attempts.map(gap).filter(Number.isFinite)},
+    attempts: attempts.map(a => ({probe: a.probe?.outcome ?? null, pageGotKey: a.events?.keys > 0, keyBeforeClick: a.events?.keysBefore > 0, textEditGotKey: a.textEditGotKey ?? null,
+      answer: a.answer?.ok === true ? 'ok' : a.answer?.errorName ?? null, phase: a.answer?.meta?.interruption?.phase ?? null,
+      pressedInFront: a.answer?.meta?.foregroundPressedInFront ?? null, report: pressReport(a.answer), pageClicks: a.events?.clicks ?? null, gapMs: gap(a) ?? null,
+      // When the probe's key went against the click's own events (both on this Mac's clock): negative, before them.
+      keySentAfterPostMs: Number.isFinite(a.probe?.sentAt) && Number.isFinite(a.answer?.meta?.startedAt) ? a.probe.sentAt - a.answer.meta.startedAt : null})),
+    optOut: optOutSent ? {errorName: out.answer.errorName ?? null, code: out.answer.code ?? null, startedAt: out.answer.meta?.startedAt ?? null,
+      foregroundReason: out.answer.meta?.foregroundReason ?? null, route: out.routeRead ?? null} : null,
+  };
+  return {result, ok: result === 'PASS', valid: result !== 'NO VERDICT', failures, unjudged, checks, outcome};
+}
+
 // ---- minimized-select ------------------------------------------------------------------------------------------------
 
 // The selection's range in the document (UTF-16 offsets, as AXSelectedTextRange counts them). -> {location, length} or null.

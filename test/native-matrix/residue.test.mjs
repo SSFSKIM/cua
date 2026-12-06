@@ -11,8 +11,11 @@ import {DRY_ANSWERS} from '../../scripts/native-matrix/live.mjs';
 import {
   CHROME_NOT_JUDGED, HSCROLL_DEFECT, RESIDUE_CELLS, hscrollLane, hscrollStartProblem, hscrollVerticalStart, SELECT_BEFORE, SELECT_MINIMIZED, asCellResult, enablementVerdict, hscrollVerdict, minimizedSelectRanges,
   minimizedSelectVerdict, modeAt, parseAccessibilityRecord, preparedEngineSettings, rangeOf, residueGaps, residueRows, route4IdleVerdict, route4Verdict,
+  ROUTE4_AUTO_ATTEMPTS, ROUTE4_AUTO_LANDS, ROUTE4_AUTO_LETTER, ROUTE4_AUTO_PAGE_TITLE, pageEventsOf, pageTarget, pressReport, route4AutoProbeArgs, route4AutoVerdict, timeStats,
 } from '../../scripts/native-matrix/residue-checks.mjs';
-import {HSCROLL_START, HSCROLL_VERTICAL_SCAN, ROUTE4_HOME, enablementCheck, hscrollCheck, hscrollRead, minimizedSelectCheck, route4Check, route4IdleCheck, stripRestoredText, textViewOf} from '../../scripts/native-matrix/residue-device.mjs';
+import {HSCROLL_START, HSCROLL_VERTICAL_SCAN, ROUTE4_AUTO_TIMING, ROUTE4_HOME, enablementCheck, hscrollCheck, hscrollRead, minimizedSelectCheck, route4AutoCheck, route4Check, route4IdleCheck, stripRestoredText, textViewOf} from '../../scripts/native-matrix/residue-device.mjs';
+import {probeArgsProblem} from '../../scripts/native-matrix/probe-args.mjs';
+import {PAGE, pageEvent, pageServer, render as renderAuto} from '../../scripts/native-matrix/route4-auto-hosted.mjs';
 
 const scratches = [];
 const scratch = () => { const dir = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'cua-residue-'))); scratches.push(dir); return dir; };
@@ -663,4 +666,237 @@ test('route4-idle: a control posted past the bound, or missing a time, has no ve
   const v = route4IdleVerdict(reset);
   assert.equal(v.valid, true, v.invalid);
   assert.deepEqual(v.failures, ['controlClicksNotRefused']);
+});
+
+// ---- route4-auto (#654) ---------------------------------------------------------------------------------------------
+
+const AUTO_CHROME = {app: '/cache/Google Chrome for Testing.app', bundleId: 'com.google.chrome.for.testing'};
+const AUTO_TEXTEDIT = {app: '/System/Applications/TextEdit.app', pid: 600};
+const AUTO_WINDOW = {x: 0, y: 60, width: 800, height: 600};
+const AUTO_AREA = {x: 0, y: 145, width: 800, height: 515};
+const autoShot = (area = AUTO_AREA) => ({lineage: 'L', window: {title: ROUTE4_AUTO_PAGE_TITLE, frame: AUTO_WINDOW}, screenshot: {url: 'none', width: 1600, height: 1200, scale: 2},
+  nodes: [{role: 'AXWindow', frame: AUTO_WINDOW}, {role: 'AXWebArea', title: ROUTE4_AUTO_PAGE_TITLE, frame: area}]});
+const noteFor = app => `A key or mouse button was pressed on this Mac while '${app}' was in front for its click, so that input may have reached '${app}' instead of the app the user was using; tell the user before going on.`;
+const inFlightFor = app => `The user is still interacting with '${app}' or another app: a key or mouse button was pressed while '${app}' was in front for its foreground click, so no pointer event was posted, and that press may have reached '${app}'. Wait 5 seconds and retry.`;
+
+// The machine and engine of the route4-auto cell as doubles: a clock that moves when slept or asked, the page's event
+// record, an engine that takes a refused background click by route 4 (`reason`, `restored`, `lands`, `doubled`) unless
+// engine.json's routes give Chrome for Testing 3, and keystroke probes whose key reaches the page during an attempt's
+// click as `keys` says per attempt: `after` the click's events (reported unless `reportKeys` is false), `before` them
+// (refused at the posting boundary), `textEdit` (the person's app), or none.
+function autoWorld({reason = 'autoForeground', restored = true, lands = true, doubled = false, keys = ['after', 'before', null, 'textEdit', 'after', null, null, null], reportKeys = true,
+  optOutPosts = false, routeRead = null} = {}) {
+  const w = {now: 5_000_000, routes: {}, events: [], textEdit: '', front: AUTO_TEXTEDIT.pid, probes: [], clicks: 0, relaunches: []};
+  const tick = (ms = 10) => (w.now += ms);
+  const page = (type, extra = {}) => w.events.push({type, isTrusted: true, at: w.now, ...extra});
+  const client = {
+    status: async () => ({routes: routeRead ?? w.routes}),
+    close() {},
+    execute: async (method, args) => {
+      tick();
+      if (method === 'get_app_state') {
+        if (args.app === AUTO_TEXTEDIT.app) return {result: {lineage: 'T', nodes: [{role: 'AXTextArea', value: w.textEdit}]}};
+        assert.equal(args.includeScreenshot, true);
+        return {result: autoShot()};
+      }
+      assert.equal(method, 'click');
+      assert.ok(Number.isInteger(args.x) && Number.isInteger(args.y) && args.element === undefined, 'a coordinate click');
+      const receivedAt = w.now;
+      if (w.routes[AUTO_CHROME.bundleId] === 3 && !optOutPosts) {
+        throw new SkyComputerUseError({code: -10005, errorName: 'backgroundClickRefused', reason: 'The click was not sent: route 3 refused it.', meta: {inputRoute: 3, startedAt: null, endedAt: null, receivedAt}});
+      }
+      const probe = w.probes.find(p => !p.done && p.at <= w.now);
+      const mode = probe ? keys[w.probes.indexOf(probe)] : null;
+      if (probe) probe.done = true;
+      const idle = {beforeActivationMs: 1_600, beforePostMs: 1_650};
+      const base = {inputRoute: 4, receivedAt, ...(reason ? {foregroundReason: reason} : {}), foregroundRestored: restored};
+      if (mode === 'before') {
+        tick(); page('keydown', {key: ROUTE4_AUTO_LETTER}); probe.sentAt = w.now;
+        throw new SkyComputerUseError({code: -10016, errorName: 'userIntervened', reason: inFlightFor(args.app),
+          meta: {...base, startedAt: null, endedAt: null, foregroundIdle: {...idle, beforePostMs: 5}, interruption: {phase: 'inFlight', effects: ['foregroundActivation']}}});
+      }
+      tick();
+      const startedAt = w.now;
+      if (lands) { page('click', {button: 0}); if (doubled) page('click', {button: 0}); }
+      tick();
+      if (mode === 'after') { page('keydown', {key: ROUTE4_AUTO_LETTER}); probe.sentAt = w.now; }
+      if (mode === 'textEdit') { w.textEdit += ROUTE4_AUTO_LETTER; probe.sentAt = w.now; }
+      tick(30);
+      if (!restored) w.front = 900;
+      const pressed = mode === 'after' && reportKeys;
+      return {result: {meta: {...base, startedAt, endedAt: startedAt + 1, foregroundPressedInFront: pressed, foregroundIdle: {...idle, afterRestoreMs: pressed ? 5 : 1_700, gapMs: 42 + w.clicks++}},
+        ...(pressed ? {note: noteFor(args.app)} : {})}};
+    },
+  };
+  const io = {
+    now: () => w.now, sleep: async ms => { w.now += ms; }, screenshots: '/tmp/none',
+    relaunch: async routes => { w.relaunches.push(routes); w.routes = routes ?? {}; return client; },
+    frontmost: () => ({pid: w.front}),
+    chromeWindow: () => ({pid: 900, bounds: AUTO_WINDOW}),
+    probeLaunch: args => {
+      assert.equal(probeArgsProblem('engine', args), null, args.join(' '));
+      tick(400);
+      const probe = {pid: 70 + w.probes.length, at: Number(args[args.indexOf('--at') + 1]), done: false};
+      w.probes.push(probe);
+      return probe;
+    },
+    probeAwait: probe => (probe.sentAt ? {exitStatus: 0, sentAt: probe.sentAt, sentDoneAt: probe.sentAt + 1, units: 1}
+      : {exitStatus: 4, error: 'the named window did not come in front within 5000 ms; nothing was sent'}),
+    events: () => w.events,
+  };
+  return {w, io};
+}
+const autoRun = async (options, record = {chrome: AUTO_CHROME, textEdit: AUTO_TEXTEDIT}) => {
+  const world = autoWorld(options);
+  const {steps} = await route4AutoCheck({record, io: world.io});
+  return {world, steps, v: route4AutoVerdict(steps)};
+};
+
+test('route4-auto: clicks that land by the automatic route, keys in front reported either way, and the opt-out refused, pass', async () => {
+  const {world, steps, v} = await autoRun();
+  assert.equal(v.result, 'PASS', JSON.stringify({failures: v.failures, unjudged: v.unjudged}));
+  assert.equal(v.ok, true);
+  assert.deepEqual(world.w.relaunches, [null, {[AUTO_CHROME.bundleId]: 3}]);
+  assert.equal(steps.lands.clicks.length, ROUTE4_AUTO_LANDS);
+  assert.equal(steps.keyInFront.attempts.length, ROUTE4_AUTO_ATTEMPTS);
+  assert.deepEqual(v.outcome.gapMs.stats, {count: 3, min: 42, median: 43, max: 44});
+  assert.deepEqual(v.outcome.attempts.slice(0, 4).map(a => [a.pageGotKey, a.report, a.pageClicks, a.textEditGotKey]),
+    [[true, 'note', 1, false], [true, 'inFlight', 0, false], [false, null, 1, false], [false, null, 1, true]]);
+  assert.equal(v.outcome.optOut.errorName, 'backgroundClickRefused');
+  assert.equal(v.outcome.optOut.code, -10005);
+  assert.equal(v.outcome.optOut.route, 3);
+  // Every click waited out the machine's quiet after the cell's own last press.
+  for (const c of [...steps.lands.clicks, ...steps.keyInFront.attempts, steps.optOut]) assert.ok(c.quietMs >= 1_200, String(c.quietMs));
+  // The probe was launched ahead of its start.
+  assert.ok(steps.keyInFront.attempts.every(a => a.launchSlackMs > 0));
+});
+
+test('route4-auto: a doubled click, a click that did not land, no automatic reason, or a restore that failed, fails', async () => {
+  const doubled = (await autoRun({doubled: true})).v;
+  assert.equal(doubled.result, 'FAIL');
+  assert.ok(doubled.failures.includes('landsOnceOnPage'));
+  assert.ok(doubled.failures.includes('keyAttemptClicksAsAnswered'));
+  const missed = (await autoRun({lands: false})).v;
+  assert.equal(missed.result, 'FAIL');
+  assert.ok(missed.failures.includes('landsOnceOnPage'));
+  const reasonless = (await autoRun({reason: null})).v;
+  assert.deepEqual(reasonless.failures, ['landsByAutoForeground']);
+  const override = (await autoRun({reason: 'override'})).v;
+  assert.deepEqual(override.failures, ['landsByAutoForeground']);
+  // The person's app left behind: a failure, though the phases after it then stopped on their preconditions.
+  const stuck = await autoRun({restored: false});
+  assert.equal(stuck.v.result, 'FAIL');
+  assert.ok(stuck.v.failures.includes('landsByAutoForeground') && stuck.v.failures.includes('landsTextEditBack'));
+  assert.match(stuck.steps.lands.problem, /TextEdit was not frontmost before click 2/);
+  assert.equal(stuck.steps.lands.clicks.length, 1);
+  assert.equal(stuck.steps.optOut.answer, undefined, 'nothing more was sent');
+});
+
+test('route4-auto: a key that reached the page unreported fails; no key reaching the page is no verdict, not a pass', async () => {
+  const unreported = (await autoRun({reportKeys: false})).v;
+  assert.equal(unreported.result, 'FAIL');
+  assert.deepEqual(unreported.failures, ['keyInFrontReported']);
+  const none = (await autoRun({keys: [null, 'textEdit', null, null, null, null, null, null]})).v;
+  assert.equal(none.result, 'NO VERDICT');
+  assert.deepEqual(none.failures, []);
+  assert.match(none.unjudged.keyInFrontReported, /not exercised: no attempt of 8 put a key into the page/);
+  assert.equal(none.checks.keyAttemptClicksAsAnswered, true);
+});
+
+test('route4-auto: an opted-out click that went through, or landed, fails', async () => {
+  const {v} = await autoRun({optOutPosts: true});
+  assert.equal(v.result, 'FAIL');
+  assert.deepEqual(v.failures, ['optOutRefused', 'optOutNothingOnPage']);
+  const posted = await autoRun();
+  posted.steps.optOut.answer.meta.startedAt = 12;
+  assert.deepEqual(route4AutoVerdict(posted.steps).failures, ['optOutRefused']);
+  const landed = await autoRun();
+  landed.steps.optOut.events.clicks = 1;
+  assert.deepEqual(route4AutoVerdict(landed.steps).failures, ['optOutNothingOnPage']);
+  const reasoned = await autoRun();
+  reasoned.steps.optOut.answer.meta.foregroundReason = 'autoForeground';
+  assert.deepEqual(route4AutoVerdict(reasoned.steps).failures, ['optOutRefused']);
+});
+
+test('route4-auto: a route the engine did not read as planned sends nothing and has no verdict', async () => {
+  // Route 4 read for Chrome for Testing at the start: lands and the key phase send nothing; the opt-out reads 4, not 3.
+  const {world, steps, v} = await autoRun({routeRead: {[AUTO_CHROME.bundleId]: 4}});
+  assert.match(steps.lands.problem, /read route 4 for Chrome for Testing where it should have none/);
+  assert.match(steps.optOut.problem, /read route 4 for Chrome for Testing, not 3/);
+  assert.equal(world.w.clicks, 0);
+  assert.equal(world.w.events.length, 0);
+  assert.equal(v.result, 'NO VERDICT');
+  assert.deepEqual(v.failures, []);
+  assert.deepEqual(Object.keys(v.unjudged).sort(), Object.keys(v.checks).sort());
+});
+
+test('route4-auto: a page the observation does not show steady sends nothing', async () => {
+  const world = autoWorld();
+  const execute = world.io.relaunch;
+  world.io.relaunch = async routes => { const client = await execute(routes); const inner = client.execute; return {...client, execute: async (m, a) => (m === 'get_app_state' && a.app === AUTO_CHROME.app ? {result: {...autoShot(), nodes: []}} : inner(m, a))}; };
+  const {steps} = await route4AutoCheck({record: {chrome: AUTO_CHROME, textEdit: AUTO_TEXTEDIT}, io: world.io, timing: {...ROUTE4_AUTO_TIMING, warmMs: 2_000}});
+  assert.match(steps.lands.problem, /not found at one point/);
+  assert.match(steps.keyInFront.problem, /not in the observation before attempt 1/);
+  assert.match(steps.optOut.problem, /not found at one point/);
+  assert.equal(world.w.clicks, 0);
+  assert.equal(route4AutoVerdict(steps).result, 'NO VERDICT');
+});
+
+test('pageTarget: the web area\'s centre in the screenshot\'s pixels, or null without the page or a frame', () => {
+  assert.deepEqual(pageTarget(autoShot()), {x: 800, y: Math.floor((145 + 515 / 2 - 60) * 2)});
+  assert.equal(pageTarget({...autoShot(), nodes: [{role: 'AXWebArea', title: 'another page', frame: AUTO_AREA}]}), null);
+  assert.equal(pageTarget({...autoShot(), screenshot: null}), null);
+  assert.equal(pageTarget(autoShot({x: 900, y: 145, width: 800, height: 515})), null, 'outside the image');
+  assert.equal(pageTarget(autoShot({x: 0, y: 145, width: 0, height: 515})), null);
+});
+
+test('route4AutoProbeArgs: the keystroke probe\'s table takes them', () => {
+  const args = route4AutoProbeArgs({pid: 900, bounds: AUTO_WINDOW, at: 1_765_000_000_000.4, awaitFrontMs: 5_000});
+  assert.equal(probeArgsProblem('engine', args), null);
+  assert.deepEqual(args, ['keystroke', '--user-pid', '900', '--user-bounds', '0,60,800,600', '--at', '1765000000000', '--await-front', '5000', ROUTE4_AUTO_LETTER]);
+});
+
+test('pageEventsOf, timeStats and pressReport: counts, the key downs either side of the click, the stats and the two reports', () => {
+  const events = [{type: 'keydown', isTrusted: true, key: 'k', at: 5}, {type: 'click', isTrusted: true, at: 11}, {type: 'click', isTrusted: false, at: 12},
+    {type: 'keydown', isTrusted: true, key: 'other', at: 13}, {type: 'keydown', isTrusted: false, key: 'k', at: 14}];
+  assert.deepEqual(pageEventsOf(events, {from: 10}), {clicks: 1, untrustedClicks: 1, keys: 1, keysBefore: 1, untrustedKeys: 1, keysAreLetter: false});
+  assert.deepEqual(timeStats([30, null, 10, 20, 40]), {count: 4, min: 10, median: 25, max: 40});
+  assert.equal(timeStats([]), null);
+  assert.equal(pressReport({ok: true, meta: {foregroundPressedInFront: true}, note: noteFor('x')}), 'note');
+  assert.equal(pressReport({ok: true, meta: {foregroundPressedInFront: true}}), null, 'the flag without the sentence');
+  assert.equal(pressReport({ok: true, meta: {foregroundPressedInFront: false}, note: noteFor('x')}), null);
+  const inFlight = {ok: false, errorName: 'userIntervened', message: `Computer Use server error -10016: ${inFlightFor('x')}`, meta: {interruption: {phase: 'inFlight', effects: ['foregroundActivation']}}};
+  assert.equal(pressReport(inFlight), 'inFlight');
+  assert.equal(pressReport({...inFlight, meta: {interruption: {phase: 'beforeAction', effects: []}}}), null);
+  assert.equal(pressReport({...inFlight, meta: {interruption: {phase: 'inFlight', effects: []}}}), null);
+});
+
+test('route4-auto page: a beacon kept as its type, trust, button, the key as the letter or a class, and the time', () => {
+  assert.deepEqual(pageEvent(JSON.stringify({type: 'keydown', isTrusted: true, key: ROUTE4_AUTO_LETTER, at: 3})), {type: 'keydown', isTrusted: true, at: 3, key: ROUTE4_AUTO_LETTER});
+  assert.equal(pageEvent(JSON.stringify({type: 'keydown', isTrusted: true, key: 'Q', at: 3})).key, 'other');
+  assert.equal(pageEvent(JSON.stringify({type: 'keydown', isTrusted: true, key: 'Enter', at: 3})).key, 'special');
+  assert.deepEqual(pageEvent(JSON.stringify({type: 'click', isTrusted: false, button: 0, at: 4, extra: 'x'})), {type: 'click', isTrusted: false, at: 4, button: 0});
+  for (const bad of ['', '{', JSON.stringify({type: 'input', isTrusted: true, at: 1}), JSON.stringify({type: 'click', isTrusted: 'yes', at: 1}), JSON.stringify({type: 'click', isTrusted: true})]) assert.equal(pageEvent(bad), null);
+  assert.match(PAGE, new RegExp(`<title>${ROUTE4_AUTO_PAGE_TITLE}</title>`));
+  assert.doesNotMatch(PAGE, /tabindex|role=|<a /);
+});
+
+test('route4-auto page server: the page at /, beacons kept in arrival order, anything else 404; the report renders every check', async () => {
+  const server = await pageServer();
+  try {
+    assert.match(server.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+    assert.equal(await (await fetch(server.url)).text(), PAGE);
+    for (const body of [JSON.stringify({type: 'click', isTrusted: true, button: 0, at: 1}), 'junk', JSON.stringify({type: 'keydown', isTrusted: true, key: 'Shift', at: 2})]) {
+      assert.equal((await fetch(new URL('event', server.url), {method: 'POST', body})).status, 204);
+    }
+    assert.equal((await fetch(new URL('other', server.url))).status, 404);
+    assert.deepEqual(server.events.map(({receivedAt, ...e}) => e), [{type: 'click', isTrusted: true, at: 1, button: 0}, {type: 'keydown', isTrusted: true, at: 2, key: 'special'}]);
+  } finally { await server.close(); }
+  const {steps, v} = await autoRun({keys: [null, null, null, null, null, null, null, null]});
+  const md = renderAuto({result: v.result, engine: {engineVersion: '0.4.0', build: 'b'.repeat(64)}, steps, verdict: v});
+  for (const name of Object.keys(v.checks)) assert.match(md, new RegExp(`- ${name}: `));
+  assert.match(md, /keyInFrontReported: no verdict \(not exercised/);
+  assert.match(md, /min 42, median 43, max 44/);
+  assert.match(md, /attempt 8: probe not in front/);
+  assert.match(md, /opted out \(route 3\): backgroundClickRefused \(code -10005\)/);
 });

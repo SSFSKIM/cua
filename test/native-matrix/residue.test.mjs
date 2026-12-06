@@ -586,7 +586,7 @@ function idleWorld({refuses = true, ownPostsCount = false, override = true, type
       if (method === 'type_text') { w.textEdit += args.text; if (ownPostsCount) w.lastPress = w.now; return {result: {meta: {inputRoute: "2'", startedAt: w.now - 5, endedAt: w.now, receivedAt: w.now - 20}}}; }
       const before = reading();
       if (refuses && before < 1_000) {
-        throw Object.assign(new Error(`The user is still interacting with '${args.app}' or another app: a key or mouse button was pressed on this Mac within the last 1000 ms, so '${args.app}' was not brought to the front for its foreground click. Wait 5 seconds and retry. The requested input was refused before its first step.`),
+        throw Object.assign(new Error(`Computer Use server error -10016: The user is still interacting with '${args.app}' or another app: a key or mouse button was pressed on this Mac within the last 1000 ms, so '${args.app}' was not brought to the front for its foreground click. Wait 5 seconds and retry. The requested input was refused before its first step.`),
           {errorName: 'userIntervened', meta: meta({foregroundIdle: {beforeActivationMs: before}, interruption: {phase: 'beforeAction', effects: []}})});
       }
       const result = {meta: meta({startedAt: w.now, endedAt: w.now + 1, foregroundIdle: {beforeActivationMs: before, beforePostMs: before + 10}})};

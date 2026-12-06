@@ -96,7 +96,7 @@ export function route4IdleVerdict(steps) {
               : clicks.length !== 2 || gaps.some(g => !(g >= 0 && g < ROUTE4_IDLE_BOUND_MS)) ? 'the control\'s clicks were not each sent within the bound of the engine\'s own last posting'
                 : null;
   const idle = r => r?.meta?.foregroundIdle ?? null;
-  const refusedByIdle = s.refusal?.ok === false && s.refusal.errorName === 'userIntervened' && /^The user is still interacting with '.*' or another app: /.test(s.refusal.message ?? '')
+  const refusedByIdle = s.refusal?.ok === false && s.refusal.errorName === 'userIntervened' && /The user is still interacting with '.*' or another app: /.test(s.refusal.message ?? '')
     && s.refusal.meta?.inputRoute === 4 && s.refusal.meta?.startedAt == null && idle(s.refusal)?.beforeActivationMs < ROUTE4_IDLE_BOUND_MS
     && idle(s.refusal)?.beforePostMs === undefined && s.refusal.meta?.interruption?.phase === 'beforeAction';
   const clickPassed = c => c?.ok === true && c.meta?.inputRoute === 4 && c.meta?.startedAt != null

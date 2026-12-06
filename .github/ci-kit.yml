@@ -428,7 +428,8 @@ gates:
           *) echo "focus-anchor: the decision pin holds a line it does not name" >&2; exit 1 ;;
         esac
       done < "$RUNNER_TEMP/decision.env"
-      H=$(mktemp -d "$RUNNER_TEMP/cua-focus-anchor-home.XXXXXX")
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-fa.XXXXXX")
       H=$(cd "$H" && pwd -P)
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/focus-anchor-build.json"
       # An approval that fails prints what the engine left (scripts/native-matrix/approve-diagnostics.sh).
@@ -454,7 +455,8 @@ gates:
           *) echo "space-minimized: the decision pin holds a line it does not name" >&2; exit 1 ;;
         esac
       done < "$RUNNER_TEMP/decision.env"
-      H=$(mktemp -d "$RUNNER_TEMP/cua-space-minimized-home.XXXXXX")
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-sm.XXXXXX")
       H=$(cd "$H" && pwd -P)
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/space-minimized-build.json"
       # An approval that fails prints what the engine left (scripts/native-matrix/approve-diagnostics.sh).

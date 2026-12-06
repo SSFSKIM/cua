@@ -431,8 +431,8 @@ gates:
       H=$(mktemp -d "$RUNNER_TEMP/cua-focus-anchor-home.XXXXXX")
       H=$(cd "$H" && pwd -P)
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/focus-anchor-build.json"
-      # An engine that never answers its approval leaves its crash reports in the runner user's own home: printed.
-      HOME="$H" node scripts/hosted-sittings.mjs approve || { for f in "$(id -P | cut -d: -f9)"/Library/Logs/DiagnosticReports/*ngine*; do [ -f "$f" ] && head -c 8000 "$f"; done; exit 2; }
+      # An approval that fails prints what the engine left (scripts/native-matrix/approve-diagnostics.sh).
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/focus-anchor-hosted.mjs --out focus-anchor-out
     artifacts: ["focus-anchor-out/**"]
   # #664: input to a window on another Space or a minimized page refused, value presses confirmed, live
@@ -457,7 +457,7 @@ gates:
       H=$(mktemp -d "$RUNNER_TEMP/cua-space-minimized-home.XXXXXX")
       H=$(cd "$H" && pwd -P)
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/space-minimized-build.json"
-      # An engine that never answers its approval leaves its crash reports in the runner user's own home: printed.
-      HOME="$H" node scripts/hosted-sittings.mjs approve || { for f in "$(id -P | cut -d: -f9)"/Library/Logs/DiagnosticReports/*ngine*; do [ -f "$f" ] && head -c 8000 "$f"; done; exit 2; }
+      # An approval that fails prints what the engine left (scripts/native-matrix/approve-diagnostics.sh).
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/space-minimized-hosted.mjs --out space-minimized-out
     artifacts: ["space-minimized-out/**"]

@@ -5,9 +5,9 @@ import XCTest
 @testable import Engine
 
 // #654 phase 1 (Routes.swift `autoForegroundApplies`, Input.swift `deliverPointer`): in shared mode a click's plain left
-// click that route 3 refuses while nothing of it has reached the app falls back to route 4, the app brought forward for
-// the click alone under #655's idle checks; a refusal after the activation's own click or the click's down stands, so no
-// click is ever delivered twice. And route 4's press after its last idle reading, read once the user's app is in front
+// click that route 3 refuses with backgroundClickRefused before anything is posted falls back to route 4, the app brought
+// forward for the click alone under #655's idle checks; an activationFailed, an element route's answer after its press
+// and a click whose down went out stand, so no click is ever delivered twice. And route 4's press after its last idle reading, read once the user's app is in front
 // again (ForegroundAssist `pressedWhileInFront`). Everything runs over the recorded guard seam.
 
 final class AutoForegroundTests: XCTestCase {
@@ -133,24 +133,71 @@ final class AutoForegroundTests: XCTestCase {
     XCTAssertNil(clickMeta.foregroundReason)
   }
 
-  /// Route 3's guard failing before its activation posted a click of its own (the inert one kept for the release): the
-  /// click's events never went, so the click falls back. Route 3's activation is undone first (its kept inert click outside
-  /// the window, subtype 2), then route 4 posts the click once.
-  func testAnActivationFailedBeforeTheActivationsClickFallsBack() throws {
+  /// Route 3's guard failing, even before its activation posted a click of its own: no fallback in phase 1. Route 3's
+  /// undoing posts its kept inert click to the process (outside the window), so a click after it could be a second one
+  /// to an app that watches its own mouse downs; the failure stands, the click's events never posted.
+  func testAnActivationFailedNeverFallsBack() {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true, targetInFront: { _ in true })  // never stays behind
     var clickMeta = meta()
-    let activation = chrome(seam)
-    try click(seam, activation: activation, foreground: automatic(seam), pointer: PointerTarget(view: .acceptsFirstMouse, app: "Discord"),
-              meta: &clickMeta)
-    XCTAssertTrue(activation.guardFailedBeforeItsClick)
-    XCTAssertEqual(seam.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2),
-                                            .mouse(.leftMouseDown), .mouse(.leftMouseUp)],
-                   "route 3's subtype 1, its inert click and subtype 2 after the failure, then route 4's click")
-    XCTAssertEqual(clicksAtPoint(seam), [.mouse(.leftMouseDown), .mouse(.leftMouseUp)], "the click once")
-    XCTAssertEqual(seam.reactivated, [target, user])
+    XCTAssertThrowsError(try click(seam, activation: chrome(seam), foreground: automatic(seam), pointer: PointerTarget(view: .acceptsFirstMouse, app: "Discord"),
+                                   meta: &clickMeta)) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "activationFailed")
+    }
+    XCTAssertEqual(seam.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2)],
+                   "route 3's subtype 1, its kept inert click and subtype 2 as it unwinds, nothing after")
+    XCTAssertEqual(clicksAtPoint(seam), [], "the click's events never posted")
+    XCTAssertEqual(seam.reactivated, [], "nothing brought forward")
+    XCTAssertEqual(clickMeta.inputRoute, .activation)
+    XCTAssertNil(clickMeta.foregroundReason)
+  }
+
+  /// With no app known to be in front there is nothing to put back: the automatic assist declines inside `run`, route 3's
+  /// refusal stands, nothing posted.
+  func testTheFallbackNeedsAnotherAppKnownInFront() {
+    let seam = GuardSeam(frontmost: nil, reactivationTakesFront: true)
+    var clickMeta = meta()
+    XCTAssertThrowsError(try click(seam, activation: chrome(seam), foreground: automatic(seam), pointer: webArea(), meta: &clickMeta)) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "backgroundClickRefused")
+    }
+    XCTAssertEqual(seam.posts.count, 0)
+    XCTAssertEqual(seam.reactivated, [])
+    XCTAssertEqual(clickMeta.inputRoute, .activation)
+    XCTAssertNil(clickMeta.foregroundReason)
+  }
+
+  /// The caller's check at the posting boundary, the app in front, finds the target changed: nothing posted, the person's
+  /// app restored, the answer route 4's with the activation among its effects.
+  func testATargetChangedInFrontPostsNothingAndRestores() {
+    let seam = seam()
+    var clickMeta = meta()
+    let assist = automatic(seam)
+    XCTAssertThrowsError(try deliverClick(ClickTarget(point: point, windowFrame: window, windowID: 41, pid: target), route: .activation, button: .left,
+                                          count: 1, activation: chrome(seam), activations: activations, foreground: assist, pointer: webArea(),
+                                          targetActive: { false },
+                                          beforePosting: { if assist.engaged { throw targetChangedInFront("Discord", element: false) } },
+                                          post: seam.system.post, meta: &clickMeta)) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "screenChangedSinceScreenshot")
+    }
+    XCTAssertEqual(seam.posts.count, 0, "nothing posted")
+    XCTAssertEqual(seam.reactivated, [target, user], "brought forward, then the person's app put back")
     XCTAssertEqual(clickMeta.inputRoute, .foreground)
-    XCTAssertEqual(clickMeta.foregroundReason, .autoForeground)
-    XCTAssertNotNil(clickMeta.activationGuardMs, "route 3's failed guard stays on the record")
+    XCTAssertEqual(clickMeta.foregroundRestored, true)
+    XCTAssertTrue(clickMeta.effects.reached.contains(.foregroundActivation))
+  }
+
+  /// A restore that times out still reads the presses: the answer carries the restore's failure and the press notice.
+  func testAPressIsReportedWhenTheRestoreTimesOut() {
+    let seam = seam()
+    seam.reactivationRefused = [user]
+    seam.onMouseDown = { seam.advance(5); seam.keyPressedAt = seam.clock }
+    var clickMeta = meta()
+    XCTAssertThrowsError(try click(seam, activation: chrome(seam), foreground: automatic(seam), pointer: webArea(), meta: &clickMeta)) {
+      let error = $0 as? EngineError
+      XCTAssertEqual(error?.errorName, "foregroundRestoreFailed")
+      XCTAssertTrue(error?.message.hasSuffix(pressedInFrontNotice("Discord")) == true, error?.message ?? "")
+    }
+    XCTAssertEqual(clickMeta.foregroundRestored, false)
+    XCTAssertEqual(clickMeta.foregroundPressedInFront, true)
   }
 
   /// An idle refusal in the fallback answers as #655's does, nothing activated or posted by route 4.
@@ -223,7 +270,6 @@ final class AutoForegroundTests: XCTestCase {
                                    pointer: PointerTarget(view: .acceptsFirstMouse, app: "Discord"), meta: &clickMeta)) {
       XCTAssertEqual(($0 as? EngineError)?.errorName, "activationFailed")
     }
-    XCTAssertFalse(activation.guardFailedBeforeItsClick)
     XCTAssertEqual(seam.posts.map(\.kind), [.appKit(1), .mouse(.leftMouseDown), .mouse(.leftMouseUp), .appKit(2)],
                    "the activation's own click before the guard, nothing after")
     XCTAssertEqual(clicksAtPoint(seam), [], "the click's events never posted")

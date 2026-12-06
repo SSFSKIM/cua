@@ -90,6 +90,14 @@ test('a row passes only with the front unchanged, no activation and no route 4 o
   assert.equal(judgeInterference({...same, inputRoute: [3, 4], foregroundReason: [null, 'autoForeground']}).declared?.kind, 'route4-accepted');
   assert.equal(judgeInterference({...same, inputRoute: [4, 4], foregroundReason: ['autoForeground', 'override']}).declared, undefined,
     'every route-4 act of the row must be the automatic one');
+  // Only where it put everything back: the person left in the target app, or the focus moved, is interference.
+  const leftBehind = judgeInterference({...same, after: ownedReading(raw(8), [7, 8]), inputRoute: 4, foregroundReason: 'autoForeground'});
+  assert.equal(leftBehind.ok, false);
+  assert.equal(leftBehind.declared, undefined);
+  assert.equal(judgeInterference({...same, userPid: 7, focus: {appOwned: true, appPid: 11, named: false}, inputRoute: 4, foregroundReason: 'autoForeground'}).declared,
+    undefined);
+  assert.equal(judgeInterference({...same, after: ownedReading(raw(8), [7, 8]), inputRoute: 4, accepted: {route4: ['AppKit text'], selfActivating: []}}).declared,
+    undefined, 'an accepted family too');
   assert.equal(judgeInterference({...same, activations: [{kind: 'activated', bundleId: 'com.apple.TextEdit', at: 1}]}).ok, false, 'a steal handed back is still one');
   assert.equal(judgeInterference({...same, after: ownedReading(raw(8), [7, 8])}).ok, false);
 });

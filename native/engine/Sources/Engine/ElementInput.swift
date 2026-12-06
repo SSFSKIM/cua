@@ -363,7 +363,7 @@ extension Engine {
   /// method's own clicks pass `autoForeground`, focusField's fallback keeping its refusal.
   func synthesizedClick(_ pointing: ElementPointing, route: InputRoute, button: MouseButton, count: Int, app: ResolvedApp, appPid: pid_t,
                         guarding: InterventionGuard, context: ExecutionContext, webAreaElementRoute: Bool = true, autoForeground: Bool = false,
-                        forced: InputRoute? = nil, meta: inout InputMeta) throws {
+                        forced: InputRoute? = nil, identity: ElementIdentity? = nil, meta: inout InputMeta) throws {
     let connection = context.connection.id
     // A point in a minimized window reaches nothing on screen (Minimized.swift); a route-1 action never comes here.
     try refuseMinimizedWindow(minimized: pointing.window.map(isMinimized) ?? false, app: app.displayName)
@@ -414,6 +414,17 @@ extension Engine {
     let target = ClickTarget(point: point, windowFrame: pointing.windowFrame, windowID: pointing.windowID, pid: owner)
     let assist = foregroundAssist(route: route, forced: forced, button: button, count: count, automatic: autoForeground, app: app, appPid: appPid,
                                   guarding: guarding, context: context)
+    let automatic = assist?.reason == .autoForeground
+    // #654: the automatic assist's target check: the element read again, its clickable point, window and frame the same
+    // and not covered, and its identity the token's (a virtualized list reuses a handle and its bounds for another row).
+    func fallbackTargetHolds() -> Bool {
+      let again = ElementPointing(pointing.element, owner: owner)
+      guard again.point == point, again.windowFrame == pointing.windowFrame, again.windowID == pointing.windowID,
+            !again.relation.covered else { return false }
+      guard let identity else { return true }
+      guard let data = ElementSource().data(pointing.element) else { return false }
+      return ElementIdentity(data, pid: identity.pid).matches(identity, ignoringValue: true, sameElement: true, ignoringPlaceholder: true)
+    }
     try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
       try deliverClick(target, route: route, button: button, count: count, activation: route == .activation ? activation() : nil,
                        activations: heldActivations,
@@ -421,13 +432,15 @@ extension Engine {
                        targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
                        beforeActivating: {
                          try guarding.checkInFlight()
-                         // #654's fallback after route 3's refusal: the element read again, its clickable point the same
-                         // and not covered, or the refusal stands (its element route may have waited on the page).
-                         guard assist?.reason == .autoForeground, assist?.engaged == true else { return }
-                         let again = ElementPointing(pointing.element, owner: owner)
-                         guard again.point == point, again.windowFrame == pointing.windowFrame, again.windowID == pointing.windowID,
-                               !again.relation.covered else { throw AutoForegroundDeclined() }
-                       }, beforePosting: guarding.checkInFlight,
+                         // #654: behind the app, a changed element declines the fallback (route 3's refusal stands).
+                         guard automatic, assist?.engaged == true else { return }
+                         if !fallbackTargetHolds() { throw AutoForegroundDeclined() }
+                       }, beforePosting: {
+                         try guarding.checkInFlight()
+                         // #654: in front, before the last idle reading: a changed element posts nothing.
+                         guard automatic, assist?.engaged == true else { return }
+                         if !fallbackTargetHolds() { throw targetChangedInFront(app.displayName, element: true) }
+                       },
                        announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },
                        pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },
                        post: gatedPost, meta: &meta)

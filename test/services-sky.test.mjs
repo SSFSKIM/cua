@@ -1290,4 +1290,9 @@ test('#654: a press while the target app was in front is said first, from cua\'s
     assertValueFree(error);
     assert.equal(error.message.startsWith(`cua: ${FOREGROUND_PRESSED_IN_FRONT}. `), leads, `${label}: ${error.message}`);
   }
+  // A restore that timed out with a press read at its bound: both, the restore's first.
+  const both = {...NOTHING_POSTED, inputRoute: 4, foregroundRestored: false, foregroundPressedInFront: true};
+  const {service} = harness({answer: () => { const error = new EngineError('foregroundRestoreFailed', failed, both); error.code = -10005; throw error; }});
+  const error = await rejection(service.handleRpc(setValue(REF('WORK_PASSWORD'))));
+  assert.ok(error.message.startsWith(`cua: ${FOREGROUND_NOT_RESTORED}. ${FOREGROUND_PRESSED_IN_FRONT}. `), error.message);
 });

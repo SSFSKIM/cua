@@ -797,20 +797,23 @@ test('route4-auto: a doubled click, a click that did not land, no automatic reas
 test('route4-auto: a key that reached the page unreported fails; no key reaching the page is no verdict, not a pass', async () => {
   const unreported = (await autoRun({reportKeys: false})).v;
   assert.equal(unreported.result, 'FAIL');
-  assert.deepEqual(unreported.failures, ['keyInFrontReported']);
+  assert.deepEqual(unreported.failures, ['keyAfterPostReported'], 'a detector that always answers false fails');
   const none = (await autoRun({keys: [null, 'textEdit', null, null, null, null, null, null]})).v;
   assert.equal(none.result, 'NO VERDICT');
   assert.deepEqual(none.failures, []);
-  assert.match(none.unjudged.keyInFrontReported, /not exercised: no attempt of 16 put a key into the page or sent one while the page was in front/);
+  assert.match(none.unjudged.keyAfterPostReported, /not exercised: no attempt of 16 put a key into the page after the click's events/);
   assert.equal(none.checks.keyAttemptClicksAsAnswered, true);
-  // A key sent inside the measured gap exercises the report wherever it landed: reported, a pass; unreported, a failure.
-  const inGap = await autoRun({keys: [null, 'inGap', null, null, null, null, null, null]});
-  assert.equal(inGap.v.result, 'PASS', JSON.stringify(inGap.v.unjudged));
-  assert.deepEqual(inGap.v.outcome.attempts[1].keySentInGap, true);
-  assert.equal(inGap.v.outcome.attempts[1].pageGotKey, false);
-  // Unreported but in the person's TextEdit, not on the page: the key went where it belonged (run 47642679498).
-  const inGapUnreported = (await autoRun({keys: [null, 'inGap', null, null, null, null, null, null], reportKeys: false})).v;
-  assert.equal(inGapUnreported.result, 'PASS', JSON.stringify(inGapUnreported.failures));
+  // A key sent in the gap that landed in the person's TextEdit exercises nothing, reported or not: still no verdict.
+  for (const reportKeys of [true, false]) {
+    const inGap = (await autoRun({keys: [null, 'inGap', null, null, null, null, null, null], reportKeys})).v;
+    assert.equal(inGap.result, 'NO VERDICT', String(reportKeys));
+    assert.equal(inGap.outcome.attempts[1].afterPost, false);
+  }
+  // Stops at the posting boundary alone are judged apart and do not exercise the gap's check.
+  const before = (await autoRun({keys: [null, 'before', null, null, null, null, null, null]})).v;
+  assert.equal(before.result, 'NO VERDICT');
+  assert.equal(before.checks.keyBeforePostReported, true);
+  assert.deepEqual(before.outcome.keysOnPage, {afterPost: 0, beforePost: 1});
   // The intervention guard's stop with the notice at its end reports the key too (run 47642679498's attempts 4, 14, 16).
   const changed = {ok: false, errorName: 'userIntervened', message: "Computer Use server error -10016: The user changed '/A.app'. Re-query the latest state. The action was stopped part-way. What may have taken effect: the app brought to the front for its foreground click. Nothing was undone. A key or mouse button was pressed on this Mac while '/A.app' was in front for its click, so that",
     meta: {interruption: {phase: 'inFlight', effects: ['foregroundActivation']}, foregroundPressedInFront: true}};
@@ -910,7 +913,7 @@ test('route4-auto page server: the page at /, beacons kept in arrival order, any
   const {steps, v} = await autoRun({keys: [null, null, null, null, null, null, null, null]});
   const md = renderAuto({result: v.result, engine: {engineVersion: '0.4.0', build: 'b'.repeat(64)}, steps, verdict: v});
   for (const name of Object.keys(v.checks)) assert.match(md, new RegExp(`- ${name}: `));
-  assert.match(md, /keyInFrontReported: no verdict \(not exercised/);
+  assert.match(md, /keyAfterPostReported: no verdict \(not exercised/);
   assert.match(md, /min 42, median 43, max 44/);
   assert.match(md, /attempt 8: probe not in front/);
   assert.match(md, /opted out \(route 3\): backgroundClickRefused \(code -10005\)/);

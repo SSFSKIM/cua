@@ -10,7 +10,8 @@
 // ACTIVATION_MARGIN_MS (an activation handed back inside an action is still one); and its route is not 4, unless the
 // scene's family is one whose route 4 the owner accepted (OWNER_ACCEPTED), or the engine took route 4 on its own for a
 // click route 3 refused (#654, the act's `cua/foregroundReason` "autoForeground"), which the owner accepted on every
-// family (2026-12-06): such a row is declared `route4-accepted`, never counted as interference. An activation of the driven app at its
+// family (2026-12-06): such a row is declared `route4-accepted`, never counted as interference, but only when the front,
+// the top window, the focus and the window order read as before it; an assist that leaves the person elsewhere fails. An activation of the driven app at its
 // launch (a launch-path row) is recorded with a declared cause for the owner's acceptance, as the spec rules for a
 // family that activates itself at launch, rather than as a pass.
 import {SCENES} from '../repl-parity/scenes-mac.mjs';
@@ -163,7 +164,9 @@ export function judgeInterference({before, after, activations = [], inputRoute =
   const reasons = Array.isArray(foregroundReason) ? foregroundReason : [foregroundReason];
   const route4 = routes.includes(4);
   const route4Auto = route4 && routes.every((route, i) => route !== 4 || reasons[i] === 'autoForeground');
-  const route4Accepted = route4 && (accepted.route4.includes(family) || route4Auto);
+  // Accepted only where the assist put everything back: the front, the top window (the focus and the window order in
+  // it); one that leaves the person elsewhere is interference whatever its family or reason.
+  const route4Accepted = route4 && (accepted.route4.includes(family) || route4Auto) && frontmost && topWindow;
   const own = launched ? activations.filter(e => e.bundleId === launched) : [];
   const others = activations.filter(e => !own.includes(e));
   const selfAccepted = own.length > 0 && accepted.selfActivating.includes(family);

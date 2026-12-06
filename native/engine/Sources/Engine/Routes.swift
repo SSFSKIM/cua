@@ -13,8 +13,8 @@ import Foundation
 // action, any other button or count, every coordinate click) — or route
 // 4, the foreground assist, in its place for an app the owner's per-app override names (`routes: {<bundle id>: 4}` in
 // engine.json). #654 (the owner's direction, 2026-12-06): in shared mode a click's plain left click that route 3 refuses
-// while nothing of it has reached the app (`backgroundClickRefused` before anything is posted, or an `activationFailed`
-// known before the activation's click) takes route 4 automatically, with #655's idle checks, reported with
+// with `backgroundClickRefused` before anything is posted takes route 4 automatically (an `activationFailed` does not:
+// route 3's undoing may post its kept inert click; phase 2), with #655's idle checks, reported with
 // `foregroundReason: "autoForeground"` (`autoForegroundApplies`, `deliverPointer`); `routes: {<bundle id>: 3}` opts an
 // app out and keeps the refusal. When route 3's guard has failed three actions in a row for an app, the refusal's
 // meta names the override (`routeAdvice`). A click

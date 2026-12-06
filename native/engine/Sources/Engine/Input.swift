@@ -485,7 +485,6 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
                         "The action was not performed: another click held an app in front for longer than this one could wait. Nothing was clicked; try again.")
     }
     defer { foregroundAssistLock.unlock() }
-    if foreground.reason == .autoForeground, foreground.appIsFrontmost { throw AutoForegroundDeclined() }
     foreground.engaged = true
     try beforeActivating()  // route 4's too: after the stale point's and the press route's turns, before the assist
     try foreground.run(send)
@@ -493,26 +492,26 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
       meta.note = [meta.note, pressedInFrontNotice(foreground.app)].compactMap { $0 }.joined(separator: " ")
     }
   }
-  // #654: route 3's refusal of a click nothing of which reached the app, carried by route 4 instead when the caller gave
-  // the automatic assist (`autoForegroundApplies`) and the app is not frontmost; `error` stands otherwise. Route 3's
-  // lease is given back first (an activation it ran is undone, its kept inert click outside the window and subtype 2),
-  // so the assist starts from nothing of route 3's standing and posts its events plainly.
+  // #654: route 3's refusal of a click before anything of it was posted (-10005), carried by route 4 instead when the
+  // caller gave the automatic assist (`autoForegroundApplies`); `error` stands otherwise. No lease or activation stands
+  // on that path (#282's refusal comes before subtype 1, #538's with none standing), so the assist posts its events
+  // plainly. An `activationFailed` never falls back: route 3's undoing of the activation can post its kept inert click to
+  // the process, and a click after it could be a second one (phase 2 of #654).
   let automatic = route == .activation && foreground?.reason == .autoForeground ? foreground : nil
   func fallingBack(_ error: EngineError) throws {
-    guard let automatic, !automatic.appIsFrontmost else { throw error }
+    guard let automatic else { throw error }
     _ = release?()
     release = nil
-    activation?.releaseOpenHold()
     standing = nil
     reportsArm = false
     do {
       try assisted(automatic)
     } catch is AutoForegroundDeclined {
-      // The caller's check before the activation found the target no longer where the click was aimed, or the app in
-      // front by then, or another assist held the front past the bound: nothing was activated or posted by route 4, and
-      // route 3's answer stands.
+      // Declined before anything was activated: the caller's check found the target changed, no other app was known to
+      // be in front to put back, or another assist held the front past the bound. Route 3's answer stands.
       meta.inputRoute = .activation
       meta.foregroundReason = nil
+      meta.foregroundIdle = nil
       throw error
     }
   }
@@ -544,11 +543,6 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     } catch is PointerRefused {
       try refused(backgroundClickRefused(pointer.app, engine: pointer.engine))
       return
-    } catch let error as EngineError where error.errorName == "activationFailed" && activation.guardFailedBeforeItsClick {
-      // #654: the guard failed before the activation posted a click of its own, and the click's events never go after a
-      // failed guard: nothing of the click reached the app. A failure after its activation click stands (no retry).
-      try fallingBack(error)
-      return
     }
     standing = activations.activation(of: activation.pid)
     reportsArm = standing === activation
@@ -572,9 +566,17 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
   if consumedArm, pointer.view != .acceptsFirstMouse { throw clickUnconfirmed(pointer.app, noun: pointer.noun) }
 }
 
-/// #654: thrown by a caller's `beforeActivating` when #654's fallback finds the click's target gone from its point after
-/// route 3's refusal (its element route may have waited seconds re-reading the page): route 3's answer stands instead.
+/// #654: the automatic assist declined before anything was activated (a caller's `beforeActivating` found the click's
+/// target changed since route 3's refusal, whose element route may have waited seconds re-reading the page; no other
+/// app was known to be in front; the assist lock was not had in time): route 3's answer stands instead.
 struct AutoForegroundDeclined: Error {}
+
+/// #654: the automatic assist's check at the posting boundary, the app in front, found the click's target changed since
+/// it was aimed (an app may swap a control as it comes forward): nothing is posted, and the person's app is restored.
+func targetChangedInFront(_ app: String, element: Bool) -> EngineError {
+  EngineError(name: "screenChangedSinceScreenshot",
+    "The click was not sent: '\(app)' was brought to the front for it, but \(element ? "the element moved or changed" : "what was at the point changed") by then. Observe the app again before clicking.")
+}
 
 /// #654: what a request may have done before route 3's refusal and still fall back to route 4: a scroll into view, and an
 /// activation's subtype 1 and its undoing (no click). An activation click, a focus step, a value or the action's own input
@@ -823,7 +825,7 @@ extension Engine {
             try carryAction(action, &meta)
           case .synthesized(let route):
             try synthesizedClick(pointing, route: route, button: button, count: count, app: app, appPid: appPid, guarding: guarding,
-                                 context: context, autoForeground: true, forced: forced, meta: &meta)
+                                 context: context, autoForeground: true, forced: forced, identity: target.entry.identity, meta: &meta)
           case .frontmostField(let fallback):
             // #258 (ruling 1171): the plain click while the app is in front, read again just before the events; an app
             // that lost the front by then gets main's action, nothing posted, and the record says so.
@@ -1023,9 +1025,26 @@ extension Engine {
         }
         let assist = foregroundAssist(route: route, forced: forced, button: button, count: count, automatic: true, app: app, appPid: appPid,
                                       guarding: guarding, context: context)
-        // #654: the fallback's own stale-point refusal, recorded in place of the first verdict.
-        var fallbackStalePoint: StalePointRecord?
-        defer { if let fallbackStalePoint { meta.stalePoint = fallbackStalePoint } }
+        // #654: the automatic assist's target check, behind the app before its activation and in front at the posting
+        // boundary: the window's frame unchanged (the events carry its first frame's window-local point), the point's
+        // hit the one route 3 refused (or none as before) and served by the same process, and the screenshot's guard
+        // passing at the point again.
+        let refusedHit = pointerHit
+        func fallbackTargetHolds() -> Bool {
+          guard frame(of: placed.window) == placed.windowFrame else { return false }
+          let fresh = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
+          switch (fresh.element, refusedHit) {
+          case (nil, nil): break
+          case let (now?, then?): guard CFEqual(now, then), ownerPid(of: now, fallback: appPid) == owner else { return false }
+          default: return false
+          }
+          return stalePointGuard(at: placed.point, windowOrigin: placed.windowFrame.origin, windowID: windowID,
+                                 hit: fresh.element, place: fresh.place, hitMs: fresh.ms,
+                                 rehit: { hitTest(window: placed.window, pid: appPid, at: placed.point) },
+                                 hitTest: { hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds) },
+                                 app: app, appPid: appPid, context: context).refusal == nil
+        }
+        let automatic = assist?.reason == .autoForeground
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
@@ -1036,28 +1055,15 @@ extension Engine {
                              beforeActivating: {
                                try guarding.checkInFlight()
                                guard assist?.engaged == true else { return }
-                               // #654's fallback after route 3's refusal, whose element route may have waited: the point
-                               // is checked against the screenshot again, fresh, before the app is brought forward.
                                frameBeforePost = frame(of: placed.window)
-                               if route == .activation {
-                                 // The events carry the window-local point of the window's first frame: one moved since
-                                 // declines the fallback.
-                                 guard frameBeforePost == placed.windowFrame else { throw AutoForegroundDeclined() }
-                                 let fresh = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
-                                 let again = stalePointGuard(at: placed.point, windowOrigin: placed.windowFrame.origin, windowID: windowID,
-                                                             hit: fresh.element, place: fresh.place, hitMs: fresh.ms,
-                                                             rehit: { hitTest(window: placed.window, pid: appPid, at: placed.point) },
-                                                             hitTest: { hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds) },
-                                                             app: app, appPid: appPid, context: context)
-                                 if let refusal = again.refusal {
-                                   fallbackStalePoint = again.record
-                                   throw refusal
-                                 }
-                               }
+                               // #654: behind the app, a changed target declines the fallback (route 3's refusal stands).
+                               if automatic, !fallbackTargetHolds() { throw AutoForegroundDeclined() }
                              },
                              beforePosting: {
                                try guarding.checkInFlight()
-                               if assist?.engaged != true { frameBeforePost = frame(of: placed.window) }
+                               guard assist?.engaged == true else { frameBeforePost = frame(of: placed.window); return }
+                               // #654: in front, before the last idle reading: a changed target posts nothing.
+                               if automatic, !fallbackTargetHolds() { throw targetChangedInFront(app.displayName, element: false) }
                              },
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .click(placed.point)) },
                              pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },

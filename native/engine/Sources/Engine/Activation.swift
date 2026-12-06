@@ -519,11 +519,6 @@ final class FakeActivation {
   private(set) var activated = false
   /// How long the guard held after the activation pair, for the result's meta; nil when no guard ran.
   private(set) var guardMs: Double?
-  /// #654: the guard failed (`activationFailed`) before this activation posted any click of its own: none was planned
-  /// (no point to stamp), or its inert click was kept for the release (`defersArmClick`). Only then has nothing of a
-  /// click reached the app when the failure is known, so only then may the click fall back to route 4 (`deliverPointer`):
-  /// a click at the activation point, or an early inert one, was posted before the guard ran and may have landed.
-  private(set) var guardFailedBeforeItsClick = false
   /// Set by a pointer action before its activation runs (#200): the guard ends on one stable sample and leaves its
   /// screen-update hold open for the delivery guard that follows the action's events (`deliver`).
   var holdsThroughDelivery = false
@@ -623,11 +618,6 @@ final class FakeActivation {
     let started = system.now()
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
     let needed = holdsThroughDelivery ? activationGuardStableSamplesBeforeDelivery : activationGuardStableSamples
-    // The guard's refusal, recording whether any click of the activation's own had gone by then (#654).
-    func failed(_ detail: String) -> EngineError {
-      guardFailedBeforeItsClick = clickPostedAt == nil
-      return activationFailed(detail)
-    }
     var stable = 0
     while stable < needed {
       system.sleep(activationGuardSampleMs)
@@ -635,11 +625,11 @@ final class FakeActivation {
       let front = signposted("route3.guard.frontmost") { system.frontmost() }
       if front != user {
         if let front, front == pid || front == appPid {
-          throw failed(system.reactivate(user)
+          throw activationFailed(system.reactivate(user)
             ? "the app came to the front, and the frontmost app was restored"
             : "the app came to the front, and the frontmost app could not be restored")
         }
-        throw failed("another app came to the front")
+        throw activationFailed("another app came to the front")
       }
       if let windowID, let userWindow, signposted("route3.guard.windowOrder", { system.isInFront(windowID, userWindow.id) }) {
         stable = 0
@@ -648,7 +638,7 @@ final class FakeActivation {
         stable += 1
       }
       if stable < needed && elapsed >= activationGuardTimeoutMs {
-        throw failed("the app's window did not stay behind the frontmost window within 1 s")
+        throw activationFailed("the app's window did not stay behind the frontmost window within 1 s")
       }
     }
     if holdsThroughDelivery {

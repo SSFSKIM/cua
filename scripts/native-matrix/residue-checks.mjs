@@ -202,10 +202,11 @@ const judged = (items, holds, complete, why) => (items.some(item => !holds(item)
 // for the automatic reason, the person's TextEdit frontmost again (the engine's reading and lsappinfo's), the page
 // counting exactly one trusted click, and no press reported (nobody presses on the runner; the click's own button is
 // never the person's): three times. Key in front: a keystroke probe waits for the page's window to come in front and
-// types one letter at the HID tap; every attempt in which the page got a trusted key down once the click was sent must
-// have the click's answer report it (pressReport), and no attempt's click reaches the page other than as its answer
-// says (once when it answered ok, never when nothing was posted, never twice); with no attempt putting a key into the
-// page the report is not exercised (no verdict, never a pass). Opted out: with routes {<Chrome for Testing>: 3} read by
+// types one letter at the HID tap. A key the page got after the click's events (the gap #654 detects) must be reported
+// on the success (its note), and with none the check is not exercised (no verdict, never a pass); a key the page got
+// with nothing posted must be reported by the stop (judged apart, blocking nothing when there is none); and no
+// attempt's click reaches the page other than as its answer says (once when it answered ok, never when nothing was
+// posted, never twice). Opted out: with routes {<Chrome for Testing>: 3} read by
 // the relaunched engine, the same click is refused backgroundClickRefused with nothing posted and no foreground reason,
 // the page gets no click and TextEdit stays in front. A phase stopped by a failed precondition (`problem`) leaves what it
 // did not measure without a verdict. -> {result: 'PASS' | 'FAIL' | 'NO VERDICT', ok, failures, unjudged, checks, outcome}.
@@ -215,16 +216,14 @@ export function route4AutoVerdict(steps) {
   const landsComplete = !lands.problem && clicks.length === ROUTE4_AUTO_LANDS;
   const landsWhy = lands.problem ?? `${clicks.length} of ${ROUTE4_AUTO_LANDS} clicks were sent`;
   const key = s.keyInFront ?? {}, attempts = Array.isArray(key.attempts) ? key.attempts : [];
-  // An attempt exercises the report when the page got the probe's key, or when the probe's key down went out inside the
-  // interval route 4 measured, from the click's events to the person's app frontmost again (`gapMs` is from the last
-  // idle reading, just before the events, so this window is its end or later): wherever that key landed, the person's
-  // input then may have reached the page (run 47641168176: two keys went out 36 and 88 ms after the events, inside
-  // gaps of 88 and 152 ms, and landed in TextEdit as the restore beat them).
-  const sentInGap = a => {
-    const sent = a.probe?.sentAt, started = a.answer?.meta?.startedAt, gapMs = a.answer?.meta?.foregroundIdle?.gapMs;
-    return Number.isFinite(sent) && Number.isFinite(started) && Number.isFinite(gapMs) && sent >= started && sent <= started + gapMs;
-  };
-  const exercised = attempts.filter(a => a.events?.keys > 0 || sentInGap(a));
+  // Keys the page received, judged by when they came: after the click's events (the answer is a success, its events
+  // posted), the post-to-restore gap #654 detects; before them, the stops at the posting boundary (#655's idle reading,
+  // or the intervention guard attributing the key to the app in front). A key that went to the person's TextEdit
+  // exercises neither: it reached the app it belonged to.
+  const pageGotKey = a => a.events?.keys > 0;
+  const posted = a => a.answer?.ok === true && Number.isFinite(a.answer?.meta?.startedAt);
+  const afterPost = attempts.filter(a => pageGotKey(a) && posted(a));
+  const beforePost = attempts.filter(a => pageGotKey(a) && !posted(a));
   const keyComplete = !key.problem && attempts.length === ROUTE4_AUTO_ATTEMPTS;
   const keyWhy = key.problem ?? `${attempts.length} of ${ROUTE4_AUTO_ATTEMPTS} attempts were made`;
   const out = s.optOut ?? {};
@@ -237,12 +236,13 @@ export function route4AutoVerdict(steps) {
     landsOnceOnPage: judged(clicks, c => c.events?.clicks === 1 && c.events.untrustedClicks === 0, landsComplete, landsWhy),
     landsTextEditBack: judged(clicks, c => c.frontAfter === true, landsComplete, landsWhy),
     landsNoPressReported: judged(clicks, c => c.answer?.ok !== true || (c.answer.meta?.foregroundPressedInFront === false && !PRESSED_IN_FRONT_NOTE.test(c.answer.note ?? '')), landsComplete, landsWhy),
-    // Reported, or the key in the person's TextEdit and not on the page: a key the engine read after its restore went to
-    // the app then in front (run 47642679498's attempt 8, sent 115 ms after the events inside a 132 ms gap, landed in
-    // TextEdit and the counters had not yet seen it).
-    keyInFrontReported: judged(exercised, a => pressReport(a.answer) !== null || (!(a.events?.keys > 0) && a.textEditGotKey === true),
-      keyComplete && exercised.length > 0,
-      keyComplete ? `not exercised: no attempt of ${attempts.length} put a key into the page or sent one while the page was in front` : keyWhy),
+    // The gap's detection: every key the page got after the click's events must be reported on the success (its note);
+    // with none, not exercised (no verdict, never a pass), so a detector that always answers false cannot pass.
+    keyAfterPostReported: judged(afterPost, a => pressReport(a.answer) === 'note', keyComplete && afterPost.length > 0,
+      keyComplete ? `not exercised: no attempt of ${attempts.length} put a key into the page after the click's events` : keyWhy),
+    // The posting boundary's stops, judged apart: every key the page got with no events posted must be reported by the
+    // stop. With none, nothing to judge, and it blocks no verdict (the gap's check is the one this cell exists for).
+    keyBeforePostReported: judged(beforePost, a => ['inFlight', 'notice'].includes(pressReport(a.answer)), keyComplete, keyWhy),
     keyAttemptClicksAsAnswered: judged(attempts, a => {
       const n = a.events?.clicks, posted = a.answer?.meta?.startedAt != null;
       return Number.isInteger(n) && n <= 1 && a.events.untrustedClicks === 0 && (a.answer?.ok === true ? n === 1 : posted || n === 0);
@@ -259,7 +259,8 @@ export function route4AutoVerdict(steps) {
   const gap = item => item?.answer?.meta?.foregroundIdle?.gapMs;
   const outcome = {
     gapMs: {lands: clicks.map(gap), stats: timeStats(clicks.map(gap)), attempts: attempts.map(gap).filter(Number.isFinite)},
-    attempts: attempts.map(a => ({probe: a.probe?.outcome ?? null, pageGotKey: a.events?.keys > 0, keySentInGap: sentInGap(a), keyBeforeClick: a.events?.keysBefore > 0, textEditGotKey: a.textEditGotKey ?? null,
+    keysOnPage: {afterPost: afterPost.length, beforePost: beforePost.length},
+    attempts: attempts.map(a => ({probe: a.probe?.outcome ?? null, pageGotKey: a.events?.keys > 0, afterPost: pageGotKey(a) && posted(a), keyBeforeClick: a.events?.keysBefore > 0, textEditGotKey: a.textEditGotKey ?? null,
       answer: a.answer?.ok === true ? 'ok' : a.answer?.errorName ?? null, phase: a.answer?.meta?.interruption?.phase ?? null,
       pressedInFront: a.answer?.meta?.foregroundPressedInFront ?? null, report: pressReport(a.answer), pageClicks: a.events?.clicks ?? null, gapMs: gap(a) ?? null,
       // When the probe's key went against the click's own events (both on this Mac's clock): negative, before them.

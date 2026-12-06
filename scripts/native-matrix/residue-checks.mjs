@@ -129,7 +129,7 @@ const windowMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Nu
 // is in front, the letter the keystroke probe types (keyed without a modifier on any layout the runner has), and the
 // page's title, which its observation's web area carries.
 export const ROUTE4_AUTO_LANDS = 3;
-export const ROUTE4_AUTO_ATTEMPTS = 24;
+export const ROUTE4_AUTO_ATTEMPTS = 32;
 // The plain-use lane: clicks paced as a person's, 1.5 to 3 s apart, no probe key anywhere near.
 export const ROUTE4_AUTO_PLAIN = 12;
 export const ROUTE4_AUTO_PLAIN_PACE_MS = Object.freeze([1_500, 2_400, 3_000, 1_800, 2_700, 2_000]);
@@ -164,9 +164,9 @@ export const route4AutoProbeArgs = ({pid, bounds, at, awaitFrontMs, afterFrontMs
   ...(afterFrontMs === null ? [] : ['--after-front', String(afterFrontMs)]), letter];
 // How long each attempt's probe waits once the page's window is in front before typing, cycled. The app's moment in
 // front varies from run to run (hosted: the checks before the events took 100-300 ms in some runs and little in others,
-// and the person's app comes back some 50 ms after them), so half the attempts type at once and the rest a little later
-// (run 47682163684: delays of 120 ms and more all found the front lost).
-export const ROUTE4_AUTO_AFTER_FRONT_MS = Object.freeze([0, 30, 0, 60, 0, 90, 0, 45]);
+// and the person's app comes back some 50 ms after them), so the delays are small and spread (run 47682163684: 120 ms
+// and more always found the front lost; run 47688451913: 30 to 90 ms mostly did).
+export const ROUTE4_AUTO_AFTER_FRONT_MS = Object.freeze([0, 10, 20, 5, 15, 25, 0, 12]);
 
 // The page's events of one click or attempt (the loopback server's record, in arrival order, each {type, isTrusted,
 // button?, key?, at}), counted: the trusted and untrusted clicks, the trusted key downs at or after `from` (the click's

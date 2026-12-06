@@ -9496,8 +9496,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     the person's app and answers `screenChangedSinceScreenshot`; the intervention guard is asked again after those
     reads. The last idle reading must show no press since the one before the activation, however long the checks took,
     and the app must still be frontmost (else `activationFailed`, nothing sent). A coordinate click's check: the window's frame
-    unchanged, the point's hit the one route 3 refused (hit again for up to 100 ms while a Chromium answer settles) and
-    served by the same process, the stale-point guard passing.
+    unchanged, the point's first hit the one route 3 refused and served by the same process, the stale-point guard
+    passing. A Chromium page whose first answer in front is by bounds (#442's 25-61 ms correction) can so decline an
+    unchanged page's click, reported and never posted (tech-debt-tracker; a settling re-hit was tried and reverted).
     An element click's: its point, window, frame and cover unchanged, and its identity the token's (a virtualized list
     reuses a handle and its bounds for another row; a static text's value, its only label, included).
   - Through `ForegroundAssist` with #655's checks intact; the result reports `inputRoute: 4`, `foregroundReason:
@@ -9531,7 +9532,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     - The interval, measured (`gapMs`, the last idle reading to TextEdit frontmost again) over seven runs and 104
       route-4 clicks: 3 to 352 ms, median 58, the middle 80% 18 to 167.
     - Keystroke probes (`--await-front`) typed one letter as the page's window came forward, 16 attempts a run, each
-      page key ordered by the probe's stamp and the page's against the click's posting. Two keys reached the page after
+      page key required to be reported whatever its timing, and counted toward the gap's coverage only when the probe's
+      stamp and the page's both fall strictly after the click's posting ended. Two keys reached the page after
       the click's events (0 and 31 ms, gaps of 32 and 111 ms) and each click answered `foregroundPressedInFront` with
       the note; five reached it with nothing posted, each stopped in flight with the press notice; one landed in
       TextEdit and was reported all the same. Run 47669063707 (05468cb92) had four after the events, all reported, and

@@ -797,11 +797,20 @@ test('route4-auto: a doubled click, a click that did not land, no automatic reas
 test('route4-auto: a key that reached the page unreported fails; no key reaching the page is no verdict, not a pass', async () => {
   const unreported = (await autoRun({reportKeys: false})).v;
   assert.equal(unreported.result, 'FAIL');
-  assert.deepEqual(unreported.failures, ['keyAfterPostReported'], 'a detector that always answers false fails');
+  assert.deepEqual(unreported.failures, ['keysOnPageReported', 'keyAfterPostReported'], 'a detector that always answers false fails');
+  // The review's reproduction: a trusted key on the page before a successful click's events, unreported, fails, whatever
+  // its timing bucket.
+  const unreportedEarly = await autoRun();
+  const ok = unreportedEarly.steps.keyInFront.attempts.find(a => a.events?.keys > 0 && a.answer?.ok === true);
+  ok.probe.sentAt = ok.answer.meta.startedAt - 500;
+  ok.events.keyTimes = [ok.answer.meta.startedAt - 400];
+  ok.answer.meta.foregroundPressedInFront = false;
+  delete ok.answer.note;
+  assert.ok(route4AutoVerdict(unreportedEarly.steps).failures.includes('keysOnPageReported'));
   const none = (await autoRun({keys: [null, 'textEdit', null, null, null, null, null, null]})).v;
   assert.equal(none.result, 'NO VERDICT');
   assert.deepEqual(none.failures, []);
-  assert.match(none.unjudged.keyAfterPostReported, /not exercised: no attempt of 16 put a key into the page after the click's events/);
+  assert.match(none.unjudged.keyAfterPostReported, /not exercised: no attempt of 16 put a key into the page after the click's posting ended/);
   assert.equal(none.checks.keyAttemptClicksAsAnswered, true);
   // A key sent in the gap that landed in the person's TextEdit exercises nothing, reported or not: still no verdict.
   for (const reportKeys of [true, false]) {
@@ -812,8 +821,8 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   // Stops at the posting boundary alone are judged apart and do not exercise the gap's check.
   const before = (await autoRun({keys: [null, 'before', null, null, null, null, null, null]})).v;
   assert.equal(before.result, 'NO VERDICT');
-  assert.equal(before.checks.keyBeforePostReported, true);
-  assert.deepEqual(before.outcome.keysOnPage, {afterPost: 0, beforePost: 1, unqualified: 0});
+  assert.equal(before.checks.keysOnPageReported, true);
+  assert.deepEqual(before.outcome.keysOnPage, {all: 1, afterPost: 0, unposted: 1, unqualified: 0});
   // Ordered by the stamps, not by the request: probes stamped 500 ms before the click's events, whose keys the page then
   // got, are unqualified, and the gap's check is not exercised by them (the review's sixteen early probes).
   const early = await autoRun();
@@ -826,6 +835,15 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   const disagree = await autoRun();
   for (const a of disagree.steps.keyInFront.attempts) if (a.events?.keys > 0 && a.answer?.ok === true) a.events.keyTimes = [a.answer.meta.startedAt - 1];
   assert.equal(route4AutoVerdict(disagree.steps).outcome.keysOnPage.afterPost, 0);
+  // Against the end of the posting, strictly: a key stamped in the posting's last millisecond is unqualified.
+  const same = await autoRun();
+  for (const a of same.steps.keyInFront.attempts) if (a.events?.keys > 0 && a.answer?.ok === true) {
+    a.probe.sentAt = a.answer.meta.endedAt;
+    a.events.keyTimes = [a.answer.meta.endedAt + 5];
+  }
+  const sameV = route4AutoVerdict(same.steps);
+  assert.equal(sameV.outcome.keysOnPage.afterPost, 0);
+  assert.equal(sameV.result, 'NO VERDICT');
   // The intervention guard's stop with the notice at its end reports the key too (run 47642679498's attempts 4, 14, 16).
   const changed = {ok: false, errorName: 'userIntervened', message: "Computer Use server error -10016: The user changed '/A.app'. Re-query the latest state. The action was stopped part-way. What may have taken effect: the app brought to the front for its foreground click. Nothing was undone. A key or mouse button was pressed on this Mac while '/A.app' was in front for its click, so that",
     meta: {interruption: {phase: 'inFlight', effects: ['foregroundActivation']}, foregroundPressedInFront: true}};

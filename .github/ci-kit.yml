@@ -408,3 +408,54 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve
       HOME="$H" node scripts/native-matrix/route4-auto-hosted.mjs --out route4-auto-out
     artifacts: ["route4-auto-out/**"]
+  # #663: keys held to the element they were meant for, live (scripts/native-matrix/focus-anchor-hosted.mjs): the run's
+  # own engine built and approved in a disposable home, as route4-idle does, the Electron fixture on its key-log page
+  # behind the person's TextEdit, every key judged by the page's own log in event order. A palette ⌘K focuses 30-80 ms
+  # after: every key of the type_text sent at once lands in it; a page moving focus mid-type_text stops the keys within
+  # one interval of the move reaching Accessibility; a Return after the page moved focus is refused; the fixture
+  # activated mid-type_text stops it. Controls: a route-3 ⌘K, an autofocus already done, a steady field, the person typing
+  # in TextEdit meanwhile. Dispatch only: `ci-gate <sha> --gates focus-anchor`.
+  - name: focus-anchor
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "focus-anchor: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-focus-anchor-home.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/focus-anchor-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve
+      HOME="$H" node scripts/native-matrix/focus-anchor-hosted.mjs --out focus-anchor-out
+    artifacts: ["focus-anchor-out/**"]
+  # #664: input to a window on another Space or a minimized page refused, value presses confirmed, live
+  # (scripts/native-matrix/space-minimized-hosted.mjs): the Electron fixture's tab row clicked by token on screen (the
+  # selected tab, a tab whose click does nothing, an unselected tab), minimized (refused; an AppKit checkbox in a
+  # minimized window still acts) and on a real second Space made by #367's route (the window fullscreen, entered, left):
+  # the click and a type_text refused, nothing reaching the page, the same click on screen the control. Dispatch only:
+  # `ci-gate <sha> --gates space-minimized`.
+  - name: space-minimized
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "space-minimized: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-space-minimized-home.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/space-minimized-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve
+      HOME="$H" node scripts/native-matrix/space-minimized-hosted.mjs --out space-minimized-out
+    artifacts: ["space-minimized-out/**"]

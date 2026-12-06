@@ -40,6 +40,12 @@ export const FIXTURE_CONTROLS = Object.freeze([
 // page's pair (./scene-page.mjs POINTERDOWN). Only the native matrix's run passes it (../plan.mjs
 // MATRIX_SCENE_ARGS); without it the fixture is the one every recording was taken on.
 export const POINTERDOWN_SWITCH = '--cua-fixture-page=pointerdown';
+// The switch that loads the fixture's key-log page (#663, #664's hosted cells; ./electron/keylog.js): two fields, a
+// palette ⌘K opens, a tab row, every key down logged in event order to FIXTURE_KEYLOG_FILE in the user-data directory,
+// and the harness's requests read from FIXTURE_CONTROL_FILE there. Only ../focus-space-stage.mjs passes it.
+export const KEYLOG_SWITCH = '--cua-fixture-page=keylog';
+export const FIXTURE_KEYLOG_FILE = 'cua-fixture-keylog.jsonl';
+export const FIXTURE_CONTROL_FILE = 'cua-fixture-control.json';
 // The switch that makes the fixture's window its app's key window once shown (./electron/main.js; the key-window
 // requirement, ruling 1169's addition): the harness's `up` passes it on both sides alike
 // (../../repl-parity/scenes-mac.mjs electronArgs); a launch without it (the matrix's launch row) takes nothing.

@@ -419,7 +419,14 @@ extension Engine {
                        activations: heldActivations,
                        foreground: assist, pointer: pointer,
                        targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
-                       beforeActivating: guarding.checkInFlight, beforePosting: guarding.checkInFlight,
+                       beforeActivating: {
+                         try guarding.checkInFlight()
+                         // #654's fallback after route 3's refusal: the element read again, its clickable point the same
+                         // and not covered, or the refusal stands (its element route may have waited on the page).
+                         guard assist?.reason == .autoForeground, assist?.engaged == true else { return }
+                         let again = ElementPointing(pointing.element, owner: owner)
+                         guard again.point == point, !again.relation.covered else { throw AutoForegroundDeclined() }
+                       }, beforePosting: guarding.checkInFlight,
                        announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },
                        pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },
                        post: gatedPost, meta: &meta)

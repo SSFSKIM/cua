@@ -171,6 +171,24 @@ final class AutoForegroundTests: XCTestCase {
     XCTAssertEqual(clickMeta.wire["foregroundReason"] as? String, "autoForeground")
   }
 
+  /// The caller's check before the fallback's activation (the target read again after route 3's refusal, whose element
+  /// route may have waited) declines it: route 3's refusal stands, nothing activated or posted.
+  func testADeclinedFallbackLeavesRouteThreesRefusal() {
+    let seam = seam()
+    var clickMeta = meta()
+    let assist = automatic(seam)
+    XCTAssertThrowsError(try deliverClick(ClickTarget(point: point, windowFrame: window, windowID: 41, pid: target), route: .activation, button: .left,
+                                          count: 1, activation: chrome(seam), activations: activations, foreground: assist, pointer: webArea(),
+                                          targetActive: { false }, beforeActivating: { if assist.engaged { throw AutoForegroundDeclined() } },
+                                          post: seam.system.post, meta: &clickMeta)) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "backgroundClickRefused")
+    }
+    XCTAssertEqual(seam.posts.count, 0)
+    XCTAssertEqual(seam.reactivated, [])
+    XCTAssertEqual(clickMeta.inputRoute, .activation)
+    XCTAssertNil(clickMeta.foregroundReason)
+  }
+
   // MARK: Once anything of the click may have reached the app, the answer stands
 
   /// Route 3's guard failing after its activation clicked the activation point (Electron's, inside the frame): that click
@@ -258,6 +276,17 @@ final class AutoForegroundTests: XCTestCase {
     let idle = try XCTUnwrap(clickMeta.foregroundIdle)
     XCTAssertNotNil(idle.afterRestoreMs)
     XCTAssertGreaterThanOrEqual(idle.gapMs ?? -1, 5)
+  }
+
+  /// An app that never came to the front received none of the person's presses: nothing is read or reported.
+  func testNoPressIsReportedForAnAppThatNeverCameToTheFront() {
+    let seam = GuardSeam(frontmost: user, reactivates: false)
+    let assist = automatic(seam)
+    var polls = 0
+    seam.onFrontmostRead = { polls += 1; if polls == 4 { seam.keyPressedAt = seam.clock } }  // a key during the activation's poll
+    XCTAssertThrowsError(try assist.run { _ in XCTFail("nothing delivered") })
+    XCTAssertNotNil(seam.keyPressedAt)
+    XCTAssertNil(assist.pressedWhileInFront)
   }
 
   /// The click's own button, which the HID state may count, is never the person's; nor is a press after the restore.

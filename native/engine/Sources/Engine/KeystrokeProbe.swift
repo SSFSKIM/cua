@@ -605,7 +605,14 @@ extension Probe {
     let focus = liveFocusSource()
     // The front window the named one, or the sheet on it through which it holds the keyboard (ruling 1383), judged as
     // the gate judges it (`frontHolds` by `focusHold`), once its title is bound and before anything is sent.
-    let frontHeld = { frontWindow().map { frontHolds($0, named: named, hold: focusHold(named: named, title: title, focus: focus.reading())) } ?? false }
+    let windowHeld = { frontWindow().map { frontHolds($0, named: named, hold: focusHold(named: named, title: title, focus: focus.reading())) } ?? false }
+    // Awaiting the front (#654), the named window's application must be the frontmost one too, read fresh as the gate
+    // reads it: the window list alone can put the named window first while another application holds the keyboard
+    // (the hosted cell's first run, 47640087848: every probe refused at its gate with TextEdit frontmost).
+    let frontHeld = {
+      windowHeld() && (request.awaitFrontMs == nil || freshFrontmost(service: serviceMainRunLoop, notified: { activated.pid },
+                                                                     property: { NSWorkspace.shared.frontmostApplication?.processIdentifier }) == request.pid)
+    }
     guard awaitFront(request.awaitFrontMs, now: unixMilliseconds, sleep: { usleep(500) }, holds: frontHeld) else {
       if let bound = request.awaitFrontMs { return emit(["error": "the named window did not come in front within \(bound) ms; nothing was sent"], status: 4) }
       return emit(["error": "the front window is not the named one; nothing was sent"], status: 4)

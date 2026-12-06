@@ -496,7 +496,15 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     activation?.releaseOpenHold()
     standing = nil
     reportsArm = false
-    try assisted(automatic)
+    do {
+      try assisted(automatic)
+    } catch is AutoForegroundDeclined {
+      // The caller's check before the activation found the target no longer where the click was aimed: nothing was
+      // activated or posted by route 4, and route 3's answer stands.
+      meta.inputRoute = .activation
+      meta.foregroundReason = nil
+      throw error
+    }
   }
   // #282's and #538's refusal, nothing posted: the pointer's element route when it has one, else `refusal`. A
   // `backgroundClickRefused` from either, with nothing of the request's input, focus or activation click reached since
@@ -553,6 +561,10 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
   }
   if consumedArm, pointer.view != .acceptsFirstMouse { throw clickUnconfirmed(pointer.app, noun: pointer.noun) }
 }
+
+/// #654: thrown by a caller's `beforeActivating` when #654's fallback finds the click's target gone from its point after
+/// route 3's refusal (its element route may have waited seconds re-reading the page): route 3's answer stands instead.
+struct AutoForegroundDeclined: Error {}
 
 /// #654: what a request may have done before route 3's refusal and still fall back to route 4: a scroll into view, and an
 /// activation's subtype 1 and its undoing (no click). An activation click, a focus step, a value or the action's own input
@@ -1010,7 +1022,18 @@ extension Engine {
                              // app is in front for the posting alone (#655); #654's fallback engages the assist first.
                              beforeActivating: {
                                try guarding.checkInFlight()
-                               if assist?.engaged == true { frameBeforePost = frame(of: placed.window) }
+                               guard assist?.engaged == true else { return }
+                               // #654's fallback after route 3's refusal, whose element route may have waited: the point
+                               // is checked against the screenshot again, fresh, before the app is brought forward.
+                               if route == .activation {
+                                 let fresh = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
+                                 if let refusal = stalePointGuard(at: placed.point, windowOrigin: placed.windowFrame.origin, windowID: windowID,
+                                                                  hit: fresh.element, place: fresh.place, hitMs: fresh.ms,
+                                                                  rehit: { hitTest(window: placed.window, pid: appPid, at: placed.point) },
+                                                                  hitTest: { hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds) },
+                                                                  app: app, appPid: appPid, context: context).refusal { throw refusal }
+                               }
+                               frameBeforePost = frame(of: placed.window)
                              },
                              beforePosting: {
                                try guarding.checkInFlight()

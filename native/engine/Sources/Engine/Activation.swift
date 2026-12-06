@@ -201,6 +201,12 @@ struct ActivationSystem {
   /// Seconds since the last input of any type on the HID system state: a person's input since an action's events stops
   /// the delivery guard's repairs after the hold's release.
   var secondsSinceInput: () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) }
+  /// Seconds since the last key down or mouse button down machine-wide on the HID system state (no Input Monitoring
+  /// needed; moves and scrolls do not count): route 4's idle check (#655, ForegroundAssist).
+  var secondsSincePress: () -> Double = {
+    [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+      .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+  }
   /// Runs `work` after the given milliseconds on another thread: the after-action watch's samples, whose window-order
   /// reads and repairs (an AXRaise) may block up to the AX timeout, so never on the hold's release queue.
   var schedule: (Double, @escaping @Sendable () -> Void) -> Void = { ms, work in

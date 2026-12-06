@@ -8,9 +8,10 @@ import Foundation
 // app does not believe it has focus (FocusHold.swift); clicks by route 1 where the element advertises the action and
 // the hit-test gate passes (route 3's held activation first when the app does not believe it has focus), else by route
 // 3, whose failed guard is refused as activationFailed with the click's own events never posted, or by route 4 in its
-// place for an app the owner's override names (ForegroundAssist.swift). The engine never activates an app on its own,
-// never moves the real pointer, posts to the process that owns the target element, and refuses a target served by a
-// forbidden process before anything is posted (OwnerPolicy.swift). Every input request passes the intervention guard
+// place for an app the owner's override names (ForegroundAssist.swift), refused while the person is pressing keys or
+// buttons anywhere on the Mac (#655). The engine never activates an app on its own, never moves the real pointer, posts
+// to the process that owns the target element, and refuses a target served by a forbidden process before anything is
+// posted (OwnerPolicy.swift). Every input request passes the intervention guard
 // (Intervention.swift) before anything is posted, and a sequence checks it again between its events: between the
 // activation and the click, between the presses of a key sequence, between the characters of typed text. Every result
 // and every error raised after the arguments validate carries the input meta (Interfaces, EngineProtocol): {inputRoute,
@@ -141,6 +142,8 @@ struct InputMeta {
   var routeAdvice: String?
   /// Route 4 only: whether the user's key window is the one it was before the foreground assist (ForegroundAssist).
   var keyWindowRestored: Bool?
+  /// Route 4 only: the machine-wide idle readings before its activation and before its events (#655, ForegroundAssist).
+  var foregroundIdle: ForegroundIdleRecord?
   /// Route 3's pointer actions: what the delivery guard after the action's events saw and did (#200); nil when none ran.
   var delivery: DeliveryGuardOutcome?
   /// #538: a shared pointer refused before its events, no activation standing and another app in front, with the
@@ -254,6 +257,7 @@ struct InputMeta {
     if let keyTargetCutOff, startedAt != nil { wire["keyTargetCutOff"] = ["pid": Int(keyTargetCutOff)] }
     if let routeAdvice { wire["routeAdvice"] = routeAdvice }
     if let keyWindowRestored { wire["keyWindowRestored"] = keyWindowRestored }
+    if let foregroundIdle { wire["foregroundIdle"] = foregroundIdle.wire }
     if let delivery { wire["delivery"] = delivery.wire }
     if let pointerRefusal { wire["pointerRefusal"] = pointerRefusal.wire }
     if let paste { wire["paste"] = paste.wire }
@@ -468,7 +472,10 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     } else { postEvents() }
   }
   if route == .foreground, let foreground {
-    defer { meta.keyWindowRestored = foreground.keyWindowRestored }  // on a restore failure too
+    defer {  // on a refusal or a restore failure too
+      meta.keyWindowRestored = foreground.keyWindowRestored
+      meta.foregroundIdle = foreground.idle
+    }
     try foreground.run(send)
   } else {
     do {
@@ -930,7 +937,7 @@ extension Engine {
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
-                             foreground: route == .foreground ? ForegroundAssist(appPid: appPid) : nil, pointer: pointer,
+                             foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
                              targetActive: { NSRunningApplication(processIdentifier: owner)?.isActive == true },
                              beforeActivating: guarding.checkInFlight,
                              beforePosting: { try guarding.checkInFlight(); frameBeforePost = frame(of: placed.window) },

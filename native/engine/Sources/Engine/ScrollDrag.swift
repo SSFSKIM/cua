@@ -192,7 +192,7 @@ extension Engine {
       try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
         try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
           try deliverPointer(to: owner, route: route, activation: activation, activations: heldActivations, postsLeftMouseDown: true,
-                             foreground: route == .foreground ? ForegroundAssist(appPid: appPid) : nil, pointer: pointer,
+                             foreground: route == .foreground ? ForegroundAssist(appPid: appPid, app: guarding.app) : nil, pointer: pointer,
                              beforeActivating: guarding.checkInFlight, beforePosting: guarding.checkInFlight,
                              announce: { cursor.act(connection: context.connection.id, app: app.key, window: windowID, .drag([start.point, end.point])) },
                              pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },

@@ -104,8 +104,11 @@ func stillPressing(_ app: String, activated: Bool) -> EngineError {
                       sentence: "The user is still interacting with '\(app)' or another app: \(what). Wait 5 seconds and retry.").error
 }
 
-/// Serializes route 4 across connections (#654): each assist reads the frontmost app as the user's and restores it.
-private let foregroundAssistLock = NSLock()
+/// Serializes route 4 across connections (#654): each assist reads the frontmost app as the user's and restores it, so
+/// one is taken from before its caller's last checks to after its restore (`deliverPointer`), waited for at most
+/// `foregroundAssistWaitMs`: two assists' activation and restore bounds, past which the click is not sent.
+let foregroundAssistLock = NSLock()
+let foregroundAssistWaitMs: Double = 3 * foregroundWaitMs
 
 /// Said at the end of a failed delivery's answer when the user's app did not come back either.
 let foregroundRestoreFailedNotice = "The app that was frontmost before could not be brought back within 1 s; the user may be left looking at this app."
@@ -163,10 +166,6 @@ final class ForegroundAssist {
   /// restored, and its check passes. A failed delivery's error comes first, ending with the restore's failure when the
   /// restore did not take either; a restore that did not take is reported after a delivery that succeeded.
   func run(_ deliver: (_ beforePosting: () throws -> Void) throws -> Void) throws {
-    // One assist at a time engine-wide (#654: any shared click may now take one): another's activation read as this
-    // one's user's app would be restored over the person's.
-    foregroundAssistLock.lock()
-    defer { foregroundAssistLock.unlock() }
     let previous = system.frontmost()
     guard let previous, previous != appPid else {
       try deliver {}
@@ -178,7 +177,7 @@ final class ForegroundAssist {
     activated = true
     var refusedInFront = false  // the reading at the posting boundary refused: its answer already names the press
     var postedAt: Double?
-    var cameToFront = false
+    var cameToFront = false  // the app was seen in front: the person's presses may have reached it
     let delivered = Result {
       _ = system.reactivate(appPid)
       cameToFront = comesToFront(appPid)
@@ -197,7 +196,9 @@ final class ForegroundAssist {
       }
       postedAt = system.now()  // the delivery returned: its events are out
     }
-    // The presses are read only where the app was in front: one that never came forward received none of them.
+    // The presses are read only where the app was in front: one that never came forward received none of them. An
+    // activation that took effect after its poll gave up is seen as the restore starts.
+    if system.frontmost() == appPid { cameToFront = true }
     let restored = restore(previous, window: userWindow?.element) { if cameToFront { readPressesAfter(postedAt: postedAt) } }
     self.restored = restored
     readKeyWindow(previous, before: userWindow?.id)
@@ -228,10 +229,13 @@ final class ForegroundAssist {
   /// events' posting (`postedAt`, nil when none went).
   private func readPressesAfter(postedAt: Double?) {
     guard let lastReadingAt else { return }
-    // The counters first, then the clock: a press between the two reads younger than the stretch it is judged against.
-    let key = system.secondsSinceKeyPress() * 1000, button = system.secondsSinceButtonPress() * 1000, now = system.now()
+    // The counters bracketed by the clock, each judged on the side that errs safe: a key against the later read (a press
+    // between the reads still counts), a button against the earlier (the click's own down never counts).
+    let before = system.now()
+    let key = system.secondsSinceKeyPress() * 1000, button = system.secondsSinceButtonPress() * 1000
+    let now = system.now()
     pressedWhileInFront = pressedInFront(keyIdleMs: key, buttonIdleMs: button, sinceReadingMs: now - lastReadingAt,
-                                         sincePostMs: now - (postedAt ?? lastReadingAt))
+                                         sincePostMs: before - (postedAt ?? lastReadingAt))
     idle?.afterRestoreMs = Int(min(min(key, button), Double(Int32.max)).rounded(.down))
     idle?.gapMs = Int((now - lastReadingAt).rounded())
   }

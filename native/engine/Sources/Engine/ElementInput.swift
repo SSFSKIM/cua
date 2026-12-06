@@ -425,7 +425,8 @@ extension Engine {
                          // and not covered, or the refusal stands (its element route may have waited on the page).
                          guard assist?.reason == .autoForeground, assist?.engaged == true else { return }
                          let again = ElementPointing(pointing.element, owner: owner)
-                         guard again.point == point, !again.relation.covered else { throw AutoForegroundDeclined() }
+                         guard again.point == point, again.windowFrame == pointing.windowFrame, again.windowID == pointing.windowID,
+                               !again.relation.covered else { throw AutoForegroundDeclined() }
                        }, beforePosting: guarding.checkInFlight,
                        announce: { cursor.act(connection: connection, app: app.key, window: pointing.windowID, .click(point)) },
                        pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },

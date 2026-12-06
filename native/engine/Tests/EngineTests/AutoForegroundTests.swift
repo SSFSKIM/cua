@@ -189,6 +189,28 @@ final class AutoForegroundTests: XCTestCase {
     XCTAssertNil(clickMeta.foregroundReason)
   }
 
+  /// Another assist holding the front past the bound (#654's one-at-a-time lock): the fallback is not taken, route 3's
+  /// refusal stands, nothing activated or posted.
+  func testAFallbackThatCannotTakeTheForegroundLockLeavesTheRefusal() {
+    let seam = seam()
+    var clickMeta = meta()
+    let held = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async {
+      foregroundAssistLock.lock()
+      held.signal()
+      done.wait()
+      foregroundAssistLock.unlock()
+    }
+    held.wait()
+    defer { done.signal() }
+    XCTAssertThrowsError(try click(seam, activation: chrome(seam), foreground: automatic(seam), pointer: webArea(), meta: &clickMeta)) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "backgroundClickRefused")
+    }
+    XCTAssertEqual(seam.posts.count, 0)
+    XCTAssertEqual(seam.reactivated, [])
+    XCTAssertEqual(clickMeta.inputRoute, .activation)
+  }
+
   // MARK: Once anything of the click may have reached the app, the answer stands
 
   /// Route 3's guard failing after its activation clicked the activation point (Electron's, inside the frame): that click

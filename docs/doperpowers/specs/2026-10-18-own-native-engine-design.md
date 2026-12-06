@@ -9441,6 +9441,34 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - The 10% beat of part 5 and acceptance 5 stays in the three-point report as a goal. A missed beat is reported, not
     a fork, unless the row also regresses.
   Date/Author: 2026-12-05, the owner; recorded by cursor235.
+- Decision (#655, 2026-12-06; the design session's direction after the owner's O3 Discord case, three review rounds,
+  the last clean): **route 4 refuses while the person is pressing keys or buttons anywhere on the Mac.** Before this,
+  `ForegroundAssist` brought the app to the front with no check, and the intervention guard counts only events
+  attributed to a driven app. So a key the person typed in their own app could land in the brought-forward app.
+  Engine 0.3.8.
+  - The reading is machine-wide: the smallest `CGEventSource.secondsSinceLastEventType(.hidSystemState, …)` over key
+    down and the three mouse downs (`ActivationSystem.secondsSincePress`; moves and scrolls don't count, and no Input
+    Monitoring is needed). The bound is `foregroundPressIdleMs` = 1000 ms. A typist's gap between keys is well under a
+    second, so a second without a press is a pause. The bound is to be revised from a measurement of typing gaps.
+  - It is checked early, again immediately before the activation (after the AX read of the person's window), and a
+    last time at the posting boundary, after the events are made and before they go out. The posting-boundary check
+    covers element clicks, coordinate clicks and drags. A coordinate click's diagnostic frame read runs before the
+    activation for route 4, behind the stale-point refusal. An app already frontmost takes no reading.
+  - A refusal before the activation is userIntervened with the still-interacting sentence ("… or another app"), phase
+    beforeAction, no effects. One after it is phase inFlight with the effect `foregroundActivation`, which the secret
+    wrapper classes as preparation.
+  - The meta adds `foregroundIdle {beforeActivationMs, beforePostMs?}` and `foregroundRestored`. A failed restore is
+    appended to that same answer. The secret wrapper leads with a fixed notice when `foregroundRestored` is false: the
+    person may be looking at, and typing into, the target. `activationFailed` no longer claims the frontmost app was
+    restored.
+  - Hosted proof: the dispatch-only ci-kit gate `route4-idle`, run 47634004624 on 18071ec47.
+    - With probe keystrokes going into the person's TextEdit, the click was refused before anything was activated,
+      and nothing reached the fixture.
+    - Back-to-back clicks 78 ms and 643 ms after the engine's own posts read 2.3 s and 3.0 s idle. So the engine's own
+      pid-posted events don't reset the counters.
+  - Not checked: the interval between the post and the restore, which is the click's own events plus the restore's
+    poll.
+  Date/Author: 2026-12-06, cursor235's builder for #655.
 
 ## Outcomes & Retrospective
 

@@ -639,3 +639,28 @@ test('route4-idle: no override, or a click outside the typing, has no verdict', 
   assert.equal(v.valid, false);
   assert.match(v.invalid, /while the typing went on/);
 });
+
+// The control proves its claim only with its times (the re-review of 5fa31054f..74d07e3f1): each click's own events
+// within the bound of the engine's previous posting, and each reading longer than that window.
+test('route4-idle: a control posted past the bound, or missing a time, has no verdict; a reading no longer than its window fails', async () => {
+  const passing = async () => (await route4IdleCheck({record: {fixture: IDLE_FIXTURE, textEdit: IDLE_TEXTEDIT}, io: idleWorld().io})).steps;
+  const late = await passing();
+  // Received at once but posted 1.5 s after the click before it: the readings may postdate the window's end.
+  late.controlClicks[1].meta.startedAt = late.controlClicks[0].meta.endedAt + 1_500;
+  late.controlClicks[1].meta.receivedAt = late.controlClicks[0].meta.endedAt + 5;
+  assert.equal(route4IdleVerdict(late).valid, false);
+  for (const drop of [s => { s.typeText.meta.endedAt = null; }, s => { s.controlClicks[0].meta.endedAt = undefined; }, s => { s.controlClicks[1].meta.startedAt = null; }]) {
+    const missing = await passing();
+    drop(missing);
+    const v = route4IdleVerdict(missing);
+    assert.equal(v.valid, false, JSON.stringify(v.outcome.controlWindowsMs));
+    assert.equal(v.ok, false);
+  }
+  const reset = await passing();
+  // A reading no longer than the time since the engine's own previous post: what a reset by that post would read.
+  const window = reset.controlClicks[0].meta.startedAt - reset.typeText.meta.endedAt;
+  reset.controlClicks[0].meta.foregroundIdle = {beforeActivationMs: 1_000 + window, beforePostMs: window};
+  const v = route4IdleVerdict(reset);
+  assert.equal(v.valid, true, v.invalid);
+  assert.deepEqual(v.failures, ['controlClicksNotRefused']);
+});

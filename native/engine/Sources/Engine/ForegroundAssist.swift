@@ -92,6 +92,10 @@ final class ForegroundAssist {
   private(set) var idle: ForegroundIdleRecord?
   /// Whether `run` activated the app (a step that may have taken effect, `InputEffect.foregroundActivation`).
   private(set) var activated = false
+  /// After `run`: whether the user's app was frontmost again within the bound; nil when no restore ran. Carried in the
+  /// input meta (`foregroundRestored`), value-free, so a reader that withholds the message (the secret wrapper) still
+  /// knows the user may be left in front of this app.
+  private(set) var restored: Bool?
 
   init(appPid: pid_t, app: String, system: ActivationSystem = ActivationSystem()) {
     self.appPid = appPid
@@ -127,6 +131,7 @@ final class ForegroundAssist {
       }
     }
     let restored = restore(previous, window: userWindow?.element)
+    self.restored = restored
     readKeyWindow(previous, before: userWindow?.id)
     if case .failure(let error) = delivered {
       guard !restored, let error = error as? EngineError else { throw error }

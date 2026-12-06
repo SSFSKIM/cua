@@ -349,8 +349,46 @@ final class ForegroundIdleTests: XCTestCase {
       XCTAssertEqual(error.errorName, "userIntervened")
       XCTAssertTrue(error.message.hasSuffix(foregroundRestoreFailedNotice), error.message)
       XCTAssertTrue(error.message.contains("What may have taken effect: the app brought to the front"), error.message)
+      XCTAssertEqual((error.extra["meta"] as? [String: Any])?["foregroundRestored"] as? Bool, false,
+                     "value-free, for a reader that withholds the message")
     }
     XCTAssertEqual(seam.posts.count, 0)
+  }
+
+  /// A restore that took is reported too; an app already in front runs none and reports nothing.
+  func testTheRestoreIsReportedInTheMeta() throws {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    var meta = meta()
+    try click(seam, meta: &meta)
+    XCTAssertEqual(meta.wire["foregroundRestored"] as? Bool, true)
+    var inFront = self.meta()
+    try click(GuardSeam(frontmost: target, reactivationTakesFront: true), meta: &inFront)
+    XCTAssertNil(inFront.wire["foregroundRestored"])
+  }
+
+  /// `beforeActivating` (a coordinate click's frame read, the in-flight check) runs for route 4 before any reading or
+  /// activation, and never for a pointer whose stale point is already refused.
+  func testBeforeActivatingRunsAfterTheStaleRefusalAndBeforeTheAssist() throws {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    var system = seam.system
+    var order: [String] = []
+    system.secondsSincePress = { order.append("idle"); return 30 }
+    let reactivate = system.reactivate
+    system.reactivate = { order.append("activate \($0)"); return reactivate($0) }
+    var meta = meta()
+    try deliverClick(ClickTarget(point: CGPoint(x: 300, y: 400), windowFrame: frame, windowID: 41, pid: target), route: .foreground, button: .left, count: 1,
+                     activation: nil, foreground: ForegroundAssist(appPid: target, app: "x", system: system), targetActive: { true },
+                     beforeActivating: { order.append("beforeActivating") }, post: system.post, meta: &meta)
+    XCTAssertEqual(order.prefix(4), ["beforeActivating", "idle", "idle", "activate \(target)"])
+
+    var stale = PointerTarget(view: .acceptsFirstMouse, app: "x")
+    stale.staleRefusal = EngineError(name: "screenChangedSinceScreenshot", "changed")
+    var ran = false
+    var refused = self.meta()
+    XCTAssertThrowsError(try deliverClick(ClickTarget(point: CGPoint(x: 300, y: 400), windowFrame: frame, windowID: 41, pid: target), route: .foreground,
+                                          button: .left, count: 1, activation: nil, foreground: ForegroundAssist(appPid: target, app: "x", system: system),
+                                          pointer: stale, targetActive: { true }, beforeActivating: { ran = true }, post: system.post, meta: &refused))
+    XCTAssertFalse(ran, "a refused stale point reads nothing first")
   }
 
   /// An app already frontmost is not activated, so neither reading is taken: the person's keys were going to it already.

@@ -74,10 +74,12 @@ export const ROUTE4_IDLE_CONTROL_TEXT = 'xy';
 // fixture sent while HID-level typing into the person's TextEdit goes on is refused by route 4's idle check (its
 // sentence, nothing posted, the reading under the bound taken before any activation), no character reaches the fixture,
 // every piece of the typing lands in TextEdit and TextEdit stays in front. Control: once the typing has been idle past
-// the bound, the engine's own type_text into TextEdit and then two route-4 clicks on the fixture, each sent within the
-// bound of the engine's own last posting, are not refused (route 4, posted, both readings at or past the bound): the
-// engine's own pid-posted keys and clicks do not count as the person's. A run whose timing or typing did not happen as
-// planned (the click not inside the typing, a probe that did not type, a control not back to back) has no verdict.
+// the bound, the engine's own type_text into TextEdit and then two route-4 clicks on the fixture are not refused
+// (route 4, posted, both readings at or past the bound), each click's own events posted (`startedAt`, after both its
+// readings) within the bound of the engine's previous posting (`endedAt`), and each reading longer than that window: a
+// reading reset by the engine's own pid-posted keys or click could be no longer than it. A run whose timing or typing
+// did not happen as planned (the click not inside the typing, a probe that did not type, a control whose times are
+// missing or not within the bound) has no verdict.
 // -> {valid, invalid?, ok, failures, outcome}.
 export function route4IdleVerdict(steps) {
   const s = steps ?? {};
@@ -85,7 +87,7 @@ export function route4IdleVerdict(steps) {
   const posted = probes.map(p => p?.postedAt).filter(Number.isFinite);
   const clickAt = s.refusal?.meta?.receivedAt;
   const clicks = Array.isArray(s.controlClicks) ? s.controlClicks : [];
-  const gaps = [gapMs(s.typeText, clicks[0]), gapMs(clicks[0], clicks[1])];
+  const windows = [windowMs(s.typeText, clicks[0]), windowMs(clicks[0], clicks[1])];
   const invalid = s.override !== true ? 'the engine did not read the prepared home\'s route-4 override for the fixture'
     : s.textEditInFront !== true ? 'the person\'s TextEdit was not in front before the typing'
       : !s.refusal ? 'the click during the typing was not sent'
@@ -93,30 +95,33 @@ export function route4IdleVerdict(steps) {
           : !(Number.isFinite(clickAt) && posted.length === probes.length && Math.min(...posted) <= clickAt && clickAt <= Math.max(...posted))
             ? 'the click did not arrive while the typing went on'
             : !s.typeText?.ok ? 'the control\'s type_text into TextEdit did not succeed'
-              : clicks.length !== 2 || gaps.some(g => !(g >= 0 && g < ROUTE4_IDLE_BOUND_MS)) ? 'the control\'s clicks were not each sent within the bound of the engine\'s own last posting'
+              // A click refused is the control's failure whatever its times; clicks that all went must show theirs.
+              : clicks.length !== 2 || (clicks.every(c => c?.ok === true) && windows.some(w => !(Number.isFinite(w) && w >= 0 && w < ROUTE4_IDLE_BOUND_MS)))
+                ? 'the control\'s clicks were not each posted within the bound of the engine\'s own previous posting, or a time was missing'
                 : null;
   const idle = r => r?.meta?.foregroundIdle ?? null;
   const refusedByIdle = s.refusal?.ok === false && s.refusal.errorName === 'userIntervened' && /The user is still interacting with '.*' or another app: /.test(s.refusal.message ?? '')
     && s.refusal.meta?.inputRoute === 4 && s.refusal.meta?.startedAt == null && idle(s.refusal)?.beforeActivationMs < ROUTE4_IDLE_BOUND_MS
     && idle(s.refusal)?.beforePostMs === undefined && s.refusal.meta?.interruption?.phase === 'beforeAction';
-  const clickPassed = c => c?.ok === true && c.meta?.inputRoute === 4 && c.meta?.startedAt != null
-    && idle(c)?.beforeActivationMs >= ROUTE4_IDLE_BOUND_MS && idle(c)?.beforePostMs >= ROUTE4_IDLE_BOUND_MS;
+  const clickPassed = (c, window) => c?.ok === true && c.meta?.inputRoute === 4 && Number.isFinite(c.meta?.startedAt) && Number.isFinite(window)
+    && [idle(c)?.beforeActivationMs, idle(c)?.beforePostMs].every(reading => Number.isFinite(reading) && reading >= ROUTE4_IDLE_BOUND_MS && reading > window);
   const checks = {
     refusedByIdleCheck: refusedByIdle,
     fixtureUntouchedByTyping: s.fixtureUnchangedAfterTyping === true,
     typingLandedInTextEdit: s.textEditHoldsTyped === true,
     textEditStayedInFront: s.textEditInFrontAfterTyping === true,
-    controlClicksNotRefused: clicks.length === 2 && clicks.every(clickPassed),
+    controlClicksNotRefused: clicks.length === 2 && clicks.every((c, i) => clickPassed(c, windows[i])),
     fixtureUntouchedByControl: s.fixtureUnchangedAfterControl === true,
     textEditFrontAfterControl: s.textEditInFrontAfterControl === true,
   };
   const failures = Object.entries(checks).filter(([, held]) => !held).map(([name]) => name);
   const outcome = {checks, refusalReading: idle(s.refusal), controlReadings: clicks.map(idle), clickIntoTypingMs: Number.isFinite(clickAt) && posted.length ? clickAt - Math.min(...posted) : null,
-    controlGapsMs: gaps};
+    controlWindowsMs: windows};
   return {valid: !invalid, ...(invalid ? {invalid} : {}), ok: !invalid && failures.length === 0, failures, outcome};
 }
-// Milliseconds from an answer's last posted event (`endedAt`) to the next request's receipt, or null.
-const gapMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Number.isFinite(next?.meta?.receivedAt) ? next.meta.receivedAt - before.meta.endedAt : null);
+// Milliseconds from an answer's last posted event (`endedAt`) to the next click's own events (`startedAt`, which both of
+// its idle readings precede), or null when either is missing.
+const windowMs = (before, next) => (Number.isFinite(before?.meta?.endedAt) && Number.isFinite(next?.meta?.startedAt) ? next.meta.startedAt - before.meta.endedAt : null);
 
 // ---- minimized-select ------------------------------------------------------------------------------------------------
 

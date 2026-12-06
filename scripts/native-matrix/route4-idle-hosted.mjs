@@ -77,7 +77,7 @@ function render(report) {
     if (v.invalid) lines.push(`- no verdict: ${v.invalid}`);
     for (const [name, held] of Object.entries(v.outcome.checks)) lines.push(`- ${name}: ${held ? 'held' : 'FAILED'}`);
     lines.push(`- refusal's reading: ${JSON.stringify(v.outcome.refusalReading)} (the click ${v.outcome.clickIntoTypingMs} ms after the first piece was posted)`);
-    lines.push(`- control readings: ${JSON.stringify(v.outcome.controlReadings)}; gaps from the engine's own last posting: ${JSON.stringify(v.outcome.controlGapsMs)} ms`);
+    lines.push(`- control readings: ${JSON.stringify(v.outcome.controlReadings)}; each click's events ${JSON.stringify(v.outcome.controlWindowsMs)} ms after the engine's previous posting`);
   }
   return `${lines.join('\n')}\n`;
 }

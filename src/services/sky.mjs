@@ -65,7 +65,7 @@ import {APPROVAL_META, createLinuxPolicy} from './engine/policy.mjs';
 import {readInterruption} from './engine/interruption.mjs';
 import {
   SecretInputError, NOTHING_ENTERED, isPlainObject, propertyKey, matchesShape, refuseUnusable, unavailable, readFailure, inputFailed, inputFailedUnentered, concealedInputUnavailable,
-  interventionKind, userIntervened, secretMayShow, secretUnentered, secretsFromEnv,
+  interventionKind, userIntervened, secretMayShow, secretUnentered, secretsFromEnv, foregroundNotRestored, leadingForegroundNotRestored,
 } from './secret-input.mjs';
 
 export {SecretInputError};
@@ -268,27 +268,35 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     try {
       return await service.handleRpc({type: 'execute', method, args: [{...input, [field]: value, ...(rule.conceal ? {concealed: true} : {})}]});
     } catch (error) {
-      const kind = vendorFailureKind(error);
-      // cua's engine, the selected backend, recorded that nothing of the input was posted (secretUnentered), whatever the
-      // error's name; never read from the vendor's service, which raises the same error class (ruling 1268). On macOS the
-      // record rides on the SkyComputerUseError's input meta; on Linux on the meta cua's Linux client puts on the error
-      // it raises for the engine's failure (./engine/linux/client.mjs, #604), the only error there that has one.
-      const unentered = cuaEngine && (platform === 'linux' || error?.name === 'SkyComputerUseError') && secretUnentered(error?.meta);
-      // cua's engine refused the concealed request before entering anything: no keyed route it trusts, and no paste. Its
-      // meta names the cause (ruling 1128), a fixed word that only picks the sentence.
-      if (kind === 'concealedInputUnavailable' && unentered) throw concealedInputUnavailable(method, reference.label, error.meta.concealedRefusal);
-      // Which warning a failure that may have entered part of the secret carries (secretMayShow): a password field that
-      // may now show it (#414), or text not confirmed where it went, which every other such failure gets too.
-      const mayShow = (method === 'type_text' && error?.name === 'SkyComputerUseError' ? secretMayShow(error.meta) : null) ?? 'unplaced';
-      // The user intervened: which of its two sentences, so the model knows whether to wait or to re-query.
-      // #212: cua's engine's account of where it stopped and what may have taken effect, when it gives one; read from cua's
-      // engine alone, as its record is, and only described: what was entered is `unentered` (ruling 1268).
-      const intervened = kind === 'userIntervened' ? interventionKind(error.message) : null;
-      const interruption = intervened && cuaEngine && error?.name === 'SkyComputerUseError' ? readInterruption(error.meta) : null;
-      if (intervened) throw userIntervened(method, reference.label, intervened, unentered, mayShow, interruption);
-      if (unentered) throw inputFailedUnentered(method, reference.label, kind);
-      throw inputFailed(method, reference.label, kind, mayShow);
+      // #655: route 4 left another app in front (cua's macOS engine's value-free record), said before anything else.
+      const notRestored = cuaEngine && error?.name === 'SkyComputerUseError' && foregroundNotRestored(error.meta);
+      const failure = secretFailure(error, method, reference);
+      throw notRestored ? leadingForegroundNotRestored(failure) : failure;
     }
+  }
+
+  // The withheld failure of a substituted request's `method` with the secret `reference`: a SecretInputError, returned.
+  function secretFailure(error, method, reference) {
+    const kind = vendorFailureKind(error);
+    // cua's engine, the selected backend, recorded that nothing of the input was posted (secretUnentered), whatever the
+    // error's name; never read from the vendor's service, which raises the same error class (ruling 1268). On macOS the
+    // record rides on the SkyComputerUseError's input meta; on Linux on the meta cua's Linux client puts on the error
+    // it raises for the engine's failure (./engine/linux/client.mjs, #604), the only error there that has one.
+    const unentered = cuaEngine && (platform === 'linux' || error?.name === 'SkyComputerUseError') && secretUnentered(error?.meta);
+    // cua's engine refused the concealed request before entering anything: no keyed route it trusts, and no paste. Its
+    // meta names the cause (ruling 1128), a fixed word that only picks the sentence.
+    if (kind === 'concealedInputUnavailable' && unentered) return concealedInputUnavailable(method, reference.label, error.meta.concealedRefusal);
+    // Which warning a failure that may have entered part of the secret carries (secretMayShow): a password field that
+    // may now show it (#414), or text not confirmed where it went, which every other such failure gets too.
+    const mayShow = (method === 'type_text' && error?.name === 'SkyComputerUseError' ? secretMayShow(error.meta) : null) ?? 'unplaced';
+    // The user intervened: which of its two sentences, so the model knows whether to wait or to re-query.
+    // #212: cua's engine's account of where it stopped and what may have taken effect, when it gives one; read from cua's
+    // engine alone, as its record is, and only described: what was entered is `unentered` (ruling 1268).
+    const intervened = kind === 'userIntervened' ? interventionKind(error.message) : null;
+    const interruption = intervened && cuaEngine && error?.name === 'SkyComputerUseError' ? readInterruption(error.meta) : null;
+    if (intervened) return userIntervened(method, reference.label, intervened, unentered, mayShow, interruption);
+    if (unentered) return inputFailedUnentered(method, reference.label, kind);
+    return inputFailed(method, reference.label, kind, mayShow);
   }
 
   // The REPL host's kernel reset (js_reset or a cell's timeout; src/repl-host/trusted-worker.mjs): passed to the

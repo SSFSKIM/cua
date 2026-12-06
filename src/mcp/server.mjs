@@ -44,6 +44,10 @@
 // - With `nativeEngine` (the launch's engine attestation, a macOS computer session's: src/runtime/launch.mjs), every
 //   js/js_reset result carries `_meta['cua/nativeEngine']`: the service's own when it set one (cua's engine, as its
 //   ping answered), else the launch's, which is how the vendor engine is attested (#117, EngineAttestation).
+// - With `engineNotice` (one line: why a macOS computer session keeps the vendor engine while cua's is the default,
+//   and what to run; src/runtime/engine-notice.mjs, design ruling 1148), the connection's first js/js_reset result gets
+//   it as a text item after the runtime's own content and as `_meta['cua/engineNotice']`, the same string; later
+//   results do not. A JSON-RPC error, or a tool error (isError), is no successful result, so the notice waits for the next one.
 // - The idle stop (issue #107): with an upstream that can stop its runtime (src/mcp/lazy-runtime.mjs) and
 //   `runtimeIdleMs` > 0, a running runtime is stopped once no tool call of this machine's (js, js_reset, end_task,
 //   profiles_list's live check) has run for that long: the timer arms when the last such call completes (or the
@@ -64,7 +68,7 @@ import {projectRoot} from '../secrets/project.mjs';
 import {connectionTarget} from './target.mjs';
 import {deviceDirectory} from '../remote/directory.mjs';
 import {
-  DEVICE_TOOLS, LOCAL_TOOLS, WORK_TOOLS, cuaNodeFrom, replHostFrom, correctImages, hostNotesFor, modelTools, persistAccepted, profileView, redactTokens, statusResult, surfacesFrom, withFeedbackNote, withHostNotes,
+  DEVICE_TOOLS, LOCAL_TOOLS, WORK_TOOLS, hostSettingsFrom, correctImages, hostNotesFor, modelTools, persistAccepted, profileView, redactTokens, statusResult, surfacesFrom, withFeedbackNote, withHostNotes,
 } from './surface.mjs';
 import {fail} from '../runtime/errors.mjs';
 import {describeSweep, sweepRun} from '../runtime/run-dir.mjs';
@@ -81,6 +85,8 @@ import {jsonLine, lines} from '../repl-host/jsonl.mjs';
 // service; a test keeps them equal).
 export const BROWSER_KEYS_META = 'cua/browserKeys';
 export const BROWSER_KEYS_UNREACHED_META = 'cua/browserKeysUnreached';
+// Why this connection's macOS computer session keeps the vendor engine, and what to run (src/runtime/engine-notice.mjs).
+export const ENGINE_NOTICE_META = 'cua/engineNotice';
 
 const idKey = id => JSON.stringify(id);
 const PERSIST_MODES = ['session', 'none'];
@@ -110,7 +116,7 @@ export function createServer({
   hostNotes = hostNotesFor(surfaces, {platform, devices: devices !== null, feedbackDir}),
   model, sandboxState = null, completionDeadlineMs = 5000, teardownBudgetMs = 5000, newId = randomUUID, inAppBrowser = false,
   diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), onWithdrawn = () => {}, runtimeIdleMs = 0, idleTimer = realTimer, nativeEngine = null,
-  cursorContext = null, engine = null, replHost = null,
+  cursorContext = null, engine = null, replHost = null, engineNotice = null,
 }) {
   let nextUpstreamId = 0;
   let clientModel = model;
@@ -206,6 +212,7 @@ export function createServer({
   let cancelIdle = null;
   let idleStop = null;          // the stop under way: settles (never rejects) when it is over
   let restarted = false;        // the next runtime reply to js/js_reset carries the restart notice
+  let noticePending = engineNotice;   // the first runtime reply to js/js_reset carries the engine notice
   let idleLeftover = false;     // an idle stop's teardown was unconfirmed
   const waiting = new Map();    // client ID key -> a call held until the idle stop is over
 
@@ -271,7 +278,15 @@ export function createServer({
       restarted = false;
       // The engine attestation (#117): the launch's, unless the service set its own (cua's engine, from its ping).
       const engine = nativeEngine && !Object.hasOwn(result._meta ?? {}, 'cua/nativeEngine') ? {'cua/nativeEngine': nativeEngine} : {};
-      respond(msg.id, {...result, _meta: {...(result._meta ?? {}), ...engine, 'cua/taskId': taskId}});
+      // The engine notice (ruling 1148), once, on a successful tool result (a tool error is a result too, and neither
+      // carries nor uses it up): after the runtime's own content, so its items keep their places.
+      const carries = Boolean(noticePending) && result.isError !== true;
+      const notice = carries ? {[ENGINE_NOTICE_META]: noticePending} : {};
+      if (carries) {
+        result.content = [...(result.content ?? []), {type: 'text', text: noticePending}];
+        noticePending = null;
+      }
+      respond(msg.id, {...result, _meta: {...(result._meta ?? {}), ...engine, ...notice, 'cua/taskId': taskId}});
     }, error => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (error.code !== 'cancelled') respond(msg.id, rejectionResult(error));
@@ -505,11 +520,10 @@ export function settingsFrom(env, {platform = process.platform, devices = false,
   const hostNotes = withFeedbackNote(env.CUA_SHIM_HOST_NOTES === 'none' ? '' : (env.CUA_SHIM_HOST_NOTES ?? hostNotesFor(surfaces, {platform, devices, inAppBrowser})), feedbackDir);
   const secrets = env.CUA_SHIM_SECRETS ?? 'on';
   if (!['on', 'off'].includes(secrets)) fail('invalid_setting', 'CUA_SHIM_SECRETS must be on or off');
-  // CUA_REPL_HOST is checked here whatever the surfaces; which host a connection runs, or whether it refuses one, is
-  // the connection's resolution (src/mcp/connection.mjs).
-  replHostFrom(env);
-  // CUA_NODE likewise: only its form here; whether it names a Node 24 is the connection's resolution (launch.mjs ownHostNode).
-  cuaNodeFrom(env);
+  // CUA_REPL_HOST and CUA_NODE are checked here whatever the surfaces, CUA_NODE for its form only; which host a
+  // connection runs, whether it refuses one, and whether CUA_NODE names a Node 24 are the connection's resolution
+  // (src/mcp/connection.mjs, launch.mjs ownHostNode).
+  hostSettingsFrom(env);
   return {persist, hostNotes, feedbackDir, model: env.CUA_SHIM_MODEL, secrets: secrets === 'on', surfaces, sandbox: sandboxModeFrom(env), platform,
     runtimeIdleMs: runtimeIdleFrom(env)};
 }

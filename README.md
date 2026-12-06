@@ -2,9 +2,10 @@
 
 Lets Claude Code read and operate macOS and Linux apps (accessibility tree, screenshots, clicks, typing, menus).
 `cua serve` (the plugin runs it through `cua-shim.mjs`) is a stdio MCP server: supported sessions now use cua's own
-JavaScript REPL host and vendor-compatible `cua` API; macOS computer sessions keep OpenAI's host and native engine by
-default, and cua's own macOS engine is an opt-in (see Use; Install, cua's own macOS engine). Both still
-need the pinned runtime that `cua install` verifies and places under `CUA_HOME`, for the native engine and the retained
+JavaScript REPL host and vendor-compatible `cua` API; macOS computer sessions run on cua's own native engine and host
+by default, and keep OpenAI's host and engine on a Mac with no approved engine this cua drives, or as the rollback (see
+Use, Native engine; Install, cua's own macOS engine). Both still need the pinned runtime that `cua install` verifies and
+places under `CUA_HOME`, for the native engine and the retained
 vendor host. The sandbox that confines the model's JavaScript is cua's own on both platforms, and no Codex CLI is
 installed or launched (#115; see Configuration). Vendor files stay unmodified, and nothing in ChatGPT.app or `~/.codex`
 is read or modified. With the browser surface turned on it also drives your existing Chrome profiles,
@@ -32,16 +33,20 @@ The design and its status are in `docs/doperpowers/specs/2026-10-02-standalone-c
   differ from `runtime/releases/*.json`. Vendor files are never modified or re-signed. On Linux `cua install` places
   cua's own runtime instead and downloads no OpenAI package: cua 0.30.0 removed the vendor's engine there (see Linux,
   cua's own Linux runtime).
-- For the vendor engine, the default on macOS: Accessibility and Screen Recording for the native computer-use helper
-  (`Codex Computer Use.app`, started by the runtime through LaunchServices). macOS asks on first use; `cua doctor`
-  cannot see these grants and reports them as `blocked` until a live run shows them. Where ChatGPT's Computer Use
-  already runs, its compatible helper serves this runtime too and is reused as it is, never stopped or replaced.
-- For cua's own macOS engine, an opt-in until #117 switches the default: Xcode's Swift toolchain to build it, an Apple
-  Development signing identity in the login keychain, and Accessibility, Screen & System Audio Recording and Input
-  Monitoring granted to **cua Engine** in System Settings by the owner (Install, cua's own macOS engine).
-- Native control needs no account, and nothing is read from ChatGPT.app or `~/.codex`. macOS computer sessions, the one
-  place the vendor's `node_repl` still runs, give it its own `CODEX_HOME` under `CUA_HOME` (`state/codex`, its config
-  and app approvals) until #117; cua's own host and Linux use none.
+- For cua's own macOS engine, the default (#117): `cua Engine.app` approved on this Mac at version 0.2.0 or later. It
+  needs Xcode's Swift toolchain to build it and an Apple Development signing identity in the login keychain; it is
+  built with `cua install --engine` and approved with `cua engine approve` by the owner at the console, who grants
+  Accessibility, Screen & System Audio Recording and Input Monitoring to **cua Engine** in System Settings (Install,
+  cua's own macOS engine; `docs/onboarding-new-mac.md`). Without one, macOS computer sessions keep the vendor engine
+  below, with a warning (Use, Native engine).
+- For the vendor engine, the fallback and the rollback on macOS: Accessibility and Screen Recording for the native
+  computer-use helper (`Codex Computer Use.app`, started by the runtime through LaunchServices). macOS asks on first
+  use; `cua doctor` cannot see these grants and reports them as `blocked` until a live run shows them. Where ChatGPT's
+  Computer Use already runs, its compatible helper serves this runtime too and is reused as it is, never stopped or
+  replaced.
+- Native control needs no account, and nothing is read from ChatGPT.app or `~/.codex`. macOS computer sessions on the
+  vendor engine, the one place the vendor's `node_repl` still runs, give it its own `CODEX_HOME` under `CUA_HOME`
+  (`state/codex`, its config and app approvals) until #117's M6; cua's own host and Linux use none.
 - For Chrome only: Google Chrome with the cua extension in each profile you want to use (loaded unpacked from the
   checkout's `extension/` today; it will be listed on the Chrome Web Store) and `cua chrome register` run once (see
   Chrome). No account or login is needed. cua never installs the extension for you.
@@ -196,15 +201,17 @@ claude mcp add --scope user cua -- node /absolute/path/to/cua/bin/cua.mjs serve
 Settings (below) go in the server's environment, e.g. `claude mcp add ... -e CUA_SHIM_SECRETS=off -- ...`. For a
 client on another machine, see Remote control.
 
-### cua's own macOS engine (opt-in)
+### cua's own macOS engine
 
-On macOS the computer surface still runs OpenAI's engine by default. cua's own engine, `cua Engine.app`, built from
-`native/engine/` (#117, `docs/doperpowers/specs/2026-10-18-own-native-engine-design.md`), is selected with
-`CUA_NATIVE_ENGINE=cua` in the server's environment or `"engine": "cua"` in `~/.config/cua/engine.json`
-(Configuration); the default moves to it in a later release of #117. A session that selects it runs on cua's own REPL
-host (Node 24, Use) and needs an engine approved on this Mac; one that does not select it is unaffected by everything
-below. The steps, in order: a signing identity once per Mac, a build, an approval with the owner at the console. The
-step list for a new Mac is `docs/onboarding-new-mac.md`, step 7.
+On macOS the computer surface runs cua's own engine by default: `cua Engine.app`, built from `native/engine/` (#117,
+`docs/doperpowers/specs/2026-10-18-own-native-engine-design.md`). A session on it runs on cua's own REPL host, which
+needs Node 24 (Use, REPL host: its table tells the default's fallbacks from an explicit selection's refusals), and needs
+an engine approved on this Mac at the version this cua drives (0.2.0) or later; until one is, the default keeps
+OpenAI's engine and says so (Use, Native engine: the first-run state). `CUA_NATIVE_ENGINE=vendor` in the
+server's environment, or `"engine": "vendor"` in `~/.config/cua/engine.json` (Configuration), keeps OpenAI's engine
+as the rollback, and a session on it is unaffected by everything below. The steps, in order: a signing identity once
+per Mac, a build, an approval with the owner at the console. The step list for a new Mac is
+`docs/onboarding-new-mac.md`, step 7.
 
 **One engine per Mac.** It lives at a fixed place that no `CUA_HOME` moves:
 `~/Library/Application Support/cua/engine/cua Engine.app`, the approved engine, which every session and harness on the
@@ -255,9 +262,18 @@ stops waiting for it fails with `engine_sign_prompt_waiting`.
 node bin/cua.mjs install --engine     # or: node bin/cua.mjs engine build
 ```
 
-`cua install` builds the engine, last, after the runtime and Node, when `CUA_NATIVE_ENGINE` or `engine.json` selects it,
-or with `--engine` whatever selects; `--engine` makes the build required (without it a failed build is reported and the
-rest of the install stands) and does not change the selection. Install never approves: it sends no grant request,
+`cua install` builds the engine, last, after the runtime and Node, when it is selected (`CUA_NATIVE_ENGINE`, else
+`engine.json`, else the default, cua's engine), or with `--engine` whatever selects; `--engine` makes the build
+required (without it a failed build, such as one with no signing identity yet, is a warning and the rest of the install
+stands: it names the cause, such as Xcode missing or not selected, no signing identity or a compile error; says what a
+macOS computer session gets meanwhile, by the session's own selection: an approved build that still serves, the vendor
+engine (the default's fallback, also where no Node 24 runs cua's own host), or the refusal a session would get, in its
+own words (an explicit selection of cua's engine or host with none usable or no Node 24, or a `CUA_REPL_HOST` or
+`CUA_NODE` serve refuses); says what makes sessions usable now, as that refusal or the Node, and a build from an earlier
+build still pending, which `cua engine approve` takes, now where the engine is what sessions lack; and last, how to
+retry this build) and does not change the selection. A failed build is recorded
+beside the approved engine (`build-failed.json`) so sessions and `cua doctor` can name its cause; a build that succeeds,
+or an approve, removes the record. Install never approves: it sends no grant request,
 launches nothing and captures nothing, so an ordinary or CI install raises no permission dialog. The build goes into the
 pending slot ("a new build is pending; cua engine approve to use it"); one that is already the approved build changes
 nothing. `cua engine build` does the same on its own. `--engine-sign adhoc` (`cua engine build --sign adhoc`) signs ad
@@ -306,13 +322,11 @@ answer any alert at the console, then run `cua engine approve` again from a term
 grant). Accessibility takes effect at once. Observing an app needs Screen Recording as a screenshot does: there is no
 text-only observation without it. macOS applies a Screen Recording grant only to a relaunched process, so after it is
 granted the next observation or screenshot relaunches the engine, when no other session holds it, and retries once;
-until then they fail with the sentence, which says a relaunch is pending. That recovery and `cua/permission` arrive
-with the 0.2.0 engine: an older approved engine (0.1.0, which keeps serving while a 0.2.0 build waits pending) fails
-Screen Recording without naming the permission, so nothing relaunches it. On a Mac still serving one, after granting,
-approve the pending update (`cua engine approve`), or run `cua engine stop` once it is idle so the next session
-launches the engine afresh. A selection of cua's engine with none
-approved is refused before launch (`engine_not_installed`, naming `cua install --engine` and then `cua engine
-approve`); a pending build is not an approved one.
+until then they fail with the sentence, which says a relaunch is pending. That recovery and `cua/permission` came with
+the 0.2.0 engine, the oldest this cua drives. An explicit selection of cua's engine with none approved is refused
+before launch (`engine_not_installed`, with the same reason and remedy as the default's line below: `cua engine approve`
+alone for a build already pending that this cua drives, else `cua install --engine` and then `cua engine approve`), and the default
+keeps the vendor's engine with a warning instead (Use, Native engine); a pending build is not an approved one.
 
 **Typing.** `typeText` keys its text under a Latin keyboard layout whose reading is reliable (macOS's "Automatically
 switch to a document's input source" off, or the app frontmost), sending characters the layout cannot key (emoji, CJK)
@@ -331,12 +345,14 @@ row is `skip`, launches nothing, and says how to select cua's and what the appro
 
 ## App approvals
 
-Apart from Claude Code's tool permission, OpenAI's stack asks before an app is first used, `Allow Computer Use to use
-"X"?`, as an MCP elicitation that Claude Code shows as a dialog; on Linux cua's trusted wrapper asks the same per app
-(see Linux). An app declined is remembered for the connection; whether one accepted is depends on `CUA_SHIM_PERSIST`:
+Apart from Claude Code's tool permission, a computer session asks before an app is first used, `Allow Computer Use to
+use "X"?`, as an MCP elicitation that Claude Code shows as a dialog. Who asks follows the engine: on cua's own engine
+(macOS's default, and Linux's) cua's engine service asks it per app with the vendor's message and lists
+(`src/services/engine/policy.mjs`; Linux's by window, see Linux). On macOS's vendor engine OpenAI's stack asks it. An
+app declined is remembered for the connection; whether one accepted is depends on `CUA_SHIM_PERSIST`:
 
 - `session` (the default): the connection remembers it until it closes, through the runtime's idle stops, so every
-  new connection asks once more per app. (The vendor's host, which macOS computer sessions run, also writes
+  new connection asks once more per app. (The vendor's host, which macOS computer sessions on the vendor engine run, also writes
   `$CUA_HOME/state/codex/computer-use/sessions/<session id>.toml`, removed when its connection closes.)
 - `none`: an accepted app is asked about again on every use.
 - `always` is refused at start (`invalid_setting`): cua remembers an approval for its connection only. To stop being
@@ -387,10 +403,53 @@ With `CUA_REPL_HOST` unset or empty, the defaults are:
 |---|---|---|
 | Linux | `cua`, with Node 24+ | The owned host serves Linux computer and browser sessions (`linux`); it is the only host there: the vendor host is retired on Linux (#115), so `CUA_REPL_HOST=vendor` is refused (`repl_host_refused`); without the Node `cua install` places, or `CUA_NODE`, a session is refused (`runtime_not_installed`) |
 | macOS, browser only (MAWS and profile listing included) | `cua`, with Node 24+ | No native-helper peer is needed (`browser_only`) |
-| macOS, computer enabled, the vendor engine (the default) | `vendor` | The native helper accepts only the vendor host's `node_repl` as a peer until #117 (`macos_native_peer_requires_vendor`); MAWS does not override this |
-| macOS, computer enabled, cua's engine (Install, cua's own macOS engine) | `cua`, with Node 24+ | cua's engine runs on cua's own host (`cua_engine`); with no Node 24 the session is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which loads cua's engine service in the vendor host instead |
+| macOS, computer enabled, cua's engine (the default; Native engine, below) | `cua`, with Node 24+ | cua's engine runs on cua's own host (`cua_engine`). Where the default cannot take it, the vendor host and engine with a warning: no approved engine (`engine_not_installed`), one older than this cua drives (`engine_outdated`), or no Node 24 (`own_host_node_unavailable`). An explicit selection of cua's engine with no Node 24 is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which loads cua's engine service in the vendor host instead |
+| macOS, computer enabled, the vendor engine (`CUA_NATIVE_ENGINE=vendor`) | `vendor` | The vendor's helper accepts only the vendor host's `node_repl` as a peer (`macos_native_peer_requires_vendor`); MAWS does not override this |
 
 Either host runs cua's own browser service with the browser surface (Chrome).
+
+**Native engine (macOS).** A macOS computer session drives cua's own engine, `cua Engine.app` built from
+`native/engine/` (#117, `docs/doperpowers/specs/2026-10-18-own-native-engine-design.md`), unless something selects the
+vendor's: `CUA_NATIVE_ENGINE` in the server's environment, else `"engine"` in `~/.config/cua/engine.json` (Configuration).
+The default takes the engine approved on this Mac (`~/Library/Application Support/cua/engine/cua Engine.app`) only when
+it is at least the version this cua drives (0.2.0). Otherwise the session keeps the vendor host and engine, and `cua
+doctor`'s `repl.host` and `engine` rows warn, naming why and the remedy: with no approved engine
+(`engine_not_installed`) or one older than 0.2.0 (`engine_outdated`, what every engine built before 0.2.0 reports),
+build one with `cua install --engine`, then approve it with `cua engine approve` with the owner at the console (only the
+approval, when a build that meets the minimum is already pending); with no Node 24 (`own_host_node_unavailable`), the
+Node remedies below. So a session that selects no engine falls back to the vendor's rather than failing while no engine
+meeting the minimum is approved. An explicit selection of cua's engine (the variable, the file or `CUA_REPL_HOST=cua`)
+is refused in those cases instead, naming its remedy: a Mac that opted into cua's engine before this version, on an
+approved 0.1.0 build, needs an approved 0.2.0 or later build before it updates (`cua install --engine`, then `cua
+engine approve`), or the way back below until it has one. An install never approves: the engine `cua install` builds
+waits pending until the owner runs `cua engine approve` at the console. Meanwhile an approved build at or above the
+minimum stays in use (ruling 1118); only a Mac with no usable approved build (none, or one older than 0.2.0) keeps the
+vendor's engine by default until that approval, and refuses an explicit selection of cua's.
+
+**The first-run state.** Between the install that builds cua's engine and the owner's first `cua engine approve`, every
+Mac has no approved engine. That is normal, not a fault: macOS computer sessions use the vendor engine, and each
+connection says so once, at the end of its first successful `js` or `js_reset` result (a tool error does not carry it)
+and as `_meta['cua/engineNotice']` (the same string), in
+one line that gives the reason, then the remedy:
+
+```text
+cua: this session keeps the vendor engine: no approved cua engine (build 3f2a9c81d0e4 built, awaiting approve); to use it, run `cua engine approve` with the owner at the console
+```
+
+The reason is one of: `not built`; `build failed: <cause>` (the last build's, such as `Xcode is not installed (no
+swift)` or `no signing identity is configured`); `build <id> built, awaiting approve`; or a pending build older than
+0.2.0, which approving would not put in use. For anything but a build awaiting approve, the remedy is `cua install
+--engine`, then `cua engine approve` with the owner at the console (fixing a failed build's cause first). `cua doctor`'s
+`repl.host` and `engine` rows open with the same reason and remedy, and an approved engine older than 0.2.0 is said the
+same way. The next connection after an approve drives cua's engine. A Mac with no runtime either refuses the macOS
+computer session (`runtime_not_installed`), giving the runtime's remedy and this same reason and remedy; it never starts
+half-installed. A device reached through cua's relay tells its client the same without its paths: `cua install` to run
+on the device first, then this line. An explicit selection of an engine has no such line: it gets the engine it names or a refusal.
+**The way back:** `CUA_NATIVE_ENGINE=vendor` in a session's environment, or `"engine": "vendor"` in
+`~/.config/cua/engine.json` for every session on the Mac, runs the vendor host and engine as before #117's M5; it
+stays until #117's M6 retires the vendor engine. Where `CUA_REPL_HOST=cua` is set, also unset it or set it to
+`vendor`: cua's own host does not run the vendor engine, and a computer session that asks for both is refused
+(`repl_host_refused`).
 
 On macOS the own host takes the first Node 24 or later it finds through `CUA_NODE` (an absolute path), the Node `cua
 install` placed under `$CUA_HOME/node`, the node running cua, then the first `node` on `PATH`, never the vendor's pinned
@@ -404,16 +463,17 @@ team `HX7739G8FX`) and its `--version` is the pinned one, and keeps only `bin/no
 neither by a later install nor as a candidate. Like the runtime, a verified Node makes it a no-op, and a damaged one is
 reported, never repaired in place. If that step fails, the command fails after the runtime is in place and says so;
 `--no-node` skips it, as for an offline install without the tarball. If no candidate qualifies, a macOS session that
-selects nothing (browser-only, with `CUA_REPL_HOST` unset) keeps the vendor host with reason
-`own_host_node_unavailable`, and a Linux session is refused (`runtime_not_installed`), naming this cua's installer, or
-`CUA_NODE` for a Node 24 or later of your own. So is a macOS computer session that selects cua's engine
-(`CUA_NATIVE_ENGINE=cua` or `"engine": "cua"`): it is refused (`repl_host_node`), never moved to the vendor engine, and
-the sentence names `CUA_REPL_HOST=vendor`, which runs cua's engine on the vendor host instead, changing the host and not
-the engine. This is selection before launch, not a retry on another host after a failed launch. On macOS
-`CUA_REPL_HOST=vendor` is the rollback. An explicit `CUA_REPL_HOST=cua` instead refuses when no suitable Node is found
-(`repl_host_node`) or when the computer surface on macOS runs the vendor engine (`repl_host_refused`, naming
-`CUA_NATIVE_ENGINE=cua`); it is never silently downgraded. This replaces the host and facade on supported sessions, not
-the installed vendor runtime.
+selects nothing (browser-only, or a computer session on the default engine, with `CUA_REPL_HOST` unset) keeps the
+vendor host with reason `own_host_node_unavailable`, a computer session the vendor engine too, and a Linux session is
+refused (`runtime_not_installed`), naming this cua's installer, or `CUA_NODE` for a Node 24 or later of your own. A
+macOS computer session that selects cua's engine explicitly (`CUA_NATIVE_ENGINE=cua` or `"engine": "cua"`) is refused
+instead (`repl_host_node`), never moved to the vendor engine, and the sentence names `CUA_REPL_HOST=vendor`, which runs
+cua's engine on the vendor host instead, changing the host and not the engine. This is selection before launch, not a
+retry on another host after a failed launch. On macOS `CUA_REPL_HOST=vendor` is the rollback for the host. An explicit
+`CUA_REPL_HOST=cua` instead refuses when no suitable Node is found (`repl_host_node`), when the computer surface on
+macOS runs the vendor engine (`repl_host_refused`, naming `CUA_NATIVE_ENGINE=cua`), or when cua's engine is not
+approved here (`engine_not_installed`, `engine_outdated`); it is never silently downgraded. This replaces the host and
+facade on supported sessions, not the installed vendor runtime.
 
 `cua doctor`'s `repl.host` row names the host and reason for the configured session and the separate browser-only
 profile listing. It reads `pass` for usable selections, and `fail` when either of them is refused: a setting or
@@ -451,7 +511,7 @@ For a messaging app, open the room you mean before asking.
 
 ### The agent cursor (macOS, cua's own engine)
 
-With cua's own macOS engine (`CUA_NATIVE_ENGINE=cua`, #117), every session that acts on the Mac shows its own cursor
+With cua's own macOS engine (the default since #117's M5), every session that acts on the Mac shows its own cursor
 where it acts: a small rounded arrow with a frosted halo, in the session's colour, with a pill naming the session. The
 engine posts the agent's clicks, drags and scrolls straight to the app, so your pointer never moves; the cursor is how
 you see where they land. It glides to each target along a curve and dips at a click, but the action goes out at once
@@ -482,8 +542,8 @@ label, colour and switch with the session, so the device draws them as the clien
 It is on by default. `"cursor": false` in `~/.config/cua/engine.json` turns it off for every session on the Mac,
 read when the engine starts (stop it with `cua engine stop`; the next session relaunches it); `CUA_CURSOR=0` in a
 session's server environment turns that session's off (Configuration). `cua engine status` and `cua doctor`'s engine
-row report `cursor: on` or `cursor: off (engine.json)`. The vendor engine, still the default, shows OpenAI's own cursor
-instead, and these switches do not reach it. The design and its acceptance are
+row report `cursor: on` or `cursor: off (engine.json)`. The vendor engine (the fallback and the rollback) shows
+OpenAI's own cursor instead, and these switches do not reach it. The design and its acceptance are
 `docs/doperpowers/specs/2026-10-30-macos-agent-cursor-design.md`; the attended proof is
 `docs/evidence/2026-10-30-macos-agent-cursor/`.
 
@@ -648,8 +708,8 @@ products: the per-URL site-status check that ended a session on sites OpenAI blo
 and its stored grants, and every approval prompt of its own. It lifts two of the vendor's limits: each phase of a
 locator action, wait or `evaluate` takes the caller's `timeoutMs` up to 120 s (3 s by default), and `evaluate` runs in
 the page's own world as Playwright's does. The REPL host is a separate choice (Use): browser-only macOS and Linux
-sessions default to cua's host when Node 24+ resolves; macOS sessions that also enable `computer` keep the vendor host
-until #117, with the same cua browser service.
+sessions default to cua's host when Node 24+ resolves; macOS sessions that also enable `computer` take the host their
+native engine needs, with the same cua browser service.
 
 With the browser surface the model gets a fifth tool, `profiles_list`, whose description carries the Chrome rules:
 select only a profile `profiles_list` returned and never pick one for you, use Playwright locators for input, give a
@@ -1912,9 +1972,9 @@ The ChatGPT extension route's whole-phase runner (`--all`: C1–C7 with the host
 | `CUA_HOME` | `~/Library/Application Support/cua`; on Linux `${XDG_DATA_HOME:-~/.local/share}/cua` | the installed vendor runtime (`runtimes/`, macOS's; on Linux no session loads or runs anything there, and an older cua's install may have left OpenAI's package there), the Node `cua install` places for cua's own host (`node/`), on Linux cua's module tree (`modules/<lock hash>/`), sandbox helper (`sandbox/<tag>/`) and engine (`engine/linux/`), on macOS the vendor host's config and approvals (`state/codex`, its `CODEX_HOME`) and its per-session compat settings (`state/compat`), the runtime's recorded handshake answers (`state/handshake`), and per-connection directories (`run/`: each connection's working directory, with its session temp `run/<session>/tmp`, which is the connection's `TMPDIR`, and a record of the process that owns it; on Linux under `default` also `kernel/<session>`; a process killed before it could remove them is found dead by the next `cua serve` or `cua doctor`, which removes its entries and says so, `doctor` in its `run.stale` row). JavaScript cells cannot read it under `scoped` or `default` but the runtime, the Node and their own run directory (see below) |
 | `CUA_SHIM_SURFACES` | `computer` | `computer`, `browser` or `computer,browser`: with `browser` the agent also gets the browser API for your existing Chrome profiles (through cua's own extension and host and cua's own browser service, no login needed), the `profiles_list` tool and `{{secret:…}}` in Chrome fills; registered with `cua profiles add`/`bind` |
 | `CUA_BROWSER_BACKENDS` | unset | with the browser surface: MAWS's in-app browser sockets, absolute paths separated by `:` (MAWS sets it for its sessions' engines; see For MAWS) |
-| `CUA_REPL_HOST` | per session and Node availability (Use) | `cua` or `vendor`: selects the JavaScript host and facade, not the browser service (either host runs cua's). Unset or empty, Linux and browser-only macOS use cua's host when Node 24+ resolves; macOS computer sessions take the host their engine needs, the vendor host for the vendor engine and cua's for cua's. If only Node is missing, a macOS session that selects nothing (browser-only) keeps the vendor host (`own_host_node_unavailable`); a macOS computer session that selects cua's engine is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which runs cua's engine on the vendor host (the host changes, not the engine); Linux refuses (`runtime_not_installed`, or `repl_host_node` for a `CUA_NODE` that is missing or older than 24). `vendor` forces the vendor host as the rollback on macOS and is refused on Linux, where that host is retired (`repl_host_refused`, #115); explicit `cua` refuses the computer surface on macOS with the vendor engine (`repl_host_refused`) or missing Node 24 (`repl_host_node`), never downgrades. Other nonempty values refuse (`invalid_setting` at start). `cua serve` and the independent profile listing use the same rule; `cua doctor` reports it in `repl.host`. `cua agent install` stores only an explicit nonempty value, never the resolved default |
+| `CUA_REPL_HOST` | per session and Node availability (Use) | `cua` or `vendor`: selects the JavaScript host and facade, not the browser service (either host runs cua's). Unset or empty, Linux and browser-only macOS use cua's host when Node 24+ resolves; macOS computer sessions take the host their native engine needs, cua's for cua's engine (the default) and the vendor's for the vendor engine (`CUA_NATIVE_ENGINE`). If only Node is missing, a macOS session that selects nothing keeps the vendor host, and with the default engine the vendor engine too (`own_host_node_unavailable`); a macOS computer session that selects cua's engine explicitly is refused (`repl_host_node`), naming `CUA_REPL_HOST=vendor`, which runs cua's engine on the vendor host (the host changes, not the engine); Linux refuses (`runtime_not_installed`, or `repl_host_node` for a `CUA_NODE` that is missing or older than 24). `vendor` forces the vendor host as the rollback on macOS (with cua's engine, its service loaded in the vendor host) and is refused on Linux, where that host is retired (`repl_host_refused`, #115); explicit `cua` refuses the computer surface on macOS with the vendor engine (`repl_host_refused`) or with no approved engine this cua drives (`engine_not_installed`, `engine_outdated`), or missing Node 24 (`repl_host_node`), never downgrades. Other nonempty values refuse (`invalid_setting` at start). `cua serve` and the independent profile listing use the same rule; `cua doctor` reports it in `repl.host`. `cua agent install` stores only an explicit nonempty value, never the resolved default |
 | `CUA_NODE` | unset | absolute path to a Node executable for cua's own host (24+). On macOS it is tried first, before the Node `cua install` placed under `$CUA_HOME/node`, the node running cua and the first `node` on `PATH`, and a missing, unreadable or older candidate falls through to the next. On Linux it replaces the Node `cua install` placed and nothing falls through: one that is missing or older than 24 refuses (`repl_host_node`), and doctor's `runtime.node` warns while it is set (Linux, cua's own Linux runtime). A relative path refuses (`invalid_setting` at start). Never selects the vendor's pinned Node: on Linux a path that is, or leads, under `$CUA_HOME/runtimes/` refuses (`invalid_setting`). `cua agent install` stores an explicit nonempty path as given, validated as absolute but not resolved or probed; unset or empty is omitted, so each later connection resolves afresh |
-| `CUA_NATIVE_ENGINE` | `cua` on Linux, `vendor` on macOS | `vendor` or `cua`: the native engine of computer sessions, on macOS (#117); on Linux only `cua` (#171; Linux, cua's own engine), and `vendor` is refused there since cua 0.30.0 (`engine_retired`: unset it, or remove `"engine"` from the file, then `node <checkout>/bin/cua.mjs install --engine`). Unset or empty, `"engine"` in `~/.config/cua/engine.json` decides, else the default: on Linux cua's engine, on macOS the vendor engine. cua's engine needs one installed: on Linux `cua-engine` at 0.4.5 or later (this cua's `node <checkout>/bin/cua.mjs install --engine`), on macOS an approved engine (`cua install --engine` or `cua engine build`, then `cua engine approve`; Install, cua's own macOS engine). On Linux every selection of cua's engine, the default included, is refused without one (`engine_not_installed`, `engine_outdated`, `engine_unrecorded`, naming the remedy); on macOS an explicit selection with none installed is refused (`engine_not_installed`, naming the remedy). On macOS the approved engine must be at least the version this cua drives (0.1.0, which every approved engine meets today): an older one is refused when selected explicitly and passed over by the default, with a warning in `cua doctor` (`engine_outdated`), naming `cua engine approve` for a pending build that meets it, else `cua install --engine` then `cua engine approve`. Any other value refuses (`invalid_setting`). Each connection resolves it once at its open; `cua doctor`'s `engine` row reports it |
+| `CUA_NATIVE_ENGINE` | `cua` | `vendor` or `cua`: the native engine of computer sessions, on macOS (#117; Use, Native engine); on Linux only `cua` (#171; Linux, cua's own engine), and `vendor` is refused there since cua 0.30.0 (`engine_retired`: unset it, or remove `"engine"` from the file, then `node <checkout>/bin/cua.mjs install --engine`). Unset or empty, `"engine"` in `~/.config/cua/engine.json` decides, else the default, cua's engine: on Linux the installed one, on macOS the approved one where one this cua can drive is approved, else the vendor engine and host with a warning in `cua doctor`. cua's engine needs one installed: on Linux `cua-engine` at 0.4.5 or later (this cua's `node <checkout>/bin/cua.mjs install --engine`), on macOS an approved engine (`cua install --engine` or `cua engine build`, then `cua engine approve` with the owner at the console; Install, cua's own macOS engine). On Linux every selection of cua's engine, the default included, is refused without one (`engine_not_installed`, `engine_outdated`, `engine_unrecorded`, naming the remedy); on macOS an explicit selection with none installed is refused (`engine_not_installed`, naming the remedy). On macOS the approved engine must be at least the version this cua drives (0.2.0; every engine built before it reports 0.1.0): an older one is refused when selected explicitly and passed over by the default, with a warning in `cua doctor` (`engine_outdated`), naming `cua engine approve` for a pending build that meets it, else `cua install --engine` then `cua engine approve`. `vendor` is the rollback on macOS until #117's M6: `CUA_NATIVE_ENGINE=vendor` for a session, `"engine": "vendor"` in `~/.config/cua/engine.json` for the Mac. Any other value refuses (`invalid_setting`). Each connection resolves it once at its open; `cua doctor`'s `engine` row reports it |
 | `CUA_SIGNING_IDENTITY` | `"signingIdentity"` in `~/.config/cua/engine.json` | macOS, cua's own engine: the Apple Development identity that `cua install --engine` and `cua engine build` sign it with, its SHA-1 or common name as `security find-identity -v -p codesigning` lists it; wins over the file. Never printed: reports say only whether a signature matches it. With neither set a build refuses (`engine_identity_missing`); `--engine-sign adhoc` or `--sign adhoc` is for CI only |
 | `CUA_SIGN_WAIT_MS` | `45000` | macOS, cua's own engine: how long a build waits for `codesign`, a keychain prompt included, in milliseconds from 1 to 1800000; `--sign-wait` wins. 600000 leaves the owner time to answer the first sign's prompt. Read only by a build that runs |
 | `CUA_DESKTOP_MODE` | `shared` | `shared` or `dedicated`: the device mode cua's engine runs in (Linux, cua's own engine; macOS since #282). `shared`: a person may be using this desktop, so input an application ignores in the background is refused with nothing sent. `dedicated`: the desktop is the agent's, so such input brings its window forward. Unset or empty, `"desktop"` in `~/.config/cua/engine.json` decides, else `shared`; the cloud template writes `dedicated`. Any other value refuses (`invalid_setting`) |

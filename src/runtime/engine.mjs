@@ -27,8 +27,10 @@ import {CuaError, fail} from './errors.mjs';
 import {ENGINE_DIRECTORY_IN_HOME} from './layout.mjs';
 import {BUNDLE_ID, BUNDLE_NAME, ENGINE_SOURCE, EXECUTABLE, assembleBundle, engineBuild, engineVersion} from './engine-bundle.mjs';
 import {configuredIdentity, identityMatches, lastLines, readEngineSettings, readSignature, recordedIdentity, resolveSigningIdentity, runCommand, signatureReport, signBundle, sleepFor} from './engine-sign.mjs';
+import {DEVELOPER_TOOLS_MISSING, XCODE_FIX, XCODE_NOT_SELECTED, clearBuildFailure, recordBuildFailure} from './engine-build-failure.mjs';
 import {FrameDecoder, encodeFrame} from '../services/engine/protocol.mjs';
-import {bundleIdentity, plistString} from '../services/engine/client.mjs';
+import {MIN_ENGINE_VERSION, belowMinimum, bundleIdentity, plistString, versionParts} from '../services/engine/client.mjs';
+import {pendingEngine} from './engine-minimum.mjs';
 
 const OPEN = '/usr/bin/open';
 const BUILD_TIMEOUT_MS = 30 * 60_000;
@@ -206,6 +208,23 @@ function pendingSlot(paths) {
   return {build: identity.build ?? null, builtAt: record?.build === identity.build ? record.builtAt ?? null : null, bundlePath: paths.pendingBundle};
 }
 
+// What `cua engine approve` would put in use (design ruling 1374), from the files alone (no codesign): a bundle in the
+// pending slot, which approve claims and promotes, its build and version read when its Info.plist can be (null when not:
+// approve refuses such a bundle); with the slot empty, engine-minimum.mjs pendingEngine's answer (the bundle at the
+// approved path that pending.json names, which approve approves there; a build with no bundle; or null). -> {build,
+// engineVersion, bundlePath, builtAt} | null, pendingEngine's shape. approveExclusively decides by it, and every remedy
+// for no usable approved engine (the session's notice, the refusals, doctor, install's warning) reads it too, so what
+// they tell the owner to approve is what approve takes.
+export function approveCandidate({dir = engineDirectory()} = {}) {
+  const paths = enginePaths(dir);
+  if (!existsSync(paths.pendingBundle)) return pendingEngine({dir});
+  let identity = null;
+  try { identity = bundleIdentity(paths.pendingBundle); } catch { /* unreadable: approve refuses it */ }
+  const record = readRecord(paths.pending);
+  const build = identity?.build ?? null;
+  return {build, engineVersion: identity?.engineVersion ?? null, bundlePath: paths.pendingBundle, builtAt: build && record?.build === build ? record.builtAt ?? null : null};
+}
+
 // The approved location read once (the bundle on disk with its signature, which carries the SHA-1 and the subject and
 // is never printed; approved.json's record; the pending slot's build), for a caller that needs both installedFrom's
 // answer and inspectEngine's read with one codesign (doctor).
@@ -367,9 +386,23 @@ export function buildFailureDetail(text) {
 // 'adhoc', or undefined for the configured identity (an identity string is taken as given); `signOptions` reaches
 // signBundle (its GUI-session job's uid, node, temp directory and bound).
 // -> {bundlePath (where the build is), engineVersion, build, signature: {kind, identityMatches}, changed, pending}:
-// `pending` true when the build waits in the slot for `cua engine approve`.
-export async function buildEngine({identity, scratchPath, sourceRoot = ENGINE_SOURCE, signOptions = {}, ...deps} = {}) {
+// `pending` true when the build waits in the slot for `cua engine approve`. Its outcome is recorded for the notice of a
+// Mac with no approved engine (design ruling 1148, engine-build-failure.mjs): a failure as build-failed.json beside
+// approved.json, its cause a classified phrase with no diagnostic text; a success removes that record.
+export async function buildEngine({identity, scratchPath, sourceRoot, signOptions, ...deps} = {}) {
   const ctx = context(deps);
+  try {
+    const built = await buildPending(ctx, {identity, scratchPath, sourceRoot, signOptions});
+    clearBuildFailure({dir: ctx.paths.dir});
+    return built;
+  } catch (error) {
+    // The record's cause is a classified phrase, never the error's text (engine-build-failure.mjs).
+    recordBuildFailure({dir: ctx.paths.dir, error, now: ctx.now});
+    throw error;
+  }
+}
+
+async function buildPending(ctx, {identity, scratchPath, sourceRoot = ENGINE_SOURCE, signOptions = {}}) {
   const {paths, log} = ctx;
   const adhoc = identity === 'adhoc';
   const wanted = adhoc ? null : identity ?? resolveSigningIdentity({env: ctx.env}).identity;
@@ -388,7 +421,7 @@ export async function buildEngine({identity, scratchPath, sourceRoot = ENGINE_SO
       if (redundant) {
         discardPending(paths);
         log('discarded the copy of this build pending beside it: the bundle at the approved path already is this build');
-      } else log(`build ${shortBuild(slot.build)} is still pending beside it (cua engine approve to use it)`);
+      } else log(stalePendingWords(paths) ?? `build ${shortBuild(slot.build)} is still pending beside it (cua engine approve to use it)`);
     }
     log(`cua's engine build ${shortBuild(build)} is already at ${paths.bundle}; nothing to do`);
     return {bundlePath: paths.bundle, engineVersion: current.engineVersion, build, signature: signatureReport(current.signature, configured), changed: false, pending: false};
@@ -406,7 +439,10 @@ export async function buildEngine({identity, scratchPath, sourceRoot = ENGINE_SO
   const compiled = await ctx.run('swift', ['build', '-c', 'release', '--package-path', sourceRoot, '--scratch-path', scratch], {timeout: BUILD_TIMEOUT_MS});
   if (compiled.code !== 0) {
     if (compiled.error === 'ENOENT') fail('engine_build_failed', 'swift is not installed, so cua\'s engine cannot be built', {hint: 'install Xcode (or its command line tools: xcode-select --install), then run cua engine build again'});
-    fail('engine_build_failed', `swift build failed (exit ${compiled.code}):\n${buildFailureDetail(`${compiled.stdout}\n${compiled.stderr}`)}`, {hint: 'the approved bundle is unchanged'});
+    const output = `${compiled.stdout}\n${compiled.stderr}`;
+    if (DEVELOPER_TOOLS_MISSING.test(output))
+      fail('engine_build_failed', `${XCODE_NOT_SELECTED}, so swift cannot run (exit ${compiled.code}):\n${buildFailureDetail(output)}`, {hint: `${XCODE_FIX}, then run cua engine build again`});
+    fail('engine_build_failed', `swift build failed (exit ${compiled.code}):\n${buildFailureDetail(output)}`, {hint: 'the approved bundle is unchanged'});
   }
 
   rmSync(paths.staging, {recursive: true, force: true});
@@ -581,7 +617,8 @@ async function approveExclusively(ctx, {foreground, promotes, expectedBuild}) {
       {hint: 'run cua engine approve to promote it, or remove it, then run this again'});
     return approveAtPath(ctx, {foreground, expectedBuild});
   }
-  const claim = claimPending(ctx);
+  // The candidate in the slot is what this approve promotes (approveCandidate, the answer every remedy reads).
+  const claim = approveCandidate({dir: paths.dir})?.bundlePath === paths.pendingBundle ? claimPending(ctx) : null;
   if (!claim) return approveAtPath(ctx, {foreground, expectedBuild});
   const promoted = await promote(ctx, claim);
   let result;
@@ -597,12 +634,39 @@ async function approveExclusively(ctx, {foreground, promotes, expectedBuild}) {
 
 const sameRecord = (a, b) => Boolean(a && b) && a.build === b.build && a.identity === b.identity && a.builtAt === b.builtAt;
 
+// Design ruling 1376: nothing puts in use a build older than the minimum the service drives (MIN_ENGINE_VERSION), or of a
+// version this cua cannot read, as approveCandidate's remedies treat it (engine-minimum.mjs pendingMeetsMinimum). Its
+// two primitives ask this before they act: promote, before it stops the running engine or moves anything, and
+// approveAtPath, before it launches anything or writes approved.json. The one remedy names the pending slot: removing
+// it leaves install free to build this plugin's engine (or to leave it in place, when it is already there). The spike's
+// device side (scripts/spike/engine/measure/engine-device.mjs) asks it too, before it launches or approves a bundle.
+export function refuseBelowMinimum(paths, engineVersion, bundle) {
+  if (!belowMinimum(engineVersion, MIN_ENGINE_VERSION)) return;
+  const parts = versionParts(engineVersion);
+  fail('engine_below_minimum', `the build at ${bundle} is ${parts ? `version ${parts.join('.')}, older than ${MIN_ENGINE_VERSION}, the oldest this cua drives` : 'of a version this cua cannot read'}, so cua engine approve does not put it in use; approved.json and the approved bundle are unchanged`,
+    {hint: `remove ${paths.pendingDir} and ${paths.pending}, then run cua install --engine`});
+}
+
+// What install says of a build approve would take from the slot that is below the minimum, beside the bundle install
+// leaves in place (this plugin's build, signed as asked): its version ("unreadable" when it cannot be read), the
+// minimum, and that approve refuses it (refuseBelowMinimum); with the slot removed, approve takes the bundle in place,
+// which install would leave as it is. (The refusal's own remedy, remove the slot then install, is for any bundle in
+// place, this plugin's build or not; install already ran here.) -> the line, or null when approve's candidate is not
+// such a build.
+function stalePendingWords(paths) {
+  const candidate = approveCandidate({dir: paths.dir});
+  if (candidate?.bundlePath !== paths.pendingBundle || !belowMinimum(candidate.engineVersion, MIN_ENGINE_VERSION)) return null;
+  const parts = versionParts(candidate.engineVersion);
+  return `build ${shortBuild(candidate.build)} pending beside it is version ${parts ? parts.join('.') : 'unreadable'}, below the minimum ${MIN_ENGINE_VERSION}; cua engine approve refuses it: `
+    + `remove ${paths.pendingDir} and ${paths.pending}, then cua engine approve (the owner at the console) approves the bundle at the approved path`;
+}
+
 // The pending build taken out of the slot into the approve's own place (paths.claimedBundle) before anything waits, so
 // the bundle approve inspects is the one it promotes: a build published while the running engine stops lands in the
 // emptied slot and stays pending for its own approve. pending.json is read before the claim and kept as this
 // publication's record only when it names this bundle's build and identity, so approve's success removes that record
 // and never a newer publication's. One whose signature cannot be read, or that is unsigned, is refused and goes back
-// (unclaim). -> {build, record} | null when nothing is pending.
+// (unclaim). -> {build, engineVersion, record} | null when nothing is pending.
 function claimPending(ctx) {
   const {paths} = ctx;
   const record = readRecord(paths.pending);
@@ -618,7 +682,7 @@ function claimPending(ctx) {
     if (!onDisk.exists) fail('engine_not_built', `the bundle pending at ${paths.pendingBundle} has no readable Info.plist`, {hint: 'rebuild it: cua install --engine (or cua engine build)'});
     identity = signedIdentity(onDisk, paths.pendingBundle);
   } catch (error) { unclaim(paths); throw error; }
-  return {build: onDisk.build, record: record?.build === onDisk.build && record?.identity === identity ? record : null};
+  return {build: onDisk.build, engineVersion: onDisk.engineVersion, record: record?.build === onDisk.build && record?.identity === identity ? record : null};
 }
 
 // The claimed build given back to the slot, or dropped when a build published meanwhile holds it (that newer one
@@ -658,11 +722,13 @@ function signedIdentity(onDisk, bundle) {
   return identity;
 }
 
-// The claimed build into the approved path: the running engine stopped first (busy refuses, and the claimed build goes
-// back to the slot), the approved bundle to `previous`, the claimed one into its place. -> {hadBundle, previousBuild,
+// The claimed build into the approved path: one below the minimum refused (refuseBelowMinimum, the claim given back to the
+// slot), the running engine stopped first (busy refuses, and the claimed build goes back to the slot), the approved
+// bundle to `previous`, the claimed one into its place. -> {hadBundle, previousBuild,
 // build}.
 async function promote(ctx, claim) {
   const {paths, log} = ctx;
+  try { refuseBelowMinimum(paths, claim.engineVersion, paths.pendingBundle); } catch (error) { unclaim(paths); throw error; }
   let stopped;
   try { stopped = await stop(ctx); } catch (error) { unclaim(paths); throw error; }
   if (stopped.wasRunning) log(`stopped the running engine (pid ${stopped.pid}) to put the pending build in place`);
@@ -799,6 +865,7 @@ async function approveAtPath(ctx, {foreground, expectedBuild = null}) {
   const {paths, log} = ctx;
   const onDisk = bundleOnDisk(paths.bundle, ctx.runSync);
   if (!onDisk.exists) fail('engine_not_built', `no engine bundle at ${paths.bundle}`, {hint: 'build it first: cua install --engine (or cua engine build)'});
+  refuseBelowMinimum(paths, onDisk.engineVersion, paths.bundle);
   if (expectedBuild && onDisk.build !== expectedBuild)
     fail('engine_unexpected_build', `the bundle at ${paths.bundle} is build ${shortBuild(onDisk.build)}, not the expected ${shortBuild(expectedBuild)}`, {hint: 'approve the expected build, or build it first'});
   const identity = signedIdentity(onDisk, paths.bundle);
@@ -863,6 +930,7 @@ async function approveAtPath(ctx, {foreground, expectedBuild = null}) {
   interrupted(ctx);
   const approvedAt = new Date(ctx.now()).toISOString();
   writeRecord(paths.approved, {build: onDisk.build, identity, approvedAt});
+  clearBuildFailure({dir: paths.dir});
   log(`approved cua's engine ${shortBuild(onDisk.build)} (approved.json written)`);
   return {approved: true, grants: final, build: onDisk.build, approvedAt, captureConfirmation};
 }

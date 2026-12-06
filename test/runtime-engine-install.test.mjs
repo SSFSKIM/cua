@@ -22,7 +22,7 @@ const manifest = {release: 'fixture', platform: process.platform, arch: process.
 // A darwin (or `platform`) install with every installer stubbed. The engine step is the real installMacosEngine with
 // its build and approval read doubled: `build` answers as given, `installed` is the approved engine (null: none), and
 // `events` records the steps.
-function fixture(t, {env = {}, platform = 'darwin', build = async () => built, installed = () => null} = {}) {
+function fixture(t, {env = {}, platform = 'darwin', build = async () => built, installed = () => null, pending = () => null, resolveOwnNode = () => '/fixture/node24/bin/node'} = {}) {
   const scratch = shortScratch('cua-install-eng-');
   t.after(scratch.cleanup);
   const events = [], builds = [];
@@ -31,7 +31,7 @@ function fixture(t, {env = {}, platform = 'darwin', build = async () => built, i
     installRuntime: async () => { events.push('runtime'); return {release: 'fixture', root: '/fixture/runtime', changed: true, record: {source: 'archive'}}; },
     installHelper: async () => { events.push('helper'); return {path: '/fixture/helper', changed: true}; },
     installMacosEngine: options => installMacosEngine({...options,
-      build: async buildOptions => { events.push('engine'); builds.push(buildOptions); return build(buildOptions); }, installed})};
+      build: async buildOptions => { events.push('engine'); builds.push(buildOptions); return build(buildOptions); }, installed, pending, resolveOwnNode})};
   return {deps, events, builds, settings(value) {
     const dir = join(scratch.dir, '.config/cua'); mkdirSync(dir, {recursive: true});
     writeFileSync(join(dir, 'engine.json'), JSON.stringify(value));
@@ -48,12 +48,12 @@ async function invoke(deps, args = [], {withNode = false} = {}) {
 }
 
 test('an install with the vendor engine selected leaves cua\'s engine alone and says so, ignoring unused signing settings', async t => {
-  const f = fixture(t, {env: {CUA_SIGN_WAIT_MS: 'invalid'}});
+  const f = fixture(t, {env: {CUA_NATIVE_ENGINE: 'vendor', CUA_SIGN_WAIT_MS: 'invalid'}});
   const json = await invoke(f.deps, ['--json']);
   assert.equal(json.status, 0, json.stderr);
   assert.deepEqual(f.events, ['runtime']);
   assert.deepEqual(JSON.parse(json.stdout).engine, {skipped: 'not_selected'});
-  const text = await invoke(fixture(t).deps);
+  const text = await invoke(fixture(t, {env: {CUA_NATIVE_ENGINE: 'vendor'}}).deps);
   assert.match(text.stdout, /^cua's engine is not selected, so install left it alone: cua install --engine builds it/m);
 });
 
@@ -61,6 +61,7 @@ test('the selection is the env, then engine.json; --engine builds whatever the s
   for (const {env, settings, args, selected} of [
     {env: {CUA_NATIVE_ENGINE: 'cua'}, settings: {engine: 'vendor'}, selected: true},
     {env: {}, settings: {engine: 'cua'}, selected: true},
+    {env: {}, settings: {}, selected: true},
     {env: {CUA_NATIVE_ENGINE: 'vendor'}, settings: {engine: 'cua'}, selected: false},
     {env: {CUA_NATIVE_ENGINE: 'vendor'}, settings: {engine: 'vendor'}, args: ['--engine'], selected: true},
     {env: {CUA_NATIVE_ENGINE: 'bogus'}, settings: {}, args: ['--engine'], selected: true},
@@ -97,15 +98,86 @@ test('a failed build under the selection is reported and the install succeeds; w
       const refusal = explicit ? answer.error : answer.engine;
       assert.equal(refusal.code, error.code ?? 'engine_install_failed');
       assert.match(refusal.message, /no signing identity|compiler unavailable/);
-      assert.match(refusal.hint, /fixture is installed and active; for the engine, run cua install --engine again/);
       if (error.hint) assert.match(refusal.hint, /set signingIdentity/);
-      if (explicit) assert.match(refusal.message, /^cua's engine was not installed: /);
-      else assert.equal(answer.engine.status, 'warn');
+      if (explicit) {
+        assert.match(refusal.hint, /fixture is installed and active; for the engine, run cua install --engine again/);
+        assert.match(refusal.message, /^cua's engine was not installed: /);
+      } else {
+        assert.equal(answer.engine.status, 'warn');
+        assert.equal(answer.engine.cause, error.code ? 'no signing identity is configured' : 'engine_install_failed');
+        assert.equal(answer.engine.serves.refused, 'engine_not_installed', 'CUA_NATIVE_ENGINE=cua with none approved: sessions are refused');
+        assert.match(refusal.hint, /run `cua install --engine`, then `cua engine approve` with the owner at the console; fixture is installed and active$/);
+      }
     }
   }
-  const text = await invoke(fixture(t, {env: {CUA_NATIVE_ENGINE: 'cua'}, build: async () => { throw new CuaError('engine_busy', 'the engine (pid 7) has 2 other connections open'); }}).deps);
-  assert.equal(text.status, 0);
-  assert.match(text.stdout, /^cua's engine was not installed: the engine \(pid 7\) has 2 other connections open \(engine_busy\); .*cua install --engine again/m);
+});
+
+// Design ruling 1148: a failed build under the selection (no --engine) is the install's warning, never its failure: it
+// names the cause, says which engine sessions keep until a build is approved, and gives the remedy.
+test('the install warning on a failed build names the cause, the engine sessions keep, and the remedy; the install succeeds', async t => {
+  const REMEDY = 'run `cua install --engine`, then `cua engine approve` with the owner at the console';
+  for (const [error, cause, fix] of [
+    [new CuaError('engine_build_failed', 'swift is not installed, so cua\'s engine cannot be built', {hint: 'install Xcode (or its command line tools: xcode-select --install), then run cua engine build again'}),
+      'Xcode is not installed (no swift)', 'install Xcode or its command line tools (xcode-select --install), then '],
+    [new CuaError('engine_identity_missing', 'no signing identity for cua\'s engine: neither CUA_SIGNING_IDENTITY nor signingIdentity in /x/.config/cua/engine.json names one', {hint: 'set "signingIdentity" in ~/.config/cua/engine.json'}),
+      'no signing identity is configured', 'set "signingIdentity" in ~/.config/cua/engine.json, then '],
+    [new CuaError('engine_build_failed', 'swift build failed (exit 1):\n/src/Foo.swift:1:1: error: cannot find type \'Bar\' in scope', {hint: 'the approved bundle is unchanged'}),
+      'compile error (swift build exit 1)', ''],
+  ]) {
+    // The default (cua's engine since the flip), none approved: the default keeps the vendor engine.
+    const r = await invoke(fixture(t, {build: async () => { throw error; }}).deps);
+    assert.equal(r.status, 0, r.stderr);
+    const [line, ...rest] = r.stdout.split('\n').filter(text => text.startsWith('cua\'s engine') || text.startsWith('/src'));
+    assert.equal(line, `cua's engine was not built: ${cause} (${error.code}); sessions keep the vendor engine until a build is approved; to use cua's engine, ${fix}${REMEDY}; fixture is installed and active`);
+    if (cause.startsWith('compile error')) assert.deepEqual(rest, ['/src/Foo.swift:1:1: error: cannot find type \'Bar\' in scope'], 'the compiler\'s detail follows the line');
+  }
+  const xcode = () => { throw new CuaError('engine_build_failed', 'swift is not installed, so cua\'s engine cannot be built'); };
+  const APPROVED = {bundlePath: '/e/cua Engine.app', engineVersion: '0.3.0', build: 'b'.repeat(64)};
+  const earlier = {build: 'c'.repeat(64), engineVersion: '0.3.0', bundlePath: '/e/pending/cua Engine.app', builtAt: '2026-11-22T00:00:00.000Z'};
+  const engineOf = async (options, args = ['--json']) => JSON.parse((await invoke(fixture(t, {build: async () => xcode(), ...options}).deps, args)).stdout).engine;
+  const lineOf = async options => (await invoke(fixture(t, {build: async () => xcode(), ...options}).deps)).stdout.split('\n').find(text => text.startsWith('cua\'s engine'));
+  // A previously approved build still serves (ruling 1118): the warning says so.
+  assert.deepEqual((await engineOf({installed: () => APPROVED})).serves, {engine: 'cua', build: APPROVED.build});
+  assert.match(await lineOf({installed: () => APPROVED}), /^cua's engine was not built: Xcode is not installed \(no swift\) \(engine_build_failed\); sessions keep the approved build bbbbbbbbbbbb until a newer build is approved; to use a newer build than the approved one, install Xcode/);
+  // One below the service's minimum does not serve: sessions keep the vendor engine.
+  assert.deepEqual((await engineOf({installed: () => ({...APPROVED, engineVersion: '0.1.0'})})).serves, {engine: 'vendor', reason: 'engine_outdated'});
+  // The effective outcome, as a session's selection gives it (launch.mjs replHostFor), not the bundle's eligibility alone.
+  // An explicit selection of cua's engine with none approved: sessions are refused, never given the vendor engine.
+  // The refusal is carried as the session would give it: its own reason and remedy, not a bare code.
+  for (const env of [{CUA_NATIVE_ENGINE: 'cua'}, {CUA_REPL_HOST: 'cua'}]) {
+    const {serves} = await engineOf({env});
+    assert.equal(serves.refused, 'engine_not_installed', JSON.stringify(env));
+    assert.match(serves.message, /selects cua's own engine, and this Mac has no approved cua engine \(build failed: Xcode is not installed \(no swift\)\)/, JSON.stringify(env));
+    assert.match(await lineOf({env}), /; macOS computer sessions are refused \(engine_not_installed\): .*selects cua's own engine, .*; to use cua's engine, install Xcode/, JSON.stringify(env));
+  }
+  // A usable approved build, but no Node 24 for cua's own host (--no-node): the default serves the vendor engine. Node is
+  // what makes sessions use the approved build now; this build's retry is only for a newer one.
+  const noNode = () => { throw Object.assign(new CuaError('repl_host_node', 'no Node 24'), {tried: ['/usr/bin/node (v22.0.0)']}); };
+  assert.deepEqual((await engineOf({installed: () => APPROVED, resolveOwnNode: noNode})).serves, {engine: 'vendor', reason: 'own_host_node_unavailable'});
+  const nodeLine = await lineOf({installed: () => APPROVED, resolveOwnNode: noNode});
+  assert.match(nodeLine, /; sessions keep the vendor engine, since cua's own host finds no Node 24 \(`cua install` without --no-node places one\), until it does; to use a newer build than the approved one, install Xcode/);
+  assert.doesNotMatch(nodeLine, /to use cua's engine|until a build is approved/);
+  // The same with cua's own host asked for: sessions are refused for the Node, which approving another build cannot fix.
+  const hostEnv = {CUA_REPL_HOST: 'cua'};
+  const hostRefused = (await engineOf({env: hostEnv, installed: () => APPROVED, resolveOwnNode: noNode})).serves;
+  assert.equal(hostRefused.refused, 'repl_host_node');
+  assert.match(hostRefused.message, /runs on cua's own REPL host: no Node 24; or set CUA_REPL_HOST=vendor/);
+  const hostLine = await lineOf({env: hostEnv, installed: () => APPROVED, resolveOwnNode: noNode, pending: () => earlier});
+  assert.match(hostLine, /; macOS computer sessions are refused \(repl_host_node\): .*runs on cua's own REPL host: no Node 24; or set CUA_REPL_HOST=vendor .*; build cccccccccccc \(version 0\.3\.0\), from an earlier build, is pending \(`cua engine approve` with the owner at the console takes it\); to retry this build, install Xcode/);
+  assert.doesNotMatch(hostLine, /until a build is approved|takes it now/, 'approving does not unblock a refusal for the Node');
+  // A CUA_NODE serve refuses (not absolute) refuses sessions here too, though the selection alone would fall back.
+  const relative = await invoke(fixture(t, {build: async () => xcode(), env: {CUA_NODE: 'bin/node'}}).deps, ['--json']);
+  assert.equal(relative.status, 0, relative.stderr);
+  assert.deepEqual(JSON.parse(relative.stdout).engine.serves, {refused: 'invalid_setting', message: 'CUA_NODE must be the absolute path of a Node executable'});
+  assert.match(await lineOf({env: {CUA_NODE: 'bin/node'}}),
+    /; macOS computer sessions are refused \(invalid_setting\): CUA_NODE must be the absolute path of a Node executable; to use cua's engine, install Xcode/);
+  // An earlier build pending that meets the minimum: approving it is the way now, apart from retrying this build.
+  const withPending = await engineOf({pending: () => earlier});
+  assert.deepEqual(withPending.pending, {build: earlier.build, engineVersion: '0.3.0'});
+  assert.match(await lineOf({pending: () => earlier}),
+    /; sessions keep the vendor engine until a build is approved; build cccccccccccc \(version 0\.3\.0\), from an earlier build, is pending: `cua engine approve` with the owner at the console takes it now; to retry this build, install Xcode .*, then run `cua install --engine`, then `cua engine approve`/);
+  // One below the minimum is not offered.
+  assert.equal((await engineOf({pending: () => ({...earlier, engineVersion: '0.1.0'})})).pending, null);
 });
 
 test('a setting that cannot be read is the engine step\'s failure, reported without --engine', async t => {
@@ -137,7 +209,7 @@ test('the Node step finishes before the engine step; a failed Node step never st
 test('the real builder refuses a missing identity before compiling: reported under the selection, fatal with --engine', async t => {
   for (const explicit of [false, true]) {
     const f = fixture(t, {env: {CUA_NATIVE_ENGINE: 'cua'}});
-    f.deps.installMacosEngine = options => installMacosEngine({...options, installed: () => assert.fail('nothing was built')});
+    f.deps.installMacosEngine = options => installMacosEngine({...options, installed: () => null, resolveOwnNode: () => '/fixture/node24/bin/node'});
     const r = await invoke(f.deps, [...(explicit ? ['--engine'] : []), '--json']);
     assert.equal(r.status, explicit ? 1 : 0, r.stderr);
     const answer = JSON.parse(r.stdout);
@@ -172,7 +244,7 @@ test('an invalid CUA_SIGN_WAIT_MS is the selected engine step\'s refusal, never 
 });
 
 test('--engine-sign alone selects nothing; on Linux --engine keeps its meaning and no macOS engine is built', async t => {
-  const f = fixture(t);
+  const f = fixture(t, {env: {CUA_NATIVE_ENGINE: 'vendor'}});
   const r = await invoke(f.deps, ['--engine-sign', 'adhoc', '--json']);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(f.builds.length, 0);
@@ -224,3 +296,33 @@ test('an engine already approved at this build is reported approved', async t =>
   assert.match(r.stdout, /^cua's engine aaaaaaaaaaaa at \/fixture\/cua Engine\.app is already this build, signed with the configured identity, and approved$/m);
   assert.equal(JSON.parse((await invoke(f.deps, ['--engine', '--json'])).stdout).engine.approved, true);
 });
+
+// Path (3) of design ruling 1376's review: a build below the minimum pending in the slot beside the bundle install leaves
+// in place is what `cua engine approve` would take first (approveCandidate), and approve refuses it; install's final
+// line and its failure's remedy say to remove the slot rather than to approve, naming the version found ("unreadable"
+// for one it cannot read), the minimum, and that approve refuses that build (ruling 1384).
+test('install beside a stale pending build says to remove it before approving, after a build or a failed one', async t => {
+  const stale = dir => ({build: 'c'.repeat(64), engineVersion: '0.1.0', bundlePath: join(dir, 'pending', 'cua Engine.app'), builtAt: null});
+  const REFUSES = 'build cccccccccccc pending beside it is version 0.1.0, below the minimum 0.2.0; cua engine approve refuses it: ';
+  const inPlace = async () => ({...built, bundlePath: '/fixture/cua Engine.app', engineVersion: '0.3.7', changed: false, pending: false});
+  const f = fixture(t, {build: inPlace, pending: stale});
+  const r = await invoke(f.deps, ['--engine']);
+  assert.equal(r.status, 0, r.stderr);
+  const dir = f.builds[0].dir;
+  const line = r.stdout.split('\n').find(text => text.startsWith('cua\'s engine'));
+  assert.equal(line, `cua's engine aaaaaaaaaaaa at /fixture/cua Engine.app is already this build, signed with the configured identity; not approved yet: ${REFUSES}remove ${join(dir, 'pending')} and ${join(dir, 'pending.json')}, then cua engine approve (the owner at the console) approves this build`);
+  // A failed build beside the same slot: the retry removes the slot first.
+  const failed = fixture(t, {build: async () => { throw new CuaError('engine_build_failed', 'swift build failed (exit 1)'); }, pending: stale});
+  const answer = JSON.parse((await invoke(failed.deps, ['--json'])).stdout).engine;
+  const at = failed.builds[0].dir;
+  assert.equal(answer.pending, null, 'nothing approvable pending');
+  assert.match(answer.hint, new RegExp(`${escape(REFUSES)}remove ${escape(join(at, 'pending'))} and ${escape(join(at, 'pending.json'))}, then run \`cua install --engine\`, then \`cua engine approve\` with the owner at the console; fixture is installed and active$`));
+  // A version install cannot read is said as unreadable.
+  const unread = fixture(t, {build: inPlace, pending: dir => ({...stale(dir), engineVersion: 'nightly'})});
+  const unreadLine = (await invoke(unread.deps, ['--engine'])).stdout.split('\n').find(text => text.startsWith('cua\'s engine'));
+  assert.ok(unreadLine.includes('; not approved yet: build cccccccccccc pending beside it is version unreadable, below the minimum 0.2.0; cua engine approve refuses it: remove '), unreadLine);
+  // No stale slot: the words as before.
+  const plain = await invoke(fixture(t, {build: inPlace}).deps, ['--engine']);
+  assert.match(plain.stdout, /; not approved yet: cua engine approve \(the owner at the console\)$/m);
+});
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

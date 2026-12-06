@@ -16,7 +16,9 @@ import {EngineFailure, startFakeEngine} from './helpers/fake-engine.mjs';
 import {CERT_SHA1, CODESIGN_TIMED_OUT, NAME, fakeCodesignRead, markSigned} from './helpers/fake-codesign.mjs';
 const CODESIGN_TIMED_OUT_READ = () => CODESIGN_TIMED_OUT;
 import {BUNDLE_NAME, engineBuild, infoPlist} from '../src/runtime/engine-bundle.mjs';
-import {approveEngine, buildEngine, buildFailureDetail, CAPTURE_ALERT_PREDICATE, engineRecords, engineStatus, inspectEngine, installedEngine, installedFrom, readApprovedLocation, lineReader, rpc, stopEngine, watchCaptureAlerts} from '../src/runtime/engine.mjs';
+import {missingEngine, staleSlotIn} from '../src/runtime/engine-notice.mjs';
+import {readBuildFailure} from '../src/runtime/engine-build-failure.mjs';
+import {approveCandidate, approveEngine, buildEngine, buildFailureDetail, CAPTURE_ALERT_PREDICATE, engineRecords, engineStatus, inspectEngine, installedEngine, installedFrom, readApprovedLocation, lineReader, rpc, stopEngine, watchCaptureAlerts} from '../src/runtime/engine.mjs';
 import {main} from '../src/cli.mjs';
 import {installMacosEngine} from '../src/runtime/install.mjs';
 
@@ -310,6 +312,32 @@ test('a failed swift build, or no swift at all, fails visibly and changes nothin
   w.state.swift = () => ({code: -1, stdout: '', stderr: 'spawn swift ENOENT', error: 'ENOENT'});
   await assert.rejects(buildEngine(w.deps), error => (assert.equal(error.code, 'engine_build_failed'), assert.match(error.hint, /Xcode/), true));
   assert.ok(!existsSync(join(w.dir, 'pending.json')));
+});
+
+// Design ruling 1148: a failed build is recorded beside approved.json (build-failed.json, engine-build-failure.mjs) so a
+// session and doctor can say why nothing awaits approve; a build that succeeds, or an approve, removes the record.
+test('a failed build records its cause beside approved.json, with no identity; the next build that succeeds removes it', async t => {
+  const w = world(t);
+  w.placeBundle({approved: true});
+  w.state.swift = () => ({code: -1, stdout: '', stderr: 'spawn swift ENOENT', error: 'ENOENT'});
+  await assert.rejects(buildEngine(w.deps), {code: 'engine_build_failed'});
+  assert.deepEqual(w.json('build-failed.json'), {code: 'engine_build_failed', cause: 'Xcode is not installed (no swift)', failedAt: new Date(0).toISOString()});
+  w.state.swift = () => ({code: 1, stdout: '', stderr: `${join(w.home, 'src', 'Foo.swift')}:1:1: error: cannot find type 'Bar' in scope\n`});
+  await assert.rejects(buildEngine(w.deps), {code: 'engine_build_failed'});
+  assert.equal(w.json('build-failed.json').cause, 'compile error (swift build exit 1)', 'swift\'s exit status alone: the compiler\'s lines stay in install\'s output');
+  noIdentity(w.text('build-failed.json'), 'the record');
+  assert.equal(w.plistBuild(), OLD_BUILD, 'the approved bundle keeps serving');
+  // A swift shim with no active developer directory: the toolchain is missing, not the source broken.
+  w.state.swift = () => ({code: 1, stdout: '', stderr: 'xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools), missing xcrun at: /Library/Developer/CommandLineTools/usr/bin/xcrun\n'});
+  await assert.rejects(buildEngine(w.deps), error => (assert.match(error.message, /^Xcode is not installed or not selected, so swift cannot run \(exit 1\):\nxcrun: error: invalid active developer path/),
+    assert.match(error.hint, /xcode-select --install/), true));
+  assert.equal(w.json('build-failed.json').cause, 'Xcode is not installed or not selected');
+  delete w.state.swift;
+  await buildEngine(w.deps);
+  assert.ok(!existsSync(join(w.dir, 'build-failed.json')), 'a successful build supersedes the failure');
+  const missing = world(t, {identity: null});
+  await assert.rejects(buildEngine(missing.deps), {code: 'engine_identity_missing'});
+  assert.equal(missing.json('build-failed.json').cause, 'no signing identity is configured');
 });
 
 test('a failed swift build keeps the first error block as well as the tail, so a compiler crash\'s assertion survives a long stack dump', async t => {
@@ -818,10 +846,12 @@ test('approve promotes the pending build: the engine stopped, the approved bundl
 test('approve with a pending build and no approved bundle promotes it into the empty approved path', async t => {
   const w = world(t);
   w.placePending();
+  writeFileSync(join(w.dir, 'build-failed.json'), JSON.stringify({code: 'engine_build_failed', cause: 'an older failure', failedAt: '2026-11-22T00:00:00.000Z'}));
   const result = await approveEngine(w.deps);
   assert.equal(result.approved, true);
   assert.equal(w.plistBuild(), NEW_BUILD);
   assert.ok(!existsSync(join(w.dir, 'previous')));
+  assert.ok(!existsSync(join(w.dir, 'build-failed.json')), 'an approve supersedes a failed build\'s record (ruling 1148)');
 });
 
 // A grant that stays false with no one at the terminal (thrown), the operator's "n" (returned), and a capture that
@@ -1443,4 +1473,205 @@ test('a capture watch whose stream cannot start is not ready', async () => {
   assert.deepEqual(await broken.stop(), {alerts: 0, intact: false});
   const missing = watchCaptureAlerts({spawnLog: () => { throw new Error('no log'); }});
   assert.equal(await missing.ready, false);
+});
+
+// ---- the remedy follows what approve would take (design ruling 1374) ----
+
+// approveCandidate is approve's own choice (approveExclusively promotes the slot it names) and the input of every remedy
+// for no usable approved engine (engine-notice.mjs missingEngine). Each case: the remedy, then what approve does when the
+// owner follows it, which must put a build at or above the minimum in use.
+test('the remedy for no approved engine follows what approve would take: a valid pending build, a stale one, a newer failure, no builtAt', async t => {
+  const MINIMUM = '0.2.0';
+  const APPROVE_ALONE = 'to use it, run `cua engine approve` with the owner at the console';
+  const REMOVE_SLOT = /remove the stale pending build \(pending\/ and pending\.json in cua's engine directory\), then run `cua engine approve`/;
+  // A stale build (0.1.0) in the slot, pending.json with `builtAt` (or none), and optionally a recorded failure.
+  const placeStale = (w, {builtAt = '2026-11-01T00:00:00.000Z', failedAt = null} = {}) => {
+    mkdirSync(join(w.pendingBundle, 'Contents', 'MacOS'), {recursive: true});
+    writeFileSync(join(w.pendingBundle, 'Contents', 'Info.plist'), infoPlist({version: '0.1.0', build: NEW_BUILD}));
+    markSigned(w.pendingBundle, 'identity');
+    writeFileSync(join(w.dir, 'pending.json'), JSON.stringify({build: NEW_BUILD, identity: CERT_SHA1, ...(builtAt ? {builtAt} : {})}));
+    if (failedAt) writeFileSync(join(w.dir, 'build-failed.json'), JSON.stringify({code: 'engine_build_failed', cause: 'the swift build failed', failedAt}));
+  };
+  const remedyFor = w => {
+    const candidate = approveCandidate({dir: w.dir});
+    const engine = {location: () => readApprovedLocation({dir: w.dir, runSync: fakeCodesignRead}), sourceBuild: w.checkoutBuild};
+    return {candidate, fallback: missingEngine({pending: candidate, buildFailure: readBuildFailure({dir: w.dir}), minimum: MINIMUM,
+      staleSlot: () => staleSlotIn({env: w.deps.env, engine, pending: candidate, minimum: MINIMUM})})};
+  };
+
+  // A valid pending build: approve alone, and approve promotes exactly it.
+  const valid = world(t);
+  valid.placePending();
+  const fresh = remedyFor(valid);
+  assert.equal(fresh.candidate.bundlePath, valid.pendingBundle);
+  assert.equal(fresh.fallback.remedy, APPROVE_ALONE);
+  assert.equal((await approveEngine(valid.deps)).build, fresh.candidate.build, 'approve promotes the build the remedy names');
+
+  // A stale build in the slot, the bundle in place this plugin's signed source (install leaves it): approve would take
+  // the stale build, so the remedy removes the slot, whatever the failure's age or the build time; then approve takes
+  // the bundle in place.
+  for (const [label, stale] of [['a stale pending build', {}], ['a failure newer than it', {failedAt: '2026-11-02T00:00:00.000Z'}], ['no builtAt', {builtAt: null, failedAt: '2026-11-02T00:00:00.000Z'}]]) {
+    const w = world(t);
+    w.placeBundle({build: w.checkoutBuild()});
+    placeStale(w, stale);
+    const {candidate, fallback} = remedyFor(w);
+    assert.equal(candidate.bundlePath, w.pendingBundle, `${label}: approve would take the stale build`);
+    assert.match(fallback.remedy, REMOVE_SLOT, label);
+    assert.doesNotMatch(fallback.remedy, /run `cua install --engine`|build it with `cua install --engine`/, label);
+    fs.rmSync(join(w.dir, 'pending'), {recursive: true});
+    fs.rmSync(join(w.dir, 'pending.json'));
+    assert.equal(approveCandidate({dir: w.dir}), null, `${label}: the slot removed, approve takes the bundle in place`);
+    assert.equal((await approveEngine(w.deps)).build, w.checkoutBuild(), label);
+  }
+
+  // A stale build in the slot with no bundle in place: install replaces the slot, so install then approve; the build
+  // install publishes is what approve then takes.
+  const rebuild = world(t);
+  placeStale(rebuild, {failedAt: '2026-11-02T00:00:00.000Z'});
+  const {fallback} = remedyFor(rebuild);
+  assert.match(fallback.remedy, /`cua install --engine`, then `cua engine approve`/);
+  await buildEngine(rebuild.deps);
+  assert.equal(approveCandidate({dir: rebuild.dir}).build, rebuild.checkoutBuild(), 'install published this plugin\'s build in the slot');
+  assert.equal((await approveEngine(rebuild.deps)).build, rebuild.checkoutBuild());
+});
+
+// ---- nothing puts a build below the minimum in use (design ruling 1376) ----
+
+// The two primitives that put a build in use refuse one older than the service's minimum (or of a version this cua cannot
+// read, as approveCandidate's remedies treat it): promote, which moves a claimed build into the approved path, and
+// approveAtPath, which approves the bundle there. The refusal leaves the slot where it was (approve's own claim given
+// back), approved.json and the approved bundle as they were, and nothing launched; its one remedy removes the slot, then
+// installs.
+const BELOW_MINIMUM = {code: 'engine_below_minimum', message: /older than 0\.2\.0, the oldest this cua drives|a version this cua cannot read/};
+// A signed build of `version` in the pending slot (or `at` another path), with pending.json naming it (`record`).
+function placeBelowMinimum(w, {version = '0.1.0', build = NEW_BUILD, at = w.pendingBundle, record = true} = {}) {
+  mkdirSync(join(at, 'Contents', 'MacOS'), {recursive: true});
+  writeFileSync(join(at, 'Contents', 'Info.plist'), infoPlist({version, build}));
+  markSigned(at, 'identity');
+  if (record) writeFileSync(join(w.dir, 'pending.json'), JSON.stringify({build, identity: CERT_SHA1, builtAt: '2026-11-01T00:00:00.000Z'}));
+}
+// What a refused approve leaves as it was: approved.json, the approved bundle's Info.plist, the slot's and pending.json.
+const readOr = path => (existsSync(path) ? readFileSync(path, 'utf8') : null);
+const inUse = w => ({approved: readOr(join(w.dir, 'approved.json')), bundle: readOr(join(w.bundle, 'Contents', 'Info.plist')),
+  slot: readOr(join(w.pendingBundle, 'Contents', 'Info.plist')), pending: readOr(join(w.dir, 'pending.json'))});
+async function assertRefused(w, deps = {}) {
+  const before = inUse(w);
+  const error = await approveEngine({...w.deps, ...deps}).then(() => null, error => error);
+  assert.ok(error, 'approve refused');
+  assert.equal(error.code, BELOW_MINIMUM.code, error.message);
+  assert.match(error.message, BELOW_MINIMUM.message);
+  assert.equal(error.hint, `remove ${join(w.dir, 'pending')} and ${join(w.dir, 'pending.json')}, then run cua install --engine`);
+  assert.deepEqual(inUse(w), before, 'approved.json, the approved bundle and the slot as they were');
+  assert.ok(!existsSync(join(w.dir, 'claimed')), 'approve\'s claim given back');
+  assert.ok(!w.calls.some(c => c[0] === '/usr/bin/open'), 'nothing launched');
+  return error;
+}
+
+test('(1) an approve interrupted after its claim: install recovers the stale build, then approve refuses it', async t => {
+  for (const viaInstall of [true, false]) {
+    const w = world(t);
+    w.placeBundle({build: w.checkoutBuild()});
+    placeBelowMinimum(w);
+    mkdirSync(join(w.dir, 'claimed'));
+    renameSync(w.pendingBundle, join(w.dir, 'claimed', BUNDLE_NAME));
+    assert.equal(approveCandidate({dir: w.dir})?.bundlePath ?? null, null, 'no bundle to approve while the claim holds the build');
+    if (viaInstall) {
+      assert.equal((await buildEngine(w.deps)).changed, false, 'install recovers the claim, then leaves the bundle in place');
+      assert.equal(w.pendingBuild(), NEW_BUILD, 'the stale build pending again');
+      await assertRefused(w);
+    } else {
+      // approve's own recovery gives the claim back to the slot under its lock, then refuses what it would promote.
+      const error = await approveEngine(w.deps).then(() => null, error => error);
+      assert.equal(error?.code, BELOW_MINIMUM.code, error?.message);
+      assert.ok(!w.calls.some(c => c[0] === '/usr/bin/open'), 'nothing launched');
+      assert.ok(!existsSync(join(w.dir, 'claimed')));
+      assert.ok(!existsSync(join(w.dir, 'approved.json')));
+      assert.equal(w.plistBuild(), w.checkoutBuild());
+    }
+    assert.equal(w.pendingBuild(), NEW_BUILD, 'the stale build in the slot');
+  }
+});
+
+test('(2) a newer failure for a missing identity: with the identity restored, install changes nothing, and approve refuses the stale build', async t => {
+  const w = world(t);
+  w.placeBundle({build: w.checkoutBuild()});
+  placeBelowMinimum(w);
+  const settings = join(w.home, '.config', 'cua', 'engine.json');
+  const saved = readFileSync(settings, 'utf8');
+  fs.rmSync(settings);
+  await assert.rejects(buildEngine(w.deps), {code: 'engine_identity_missing'});
+  assert.ok(existsSync(join(w.dir, 'build-failed.json')));
+  writeFileSync(settings, saved);
+  assert.equal((await buildEngine(w.deps)).changed, false);
+  await assertRefused(w);
+});
+
+test('(3) the ordinary stale slot: install leaves it, and approve refuses it', async t => {
+  const w = world(t);
+  w.placeBundle({build: w.checkoutBuild()});
+  placeBelowMinimum(w);
+  await buildEngine(w.deps);
+  await assertRefused(w);
+});
+
+test('(4) a build below the minimum at the approved path, named by pending.json or by no record at all, is not approved in place', async t => {
+  for (const record of [true, false]) {
+    const w = world(t);
+    placeBelowMinimum(w, {at: w.bundle, record});
+    if (record) assert.equal(approveCandidate({dir: w.dir}).bundlePath, w.bundle, 'the legacy layout: pending at the approved path');
+    await assertRefused(w);
+  }
+});
+
+// The callers of the primitives (engine.mjs approveExclusively): the promote of a slot candidate; approveAtPath with no
+// candidate in the slot, and with promote: false (onboarding's item 14); `cua engine approve` above them.
+test('the promote refuses a below-minimum claim before it stops the approved engine, and gives the claim back', async t => {
+  const w = world(t);
+  w.placeBundle({approved: true});
+  const engine = await w.startEngine();
+  placeBelowMinimum(w);
+  await assertRefused(w);
+  assert.equal(engine.stopped, false);
+  assert.deepEqual(engine.received, [], 'the running engine not asked to stop');
+  assert.equal(w.pendingBuild(), NEW_BUILD);
+});
+
+test('a pending build whose version cannot be read is refused as one below the minimum', async t => {
+  const w = world(t);
+  w.placeBundle({build: w.checkoutBuild()});
+  placeBelowMinimum(w, {version: 'nightly'});
+  assert.match((await assertRefused(w)).message, /a version this cua cannot read/);
+});
+
+test('approve with promote: false refuses a below-minimum bundle at the approved path', async t => {
+  const w = world(t);
+  placeBelowMinimum(w, {at: w.bundle, record: false});
+  await assertRefused(w, {promote: false});
+});
+
+test('cua engine approve prints the refusal and its one remedy, and exits 1', async t => {
+  const w = world(t);
+  w.placeBundle({build: w.checkoutBuild()});
+  placeBelowMinimum(w);
+  const {status, err} = await approveThroughCli(t, w);
+  assert.equal(status, 1);
+  assert.match(err, /older than 0\.2\.0/);
+  assert.ok(err.includes(`remove ${join(w.dir, 'pending')} and ${join(w.dir, 'pending.json')}, then run cua install --engine`), err);
+  assert.equal(w.pendingBuild(), NEW_BUILD);
+});
+
+// Path (3)'s words (rulings 1376 and 1384): install leaves a stale build pending beside the bundle in place, and its line
+// names the version it found ("unreadable" for one it cannot read), the minimum, and that approve refuses that build;
+// never advice to approve it.
+test('install\'s line for a below-minimum slot names its version, the minimum, and that approve refuses it', async t => {
+  for (const [version, words] of [['0.1.0', '0.1.0'], ['nightly', 'unreadable']]) {
+    const w = world(t);
+    w.placeBundle({build: w.checkoutBuild()});
+    placeBelowMinimum(w, {version});
+    await buildEngine(w.deps);
+    const line = w.logs.find(text => text.startsWith('build cccccccccccc'));
+    assert.equal(line, `build cccccccccccc pending beside it is version ${words}, below the minimum 0.2.0; cua engine approve refuses it: `
+      + `remove ${join(w.dir, 'pending')} and ${join(w.dir, 'pending.json')}, then cua engine approve (the owner at the console) approves the bundle at the approved path`);
+    assert.doesNotMatch(w.logs.join('\n'), /still pending beside it \(cua engine approve to use it\)/);
+  }
 });

@@ -18,7 +18,7 @@ that was set up that way moves with the README's "Moving a home off the ChatGPT 
 | 4 Extension in each Chrome profile | the cua extension from the Chrome Web Store once listed; until then load `extension/` unpacked | yes | `chrome.extension.<key>` PASS |
 | 5 Native host registration | `cua chrome register` | no | `chrome.host.registered` PASS |
 | 6 Register and bind the profile | `cua profiles add`, Chrome open on it, `cua profiles bind` | yes, for any pick | `profiles list`: ready |
-| 7 macOS permissions (native surface) | the vendor engine (the default): allow Accessibility and Screen Recording when asked. cua's own engine (opt-in): a signing identity, `cua install --engine`, `cua engine approve` | yes: the grants, and for cua's engine its first sign's keychain prompt | a live native call; for cua's engine, `cua doctor`'s `engine` row |
+| 7 cua's engine and its permissions (native surface) | cua's engine (the default): a signing identity, `cua install --engine`, `cua engine approve`, then allow cua Engine's Accessibility, Screen & System Audio Recording and Input Monitoring. The vendor engine (the rollback, and the fallback until an engine is approved): allow Accessibility and Screen Recording when asked | yes: the grants, and for cua's engine its first sign's keychain prompt | cua's engine: `cua doctor`'s `engine` PASS. The vendor engine: a first native call in a session works, then `helper.live` PASS (`engine` reads `skip` with the vendor engine selected, and `warn` while the default falls back to it) |
 | 8 Claude Code wiring | `claude mcp add …`, settings permissions and hook | no | `claude mcp list`: Connected |
 
 ## The steps
@@ -34,7 +34,12 @@ node bin/cua.mjs doctor
 
 Requirements: Apple silicon, Node 22 or newer. `install` refuses an archive whose hash, layout or code signatures
 differ from the pinned record, and never modifies vendor files. Doctor's `runtime.*` and `sandbox` rows should PASS;
-`helper.live` and `helper.permissions` stay BLOCKED until step 7.
+`helper.live` and `helper.permissions` stay BLOCKED until a native call, and the `engine` row warns until step 7 (no
+approved engine yet, so computer sessions keep the vendor's). `install` also tries to build cua's engine, the default
+(step 7); until step 7's Xcode and signing identity are in place that build fails with a warning that names the cause
+(Xcode missing or not selected, no signing identity, a compile error), says what sessions get meanwhile (on a new Mac,
+the vendor engine; where a setting selects cua's engine or host, the refusal a session would get, in its own words) and
+what makes them usable now, then how to retry the build. The install still succeeds.
 
 ### 2. Secrets (only if secret substitution will be used)
 
@@ -91,22 +96,20 @@ loading it again) mints a new id, after which `list` says `binding_stale` and `b
 means no backend is live at all: open a window in the profile (`cua profiles open <key>` does it from the terminal) and
 open the cua extension's popup if it still has no backend.
 
-### 7. macOS permissions for the native surface
+### 7. cua's engine and macOS permissions for the native surface
 
-The first native call (the `computer` surface) starts the pinned helper through LaunchServices; it shows its own
-"Enable ChatGPT Computer Use" window and then macOS asks for Accessibility and Screen Recording, attributed to the
-helper, not to the terminal. A person allows them once in System Settings. Over SSH these prompts cannot be shown, so
-steps 4 and 7 happen at the console. A browser-only machine still needs
-the runtime to start for the listing launch, but the Chrome acceptance ran without granting the native permissions
-first.
+The `computer` surface runs cua's own engine by default (#117), `cua Engine.app`, once one at the version this cua
+drives is built and approved on this Mac; the README's "cua's own macOS engine" (under Install) explains each step. It
+has one place per Mac, `~/Library/Application Support/cua/engine/cua Engine.app`, which no `CUA_HOME` moves. macOS
+attributes its Accessibility, Screen & System Audio Recording and Input Monitoring to **cua Engine**, not to the
+terminal. Every step marked *owner* is done by the owner at this Mac's console; automation never enters a password,
+answers a system alert or touches System Settings. Over SSH the prompts cannot be shown, so steps 4 and 7 happen at
+the console.
 
-That is the vendor engine, still the default. **cua's own engine** (`cua Engine.app`, #117) is an opt-in until a later
-release of #117 switches the default; the README's "cua's own macOS engine (opt-in)" (under Install) explains each
-step. It has one place per Mac, `~/Library/Application Support/cua/engine/cua Engine.app`, which no `CUA_HOME` moves.
-Every step marked *owner* is done by the owner at this Mac's console; automation never enters a password, answers a
-system alert or touches System Settings.
-
-1. *Owner, once per Mac.* Install Xcode (its Swift toolchain builds the engine). Create an Apple Development
+1. *Already built?* If step 1's `cua install` left a build pending that this cua drives (it said "a new build is
+   pending; cua engine approve to use it", and a session's line or `cua doctor` says "built, awaiting approve"), go
+   straight to step 4: the identity and the first sign are done. Otherwise, *owner, once per Mac:* install Xcode (its
+   Swift toolchain builds the engine). Create an Apple Development
    certificate in Xcode's Accounts settings, or import the owner's certificate with its private key into the login
    keychain, and check that `security find-identity -v -p codesigning` lists it as valid (if it does not, add the Apple
    WWDR intermediate it chains to).
@@ -162,7 +165,7 @@ system alert or touches System Settings.
 5. Check it:
 
    ```sh
-   CUA_NATIVE_ENGINE=cua node bin/cua.mjs doctor
+   node bin/cua.mjs doctor          # the engine row: cua's engine selected (the default)
    node bin/cua.mjs engine status
    ```
 
@@ -170,13 +173,34 @@ system alert or touches System Settings.
    configured identity (never the identity itself) and the three grants: it fails without Accessibility or Screen
    Recording, and warns without Input Monitoring. In a session, a missing grant fails the request with
    `permissionsPending`, whose sentence gives the same steps; after Screen Recording is granted, the next observation
-   relaunches the engine, when no other session uses it, and retries once. That recovery arrives with the 0.2.0
-   engine: a Mac still serving an older approved engine (0.1.0, kept serving while 0.2.0 waits pending) is not
-   relaunched for it, so after granting, approve the pending update, or run `cua engine stop` once it is idle.
+   relaunches the engine, when no other session uses it, and retries once.
 
 A later update that changes the engine is built the same way (`cua install --engine`, or `cua engine build`) and is
-pending until `cua engine approve` puts it in place; the approved engine serves until then. Under the same identity
-the grants carry over, so that approval normally needs no one at the Mac.
+pending until `cua engine approve` puts it in place; the approved engine serves until then, as long as it is at least
+the version this cua drives. Under the same identity the grants carry over, so that approval normally needs no one at
+the Mac.
+
+**Until an engine is approved, and as the rollback,** computer sessions run the vendor's engine. From step 1's
+install to step 4's approve this is every new Mac's normal state, not a fault: each session's first successful `js` or
+`js_reset` result (a tool error does not carry it, and the next success does) ends
+with one line (also in `_meta['cua/engineNotice']`), and doctor's `repl.host` and `engine` rows warn with the same
+words, the reason first, then the remedy:
+
+- *No approved engine.* The reason is `not built`, `build failed: <cause>` (the last build's), `build <id> built,
+  awaiting approve`, or a pending build older than 0.2.0. The remedy is `cua engine approve` with the owner at the
+  console for a build awaiting approve; otherwise `cua install --engine`, then `cua engine approve` (a failed build's
+  cause fixed first: a pending build older than the minimum would not be used if approved).
+- *An approved engine older than this cua drives (0.2.0).* The reason names its version. The remedy is `cua engine
+  approve` when a build at or above the minimum is pending beside it, else `cua install --engine`, then `cua engine
+  approve`.
+
+With no runtime installed either (step 1 not done), a computer session is refused with the runtime's remedy and the
+same engine reason and remedy. `CUA_NATIVE_ENGINE=vendor` for a session, or `"engine": "vendor"` in
+`~/.config/cua/engine.json` for the Mac, keeps the vendor's engine until #117's M6 retires it, with no such line. On the vendor engine the first native call starts
+the pinned helper through LaunchServices; it shows its own "Enable ChatGPT Computer Use" window and then macOS asks for
+Accessibility and Screen Recording, attributed to the helper, which a person allows once in System Settings. A
+browser-only machine still needs the runtime to start for the listing launch, but the Chrome acceptance ran without
+granting the native permissions first.
 
 ### 8. Wire it into Claude Code
 
@@ -185,11 +209,17 @@ claude mcp add cua_repl -s user -e CUA_SHIM_SURFACES=computer,browser -- node ~/
 claude mcp list
 ```
 
-That keeps the default, the vendor engine. With cua's own engine approved (step 7), select it either for this server,
-by adding `-e CUA_NATIVE_ENGINE=cua` before `--` in the command above, or for every session of the account, with
-`"engine": "cua"` in `~/.config/cua/engine.json`; the variable wins over the file. Configuring `signingIdentity`, or
-`CUA_NATIVE_ENGINE=cua` on the doctor command, selects nothing for `serve`. A selection of cua's engine with no
-approved engine is refused, naming `cua install --engine` and `cua engine approve`.
+That keeps the default, cua's own engine where one is approved (step 7), else the vendor engine with the line step 7
+describes. cua's engine also needs Node 24 for cua's own REPL host; where none is found the default keeps the vendor
+host and engine, and an explicit selection is refused: the README's REPL host table (under Use) tells the default's
+fallbacks, an explicit selection's `repl_host_node` and `CUA_REPL_HOST=vendor` apart. To keep the vendor engine (the
+rollback), add `-e CUA_NATIVE_ENGINE=vendor` before `--` in the command above for this server, or set `"engine":
+"vendor"` in `~/.config/cua/engine.json` for every session of the account; the variable wins over the file.
+Configuring `signingIdentity` selects nothing for `serve`. An explicit selection of cua's engine (`CUA_NATIVE_ENGINE=cua`
+or `"engine": "cua"`) with no approved engine this cua drives is refused, naming `cua engine approve` alone when a build
+at or above the minimum is already pending, else `cua install --engine` and then `cua engine approve`: with none
+approved (`engine_not_installed`, in the same words as step 7's line), or with one older than 0.2.0
+(`engine_outdated`).
 
 `~/.claude.json` is per machine; run this on each. Two hand-made parts of `~/.claude/settings.json` also have to be
 copied: the `mcp__cua_repl__*` permission entries, and the `Elicitation` hook matched to `cua_repl` that runs

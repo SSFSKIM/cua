@@ -135,6 +135,9 @@ export const ROUTE4_AUTO_PAGE_TITLE = 'cua route4-auto';
 // The sentence a route-4 success carries when a press came while the app was in front (ForegroundAssist.swift
 // pressedInFrontNotice), and the refusal at the posting boundary once the app was in front (stillPressing, activated).
 export const PRESSED_IN_FRONT_NOTE = /A key or mouse button was pressed on this Mac while '.*' was in front for its click, so that input may have reached '/;
+// The notice an error carries at its end (ForegroundAssist `pressedInFrontNotice`), its opening only: the cell keeps an
+// error's first 600 characters, and an app's path can fill them.
+export const PRESSED_IN_FRONT_NOTICE = /A key or mouse button was pressed on this Mac while '/;
 export const PRESSED_IN_FLIGHT = /The user is still interacting with '.*' or another app: a key or mouse button was pressed while '.*' was in front for its foreground click, so no pointer event was posted, and that press may have reached '/;
 
 // The page's centre as a coordinate click takes it: in the observation's screenshot pixels. The screenshot is the
@@ -178,12 +181,16 @@ export function timeStats(values) {
 
 // How a click's answer reported a press while its app was in front: `note` (a success with foregroundPressedInFront and
 // the sentence), `inFlight` (userIntervened at the posting boundary, the activation among its effects, the sentence
-// saying the press may have reached the app), or null (not reported).
+// saying the press may have reached the app), `notice` (any other error with foregroundPressedInFront and the notice at
+// its end: the intervention guard's "The user changed …" when it attributed the key to the app in front, run
+// 47642679498), or null (not reported).
 export function pressReport(answer) {
   if (answer?.ok === true) return answer.meta?.foregroundPressedInFront === true && PRESSED_IN_FRONT_NOTE.test(answer.note ?? '') ? 'note' : null;
-  const interruption = answer?.meta?.interruption;
-  return answer?.ok === false && answer.errorName === 'userIntervened' && interruption?.phase === 'inFlight' && Array.isArray(interruption.effects)
-    && interruption.effects.includes('foregroundActivation') && PRESSED_IN_FLIGHT.test(answer.message ?? '') ? 'inFlight' : null;
+  if (answer?.ok !== false) return null;
+  const interruption = answer.meta?.interruption;
+  if (answer.errorName === 'userIntervened' && interruption?.phase === 'inFlight' && Array.isArray(interruption.effects)
+    && interruption.effects.includes('foregroundActivation') && PRESSED_IN_FLIGHT.test(answer.message ?? '')) return 'inFlight';
+  return answer.meta?.foregroundPressedInFront === true && PRESSED_IN_FRONT_NOTICE.test(answer.message ?? '') ? 'notice' : null;
 }
 
 // A check over the items measured: false when any item fails it (a failure is one whatever else happened), null with
@@ -230,7 +237,11 @@ export function route4AutoVerdict(steps) {
     landsOnceOnPage: judged(clicks, c => c.events?.clicks === 1 && c.events.untrustedClicks === 0, landsComplete, landsWhy),
     landsTextEditBack: judged(clicks, c => c.frontAfter === true, landsComplete, landsWhy),
     landsNoPressReported: judged(clicks, c => c.answer?.ok !== true || (c.answer.meta?.foregroundPressedInFront === false && !PRESSED_IN_FRONT_NOTE.test(c.answer.note ?? '')), landsComplete, landsWhy),
-    keyInFrontReported: judged(exercised, a => pressReport(a.answer) !== null, keyComplete && exercised.length > 0,
+    // Reported, or the key in the person's TextEdit and not on the page: a key the engine read after its restore went to
+    // the app then in front (run 47642679498's attempt 8, sent 115 ms after the events inside a 132 ms gap, landed in
+    // TextEdit and the counters had not yet seen it).
+    keyInFrontReported: judged(exercised, a => pressReport(a.answer) !== null || (!(a.events?.keys > 0) && a.textEditGotKey === true),
+      keyComplete && exercised.length > 0,
       keyComplete ? `not exercised: no attempt of ${attempts.length} put a key into the page or sent one while the page was in front` : keyWhy),
     keyAttemptClicksAsAnswered: judged(attempts, a => {
       const n = a.events?.clicks, posted = a.answer?.meta?.startedAt != null;

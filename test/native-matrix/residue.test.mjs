@@ -808,8 +808,14 @@ test('route4-auto: a key that reached the page unreported fails; no key reaching
   assert.equal(inGap.v.result, 'PASS', JSON.stringify(inGap.v.unjudged));
   assert.deepEqual(inGap.v.outcome.attempts[1].keySentInGap, true);
   assert.equal(inGap.v.outcome.attempts[1].pageGotKey, false);
+  // Unreported but in the person's TextEdit, not on the page: the key went where it belonged (run 47642679498).
   const inGapUnreported = (await autoRun({keys: [null, 'inGap', null, null, null, null, null, null], reportKeys: false})).v;
-  assert.deepEqual(inGapUnreported.failures, ['keyInFrontReported']);
+  assert.equal(inGapUnreported.result, 'PASS', JSON.stringify(inGapUnreported.failures));
+  // The intervention guard's stop with the notice at its end reports the key too (run 47642679498's attempts 4, 14, 16).
+  const changed = {ok: false, errorName: 'userIntervened', message: "Computer Use server error -10016: The user changed '/A.app'. Re-query the latest state. The action was stopped part-way. What may have taken effect: the app brought to the front for its foreground click. Nothing was undone. A key or mouse button was pressed on this Mac while '/A.app' was in front for its click, so that",
+    meta: {interruption: {phase: 'inFlight', effects: ['foregroundActivation']}, foregroundPressedInFront: true}};
+  assert.equal(pressReport(changed), 'notice');
+  assert.equal(pressReport({...changed, meta: {...changed.meta, foregroundPressedInFront: false}}), null, 'the flag is required');
 });
 
 test('route4-auto: an opted-out click that went through, or landed, fails', async () => {

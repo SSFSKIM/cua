@@ -9596,6 +9596,23 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     took focus meanwhile gets them; the anchor's reads run before the intervention guard's ledger check, so a person's
     event during them still stops the next key; a settle read that ends past the cap settles nothing; press_key and the
     paste's keys check the deadline again after the focus reads.
+  - The high review of 3599123a4..585442930, and the speed question the design session raised (click-then-type is the
+    common pattern, and #192's rule allows no regression beyond run-to-run noise):
+    - The settle now follows what the last input said about focus (`SettleIntent`, recorded per app with its time): after
+      typing, a paste, a scroll or keys that only enter text, one read; after a click on a text field (by element, or a
+      point whose hit is one), its set_value or its select_text, done as soon as focus is on that field or inside it,
+      else as below until it is; after anything else (a chord, Return, Tab, Escape, a click on another control, a drag,
+      a secondary action, or an input that said nothing), the 150 ms floor and two agreeing reads. The palette race and
+      the incident's sequence ("New chat", ⌘K, type) still settle on the new focus (FocusSettleTests).
+    - The engine's activations exempt the front check only while it has the app in hand: route 3 from subtype 1 until
+      its guard confirmed or restored the person's app, route 4 until its restore; no grace after, so a ⌘-Tab right
+      after a route-3 ⌘K is the person's.
+    - The submit anchor is per connection and app: one client's observation or typing never clears or replaces
+      another's, and only a call that answered clears it. The remount match needs the same window and web document (two
+      tabs' identically placed composers are not one field). Where the app names no focused element (a background
+      Electron window after the paste route, a background Safari window), the read-back's value-free lookup records and
+      verifies the field; a recorded field it cannot find is refused. press_key reads the focus right before a submitting
+      press, however soon after the last read, and keeps a running focus-neutral flag.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost
@@ -9637,6 +9654,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     20 ms samples), in any app, so a press with no effect answers `clickUnconfirmed` ("…the control's state did not
     change") whatever the cause. A radio button or tab already selected (value 1 before the press, and still after) is success; this
     holds on #282's web-area route too, which until now answered an already-selected tab as unconfirmed.
+  - The high review of 3599123a4..585442930: a scroll with neither coordinates nor an element (the window's centre)
+    takes the Space check too; a secondary Press on a checkbox or radio button is value-confirmed as a click is; and a
+    Chromium-family minimized window is refused before the element is positioned (a scroll into view or a scrollbar
+    write would change the page first), for a click and a secondary action.
   - With #654's automatic route 4: the Space refusal comes before any route is chosen (the token's resolution, the
     coordinate's placement), so route 4 never activates an app whose window is on another Space, which would move the
     person to that Space; the minimized refusal and the unconfirmed press are not `backgroundClickRefused`, so an

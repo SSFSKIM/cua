@@ -7,11 +7,21 @@ import XCTest
 // compare, the cross-call anchor before a submitting key, and the driven app coming to the front. Every read is a stub:
 // a fake clock and a scripted focus, nothing posted or read live.
 
-/// A field the stubs name: an id for identity, a role and a frame.
+/// A field the stubs name: an id for identity, a role and a frame, the window and web document it is in, and the
+/// element it sits inside (a field's inner text element names its field).
 private struct Field: Equatable {
   let id: Int
   let role: String
   let frame: CGRect
+  var window = 100
+  var document: Int? = 200
+  var parent: Int? = nil
+}
+
+/// The stubs' context: the field's window and document as elements of their own.
+private func context(_ field: Field) -> FocusContext<Field>? {
+  FocusContext(window: Field(id: field.window, role: "AXWindow", frame: .zero),
+               document: field.document.map { Field(id: $0, role: "AXWebArea", frame: .zero) })
 }
 
 private let composer = Field(id: 1, role: "AXTextArea", frame: CGRect(x: 0, y: 400, width: 600, height: 80))
@@ -24,12 +34,15 @@ private final class Scene {
   var t: Double = 0
   var reads = 0
   var script: (Double) -> FocusLookup<Field>
+  /// What the read-back's lookup finds where the app names no focused element.
+  var field: Field?
 
   init(_ script: @escaping (Double) -> FocusLookup<Field>) { self.script = script }
 
   var focusReads: FocusReads<Field> {
     FocusReads(focused: { [unowned self] in self.reads += 1; return self.script(self.t) }, role: { $0.role }, frame: { $0.frame },
-               same: { $0.id == $1.id }, now: { [unowned self] in self.t }, sleep: { [unowned self] in self.t += $0 })
+               same: { $0.id == $1.id }, now: { [unowned self] in self.t }, sleep: { [unowned self] in self.t += $0 },
+               context: context, inside: { $0.id == $1.id || $0.parent == $1.id }, field: { [unowned self] in self.field })
   }
 }
 
@@ -39,7 +52,15 @@ final class FocusCompareTests: XCTestCase {
   func testTheSameElementOrOneOfTheSameRoleAndFrameIsTheSameFocus() {
     let same: (Field, Field) -> Bool = { $0.id == $1.id }
     XCTAssertEqual(sameFocus(state(composer), state(composer), same: same), true)
-    XCTAssertEqual(sameFocus(state(composer), state(remounted), same: same), true, "a page re-mounts a field in place")
+    XCTAssertEqual(sameFocus(state(composer), state(remounted), same: same, context: context), true, "a page re-mounts a field in place")
+    XCTAssertNil(sameFocus(state(composer), state(remounted), same: same), "a remount with no context read tells nothing")
+    var otherTab = remounted
+    otherTab.document = 201
+    XCTAssertEqual(sameFocus(state(composer), state(otherTab), same: same, context: context), false,
+                   "another tab's identically placed composer is not the same field")
+    var otherWindow = remounted
+    otherWindow.window = 101
+    XCTAssertEqual(sameFocus(state(composer), state(otherWindow), same: same, context: context), false)
     XCTAssertEqual(sameFocus(state(composer), state(palette), same: same), false)
     XCTAssertEqual(sameFocus(state(nil), state(nil), same: same), true)
     XCTAssertEqual(sameFocus(state(composer), state(nil), same: same), false)
@@ -66,13 +87,13 @@ final class FocusCompareTests: XCTestCase {
 final class FocusSettleTests: XCTestCase {
   func testNoRecentInputTakesOneRead() throws {
     let scene = Scene { _ in .element(composer) }
-    let (settled, record) = try settleFocus(lastInputAt: nil, reads: scene.focusReads)
+    let (settled, record) = try settleFocus(lastInput: nil, reads: scene.focusReads)
     XCTAssertNil(record)
     XCTAssertEqual(scene.reads, 1)
     XCTAssertEqual(sameFocus(settled, state(composer), same: { $0.id == $1.id }), true)
     // An input longer ago than the window settles nothing either.
     scene.t = 5_000
-    XCTAssertNil(try settleFocus(lastInputAt: 5_000 - focusSettleWindowMs - 1, reads: scene.focusReads).record)
+    XCTAssertNil(try settleFocus(lastInput: RecentInput(at: 5_000 - focusSettleWindowMs - 1, intent: .mayMove), reads: scene.focusReads).record)
   }
 
   /// The palette race: ⌘K at 0, the palette's input takes focus 80 ms later. Two reads that agree before it moved do not
@@ -80,16 +101,57 @@ final class FocusSettleTests: XCTestCase {
   func testThePaletteTakingFocusAfterTheInputIsSeenBeforeTheFirstKey() throws {
     let scene = Scene { $0 < 80 ? .element(composer) : .element(palette) }
     scene.t = 5
-    let (settled, record) = try settleFocus(lastInputAt: 0, reads: scene.focusReads)
+    let (settled, record) = try settleFocus(lastInput: RecentInput(at: 0, intent: .mayMove), reads: scene.focusReads)
     XCTAssertEqual(settled.role, "AXTextField")
     XCTAssertGreaterThanOrEqual(scene.t, focusSettleQuietMs)
     XCTAssertEqual(record?.capped, false)
   }
 
+  /// The refinement: after a click on a text field focus usually is there already, so there is no wait; a focus still
+  /// on its way is waited for until it lands, without the floor.
+  func testAnExpectedFieldEndsTheSettleAsSoonAsFocusIsOnIt() throws {
+    let scene = Scene { _ in .element(composer) }
+    scene.t = 5
+    let (settled, record) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: scene.focusReads)
+    XCTAssertNil(record, "no wait")
+    XCTAssertEqual(scene.reads, 1)
+    XCTAssertEqual(settled.role, "AXTextArea")
+    // Focus inside the field (its inner text element) is on it.
+    let inner = Field(id: 9, role: "AXStaticText", frame: .zero, parent: composer.id)
+    let insideScene = Scene { _ in .element(inner) }
+    XCTAssertNil(try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: insideScene.focusReads).record)
+    // Focus landing 60 ms later: waited for, no floor.
+    let landing = Scene { $0 < 60 ? .element(palette) : .element(composer) }
+    landing.t = 5
+    let (late, lateRecord) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: landing.focusReads)
+    XCTAssertEqual(late.role, "AXTextArea")
+    XCTAssertEqual(lateRecord?.reads, 3)
+    XCTAssertLessThan(landing.t, focusSettleQuietMs)
+  }
+
+  func testANeutralInputTakesOneRead() throws {
+    let scene = Scene { _ in .element(composer) }
+    XCTAssertNil(try settleFocus(lastInput: RecentInput(at: 0, intent: .neutral), reads: scene.focusReads).record)
+    XCTAssertEqual(scene.reads, 1)
+  }
+
+  /// The #663 incident under the refinement: a click on a "New chat" button (may move), the composer mounting 120 ms
+  /// later; ⌘K's own settle waits for it, then the type_text's settle after ⌘K waits for the palette.
+  func testTheIncidentSequenceStillSettlesOnThePalette() throws {
+    let mounting = Scene { $0 < 120 ? .none : .element(composer) }
+    mounting.t = 5
+    let (beforeChord, _) = try settleFocus(lastInput: RecentInput(at: 0, intent: .mayMove), reads: mounting.focusReads)
+    XCTAssertEqual(beforeChord.role, "AXTextArea", "⌘K goes once the new composer holds focus")
+    let opening = Scene { $0 < 1_070 ? .element(composer) : .element(palette) }
+    opening.t = 1_005
+    let (beforeKeys, _) = try settleFocus(lastInput: RecentInput(at: 1_000, intent: .mayMove), reads: opening.focusReads)
+    XCTAssertEqual(beforeKeys.role, "AXTextField", "the keys go once the palette holds focus")
+  }
+
   func testAFocusStillMovingAtTheCapRefuses() {
     var flip = false
     let scene = Scene { _ in flip.toggle(); return .element(flip ? composer : palette) }
-    XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: scene.focusReads)) { error in
+    XCTAssertThrowsError(try settleFocus(lastInput: RecentInput(at: 0, intent: .mayMove), reads: scene.focusReads)) { error in
       let capped = error as? FocusSettleCapped
       XCTAssertEqual(capped?.record.capped, true)
       XCTAssertLessThanOrEqual(scene.t, focusSettleCapMs)
@@ -103,12 +165,12 @@ final class FocusSettleTests: XCTestCase {
     var focusReads = scene.focusReads
     let inner = focusReads.focused
     focusReads.focused = { reads += 1; if reads == 2 { scene.t += focusSettleCapMs } ; return inner() }
-    XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: focusReads))
+    XCTAssertThrowsError(try settleFocus(lastInput: RecentInput(at: 0, intent: .mayMove), reads: focusReads))
   }
 
   func testUnreadFocusNeverAgrees() {
     let scene = Scene { _ in .unknown }
-    XCTAssertThrowsError(try settleFocus(lastInputAt: 0, reads: scene.focusReads))
+    XCTAssertThrowsError(try settleFocus(lastInput: RecentInput(at: 0, intent: .mayMove), reads: scene.focusReads))
     XCTAssertEqual(focusUnsettled("X").interruption?.phase, .beforeAction)
     XCTAssertEqual(focusUnsettled("X").errorName, "userIntervened")
   }
@@ -280,20 +342,49 @@ final class SubmitAnchorTests: XCTestCase {
 
   func testTheAnchorsKeepOnlyTheWindow() {
     let anchors = TypedFocusAnchors<Field>()
-    anchors.record(pid: 9, state(composer), at: 1_000)
-    XCTAssertNotNil(anchors.recent(pid: 9, at: 1_000 + submitAnchorWindowMs))
-    XCTAssertNil(anchors.recent(pid: 9, at: 1_001 + submitAnchorWindowMs))
-    XCTAssertNil(anchors.recent(pid: 8, at: 1_000))
+    anchors.record(connection: 1, pid: 9, state(composer), at: 1_000)
+    XCTAssertNotNil(anchors.recent(connection: 1, pid: 9, at: 1_000 + submitAnchorWindowMs))
+    XCTAssertNil(anchors.recent(connection: 1, pid: 9, at: 1_001 + submitAnchorWindowMs))
+    XCTAssertNil(anchors.recent(connection: 1, pid: 8, at: 1_000))
+    // Per connection: another client's typing or observation neither replaces nor clears this one's.
+    anchors.record(connection: 2, pid: 9, state(palette), at: 1_000)
+    anchors.clear(connection: 2, pid: 9)
+    XCTAssertEqual(anchors.recent(connection: 1, pid: 9, at: 1_000)?.role, "AXTextArea")
+    XCTAssertNil(anchors.recent(connection: 2, pid: 9, at: 1_000))
   }
 
-  func testEngineActivationsCoverRouteFoursHoldAndAGrace() {
+  /// The engine has an app in hand only from its activation until its guard (route 3) or restore (route 4) ends: a
+  /// transition after that is the person's, however soon (the high review's item 1).
+  func testEngineActivationsLastOnlyWhileTheEngineHasTheAppInHand() {
     let activations = EngineActivations()
-    activations.note([5], at: 100)
-    XCTAssertTrue(activations.activated([5], at: 100 + engineActivationGraceMs))
-    XCTAssertFalse(activations.activated([5], at: 101 + engineActivationGraceMs))
-    activations.begin([6])
-    XCTAssertTrue(activations.activated([6], at: .greatestFiniteMagnitude))
-    activations.end([6], at: 200)
-    XCTAssertFalse(activations.activated([6], at: 201 + engineActivationGraceMs))
+    activations.begin([5, 6])
+    XCTAssertTrue(activations.activated([5]))
+    activations.begin([5])
+    activations.end([5, 6])
+    XCTAssertTrue(activations.activated([5]), "another holder still has it")
+    XCTAssertFalse(activations.activated([6]))
+    activations.end([5])
+    XCTAssertFalse(activations.activated([5]), "no grace after the guard or the restore")
+  }
+
+  /// A method that answered clears its connection's anchor only when it is an observation or a non-key input.
+  func testOnlyAnObservationOrANonKeyInputClearsTheAnchor() {
+    for method in ["get_app_state", "click", "set_value", "select_text", "scroll", "drag", "perform_secondary_action"] {
+      XCTAssertTrue(typedAnchorCleared(by: method), method)
+    }
+    for method in ["type_text", "press_key", "paste", "list_apps", "resolve_app"] { XCTAssertFalse(typedAnchorCleared(by: method), method) }
+  }
+
+  /// Where the app names no focused element (a background Electron window after the paste route), the read-back's
+  /// lookup verifies the recorded field; a recorded field it cannot find is refused.
+  func testTheReadbackLookupVerifiesAFieldTheAppDoesNotName() throws {
+    let scene = Scene { _ in .none }
+    let returnKey = try parseKeySequence("Return")
+    scene.field = composer
+    XCTAssertNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+    scene.field = palette
+    XCTAssertNotNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+    scene.field = nil
+    XCTAssertNotNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
   }
 }

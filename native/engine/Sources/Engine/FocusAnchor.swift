@@ -57,19 +57,29 @@ enum FocusLookup<Element> {
   case unknown
 }
 
-/// A focused element as the anchor keeps it: the element, its role and its frame, read together.
+/// Where a focused element lives: its window and the web document (AXWebArea) it is in, if any. Two fields of the same
+/// role and frame are one re-mounted field only within the same window and document (two tabs' identically placed
+/// composers are not).
+struct FocusContext<Element> {
+  let window: Element
+  let document: Element?
+}
+
+/// A focused element as the anchor keeps it: the element, its role and its frame, read together, and its context when
+/// it was read (a baseline's, read once, since a re-mounted field's old element may be gone by the compare).
 enum FocusState<Element> {
-  case focused(Element, role: String?, frame: CGRect?)
+  case focused(Element, role: String?, frame: CGRect?, context: FocusContext<Element>? = nil)
   case none
   case unknown
 
   var role: String? {
-    if case .focused(_, let role, _) = self { return role }
+    if case .focused(_, let role, _, _) = self { return role }
     return nil
   }
 }
 
-/// The reads the focus checks make, the live ones over Accessibility (`live(pid:)`), replaced in the unit tests.
+/// The reads the focus checks make, the live ones over Accessibility (`live(pid:fallback:)`), replaced in the unit
+/// tests.
 struct FocusReads<Element> {
   var focused: () -> FocusLookup<Element>
   var role: (Element) -> String?
@@ -77,26 +87,57 @@ struct FocusReads<Element> {
   var same: (Element, Element) -> Bool
   var now: () -> Double
   var sleep: (Double) -> Void
+  /// An element's window and document; nil when unread.
+  var context: (Element) -> FocusContext<Element>? = { _ in nil }
+  /// Whether the first element is the second or inside it (its parents read up a bounded way).
+  var inside: (Element, Element) -> Bool = { _, _ in false }
+  /// The field the read-back's value-free lookup finds when the app names no focused element (a background Safari or
+  /// Electron window: the one text field in its front window that reads focused); nil when none is found.
+  var field: () -> Element? = { nil }
 
-  /// The focused element with its role and frame.
-  func state() -> FocusState<Element> {
+  /// The focused element with its role and frame (and its context, `withContext`).
+  func state(withContext: Bool = false) -> FocusState<Element> {
     switch focused() {
-    case .element(let element): return .focused(element, role: role(element), frame: frame(element))
+    case .element(let element): return described(element, withContext: withContext)
     case .none: return .none
     case .unknown: return .unknown
     }
+  }
+
+  /// `state(withContext: true)`, or, where the app names no focused element, the read-back lookup's field.
+  func stateOrField() -> FocusState<Element> {
+    let read = state(withContext: true)
+    guard case .none = read, let found = field() else { return read }
+    return described(found, withContext: true)
+  }
+
+  func described(_ element: Element, withContext: Bool) -> FocusState<Element> {
+    .focused(element, role: role(element), frame: frame(element), context: withContext ? context(element) : nil)
+  }
+
+  /// A focused state with its context read, when it has none.
+  func withContext(_ state: FocusState<Element>) -> FocusState<Element> {
+    guard case .focused(let element, let role, let frame, nil) = state else { return state }
+    return .focused(element, role: role, frame: frame, context: context(element))
   }
 }
 
 /// An element's frame, for the live reads (the struct's own `frame` member hides the free function there).
 private func focusFrame(_ element: AXUIElement) -> CGRect? { frame(of: element) }
 
+/// How far up an element's parents the context and inside reads go.
+let focusParentWalkLimit = 40
+
 extension FocusReads where Element == AXUIElement {
-  /// The app's focused element, each read bounded by `focusReadTimeoutMs`.
-  static func live(pid: pid_t) -> FocusReads<AXUIElement> {
+  /// The app's focused element, each read bounded by `focusReadTimeoutMs`; `field`, the read-back's lookup.
+  static func live(pid: pid_t, field: @escaping () -> AXUIElement? = { nil }) -> FocusReads<AXUIElement> {
     let timeout = Float(focusReadTimeoutMs / 1000)
     let application = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(application, timeout)
+    func bounded(_ element: AXUIElement?) -> AXUIElement? {
+      element.map { AXUIElementSetMessagingTimeout($0, timeout); return $0 }
+    }
+    func parent(_ element: AXUIElement) -> AXUIElement? { bounded(elementAttribute(element, kAXParentAttribute)) }
     return FocusReads(focused: {
       var value: CFTypeRef?
       switch AXUIElementCopyAttributeValue(application, kAXFocusedUIElementAttribute as CFString, &value) {
@@ -109,22 +150,50 @@ extension FocusReads where Element == AXUIElement {
       default: return .unknown
       }
     }, role: { attribute($0, kAXRoleAttribute) as? String }, frame: focusFrame, same: { CFEqual($0, $1) },
-       now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) })
+       now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) }, context: { element in
+      guard let window = bounded(elementAttribute(element, kAXWindowAttribute)) else { return nil }
+      var current = element
+      for _ in 0..<focusParentWalkLimit {
+        let role = attribute(current, kAXRoleAttribute) as? String
+        if role == "AXWebArea" { return FocusContext(window: window, document: current) }
+        if role == kAXWindowRole { break }
+        guard let next = parent(current) else { break }
+        current = next
+      }
+      return FocusContext(window: window, document: nil)
+    }, inside: { element, target in
+      var current: AXUIElement? = element
+      for _ in 0..<focusParentWalkLimit {
+        guard let at = current else { return false }
+        if CFEqual(at, target) { return true }
+        current = parent(at)
+      }
+      return false
+    }, field: { bounded(field()) })
   }
 }
 
-/// Whether two focus readings are the same focus, loosely: the same element, or one of the same role and frame (a page
-/// re-mounts a field in place); both none is the same. Nil when either is unknown, or when a role or frame needed to
-/// tell is unread.
-func sameFocus<Element>(_ a: FocusState<Element>, _ b: FocusState<Element>, same: (Element, Element) -> Bool) -> Bool? {
+/// Whether two focus readings are the same focus, loosely: the same element, or one of the same role and frame in the
+/// same window and web document (a page re-mounts a field in place; two tabs' identically placed fields are not one);
+/// both none is the same. Nil when either is unknown, or when a role, frame or context needed to tell is unread. A
+/// reading's context is its own when it carries one, else read now by `context`.
+func sameFocus<Element>(_ a: FocusState<Element>, _ b: FocusState<Element>, same: (Element, Element) -> Bool,
+                        context: (Element) -> FocusContext<Element>? = { _ in nil }) -> Bool? {
   switch (a, b) {
   case (.unknown, _), (_, .unknown): return nil
   case (.none, .none): return true
-  case let (.focused(x, xRole, xFrame), .focused(y, yRole, yFrame)):
+  case let (.focused(x, xRole, xFrame, xContext), .focused(y, yRole, yFrame, yContext)):
     if same(x, y) { return true }
     guard let xRole, let yRole, xRole == yRole else { return xRole == nil || yRole == nil ? nil : false }
     guard let xFrame, let yFrame else { return nil }
-    return xFrame == yFrame
+    guard xFrame == yFrame else { return false }
+    guard let xWhere = xContext ?? context(x), let yWhere = yContext ?? context(y) else { return nil }
+    guard same(xWhere.window, yWhere.window) else { return false }
+    switch (xWhere.document, yWhere.document) {
+    case (nil, nil): return true
+    case let (xDocument?, yDocument?): return same(xDocument, yDocument)
+    default: return false
+    }
   default: return false
   }
 }
@@ -175,14 +244,47 @@ func focusNotAtTypedField(_ app: String, role: String?) -> EngineError {
                       sentence: "The focus in '\(app)' is no longer on the element the last typed text went to\(now), so the key was not sent. Re-query the latest state with `get_app_state` before sending more actions.").error
 }
 
-/// The settle (item 1): with no input to the app within the window (`lastInputAt` nil or older) one read; otherwise reads
-/// every interval until two in a row agree (`sameFocus` true) with the second at least `focusSettleQuietMs` after the
-/// input, within `focusSettleCapMs` of the start. Answers the last read and the record (nil when no settle ran); throws
-/// `focusUnsettled` past the cap.
-func settleFocus<Element>(lastInputAt: Double?, reads: FocusReads<Element>) throws -> (state: FocusState<Element>, record: FocusSettleRecord?) {
+/// What an input to the app says about where focus goes next, for the settle before a later key sequence's first key.
+enum SettleIntent<Element> {
+  /// Typing, a paste, a scroll, keys that only enter or edit text: focus stays where it was.
+  case neutral
+  /// A ⌘, ⌃ or ⌥ chord, Return, Tab, Escape or another key that moves focus, a click on a control that is not a text
+  /// field (a "New chat" button), a drag, a secondary action, a coordinate click on anything but a text field: focus may
+  /// move asynchronously, tens of ms later.
+  case mayMove
+  /// A click on a text field, its value set or its text selected: focus goes to that element.
+  case expects(Element)
+}
+
+/// The last input to the app: when it ended and what it says about focus.
+struct RecentInput<Element> {
+  let at: Double
+  let intent: SettleIntent<Element>
+}
+
+/// The settle (item 1), by the last input to the app within `focusSettleWindowMs` (none, or an older one: one read):
+/// - neutral: one read;
+/// - expects a field: done as soon as a read finds focus on that field or inside it (after a click on a text field
+///   focus is usually there at the first read, so there is no wait); otherwise as for "may move", until it is;
+/// - may move: reads every interval until two in a row agree with the second at least `focusSettleQuietMs` after the
+///   input.
+/// Every wait stops at `focusSettleCapMs` from the start (a read that ends past it settles nothing) and throws
+/// `FocusSettleCapped`. Answers the last read and the record (nil when no wait ran).
+func settleFocus<Element>(lastInput: RecentInput<Element>?, reads: FocusReads<Element>) throws -> (state: FocusState<Element>, record: FocusSettleRecord?) {
   let started = reads.now()
   var previous = reads.state()
-  guard let lastInputAt, started - lastInputAt <= focusSettleWindowMs else { return (previous, nil) }
+  guard let lastInput, started - lastInput.at <= focusSettleWindowMs else { return (previous, nil) }
+  let target: Element?
+  switch lastInput.intent {
+  case .neutral: return (previous, nil)
+  case .expects(let field): target = field
+  case .mayMove: target = nil
+  }
+  func atTarget(_ state: FocusState<Element>) -> Bool {
+    guard let target, case .focused(let element, _, _, _) = state else { return false }
+    return reads.inside(element, target)
+  }
+  if atTarget(previous) { return (previous, nil) }
   var record = FocusSettleRecord(reads: 1, ms: 0)
   while reads.now() - started + focusSettleIntervalMs <= focusSettleCapMs {
     reads.sleep(focusSettleIntervalMs)
@@ -191,7 +293,10 @@ func settleFocus<Element>(lastInputAt: Double?, reads: FocusReads<Element>) thro
     record.ms = reads.now() - started
     // A read that ended past the cap (a slow app) settles nothing: the cap bounds the acceptance, not only the waits.
     if record.ms > focusSettleCapMs { break }
-    if sameFocus(previous, next, same: reads.same) == true, reads.now() - lastInputAt >= focusSettleQuietMs { return (next, record) }
+    if atTarget(next) { return (next, record) }
+    // Any other focus is taken only once it holds and the floor has passed (a field expected but not reached yet).
+    let quiet = reads.now() - lastInput.at >= focusSettleQuietMs
+    if quiet, sameFocus(previous, next, same: reads.same, context: reads.context) == true { return (next, record) }
     previous = next
   }
   record.capped = true
@@ -235,13 +340,15 @@ func submits(_ presses: [KeyPress]) -> Bool {
 /// `focusSettleIntervalMs` apart, and still unknown it is not that focus.
 func submitAnchorRefusal<Element>(_ presses: [KeyPress], anchor: FocusState<Element>?, reads: FocusReads<Element>, app: String) -> (EngineError, FocusStop)? {
   guard submits(presses), let anchor else { return nil }
-  var now = reads.state()
+  // Where the app names no focused element (a background Safari or Electron window), the read-back's lookup finds the
+  // field; a recorded field it cannot find is not verified, so the key is refused.
+  var now = reads.stateOrField()
   for _ in 1..<3 {
     guard case .unknown = now else { break }
     reads.sleep(focusSettleIntervalMs)
-    now = reads.state()
+    now = reads.stateOrField()
   }
-  if sameFocus(anchor, now, same: reads.same) == true { return nil }
+  if sameFocus(anchor, now, same: reads.same, context: reads.context) == true { return nil }
   return (focusNotAtTypedField(app, role: now.role), FocusStop(stage: .submit, role: now.role))
 }
 
@@ -277,8 +384,8 @@ final class FocusAnchor<Element> {
     startedInFront = frontmost().map(pids.contains) == true
   }
 
-  /// The focus the keys are anchored to; an unknown baseline is taken again at the next sample.
-  func arm(_ state: FocusState<Element>) { baseline = state }
+  /// The focus the keys are anchored to, its context read now; an unknown baseline is taken again at the next sample.
+  func arm(_ state: FocusState<Element>) { baseline = reads.withContext(state) }
 
   /// The keys' process, read once the settle is over, counted as the app's too.
   func include(_ pid: pid_t) { pids.insert(pid) }
@@ -308,99 +415,89 @@ final class FocusAnchor<Element> {
     case .unknown: return
     case .none: current = .none
     case .element(let element):
-      if case .focused(let anchoredElement, _, _) = baseline, reads.same(anchoredElement, element) { return }
+      if case .focused(let anchoredElement, _, _, _) = baseline, reads.same(anchoredElement, element) { return }
       current = .focused(element, role: reads.role(element), frame: reads.frame(element))
     }
     if case .unknown = baseline {
-      self.baseline = current
+      self.baseline = reads.withContext(current)
       return
     }
-    guard sameFocus(baseline, current, same: reads.same) == false else { return }
+    guard sameFocus(baseline, current, same: reads.same, context: reads.context) == false else { return }
     stop = FocusStop(stage: .sequence, role: current.role)
     throw focusMoved(app, role: current.role, posted: posted())
   }
 }
 
-/// The last input to each app's process (any input method's request), for the settle's window.
+/// The last input to each app's process (any input method's request) and what it says about focus, for the settle.
 final class RecentInputs: @unchecked Sendable {
   private let lock = NSLock()
-  private var latest: [pid_t: Double] = [:]
+  private var latest: [pid_t: RecentInput<AXUIElement>] = [:]
 
-  func record(pid: pid_t, at time: Double = monotonicMilliseconds()) {
+  func record(pid: pid_t, intent: SettleIntent<AXUIElement>, at time: Double = monotonicMilliseconds()) {
     lock.withLock {
-      latest = latest.filter { time - $0.value <= focusSettleWindowMs }
-      latest[pid] = time
+      latest = latest.filter { time - $0.value.at <= focusSettleWindowMs }
+      latest[pid] = RecentInput(at: time, intent: intent)
     }
   }
 
-  func last(pid: pid_t) -> Double? { lock.withLock { latest[pid] } }
+  func last(pid: pid_t) -> RecentInput<AXUIElement>? { lock.withLock { latest[pid] } }
 }
 
-/// The focus each app's last keying type_text was anchored to, and when it ended (item 3).
+/// The focus each connection's last keying type_text on an app was anchored to, and when it ended (item 3): per
+/// connection, so one client's observation or typing never clears or replaces another's.
 final class TypedFocusAnchors<Element>: @unchecked Sendable {
+  private struct Key: Hashable {
+    let connection: Int
+    let pid: pid_t
+  }
   private let lock = NSLock()
-  private var entries: [pid_t: (state: FocusState<Element>, at: Double)] = [:]
+  private var entries: [Key: (state: FocusState<Element>, at: Double)] = [:]
 
-  func record(pid: pid_t, _ state: FocusState<Element>, at time: Double) {
+  func record(connection: Int, pid: pid_t, _ state: FocusState<Element>, at time: Double) {
     lock.withLock {
       entries = entries.filter { time - $0.value.at <= submitAnchorWindowMs }
-      entries[pid] = (state, time)
+      entries[Key(connection: connection, pid: pid)] = (state, time)
     }
   }
 
-  /// Forgets `pid`'s anchor: the caller observed the app or acted on it otherwise since.
-  func clear(pid: pid_t) { lock.withLock { entries[pid] = nil } }
+  /// Forgets the connection's anchor on `pid`: it observed the app or acted on it otherwise since.
+  func clear(connection: Int, pid: pid_t) { lock.withLock { entries[Key(connection: connection, pid: pid)] = nil } }
 
-  /// The anchored focus of a type_text on `pid` that ended within the window before `time`.
-  func recent(pid: pid_t, at time: Double) -> FocusState<Element>? {
+  /// The connection's anchored focus of a type_text on `pid` that ended within the window before `time`.
+  func recent(connection: Int, pid: pid_t, at time: Double) -> FocusState<Element>? {
     lock.withLock {
-      guard let entry = entries[pid], time - entry.at <= submitAnchorWindowMs else { return nil }
+      guard let entry = entries[Key(connection: connection, pid: pid)], time - entry.at <= submitAnchorWindowMs else { return nil }
       return entry.state
     }
   }
 }
 
-/// The engine's own activations of processes (route 3's subtype 1, route 4's activation), engine-wide, so a sequence's
-/// front check never takes the engine's doing for the person's (item 4): an app counts as activated by the engine while
-/// route 4 holds it in front and for `engineActivationGraceMs` after an activation or a hold's end, which covers route
-/// 3's guard (it restores the person's app within its 1 s poll).
+/// The engine's own activations of processes, engine-wide, so a sequence's front check never takes the engine's doing
+/// for the person's (item 4): an app counts as activated by the engine only while the engine has it in hand, from route
+/// 3's subtype 1 until its guard has confirmed or restored the person's app, and from route 4's activation until its
+/// restore. A transition after that is the person's, however soon.
 final class EngineActivations: @unchecked Sendable {
   private let lock = NSLock()
-  private var latest: [pid_t: Double] = [:]
   private var holds: [pid_t: Int] = [:]
 
-  func note(_ pids: [pid_t], at time: Double = monotonicMilliseconds()) {
-    lock.withLock {
-      latest = latest.filter { time - $0.value <= 60_000 }
-      for pid in pids { latest[pid] = time }
-    }
-  }
-
-  /// Route 4's hold of the app in front begins; `end` closes it (and notes its time).
   func begin(_ pids: [pid_t]) {
-    lock.withLock { for pid in pids { holds[pid, default: 0] += 1 } }
-    note(pids)
+    lock.withLock { for pid in Set(pids) { holds[pid, default: 0] += 1 } }
   }
 
-  func end(_ pids: [pid_t], at time: Double = monotonicMilliseconds()) {
+  func end(_ pids: [pid_t]) {
     lock.withLock {
-      for pid in pids {
+      for pid in Set(pids) {
         let left = (holds[pid] ?? 1) - 1
         holds[pid] = left > 0 ? left : nil
       }
     }
-    note(pids, at: time)
   }
 
-  /// Whether any of `pids` is held in front by the engine, or was activated by it within `engineActivationGraceMs`.
-  func activated(_ pids: Set<pid_t>, at time: Double = monotonicMilliseconds()) -> Bool {
-    lock.withLock { pids.contains { holds[$0] != nil || latest[$0].map { time - $0 <= engineActivationGraceMs } == true } }
+  /// Whether the engine has any of `pids` in hand now.
+  func activated(_ pids: Set<pid_t>) -> Bool {
+    lock.withLock { pids.contains { holds[$0] != nil } }
   }
 }
-
-/// How long after the engine's own activation an app in front is still taken for its doing: route 3's guard bound
-/// (`activationGuardTimeoutMs`) and a margin.
-let engineActivationGraceMs: Double = 1_500
 
 /// The engine's record of its own activations (route 3's FakeActivation, route 4's ForegroundAssist).
 let engineActivations = EngineActivations()
@@ -420,7 +517,7 @@ extension Engine {
   /// refused as `focusUnsettled`, the meta's `focusChanged` saying so.
   func settledFocus(pid: pid_t, app: String, reads: FocusReads<AXUIElement>, meta: inout InputMeta) throws -> FocusState<AXUIElement> {
     do {
-      let (state, record) = try settleFocus(lastInputAt: recentInputs.last(pid: pid), reads: reads)
+      let (state, record) = try settleFocus(lastInput: recentInputs.last(pid: pid), reads: reads)
       meta.focusSettle = record
       return state
     } catch let capped as FocusSettleCapped {
@@ -428,6 +525,16 @@ extension Engine {
       meta.focusChanged = FocusStop(stage: .settle, role: nil)
       throw focusUnsettled(app)
     }
+  }
+
+  /// The app's focus reads, the read-back's value-free lookup standing in where the app names no focused element.
+  func focusReads(pid: pid_t) -> FocusReads<AXUIElement> {
+    FocusReads.live(pid: pid, field: {
+      let reads = ReadbackReads<AXUIElement>.live(pid: pid, markerRoute: readbackMarkerRoute(
+        bundleIdentifier: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier))
+      if case .field(let field, _, _)? = reads.focused() { return field }
+      return nil
+    })
   }
 
   /// A key sequence's anchor on the app `pid` (items 2 and 4), made before the settle so the front it starts from is the

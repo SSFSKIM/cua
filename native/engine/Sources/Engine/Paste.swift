@@ -865,6 +865,7 @@ extension Engine {
       // A minimized window takes no ⌘V (Minimized.swift): refused before the pasteboard is snapshotted or written.
       try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
       try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)  // #664 (Placement.swift)
+      context.connection.focusIntent = .neutral  // #663: a paste leaves focus where it is
       // Converted before the app or the pasteboard is touched, so a conversion that fails changes nothing.
       let representations = try pasteRepresentations(text, format: format)
       var entered = 0

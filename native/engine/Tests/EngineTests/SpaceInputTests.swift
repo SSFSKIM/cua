@@ -84,3 +84,13 @@ final class PressConfirmingValueTests: XCTestCase {
                    "deselected by the time of the press: not the requested state")
   }
 }
+
+final class SecondaryPressTests: XCTestCase {
+  /// The high review's item 8: a secondary Press on a checkbox or radio button is value-confirmed, as an element click is.
+  func testASecondaryPressOnAValueRoleIsConfirmed() {
+    XCTAssertTrue(secondaryPressChecksValue(action: kAXPressAction, role: kAXCheckBoxRole))
+    XCTAssertTrue(secondaryPressChecksValue(action: kAXPressAction, role: kAXRadioButtonRole))
+    XCTAssertFalse(secondaryPressChecksValue(action: kAXPressAction, role: kAXButtonRole))
+    XCTAssertFalse(secondaryPressChecksValue(action: kAXShowMenuAction, role: kAXCheckBoxRole))
+  }
+}

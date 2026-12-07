@@ -308,15 +308,12 @@ extension Engine {
                            dragEnd: Bool = false) throws -> (point: CGPoint, window: AXUIElement, windowFrame: CGRect, local: CGPoint) {
     guard x.isFinite, y.isFinite else { throw EngineError.invalidArguments("x and y must be finite coordinates") }
     let application = prepare(AXUIElementCreateApplication(appPid))
-    guard let window = primaryWindow(of: application), let windowFrame = frame(of: window) else {
-      // #664: an app whose windows are all on another Space lists none here (Electron): the placement, not "no window".
-      if let refusal = absentWindowRefusal(pid: appPid, app: app.displayName) { throw refusal }
+    // #664: a point in a window on another Space reaches nothing here; an app whose windows are all there lists none
+    // here (Electron): the placement, not "no window".
+    let window = primaryWindow(of: application)
+    try refuseWindowOnAnotherSpace(window, pid: appPid, app: app.displayName)
+    guard let window, let windowFrame = frame(of: window) else {
       throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable")
-    }
-    // #664: a point in a window on another Space reaches nothing here.
-    if let refusal = spaceRefusal(.window(livePlacement(of: window, application: application, frame: windowFrame)), appOnAnotherSpace: { false },
-                                  app: app.displayName) {
-      throw refusal
     }
     let local = try placeCoordinate(in: window, app: app.displayName) {
       try context.connection.screenshotPoint(x, y, app: app, window: window, lineage: context.lineage, dragEnd: dragEnd)

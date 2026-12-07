@@ -28,7 +28,7 @@ struct Outcome {
 /// The methods that act through the keyboard alone: they move no cursor, but they are its activity.
 private let keyboardOnlyMethods: Set<String> = ["press_key", "type_text", "paste"]
 
-private let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
+let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
 
 final class Engine: @unchecked Sendable {
   let paths: ServerPaths
@@ -303,10 +303,13 @@ final class Engine: @unchecked Sendable {
     }
     defer { if let active { webAccessibility.noteActivity(pid: active.pid, launched: active.generation, connection: connection.id) } }
     // #663: an input's end opens the window in which a key sequence on the app settles its focus first.
-    defer { if let active, inputMethods.contains(method) { recentInputs.record(pid: active.pid) } }
-    // #663: an observation or a non-key input is the caller's own retarget: a submitting key no longer needs the last
-    // type_text's field (a paste keeps it, as typed text does).
-    defer { if let active, !["type_text", "press_key", "paste"].contains(method) { typedFocusAnchors.clear(pid: active.pid) } }
+    // #663: an input's end opens the window in which a key sequence on the app settles its focus first, by what the
+    // method said of focus (`focusIntent`; none said: it may have moved focus).
+    connection.focusIntent = nil
+    defer {
+      if let active, inputMethods.contains(method) { recentInputs.record(pid: active.pid, intent: connection.focusIntent ?? .mayMove) }
+      connection.focusIntent = nil
+    }
     timingSignposts.emitEvent("cursor.begin")
     cursor.begin(connection: connection.id, app: target?.key, keyboardOnly: keyboardOnlyMethods.contains(method))
     defer {
@@ -339,7 +342,11 @@ final class Engine: @unchecked Sendable {
     }
     let spanBefore = connection.menuSpan.serial
     defer { if step == .endAfter && connection.menuSpan.serial == spanBefore { connection.endMenuInteraction() } }
-    return try dispatch(method, args, context, target)
+    let answer = try dispatch(method, args, context, target)
+    // #663: an observation or a non-key input that answered is the caller's own retarget: a submitting key no longer
+    // needs this connection's last type_text field (a paste keeps it, as typed text does). A failed call clears nothing.
+    if let active, typedAnchorCleared(by: method) { typedFocusAnchors.clear(connection: connection.id, pid: active.pid) }
+    return answer
   }
 
   private func dispatchMethod(_ method: String, _ args: [String: Any], _ context: ExecutionContext, _ target: ResolvedApp?) throws -> Any {
@@ -404,4 +411,10 @@ func screenIsLocked() -> Bool { sessionIsLocked(CGSessionCopyCurrentDictionary()
 func hidIdleMilliseconds() -> Int {
   let anyInput = CGEventType(rawValue: ~0)!
   return Int((CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput) * 1000).rounded())
+}
+
+/// #663: whether a method that answered clears its connection's typed-field anchor on the app: an observation and every
+/// input but keys and paste.
+func typedAnchorCleared(by method: String) -> Bool {
+  (method == "get_app_state" || inputMethods.contains(method)) && !["type_text", "press_key", "paste"].contains(method)
 }

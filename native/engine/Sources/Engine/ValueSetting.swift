@@ -176,6 +176,7 @@ extension Engine {
       // password field's is never read. The coercion classifies the field in its own step (`setValueClosed`).
       let concealed = (args["concealed"] as? NSNumber)?.boolValue ?? false
       let resolved = try targetElement(token, app: app, appPid: appPid, context: context, readsValue: false)
+      context.connection.focusIntent = .expects(resolved.element)  // #663: set_value focuses the field
       meta.inputRoute = .action
       let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding,
                                         effects: meta.effects, readsValue: false)

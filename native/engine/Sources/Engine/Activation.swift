@@ -614,6 +614,10 @@ final class FakeActivation {
     // #324: a hold kept until the order reads back is timed at its ceiling here; its cap after the events is set once
     // they go (`deliver`).
     system.scheduleHoldRelease(untilOrderReadsBack ? activationPointHoldCeilingMs : activationHoldCapMs) { release() }
+    // #663: the app in the engine's hand from subtype 1 until the guard below has confirmed or restored the person's app:
+    // a key sequence's front check takes its coming forward meanwhile for the engine's doing, and none after.
+    engineActivations.begin([pid, appPid])
+    defer { engineActivations.end([pid, appPid]) }
     postActivation(planned)
     let started = system.now()
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
@@ -878,7 +882,6 @@ final class FakeActivation {
   /// never of this one.
   private func postActivation(_ planned: PlannedClick) {
     if post(subtype: NSEvent.EventSubtype.applicationActivated.rawValue) { ActivationPosts.current.activations += 1 }
-    engineActivations.note([pid, appPid])  // #663: its guard may bring the app forward; never the person's doing
     activated = true
     epoch = realEpoch?()  // right after subtype 1: a real event from here on supersedes this activation
     activatedAt = system.now()

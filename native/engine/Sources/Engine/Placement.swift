@@ -234,3 +234,11 @@ func refuseKeysOnAnotherSpace(application: AXUIElement, pid: pid_t, app: String,
     throw refusal
   }
 }
+
+/// #664: input at a point in `window` (the app's primary window, nil when none is listed) refused when that window is on
+/// another Space, or, with none to read, when the app's windows are.
+func refuseWindowOnAnotherSpace(_ window: AXUIElement?, pid: pid_t, app: String) throws {
+  if let refusal = spaceRefusal(liveTargetWindowRead(window), appOnAnotherSpace: { appWindowsOnAnotherSpace(pid: pid) }, app: app) {
+    throw refusal
+  }
+}

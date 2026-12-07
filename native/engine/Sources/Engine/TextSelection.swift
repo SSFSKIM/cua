@@ -191,6 +191,7 @@ extension Engine {
     do {
       let (app, appPid, guarding) = try inputPrologue(args, context, meta: &meta)
       let target = try targetElement(token, app: app, appPid: appPid, context: context)
+      context.connection.focusIntent = .expects(target.element)  // #663: select_text focuses the field
       meta.inputRoute = .action
       let ax = AXOps.live
       let checkAfterFocus = try selectionSettableBeforeFocus(target.element, ax: ax)

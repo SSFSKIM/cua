@@ -768,6 +768,13 @@ extension Engine {
           try holdMenuRecord(resolved.element, storedFrame: resolved.entry.frame, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
           return ["meta": meta.wire]
         }
+        // #663: a click on a text field sends focus to it; any other may move focus anywhere, later (a later settle's).
+        context.connection.focusIntent = webAreaEditableRoles.contains(resolved.entry.identity.role) ? .expects(resolved.element) : .mayMove
+        // #664 (Minimized.swift): a Chromium-family page in a minimized window, refused before anything scrolls it.
+        if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
+                                                    minimized: { elementWindowMinimized(resolved.element, ax: .live) }, app: app.displayName) {
+          throw refusal
+        }
         let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
         let pointing = ElementPointing(target.element, owner: target.owner, ax: ax)
         // #258 (ruling 1170): in the frontmost app, a web page's text field whose point hits the field itself is synthesized
@@ -861,6 +868,10 @@ extension Engine {
           return (outcome, outcome.element.map { ownerPid(of: $0, fallback: appPid) } ?? appPid)
         }
         let hit = hitOutcome.element
+        // #663: a point on a text field sends focus to it; anything else may move focus (a later settle's).
+        context.connection.focusIntent = hit.flatMap { element in
+          (attribute(element, kAXRoleAttribute) as? String).map(webAreaEditableRoles.contains) == true ? .expects(element) : nil
+        } ?? .mayMove
         try signposted("click.owner") {
           try refuseForbiddenOwner(owner)
           actionTargets(owner, app: app, connection: context.connection)
@@ -1141,7 +1152,8 @@ extension Engine {
       // #663 (FocusAnchor.swift): the focus settled after a recent input to the app (the front read before that wait);
       // a submitting key soon after a type_text only where that text's focus still is; then the focus anchored between
       // presses while none before could move it by itself, and the app coming to the front stops the rest.
-      let focusReads = FocusReads.live(pid: pid)
+      let focusReads = self.focusReads(pid: pid)
+      context.connection.focusIntent = presses.allSatisfy(focusNeutral) ? .neutral : .mayMove  // for a later settle
       var keyed = false
       let focus = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { keyed })
       defer { if let stop = focus.stop { meta.focusChanged = stop } }
@@ -1152,18 +1164,23 @@ extension Engine {
       meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
       let poster = EventPoster.toProcess(keys.pid, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
       focus.include(keys.pid)
-      if let (refusal, stop) = submitAnchorRefusal(presses, anchor: typedFocusAnchors.recent(pid: pid, at: monotonicMilliseconds()),
+      if let (refusal, stop) = submitAnchorRefusal(presses, anchor: typedFocusAnchors.recent(connection: context.connection.id, pid: pid,
+                                                                                             at: monotonicMilliseconds()),
                                                    reads: focusReads, app: guarding.app) {
         meta.focusChanged = stop
         throw refusal
       }
       focus.arm(settled)
       var pressIndex = 0
+      var neutralSoFar = true  // every press before this one is focus-neutral
       let anchored = guarding.alsoChecking {
-        focus.comparesFocus = presses[..<min(pressIndex, presses.count)].allSatisfy(focusNeutral)
+        let press = presses[min(pressIndex, presses.count - 1)]
+        focus.comparesFocus = neutralSoFar
+        // A submitting press always reads the focus, however soon after the last read.
+        try focus.check(force: press.keyCode.map(submittingKeyCodes.contains) == true)
+        if pressIndex == 0 { try refuseLateKeys(deadline: context.deadline) }  // the check's reads took time
+        neutralSoFar = neutralSoFar && focusNeutral(press)
         pressIndex += 1
-        try focus.check()
-        if pressIndex == 1 { try refuseLateKeys(deadline: context.deadline) }  // the check's reads took time
       }
       defer { context.connection.markActed(app) }  // a sequence stopped midway changed the app too
       defer { if meta.startedAt != nil { recentKeys.record(pid: pid) } }  // its effect may land after a type_text's snapshot
@@ -1221,12 +1238,18 @@ extension Engine {
       // A concealed request is refused here, before any event and any pasteboard write (ruling 1128 included).
       // #663 (FocusAnchor.swift): either route settles the app's focus after a recent input, anchors its keys to it, and
       // stops at the app coming to the front; the focus a keying request was anchored to is kept for a submitting key.
-      let focusReads = FocusReads.live(pid: pid)
+      let focusReads = self.focusReads(pid: pid)
+      // A later settle: typing keeps focus where it is, unless the text holds a Return or Tab.
+      context.connection.focusIntent = text.contains(where: { $0 == "\n" || $0 == "\r" || $0 == "\t" }) ? .mayMove : .neutral
       var focus: FocusAnchor<AXUIElement>?
       defer {
         if let focus {
           if let stop = focus.stop { meta.focusChanged = stop }
-          if meta.startedAt != nil, let anchored = focus.anchored { typedFocusAnchors.record(pid: pid, anchored, at: monotonicMilliseconds()) }
+          // The field the keys meant, for a submitting key soon after: the anchor's focused element, else (an app that
+          // named none, as a background Safari or Electron window can) the read-back lookup's field.
+          if meta.startedAt != nil, let anchored = focus.anchored ?? focusedOrNil(focusReads.stateOrField()) {
+            typedFocusAnchors.record(connection: context.connection.id, pid: pid, anchored, at: monotonicMilliseconds())
+          }
         }
       }
       switch try typedTextRoute(text, concealed: concealed, source: source, perContextUnknown: perContextUnknown,
@@ -1254,7 +1277,7 @@ extension Engine {
                                          bundleIdentifier: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)),
                                        focusStart: {
                                          do {
-                                           let (state, record) = try settleFocus(lastInputAt: self.recentInputs.last(pid: pid), reads: focusReads)
+                                           let (state, record) = try settleFocus(lastInput: self.recentInputs.last(pid: pid), reads: focusReads)
                                            settle.record = record
                                            anchor.arm(state)
                                          } catch let capped as FocusSettleCapped {
@@ -1510,4 +1533,10 @@ func actionNames(of element: AXUIElement) -> [String] {
 func ownerPid(of element: AXUIElement, fallback: pid_t) -> pid_t {
   let owner = pid(of: element)
   return owner > 0 ? owner : fallback
+}
+
+/// A focused state, else nil.
+func focusedOrNil<Element>(_ state: FocusState<Element>) -> FocusState<Element>? {
+  if case .focused = state { return state }
+  return nil
 }

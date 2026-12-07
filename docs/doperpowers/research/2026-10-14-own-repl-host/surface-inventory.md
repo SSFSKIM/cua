@@ -1260,3 +1260,8 @@ and `macos/action-answers` now ends:
 
 > An element click on a checkbox, radio button or tab, in any app, succeeds only once its state changes, or when a radio button or tab was already selected, and otherwise fails with `clickUnconfirmed`: observe the app before any retry. In a Chromium-based app (Chrome, Electron apps), a click on an element or a secondary action in a minimized window fails with `windowMinimized` and nothing is pressed, since its page does not act while minimized: ask the user to restore the window.
 
+### Table 3 amendment (2026-12-06, #663 refined after the speed re-measure)
+
+In `macos/typing`, #663's first sentence now reads:
+
+> Within a second after an action in the same app that can move focus later (a key chord, Return, Tab or Escape, or a click on something other than a text field), `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, and send nothing if it does not; after a click on a text field, or its `selectText` or `setValue`, they wait only until focus is on that field.

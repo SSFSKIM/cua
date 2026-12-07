@@ -8,7 +8,7 @@ import * as vm from 'node:vm';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {KEYLOG_SWITCH} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
-import {FOCUS_ANCHOR_PLAN, activationAttempt, autofocusAttempt, awayProof, focusAnchorVerdict, gateResult, hereProof, moveAttempt, ownerRow, paletteAttempt,
+import {FOCUS_ANCHOR_PLAN, activationAttempt, autofocusAttempt, awayProof, emojiReturnRow, twoConnectionRow, focusAnchorVerdict, gateResult, hereProof, moveAttempt, ownerRow, paletteAttempt,
   plainText, routeThreeRow, rowOf, spaceMinimizedVerdict, submitRow, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../../scripts/native-matrix/fixtures/electron/', import.meta.url));
@@ -192,6 +192,28 @@ test('submit, owner and the gate: a refused Return with nothing logged; the owne
   assert.equal(v.result, 'NO VERDICT');
   assert.ok(Object.values(v.rows).every(r => r.result === 'NO VERDICT'));
   assert.equal(FOCUS_ANCHOR_PLAN.minValid.palette, 3);
+});
+
+test('two connections: valid only with each text whole in its field and focus where the row puts it; A\'s Return lands in Keys A, or is refused when focus stayed in B', () => {
+  const {a, b} = FOCUS_ANCHOR_PLAN.twoConnectionText;
+  const lines = [...keysOf(a, 'keysA', 100), ...keysOf(b, 'keysB', 500)];
+  const base = {typeA: ok(), typeB: ok(), lines};
+  const back = {...base, focusBeforeReturn: {state: {active: 'keysA'}}};
+  assert.equal(twoConnectionRow({...back, press: ok({startedAt: 900}), after: [key('Enter', 'keysA', 901)]}, {back: true}).result, 'PASS');
+  assert.equal(twoConnectionRow({...back, press: refused('userIntervened', {focusChanged: {stage: 'submit'}}), after: []}, {back: true}).result, 'FAIL', 'A\'s anchor lost');
+  assert.equal(twoConnectionRow({...back, lines: keysOf(a, 'keysA', 100), press: ok(), after: []}, {back: true}).result, 'NO VERDICT', 'B\'s text never landed');
+  const stay = {...base, focusBeforeReturn: {state: {active: 'keysB'}}};
+  assert.equal(twoConnectionRow({...stay, press: refused('userIntervened', {focusChanged: {stage: 'submit'}, startedAt: null}), after: []}, {back: false}).result, 'PASS');
+  assert.equal(twoConnectionRow({...stay, press: ok({startedAt: 900}), after: [key('Enter', 'keysB', 901)]}, {back: false}).result, 'FAIL');
+});
+
+test('the emoji Return: NO VERDICT unless the text took the paste route and is in Keys A; held when the Enter lands there', () => {
+  const text = FOCUS_ANCHOR_PLAN.emojiText;
+  const typed = {state: {values: {keysA: text}}}, final = {state: {values: {keysA: `${text}\n`}}};
+  const row = (type, press, after) => emojiReturnRow({text, type, typed, press, after, final});
+  assert.equal(row(ok({inputRoute: 'paste'}), ok(), [key('Enter', 'keysA', 1)]).result, 'PASS');
+  assert.equal(row(ok({inputRoute: 'paste'}), refused('userIntervened', {focusChanged: {stage: 'submit'}}), []).result, 'FAIL');
+  assert.equal(row(ok({inputRoute: "2'"}), ok(), [key('Enter', 'keysA', 1)]).result, 'NO VERDICT');
 });
 
 // ---- #664 verdicts -------------------------------------------------------------------------------------------------

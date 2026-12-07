@@ -51,7 +51,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (!values.out) { console.error('usage: focus-anchor-hosted.mjs --out <dir>'); return 2; }
   assertGithubHosted(process.env, process.platform, 'the focus-anchor cells');
   const {out, scratch, home, report, finish} = stage({name: 'focus-anchor', issue: 663, out: values.out});
-  let engine = null, fixture = null;
+  let engine = null, fixture = null, second = null;
   try {
     engine = engineFor(home);
     report.engine = {build: engine.installed.build, engineVersion: engine.installed.engineVersion};
@@ -76,7 +76,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (top?.ownerPid !== textEditPid || !top?.bounds) throw new Error('TextEdit\'s document window was not the front window');
     const textEditInFront = () => frontmostProcess()?.pid === textEditPid;
     const io = {
-      client: engine.client, now: Date.now, sleep,
+      client: engine.client, secondClient: () => (second ??= engine.newClient()), now: Date.now, sleep,
       control: fixture.control, keylog: fixture.keylog, activateFixture: fixture.activate,
       watchFocus: (pid, intervalMs, durationMs) => tool.watch(pid, intervalMs, durationMs),
       textEditInFront,
@@ -102,6 +102,7 @@ export async function main(argv = process.argv.slice(2)) {
   } finally {
     if (fixture) try { fs.copyFileSync(fixture.logFile, join(out, 'keylog.jsonl')); } catch {}
     try { engine?.client.close(); } catch {}
+    try { second?.close(); } catch {}
     stopEngine();
   }
 }

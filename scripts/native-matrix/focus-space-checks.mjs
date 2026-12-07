@@ -16,6 +16,7 @@ export const FOCUS_ANCHOR_PLAN = Object.freeze({
   paletteAttempts: 8, autofocusAttempts: 2, autofocusWaitMs: 1_600, moveAttempts: 3, moveAfter: 5, activationAttempts: 3, activateAfterMs: 120,
   betweenMs: 1_200, settleMs: 500, longText: 2_000, moveText: 600, anchorSampleMs: 5, jitterMs: 10, activationSlackMs: 250,
   minValid: Object.freeze({palette: 3, autofocus: 1, move: 1, activation: 1}), probeLeadMs: 2_500, probeText: 'ownertypingintextedit',
+  twoConnectionText: Object.freeze({a: 'connection a text', b: 'connection b text'}), emojiText: 'hello \u{1F44B}',
 });
 const WORDS = 'the quick brown fox jumps over the lazy dog ';
 // A text of `length` characters, lower-case letters and spaces only (no Shift, no key the layout lacks).
@@ -134,6 +135,37 @@ export function submitControlRow({type, press, after}) {
   return {result: held ? 'PASS' : 'FAIL', type: said(type), press: said(press), returnsIn: targetsOf(returns)};
 }
 
+// Two connections on one engine: A's type_text into Keys A, B's observation and type_text into Keys B, then the page's
+// focus back in Keys A (`back`) or left in Keys B (the control), and A's Return. Valid when A's and B's texts each landed
+// whole in their own field and the page's focus was where the row puts it before the Return; held, with focus back,
+// when the Return succeeded and its one Enter landed in Keys A (B's observation and typing did not clear or replace A's
+// anchor); for the control, when it was refused userIntervened with focusChanged.stage "submit", nothing posted and
+// no key logged after it.
+export function twoConnectionRow({typeA, typeB, focusBeforeReturn, press, after, lines}, {back, plan = FOCUS_ANCHOR_PLAN}) {
+  const keys = typedKeys(lines), want = back ? 'keysA' : 'keysB';
+  const valid = Boolean(typeA?.ok && typeB?.ok && charsIn(keys, 'keysA') === plan.twoConnectionText.a && charsIn(keys, 'keysB') === plan.twoConnectionText.b
+    && focusBeforeReturn?.state?.active === want);
+  const all = after.filter(l => l?.kind === 'key'), returns = all.filter(l => l.key === 'Enter');
+  const held = back ? Boolean(press?.ok && returns.length === 1 && returns[0].target === 'keysA')
+    : !press?.ok && press?.errorName === 'userIntervened' && press?.meta?.focusChanged?.stage === 'submit' && press?.meta?.startedAt == null && all.length === 0;
+  return {result: !valid ? 'NO VERDICT' : held ? 'PASS' : 'FAIL',
+    ...(!valid ? {why: !typeA?.ok ? `A's type_text answered ${said(typeA)}` : !typeB?.ok ? `B's type_text answered ${said(typeB)}` : focusBeforeReturn?.state?.active !== want ? `the page's focus was in ${focusBeforeReturn?.state?.active ?? 'nothing'}, not ${want}` : 'a text did not land whole in its own field'} : {}),
+    typeA: said(typeA), typeB: said(typeB), press: said(press), keys: targetsOf(keys), returnsIn: targetsOf(returns), keysAfterPress: all.length};
+}
+
+// An emoji text into the background fixture, then Return. Valid when type_text succeeded by the paste route (meta
+// inputRoute "paste") and Keys A holds the text; held when the Return succeeded and its one Enter landed in Keys A.
+export function emojiReturnRow({text, type, typed, press, after, final}) {
+  const route = type?.meta?.inputRoute ?? null;
+  const valid = Boolean(type?.ok && route === 'paste' && typed?.state?.values?.keysA === text);
+  const all = after.filter(l => l?.kind === 'key'), returns = all.filter(l => l.key === 'Enter');
+  const held = Boolean(press?.ok && returns.length === 1 && returns[0].target === 'keysA');
+  return {result: !valid ? 'NO VERDICT' : held ? 'PASS' : 'FAIL',
+    ...(!valid ? {why: !type?.ok ? `the type_text answered ${said(type)}` : route !== 'paste' ? `the type_text took route ${JSON.stringify(route)}, not the paste route` : 'Keys A does not hold the text'} : {}),
+    type: said(type), route, press: said(press), pressMessage: press?.ok ? null : String(press?.message ?? '').slice(0, 200), returnsIn: targetsOf(returns),
+    keysAAfter: final?.state?.values?.keysA === `${text}\n` ? 'text + newline' : final?.state?.values?.keysA === text ? 'text only' : 'other'};
+}
+
 // The fixture activated mid-type_text: a long type_text into the background fixture, the harness activating it once
 // the keys are going. Valid when the fixture's did-become-active falls inside the request's interval (after its first
 // post, at most activationSlackMs past its last); held when the answer is userIntervened "The user changed …" in flight
@@ -182,6 +214,9 @@ export function focusAnchorVerdict(steps, plan = FOCUS_ANCHOR_PLAN) {
   rows.steadyControl = stopped('steady') ?? judge('steady', () => steadyRow(steps.steady));
   rows.submit = stopped('submit') ?? judge('submit', () => submitRow(steps.submit));
   rows.submitControl = stopped('submitControl') ?? judge('submitControl', () => submitControlRow(steps.submitControl));
+  rows.twoConnection = stopped('twoConnection') ?? judge('twoConnection', () => twoConnectionRow(steps.twoConnection, {back: true, plan}));
+  rows.twoConnectionControl = stopped('twoConnectionControl') ?? judge('twoConnectionControl', () => twoConnectionRow(steps.twoConnectionControl, {back: false, plan}));
+  rows.emojiReturn = stopped('emojiReturn') ?? judge('emojiReturn', () => emojiReturnRow(steps.emojiReturn));
   detail.activation = (steps.activation?.attempts ?? []).map(a => activationAttempt({...a, plan}));
   rows.activation = stopped('activation') && !detail.activation.length ? stopped('activation') : rowOf(detail.activation, plan.minValid.activation, 'attempts');
   rows.ownerControl = stopped('owner') ?? judge('owner', () => ownerRow(steps.owner));

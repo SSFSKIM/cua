@@ -26,7 +26,7 @@ const linesSince = async (io, from, settleMs = FOCUS_ANCHOR_PLAN.settleMs) => { 
 // ---- #663: focus-anchor --------------------------------------------------------------------------------------------
 
 // The #663 cells, the person's TextEdit in front and the fixture behind it (record: {fixture: {app, pid}, textEdit:
-// {app, pid, bounds}}). io: {client, control(op, args) -> the page's answer, keylog() -> every line so far, watchFocus(pid,
+// {app, pid, bounds}}). io: {client, secondClient() -> a second connection's client, control(op, args) -> the page's answer, keylog() -> every line so far, watchFocus(pid,
 // intervalMs, durationMs) -> {done: Promise<[changes]>}, activateFixture() -> the call's time, frontTextEdit(),
 // textEditInFront(), probeLaunch(args), probeAwait(handle), textEditLength() -> number | null, now, sleep}.
 export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
@@ -126,6 +126,43 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
     const mark = io.keylog().length;
     step.press = await press('Return');
     step.after = await linesSince(io, mark);
+  });
+
+  // Two connections: A types into Keys A; B (a second client on the same engine) observes the fixture and types into
+  // Keys B; the page moves focus back to Keys A (or, the control, leaves it in Keys B) and A presses Return. Nothing
+  // waits between the steps, so A's Return is inside the 5 s after its type_text.
+  const twoConnections = async (step, back) => {
+    const b = io.secondClient();
+    await fresh();
+    const from = io.keylog().length;
+    step.typeA = await typeText(plan.twoConnectionText.a);
+    step.observeB = await answerOf(() => b.execute('get_app_state', {app, includeScreenshot: false}));
+    step.toB = await io.control('focus', {target: 'keysB'});
+    step.typeB = await answerOf(() => b.execute('type_text', {app, text: plan.twoConnectionText.b}));
+    step.focusBeforeReturn = back ? await io.control('focus', {target: 'keysA'}) : await io.control('state');
+    await io.sleep(100);
+    const mark = io.keylog().length;
+    step.press = await press('Return');
+    step.after = (await linesSince(io, mark)).filter(l => l.kind !== 'control' && l.kind !== 'control-received');
+    step.lines = io.keylog().slice(from, mark);
+  };
+  await run('twoConnection', step => twoConnections(step, true));
+  await run('twoConnectionControl', step => twoConnections(step, false));
+
+  // An emoji text into the background fixture (Chromium drops it from a key event, so type_text pastes it), then a
+  // Return within the 5 s: it lands in Keys A, where the pasted text went.
+  await run('emojiReturn', async step => {
+    await fresh();
+    const from = io.keylog().length;
+    step.text = plan.emojiText;
+    step.type = await typeText(plan.emojiText);
+    await io.sleep(300);
+    step.typed = await io.control('state');
+    const mark = io.keylog().length;
+    step.press = await press('Return');
+    step.after = (await linesSince(io, mark)).filter(l => l.kind !== 'control' && l.kind !== 'control-received');
+    step.final = await io.control('state');
+    step.lines = io.keylog().slice(from, mark);
   });
 
   // The owner typing in TextEdit while a long type_text goes to the fixture: the probe's first key at `at`, the request

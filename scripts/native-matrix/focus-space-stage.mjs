@@ -60,14 +60,15 @@ export function stage({name, issue, out}) {
 }
 
 // The approved engine and a client whose first request starts it under the home (`open --env HOME=<home>`), the
-// approval's engine stopped first so the run's starts clean. -> {installed, bundle, client, underHome}.
+// approval's engine stopped first so the run's starts clean. -> {installed, bundle, client, newClient, underHome}.
 export function engineFor(home) {
   const installed = installedEngine();
   if (!installed) throw new Error(`no approved engine under ${home}`);
   const underHome = args => ['-n', '-g', '--env', `HOME=${home}`, ...args];
   stopEngine();
-  const client = engineClientFor(installed.bundlePath, {open: app => execFileSync('/usr/bin/open', underHome(['-a', app]), {stdio: 'ignore', timeout: 15_000})});
-  return {installed, bundle: fs.realpathSync(installed.bundlePath), client, underHome};
+  // Each client is its own connection to the one engine (a second session's, for #663's two-connection row).
+  const newClient = () => engineClientFor(installed.bundlePath, {open: app => execFileSync('/usr/bin/open', underHome(['-a', app]), {stdio: 'ignore', timeout: 15_000})});
+  return {installed, bundle: fs.realpathSync(installed.bundlePath), client: newClient(), newClient, underHome};
 }
 
 // The system's typing aids off on this throwaway VM (inline prediction, completion, autocorrection, the input-source

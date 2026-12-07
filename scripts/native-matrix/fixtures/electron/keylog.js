@@ -2,6 +2,10 @@
 // --cua-fixture-page=keylog, loaded by ./renderer.js): below the fixture's own controls, two fields (Keys A, a textarea;
 // Keys B, a one-line input, so the two differ in role), a palette input that ⌘K opens and focuses after a random 30-80 ms,
 // as a command palette mounting its input does, and a tab row (Tab One, Tab Two, and Tab Dead, whose click does nothing).
+// For the click-armed settle (#663's D1): an "Open reply" button that takes focus as it is clicked (as a mouse click on a
+// button gives it, whatever route clicks it) and focuses a Reply input it shows 120 ms later, as a "Reply" or "New chat"
+// button mounting an autofocusing composer does; a Bold button that never takes focus (its mousedown prevented, as an
+// editor's toolbar does); and a rich editor (a contenteditable textbox holding one line of text).
 //
 // Every key down is logged in the capture phase, before any handler of the page, with the element it landed in and two
 // times: the event's own (`at`, performance.timeOrigin + timeStamp, which Chromium takes from the native event, so
@@ -26,12 +30,20 @@
   const tablist = make('div', {}, {role: 'tablist', 'aria-label': 'Fixture tabs'});
   const tabs = ['One', 'Two', 'Dead'].map(label => make('button', {id: `tab${label}`, type: 'button', textContent: `Tab ${label}`}, {role: 'tab', 'aria-selected': 'false'}));
   tablist.append(...tabs);
+  const EDITOR_TEXT = 'the editor holds one line of text for a click to land in';
+  const REPLY_DELAY_MS = 120;
+  const replyButton = make('button', {id: 'replyButton', type: 'button', textContent: 'Open reply'});
+  const bold = make('button', {id: 'bold', type: 'button', textContent: 'Bold'});
+  const toolbar = make('div', {id: 'toolbar'}, {role: 'toolbar', 'aria-label': 'Fixture toolbar'});
+  toolbar.append(replyButton, bold);
+  const reply = make('input', {id: 'reply', type: 'text', hidden: true}, {'aria-label': 'Reply', ...off});
+  const editor = make('div', {id: 'editor', contentEditable: 'true', textContent: EDITOR_TEXT}, {role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Editor', spellcheck: 'false'});
   const section = make('section', {id: 'keylog'});
-  section.append(palette, keysA, keysB, tablist);
+  section.append(palette, keysA, keysB, tablist, toolbar, editor, reply);  // the Reply last: shown, it moves nothing
   document.body.classList.add('keylog');
   document.querySelector('main').append(section);
 
-  let moveAfter = null, moved = false, paletteTimer = null;
+  let moveAfter = null, moved = false, paletteTimer = null, replyTimer = null, bolds = 0;
   const selectTab = id => { for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.id === id)); };
   const selectedTab = () => tabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.id ?? null;
   const focusTo = (element, why) => { element.focus(); log({kind: 'focus-call', target: element.id, why, at: now(), active: name(document.activeElement)}); };
@@ -59,23 +71,35 @@
     selectTab(tab.id);
     log({kind: 'tab', selected: tab.id, at: now()});
   });
+  replyButton.addEventListener('click', () => {
+    focusTo(replyButton, 'reply-button');
+    if (replyTimer !== null) return;
+    log({kind: 'reply-open', delayMs: REPLY_DELAY_MS, at: now()});
+    replyTimer = setTimeout(() => { replyTimer = null; reply.hidden = false; focusTo(reply, 'reply'); }, REPLY_DELAY_MS);
+  });
+  bold.addEventListener('mousedown', e => e.preventDefault());
+  bold.addEventListener('click', () => { bolds += 1; log({kind: 'bold', at: now(), active: name(document.activeElement)}); });
   document.addEventListener('focusin', e => log({kind: 'focusin', target: name(e.target), at: now()}), true);
   window.addEventListener('focus', () => log({kind: 'page-focus', at: now()}));
   window.addEventListener('blur', () => log({kind: 'page-blur', at: now()}));
 
-  const state = () => ({active: name(document.activeElement), hasFocus: document.hasFocus(), paletteOpen: !palette.hidden, selectedTab: selectedTab(), moveAfter,
-    values: {keysA: keysA.value.slice(0, 4000), keysB: keysB.value.slice(0, 4000), palette: palette.value.slice(0, 4000)}});
-  const targets = {keysA, keysB, palette};
-  // reset {focus?, moveAfter?, tab?, fill?}: the fields emptied (Keys A then holding `fill`), the palette closed, the move armed after `moveAfter`
-  // characters (or not), the tab selected if named, focus put in `focus`. focus {target}: focus moved there.
-  // state: nothing changed.
+  const state = () => ({active: name(document.activeElement), hasFocus: document.hasFocus(), paletteOpen: !palette.hidden, replyOpen: !reply.hidden,
+    selectedTab: selectedTab(), moveAfter, bolds,
+    values: {keysA: keysA.value.slice(0, 4000), keysB: keysB.value.slice(0, 4000), palette: palette.value.slice(0, 4000), reply: reply.value.slice(0, 4000),
+      editor: String(editor.textContent ?? '').slice(0, 4000)}});
+  const targets = {keysA, keysB, palette, editor};
+  // reset {focus?, moveAfter?, tab?, fill?}: the fields emptied (Keys A then holding `fill`, the editor its one line), the
+  // palette and the reply closed, the move armed after `moveAfter` characters (or not), the tab selected if named, focus
+  // put in `focus`. focus {target}: focus moved there. state: nothing changed.
   window.cuaFixture?.onControl(request => {
     const {id, op} = request ?? {};
     if (op === 'reset') {
       if (paletteTimer !== null) { clearTimeout(paletteTimer); paletteTimer = null; }
-      keysA.value = keysB.value = palette.value = '';
+      if (replyTimer !== null) { clearTimeout(replyTimer); replyTimer = null; }
+      keysA.value = keysB.value = palette.value = reply.value = '';
+      editor.textContent = EDITOR_TEXT;
       if (typeof request.fill === 'string') keysA.value = request.fill.slice(0, 4000);
-      palette.hidden = true;
+      palette.hidden = reply.hidden = true;
       moveAfter = Number.isInteger(request.moveAfter) ? request.moveAfter : null;
       moved = false;
       if (tabs.some(tab => tab.id === request.tab)) selectTab(request.tab);

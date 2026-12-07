@@ -8,8 +8,8 @@ import * as vm from 'node:vm';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {KEYLOG_SWITCH} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
-import {FOCUS_ANCHOR_PLAN, autofocusAttempt, awayProof, focusAnchorVerdict, gateResult, hereProof, paletteAttempt, plainText, routeThreeRow, rowOf,
-  spaceMinimizedVerdict, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
+import {FOCUS_ANCHOR_PLAN, autofocusAttempt, awayProof, editorTextPoint, focusAnchorVerdict, gateResult, hereProof, noArmAttempt, paletteAttempt, plainText,
+  replyAttempt, routeThreeRow, rowOf, shotPoint, spaceMinimizedVerdict, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../../scripts/native-matrix/fixtures/electron/', import.meta.url));
 
@@ -82,6 +82,29 @@ test('the key-log page: the fields, the palette ⌘K focuses after 30-80 ms, the
   assert.equal(page.logged.at(-1).state.active, 'keysB');
 });
 
+test('the key-log page\'s click controls: Open reply takes focus and focuses the Reply 120 ms later, Bold never takes focus, the editor resets', () => {
+  const page = keylogPage();
+  assert.deepEqual(['reply', 'editor', 'toolbar'].map(id => page.byId(id).getAttribute('aria-label')), ['Reply', 'Editor', 'Fixture toolbar']);
+  assert.equal(page.byId('editor').getAttribute('role'), 'textbox');
+  assert.equal(page.byId('reply').hidden, true);
+  page.byId('replyButton').fire('click');
+  assert.equal(page.document.activeElement.id, 'replyButton', 'the button takes focus as it is clicked');
+  assert.equal(page.logged.filter(l => l.kind === 'reply-open').length, 1);
+  page.advance(119);
+  assert.equal(page.document.activeElement.id, 'replyButton');
+  page.advance(1);
+  assert.deepEqual([page.document.activeElement.id, page.byId('reply').hidden], ['reply', false]);
+  assert.ok(page.logged.some(l => l.kind === 'focus-call' && l.why === 'reply'));
+  page.control({id: 'r2', op: 'reset', focus: 'editor'});
+  const reset = page.logged.at(-1).state;
+  assert.deepEqual([reset.active, reset.replyOpen, reset.values.reply], ['editor', false, '']);
+  assert.match(reset.values.editor, /^the editor holds one line/);
+  let prevented = false;
+  page.byId('bold').fire('mousedown', {preventDefault() { prevented = true; }});
+  page.byId('bold').fire('click');
+  assert.deepEqual([prevented, page.document.activeElement.id, page.logged.at(-1).kind], [true, 'editor', 'bold']);
+});
+
 // main.js under a stubbed electron, with the key-log switch: the page loaded with ?page=keylog, the page's lines and
 // the app's activations appended to the log, and a control request forwarded to the page once.
 test('the fixture\'s main process keeps the key log and forwards each control request once, only under the key-log switch', () => {
@@ -149,21 +172,64 @@ test('the autofocus control holds only with no settle; route 3\'s control fails 
   assert.equal(routeThreeRow([{press: ok({inputRoute: "2'"}), type: ok()}]).result, 'NO VERDICT');
 });
 
-test('the #663 gate: its three rows, NO VERDICT never PASS', () => {
+test('the #663 gate: its rows, NO VERDICT never PASS', () => {
   assert.equal(plainText(5), 'the q');
   assert.deepEqual(rowOf([{valid: false}], 1, 'attempts').result, 'NO VERDICT');
   assert.equal(gateResult({a: {result: 'PASS'}, b: {result: 'NO VERDICT'}}), 'NO VERDICT');
   assert.equal(gateResult({a: {result: 'FAIL'}, b: {result: 'NO VERDICT'}}), 'FAIL');
-  const stopped = focusAnchorVerdict({palette: {problem: 'x'}, autofocus: {problem: 'x'}});
-  assert.deepEqual([stopped.result, Object.keys(stopped.rows)], ['NO VERDICT', ['palette', 'autofocusControl', 'routeThreeControl']]);
+  const stopped = focusAnchorVerdict({palette: {problem: 'x'}, autofocus: {problem: 'x'}, clickReply: {problem: 'x'}, clickField: {problem: 'x'}, clickEditor: {problem: 'x'}});
+  assert.deepEqual([stopped.result, Object.keys(stopped.rows)],
+    ['NO VERDICT', ['palette', 'autofocusControl', 'routeThreeControl', 'clickReply', 'clickFieldControl', 'clickEditorControl']]);
   assert.ok(Object.values(stopped.rows).every(r => r.result === 'NO VERDICT'));
   const text = 'abc';
   const lines = [key('k', 'keysA', 100, {meta: true}), {kind: 'palette-open', delayMs: 50, at: 101}, {kind: 'focus-call', why: 'palette', at: 151}, ...keysOf(text, 'palette', 160)];
   const raced = {text, press: ok({inputRoute: 3}), type: ok({receivedAt: 120, focusSettle: {reads: 3, ms: 150, changed: true}}), lines};
   const late = {text, press: ok({inputRoute: 3}), type: ok({receivedAt: 1700}), lines};
-  const passed = focusAnchorVerdict({palette: {attempts: [raced, raced, raced]}, autofocus: {attempts: [late]}});
+  const {reply, field, editor} = clickSteps();
+  const passed = focusAnchorVerdict({palette: {attempts: [raced, raced, raced]}, autofocus: {attempts: [late]}, clickReply: {attempts: [reply, reply, reply]},
+    clickField: {attempts: [field, field]}, clickEditor: {attempts: [editor, editor]}, clickBold: {attempts: [editor]}});
   assert.equal(passed.result, 'PASS', JSON.stringify(passed.rows));
   assert.equal(FOCUS_ANCHOR_PLAN.minValid.palette, 3);
+  assert.deepEqual(passed.measured.reply.clickPlusKeysMs, {n: 3, median: 290, max: 290});
+  assert.equal(passed.measured.bold.attempts.length, 1, 'Bold measured, not judged');
+  const keysInButton = {...reply, lines: [...reply.lines.slice(0, 3), key('a', 'replyButton', 1110), ...keysOf('bc', 'reply', 1260)]};
+  assert.equal(focusAnchorVerdict({clickReply: {attempts: [reply, reply, keysInButton]}}).rows.clickReply.result, 'FAIL');
+});
+
+// A click on Open reply at 1000 (the Reply focused at 1120), type_text received at 1030; a click into Keys B; a click on
+// the editor's text.
+function clickSteps() {
+  const text = 'abc';
+  const reply = {text, by: 'element', click: ok({inputRoute: 1, receivedAt: 1000}), lines: [{kind: 'focus-call', why: 'reply-button', at: 1001},
+    {kind: 'reply-open', delayMs: 120, at: 1001}, {kind: 'focus-call', why: 'reply', at: 1120}, ...keysOf(text, 'reply', 1240)],
+  type: ok({receivedAt: 1030, endedAt: 1290, focusSettle: {reads: 5, ms: 200, changed: true, click: true}})};
+  const field = {text, by: 'element', click: ok({receivedAt: 1000}), type: ok({receivedAt: 1030, endedAt: 1060}), lines: keysOf(text, 'keysB', 1040)};
+  const editor = {text, by: 'point', click: ok({receivedAt: 1000}), type: refused('typeUnconfirmed', {receivedAt: 1030, endedAt: 1060}), lines: keysOf(text, 'editor', 1040)};
+  return {reply, field, editor};
+}
+
+test('D1\'s click cells: the late move valid only when the request raced the Reply\'s focus; the controls hold only with no settle', () => {
+  const {reply, field, editor} = clickSteps();
+  const held = replyAttempt(reply);
+  assert.deepEqual([held.valid, held.held, held.requestBeforeFocusMs, held.firstKeyAfterFocusMs, held.clickPlusKeysMs, held.firstKeyMs], [true, true, 90, 120, 290, 240]);
+  const lateRequest = replyAttempt({...reply, type: ok({receivedAt: 1200})});
+  assert.deepEqual([lateRequest.valid, lateRequest.invalid], [false, 'the type_text request arrived after the Reply took focus']);
+  assert.equal(replyAttempt({...reply, click: refused('clickUnconfirmed')}).valid, false);
+  assert.deepEqual(Object.values((({valid, held}) => ({valid, held}))(noArmAttempt(field, 'keysB'))), [true, true]);
+  assert.equal(noArmAttempt({...field, type: ok({focusSettle: {reads: 4, ms: 160, click: true}})}, 'keysB').held, false, 'a settle on a field click is a FAIL');
+  assert.equal(noArmAttempt({...field, lines: [key('a', 'keysA', 1040), ...keysOf('bc', 'keysB', 1042)]}, 'keysB').held, false);
+  assert.equal(noArmAttempt(editor, 'editor').held, false, 'a field\'s readback must succeed');
+  assert.equal(noArmAttempt(editor, 'editor', {typeMustSucceed: false}).held, true, 'an editor\'s need not');
+  assert.equal(noArmAttempt({...editor, click: refused('screenChangedSinceScreenshot')}, 'editor').valid, false);
+});
+
+test('the click cells\' points: a node\'s frame in the screenshot\'s pixels, the editor\'s text where the observation lists it', () => {
+  const shot = {screenshot: {width: 1520, height: 1280}, window: {frame: {x: 0, y: 60, width: 760, height: 640}},
+    nodes: [{role: 'AXTextArea', description: 'Editor', frame: {x: 10, y: 400, width: 430, height: 22}}, {role: 'AXStaticText', frame: {x: 15, y: 403, width: 380, height: 16}}]};
+  assert.deepEqual(shotPoint(shot, {x: 100, y: 160, width: 80, height: 20}), {x: 280, y: 220});
+  assert.equal(shotPoint(shot, {x: 900, y: 160, width: 80, height: 20}), null, 'outside the image');
+  assert.deepEqual(editorTextPoint(shot, shot.nodes[0]), {x: Math.floor((15 + 380 * 0.3) * 2), y: Math.floor((403 + 8 - 60) * 2)});
+  assert.deepEqual(editorTextPoint({...shot, nodes: [shot.nodes[0]]}, shot.nodes[0]), {x: Math.floor((10 + 43) * 2), y: Math.floor((400 + 11 - 60) * 2)});
 });
 
 // ---- #664 verdicts -------------------------------------------------------------------------------------------------

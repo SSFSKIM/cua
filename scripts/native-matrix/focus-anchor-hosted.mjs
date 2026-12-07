@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The focus-anchor cells (#663) on a GitHub-hosted macOS runner: ci-kit gate `focus-anchor` (dispatch only,
 // .github/ci-kit.yml), after the run's own engine is built and approved in a disposable home that is $HOME here. This sets
-// the stage (./focus-space-stage.mjs) and hands the cells (the palette race, its route-3 and autofocus controls) to
+// the stage (./focus-space-stage.mjs) and hands the cells (the palette race, its route-3 and autofocus controls; the
+// click-armed settle's late move, its two no-arm controls and the Bold click measured) to
 // ./focus-space-device.mjs focusAnchorCheck, judged by ./focus-space-checks.mjs focusAnchorVerdict: the Electron fixture
 // on its key-log page, launched first; then the person's TextEdit, on an empty document of the run's, opened in front
 // with the system's typing aids off, the fixture behind it as MAWS was behind the owner's app.
@@ -34,6 +35,15 @@ export function render(report) {
   if (v) {
     for (const [name, row] of Object.entries(v.rows)) lines.push(`- ${name}: ${row.result}${row.why ? ` (${row.why})` : ''} ${JSON.stringify(Object.fromEntries(Object.entries(row).filter(([k]) => !['result', 'why'].includes(k))))}`);
     for (const [name, attempts] of Object.entries(v.detail)) attempts.forEach((a, i) => lines.push(`  - ${name} ${i + 1}: ${a.valid ? (a.held ? 'held' : 'FAILED') : `no verdict (${a.invalid})`} ${JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k]) => !['valid', 'held', 'invalid'].includes(k))))}`));
+    // D1's click-plus-keys times, measured for the PR body, not judged.
+    if (v.measured) {
+      lines.push('', '## Measured: a click, then type_text at once (ms from the click\'s arrival; median / max of n)');
+      for (const [name, m] of Object.entries(v.measured)) {
+        const s = x => (x ? `${x.median} / ${x.max} (n ${x.n})` : 'none');
+        lines.push(`- ${name}: click plus keys ${s(m.clickPlusKeysMs)}; first key ${s(m.firstKeyMs)}; settle ${s(m.settleMs)}${m.problem ? ` (stopped: ${m.problem})` : ''}`);
+      }
+      (v.measured.bold?.attempts ?? []).forEach((a, i) => lines.push(`  - bold ${i + 1}: ${JSON.stringify(a)}`));
+    }
   }
   return `${lines.join('\n')}\n`;
 }
@@ -56,8 +66,10 @@ export async function main(argv = process.argv.slice(2)) {
     const textEditPid = await waitFor(() => { const front = frontmostProcess(); return front?.bundleId === TEXTEDIT_BUNDLE_ID && front.pid; }, 'TextEdit did not come to the front');
     await sleep(1_500);  // its document window drawn and key
     const textEditInFront = () => frontmostProcess()?.pid === textEditPid;
+    const screenshots = join(scratch, 'screenshots');
+    fs.mkdirSync(screenshots, {recursive: true, mode: 0o700});
     const io = {
-      client: engine.client, now: Date.now, sleep, control: fixture.control, keylog: fixture.keylog, textEditInFront,
+      client: engine.client, now: Date.now, sleep, control: fixture.control, keylog: fixture.keylog, textEditInFront, screenshots,
       frontTextEdit: async () => { execFileSync('/usr/bin/open', ['-a', 'TextEdit'], {stdio: 'ignore', timeout: 15_000}); await waitFor(textEditInFront, 'TextEdit did not come to the front', 10_000); await sleep(500); },
     };
     const check = await focusAnchorCheck({record: {fixture: {app: fixture.app, pid: fixture.pid}}, io});

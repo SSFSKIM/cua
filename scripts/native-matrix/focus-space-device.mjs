@@ -3,7 +3,7 @@
 // what ./focus-space-checks.mjs judges. The stages (./focus-anchor-hosted.mjs, ./space-minimized-hosted.mjs, through
 // ./focus-space-stage.mjs) supply `io`; nothing here launches, builds or reads a secret. Each step that cannot run
 // records its `problem` and the next step checks its own preconditions.
-import {FOCUS_ANCHOR_PLAN, awayProof, currentSpace, hereProof, minimizedIn, paletteText, spaceIdsOf} from './focus-space-checks.mjs';
+import {FOCUS_ANCHOR_PLAN, awayProof, currentSpace, editorTextPoint, hereProof, minimizedIn, paletteText, shotPoint, spaceIdsOf} from './focus-space-checks.mjs';
 
 const bounded = (value, n = 300) => String(value?.message ?? value).slice(0, n);
 const KEEP = ['inputRoute', 'startedAt', 'endedAt', 'receivedAt', 'entered', 'beforeInput', 'focusSettle', 'interruption', 'elementClick',
@@ -26,8 +26,9 @@ const linesSince = async (io, from, settleMs = FOCUS_ANCHOR_PLAN.settleMs) => { 
 // ---- #663: focus-anchor --------------------------------------------------------------------------------------------
 
 // The #663 cells, the person's TextEdit in front and the fixture behind it (record: {fixture: {app, pid}}): the palette
-// race and its two controls. io: {client, control(op, args) -> the page's answer, keylog() -> every line so far,
-// frontTextEdit(), textEditInFront(), now, sleep}.
+// race and its two controls, then D1's click cells (a late move after a control's click, the two clicks that arm nothing,
+// and the Bold click measured). io: {client, control(op, args) -> the page's answer, keylog() -> every line so far,
+// frontTextEdit(), textEditInFront(), screenshots (the observations' outputDirectory), now, sleep}.
 export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
   const app = record.fixture.app, steps = {};
   const typeText = text => answerOf(() => io.client.execute('type_text', {app, text}));
@@ -37,11 +38,12 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
     await io.frontTextEdit();
     return io.textEditInFront();
   };
-  // Each attempt from a clean page and a quiet engine: the fields emptied, the palette closed, focus in Keys A.
+  // Each attempt from a clean page and a quiet engine: the fields emptied, the palette closed, focus in Keys A (or `focus`).
   const fresh = async (args = {}) => {
     const answer = await io.control('reset', {focus: 'keysA', ...args});
     await io.sleep(plan.betweenMs);
-    if (answer?.state?.active !== 'keysA') throw new Error(`the page did not put focus in Keys A (it is in ${answer?.state?.active ?? 'nothing'})`);
+    const expected = args.focus ?? 'keysA';
+    if (answer?.state?.active !== expected) throw new Error(`the page did not put focus in ${expected} (it is in ${answer?.state?.active ?? 'nothing'})`);
     return answer;
   };
   const run = async (name, fn) => {
@@ -81,6 +83,31 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
       step.attempts.push({text, press: k, type: t, waitedMs: plan.autofocusWaitMs, lines: await linesSince(io, from)});
     }
   });
+
+  // #663 D1, the click-armed settle: from a clean page focused in `focus`, an observation with its screenshot, the click
+  // (`aim(shot, i)` -> {node} for an element click or {point} for a coordinate one), at once type_text.
+  const observe = async () => (await io.client.execute('get_app_state', {app, includeScreenshot: true, outputDirectory: io.screenshots})).result;
+  const clickThenType = async (step, {attempts, focus, aim, text}) => {
+    step.attempts = [];
+    for (let i = 0; i < attempts; i++) {
+      await fresh({focus});
+      const shot = await observe(), target = aim(shot, i);
+      const from = io.keylog().length;
+      const click = await answerOf(() => io.client.execute('click', target.point ? {app, x: target.point.x, y: target.point.y} : {app, element: target.node.token}, {lineage: shot.lineage}));
+      const type = await typeText(text(i));
+      step.attempts.push({text: text(i), by: target.point ? 'point' : 'element', click, type, lines: await linesSince(io, from)});
+    }
+  };
+  const node = (shot, name) => { const found = named(shot, name); if (!found) throw new Error(`the observation shows no ${name}`); return found; };
+  const at = (shot, name, point) => { if (!point) throw new Error(`no point of the screenshot falls on ${name}`); return {point}; };
+  // Even attempts click the element, odd ones its label's point.
+  const either = name => (shot, i) => (i % 2 ? at(shot, name, shotPoint(shot, node(shot, name).frame, 0.5)) : {node: node(shot, name)});
+
+  await run('clickReply', step => clickThenType(step, {attempts: plan.replyAttempts, focus: 'keysA', aim: either('Open reply'), text: i => paletteText(i)}));
+  await run('clickField', step => clickThenType(step, {attempts: plan.fieldAttempts, focus: 'keysA', aim: either('Keys B'), text: i => paletteText(10 + i)}));
+  await run('clickEditor', step => clickThenType(step, {attempts: plan.editorAttempts, focus: 'editor', text: i => paletteText(14 + i),
+    aim: shot => at(shot, 'the editor\'s text', editorTextPoint(shot, node(shot, 'Editor')))}));
+  await run('clickBold', step => clickThenType(step, {attempts: plan.boldAttempts, focus: 'editor', aim: either('Bold'), text: i => paletteText(17 + i)}));
 
   await io.frontTextEdit().catch(() => {});
   return {steps};

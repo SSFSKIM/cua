@@ -3,10 +3,10 @@
 // what ./focus-space-checks.mjs judges. The stages (./focus-anchor-hosted.mjs, ./space-minimized-hosted.mjs, through
 // ./focus-space-stage.mjs) supply `io`; nothing here launches, builds or reads a secret. Each step that cannot run
 // records its `problem` and the next step checks its own preconditions.
-import {FOCUS_ANCHOR_PLAN, awayProof, currentSpace, hereProof, minimizedIn, paletteText, plainText, spaceIdsOf} from './focus-space-checks.mjs';
+import {FOCUS_ANCHOR_PLAN, awayProof, currentSpace, hereProof, minimizedIn, paletteText, spaceIdsOf} from './focus-space-checks.mjs';
 
 const bounded = (value, n = 300) => String(value?.message ?? value).slice(0, n);
-const KEEP = ['inputRoute', 'startedAt', 'endedAt', 'receivedAt', 'entered', 'beforeInput', 'focusSettle', 'focusChanged', 'interruption', 'elementClick',
+const KEEP = ['inputRoute', 'startedAt', 'endedAt', 'receivedAt', 'entered', 'beforeInput', 'focusSettle', 'interruption', 'elementClick',
   'foregroundReason', 'keyWindowRestored', 'typeReadback', 'keyTargetCutOff'];
 // An engine answer as the verdicts read it: ok (and its note, bounded) or the error's name, code and sentence, and the
 // input meta's members above (value-free).
@@ -25,10 +25,9 @@ const linesSince = async (io, from, settleMs = FOCUS_ANCHOR_PLAN.settleMs) => { 
 
 // ---- #663: focus-anchor --------------------------------------------------------------------------------------------
 
-// The #663 cells, the person's TextEdit in front and the fixture behind it (record: {fixture: {app, pid}, textEdit:
-// {app, pid, bounds}}). io: {client, secondClient() -> a second connection's client, control(op, args) -> the page's answer, keylog() -> every line so far, watchFocus(pid,
-// intervalMs, durationMs) -> {done: Promise<[changes]>}, activateFixture() -> the call's time, frontTextEdit(),
-// textEditInFront(), probeLaunch(args), probeAwait(handle), textEditLength() -> number | null, now, sleep}.
+// The #663 cells, the person's TextEdit in front and the fixture behind it (record: {fixture: {app, pid}}): the palette
+// race and its two controls. io: {client, control(op, args) -> the page's answer, keylog() -> every line so far,
+// frontTextEdit(), textEditInFront(), now, sleep}.
 export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
   const app = record.fixture.app, steps = {};
   const typeText = text => answerOf(() => io.client.execute('type_text', {app, text}));
@@ -53,7 +52,7 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
     } catch (error) { steps[name].problem = `the ${name} step stopped: ${bounded(error)}`; }
   };
 
-  // Warm: an observation enables the page's accessibility (the anchor's focus reads need it), then one keyed text.
+  // Warm: an observation enables the page's accessibility (the settle's focus reads need it), then one keyed text.
   await run('warm', async step => {
     step.observe = await answerOf(() => io.client.execute('get_app_state', {app, includeScreenshot: false}));
     await fresh();
@@ -83,125 +82,6 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
     }
   });
 
-  await run('move', async step => {
-    step.attempts = [];
-    const text = plainText(plan.moveText);
-    for (let i = 0; i < plan.moveAttempts; i++) {
-      await fresh({moveAfter: plan.moveAfter});
-      const from = io.keylog().length;
-      const watcher = io.watchFocus(record.fixture.pid, plan.anchorSampleMs, 8_000);
-      await watcher.ready;
-      const t = await typeText(text);
-      const lines = await linesSince(io, from);
-      const watch = await watcher.done;
-      step.attempts.push({text: `${text.length} characters`, type: t, lines, watch});
-    }
-  });
-
-  await run('steady', async step => {
-    const text = plainText(plan.moveText);
-    await fresh();
-    const from = io.keylog().length;
-    step.text = text;
-    step.type = await typeText(text);
-    step.lines = await linesSince(io, from);
-  });
-
-  await run('submit', async step => {
-    await fresh();
-    const from = io.keylog().length;
-    step.type = await typeText('submit anchor text');
-    step.moved = await io.control('focus', {target: 'keysB'});
-    await io.sleep(300);
-    const mark = io.keylog().length;
-    step.press = await press('Return');
-    step.after = (await linesSince(io, mark)).filter(l => l.kind !== 'control' && l.kind !== 'control-received');
-    step.lines = io.keylog().slice(from).length;
-  });
-
-  await run('submitControl', async step => {
-    await fresh();
-    step.type = await typeText('submit control text');
-    await io.sleep(300);
-    const mark = io.keylog().length;
-    step.press = await press('Return');
-    step.after = await linesSince(io, mark);
-  });
-
-  // Two connections: A types into Keys A; B (a second client on the same engine) observes the fixture and types into
-  // Keys B; the page moves focus back to Keys A (or, the control, leaves it in Keys B) and A presses Return. Nothing
-  // waits between the steps, so A's Return is inside the 5 s after its type_text.
-  const twoConnections = async (step, back) => {
-    const b = io.secondClient();
-    await fresh();
-    const from = io.keylog().length;
-    step.typeA = await typeText(plan.twoConnectionText.a);
-    step.observeB = await answerOf(() => b.execute('get_app_state', {app, includeScreenshot: false}));
-    step.toB = await io.control('focus', {target: 'keysB'});
-    step.typeB = await answerOf(() => b.execute('type_text', {app, text: plan.twoConnectionText.b}));
-    step.focusBeforeReturn = back ? await io.control('focus', {target: 'keysA'}) : await io.control('state');
-    await io.sleep(100);
-    const mark = io.keylog().length;
-    step.press = await press('Return');
-    step.after = (await linesSince(io, mark)).filter(l => l.kind !== 'control' && l.kind !== 'control-received');
-    step.lines = io.keylog().slice(from, mark);
-  };
-  await run('twoConnection', step => twoConnections(step, true));
-  await run('twoConnectionControl', step => twoConnections(step, false));
-
-  // An emoji text into the background fixture (Chromium drops it from a key event, so type_text pastes it), then a
-  // Return within the 5 s: it lands in Keys A, where the pasted text went.
-  await run('emojiReturn', async step => {
-    await fresh();
-    const from = io.keylog().length;
-    step.text = plan.emojiText;
-    step.type = await typeText(plan.emojiText);
-    await io.sleep(300);
-    step.typed = await io.control('state');
-    const mark = io.keylog().length;
-    step.press = await press('Return');
-    step.after = (await linesSince(io, mark)).filter(l => l.kind !== 'control' && l.kind !== 'control-received');
-    step.final = await io.control('state');
-    step.lines = io.keylog().slice(from, mark);
-  });
-
-  // The owner typing in TextEdit while a long type_text goes to the fixture: the probe's first key at `at`, the request
-  // sent just before it.
-  await run('owner', async step => {
-    const text = plainText(plan.longText);
-    await fresh();
-    const lengthBefore = await io.textEditLength();
-    const from = io.keylog().length, at = io.now() + plan.probeLeadMs;
-    const b = record.textEdit.bounds;
-    const handle = io.probeLaunch(['keystroke', '--user-pid', String(record.textEdit.pid), '--user-bounds', `${b.x},${b.y},${b.width},${b.height}`, '--at', String(at), plan.probeText]);
-    await io.sleep(Math.max(0, at - 60 - io.now()));
-    step.text = text;
-    step.type = await typeText(text);
-    let probe;
-    try { probe = io.probeAwait(handle); } catch (error) { probe = {exitStatus: null, error: bounded(error)}; }
-    step.lines = await linesSince(io, from);
-    const lengthAfter = await io.textEditLength();
-    step.probe = {exitStatus: probe?.exitStatus ?? null, outcome: probe?.exitStatus === 0 ? 'typed' : probe?.refused ? 'refused' : probe?.error ? 'error' : 'unknown',
-      ...(Number.isFinite(probe?.postedAt) ? {postedAt: probe.postedAt} : {}), ...(Number.isFinite(probe?.sentAt) ? {sentAt: probe.sentAt} : {}),
-      ...(probe?.refused ? {refused: bounded(probe.refused)} : {}), ...(probe?.error ? {error: bounded(probe.error)} : {}),
-      textEditGrew: Number.isInteger(lengthBefore) && Number.isInteger(lengthAfter) ? lengthAfter > lengthBefore : null};
-  });
-
-  // Last, since each attempt brings the fixture in front: the harness activates it while a long type_text runs.
-  await run('activation', async step => {
-    step.attempts = [];
-    const text = plainText(plan.longText);
-    for (let i = 0; i < plan.activationAttempts; i++) {
-      if (!await behind()) throw new Error(`TextEdit could not be brought in front before activation attempt ${i + 1}`);
-      await fresh();
-      const from = io.keylog().length;
-      const pending = typeText(text);
-      await io.sleep(plan.activateAfterMs);
-      const activatedAt = await io.activateFixture();
-      const t = await pending;
-      step.attempts.push({text: `${text.length} characters`, type: t, activatedAt, lines: await linesSince(io, from)});
-    }
-  });
   await io.frontTextEdit().catch(() => {});
   return {steps};
 }

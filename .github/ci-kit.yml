@@ -408,13 +408,12 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve
       HOME="$H" node scripts/native-matrix/route4-auto-hosted.mjs --out route4-auto-out
     artifacts: ["route4-auto-out/**"]
-  # #663: keys held to the element they were meant for, live (scripts/native-matrix/focus-anchor-hosted.mjs): the run's
-  # own engine built and approved in a disposable home, as route4-idle does, the Electron fixture on its key-log page
-  # behind the person's TextEdit, every key judged by the page's own log in event order. A palette ⌘K focuses 30-80 ms
-  # after: every key of the type_text sent at once lands in it; a page moving focus mid-type_text stops the keys within
-  # one interval of the move reaching Accessibility; a Return after the page moved focus is refused; the fixture
-  # activated mid-type_text stops it. Controls: a route-3 ⌘K, an autofocus already done, a steady field, the person typing
-  # in TextEdit meanwhile. Dispatch only: `ci-gate <sha> --gates focus-anchor`.
+  # #663: type_text settles focus after a focus-moving press_key, live (scripts/native-matrix/focus-anchor-hosted.mjs): the
+  # run's own engine built and approved in a disposable home, as route4-idle does, the Electron fixture on its key-log
+  # page behind the person's TextEdit, every key judged by the page's own log in event order. A palette that ⌘K opens
+  # focuses its input 30-80 ms later: every key of a type_text sent at once lands in it. Controls: the ⌘K by route 3 does
+  # not stop the type_text; with the palette already focused, no settle. Dispatch only: `ci-gate <sha> --gates
+  # focus-anchor`.
   - name: focus-anchor
     on: [dispatch]
     lane: hosted-macos

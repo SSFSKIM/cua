@@ -8,8 +8,8 @@ import * as vm from 'node:vm';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {KEYLOG_SWITCH} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
-import {FOCUS_ANCHOR_PLAN, activationAttempt, autofocusAttempt, awayProof, emojiReturnRow, twoConnectionRow, focusAnchorVerdict, gateResult, hereProof, moveAttempt, ownerRow, paletteAttempt,
-  plainText, routeThreeRow, rowOf, spaceMinimizedVerdict, submitRow, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
+import {FOCUS_ANCHOR_PLAN, autofocusAttempt, awayProof, focusAnchorVerdict, gateResult, hereProof, paletteAttempt, plainText, routeThreeRow, rowOf,
+  spaceMinimizedVerdict, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../../scripts/native-matrix/fixtures/electron/', import.meta.url));
 
@@ -139,7 +139,7 @@ test('a palette attempt: valid only when the request raced the palette\'s focus;
   assert.deepEqual(typedKeys(lines).map(k => k.key).join(''), 'abc', 'the ⌘K\'s own key is not text');
 });
 
-test('the autofocus control holds only with no settle; route 3\'s control fails on a userChanged after a route-3 ⌘K', () => {
+test('the autofocus control holds only with no settle; route 3\'s control fails on a userIntervened after a route-3 ⌘K', () => {
   const lines = [{kind: 'focus-call', why: 'palette', at: 100}, ...keysOf('ab', 'palette', 2000)];
   assert.deepEqual(Object.values((({valid, held}) => ({valid, held}))(autofocusAttempt({text: 'ab', press: ok({inputRoute: 3}), type: ok({receivedAt: 1700}), lines}))), [true, true]);
   assert.equal(autofocusAttempt({text: 'ab', press: ok(), type: ok({receivedAt: 1700, focusSettle: {reads: 2}}), lines}).held, false);
@@ -149,71 +149,21 @@ test('the autofocus control holds only with no settle; route 3\'s control fails 
   assert.equal(routeThreeRow([{press: ok({inputRoute: "2'"}), type: ok()}]).result, 'NO VERDICT');
 });
 
-test('a move attempt: the bound is the poll\'s landing plus one interval; keys past it fail, keys queued before it are the residual', () => {
-  const lines = [...keysOf('abcde', 'keysA', 1000), {kind: 'focus-call', why: 'move', at: 1010}, ...keysOf('fgh', 'keysB', 1010)];
-  const watch = [{at: 990, role: 'AXTextArea'}, {at: 1020, role: 'AXTextField'}];
-  const type = refused('userIntervened', {endedAt: 1016, focusChanged: {stage: 'sequence', role: 'AXTextField'}, entered: 8});
-  const a = moveAttempt({type, lines, watch});
-  // interval = 5 (sample) + 2 (median gap) + 10 (jitter) = 17; bound 1037; the last key in B at 1014.
-  assert.deepEqual([a.valid, a.held, a.intervalMs, a.axLagMs, a.keysInB, a.keysPastBound, a.stopLagMs], [true, true, 17, 10, 3, 0, 6]);
-  const tooLate = moveAttempt({type, lines: [...lines, key('z', 'keysB', 1050)], watch});
-  assert.deepEqual([tooLate.held, tooLate.keysPastBound], [false, 1]);
-  assert.equal(moveAttempt({type: refused('userIntervened', {endedAt: 1016, focusChanged: {stage: 'settle'}}), lines, watch}).held, false, 'a stop of another stage');
-  assert.equal(moveAttempt({type: ok({endedAt: 1005}), lines, watch}).valid, false, 'the move after the last post');
-  assert.equal(moveAttempt({type, lines, watch: [{at: 990, role: 'AXTextArea'}]}).valid, false, 'no landing read');
-});
-
-test('activation: valid inside the interval (with slack only for a userChanged), held only for userChanged in flight', () => {
-  const lines = [...keysOf('abc', 'keysA', 1000), {kind: 'app-active', at: 1100}];
-  const changed = refused('userIntervened', {startedAt: 1000, endedAt: 1090, interruption: {phase: 'inFlight'}}, 'Computer Use server error -10016: The user changed \'cua Electron Fixture\'. ');
-  assert.deepEqual((({valid, held}) => [valid, held])(activationAttempt({type: changed, lines, activatedAt: 980})), [true, true]);
-  const completed = activationAttempt({type: ok({startedAt: 1000, endedAt: 1200}), lines});
-  assert.deepEqual([completed.valid, completed.held], [true, false], 'a success with the activation inside is a failure');
-  assert.equal(activationAttempt({type: ok({startedAt: 1000, endedAt: 1090}), lines}).valid, false, 'finished before the activation');
-  assert.equal(activationAttempt({type: changed, lines: [{kind: 'app-active', at: 900}]}).valid, false, 'active before the first post');
-});
-
-test('submit, owner and the gate: a refused Return with nothing logged; the owner\'s probe inside the interval; NO VERDICT never PASS', () => {
-  const type = ok({startedAt: 10, endedAt: 20});
-  assert.equal(submitRow({type, moved: {state: {active: 'keysB'}}, press: refused('userIntervened', {focusChanged: {stage: 'submit'}, startedAt: null}), after: []}).result, 'PASS');
-  assert.equal(submitRow({type, moved: {state: {active: 'keysB'}}, press: ok({startedAt: 30}), after: [key('Enter', 'keysB', 31)]}).result, 'FAIL');
-  assert.equal(submitRow({type, moved: {state: {active: 'keysA'}}, press: ok(), after: []}).result, 'NO VERDICT');
-  const text = plainText(5);
-  assert.equal(text, 'the q');
-  const lines = keysOf(text, 'keysA', 100);
-  assert.equal(ownerRow({text, type: ok({startedAt: 100, endedAt: 200}), probe: {exitStatus: 0, postedAt: 150}, lines}).result, 'PASS');
-  assert.equal(ownerRow({text, type: ok({startedAt: 100, endedAt: 200}), probe: {exitStatus: 0, postedAt: 250}, lines}).result, 'NO VERDICT');
-  assert.equal(ownerRow({text, type: refused('userIntervened', {startedAt: 100, endedAt: 120}), probe: {exitStatus: 0, postedAt: 110}, lines}).result, 'FAIL');
+test('the #663 gate: its three rows, NO VERDICT never PASS', () => {
+  assert.equal(plainText(5), 'the q');
   assert.deepEqual(rowOf([{valid: false}], 1, 'attempts').result, 'NO VERDICT');
   assert.equal(gateResult({a: {result: 'PASS'}, b: {result: 'NO VERDICT'}}), 'NO VERDICT');
   assert.equal(gateResult({a: {result: 'FAIL'}, b: {result: 'NO VERDICT'}}), 'FAIL');
-  // A gate whose steps all stopped reads NO VERDICT on every row but the controls that need no sample.
-  const v = focusAnchorVerdict({palette: {problem: 'x'}, autofocus: {problem: 'x'}, move: {problem: 'x'}, steady: {problem: 'x'}, submit: {problem: 'x'}, submitControl: {problem: 'x'}, activation: {problem: 'x'}, owner: {problem: 'x'}});
-  assert.equal(v.result, 'NO VERDICT');
-  assert.ok(Object.values(v.rows).every(r => r.result === 'NO VERDICT'));
+  const stopped = focusAnchorVerdict({palette: {problem: 'x'}, autofocus: {problem: 'x'}});
+  assert.deepEqual([stopped.result, Object.keys(stopped.rows)], ['NO VERDICT', ['palette', 'autofocusControl', 'routeThreeControl']]);
+  assert.ok(Object.values(stopped.rows).every(r => r.result === 'NO VERDICT'));
+  const text = 'abc';
+  const lines = [key('k', 'keysA', 100, {meta: true}), {kind: 'palette-open', delayMs: 50, at: 101}, {kind: 'focus-call', why: 'palette', at: 151}, ...keysOf(text, 'palette', 160)];
+  const raced = {text, press: ok({inputRoute: 3}), type: ok({receivedAt: 120, focusSettle: {reads: 3, ms: 150, changed: true}}), lines};
+  const late = {text, press: ok({inputRoute: 3}), type: ok({receivedAt: 1700}), lines};
+  const passed = focusAnchorVerdict({palette: {attempts: [raced, raced, raced]}, autofocus: {attempts: [late]}});
+  assert.equal(passed.result, 'PASS', JSON.stringify(passed.rows));
   assert.equal(FOCUS_ANCHOR_PLAN.minValid.palette, 3);
-});
-
-test('two connections: valid only with each text whole in its field and focus where the row puts it; A\'s Return lands in Keys A, or is refused when focus stayed in B', () => {
-  const {a, b} = FOCUS_ANCHOR_PLAN.twoConnectionText;
-  const lines = [...keysOf(a, 'keysA', 100), ...keysOf(b, 'keysB', 500)];
-  const base = {typeA: ok(), typeB: ok(), lines};
-  const back = {...base, focusBeforeReturn: {state: {active: 'keysA'}}};
-  assert.equal(twoConnectionRow({...back, press: ok({startedAt: 900}), after: [key('Enter', 'keysA', 901)]}, {back: true}).result, 'PASS');
-  assert.equal(twoConnectionRow({...back, press: refused('userIntervened', {focusChanged: {stage: 'submit'}}), after: []}, {back: true}).result, 'FAIL', 'A\'s anchor lost');
-  assert.equal(twoConnectionRow({...back, lines: keysOf(a, 'keysA', 100), press: ok(), after: []}, {back: true}).result, 'NO VERDICT', 'B\'s text never landed');
-  const stay = {...base, focusBeforeReturn: {state: {active: 'keysB'}}};
-  assert.equal(twoConnectionRow({...stay, press: refused('userIntervened', {focusChanged: {stage: 'submit'}, startedAt: null}), after: []}, {back: false}).result, 'PASS');
-  assert.equal(twoConnectionRow({...stay, press: ok({startedAt: 900}), after: [key('Enter', 'keysB', 901)]}, {back: false}).result, 'FAIL');
-});
-
-test('the emoji Return: NO VERDICT unless the text took the paste route and is in Keys A; held when the Enter lands there', () => {
-  const text = FOCUS_ANCHOR_PLAN.emojiText;
-  const typed = {state: {values: {keysA: text}}}, final = {state: {values: {keysA: `${text}\n`}}};
-  const row = (type, press, after) => emojiReturnRow({text, type, typed, press, after, final});
-  assert.equal(row(ok({inputRoute: 'paste'}), ok(), [key('Enter', 'keysA', 1)]).result, 'PASS');
-  assert.equal(row(ok({inputRoute: 'paste'}), refused('userIntervened', {focusChanged: {stage: 'submit'}}), []).result, 'FAIL');
-  assert.equal(row(ok({inputRoute: "2'"}), ok(), [key('Enter', 'keysA', 1)]).result, 'NO VERDICT');
 });
 
 // ---- #664 verdicts -------------------------------------------------------------------------------------------------

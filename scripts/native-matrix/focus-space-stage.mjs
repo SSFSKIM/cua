@@ -66,7 +66,7 @@ export function engineFor(home) {
   if (!installed) throw new Error(`no approved engine under ${home}`);
   const underHome = args => ['-n', '-g', '--env', `HOME=${home}`, ...args];
   stopEngine();
-  // Each client is its own connection to the one engine (a second session's, for #663's two-connection row).
+  // Each client is its own connection to the one engine.
   const newClient = () => engineClientFor(installed.bundlePath, {open: app => execFileSync('/usr/bin/open', underHome(['-a', app]), {stdio: 'ignore', timeout: 15_000})});
   return {installed, bundle: fs.realpathSync(installed.bundlePath), client: newClient(), newClient, underHome};
 }

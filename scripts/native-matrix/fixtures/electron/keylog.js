@@ -3,9 +3,10 @@
 // Keys B, a one-line input, so the two differ in role), a palette input that ⌘K opens and focuses after a random 30-80 ms,
 // as a command palette mounting its input does, and a tab row (Tab One, Tab Two, and Tab Dead, whose click does nothing).
 // For the click-armed settle (#663's D1): an "Open reply" button that takes focus as it is clicked (as a mouse click on a
-// button gives it, whatever route clicks it) and focuses a Reply input it shows 120 ms later, as a "Reply" or "New chat"
-// button mounting an autofocusing composer does; a Bold button that never takes focus (its mousedown prevented, as an
-// editor's toolbar does); and a rich editor (a contenteditable textbox holding one line of text).
+// button gives it, whatever route clicks it) and focuses a Reply input it shows 120 ms later (or reset's
+// `replyDelayMs`), as a "Reply" or "New chat" button mounting an autofocusing composer does; a Bold button a mouse
+// click does not focus (its mousedown prevented, as an editor's toolbar does; Chromium's AXPress focuses it anyway, run
+// 47881197443); and a rich editor (a contenteditable textbox holding one line of text).
 //
 // Every key down is logged in the capture phase, before any handler of the page, with the element it landed in and two
 // times: the event's own (`at`, performance.timeOrigin + timeStamp, which Chromium takes from the native event, so
@@ -31,7 +32,7 @@
   const tabs = ['One', 'Two', 'Dead'].map(label => make('button', {id: `tab${label}`, type: 'button', textContent: `Tab ${label}`}, {role: 'tab', 'aria-selected': 'false'}));
   tablist.append(...tabs);
   const EDITOR_TEXT = 'the editor holds one line of text for a click to land in';
-  const REPLY_DELAY_MS = 120;
+  let replyDelayMs = 120;  // reset's `replyDelayMs` sets it
   const replyButton = make('button', {id: 'replyButton', type: 'button', textContent: 'Open reply'});
   const bold = make('button', {id: 'bold', type: 'button', textContent: 'Bold'});
   const toolbar = make('div', {id: 'toolbar'}, {role: 'toolbar', 'aria-label': 'Fixture toolbar'});
@@ -74,8 +75,8 @@
   replyButton.addEventListener('click', () => {
     focusTo(replyButton, 'reply-button');
     if (replyTimer !== null) return;
-    log({kind: 'reply-open', delayMs: REPLY_DELAY_MS, at: now()});
-    replyTimer = setTimeout(() => { replyTimer = null; reply.hidden = false; focusTo(reply, 'reply'); }, REPLY_DELAY_MS);
+    log({kind: 'reply-open', delayMs: replyDelayMs, at: now()});
+    replyTimer = setTimeout(() => { replyTimer = null; reply.hidden = false; focusTo(reply, 'reply'); }, replyDelayMs);
   });
   bold.addEventListener('mousedown', e => e.preventDefault());
   bold.addEventListener('click', () => { bolds += 1; log({kind: 'bold', at: now(), active: name(document.activeElement)}); });
@@ -101,6 +102,7 @@
       if (typeof request.fill === 'string') keysA.value = request.fill.slice(0, 4000);
       palette.hidden = reply.hidden = true;
       moveAfter = Number.isInteger(request.moveAfter) ? request.moveAfter : null;
+      replyDelayMs = Number.isInteger(request.replyDelayMs) ? request.replyDelayMs : 120;
       moved = false;
       if (tabs.some(tab => tab.id === request.tab)) selectTab(request.tab);
       if (targets[request.focus]) focusTo(targets[request.focus], 'control');

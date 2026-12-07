@@ -85,17 +85,19 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
   });
 
   // #663 D1, the click-armed settle: from a clean page focused in `focus`, an observation with its screenshot, the click
-  // (`aim(shot, i)` -> {node} for an element click or {point} for a coordinate one), at once type_text.
+  // (`aim(shot, i)` -> {node} for an element click or {point} for a coordinate one), at once type_text. `delay(i)`: the
+  // Reply's delay for the attempt.
   const observe = async () => (await io.client.execute('get_app_state', {app, includeScreenshot: true, outputDirectory: io.screenshots})).result;
-  const clickThenType = async (step, {attempts, focus, aim, text}) => {
+  const clickThenType = async (step, {attempts, focus, aim, text, delay = () => undefined}) => {
     step.attempts = [];
     for (let i = 0; i < attempts; i++) {
-      await fresh({focus});
+      const delayMs = delay(i);
+      await fresh({focus, ...(delayMs === undefined ? {} : {replyDelayMs: delayMs})});
       const shot = await observe(), target = aim(shot, i);
       const from = io.keylog().length;
       const click = await answerOf(() => io.client.execute('click', target.point ? {app, x: target.point.x, y: target.point.y} : {app, element: target.node.token}, {lineage: shot.lineage}));
       const type = await typeText(text(i));
-      step.attempts.push({text: text(i), by: target.point ? 'point' : 'element', click, type, lines: await linesSince(io, from)});
+      step.attempts.push({text: text(i), by: target.point ? 'point' : 'element', ...(delayMs === undefined ? {} : {delayMs}), click, type, lines: await linesSince(io, from)});
     }
   };
   const node = (shot, name) => { const found = named(shot, name); if (!found) throw new Error(`the observation shows no ${name}`); return found; };
@@ -103,7 +105,9 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
   // Even attempts click the element, odd ones its label's point.
   const either = name => (shot, i) => (i % 2 ? at(shot, name, shotPoint(shot, node(shot, name).frame, 0.5)) : {node: node(shot, name)});
 
-  await run('clickReply', step => clickThenType(step, {attempts: plan.replyAttempts, focus: 'keysA', aim: either('Open reply'), text: i => paletteText(i)}));
+  // Pairs of attempts (an element click, a coordinate one) share a delay, the pairs cycling through the plan's.
+  await run('clickReply', step => clickThenType(step, {attempts: plan.replyAttempts, focus: 'keysA', aim: either('Open reply'), text: i => paletteText(i),
+    delay: i => plan.replyDelaysMs[Math.floor(i / 2) % plan.replyDelaysMs.length]}));
   await run('clickField', step => clickThenType(step, {attempts: plan.fieldAttempts, focus: 'keysA', aim: either('Keys B'), text: i => paletteText(10 + i)}));
   await run('clickEditor', step => clickThenType(step, {attempts: plan.editorAttempts, focus: 'editor', text: i => paletteText(14 + i),
     aim: shot => at(shot, 'the editor\'s text', editorTextPoint(shot, node(shot, 'Editor')))}));

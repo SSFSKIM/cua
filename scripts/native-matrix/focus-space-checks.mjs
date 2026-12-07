@@ -9,10 +9,12 @@
 // The #663 cells' plan. betweenMs: the pause before each attempt, past the engine's 1 s window after a focus-moving
 // press in which type_text settles focus (FocusSettle.swift), so an attempt's settle is its own ⌘K's.
 // The click cells (#663's D1, the click-armed settle) follow: a click, at once type_text; their attempts alternate an
-// element click and a coordinate click where the target allows both.
+// element click and a coordinate click where the target allows both. The Reply's delay is timed from the page's click
+// handler, which a route-3 click answers some 15-165 ms after (run 47881197443), so a 120 ms delay alone had mostly
+// finished before the type_text arrived: pairs of attempts alternate 120 and 200 ms.
 export const FOCUS_ANCHOR_PLAN = Object.freeze({
   paletteAttempts: 8, autofocusAttempts: 2, autofocusWaitMs: 1_600, betweenMs: 1_200, settleMs: 500,
-  replyAttempts: 6, fieldAttempts: 3, editorAttempts: 3, boldAttempts: 3,
+  replyAttempts: 8, replyDelaysMs: Object.freeze([120, 200]), fieldAttempts: 3, editorAttempts: 3, boldAttempts: 3,
   minValid: Object.freeze({palette: 3, autofocus: 1, reply: 3, field: 2, editor: 2}),
 });
 const WORDS = 'the quick brown fox jumps over the lazy dog ';
@@ -105,18 +107,25 @@ export function clickTiming(click, type, keys) {
     firstKeyMs: finite(from) && finite(keys[0]?.at) ? round(keys[0].at - from) : null, settleMs: type?.meta?.focusSettle?.ms ?? null};
 }
 
-// The late move: a click on Open reply, which takes focus and focuses the Reply input it shows 120 ms later, then at once
-// type_text. Valid when the click answered, the page opened the reply and the type_text request arrived before the Reply
-// took focus (a race there was: on main the leading keys land in the button); held when type_text answered success and
-// every typed key landed in the Reply, in order.
-export function replyAttempt({text, by, click, type, lines}) {
+// How late after the type_text request a Reply's focus is still inside D1's bound: the settle's last floor read comes
+// about 150 ms after the click answered, and the move must reach accessibility before it (30 ms of margin). A later move
+// is the bound's documented residual (it goes on as main does), not judged.
+export const REPLY_BOUND_MS = 120;
+
+// The late move: a click on Open reply, which takes focus and focuses the Reply input it shows 120 ms (or 200 ms) later,
+// then at once type_text. Valid when the click answered, the page opened the reply and the type_text request arrived
+// before the Reply took focus (a race there was: on main the leading keys land in the button), the focus within
+// REPLY_BOUND_MS of the request; held when type_text answered success and every typed key landed in the Reply, in order.
+export function replyAttempt({text, by, delayMs = null, click, type, lines}) {
   const open = lines.find(l => l?.kind === 'reply-open') ?? null, focus = focusCall(lines, 'reply'), keys = typedKeys(lines);
   const receivedAt = type?.meta?.receivedAt;
   const raced = focus && finite(receivedAt) ? receivedAt < focus.at : false;
-  const valid = Boolean(click?.ok && open && focus && raced);
+  const inBound = raced && focus.at - receivedAt <= REPLY_BOUND_MS;
+  const valid = Boolean(click?.ok && open && focus && raced && inBound);
   const held = Boolean(type?.ok && charsIn(keys, 'reply') === text && keys.every(k => k.target === 'reply'));
-  return {valid, held, ...(!valid ? {invalid: !click?.ok ? `the click answered ${said(click)}` : !open ? 'the page saw no click on Open reply' : !focus ? 'the Reply never took focus' : 'the type_text request arrived after the Reply took focus'} : {}),
-    by, clickRoute: click?.meta?.inputRoute ?? null, type: said(type), requestBeforeFocusMs: focus && finite(receivedAt) ? round(focus.at - receivedAt) : null,
+  return {valid, held, ...(!valid ? {invalid: !click?.ok ? `the click answered ${said(click)}` : !open ? 'the page saw no click on Open reply' : !focus ? 'the Reply never took focus'
+    : !raced ? 'the type_text request arrived after the Reply took focus' : `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the request)`} : {}),
+    by, delayMs, clickRoute: click?.meta?.inputRoute ?? null, type: said(type), requestBeforeFocusMs: focus && finite(receivedAt) ? round(focus.at - receivedAt) : null,
     firstKeyAfterFocusMs: focus && finite(keys[0]?.at) ? round(keys[0].at - focus.at) : null, focusSettle: type?.meta?.focusSettle ?? null,
     ...clickTiming(click, type, keys), keys: targetsOf(keys)};
 }

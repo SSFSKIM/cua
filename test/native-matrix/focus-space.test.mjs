@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {KEYLOG_SWITCH} from '../../scripts/native-matrix/fixtures/electron-fixture.mjs';
 import {FOCUS_ANCHOR_PLAN, autofocusAttempt, awayProof, editorTextPoint, focusAnchorVerdict, gateResult, hereProof, noArmAttempt, paletteAttempt, plainText,
-  replyAttempt, routeThreeRow, rowOf, shotPoint, spaceMinimizedVerdict, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
+  REPLY_BOUND_MS, replyAttempt, routeThreeRow, rowOf, shotPoint, spaceMinimizedVerdict, typedKeys} from '../../scripts/native-matrix/focus-space-checks.mjs';
 
 const FIXTURE = fileURLToPath(new URL('../../scripts/native-matrix/fixtures/electron/', import.meta.url));
 
@@ -103,6 +103,17 @@ test('the key-log page\'s click controls: Open reply takes focus and focuses the
   page.byId('bold').fire('mousedown', {preventDefault() { prevented = true; }});
   page.byId('bold').fire('click');
   assert.deepEqual([prevented, page.document.activeElement.id, page.logged.at(-1).kind], [true, 'editor', 'bold']);
+  // reset's replyDelayMs: the Reply 200 ms after the click; the next reset back to 120.
+  page.control({id: 'r3', op: 'reset', focus: 'keysA', replyDelayMs: 200});
+  page.byId('replyButton').fire('click');
+  assert.equal(page.logged.filter(l => l.kind === 'reply-open').at(-1).delayMs, 200);
+  page.advance(199);
+  assert.equal(page.document.activeElement.id, 'replyButton');
+  page.advance(1);
+  assert.equal(page.document.activeElement.id, 'reply');
+  page.control({id: 'r4', op: 'reset', focus: 'keysA'});
+  page.byId('replyButton').fire('click');
+  assert.equal(page.logged.filter(l => l.kind === 'reply-open').at(-1).delayMs, 120);
 });
 
 // main.js under a stubbed electron, with the key-log switch: the page loaded with ?page=keylog, the page's lines and
@@ -214,6 +225,9 @@ test('D1\'s click cells: the late move valid only when the request raced the Rep
   assert.deepEqual([held.valid, held.held, held.requestBeforeFocusMs, held.firstKeyAfterFocusMs, held.clickPlusKeysMs, held.firstKeyMs], [true, true, 90, 120, 290, 240]);
   const lateRequest = replyAttempt({...reply, type: ok({receivedAt: 1200})});
   assert.deepEqual([lateRequest.valid, lateRequest.invalid], [false, 'the type_text request arrived after the Reply took focus']);
+  const pastBound = replyAttempt({...reply, type: ok({receivedAt: 1120 - REPLY_BOUND_MS - 1})});
+  assert.deepEqual([pastBound.valid, pastBound.invalid], [false, `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the request)`]);
+  assert.equal(replyAttempt({...reply, type: ok({receivedAt: 1120 - REPLY_BOUND_MS})}).valid, true);
   assert.equal(replyAttempt({...reply, click: refused('clickUnconfirmed')}).valid, false);
   assert.deepEqual(Object.values((({valid, held}) => ({valid, held}))(noArmAttempt(field, 'keysB'))), [true, true]);
   assert.equal(noArmAttempt({...field, type: ok({focusSettle: {reads: 4, ms: 160, click: true}})}, 'keysB').held, false, 'a settle on a field click is a FAIL');

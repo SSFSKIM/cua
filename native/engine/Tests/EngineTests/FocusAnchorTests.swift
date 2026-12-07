@@ -288,6 +288,28 @@ final class FocusAnchorTests: XCTestCase {
     XCTAssertThrowsError(try guarding.checkInFlight()) { XCTAssertEqual(($0 as? EngineError)?.errorName, "userIntervened") }
   }
 
+  /// Sampling off the posting thread: a boundary reads nothing itself and stops on the sampler's verdict; a forced
+  /// boundary (before a Return or Tab) still reads inline.
+  func testWhileSamplingABoundaryOnlyReadsTheLatestVerdict() throws {
+    var focused = composer
+    let scene = Scene { _ in .element(focused) }
+    let focus = anchor(scene)
+    focus.arm(state(composer))
+    focus.startSampling(spawn: { _ in })  // the loop never runs: the test calls its step itself
+    try focus.check()
+    XCTAssertEqual(scene.reads, 0, "no read on the posting thread")
+    focused = palette
+    try focus.check()
+    focus.sampleOnce()
+    XCTAssertThrowsError(try focus.check()) { XCTAssertTrue(($0 as? EngineError)?.message.contains("moved off") == true) }
+    XCTAssertEqual(focus.stop, FocusStop(stage: .sequence, role: "AXTextField"))
+    let forced = anchor(scene)
+    forced.arm(state(composer))
+    forced.startSampling(spawn: { _ in })
+    XCTAssertThrowsError(try forced.check(force: true), "a forced boundary reads inline")
+    forced.stopSampling()
+  }
+
   /// The anchor rides the intervention guard's in-flight check, detection on or off.
   func testTheGuardRunsTheAnchorWithDetectionOff() {
     var ran = 0

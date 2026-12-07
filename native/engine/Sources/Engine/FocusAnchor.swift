@@ -355,21 +355,36 @@ func submitAnchorRefusal<Element>(_ presses: [KeyPress], anchor: FocusState<Elem
 /// One key sequence's focus anchor and front check (items 2 and 4), run at its boundaries through the intervention
 /// guard's in-flight check (`InterventionGuard.alsoInFlight`). `arm` takes the focus baseline (the settle's last read);
 /// until armed, and once `comparesFocus` is turned off, only the front is checked.
-final class FocusAnchor<Element> {
+///
+/// The focus reads: inline at a boundary (time-sampled), or, once `startSampling` runs (type_text's keyed route), on a
+/// thread of their own every `focusAnchorSampleMs`, a boundary only looking at the latest verdict. A read goes to the
+/// app, which can be busy with the keys just posted, so inline reads held the typing to the app's pace (the speed
+/// re-measure of 69532d736: type_text 50-100% slower on two runners of three); off the posting thread the keys keep
+/// their pace and a move is still seen one read after it reaches accessibility. A forced boundary (before a Return or a
+/// Tab) always reads inline.
+final class FocusAnchor<Element>: @unchecked Sendable {
   let app: String
   private let reads: FocusReads<Element>
   /// The app's processes (its own and the keys'): any of them frontmost is the app in front.
   private var pids: Set<pid_t>
   private let frontmost: () -> pid_t?
-  /// Whether the engine activated any of `pids` lately or holds one in front now (`EngineActivations`).
+  /// Whether the engine has any of `pids` in hand now (`EngineActivations`).
   private let engineActivated: (Set<pid_t>) -> Bool
   /// Whether any of the sequence's keys has gone out, for the stop's phase.
   private let posted: () -> Bool
   private let startedInFront: Bool
+  private let lock = NSLock()
   private var baseline: FocusState<Element>?
   private var lastSampleAt: Double?
+  private var compares = true
+  /// The sampler's latest verdict: the role of a focus that moved off the baseline, when one did.
+  private var moved: (role: String?, at: Double)?
+  private var sampling = false
   /// press_key turns the compare off after a press that moves focus by itself.
-  var comparesFocus = true
+  var comparesFocus: Bool {
+    get { lock.withLock { compares } }
+    set { lock.withLock { compares = newValue } }
+  }
   /// The focus check that stopped the keys, for the meta.
   private(set) var stop: FocusStop?
 
@@ -384,47 +399,88 @@ final class FocusAnchor<Element> {
     startedInFront = frontmost().map(pids.contains) == true
   }
 
-  /// The focus the keys are anchored to, its context read now; an unknown baseline is taken again at the next sample.
-  func arm(_ state: FocusState<Element>) { baseline = reads.withContext(state) }
+  /// The focus the keys are anchored to, its context read now; an unknown baseline is taken again at the next read.
+  func arm(_ state: FocusState<Element>) {
+    let withContext = reads.withContext(state)
+    lock.withLock { baseline = withContext }
+  }
 
   /// The keys' process, read once the settle is over, counted as the app's too.
-  func include(_ pid: pid_t) { pids.insert(pid) }
+  func include(_ pid: pid_t) { lock.withLock { _ = pids.insert(pid) } }
 
   /// The anchored focus, for the cross-call anchor: a focused element only. Nil until armed, while unknown, and when the
   /// app named no focused element, which is no evidence of a field a later key could be held to (Safari in the
   /// background names none while its page field has focus).
   var anchored: FocusState<Element>? {
-    if case .focused? = baseline { return baseline }
-    return nil
+    lock.withLock {
+      if case .focused? = baseline { return baseline }
+      return nil
+    }
   }
 
-  /// A boundary: nothing when the last sample was under `focusAnchorSampleMs` ago (unless `force`); else the front, then
-  /// the focus against the baseline.
-  func check(force: Bool = false) throws {
-    let now = reads.now()
-    if !force, let last = lastSampleAt, now - last < focusAnchorSampleMs { return }
-    lastSampleAt = now
-    // Item 4: the app was behind at the start and is in front now, and not by the engine's own activation (a fake
-    // activation's guard just before the sequence included).
-    if !startedInFront, frontmost().map(pids.contains) == true, !engineActivated(pids) {
-      throw userChanged(app, phase: posted() ? .inFlight : .beforeAction)
+  /// Starts the reads on a thread of their own (`spawn` runs the loop), until `stopSampling`.
+  func startSampling(spawn: (@escaping () -> Void) -> Void = { body in Thread(block: body).start() }) {
+    lock.withLock { sampling = true }
+    spawn { [self] in
+      while lock.withLock({ sampling }) {
+        sampleOnce()
+        reads.sleep(focusAnchorSampleMs)
+      }
     }
-    guard comparesFocus, let baseline else { return }
+  }
+
+  func stopSampling() { lock.withLock { sampling = false } }
+
+  /// One read against the baseline: a moved focus is kept as the latest verdict; an unknown baseline taken.
+  func sampleOnce() {
+    guard let role = readMoved() else { return }
+    lock.withLock { if moved == nil { moved = (role, reads.now()) } }
+  }
+
+  /// The focus read now against the baseline: the new focus's role (in an optional) when it moved, nil otherwise.
+  private func readMoved() -> String?? {
+    let (baseline, compares) = lock.withLock { (self.baseline, self.compares) }
+    guard compares, let baseline else { return nil }
     let current: FocusState<Element>
     switch reads.focused() {
-    case .unknown: return
+    case .unknown: return nil
     case .none: current = .none
     case .element(let element):
-      if case .focused(let anchoredElement, _, _, _) = baseline, reads.same(anchoredElement, element) { return }
+      if case .focused(let anchoredElement, _, _, _) = baseline, reads.same(anchoredElement, element) { return nil }
       current = .focused(element, role: reads.role(element), frame: reads.frame(element))
     }
     if case .unknown = baseline {
-      self.baseline = reads.withContext(current)
-      return
+      let taken = reads.withContext(current)
+      lock.withLock { self.baseline = taken }
+      return nil
     }
-    guard sameFocus(baseline, current, same: reads.same, context: reads.context) == false else { return }
-    stop = FocusStop(stage: .sequence, role: current.role)
-    throw focusMoved(app, role: current.role, posted: posted())
+    guard sameFocus(baseline, current, same: reads.same, context: reads.context) == false else { return nil }
+    return .some(current.role)
+  }
+
+  /// A boundary: the front, then the focus: the sampler's latest verdict while it runs (unless `force`), else a read,
+  /// skipped when the last was under `focusAnchorSampleMs` ago (unless `force`).
+  func check(force: Bool = false) throws {
+    // Item 4: the app was behind at the start and is in front now, and not by the engine's own activation (a fake
+    // activation's guard just before the sequence included).
+    if !startedInFront, frontmost().map(pids.contains) == true, !engineActivated(lock.withLock({ pids })) {
+      throw userChanged(app, phase: posted() ? .inFlight : .beforeAction)
+    }
+    let (isSampling, compares, seen) = lock.withLock { (sampling, self.compares, moved) }
+    guard compares else { return }
+    if isSampling && !force {
+      guard let seen else { return }
+      try stopFor(seen.role)
+    }
+    let now = reads.now()
+    if !force, let last = lastSampleAt, now - last < focusAnchorSampleMs { return }
+    lastSampleAt = now
+    if let role = readMoved() { try stopFor(role) }
+  }
+
+  private func stopFor(_ role: String?) throws -> Never {
+    stop = FocusStop(stage: .sequence, role: role)
+    throw focusMoved(app, role: role, posted: posted())
   }
 }
 

@@ -1314,6 +1314,9 @@ extension Engine {
       let units = typedUnits(text, press: layout.press(for:))
       anchor.include(target)
       anchor.arm(settled)
+      // The anchor's reads on a thread of their own while the keys go out, so they never wait on the busy app.
+      anchor.startSampling()
+      defer { anchor.stopSampling() }
       // #354: the focused field snapshotted here, the last thing before the first event, and read back after the last;
       // settled first when press_key posted to the app within the window (ruling 1ea561bc:754); before that, #359's wait
       // for select_text's range or, within a posted click's window, a stable range (ruling 1ea561bc:785). In Safari, by

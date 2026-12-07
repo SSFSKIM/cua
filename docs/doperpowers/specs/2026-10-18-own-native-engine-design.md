@@ -9613,6 +9613,11 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       Electron window after the paste route, a background Safari window), the read-back's value-free lookup records and
       verifies the field; a recorded field it cannot find is refused. press_key reads the focus right before a submitting
       press, however soon after the last read, and keeps a running focus-neutral flag.
+    - The speed re-measure (m5-sittings sitting c, speed_extra, 30 samples a side) found type_text slower on two runners
+      of three at 69532d736 (TextEdit typeText.replace median 427 ms against main's 272, Chrome's 311 against 234; the
+      vendor lane within 2%): the anchor's inline reads went to an app busy with the keys just posted and held the
+      typing to its pace. type_text's keyed route now reads on a thread of its own while the keys go out, a boundary
+      looking only at the latest verdict; a boundary before a Return or a Tab still reads inline.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost

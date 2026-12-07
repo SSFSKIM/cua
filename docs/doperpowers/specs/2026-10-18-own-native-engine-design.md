@@ -9617,7 +9617,11 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       of three at 69532d736 (TextEdit typeText.replace median 427 ms against main's 272, Chrome's 311 against 234; the
       vendor lane within 2%): the anchor's inline reads went to an app busy with the keys just posted and held the
       typing to its pace. type_text's keyed route now reads on a thread of its own while the keys go out, a boundary
-      looking only at the latest verdict; a boundary before a Return or a Tab still reads inline.
+      looking only at the latest verdict; a boundary before a Return or a Tab still reads inline. The reads end with the
+      keys, before the read-back's poll: still running there, they made TextEdit's role read time out (-25204) after a
+      600-character burst (the type-speed diagnostic, run 47750928498). That diagnostic's typing interval for 16
+      characters, median of 15: TextEdit 41 ms on main, 120 at 69532d736, 33 with the reads off the posting thread;
+      the Electron fixture 57, 66 and 48.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost

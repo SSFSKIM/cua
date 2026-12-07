@@ -1336,6 +1336,7 @@ extension Engine {
                           beforeUnitCheck: { index in
                             if units[index].press.map({ focusRereadBeforeKeyCodes.contains($0.keyCode ?? 0) }) == true { try anchor.check(force: true) }
                           },
+                          keysDone: { anchor.stopSampling() },
                           checkIntervention: guarding.alsoChecking { try anchor.check() }.checkInFlight,
                           post: { posted = true; return poster.post($0) },
                           pause: { usleep(250) },  // the vendor's gap between typed-text events (F §12)

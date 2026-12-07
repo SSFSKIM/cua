@@ -1482,7 +1482,8 @@ final class TypeReadback<Element> {
 func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Bool = false, baseline: BaselineWait? = nil,
                               reads: ReadbackReads<Element>, remainingMs: @escaping () -> Double = { .infinity },
                               checkSource: (_ entered: Int, _ total: Int) throws -> Void,
-                              beforeUnitCheck: (_ index: Int) throws -> Void = { _ in }, checkIntervention: () throws -> Void,
+                              beforeUnitCheck: (_ index: Int) throws -> Void = { _ in }, keysDone: () -> Void = {},
+                              checkIntervention: () throws -> Void,
                               post: (KeyEvent) -> Bool, pause: () -> Void, meta: inout InputMeta) throws {
   guard !units.isEmpty else {
     return try keyText(units, concealed: concealed, checkSource: checkSource, checkIntervention: checkIntervention, post: post,
@@ -1512,6 +1513,7 @@ func keyTextReadBack<Element>(_ units: [TypedUnit], concealed: Bool, settle: Boo
                 readback.keyPosted(at: now)
                 return true
               }, pause: pause, meta: &meta)
+  keysDone()  // #663: the focus anchor's reads end with the keys, before the read-back's poll asks the app
   try readback.finish(postedAt: lastPost)
   // #414, ruling 833: a password field's success says what its length proves and what it cannot, once a length check
   // confirmed; keys alone confirm none. #587: a success with no field to read back says so.

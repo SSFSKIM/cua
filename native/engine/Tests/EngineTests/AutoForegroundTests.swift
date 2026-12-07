@@ -344,6 +344,29 @@ final class AutoForegroundTests: XCTestCase {
     XCTAssertEqual(seam.reactivated, [])
   }
 
+  /// #664's refusals never fall back: the element route's windowMinimized (a minimized Chromium page, refused before any
+  /// press) and its clickUnconfirmed (a press whose value did not change) stand, nothing activated or posted. The
+  /// another-Space refusal comes before any route is chosen (the element's resolution, the coordinate's placement), so it
+  /// never reaches here.
+  func testTheMinimizedAndUnconfirmedPressRefusalsNeverFallBack() {
+    var clock = 0.0
+    for (name, route) in [("windowMinimized", { (_: inout InputMeta) throws in
+      throw minimizedPageActionRefusal(chromium: true, minimized: { true }, insideWebArea: { true }, app: "Discord")! }),
+                          ("clickUnconfirmed", { (meta: inout InputMeta) throws in
+      try pressConfirmingValue(app: "Discord", checksValue: true, role: kAXRadioButtonRole, readValue: { "0" }, now: { clock }, sleep: { clock += $0 }) {
+        try deliverAction("AXPress", route: .action, perform: { _ in .success }, meta: &meta)
+      } })] {
+      let seam = seam()
+      var clickMeta = meta()
+      XCTAssertThrowsError(try click(seam, activation: chrome(seam), foreground: automatic(seam), pointer: webArea(route), meta: &clickMeta), name) {
+        XCTAssertEqual(($0 as? EngineError)?.errorName, name)
+      }
+      XCTAssertEqual(seam.posts.count, 0, name)
+      XCTAssertEqual(seam.reactivated, [], name)
+      XCTAssertNil(clickMeta.foregroundReason, name)
+    }
+  }
+
   /// With no automatic assist (the app opted out, dedicated mode, another button) or the override's assist on route 3,
   /// -10005 stands with nothing posted, as before #654.
   func testWithoutTheAutomaticAssistTheRefusalStands() {

@@ -9555,6 +9555,198 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     a background right click (#463), which keep their answers.
   Date/Author: 2026-12-06, cursor235's builder for #654.
 
+- Decision (#663, 2026-12-06; the diagnosis on #663 of the same day is the statement of work): **keys are held to the
+  element they were meant for**, so a key never lands in a field the agent did not mean. The 11:07Z case on MAWS was a
+  focus race, not a missing per-key check: ⌘K, `typeText` and Return ran in one cell right after a "New chat" click, the
+  guard ran between every unit and press and saw no person's event, and the keys raced the app's own asynchronous focus
+  moves (the new tab's composer mounting, the palette opening). Engine 0.4.1, plugin 0.33.1.
+  - **As it ships (2026-12-07, the exit rule after two regression-against-main checks; FocusSettle.swift):** only the
+    settle before the first key, and only after a focus-moving key on the same app within 1 s: a press_key holding
+    Return, the keypad's Enter, Tab, Escape or a ⌘ chord other than ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z (Shift variants included;
+    select-all-then-type is the commonest pattern). type_text and press_key read `AXFocusedUIElement` every 50 ms: once a
+    read shows focus elsewhere than just before that key, the next agreeing read ends the wait (⌘K pays its 30-80 ms
+    and one read); with no move seen, two agreeing reads not before 150 ms after the key. At 400 ms they go on, as main
+    does; a read that fails counts as no change; nothing is refused, and a settle spends the key. A click no longer
+    arms it. The meta carries `focusSettle` {reads, ms, changed?, capped?}. Every read gets at most what is left of the
+    400 ms, so the cap is a real one; type_text settles before it reads the input source that chooses its route, and
+    its keyed route checks that same source (the regression check of 9adcc7193).
+  - **Moved to a follow-up on #663** (the commits stay in history: FocusAnchor.swift up to ec76a340e): anchoring focus
+    during the sequence (the sampler and its stops), the submit key's anchor to the typed field, the settle after a
+    click, set_value or select_text, the stop when the app comes to the front, the "The focus in" refusals, the secret
+    wrapper's `focusChanged`, and the meta's `focusChanged`. The bullets below record that work, its reviews and its
+    measurements; the regressions against main they ended on: a caret-only Left retiring the anchor, the clicked-field
+    settle refusing where app-level focus is absent, an unknown baseline refusing, set_value on a slider and a right
+    click recording a field, the re-mount identity read too late, the paste arming before its activation settled, and
+    repeated caret calls paying the floor.
+  - Settle before the first key: within 1 s of an input request's end on the app (any input method, `RecentInputs`),
+    type_text and press_key read `AXFocusedUIElement` every 50 ms until two reads in a row agree and at least 150 ms
+    have passed since that input, for at most 400 ms; past the cap nothing is sent. The 150 ms floor is ours, beyond the
+    diagnosis's "two reads ~50 ms apart": two reads that agree before a palette's input takes focus 30-80 ms after the
+    ⌘K would have settled on the old field. Cost: a key sequence soon after another input waits 150-400 ms. The paste
+    route settles after its route-3 activation, which can move a page's focus, before the pasteboard is touched.
+  - Anchor during the sequence: the focused element is read again at typed units, presses and paste keys, time-sampled
+    (at most one read per 5 ms; always right before a typed Return or Tab), each read with a 100 ms messaging timeout.
+    A focus that moved stops the keys. The false-positive guards: the compare is loose (the same element, or the same
+    role and frame, since React re-mounts a field in place; an unread role or frame tells nothing); a read that fails is
+    unknown and stops nothing (an app busy with the keys times out); an unknown baseline is taken at the next read; and
+    press_key compares only while every press before it is one that cannot move focus by itself (a character or an
+    editing key with at most Shift), since a Tab, Return, Space, arrow, function key or chord moves focus on purpose.
+  - Across calls, before a submitting key: a press_key holding Return, the keypad's Enter, Tab or Escape (any
+    modifiers) within 5 s of a type_text that keyed into the same app needs the focus that type_text was anchored to,
+    read now; a read that fails three times 50 ms apart is not it. The anchor is the type_text's baseline, the field it
+    meant, kept whether it completed or stopped, so a Return after a stopped type_text goes only once the focus is back
+    on that field. Only a focused element anchors (an app that names none, as Safari in the background does, gives no
+    evidence to hold a key to, and its Return goes unchecked as before), and an observation or any input other than
+    keys and paste clears the anchor: the agent's own retarget, and the re-query its refusal asks for.
+  - The driven app coming to the front mid-sequence (behind at the start, frontmost at a boundary) is the person's doing
+    (a ⌘-Tab's Tab and a Dock click are attributed to other apps): the keys stop as "The user changed"; the front is read
+    before the settle's wait, so a switch during it counts. The engine's own
+    activations never count (`EngineActivations`): route 3's subtype 1 for 1.5 s (its guard restores the person's app
+    within its 1 s poll), route 4's from its activation to its restore and 1.5 s after.
+  - Answers reuse the intervention's vocabulary: `userIntervened` (-10016) with #212's account and `entered` as the
+    guard's stops report it, and new sentences opening "The focus in '<app>'": still moving (before the first key), moved
+    off the element (with the new focus's role, never a value), or not on the typed text's element (the submitting
+    key). The input meta adds `focusSettle` {reads, ms, capped?} and `focusChanged` {stage settle | sequence | submit,
+    role?} (cua/focusSettle, cua/focusChanged). The secret wrapper reads the third sentence as `focusChanged`, with its
+    own fixed instruction: the re-query while nothing was entered, the user's check once the secret may have gone in
+    elsewhere.
+  - Ordering (the medium review of 5a008731d..6303d75be): the keys' process is read after the settle, so a panel that
+    took focus meanwhile gets them; the anchor's reads run before the intervention guard's ledger check, so a person's
+    event during them still stops the next key; a settle read that ends past the cap settles nothing; press_key and the
+    paste's keys check the deadline again after the focus reads.
+  - The high review of 3599123a4..585442930, and the speed question the design session raised (click-then-type is the
+    common pattern, and #192's rule allows no regression beyond run-to-run noise):
+    - The settle now follows what the last input said about focus (`SettleIntent`, recorded per app with its time): after
+      typing, a paste, a scroll or keys that only enter text, one read; after a click on a text field (by element, or a
+      point whose hit is one), its set_value or its select_text, done as soon as focus is on that field or inside it,
+      else as below until it is; after anything else (a chord, Return, Tab, Escape, a click on another control, a drag,
+      a secondary action, or an input that said nothing), the 150 ms floor and two agreeing reads. The palette race and
+      the incident's sequence ("New chat", ⌘K, type) still settle on the new focus (FocusSettleTests).
+    - The engine's activations exempt the front check only while it has the app in hand: route 3 from subtype 1 until
+      its guard confirmed or restored the person's app, route 4 until its restore; no grace after, so a ⌘-Tab right
+      after a route-3 ⌘K is the person's.
+    - The submit anchor is per connection and app: one client's observation or typing never clears or replaces
+      another's, and only a call that answered clears it. The remount match needs the same window and web document (two
+      tabs' identically placed composers are not one field). Where the app names no focused element (a background
+      Electron window after the paste route, a background Safari window), the read-back's value-free lookup records and
+      verifies the field; a recorded field it cannot find is refused. press_key reads the focus right before a submitting
+      press, however soon after the last read, and keeps a running focus-neutral flag.
+    - The speed re-measure (m5-sittings sitting c, speed_extra, 30 samples a side) found type_text slower on two runners
+      of three at 69532d736 (TextEdit typeText.replace median 427 ms against main's 272, Chrome's 311 against 234; the
+      vendor lane within 2%): the anchor's inline reads went to an app busy with the keys just posted and held the
+      typing to its pace. type_text's keyed route now reads on a thread of its own while the keys go out, a boundary
+      looking only at the latest verdict; a boundary before a Return or a Tab still reads inline. The reads end with the
+      keys, before the read-back's poll: still running there, they made TextEdit's role read time out (-25204) after a
+      600-character burst (the type-speed diagnostic, run 47750928498). That diagnostic's typing interval for 16
+      characters, median of 15: TextEdit 41 ms on main, 120 at 69532d736, 33 with the reads off the posting thread;
+      the Electron fixture 57, 66 and 48. On the final engine 8a7fe9b46: 30 and 47 (TextEdit, two runners), 34 and 65
+      (Electron).
+    - The speed rows, re-measured on 8a7fe9b46 (run 47754588703) against main 3599123a4 (run 47723799953), 30 samples a
+      side, xcode-27, cua lane median then p95 in ms: TextEdit typeText.replace 272.5/325.9 to 271.8/362.3 (main's TextEdit
+      cua rows have 20 samples, one job lacking them), pressKey.selectAll 7.4/16.3 to 9.3/16.4, paste.replace 40.2/59.5 to
+      37.7/57.8; Chrome typeText.replace 234.0/333.3 to 254.4/311.8, pressKey.tab 11.2/26.4 to 11.9/28.9, paste.replace
+      71.5/141.5 to 73.1/128.2; Electron paste.replace 63.8/108.4 to 69.7/117.0, pressKey.tab 8.3/14.7 to 11.7/26.7. The
+      vendor lane, unchanged between the two dispatches, moved -48% to +25% in median over the same rows, so no row moved
+      beyond run-to-run noise. 585442930 (run 47723786876) had shown no median beyond noise either, but a tail: TextEdit
+      typeText.replace's p95 488 against 326, one runner's samples 80-390 ms higher.
+  - The final medium review of 585442930..038fe54fa: the sampler's verdict counts at a boundary only while a read
+    confirmed the focus on the baseline within the last 50 ms (else the boundary reads itself), and one read must
+    confirm it before the first key; a single read on the field ends the settle only after set_value or select_text,
+    whose own read-back confirmed it, while after a click on a text field two reads in a row must find it (no floor);
+    the typed field is captured before the first key, never at cleanup; press_key checks it again at a submitting press
+    while no earlier press moved focus on purpose, through the read-back's lookup too; an intent is recorded only for
+    input that reached the app (`startedAt`), and a neutral one never replaces a pending "may move"; "\r\n" counts as a
+    Return; route 3's delivery guard keeps the app in the engine's hand through its events and restore; an ancestry
+    read short of the window is an unknown context; and the secondary action rechecks a minimized Chromium window after
+    positioning and runs its last intervention check after the value's baseline read.
+  - The closing review against main (regressions only), and the long bursts that showed one: ten 600-character
+    type_texts each, 44b010b9 against main on the same runner kind, dispatched together (type-speed-long runs
+    47799271449 and 47799454378), posting median (min-max) in ms: TextEdit 2266 (2029-2615) against 1692 (1383-1906),
+    beyond the runner spread; the Electron fixture 2306 (1905-2899) against 2243 (2093-2527), within it. The cause was
+    the 50 ms freshness bound, which made ordinary characters wait on inline reads once TextEdit fell behind. Now:
+    - During the sequence the keys stop only on the sampler's positive "moved" verdict; a stale or unknown one lets an
+      ordinary character go, as main does. Reads stay inline only before the first key (its confirmation, the
+      read-back's lookup standing in where AXFocusedUIElement fails) and before a submitting key, once per call. Promise
+      gap: a move the sampler has not yet seen, or cannot read, lets characters past it.
+    - The paste route runs the focus check before the post gate; only the gate, the deadline and the intervention check
+      stand between the gate and the key.
+    - A field clicked, set or selected is never traded for another: a different field that settles instead stops the
+      keys (`focusChanged`, stage settle) before any key; a verified re-mount of it is the field; "may move" is as before.
+    - The typed field's anchor retires once an explicit navigation press (Tab, Shift-Tab, an arrow) went out and focus
+      is verifiably off the field, so type_text, Tab, Return sends both, as on main.
+    - The front check classifies the frontmost process at the start against the completed process set (an Open panel's
+      service already in front is no transition), and a "may move" a sequence settled after and posted past is spent,
+      a newer input kept.
+    - Promise gaps logged, not fixed (tech-debt-tracker): an inconclusive inline read lets a key past the confirmation;
+      no anchor during the sequence when accessibility names no focus; the settle's cap is checked before the ancestry
+      reads; a sampler read can overlap the read-back's; the Space check is not read again at posting.
+    The mid-sequence sampler stays separable from the settle and the submit anchor (FocusAnchor's `startSampling` and
+    the boundary's sampling branch, three lines in type_text), so it can move to a follow-up whole.
+  - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
+    Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
+    which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost
+    and the sampling): a stop came up to ~100 ms after the app's activation, though no key in the hosted key log was
+    handled after it.
+  - Hosted proof, the dispatch-only ci-kit gate `focus-anchor` (scripts/native-matrix/focus-anchor-hosted.mjs) on the
+    Electron fixture's key-log page (`--cua-fixture-page=keylog`), keys judged by its event-ordered log: run
+    47716597097 on 367d87a2d (engine d851488ad) passed every row. Palette race 8/8 (⌘K by route 3, the palette taking
+    focus 30-80 ms later, type_text sent 29-67 ms before it did: settled in 4 reads over 162-184 ms, all 15 keys in
+    the palette each time); ⌘K by route 3 never made the next type_text userChanged (10/10); an autofocus finished
+    before typing took no settle (2/2). Focus moved after 5 characters, 3/3: stage "sequence", the engine's stop 37-58
+    ms after the move (its AX landing 40-73 ms after it), 5-8 keys in the second field, every one posted before the
+    move reached accessibility, none after `endedAt`; 600 characters into a steady field all landed. The submitting
+    Return after the page moved focus was refused with nothing posted; its control landed. The fixture activated
+    mid-type_text: userChanged in flight, no key after its activation (2 of 3 attempts valid; the third the anchor
+    stopped first, as the activation moved the focused element). The owner typing in TextEdit during a 2000-character
+    type_text stopped nothing (2000/2000).
+  Date/Author: 2026-12-06, cursor235's builder for #663.
+- Decision (#664, 2026-12-06; the diagnosis on #664 of the same day is the statement of work): **an action whose
+  effect cannot happen is refused or reported, never answered as success.** In the MAWS run an AX click on a tab
+  answered success and the tab did not change. Most likely the window was minimized (the observation walked the tree
+  with no placement line, and the screenshot's bare failure comes only from the minimized plan), where Minimized.swift
+  let route-1 actions run; a window really on another Space would have been refused only for a Raise (ruling 782) or
+  an observation with no accessible window. Both are fixed. Engine 0.4.1 (with #663), plugin 0.33.1.
+  - Another Space, for every input (Placement.swift `spaceRefusal`): `windowOnAnotherSpace`, nothing sent, read live on
+    the target's window (`livePlacement`, about 0.2-0.4 ms): an element's own window (the element when it is a window; one whose number cannot be read counts as none)
+    once its token resolves, the app's key window for press_key, type_text and paste (beside the minimized refusal),
+    the screenshot's window before a coordinate is placed. Where no window can be read (an Electron window on another
+    Space leaves AXWindows; an element with no window), ruling 782's app-level check stands in; the menu bar's elements
+    take neither, since a menu acts wherever the app's windows are. A token that no longer resolves, and a coordinate
+    with no window listed, answer the app-level check before their own error, so the agent learns why. A window on the
+    current Space reads no placement, so background work there is unchanged; a window off every display still takes
+    input (this amends Placement.swift's "no input is refused for it").
+  - A Chromium-family app's minimized window (Minimized.swift `minimizedPageActionRefusal`): a route-1 click and a
+    secondary action are refused as `windowMinimized`, since its page does not act on them while minimized. AppKit apps
+    keep the exemption (an advertised action, set_value and select_text still act in a minimized window).
+  - Route-1 presses on value-bearing roles: an element click carried by its action on AXCheckBox or AXRadioButton
+    (Chromium's toggle, switch and tab included) is confirmed by its value with #282's `pressConfirmingValue` (500 ms,
+    20 ms samples), in any app, so a press with no effect answers `clickUnconfirmed` ("…the control's state did not
+    change") whatever the cause. A radio button or tab already selected (value 1 before the press, and still after) is success; this
+    holds on #282's web-area route too, which until now answered an already-selected tab as unconfirmed.
+  - The high review of 3599123a4..585442930: a scroll with neither coordinates nor an element (the window's centre)
+    takes the Space check too; a secondary Press on a checkbox or radio button is value-confirmed as a click is; and a
+    Chromium-family minimized window is refused before the element is positioned (a scroll into view or a scrollbar
+    write would change the page first), for a click and a secondary action.
+  - The regression check against main of 9adcc7193: another Space is claimed only on the window's positive membership
+    in a Space no display shows (`confirmedAnotherSpace`; a missing on-screen flag alone is no proof, #367's probe found
+    windows here without it), an empty or unread membership going ahead; the minimized refusal covers only elements
+    inside a web page (the window's own chrome keeps main's behaviour); and on the route-1 callers a control that no
+    longer reads after an accepted press answers success, as main did, only a readable unchanged value being
+    `clickUnconfirmed` (#282's web-area route keeps its own rule).
+  - With #654's automatic route 4: the Space refusal comes before any route is chosen (the token's resolution, the
+    coordinate's placement), so route 4 never activates an app whose window is on another Space, which would move the
+    person to that Space; the minimized refusal and the unconfirmed press are not `backgroundClickRefused`, so an
+    element route that answers either keeps its answer and never falls back (a pressed control never gets a second
+    click); a synthesized click into a minimized window was already refused before delivery (AutoForegroundTests).
+  - Hosted proof, the dispatch-only ci-kit gate `space-minimized` (scripts/native-matrix/space-minimized-hosted.mjs):
+    run 47716639399 on 367d87a2d passed every row. Chromium's tabs read AXRadioButton (AXTabButton), value 1/0: the
+    selected tab's press is success with no change, a tab whose page ignores the press is `clickUnconfirmed`, an
+    unselected tab's selects it. The minimized Electron window: the tab's click `windowMinimized`, unchanged after the
+    restore; a minimized AppKit window's checkbox still toggled by route 1 (0 to 1, success). Another Space by #367's
+    route (the window put fullscreen, its Space entered and left): the click by a token taken on screen and a
+    type_text each answered `windowOnAnotherSpace`, no tab change and no key; the same click on screen selected the tab.
+  Date/Author: 2026-12-06, cursor235's builder for #664.
+
 ## Outcomes & Retrospective
 
 Pending for the initiative — written at finish. M1a's interim account (2026-10-20) follows; the full record is `docs/doperpowers/specs/2026-10-18-own-native-engine-m1a-report.md`.

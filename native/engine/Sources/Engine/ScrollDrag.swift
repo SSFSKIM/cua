@@ -112,7 +112,10 @@ extension Engine {
           guard let x = numberArg(args["x"]), let y = numberArg(args["y"]) else { throw EngineError.invalidArguments("scroll needs both x and y") }
           placed = try coordinatePoint(x, y, app: app, appPid: appPid, context: context)
         } else {
-          guard let window = primaryWindow(of: prepare(AXUIElementCreateApplication(appPid))), let windowFrame = frame(of: window) else {
+          // #664: the window's centre on another Space reaches nothing here, as a coordinate's would not.
+          let primary = primaryWindow(of: prepare(AXUIElementCreateApplication(appPid)))
+          try refuseWindowOnAnotherSpace(primary, pid: appPid, app: app.displayName)
+          guard let window = primary, let windowFrame = frame(of: window) else {
             throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable")
           }
           placed = (CGPoint(x: windowFrame.midX, y: windowFrame.midY), window, windowFrame)

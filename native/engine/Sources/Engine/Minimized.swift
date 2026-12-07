@@ -17,6 +17,11 @@ import Foundation
 // unchanged, and ⌘A did nothing; m2a/live/minimized/result.json), which overturned the earlier exemption. An off-stage Stage
 // Manager window that reads minimized falls under the same rule. Declared differences from the vendor: its reopen of a
 // minimized app and its Stage Manager writes.
+//
+// #664: a Chromium-family app's minimized window does not take the exemption for an advertised action: MAWS's tab
+// AXPress there answered success and did nothing (the renderer of a minimized window does not act on it), so a route-1
+// click and a secondary action there are refused as windowMinimized before anything is sent
+// (`minimizedPageActionRefusal`). An AppKit app's minimized window keeps it.
 
 /// The reason a requested screenshot was not taken, as the Skyshot and the result's meta carry it.
 let windowMinimizedReason = "windowMinimized"
@@ -85,4 +90,18 @@ func refuseMinimizedKeyboardInput(application: AXUIElement, app: String, ax: AXO
     ?? elementList(ax.read(application, kAXWindowsAttribute)).last
   guard let window, bool(ax.read(window, kAXMinimizedAttribute)) == true else { return }
   throw EngineError(name: windowMinimizedReason, "The \(app) window is minimized, so keys, typed text and pastes do not reach it. Ask the user to restore the window, or use setValue, which acts without it.")
+}
+
+/// #664: an advertised action (a route-1 click, a secondary action) on an element inside a web page (an AXWebArea, which
+/// the renderer serves) of a Chromium-family app whose window reads minimized is refused before anything is sent; the
+/// window's own chrome (its close button) and any other app keep Accessibility's exemption. `minimized` and
+/// `insideWebArea` are read only for a Chromium-family app, in that order.
+func minimizedPageActionRefusal(chromium: Bool, minimized: () -> Bool, insideWebArea: () -> Bool, app: String) -> EngineError? {
+  guard chromium, minimized(), insideWebArea() else { return nil }
+  return EngineError(name: windowMinimizedReason, "The \(app) window is minimized, and its page does not act on accessibility actions while it is minimized, so nothing was pressed. Ask the user to restore the window, then try again.")
+}
+
+/// Whether an element is a web page's or inside one, read live.
+func liveInsideWebArea(_ element: AXUIElement) -> Bool {
+  elementInsideWebArea(element, role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) })
 }

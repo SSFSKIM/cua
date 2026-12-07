@@ -83,6 +83,13 @@ extension Engine {
       let resolved = try targetElement(token, app: app, appPid: appPid, context: context)
       meta.inputRoute = .action
       let ax = AXOps.live
+      // #664 (Minimized.swift): a Chromium-family page in a minimized window does not act on an accessibility action;
+      // refused before anything scrolls it into view.
+      if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
+                                                  minimized: { elementWindowMinimized(resolved.element, ax: ax) },
+                                                insideWebArea: { liveInsideWebArea(resolved.element) }, app: app.displayName) {
+        throw refusal
+      }
       let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
       guard let chosen = offeredActions(of: target.element, ax: ax).first(where: { $0.description == action }) else {
         throw invalidSecondaryAction(action)
@@ -92,6 +99,12 @@ extension Engine {
       if let refusal = raiseRefusal(action: chosen.name, role: target.entry.identity.role, placement: {
         livePlacement(of: target.element, application: AXUIElementCreateApplication(target.owner), frame: frame(of: target.element))
       }, app: app.displayName) {
+        throw refusal
+      }
+      // #664: and again once positioned, the element read afresh (a window minimized meanwhile).
+      if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
+                                                  minimized: { elementWindowMinimized(target.element, ax: ax) },
+                                                insideWebArea: { liveInsideWebArea(target.element) }, app: app.displayName) {
         throw refusal
       }
       if target.entry.identity.role == kAXMenuBarItemRole {
@@ -115,16 +128,23 @@ extension Engine {
       let menuScope = showsMenu ? MenuScope(element: target.element, hosts: menuHosts(of: target.element, ax: ax),
                                             applications: menuApplicationPids(owner: target.owner, appPid: appPid).map { prepare(AXUIElementCreateApplication($0)) }) : nil
       let menusBefore = menuScope.map { openMenus($0, ax: ax) } ?? MenuReading()
-      try guarding.checkInFlight()
       var performed = AXError.failure
-      // The cursor points at the element after the action returns, and only when it succeeded (Cursor/CursorHub.swift).
-      cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
-        meta.posting { performed = performOffered(chosen, on: target.element, ax: ax); return true }
-        return performed == .success
-      }
-      context.connection.markActed(app)
-      guard performed == .success || (showsMenu && showMenuSent(performed)) else {
-        throw EngineError(name: "actionFailed", "The element did not accept the \(chosen.description.prefix(256)) action.")
+      // #664: a Press on a checkbox or radio button (a tab) is confirmed by its value, as an element click's is.
+      let role = target.entry.identity.role
+      try pressConfirmingValue(app: app.displayName, checksValue: secondaryPressChecksValue(action: chosen.name, role: role), role: role,
+                               unconfirmed: actionValueUnconfirmed(app.displayName), goneIsSuccess: true,
+                               readValue: { attribute(target.element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
+                               sleep: { usleep(UInt32($0 * 1000)) }) {
+        try guarding.checkInFlight()  // the last check, after the value's baseline read, just before the action
+        // The cursor points at the element after the action returns, and only when it succeeded (Cursor/CursorHub.swift).
+        cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
+          meta.posting { performed = performOffered(chosen, on: target.element, ax: ax); return true }
+          return performed == .success
+        }
+        context.connection.markActed(app)
+        guard performed == .success || (showsMenu && showMenuSent(performed)) else {
+          throw EngineError(name: "actionFailed", "The element did not accept the \(chosen.description.prefix(256)) action.")
+        }
       }
       context.connection.clearMenuRecord(app: app.key)
       if let menuScope {
@@ -137,4 +157,9 @@ extension Engine {
       throw withMeta(error, meta)
     }
   }
+}
+
+/// #664: whether a secondary action's success needs its value confirmed: a Press on a checkbox or radio button (a tab).
+func secondaryPressChecksValue(action: String, role: String) -> Bool {
+  action == kAXPressAction && webAreaValueCheckedRoles.contains(role)
 }

@@ -1,2 +1,7 @@
 body { font: 14px -apple-system, sans-serif; margin: 16px; }
 textarea, select { display: block; margin: 0 0 12px; width: 420px; }
+body.keylog { margin: 8px; }
+body.keylog textarea#text { height: 40px; }
+body.keylog select#list { height: 60px; }
+#keylog input, #keylog textarea { display: block; margin: 0 0 8px; width: 420px; }
+#keylog [role=tablist] { display: flex; gap: 6px; }

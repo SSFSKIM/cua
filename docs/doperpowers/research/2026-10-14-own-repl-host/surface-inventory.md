@@ -1240,3 +1240,36 @@ person opted the app out (`"routes": {"<bundle id>": 3}` in `~/.config/cua/engin
 and `macos/background-web-pages` opens:
 
 > A web page in a Chromium-based app (Chrome, Electron apps) or in Firefox that is in the background does not take a pointer: unless this Mac is a dedicated desktop, a double click or drag there is refused with "<App>'s web page does not accept a background click; use a dedicated desktop, or ask the person to bring <App> forward", and nothing is sent. A plain click there that neither of the routes below can carry (on a `div`, a list or tree item, an icon) brings the app to the front for the moment of the click and puts the person's app back (`inputRoute` 4, `foregroundReason` "autoForeground" in the result's meta); it is not done while the person is typing or clicking (the error says the user is still interacting: wait and retry), and when the person pressed something while the app was in front the result says the input may have reached the app. An app the person opted out (`"routes": {"<bundle id>": 3}` in `~/.config/cua/engine.json`) keeps the refusal instead. …
+
+### Table 3 amendment (2026-12-06, #663)
+
+#663 (the own native engine spec's Decision Log, the #663 entry) holds cua's macOS engine's keys to the element they
+were meant for. `macos/typing` now ends:
+
+> Within a second after another action in the same app, `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, and send nothing if it does not. While they send their keys, the focus moving off the element they started on, or the app coming to the front, stops them; and a `pressKey` of Return, Tab or Escape within 5 s of a `typeText` in the same app is sent only while the focus is still on the element that text went to. Each fails saying the focus moved, or that the user changed the app, and that no key went after that; part of the text may already have gone in, so observe the app before typing again.
+
+### Table 3 amendment (2026-12-06, #664)
+
+#664 (the own native engine spec's Decision Log, the #664 entry) refuses every input to a window on another Space, a
+route-1 action in a Chromium-family app's minimized window, and confirms an element click on a checkbox or radio button
+by its state. In `macos/accessibility-tree`, the sentence after the off-screen line now reads:
+
+> Some apps' windows on another Space make observing the app fail with `windowOnAnotherSpace` instead, and any input aimed at a window on another Space (a click, a secondary action such as Raise, a key, typed text, a paste, a scroll, a drag or a value) fails the same way, with nothing sent.
+
+and `macos/action-answers` now ends:
+
+> An element click on a checkbox, radio button or tab, in any app, succeeds only once its state changes, or when a radio button or tab was already selected, and otherwise fails with `clickUnconfirmed`: observe the app before any retry. In a Chromium-based app (Chrome, Electron apps), a click on an element of the web page or a secondary action on one, in a minimized window, fails with `windowMinimized` and nothing is pressed, since the page does not act while minimized: ask the user to restore the window. The window's own controls, such as its close button, still work.
+
+### Table 3 amendment (2026-12-06, #663 refined after the speed re-measure)
+
+In `macos/typing`, #663's first sentence now reads:
+
+> Within a second after an action in the same app that can move focus later (a key chord, Return, Tab or Escape, or a click on something other than a text field), `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, and send nothing if it does not; after a click on a text field, or its `selectText` or `setValue`, they wait only until focus is on that field.
+
+### Table 3 amendment (2026-12-07, #663 as it ships)
+
+#663 ships only the settle before the first key after a focus-moving key; the rest moved to a follow-up. In
+`macos/typing`, #663's sentences now read:
+
+> Within a second after a `pressKey` in the same app of a key that can move focus by itself (Return, Tab, Escape, or a super chord other than super+a, super+c, super+v, super+x and super+z), `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, so keys typed right after a super+k go to the box it opens; once the time is up they send their keys anyway, so check where they went if the app is slow.
+

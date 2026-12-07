@@ -29,3 +29,11 @@ if (new URLSearchParams(location.search).get('page') === 'pointerdown') {
   let downs = 0;
   button.addEventListener('pointerdown', () => { downs += 1; status.textContent = `Pointer downs: ${downs}`; });
 }
+
+// The key-log page (#663, #664; ./main.js --cua-fixture-page=keylog): ./keylog.js adds its fields, palette and tabs below
+// the fixture's controls and logs every key in event order. Without the flag it is never loaded.
+if (new URLSearchParams(location.search).get('page') === 'keylog') {
+  const script = document.createElement('script');
+  script.src = 'keylog.js';
+  document.body.append(script);
+}

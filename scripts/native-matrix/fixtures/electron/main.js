@@ -10,10 +10,19 @@
 //   --cua-fixture-page=pointerdown  the page loaded with ?page=pointerdown, under which the renderer adds the
 //                                   pointerdown-only button (ruling 1168; the native matrix's run alone passes it)
 //   --cua-fixture-focus             once shown, the window made the app's key window (the harness's `up` passes it)
+//   --cua-fixture-page=keylog       the page loaded with ?page=keylog, under which the renderer adds ./keylog.js's fields,
+//                                   palette and tabs, and the key log and its control file below are kept (#663, #664's
+//                                   hosted cells alone pass it)
 //
 // The side-effect counters (./counters.js) live in the user-data directory as cua-fixture-counters.json: the app's
 // activation events and the window's focus events counted here, the page's and the text field's reported by the
 // renderer through the preload bridge.
+//
+// The key log (cua-fixture-keylog.jsonl, beside the counters; the keylog page only): the page's lines (./keylog.js) as
+// it sends them, each stamped with the main process's time (`mainAt`), and this app's did-become-active and
+// did-resign-active and the window's focus and blur, in the order they reach the main process. The harness's control
+// requests come through cua-fixture-control.json ({id, op, ...}, replaced whole): read every 20 ms, each new id sent to
+// the page once, which answers it in the log.
 //
 // The accessibility record (cua-fixture-accessibility.jsonl, beside the counters): Chromium's own accessibility mode as
 // this app sees it, one JSON line per reading {at, enabled, source}: once at ready ("start"), on every
@@ -59,6 +68,30 @@ function recordAccessibility(file) {
   setInterval(() => { const now = app.isAccessibilitySupportEnabled(); if (now !== last) write(now, 'poll'); }, ACCESSIBILITY_POLL_MS).unref();
 }
 
+const KEYLOG_CONTROL_POLL_MS = 20;
+function recordKeys(file, controlFile, window) {
+  const write = line => fs.appendFileSync(file, `${JSON.stringify({...line, mainAt: Date.now()})}\n`, {mode: 0o600});
+  write({kind: 'start', at: Date.now()});
+  app.on('did-become-active', () => write({kind: 'app-active', at: Date.now()}));
+  app.on('did-resign-active', () => write({kind: 'app-resign', at: Date.now()}));
+  window.on('focus', () => write({kind: 'window-focus', at: Date.now()}));
+  window.on('blur', () => write({kind: 'window-blur', at: Date.now()}));
+  ipcMain.on('cua-fixture:keylog', (_event, text) => {
+    let line = null;
+    try { line = JSON.parse(String(text)); } catch {}
+    if (line && typeof line === 'object' && !Array.isArray(line)) write(line);
+  });
+  let last = null;
+  setInterval(() => {
+    let request = null;
+    try { request = JSON.parse(fs.readFileSync(controlFile, 'utf8')); } catch { return; }
+    if (typeof request?.id !== 'string' || request.id === last) return;
+    last = request.id;
+    write({kind: 'control-received', id: request.id});
+    window.webContents.send('cua-fixture:control', request);
+  }, KEYLOG_CONTROL_POLL_MS).unref();
+}
+
 app.whenReady().then(() => {
   recordAccessibility(path.join(userData, 'cua-fixture-accessibility.jsonl'));
   // Shown inactive (the harness activates it when a cell needs it). With --cua-fixture-focus, the harness's `up` on
@@ -75,6 +108,8 @@ app.whenReady().then(() => {
   const focus = process.argv.includes('--cua-fixture-focus');
   window.once('ready-to-show', () => { window.showInactive(); if (focus) window.focus(); });
   const pointerdown = argument('cua-fixture-page') === 'pointerdown';
-  window.loadFile(path.join(__dirname, 'index.html'), pointerdown ? {query: {page: 'pointerdown'}} : {});
+  const keylog = argument('cua-fixture-page') === 'keylog';
+  if (keylog) recordKeys(path.join(userData, 'cua-fixture-keylog.jsonl'), path.join(userData, 'cua-fixture-control.json'), window);
+  window.loadFile(path.join(__dirname, 'index.html'), pointerdown ? {query: {page: 'pointerdown'}} : keylog ? {query: {page: 'keylog'}} : {});
 });
 app.on('window-all-closed', () => app.quit());

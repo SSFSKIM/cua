@@ -702,3 +702,25 @@
 - **Two operational scripts can still put a below-minimum engine in use** (F narrow recheck, 2026-11-30; P1 to the tooling, outside the product's promotion path, ruling 1376). `scripts/cursor-sitting/engine-copy.mjs` ~L118 (`cursor-sitting.mjs restore`) restores a saved engine together with its old `approved.json` over a newer approval, and checks only the manifest, not the version. `scripts/spike/engine/client.mjs` ~L246 (the spike `serve.mjs` with `CUA_ENGINE_APP`) opens the named bundle without the minimum check or `approved.json`. Logged because neither is `cua serve` or `cua engine approve`, the flip changes neither, and launch selection and the production client still refuse a below-minimum build (ruling 1385). Restore stays unguarded on purpose: O1's rollback step (2) restores 0.1.0 deliberately, for the old plugin, which has no minimum, so a minimum check there would break that rollback. The spike client can reuse `belowMinimum` from `src/runtime/engine.mjs` when it is next touched.
 - **The probe's `throughSheet` evidence can be wrong or missing at the edges** (H'' narrow check, 2026-11-30; P2, recorded never judged). In `native/engine/Sources/Engine/KeystrokeProbe.swift`: a sheet frame is appended when the gate opens, not after a key-down is posted through it (~L425), so a send that ended in the document, or never posted, can still carry `throughSheet`; and `.eventFailed` returns only its error (~L459), dropping the frame of a key already posted through the sheet. In `scripts/native-matrix/probe-run.mjs` ~L791 the save-sheet row's early invalid returns after the probe keep only `kept`, not the probe's answer. Logged because the field is observation-only; record it after the posted down and carry the answer onto every exit with the probe's next change.
 - **The keystroke probe is venue-bound since 1393; these cells read NO VERDICT off-hosted by design** (H'' close, 2026-11-30; by design, not a defect). `Probe.keystroke` (`native/engine/Sources/Engine/KeystrokeProbe.swift`, `keystrokeVenueRefusal`) posts only on the GitHub-hosted VM its runner record binds, so off a hosted runner it refuses with exit 6 and posts nothing. The cells that lose it there: the mini's M2b pre-flight keystroke cell (`scripts/native-matrix/live.mjs` through `live-device.mjs` `launchProbe`), cursor-sitting item-187's probe (`scripts/cursor-sitting/item-187.mjs`), the spike measure's probe (`scripts/spike/engine/measure/engine-device.mjs`), and the native matrix's withKeystroke rows when they run off-hosted under ownerInput. A stray key on a person's Mac reaches them; ruling 1393 declined an owner opt-in.
+- **A 600-character type_text into TextEdit can answer typeUnconfirmed on a slow runner** (#663's type-speed diagnostic,
+  2026-12-07; P3, safe direction). After a 600-key burst TextEdit answered -25204 to the read-back's role read for about
+  350 ms after the last key; the poll's two retries (#590) ended there as `fieldUnreadable` (run 47754678355, and once on
+  5449395fe), where main's one sample confirmed after one retry at 414 ms. One sample each, the focus anchor's reads
+  stopped by then; the answer is unconfirmed, never a false success. Revisit if it shows in ordinary use: the poll's
+  tolerance of an app that cannot complete a read right after a long burst.
+- **#663's promise gaps, logged by the closing review against main** (2026-12-07; moot as shipped: the code they
+  concern moved to #663's follow-up with the carve, and they go with it): (1) during a type_text the keys stop only on the sampler's positive "moved" verdict, so a move it has not
+  yet seen or cannot read lets characters past it; (2) an inconclusive inline read lets a key past the confirmation;
+  (3) no anchor runs during the sequence when accessibility names no focused element; (4) the settle's cap is checked
+  before the ancestry (context) reads, which can run past it; (5) a sampler read can overlap the read-back's first read;
+  (6) the Space check (#664) is not read again at posting. The Decision Log's #663 entry has the context.
+- **#663/#664 residue at ship** (2026-12-07; each narrow, logged by the final regression-against-main checks, shipped with):
+  (1) `frame(of:)` reads position and size under one budget, so a settle read near its cap can spend it on the frame;
+  (2) the settle does not shorten for a caller whose deadline is nearer than its 400 ms cap (refuseLateKeys still guards
+  the first key); (3) a value-checked press whose baseline value did not read answers `clickUnconfirmed` even when the
+  control then disappears (only a readable baseline lets disappearance count as success); (4) an unconfirmed press
+  (`clickUnconfirmed`) on a recorded menu's item skips the menu record's cleanup that a success does; (5) Chrome's
+  `pressKey.tab` paid about 3 ms more in the speed re-measure (the focus read before a focus-moving key); (6) a single
+  600-character type_text into TextEdit can answer `typeUnconfirmed` (fieldUnreadable, -25204), on main too; (7) the
+  focus-anchor, submit-anchor and front-stop work moved to #663's follow-up, with its own promise gaps logged above.
+

@@ -66,7 +66,7 @@
   const state = () => ({active: name(document.activeElement), hasFocus: document.hasFocus(), paletteOpen: !palette.hidden, selectedTab: selectedTab(), moveAfter,
     values: {keysA: keysA.value.slice(0, 4000), keysB: keysB.value.slice(0, 4000), palette: palette.value.slice(0, 4000)}});
   const targets = {keysA, keysB, palette};
-  // reset {focus?, moveAfter?, tab?}: the fields emptied, the palette closed, the move armed after `moveAfter`
+  // reset {focus?, moveAfter?, tab?, fill?}: the fields emptied (Keys A then holding `fill`), the palette closed, the move armed after `moveAfter`
   // characters (or not), the tab selected if named, focus put in `focus`. focus {target}: focus moved there.
   // state: nothing changed.
   window.cuaFixture?.onControl(request => {
@@ -74,6 +74,7 @@
     if (op === 'reset') {
       if (paletteTimer !== null) { clearTimeout(paletteTimer); paletteTimer = null; }
       keysA.value = keysB.value = palette.value = '';
+      if (typeof request.fill === 'string') keysA.value = request.fill.slice(0, 4000);
       palette.hidden = true;
       moveAfter = Number.isInteger(request.moveAfter) ? request.moveAfter : null;
       moved = false;

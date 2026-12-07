@@ -1204,6 +1204,23 @@ final class MinimizedKeyboardInputTests: XCTestCase {
     }
   }
 
+  /// #663's settle then a ⌘M finishing during it: the guards run again after the wait, so the next key is refused as
+  /// windowMinimized, never answered as a success that landed nowhere.
+  func testAWindowMinimizedDuringTheSettleRefusesTheKey() {
+    let ax = app(minimized: false)
+    XCTAssertNoThrow(try refuseMinimizedKeyboardInput(application: el(0), app: "TextEdit", ax: ax.ops), "before the wait: on screen")
+    var clock = 0.0
+    let reads = FocusReads<Int>(state: { _ in
+      ax.values[1] = [kAXMinimizedAttribute: kCFBooleanTrue]  // the ⌘M lands while the settle reads
+      return .none
+    }, same: { $0 == $1 }, now: { clock }, sleep: { clock += $0 })
+    let record = settleFocus(after: FocusMove(at: 0, before: .none), reads: reads)
+    XCTAssertThrowsError(try keyGuardsAfterSettle(record) {
+      try refuseMinimizedKeyboardInput(application: el(0), app: "TextEdit", ax: ax.ops)
+    }) { XCTAssertEqual(($0 as? EngineError)?.errorName, "windowMinimized") }
+    XCTAssertNoThrow(try keyGuardsAfterSettle(nil) { throw EngineError(name: "x", "no settle, no second check") })
+  }
+
   func testAWindowOnScreenStillTakesKeysTextAndPastes() {
     XCTAssertNil(refusal(app(minimized: false), method: "press_key"))
     XCTAssertNil(refusal(app(minimized: false, focused: true), method: "type_text"))

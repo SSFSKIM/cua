@@ -1145,6 +1145,10 @@ extension Engine {
       // one, the focus read before its keys, so the next sequence's settle can tell when it moved.
       let focusReads = FocusReads.live(pid: pid)
       signposted("pressKey.focusSettle") { settleFocusBeforeKeys(pid: pid, reads: focusReads, meta: &meta) }
+      try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized or moved (a ⌘M)
+        try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
+        try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)
+      }
       let focusBefore = presses.contains(where: movesFocusByItself) ? focusReads.state(focusReadTimeoutMs) : nil
       defer { if let focusBefore, meta.startedAt != nil { recentFocusMoves.record(pid: pid, before: focusBefore) } }
       // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run.
@@ -1202,6 +1206,10 @@ extension Engine {
       // #663 (FocusSettle.swift): the focus settled after a focus-moving key on the app, before the input source that
       // chooses the route is read, so the keyed route checks the source that chose it.
       settleFocusBeforeKeys(pid: pid, reads: FocusReads.live(pid: pid), meta: &meta)
+      try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized or moved (a ⌘M)
+        try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
+        try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)
+      }
       let source = currentInputSource()
       // macOS may hold a source per app; the session's reading then says nothing about a background app.
       let perContextUnknown = perContextInputEnabled() && frontmostPid() != pid

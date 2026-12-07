@@ -333,7 +333,10 @@ final class Engine: @unchecked Sendable {
     }
     let spanBefore = connection.menuSpan.serial
     defer { if step == .endAfter && connection.menuSpan.serial == spanBefore { connection.endMenuInteraction() } }
-    return try dispatch(method, args, context, target)
+    let answer = try dispatch(method, args, context, target)
+    // #663: a click, set_value or select_text that answered retargets on purpose: the app's pending settle is dropped.
+    if discardsPendingFocusMove(method), let pid = target?.pid { recentFocusMoves.clear(pid: pid) }
+    return answer
   }
 
   private func dispatchMethod(_ method: String, _ args: [String: Any], _ context: ExecutionContext, _ target: ResolvedApp?) throws -> Any {

@@ -1258,7 +1258,7 @@ by its state. In `macos/accessibility-tree`, the sentence after the off-screen l
 
 and `macos/action-answers` now ends:
 
-> An element click on a checkbox, radio button or tab, in any app, succeeds only once its state changes, or when a radio button or tab was already selected, and otherwise fails with `clickUnconfirmed`: observe the app before any retry. In a Chromium-based app (Chrome, Electron apps), a click on an element or a secondary action in a minimized window fails with `windowMinimized` and nothing is pressed, since its page does not act while minimized: ask the user to restore the window.
+> An element click on a checkbox, radio button or tab, in any app, succeeds only once its state changes, or when a radio button or tab was already selected, and otherwise fails with `clickUnconfirmed`: observe the app before any retry. In a Chromium-based app (Chrome, Electron apps), a click on an element of the web page or a secondary action on one, in a minimized window, fails with `windowMinimized` and nothing is pressed, since the page does not act while minimized: ask the user to restore the window. The window's own controls, such as its close button, still work.
 
 ### Table 3 amendment (2026-12-06, #663 refined after the speed re-measure)
 

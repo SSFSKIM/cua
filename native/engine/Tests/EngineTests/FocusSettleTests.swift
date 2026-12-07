@@ -115,6 +115,19 @@ final class FocusSettleTests: XCTestCase {
     }
   }
 
+  /// ⌘K, then a click that answered, then Return: the click retargets on purpose, so the Return waits for nothing.
+  func testAnExplicitRetargetDiscardsThePendingSettle() {
+    let moves = RecentFocusMoves<Field>()
+    moves.record(pid: 7, before: state(composer), at: 100)
+    for method in ["click", "set_value", "select_text"] { XCTAssertTrue(discardsPendingFocusMove(method), method) }
+    for method in ["press_key", "type_text", "get_app_state", "scroll"] { XCTAssertFalse(discardsPendingFocusMove(method), method) }
+    if discardsPendingFocusMove("click") { moves.clear(pid: 7) }
+    let scene = Scene { _ in state(palette) }
+    scene.t = 120
+    XCTAssertNil(settleFocus(after: moves.take(pid: 7), reads: scene.focusReads))
+    XCTAssertEqual(scene.reads, 0)
+  }
+
   /// A key is settled after once: the next sequence does not wait again.
   func testTheSettleSpendsTheKey() {
     let moves = RecentFocusMoves<Field>()

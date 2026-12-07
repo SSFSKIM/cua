@@ -160,6 +160,9 @@ final class RecentFocusMoves<Element>: @unchecked Sendable {
     }
   }
 
+  /// Forgets the app's pending key: an explicit retarget (a click, set_value or select_text that answered) came after it.
+  func clear(pid: pid_t) { lock.withLock { latest[pid] = nil } }
+
   /// The app's last focus-moving key, taken: a settle waits for it once.
   func take(pid: pid_t) -> FocusMove<Element>? {
     lock.withLock {
@@ -174,4 +177,14 @@ extension Engine {
   func settleFocusBeforeKeys(pid: pid_t, reads: FocusReads<AXUIElement>, meta: inout InputMeta) {
     meta.focusSettle = settleFocus(after: recentFocusMoves.take(pid: pid), reads: reads)
   }
+}
+
+/// Whether a method that answered is an explicit retarget, which discards the app's pending focus-moving key (a Return
+/// after ⌘K and then a click goes where the click put focus, with no wait).
+func discardsPendingFocusMove(_ method: String) -> Bool { ["click", "set_value", "select_text"].contains(method) }
+
+/// After a settle that waited (`record`), the keyboard's placement guards run again before the first event or pasteboard
+/// write: the wait can end with the window minimized or on another Space (a ⌘M finishing), and keys then land nowhere.
+func keyGuardsAfterSettle(_ record: FocusSettleRecord?, _ guards: () throws -> Void) rethrows {
+  if record != nil { try guards() }
 }

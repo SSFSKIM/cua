@@ -714,4 +714,13 @@
   (3) no anchor runs during the sequence when accessibility names no focused element; (4) the settle's cap is checked
   before the ancestry (context) reads, which can run past it; (5) a sampler read can overlap the read-back's first read;
   (6) the Space check (#664) is not read again at posting. The Decision Log's #663 entry has the context.
+- **#663/#664 residue at ship** (2026-12-07; each narrow, logged by the final regression-against-main checks, shipped with):
+  (1) `frame(of:)` reads position and size under one budget, so a settle read near its cap can spend it on the frame;
+  (2) the settle does not shorten for a caller whose deadline is nearer than its 400 ms cap (refuseLateKeys still guards
+  the first key); (3) a value-checked press whose baseline value did not read answers `clickUnconfirmed` even when the
+  control then disappears (only a readable baseline lets disappearance count as success); (4) an unconfirmed press
+  (`clickUnconfirmed`) on a recorded menu's item skips the menu record's cleanup that a success does; (5) Chrome's
+  `pressKey.tab` paid about 3 ms more in the speed re-measure (the focus read before a focus-moving key); (6) a single
+  600-character type_text into TextEdit can answer `typeUnconfirmed` (fieldUnreadable, -25204), on main too; (7) the
+  focus-anchor, submit-anchor and front-stop work moved to #663's follow-up, with its own promise gaps logged above.
 

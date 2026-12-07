@@ -9621,7 +9621,16 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       keys, before the read-back's poll: still running there, they made TextEdit's role read time out (-25204) after a
       600-character burst (the type-speed diagnostic, run 47750928498). That diagnostic's typing interval for 16
       characters, median of 15: TextEdit 41 ms on main, 120 at 69532d736, 33 with the reads off the posting thread;
-      the Electron fixture 57, 66 and 48.
+      the Electron fixture 57, 66 and 48. On the final engine 8a7fe9b46: 30 and 47 (TextEdit, two runners), 34 and 65
+      (Electron).
+    - The speed rows, re-measured on 8a7fe9b46 (run 47754588703) against main 3599123a4 (run 47723799953), 30 samples a
+      side, xcode-27, cua lane median then p95 in ms: TextEdit typeText.replace 272.5/325.9 to 271.8/362.3 (main's TextEdit
+      cua rows have 20 samples, one job lacking them), pressKey.selectAll 7.4/16.3 to 9.3/16.4, paste.replace 40.2/59.5 to
+      37.7/57.8; Chrome typeText.replace 234.0/333.3 to 254.4/311.8, pressKey.tab 11.2/26.4 to 11.9/28.9, paste.replace
+      71.5/141.5 to 73.1/128.2; Electron paste.replace 63.8/108.4 to 69.7/117.0, pressKey.tab 8.3/14.7 to 11.7/26.7. The
+      vendor lane, unchanged between the two dispatches, moved -48% to +25% in median over the same rows, so no row moved
+      beyond run-to-run noise. 585442930 (run 47723786876) had shown no median beyond noise either, but a tail: TextEdit
+      typeText.replace's p95 488 against 326, one runner's samples 80-390 ms higher.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost

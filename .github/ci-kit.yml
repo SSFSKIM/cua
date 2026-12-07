@@ -461,6 +461,29 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/type-speed-hosted.mjs --out type-speed-out
     artifacts: ["type-speed-out/**"]
+  # #663: type-speed's long bursts alone, 10 samples of a 600-character type_text into each app, for a head and main's
+  # probe branch dispatched together. Dispatch only: `ci-gate <sha> --gates type-speed-long`.
+  - name: type-speed-long
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "type-speed: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-ts.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/type-speed-build.json"
+      # An approval that fails prints what the engine left (scripts/native-matrix/approve-diagnostics.sh).
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/type-speed-hosted.mjs --out type-speed-out --long 10
+    artifacts: ["type-speed-out/**"]
   # #664: input to a window on another Space or a minimized page refused, value presses confirmed, live
   # (scripts/native-matrix/space-minimized-hosted.mjs): the Electron fixture's tab row clicked by token on screen (the
   # selected tab, a tab whose click does nothing, an unselected tab), minimized (refused; an AppKit checkbox in a

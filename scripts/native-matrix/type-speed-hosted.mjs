@@ -61,7 +61,11 @@ export function summaryOf(rows) {
 }
 
 export async function main(argv = process.argv.slice(2)) {
-  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}}});
+  // --long <n>: long bursts only, n samples of a LONG-character type_text into each app, alternating, each field reset
+  // first (TextEdit's document by set_value, the fixture's Keys A by the page), past the settle window.
+  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, long: {type: 'string'}}});
+  const longSamples = values.long === undefined ? null : Number(values.long);
+  if (longSamples !== null && !(Number.isInteger(longSamples) && longSamples > 0)) { console.error('--long takes a positive integer'); return 2; }
   if (!values.out) { console.error('usage: type-speed-hosted.mjs --out <dir>'); return 2; }
   assertGithubHosted(process.env, process.platform, 'the type-speed diagnostic');
   const {scratch, home, report, finish} = stage({name: 'type-speed', issue: 663, out: values.out});
@@ -101,6 +105,22 @@ export async function main(argv = process.argv.slice(2)) {
         await typeOne({target, i, step: 'replace', app, text: TYPED, selectMs: select.ms, observeMs: observe.ms});
       }
     };
+    if (longSamples !== null) {
+      for (let i = 0; i < longSamples; i++) {
+        await fixture.control('reset', {focus: 'keysA'});
+        await sleep(1_200);
+        await typeOne({target: 'Electron', i, step: `long ${LONG}`, app: fixture.app, text: plainText(LONG)});
+        const shot = (await client.execute('get_app_state', {app: TEXTEDIT_APP, includeScreenshot: false})).result;
+        const area = field(shot, 'AXTextArea');
+        if (!area) throw new Error('TextEdit: the observation shows no AXTextArea');
+        const reset = await answerOf(() => client.execute('set_value', {app: TEXTEDIT_APP, element: area.token, value: `${DOCUMENT}\n`}, {lineage: shot.lineage}));
+        if (!reset.ok) process.stdout.write(`TextEdit ${i}: set_value answered ${reset.errorName}: ${reset.message}\n`);
+        await sleep(1_200);
+        await typeOne({target: 'TextEdit', i, step: `long ${LONG}`, app: TEXTEDIT_APP, text: plainText(LONG)});
+      }
+      report.summary = summaryOf(report.rows);
+      return finish(0, render);
+    }
     await replaceSamples({target: 'TextEdit', app: TEXTEDIT_APP, role: 'AXTextArea', prepare: async () => {}});
     await replaceSamples({target: 'Electron', app: fixture.app, role: 'AXTextArea', name: 'Keys A', prepare: async () => { await fixture.control('reset', {focus: 'keysA', fill: DOCUMENT}); }});
     await fixture.control('reset', {focus: 'keysA'});

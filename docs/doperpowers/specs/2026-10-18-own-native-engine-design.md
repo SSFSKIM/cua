@@ -9707,28 +9707,46 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     AXTab, AXCheckBox), arms it: the token's element, or the element a coordinate click finally resolved after any
     re-hit. An AXStaticText or AXImage hit (a web button's label, an icon) walks up at most 3 parents: the first control
     ancestor arms, a text-entry or editable ancestor (an `AXEditableAncestor`), or none in reach, does not, so a click on
-    text in a rich editor arms nothing. Any other role, or none read, keeps main's path. Such a click reads the app's
-    focus once before its events as `before` (one bounded read, control clicks only); the next type_text or press_key
-    within 1 s runs #668's loop with one change to its end rule: only a read showing focus on a text-entry element other
-    than `before` is the move, since focus landing on the clicked control (the v1 failure: a focusable "Reply" reads as
-    the clicked element) or on a container is not where keys go. The bound: with no move seen, 150-200 ms; with a move
-    seen, the next agreeing read, capped at 400 ms (a 120 ms mount is seen at the 150 ms read and confirmed at 200 ms); an
+    text in a rich editor arms nothing. Any other role, or none read, keeps main's path. The classification's reads, the
+    first on the hit included, share one 100 ms budget, and an element click whose role cannot arm reads nothing; a read
+    that runs out or fails (an editability unread included) arms nothing. Such a click reads the app's focus once
+    before its events as `before` (one bounded read, control clicks only); the next type_text or press_key within 1 s
+    runs #668's loop with one change to its end rule: only a read showing focus on a text-entry element other than
+    `before` is the move, since focus landing on the clicked control (the v1 failure: a focusable "Reply" reads as the
+    clicked element) or on a container is not where keys go, and the wait ends early only on two agreeing reads that
+    both show it (a field seen once, then focus back on the button, holds the floor; `changed` is telemetry). The bound:
+    with no move seen, 150-200 ms; with a move seen, the next agreeing read, capped at 400 ms (a 120 ms mount is seen at
+    the 150 ms read and confirmed at 200 ms); an
     editor that takes focus after the floor, with no earlier move seen, goes on as main does: a mitigation of G1, not a
     guarantee. A retarget discards it as before: a click, set_value or select_text that answered drops what was pending
     from before it began (a control click's own arm, recorded as it answers, stays), and a press_key opening with an
     editing chord drops a click's arm (not a key's). #668's press_key arming is unchanged. The meta's `focusSettle`
-    carries `click: true` when a click armed it. Hosted proof, the `focus-anchor` gate's click cells, run 47884822883
-    on 8d7f99cda (every row PASS, the palette rows unchanged): an "Open reply" button that takes focus and focuses a
-    Reply input it shows 120 or 200 ms after its handler, type_text at once, held 4/4 valid (all 15 keys in the Reply;
-    settled 111-167 ms, the Reply 50-55 ms after the request), and every key landed in the Reply in the 4 invalid ones
-    too. A 120 ms mount rarely raced: a route-3 click answered 15-165 ms after the page's handler ran (run 47881197443:
-    5 of 6 at 120 ms had finished before the request), so the cell alternates 120 and 200 ms and counts an attempt only
-    when the Reply took focus after the request and within 120 ms of it. A click from Keys A into Keys B, and a
-    coordinate click on the text of a focused contenteditable, then type_text: no settle, every key in place (3/3
-    each). Measured, click arrival to the type_text's last event, median: field 91 ms, editor 263 ms (no settle), Bold
-    430 ms and the late move 424 ms (settle 159-167 ms). Seen there, not D1's: an element click on the Bold button
-    (mousedown prevented) focused it by Chromium's AXPress in 1 of 3 attempts in each run, so that type_text's keys
-    went to the button, as on main.
+    carries `click: true` when a click armed it. Hosted proof, the `focus-anchor` gate's click cells, run 47892605603
+    on 9298d45e2 (every row PASS, the palette rows unchanged): an "Open reply" button that takes focus and focuses a
+    Reply input it shows 120 or 200 ms after its handler, type_text at once, held 5/5 valid (all 15 keys in the Reply,
+    settled 107-247 ms), and every key landed in the Reply in the 3 invalid ones too. A 120 ms mount rarely raced: a
+    route-3 click answers 15-165 ms after the page's handler ran (run 47881197443: 5 of 6 at 120 ms had finished before
+    the request), so the cell alternates 120 and 200 ms and counts an attempt only when the Reply took focus after the
+    type_text request and within 120 ms of the click's answer (its arm). A click from Keys A into Keys B (2 by element,
+    2 by coordinates, each path needing a held sample, a refusal failing) and a coordinate click on the text of a
+    focused contenteditable (3/3), then type_text: no settle, every key in place. The same cells on main's engine
+    (probe branch, run 47888170036), click arrival to the type_text's last event, median ms:
+
+    | cell | head | main |
+    | --- | --- | --- |
+    | field (no arm) | 105 | 69 |
+    | editor (no arm) | 286 | 265 |
+    | Bold (no move) | 443 | 257 |
+    | late move | 473 | 209 |
+
+    On main the late move lost keys in all 5 attempts that raced: 62 of their 75 keys landed on the Open reply button.
+    Bold's excess over main is the settle (157-171 ms, 4 reads, never capped); the field's is noise: an element click
+    reads nothing to classify (7 ms to its first event on both), and the per-path totals are element 86/105 against
+    69/68 and coordinates 277/278 against 262, the difference in the click's tail and the keys' own duration, not in a
+    read. Most of every cell's time is main's click path: a synthesized or coordinate click answers about 152 ms after
+    its last event, and a coordinate click on a button spends about 95 ms before its first. Seen there, not D1's: an
+    element click on the Bold button (mousedown prevented) focused it by Chromium's AXPress in 1 of 3 attempts in each
+    run, so that type_text's keys went to the button, on main too.
     - D2, the front-stop (G2: the person bringing the driven app to the front with no event attributed to it), dropped to
       the backlog after two design checks: no signal the engine has tells the person's switch apart from the app's own or
       the engine's. NSWorkspace's frontmost lags; didActivateApplication notifications can't be matched to their cause by

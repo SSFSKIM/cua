@@ -172,6 +172,13 @@ final class FocusSettleTests: XCTestCase {
     XCTAssertFalse(arms(16), "a control past three parents")
     XCTAssertFalse(arms(21), "an ancestry that does not read")
     XCTAssertFalse(arms(22), "text with no control above it")
+    // Editability unread (a timeout, the budget spent): nothing is armed, on the hit or on the way up.
+    let unread = { (id: Int, unreadAt: Int) in
+      clickArmsFocusSettle(id, role: { tree[$0]?.role }, parent: { tree[$0]?.parent }, editable: { $0 == unreadAt ? nil : (tree[$0]?.editable ?? false) })
+    }
+    XCTAssertFalse(unread(2, 2), "the label's own editability unread")
+    XCTAssertFalse(unread(3, 4), "an ancestor's editability unread")
+    XCTAssertTrue(unread(3, 9), "a read past the control is never made")
   }
 
   /// The click's own end rule: focus landing on the clicked button (or a container) is not the move, so the keys wait for
@@ -209,6 +216,22 @@ final class FocusSettleTests: XCTestCase {
     stayed.t = 10
     XCTAssertEqual(settleFocus(after: FocusMove(at: 0, before: state(composer), clicked: true), reads: stayed.focusReads)?.changed, false)
     XCTAssertLessThan(stayed.t, focusSettleQuietMs + focusSettleIntervalMs)
+  }
+
+  /// A field seen once (a transient one at 0 ms), then the button at 50 and 100 ms, then the editor at 120 ms: the two
+  /// button reads that agree do not release the keys (they would land in the button); the editor's two reads do.
+  func testATransientFieldDoesNotReleaseAClickedSettle() {
+    let editor = Field(id: 6, role: "AXTextArea", frame: CGRect(x: 0, y: 200, width: 600, height: 120))
+    let scene = Scene { $0 < 40 ? state(palette) : $0 < 120 ? state(button) : state(editor) }
+    scene.t = 10
+    let record = settleFocus(after: FocusMove(at: 0, before: state(composer), clicked: true), reads: scene.focusReads)
+    XCTAssertEqual(record?.changed, true, "telemetry: a move was seen")
+    XCTAssertEqual(scene.t, 210, "reads at 10 (the transient field), 60, 110 (the button), 160 (the editor) and 210 (agrees)")
+    // The same reads after a key: the button's agreeing reads end it at 110, as #668 ships.
+    let keyed = Scene { $0 < 40 ? state(palette) : $0 < 120 ? state(button) : state(editor) }
+    keyed.t = 10
+    _ = settleFocus(after: FocusMove(at: 0, before: state(composer)), reads: keyed.focusReads)
+    XCTAssertEqual(keyed.t, 110)
   }
 
   /// An editing chord first drops a click's arm, not a focus-moving key's.

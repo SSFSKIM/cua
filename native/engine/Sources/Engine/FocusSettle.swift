@@ -116,35 +116,60 @@ let clickSettleLabelRoles: Set<String> = ["AXStaticText", "AXImage"]
 /// How far up a label's ancestry the control is looked for.
 let clickSettleAncestorLimit = 3
 
+/// The whole budget of a click's classification reads (`liveClickArmsFocusSettle`), the first read on the hit included.
+let clickClassifyBudgetMs: Double = 100
+
 /// Whether a plain left click whose target is `hit` arms the settle (D1): the hit is a control; or it is a label or icon,
 /// not itself in editable text, whose first control ancestor within `clickSettleAncestorLimit` parents comes before any
-/// text-entry or editable one. A role or parent unread, any other role, or no control in reach arms nothing (text inside
-/// a rich editor is an AXStaticText whose editable ancestor is the editor).
-func clickArmsFocusSettle<Element>(_ hit: Element, role: (Element) -> String?, parent: (Element) -> Element?, editable: (Element) -> Bool) -> Bool {
+/// text-entry or editable one. A role, parent or editability unread (`editable` nil), any other role, or no control in
+/// reach arms nothing (text inside a rich editor is an AXStaticText whose editable ancestor is the editor).
+func clickArmsFocusSettle<Element>(_ hit: Element, role: (Element) -> String?, parent: (Element) -> Element?, editable: (Element) -> Bool?) -> Bool {
   guard let name = role(hit) else { return false }
   if clickSettleControlRoles.contains(name) { return true }
-  guard clickSettleLabelRoles.contains(name), !editable(hit) else { return false }
+  guard clickSettleLabelRoles.contains(name), editable(hit) == false else { return false }
   var current = hit
   for _ in 0..<clickSettleAncestorLimit {
     guard let next = parent(current), let name = role(next) else { return false }
-    if webAreaEditableRoles.contains(name) || editable(next) { return false }
+    if webAreaEditableRoles.contains(name) { return false }
+    guard editable(next) == false else { return false }
     if clickSettleControlRoles.contains(name) { return true }
     current = next
   }
   return false
 }
 
-/// The click-armed settle's decision over live reads (`role`: the hit's, when already known), each parent's reads bounded
-/// by `focusReadTimeoutMs`.
-func liveClickArmsFocusSettle(_ hit: AXUIElement, role known: String? = nil) -> Bool {
-  clickArmsFocusSettle(hit, role: { element in
+/// The click-armed settle's decision over live reads (`role`: the hit's, when already known: an element click's, so a
+/// field's or group's click reads nothing). Every read, the first on the hit included, shares `clickClassifyBudgetMs`;
+/// once it runs out nothing more is read and nothing is armed. The hit's messaging timeout is put back after.
+func liveClickArmsFocusSettle(_ hit: AXUIElement, role known: String? = nil, now: () -> Double = monotonicMilliseconds) -> Bool {
+  if let known, !clickSettleControlRoles.contains(known), !clickSettleLabelRoles.contains(known) { return false }
+  let started = now()
+  var touchedHit = false
+  defer { if touchedHit { AXUIElementSetMessagingTimeout(hit, elementMessagingTimeout) } }
+  // The element bounded by what is left of the budget; false (no read sent) once nothing is.
+  func bounded(_ element: AXUIElement) -> Bool {
+    let left = clickClassifyBudgetMs - (now() - started)
+    guard left >= 1 else { return false }
+    if CFEqual(element, hit) { touchedHit = true }
+    AXUIElementSetMessagingTimeout(element, Float(left / 1000))
+    return true
+  }
+  return clickArmsFocusSettle(hit, role: { element in
     if let known, CFEqual(element, hit) { return known }
-    return attribute(element, kAXRoleAttribute) as? String
+    guard bounded(element) else { return nil }
+    return copyAttribute(element, kAXRoleAttribute).value as? String
   }, parent: { element in
-    guard let next = elementAttribute(element, kAXParentAttribute) else { return nil }
-    AXUIElementSetMessagingTimeout(next, Float(focusReadTimeoutMs / 1000))
-    return next
-  }, editable: { attribute($0, "AXEditableAncestor") != nil })
+    guard bounded(element), let value = copyAttribute(element, kAXParentAttribute).value,
+          CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+    return (value as! AXUIElement)  // swiftlint:disable:this force_cast
+  }, editable: { element in
+    guard bounded(element) else { return nil }
+    switch copyAttribute(element, "AXEditableAncestor").error {
+    case .success: return true
+    case .noValue, .attributeUnsupported: return false
+    default: return nil  // a timeout or a failed read: unknown
+    }
+  })
 }
 
 /// A focus-moving key's or a control click's end on an app, and the focus just before its events. `clicked`: armed by a
@@ -184,8 +209,9 @@ struct FocusSettleRecord: Equatable {
 }
 
 /// The settle: nil (no read) with no focus-moving key or control click on the app within the window; else reads until
-/// two in a row agree, at once after a read showed the move (`focusMoved`), else from `focusSettleQuietMs` after the key
-/// or click, and goes on at `focusSettleCapMs` from its start whatever the reads show.
+/// two in a row agree, at once after a read showed the move (`focusMoved`; after a click, both agreeing reads must show
+/// it), else from `focusSettleQuietMs` after the key or click, and goes on at `focusSettleCapMs` from its start whatever
+/// the reads show.
 func settleFocus<Element>(after move: FocusMove<Element>?, reads: FocusReads<Element>) -> FocusSettleRecord? {
   let started = reads.now()
   guard let move, started - move.at <= focusSettleWindowMs else { return nil }
@@ -200,7 +226,12 @@ func settleFocus<Element>(after move: FocusMove<Element>?, reads: FocusReads<Ele
     record.ms = reads.now() - started
     if record.ms > focusSettleCapMs { break }
     let agrees = sameFocus(previous, next, same: reads.same)
-    if record.changed, agrees { return record }
+    // After a key, any move seen ends the wait at the next agreeing read; after a click, only two agreeing reads that
+    // both show the move (a field seen once, then focus back on the button, holds the floor; `changed` stays telemetry).
+    let released = move.clicked
+      ? agrees && focusMoved(previous, since: move, same: reads.same) && focusMoved(next, since: move, same: reads.same)
+      : record.changed && agrees
+    if released { return record }
     if focusMoved(next, since: move, same: reads.same) {
       record.changed = true
     } else if agrees, reads.now() - move.at >= focusSettleQuietMs {

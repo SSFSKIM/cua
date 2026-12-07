@@ -318,9 +318,6 @@ struct InterventionGuard {
   let latest: () -> AttributedEvent?
   /// The app's last attributed event at the check, for `hidIdleMs`.
   let lastAtCheck: AttributedEvent?
-  /// #663: a key sequence's focus anchor and front check (FocusAnchor.swift), run before the guard's own in-flight check
-  /// (so a person's event during its reads still counts) whether or not detection is on.
-  var alsoInFlight: (() throws -> Void)? = nil
 
   /// Detection off (no Input Monitoring grant, or no tap): every check passes.
   static func off(app: String) -> InterventionGuard {
@@ -352,8 +349,8 @@ struct InterventionGuard {
 
   /// Between two events of a sequence: an event attributed to the app since the check stops the action, part-way.
   func checkInFlight() throws {
-    try alsoInFlight?()  // first: its reads can block, and an event during them must still stop the next event
-    if detection, (latest()?.sequence ?? 0) != start { throw userChanged(app, phase: .inFlight) }
+    guard detection, (latest()?.sequence ?? 0) != start else { return }
+    throw userChanged(app, phase: .inFlight)
   }
 
   /// The milliseconds from the app's last attributed event to `receivedAt`; nil when none was attributed while the app

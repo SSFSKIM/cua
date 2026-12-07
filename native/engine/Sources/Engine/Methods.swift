@@ -28,7 +28,7 @@ struct Outcome {
 /// The methods that act through the keyboard alone: they move no cursor, but they are its activity.
 private let keyboardOnlyMethods: Set<String> = ["press_key", "type_text", "paste"]
 
-let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
+private let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
 
 final class Engine: @unchecked Sendable {
   let paths: ServerPaths
@@ -45,10 +45,9 @@ final class Engine: @unchecked Sendable {
   let heldActivations = HeldActivations()
   /// press_key's last post per app, which settles a type_text's snapshot soon after (TypeReadbackSettle.swift, #354).
   let recentKeys = RecentKeyPosts()
-  /// Every input request's last end per app, which settles a key sequence's focus soon after (FocusAnchor.swift, #663).
-  let recentInputs = RecentInputs()
-  /// The focus each app's last keying type_text was anchored to, which a submitting press_key soon after needs (#663).
-  let typedFocusAnchors = TypedFocusAnchors<AXUIElement>()
+  /// press_key's last focus-moving key per app and the focus before it, which a key sequence soon after settles (#663,
+  /// FocusSettle.swift).
+  let recentFocusMoves = RecentFocusMoves<AXUIElement>()
   /// The posted pointer presses and select_text's ranges per process, which an accessibility action on the process's
   /// text waits for or type_text expects (ClickOrdering.swift, #359).
   let clickOrdering = ClickOrdering()
@@ -302,20 +301,6 @@ final class Engine: @unchecked Sendable {
                                        connection: connection.id, access: .live(pid: active.pid, launched: active.generation))
     }
     defer { if let active { webAccessibility.noteActivity(pid: active.pid, launched: active.generation, connection: connection.id) } }
-    // #663: an input that reached the app (its meta's `startedAt`, on its answer or its error) opens the window in which
-    // a key sequence on the app settles its focus first, by what the method said of focus (`focusIntent`; none said: it
-    // may have moved focus). set_value's and select_text's answered success confirmed their field.
-    connection.focusIntent = nil
-    var reached = false
-    var answered = false
-    defer {
-      if let active, inputMethods.contains(method), reached {
-        var intent = connection.focusIntent ?? .mayMove
-        if answered, ["set_value", "select_text"].contains(method), case .expects(let field) = intent { intent = .confirmed(field) }
-        recentInputs.record(pid: active.pid, intent: intent)
-      }
-      connection.focusIntent = nil
-    }
     timingSignposts.emitEvent("cursor.begin")
     cursor.begin(connection: connection.id, app: target?.key, keyboardOnly: keyboardOnlyMethods.contains(method))
     defer {
@@ -348,19 +333,7 @@ final class Engine: @unchecked Sendable {
     }
     let spanBefore = connection.menuSpan.serial
     defer { if step == .endAfter && connection.menuSpan.serial == spanBefore { connection.endMenuInteraction() } }
-    let answer: Any
-    do {
-      answer = try dispatch(method, args, context, target)
-    } catch let error as EngineError {
-      reached = inputReachedApp(error.extra["meta"])
-      throw error
-    }
-    reached = inputReachedApp((answer as? [String: Any])?["meta"])
-    answered = true
-    // #663: an observation or a non-key input that answered is the caller's own retarget: a submitting key no longer
-    // needs this connection's last type_text field (a paste keeps it, as typed text does). A failed call clears nothing.
-    if let active, typedAnchorCleared(by: method) { typedFocusAnchors.clear(connection: connection.id, pid: active.pid) }
-    return answer
+    return try dispatch(method, args, context, target)
   }
 
   private func dispatchMethod(_ method: String, _ args: [String: Any], _ context: ExecutionContext, _ target: ResolvedApp?) throws -> Any {
@@ -425,16 +398,4 @@ func screenIsLocked() -> Bool { sessionIsLocked(CGSessionCopyCurrentDictionary()
 func hidIdleMilliseconds() -> Int {
   let anyInput = CGEventType(rawValue: ~0)!
   return Int((CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput) * 1000).rounded())
-}
-
-/// #663: whether a method that answered clears its connection's typed-field anchor on the app: an observation and every
-/// input but keys and paste.
-func typedAnchorCleared(by method: String) -> Bool {
-  (method == "get_app_state" || inputMethods.contains(method)) && !["type_text", "press_key", "paste"].contains(method)
-}
-
-/// #663: whether an input method's meta (on its answer or its error) says some of its input went out (`startedAt`).
-func inputReachedApp(_ meta: Any?) -> Bool {
-  guard let meta = meta as? [String: Any], let started = meta["startedAt"] else { return false }
-  return !(started is NSNull)
 }

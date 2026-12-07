@@ -1265,3 +1265,11 @@ and `macos/action-answers` now ends:
 In `macos/typing`, #663's first sentence now reads:
 
 > Within a second after an action in the same app that can move focus later (a key chord, Return, Tab or Escape, or a click on something other than a text field), `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, and send nothing if it does not; after a click on a text field, or its `selectText` or `setValue`, they wait only until focus is on that field.
+
+### Table 3 amendment (2026-12-07, #663 as it ships)
+
+#663 ships only the settle before the first key after a focus-moving key; the rest moved to a follow-up. In
+`macos/typing`, #663's sentences now read:
+
+> Within a second after a `pressKey` in the same app of a key that can move focus by itself (Return, Tab, Escape, or a super chord other than super+a, super+c, super+v, super+x and super+z), `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, so keys typed right after a super+k go to the box it opens; once the time is up they send their keys anyway, so check where they went if the app is slow.
+

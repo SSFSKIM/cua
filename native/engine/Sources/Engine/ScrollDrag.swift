@@ -87,7 +87,6 @@ extension Engine {
     var meta = InputMeta(context)
     do {
       let (app, appPid, guarding) = try inputPrologue(args, context, meta: &meta)
-      context.connection.focusIntent = .neutral  // #663: a scroll leaves focus where it is
       let target: ClickTarget
       let length: CGFloat?
       let window: AXUIElement?

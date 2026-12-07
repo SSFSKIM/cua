@@ -9559,7 +9559,23 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   element they were meant for**, so a key never lands in a field the agent did not mean. The 11:07Z case on MAWS was a
   focus race, not a missing per-key check: ⌘K, `typeText` and Return ran in one cell right after a "New chat" click, the
   guard ran between every unit and press and saw no person's event, and the keys raced the app's own asynchronous focus
-  moves (the new tab's composer mounting, the palette opening). Engine 0.4.1 (FocusAnchor.swift), plugin 0.33.1.
+  moves (the new tab's composer mounting, the palette opening). Engine 0.4.1, plugin 0.33.1.
+  - **As it ships (2026-12-07, the exit rule after two regression-against-main checks; FocusSettle.swift):** only the
+    settle before the first key, and only after a focus-moving key on the same app within 1 s: a press_key holding
+    Return, the keypad's Enter, Tab, Escape or a ⌘ chord other than ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z (Shift variants included;
+    select-all-then-type is the commonest pattern). type_text and press_key read `AXFocusedUIElement` every 50 ms: once a
+    read shows focus elsewhere than just before that key, the next agreeing read ends the wait (⌘K pays its 30-80 ms
+    and one read); with no move seen, two agreeing reads not before 150 ms after the key. At 400 ms they go on, as main
+    does; a read that fails counts as no change; nothing is refused, and a settle spends the key. A click no longer
+    arms it. The meta carries `focusSettle` {reads, ms, changed?, capped?}.
+  - **Moved to a follow-up on #663** (the commits stay in history: FocusAnchor.swift up to ec76a340e): anchoring focus
+    during the sequence (the sampler and its stops), the submit key's anchor to the typed field, the settle after a
+    click, set_value or select_text, the stop when the app comes to the front, the "The focus in" refusals, the secret
+    wrapper's `focusChanged`, and the meta's `focusChanged`. The bullets below record that work, its reviews and its
+    measurements; the regressions against main they ended on: a caret-only Left retiring the anchor, the clicked-field
+    settle refusing where app-level focus is absent, an unknown baseline refusing, set_value on a slider and a right
+    click recording a field, the re-mount identity read too late, the paste arming before its activation settled, and
+    repeated caret calls paying the floor.
   - Settle before the first key: within 1 s of an input request's end on the app (any input method, `RecentInputs`),
     type_text and press_key read `AXFocusedUIElement` every 50 ms until two reads in a row agree and at least 150 ms
     have passed since that input, for at most 400 ms; past the cap nothing is sent. The 150 ms floor is ours, beyond the

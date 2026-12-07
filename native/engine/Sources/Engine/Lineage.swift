@@ -35,9 +35,6 @@ final class ConnectionState: @unchecked Sendable {
   let peerPid: pid_t?
   /// Lineages by app key (`ResolvedApp.key`).
   var lineages: [String: Lineage] = [:]
-  /// #663: what the current input request said about where focus goes next (FocusAnchor.swift `SettleIntent`), recorded
-  /// for the app at its end; nil, it may have moved focus.
-  var focusIntent: SettleIntent<AXUIElement>?
   /// Per app this connection drives, the ledger sequence its re-query flag was last cleared at (or it began driving the
   /// app at): an event attributed to the app after it refuses the connection's actions until a fresh get_app_state
   /// completes after the debounce (Intervention.swift).

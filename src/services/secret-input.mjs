@@ -145,7 +145,7 @@ export const inputFailed = (what, label, kind, mayShow = null) => new SecretInpu
 // The same failure when the runtime records that nothing was posted (secretUnentered).
 export const inputFailedUnentered = (what, label, kind) => new SecretInputError('secret_input_failed', `${what} with secret "${label}" failed (${kind}) after the secret was read, and ${NOTHING_ENTERED}. The runtime's error is withheld because it can contain the secret`);
 
-// userIntervened (−10016) carries one of two sentences (three with #663's, below) that ask the model for different things (the vendor's, which cua's
+// userIntervened (−10016) carries one of two sentences that ask the model for different things (the vendor's, which cua's
 // engine keeps): wait and retry while the user is still at the app, or re-query its state after the user changed it.
 // The wrapper withholds the runtime's text, so it repeats which one with a fixed sentence of its own, and either sentence
 // was entered in part unless the runtime records that nothing was posted (`unentered`, secretUnentered: cua's engine's
@@ -154,31 +154,24 @@ export const inputFailedUnentered = (what, label, kind) => new SecretInputError(
 // retrying nor the re-query is the instruction: the user's check is (ruling 1247, d); and it says only that the secret
 // may have gone in, never that its entry was under way, which nothing without the record tells from a stop before it.
 // Never a count of what was entered, which would tell the secret's length.
-// #663: cua's engine also stops keys whose app's focus was still moving or moved off the element they were going to, or
-// a submitting key whose typed text's focus is gone (native/engine/Sources/Engine/FocusAnchor.swift): userIntervened
-// with the same account, its sentence opening "The focus in '", whose instruction is the re-query's.
 const INTERVENED = {
   stillInteracting: 'the user is still interacting with the app; wait 5 seconds and retry',
   userChanged: 'the user changed the app; re-query its state (getAXState) before sending more actions',
-  focusChanged: 'the app\'s focus moved away from where the keys were going; re-query its state (getAXState) before sending more actions',
 };
 const INTERVENED_ENTERED = {
   stillInteracting: 'the user is interacting with the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
   userChanged: 'the user changed the app, and the secret may have gone in; ask the user to check where it went and to clear it if it shows',
-  focusChanged: 'the app\'s focus moved away from where the keys were going, and the secret may have gone in elsewhere; ask the user to check where it went and to clear it if it shows',
 };
 // A password field that may now show the secret: the one instruction is the user's (the review of f35a42b8..cbce12e2, P1).
 const INTERVENED_MAY_SHOW = {
   stillInteracting: 'the user is interacting with the app; ask the user to hide or clear the password field, before any setValue',
   userChanged: 'the user changed the app; ask the user to hide or clear the password field, before any setValue',
-  focusChanged: 'the app\'s focus moved away from where the keys were going; ask the user to hide or clear the password field, before any setValue',
 };
-// Which of the three a runtime's message is, read from the sentence's fixed opening only; null for anything else.
+// Which of the two a runtime's message is, read from the sentence's fixed opening only; null for anything else.
 export function interventionKind(message) {
   if (typeof message !== 'string') return null;
   if (message.includes('The user is still interacting with \'')) return 'stillInteracting';
   if (message.includes('The user changed \'')) return 'userChanged';
-  if (message.includes('The focus in \'')) return 'focusChanged';
   return null;
 }
 // #212: with cua's engine's account of the request (`interruption`, ./engine/interruption.mjs readInterruption), the

@@ -708,8 +708,8 @@
   5449395fe), where main's one sample confirmed after one retry at 414 ms. One sample each, the focus anchor's reads
   stopped by then; the answer is unconfirmed, never a false success. Revisit if it shows in ordinary use: the poll's
   tolerance of an app that cannot complete a read right after a long burst.
-- **#663's promise gaps, logged by the closing review against main** (2026-12-07; each in the safe direction or bounded,
-  shipped with): (1) during a type_text the keys stop only on the sampler's positive "moved" verdict, so a move it has not
+- **#663's promise gaps, logged by the closing review against main** (2026-12-07; moot as shipped: the code they
+  concern moved to #663's follow-up with the carve, and they go with it): (1) during a type_text the keys stop only on the sampler's positive "moved" verdict, so a move it has not
   yet seen or cannot read lets characters past it; (2) an inconclusive inline read lets a key past the confirmation;
   (3) no anchor runs during the sequence when accessibility names no focused element; (4) the settle's cap is checked
   before the ancestry (context) reads, which can run past it; (5) a sampler read can overlap the read-back's first read;

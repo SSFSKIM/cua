@@ -9717,8 +9717,18 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     guarantee. A retarget discards it as before: a click, set_value or select_text that answered drops what was pending
     from before it began (a control click's own arm, recorded as it answers, stays), and a press_key opening with an
     editing chord drops a click's arm (not a key's). #668's press_key arming is unchanged. The meta's `focusSettle`
-    carries `click: true` when a click armed it. Hosted proof: the `focus-anchor` gate's click cells (below, with the
-    run).
+    carries `click: true` when a click armed it. Hosted proof, the `focus-anchor` gate's click cells, run 47884822883
+    on 8d7f99cda (every row PASS, the palette rows unchanged): an "Open reply" button that takes focus and focuses a
+    Reply input it shows 120 or 200 ms after its handler, type_text at once, held 4/4 valid (all 15 keys in the Reply;
+    settled 111-167 ms, the Reply 50-55 ms after the request), and every key landed in the Reply in the 4 invalid ones
+    too. A 120 ms mount rarely raced: a route-3 click answered 15-165 ms after the page's handler ran (run 47881197443:
+    5 of 6 at 120 ms had finished before the request), so the cell alternates 120 and 200 ms and counts an attempt only
+    when the Reply took focus after the request and within 120 ms of it. A click from Keys A into Keys B, and a
+    coordinate click on the text of a focused contenteditable, then type_text: no settle, every key in place (3/3
+    each). Measured, click arrival to the type_text's last event, median: field 91 ms, editor 263 ms (no settle), Bold
+    430 ms and the late move 424 ms (settle 159-167 ms). Seen there, not D1's: an element click on the Bold button
+    (mousedown prevented) focused it by Chromium's AXPress in 1 of 3 attempts in each run, so that type_text's keys
+    went to the button, as on main.
     - D2, the front-stop (G2: the person bringing the driven app to the front with no event attributed to it), dropped to
       the backlog after two design checks: no signal the engine has tells the person's switch apart from the app's own or
       the engine's. NSWorkspace's frontmost lags; didActivateApplication notifications can't be matched to their cause by

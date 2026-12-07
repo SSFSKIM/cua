@@ -135,4 +135,110 @@ final class FocusSettleTests: XCTestCase {
     XCTAssertNotNil(moves.take(pid: 7))
     XCTAssertNil(moves.take(pid: 7))
   }
+
+  // MARK: D1, the click-armed settle
+
+  /// What a plain left click on each target arms: a control, or a label or icon inside one within three parents, before
+  /// any text-entry or editable ancestor; nothing else, and nothing when a read fails.
+  func testOnlyAControlsClickArmsTheSettle() {
+    let tree: [Int: Node] = [
+      1: Node(role: "AXButton", parent: 9),
+      2: Node(role: "AXStaticText", parent: 1),  // a web button's label
+      3: Node(role: "AXImage", parent: 4), 4: Node(role: "AXGroup", parent: 5), 5: Node(role: "AXLink", parent: 9),  // an icon in a link
+      10: Node(role: "AXTextArea", parent: 9, editable: true), 11: Node(role: "AXStaticText", parent: 10, editable: true),  // a contenteditable's text
+      12: Node(role: "AXTextField", parent: 9), 13: Node(role: "AXStaticText", parent: 12),  // text in a field, no editable ancestor named
+      14: Node(role: "AXGroup", parent: 9), 15: Node(role: nil, parent: 9),
+      16: Node(role: "AXStaticText", parent: 17), 17: Node(role: "AXGroup", parent: 18), 18: Node(role: "AXGroup", parent: 19),
+      19: Node(role: "AXGroup", parent: 20), 20: Node(role: "AXButton", parent: 9),  // a control four parents up: out of reach
+      21: Node(role: "AXStaticText", parent: nil),  // no parent read
+      22: Node(role: "AXStaticText", parent: 9),  // plain text on the page
+      9: Node(role: "AXWebArea", parent: nil),
+    ]
+    let arms = { (id: Int) in
+      clickArmsFocusSettle(id, role: { tree[$0]?.role }, parent: { tree[$0]?.parent }, editable: { tree[$0]?.editable ?? false })
+    }
+    for role in ["AXButton", "AXMenuButton", "AXLink", "AXRadioButton", "AXTab", "AXCheckBox"] {
+      XCTAssertTrue(clickArmsFocusSettle(0, role: { _ in role }, parent: { _ in nil }, editable: { _ in false }), role)
+    }
+    XCTAssertTrue(arms(1), "a button")
+    XCTAssertTrue(arms(2), "the label inside a button")
+    XCTAssertTrue(arms(3), "an icon two parents inside a link")
+    XCTAssertFalse(arms(11), "text inside a rich editor")
+    XCTAssertFalse(arms(10), "the editor itself")
+    XCTAssertFalse(arms(13), "text inside a field")
+    XCTAssertFalse(arms(12), "a field")
+    XCTAssertFalse(arms(14), "a group")
+    XCTAssertFalse(arms(15), "an unknown role")
+    XCTAssertFalse(arms(16), "a control past three parents")
+    XCTAssertFalse(arms(21), "an ancestry that does not read")
+    XCTAssertFalse(arms(22), "text with no control above it")
+  }
+
+  /// The click's own end rule: focus landing on the clicked button (or a container) is not the move, so the keys wait for
+  /// the floor, where a key-armed settle would have ended one read after that change.
+  func testFocusOnTheClickedButtonDoesNotEndTheWait() {
+    let scene = Scene { _ in state(button) }
+    scene.t = 10
+    let record = settleFocus(after: FocusMove(at: 0, before: state(composer), clicked: true), reads: scene.focusReads)
+    XCTAssertEqual(record?.changed, false)
+    XCTAssertEqual(record?.clicked, true)
+    XCTAssertGreaterThanOrEqual(scene.t, focusSettleQuietMs)
+    XCTAssertLessThan(scene.t, focusSettleQuietMs + focusSettleIntervalMs)
+    let container = Scene { _ in state(group) }
+    container.t = 10
+    XCTAssertEqual(settleFocus(after: FocusMove(at: 0, before: state(composer), clicked: true), reads: container.focusReads)?.changed, false)
+    // The same reads after a focus-moving key: the change is the move, and the next agreeing read ends it.
+    let keyed = Scene { _ in state(button) }
+    keyed.t = 10
+    XCTAssertEqual(settleFocus(after: FocusMove(at: 0, before: state(composer)), reads: keyed.focusReads)?.changed, true)
+    XCTAssertEqual(keyed.t, 60)
+  }
+
+  /// A "Reply" button whose handler focuses a new field 120 ms after the click: the read at 160 sees it, the one at 210
+  /// agrees, and the keys go there.
+  func testFocusOnANewFieldEndsTheWait() {
+    let scene = Scene { $0 < 120 ? state(button) : state(palette) }
+    scene.t = 10
+    let record = settleFocus(after: FocusMove(at: 0, before: state(composer), clicked: true), reads: scene.focusReads)
+    XCTAssertEqual(record?.changed, true)
+    XCTAssertEqual(record?.capped, false)
+    XCTAssertEqual(scene.t, 210, "reads at 10, 60, 110 (the button), 160 (the field) and 210 (agrees)")
+    XCTAssertEqual(record?.wire["click"] as? Bool, true)
+    // The field focus was in before the click is not a move: no move seen, the floor.
+    let stayed = Scene { _ in state(composer) }
+    stayed.t = 10
+    XCTAssertEqual(settleFocus(after: FocusMove(at: 0, before: state(composer), clicked: true), reads: stayed.focusReads)?.changed, false)
+    XCTAssertLessThan(stayed.t, focusSettleQuietMs + focusSettleIntervalMs)
+  }
+
+  /// An editing chord first drops a click's arm, not a focus-moving key's.
+  func testAnEditingChordDropsAClicksArm() throws {
+    let clicked = FocusMove(at: 0, before: state(composer), clicked: true), keyed = FocusMove(at: 0, before: state(composer))
+    XCTAssertNil(focusMoveToSettle(clicked, opensWithEditingChord: true))
+    XCTAssertNotNil(focusMoveToSettle(clicked, opensWithEditingChord: false))
+    XCTAssertNotNil(focusMoveToSettle(keyed, opensWithEditingChord: true))
+    for key in ["super+a", "super+v", "super+shift+z"] { XCTAssertTrue(isEditingChord(try XCTUnwrap(parseKeySequence(key).first)), key) }
+    for key in ["super+k", "a", "Return", "ctrl+a"] { XCTAssertFalse(isEditingChord(try XCTUnwrap(parseKeySequence(key).first)), key) }
+  }
+
+  /// A click retargets what was pending before it began, but its own arm, recorded as it answered, stays.
+  func testAControlClickKeepsItsOwnArm() {
+    let moves = RecentFocusMoves<Field>()
+    moves.record(pid: 7, before: state(composer), at: 100)  // ⌘K
+    moves.record(pid: 7, before: state(composer), clicked: true, at: 250)  // the click begun at 200 arms
+    moves.clear(pid: 7, recordedBefore: 200)
+    XCTAssertEqual(moves.take(pid: 7)?.clicked, true)
+    moves.record(pid: 7, before: state(composer), clicked: true, at: 400)
+    moves.clear(pid: 7, recordedBefore: 500)  // a later click that armed nothing
+    XCTAssertNil(moves.take(pid: 7))
+  }
 }
+
+private struct Node {
+  let role: String?
+  let parent: Int?
+  var editable = false
+}
+
+private let button = Field(id: 4, role: "AXButton", frame: CGRect(x: 10, y: 300, width: 80, height: 24))
+private let group = Field(id: 5, role: "AXGroup", frame: CGRect(x: 0, y: 0, width: 600, height: 500))

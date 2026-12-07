@@ -170,8 +170,8 @@ const NOTE_CHARS = 500;
 // activation stood for it while another app was in front, {reason "keyFocusOnly", frontmostPid, keyFocusPid,
 // keyFocusIsTarget}, on the refusal and on the element route that carried it instead, #538; `keyTargetCutOff`: {pid}, the
 // process a press_key's, type_text's or paste's keys went to by ordinary routing when the check for a remote-view panel
-// was cut off at its time budget, #582; `focusSettle`: {reads, ms, changed?, capped?}, the settle of the app's focus a
-// type_text or press_key ran before its first key after a focus-moving key on the app, #663).
+// was cut off at its time budget, #582; `focusSettle`: {reads, ms, changed?, capped?, click?}, the settle of the app's
+// focus a type_text or press_key ran before its first key after a focus-moving key or a control's click on the app, #663).
 const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
   'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff',
   'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle'];

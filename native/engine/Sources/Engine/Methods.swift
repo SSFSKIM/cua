@@ -333,9 +333,11 @@ final class Engine: @unchecked Sendable {
     }
     let spanBefore = connection.menuSpan.serial
     defer { if step == .endAfter && connection.menuSpan.serial == spanBefore { connection.endMenuInteraction() } }
+    let dispatched = monotonicMilliseconds()
     let answer = try dispatch(method, args, context, target)
-    // #663: a click, set_value or select_text that answered retargets on purpose: the app's pending settle is dropped.
-    if discardsPendingFocusMove(method), let pid = target?.pid { recentFocusMoves.clear(pid: pid) }
+    // #663: a click, set_value or select_text that answered retargets on purpose: the app's settle pending from before
+    // it is dropped (a control click's own arm, recorded as it answered, stays).
+    if discardsPendingFocusMove(method), let pid = target?.pid { recentFocusMoves.clear(pid: pid, recordedBefore: dispatched) }
     return answer
   }
 

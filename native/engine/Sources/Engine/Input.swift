@@ -788,6 +788,7 @@ extension Engine {
         let entry = routes.textEntry
         meta.elementClick = elementClickRecord(routes.plan, forced: forced, button: button, count: count, actions: target.entry.actions,
                                                hit: pointing.taken)
+        var focusArm: FocusState<AXUIElement>?
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           // A synthesized click takes its reach check's hit-test itself: recorded on a refusal too.
           defer { meta.elementClick?.hit = pointing.taken }
@@ -837,6 +838,8 @@ extension Engine {
               meta.note = caretFocusNote(app.displayName, caret)
             }, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) })
           }
+          // #663 D1 (FocusSettle.swift): a control's click reads the app's focus before its events, to arm the settle.
+          focusArm = clickFocusArm(hit: target.element, role: target.entry.identity.role, button: button, count: count, pid: appPid)
           switch routes.carrier {
           case .action(let action):
             try carryAction(action, &meta)
@@ -852,6 +855,7 @@ extension Engine {
             }
           }
         }
+        recordClickFocusArm(focusArm, pid: appPid, meta: meta)
         context.connection.clearMenuRecord(app: app.key)
       } else {
         // Each step a timing interval of its own (Signposts.swift), so a sitting can place what moves in a click.
@@ -1064,6 +1068,9 @@ extension Engine {
                                  app: app, appPid: appPid, context: context).refusal == nil
         }
         let automatic = assist?.reason == .autoForeground
+        // #663 D1 (FocusSettle.swift): on the hit the click finally resolved, a control's click reads the app's focus
+        // before its events, to arm the settle.
+        let focusArm = clickFocusArm(hit: pointerHit, button: button, count: count, pid: appPid)
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
@@ -1093,6 +1100,7 @@ extension Engine {
                              post: gatedPost, meta: &meta) }
           }
         }
+        recordClickFocusArm(focusArm, pid: appPid, meta: meta)
       }
       var result: [String: Any] = ["meta": meta.wire]
       if let note = meta.note { result["note"] = note }
@@ -1142,9 +1150,13 @@ extension Engine {
       let release = try forcedActivation(forced, pid: pid, application: application, guarding: guarding, meta: &meta)
       defer { _ = release?() }  // every path out of the posting, error or success, ends a forced activation's lease
       // #663 (FocusSettle.swift): the focus settled after a focus-moving key on the app; and, when this sequence holds
-      // one, the focus read before its keys, so the next sequence's settle can tell when it moved.
+      // one, the focus read before its keys, so the next sequence's settle can tell when it moved. An editing chord first
+      // drops a control click's arm (D1): it works on the focus the agent chose.
       let focusReads = FocusReads.live(pid: pid)
-      signposted("pressKey.focusSettle") { settleFocusBeforeKeys(pid: pid, reads: focusReads, meta: &meta) }
+      let editingFirst = presses.first.map(isEditingChord) ?? false
+      signposted("pressKey.focusSettle") {
+        settleFocusBeforeKeys(pid: pid, reads: focusReads, opensWithEditingChord: editingFirst, meta: &meta)
+      }
       try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized or moved (a ⌘M)
         try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
         try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)

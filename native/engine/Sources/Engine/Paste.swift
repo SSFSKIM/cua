@@ -552,7 +552,8 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
               focusEnforcement: PasteFocusEnforcement? = nil, activationNow: () -> Double = monotonicMilliseconds,
               mainProbe: (@escaping @Sendable () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
               deliver: (() -> Void) throws -> DeliveryGuardOutcome? = { $0(); return nil },
-              beforePart: ((Int) throws -> Void)? = nil, transport: PasteTransport? = nil, unixNow: () -> Int64 = unixMilliseconds,
+              beforePart: ((Int) throws -> Void)? = nil, transport: PasteTransport? = nil, checkFocus: () throws -> Void = {},
+              unixNow: () -> Int64 = unixMilliseconds,
               checkInFlight: () throws -> Void, beforeFirstKey: () throws -> Void = {}, postPaste: () -> Bool, postReturn: () -> Bool,
               entered: inout Int, meta: inout InputMeta) throws -> PasteOutcome {
   let state = pasteboard.snapshot()
@@ -615,11 +616,15 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
     }
     return try withoutActuallyEscaping(events) { events in
       try withoutActuallyEscaping(remainingMs) { remainingMs in
+      try withoutActuallyEscaping(checkFocus) { checkFocus in
       try withoutActuallyEscaping(checkInFlight) { checkInFlight in
       try withoutActuallyEscaping(unixNow) { unixNow in
       var posted = false
       var gated: Error?
       if let outcome = try deliver({
+        // #663: the focus anchor's check first, its reads before the post gate; only the gate, the deadline and the fast
+        // intervention check stand between the gate and the key.
+        do { try checkFocus() } catch { gated = error; return }
         if let transport {
           do { try transport.gate(isReturn) } catch { gated = error; return }
           // A gate's reads take time: past the request's deadline nothing is posted after it (ruling 1275).
@@ -629,8 +634,6 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
         // the key-focus reading, the delivery guard's and the gate's reads all come after the check that follows a
         // write, and a person's event during them stops the key it would otherwise go after.
         do { try checkInFlight() } catch { gated = error; return }
-        // #663: the check's focus reads take time too: past the deadline nothing goes after them either.
-        if transport != nil, remainingMs() <= 0 { gated = pasteDeadlineReached; return }
         let at = unixNow()
         posted = meta.posting(events)
         let doneAt = unixNow()
@@ -641,6 +644,7 @@ func runPaste(_ parts: [PastePart], pasteboard: PasteboardAccess, effect: PasteE
       }) { meta.delivery = outcome }
       if let gated { throw gated }
       return posted
+      }
       }
       }
       }
@@ -895,7 +899,8 @@ extension Engine {
   /// pastes nothing and reads nothing.
   func typeTextByPaste<Element>(_ text: String, _ target: PasteTarget, _ context: ExecutionContext, selection: NSRange?,
                                 settle: @escaping () -> Bool, pointerPending: @escaping () -> Bool, reads: ReadbackReads<Element>,
-                                focusStart: @escaping () throws -> Void = {}, meta: inout InputMeta) throws -> String? {
+                                focusStart: @escaping () throws -> Void = {}, checkFocus: @escaping () throws -> Void = {},
+                                meta: inout InputMeta) throws -> String? {
     let parts = pasteParts(typing: text)
     let units = pasteReadbackUnits(typing: text)
     var readback: TypeReadback<Element>?
@@ -923,7 +928,8 @@ extension Engine {
        transport: reads.effect == nil ? nil : PasteTransport(sample: { readback?.transportHold(.effect($0), application: target.application) },
                                                            classifyField: { _ = readback?.transportHold(.field, application: target.application) },
                                                            stop: { try readback?.transportStop(beforeKey: $0) },
-                                                           gate: { try readback?.transportGate(beforeKey: $0, application: target.application) }))
+                                                           gate: { try readback?.transportGate(beforeKey: $0, application: target.application) }),
+       checkFocus: checkFocus)
     do {
       try pasteOperation(parts, target, context, typing: typing, entered: &entered, meta: &meta)
     } catch let error as EngineError {
@@ -1046,7 +1052,7 @@ extension Engine {
                    remainingMs: { Double(context.deadline - unixMilliseconds()) },
                    keyFocusAtPaste: { keyFocusReading(pid: target.pid, keyboard: keyboard, application: application, window: window, system: system) },
                    focusEnforcement: enforcement, activationNow: system.now, deliver: deliver,
-                   beforePart: typing?.beforePart, transport: transport,
+                   beforePart: typing?.beforePart, transport: transport, checkFocus: typing?.checkFocus ?? {},
                    checkInFlight: target.guarding.checkInFlight,
                    beforeFirstKey: { try refuseLateKeys(deadline: context.deadline) },
                    postPaste: { press(commandV) }, postReturn: { press(KeyPress(keyCode: returnKeyCode, modifiers: [])) },
@@ -1157,6 +1163,8 @@ struct PasteTyping {
   var posted: () -> Void = {}
   /// #600: the read-back's hold of the paste transport, when its reads take the effect's sample (`ReadbackReads.effect`).
   var transport: PasteTransport? = nil
+  /// #663: the focus anchor's check, run before each ⌘V and Return ahead of the post gate (`runPaste`'s `checkFocus`).
+  var checkFocus: () throws -> Void = {}
 }
 
 /// #600 (rulings 1272, 1273): type_text's paste transport as the read-back holds it, over the paste's prepared

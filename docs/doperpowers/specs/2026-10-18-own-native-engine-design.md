@@ -9641,6 +9641,29 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     Return; route 3's delivery guard keeps the app in the engine's hand through its events and restore; an ancestry
     read short of the window is an unknown context; and the secondary action rechecks a minimized Chromium window after
     positioning and runs its last intervention check after the value's baseline read.
+  - The closing review against main (regressions only), and the long bursts that showed one: ten 600-character
+    type_texts each, 44b010b9 against main on the same runner kind, dispatched together (type-speed-long runs
+    47799271449 and 47799454378), posting median (min-max) in ms: TextEdit 2266 (2029-2615) against 1692 (1383-1906),
+    beyond the runner spread; the Electron fixture 2306 (1905-2899) against 2243 (2093-2527), within it. The cause was
+    the 50 ms freshness bound, which made ordinary characters wait on inline reads once TextEdit fell behind. Now:
+    - During the sequence the keys stop only on the sampler's positive "moved" verdict; a stale or unknown one lets an
+      ordinary character go, as main does. Reads stay inline only before the first key (its confirmation, the
+      read-back's lookup standing in where AXFocusedUIElement fails) and before a submitting key, once per call. Promise
+      gap: a move the sampler has not yet seen, or cannot read, lets characters past it.
+    - The paste route runs the focus check before the post gate; only the gate, the deadline and the intervention check
+      stand between the gate and the key.
+    - A field clicked, set or selected is never traded for another: a different field that settles instead stops the
+      keys (`focusChanged`, stage settle) before any key; a verified re-mount of it is the field; "may move" is as before.
+    - The typed field's anchor retires once an explicit navigation press (Tab, Shift-Tab, an arrow) went out and focus
+      is verifiably off the field, so type_text, Tab, Return sends both, as on main.
+    - The front check classifies the frontmost process at the start against the completed process set (an Open panel's
+      service already in front is no transition), and a "may move" a sequence settled after and posted past is spent,
+      a newer input kept.
+    - Promise gaps logged, not fixed (tech-debt-tracker): an inconclusive inline read lets a key past the confirmation;
+      no anchor during the sequence when accessibility names no focus; the settle's cap is checked before the ancestry
+      reads; a sampler read can overlap the read-back's; the Space check is not read again at posting.
+    The mid-sequence sampler stays separable from the settle and the submit anchor (FocusAnchor's `startSampling` and
+    the boundary's sampling branch, three lines in type_text), so it can move to a follow-up whole.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost

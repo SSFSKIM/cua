@@ -460,6 +460,23 @@ final class PasteOperationTests: XCTestCase {
     XCTAssertNotNil(meta.endedAt)
   }
 
+  /// #663: the focus anchor's check runs before the post gate, and only the intervention check stands between the gate
+  /// and the key (the closing review's item 2).
+  func testTheFocusCheckRunsBeforeThePostGate() throws {
+    let pasteboard = TestPasteboard()
+    var characters = 0
+    var order: [String] = []
+    var entered = 0
+    var meta = meta()
+    let transport = PasteTransport(sample: { _ in nil }, classifyField: {}, stop: { _ in }, gate: { _ in order.append("gate") })
+    try runPaste([.content(plain("pasted"), units: 6)], pasteboard: pasteboard.access,
+                 effect: effect { EffectReading(range: [characters, 0], characters: characters) }, readTimeoutMs: 0,
+                 transport: transport, checkFocus: { order.append("focus") }, checkInFlight: { order.append("inFlight") },
+                 postPaste: { order.append("key"); _ = pasteboard.appReads(); characters = 6; return true }, postReturn: { true },
+                 entered: &entered, meta: &meta)
+    XCTAssertEqual(Array(order.suffix(4)), ["focus", "gate", "inFlight", "key"])
+  }
+
   /// A human copy after the last ownership read and before the restore's clear: the restore rechecks the count in the
   /// same operation as its clear, so the human's copy is kept, and the answer is the one a restore skipped earlier gives
   /// (whole-milestone review, P1): success for a paste that landed, the paste's own error for one that failed.

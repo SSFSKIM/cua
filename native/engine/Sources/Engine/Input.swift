@@ -1157,14 +1157,19 @@ extension Engine {
       var keyed = false
       let focus = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { keyed })
       defer { if let stop = focus.stop { meta.focusChanged = stop } }
-      let settled = try signposted("pressKey.focusSettle") { try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta) }
+      let (settled, mayMoveAt) = try signposted("pressKey.focusSettle") { try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta) }
+      defer { if meta.startedAt != nil, let mayMoveAt { recentInputs.consume(pid: pid, at: mayMoveAt) } }
       // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run (and,
       // #663, once the focus settled, so a panel that took it meanwhile gets them).
       let keys = try signposted("pressKey.finalKeyTarget") { try finalKeyTarget(application, pid: pid, app: app, context: context) }
       meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
       let poster = EventPoster.toProcess(keys.pid, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
       focus.include(keys.pid)
-      let typedField = typedFocusAnchors.recent(connection: context.connection.id, pid: pid, at: monotonicMilliseconds())
+      // The typed field's anchor, retired once a navigation press since moved focus off it (typeText, Tab, Return).
+      let connectionID = context.connection.id
+      let typedField = retiredAfterNavigation(typedFocusAnchors.recent(connection: connectionID, pid: pid, at: monotonicMilliseconds()),
+                                              navigated: typedFocusAnchors.navigated(connection: connectionID, pid: pid), reads: focusReads)
+      if typedField == nil { typedFocusAnchors.clear(connection: connectionID, pid: pid) }
       if let (refusal, stop) = submitAnchorRefusal(presses, anchor: typedField, reads: focusReads, app: guarding.app) {
         meta.focusChanged = stop
         throw refusal
@@ -1192,6 +1197,12 @@ extension Engine {
       }
       defer { context.connection.markActed(app) }  // a sequence stopped midway changed the app too
       defer { if meta.startedAt != nil { recentKeys.record(pid: pid) } }  // its effect may land after a type_text's snapshot
+      // #663: a navigation press that went out lets the typed field's anchor retire once focus is off it.
+      defer {
+        if meta.startedAt != nil, presses.contains(where: { $0.keyCode.map(navigationKeyCodes.contains) == true }) {
+          typedFocusAnchors.noteNavigation(connection: connectionID, pid: pid)
+        }
+      }
       try refuseLateKeys(deadline: context.deadline)  // past the deadline nothing is posted late
       try signposted("pressKey.post") {
         try keyPresses(presses, checkIntervention: anchored.checkInFlight, post: { keyed = true; return poster.post($0) }, meta: &meta)
@@ -1270,36 +1281,46 @@ extension Engine {
         // #361: read back as the keyed route is, over the same live reads, its snapshot taken after the paste's activation.
         // The paste reads the keys' process again once its activation has run (`PasteTarget.reread`).
         // #663: the focus settled and the anchor armed there too, after the activation (which can move a page's focus),
-        // before the pasteboard; until then the anchor checks the front alone. Its stops are said as part-way.
+        // before the pasteboard; the anchor's check runs before each ⌘V and Return, ahead of the post gate. Its stops
+        // are said as part-way.
         let anchor = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { true })
         anchor.include(early)
         focus = anchor
-        var settle: (record: FocusSettleRecord?, capped: Bool) = (nil, false)
+        var settleRecord: FocusSettleRecord?
+        var settleStop: FocusStop?
+        var mayMoveAt: Double?
         defer {
-          meta.focusSettle = settle.record
-          if settle.capped { meta.focusChanged = FocusStop(stage: .settle, role: nil) }
+          meta.focusSettle = settleRecord
+          if let settleStop { meta.focusChanged = settleStop }
+          if meta.startedAt != nil, let mayMoveAt { recentInputs.consume(pid: pid, at: mayMoveAt) }
         }
         textBegun = true
         let note = try typeTextByPaste(text, PasteTarget(app: app, pid: pid, application: application, keyboard: early,
-                                                         guarding: guarding.alsoChecking { try anchor.check() },
+                                                         guarding: guarding,
                                                          reread: { try self.finalKeyTarget(application, pid: pid, app: app, context: context) }),
                                        context, selection: selection, settle: { self.recentKeys.settles(pid: pid) },
                                        pointerPending: { self.clickOrdering.pointerPending(pids: [pid, early]) },
                                        reads: .live(pid: pid, markerRoute: readbackMarkerRoute(
                                          bundleIdentifier: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)),
                                        focusStart: {
+                                         let last = self.recentInputs.last(pid: pid)
                                          do {
-                                           let (state, record) = try settleFocus(lastInput: self.recentInputs.last(pid: pid), reads: focusReads)
-                                           settle.record = record
+                                           let (state, record) = try settleFocus(lastInput: last, reads: focusReads)
+                                           settleRecord = record
+                                           if let last, case .mayMove = last.intent { mayMoveAt = last.at }
                                            anchor.arm(state)
                                            fieldBeforeKeys(anchor)
                                          } catch let capped as FocusSettleCapped {
-                                           settle = (capped.record, true)
+                                           (settleRecord, settleStop) = (capped.record, FocusStop(stage: .settle, role: nil))
                                            throw focusUnsettled(guarding.app)
+                                         } catch let elsewhere as FocusSettledElsewhere {
+                                           (settleRecord, settleStop) = (elsewhere.record, FocusStop(stage: .settle, role: elsewhere.role))
+                                           throw focusMoved(guarding.app, role: elsewhere.role, posted: false)
                                          }
                                        },
+                                       checkFocus: { try anchor.check() },
                                        meta: &meta)
-        meta.focusSettle = settle.record  // the scope's defer runs only after the answer is made
+        meta.focusSettle = settleRecord  // the scope's defer runs only after the answer is made
         return keyInputResult(meta, note: note, appPid: pid, appName: app.displayName)
       case .keyed: break
       }
@@ -1315,7 +1336,8 @@ extension Engine {
       // before a Return or Tab.
       let anchor = focusAnchor(pid: pid, app: guarding.app, reads: focusReads, posted: { posted })
       focus = anchor
-      let settled = try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta)
+      let (settled, mayMoveAt) = try settledFocus(pid: pid, app: guarding.app, reads: focusReads, meta: &meta)
+      defer { if meta.startedAt != nil, let mayMoveAt { recentInputs.consume(pid: pid, at: mayMoveAt) } }
       // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run (and the
       // focus settled).
       let keys = try finalKeyTarget(application, pid: pid, app: app, context: context)

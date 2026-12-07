@@ -129,12 +129,20 @@ final class FocusSettleTests: XCTestCase {
     XCTAssertEqual(settled.role, "AXTextArea")
     XCTAssertEqual(record?.reads, 2)
     XCTAssertLessThan(scene.t, focusSettleQuietMs)
-    // The first read matches, the next shows a queued move: the move is waited out, never taken for the field.
+    // The first read matches, the next shows a queued move: never re-anchored to the other field; nothing is sent.
     let moving = Scene { $0 < 50 ? .element(composer) : .element(palette) }
     moving.t = 5
-    let (after, _) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: moving.focusReads)
-    XCTAssertEqual(after.role, "AXTextField", "settled on where focus went, after the floor")
-    XCTAssertGreaterThanOrEqual(moving.t, focusSettleQuietMs)
+    XCTAssertThrowsError(try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: moving.focusReads)) {
+      XCTAssertEqual(($0 as? FocusSettledElsewhere)?.role, "AXTextField")
+    }
+    // A re-mount of the clicked field (another element, same role, frame, window and document) is the field.
+    let remounting = Scene { $0 < 50 ? .element(composer) : .element(remounted) }
+    remounting.t = 5
+    XCTAssertEqual(try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: remounting.focusReads).state.role,
+                   "AXTextArea")
+    // "May move" keeps settling on wherever focus holds.
+    let after = try settleFocus(lastInput: RecentInput(at: 0, intent: .mayMove), reads: moving.focusReads).state
+    XCTAssertEqual(after.role, "AXTextField")
     // Focus landing 60 ms later: two reads on it, no floor.
     let landing = Scene { $0 < 60 ? .element(palette) : .element(composer) }
     landing.t = 5
@@ -317,10 +325,9 @@ final class FocusAnchorTests: XCTestCase {
     focus.arm(state(composer))
     focus.startSampling(spawn: { _ in })  // the loop never runs: the test calls its step itself
     try focus.check()
-    XCTAssertEqual(scene.reads, 1, "the first boundary reads itself: nothing confirmed yet")
     focused = palette
     try focus.check()
-    XCTAssertEqual(scene.reads, 1, "confirmed just now: no read on the posting thread")
+    XCTAssertEqual(scene.reads, 0, "no read on the posting thread")
     focus.sampleOnce()
     XCTAssertThrowsError(try focus.check()) { XCTAssertTrue(($0 as? EngineError)?.message.contains("moved off") == true) }
     XCTAssertEqual(focus.stop, FocusStop(stage: .sequence, role: "AXTextField"))
@@ -331,22 +338,58 @@ final class FocusAnchorTests: XCTestCase {
     forced.stopSampling()
   }
 
-  /// The sampler stalled: before any confirmed read a boundary reads itself, and once the last confirmation is older than
-  /// `focusAffirmedMaxAgeMs` it reads again.
-  func testAStalledSamplerNeverLetsKeysGoUnchecked() throws {
+  /// The sampler stalled: ordinary characters go with no read on the posting thread (only a positive "moved" verdict
+  /// stops them), and a forced boundary, before a Return or Tab, still reads (the closing review's item 1).
+  func testAStalledSamplerNeverBlocksOrdinaryCharacters() throws {
     var focused = composer
     let scene = Scene { _ in .element(focused) }
     let focus = anchor(scene)
     focus.arm(state(composer))
     focus.startSampling(spawn: { _ in })  // stalled: never samples
-    try focus.check()
-    XCTAssertEqual(scene.reads, 1, "no confirmed read yet: the boundary reads")
-    try focus.check()
-    XCTAssertEqual(scene.reads, 1, "confirmed just now: the verdict stands")
-    scene.t += focusAffirmedMaxAgeMs + 1
     focused = palette
-    XCTAssertThrowsError(try focus.check(), "stale: the boundary reads and finds the move")
-    XCTAssertEqual(scene.reads, 2)
+    for _ in 0..<5 { scene.t += 20; try focus.check() }
+    XCTAssertEqual(scene.reads, 0)
+    XCTAssertThrowsError(try focus.check(force: true), "the boundary before a Return or Tab reads and finds the move")
+  }
+
+  /// The first confirmation: where AXFocusedUIElement cannot be read, the read-back's lookup tells (item 4).
+  func testTheFirstConfirmationFallsBackToTheReadbackLookup() throws {
+    let scene = Scene { _ in .unknown }
+    scene.field = composer
+    XCTAssertNoThrow(try anchor(scene).armed(composer).confirmBeforeFirstKey())
+    scene.field = palette
+    XCTAssertThrowsError(try anchor(scene).armed(composer).confirmBeforeFirstKey()) {
+      XCTAssertTrue(($0 as? EngineError)?.message.contains("moved off") == true)
+    }
+  }
+
+  /// The keys' process added after the settle, already frontmost at the start (an Open panel's service): no transition.
+  func testAKeyTargetAlreadyInFrontIsNoTransition() throws {
+    let scene = Scene { _ in .element(composer) }
+    let focus = FocusAnchor(app: "MAWS", reads: scene.focusReads, pids: [42], frontmost: { 77 }, engineActivated: { _ in false }, posted: { true })
+    focus.include(77)
+    focus.arm(state(composer))
+    XCTAssertNoThrow(try focus.check())
+  }
+
+  /// A "may move" spent by a sequence that settled after it and posted is consumed; a newer input is kept (item 7).
+  func testASettledMayMoveIsConsumedButNotANewerOne() {
+    let inputs = RecentInputs()
+    inputs.record(pid: 4, intent: .mayMove, at: 100)
+    inputs.consume(pid: 4, at: 100)
+    XCTAssertNil(inputs.last(pid: 4))
+    inputs.record(pid: 4, intent: .mayMove, at: 200)
+    inputs.consume(pid: 4, at: 100)
+    XCTAssertEqual(inputs.last(pid: 4)?.at, 200)
+  }
+
+  /// typeText, Tab, Return: the Tab went out and focus is verifiably off the field, so the anchor retires (item 5).
+  func testANavigationPressRetiresTheAnchorOnceFocusLeft() {
+    let away = Scene { _ in .element(palette) }
+    XCTAssertNil(retiredAfterNavigation(state(composer), navigated: true, reads: away.focusReads))
+    XCTAssertNotNil(retiredAfterNavigation(state(composer), navigated: false, reads: away.focusReads), "no navigation: kept")
+    let unread = Scene { _ in .unknown }
+    XCTAssertNotNil(retiredAfterNavigation(state(composer), navigated: true, reads: unread.focusReads), "an unread focus: kept")
   }
 
   func testTheFirstKeyNeedsAConfirmedRead() throws {

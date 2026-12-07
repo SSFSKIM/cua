@@ -96,8 +96,10 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
       const shot = await observe(), target = aim(shot, i);
       const from = io.keylog().length;
       const click = await answerOf(() => io.client.execute('click', target.point ? {app, x: target.point.x, y: target.point.y} : {app, element: target.node.token}, {lineage: shot.lineage}));
+      const clickAnsweredAt = io.now();  // the click's arm is recorded as it answers, a few ms before
       const type = await typeText(text(i));
-      step.attempts.push({text: text(i), by: target.point ? 'point' : 'element', ...(delayMs === undefined ? {} : {delayMs}), click, type, lines: await linesSince(io, from)});
+      step.attempts.push({text: text(i), by: target.point ? 'point' : 'element', ...(delayMs === undefined ? {} : {delayMs}), click, clickAnsweredAt, type,
+        lines: await linesSince(io, from)});
     }
   };
   const node = (shot, name) => { const found = named(shot, name); if (!found) throw new Error(`the observation shows no ${name}`); return found; };

@@ -45,6 +45,16 @@ export function render(report) {
       (v.measured.bold?.attempts ?? []).forEach((a, i) => lines.push(`  - bold ${i + 1}: ${JSON.stringify(a)}`));
     }
   }
+  // Each click attempt's phases on the engine's clock (ms), in the log as well as the report: ci-kit uploads a gate's
+  // artifacts only when it fails.
+  const clicks = ['clickReply', 'clickField', 'clickEditor', 'clickBold'].flatMap(name => (report.steps?.[name]?.attempts ?? []).map((a, i) => [name, i, a]));
+  if (clicks.length) lines.push('', '## Phases (ms)');
+  for (const [name, i, a] of clicks) {
+    const c = a.click?.meta ?? {}, t = a.type?.meta ?? {}, d = (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? Math.round(x - y) : null);
+    lines.push(`- ${name} ${i + 1} ${a.by}: clickToFirstPost ${d(c.startedAt, c.receivedAt)} clickToLastPost ${d(c.endedAt, c.receivedAt)} lastPostToAnswer ${d(a.clickAnsweredAt, c.endedAt)}`
+      + ` answerToType ${d(t.receivedAt, a.clickAnsweredAt)} typeToFirstKey ${d(t.startedAt, t.receivedAt)} keys ${d(t.endedAt, t.startedAt)} total ${d(t.endedAt, c.receivedAt)}`
+      + ` plan ${c.elementClick?.plan ?? '-'} settle ${JSON.stringify(t.focusSettle ?? null)}`);
+  }
   return `${lines.join('\n')}\n`;
 }
 

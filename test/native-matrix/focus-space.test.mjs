@@ -197,21 +197,27 @@ test('the #663 gate: its rows, NO VERDICT never PASS', () => {
   const raced = {text, press: ok({inputRoute: 3}), type: ok({receivedAt: 120, focusSettle: {reads: 3, ms: 150, changed: true}}), lines};
   const late = {text, press: ok({inputRoute: 3}), type: ok({receivedAt: 1700}), lines};
   const {reply, field, editor} = clickSteps();
+  const fieldByPoint = {...field, by: 'point'};
   const passed = focusAnchorVerdict({palette: {attempts: [raced, raced, raced]}, autofocus: {attempts: [late]}, clickReply: {attempts: [reply, reply, reply]},
-    clickField: {attempts: [field, field]}, clickEditor: {attempts: [editor, editor]}, clickBold: {attempts: [editor]}});
+    clickField: {attempts: [field, fieldByPoint]}, clickEditor: {attempts: [editor, editor]}, clickBold: {attempts: [editor]}});
   assert.equal(passed.result, 'PASS', JSON.stringify(passed.rows));
   assert.equal(FOCUS_ANCHOR_PLAN.minValid.palette, 3);
   assert.deepEqual(passed.measured.reply.clickPlusKeysMs, {n: 3, median: 290, max: 290});
   assert.equal(passed.measured.bold.attempts.length, 1, 'Bold measured, not judged');
   const keysInButton = {...reply, lines: [...reply.lines.slice(0, 3), key('a', 'replyButton', 1110), ...keysOf('bc', 'reply', 1260)]};
   assert.equal(focusAnchorVerdict({clickReply: {attempts: [reply, reply, keysInButton]}}).rows.clickReply.result, 'FAIL');
+  // Each click path proves itself: the element clicks cannot pass the field row for a coordinate click that was refused.
+  const refusedPoint = {...fieldByPoint, click: refused('screenChangedSinceScreenshot', {receivedAt: 1000})};
+  assert.equal(focusAnchorVerdict({clickField: {attempts: [field, field, refusedPoint]}}).rows.clickFieldControl.result, 'FAIL');
+  const noPoint = focusAnchorVerdict({clickField: {attempts: [field, field, field]}}).rows.clickFieldControl;
+  assert.deepEqual([noPoint.result, noPoint.why], ['NO VERDICT', 'no held sample by point']);
 });
 
-// A click on Open reply at 1000 (the Reply focused at 1120), type_text received at 1030; a click into Keys B; a click on
-// the editor's text.
+// A click on Open reply at 1000, answered at 1025 (the Reply focused at 1120), type_text received at 1030; a click into
+// Keys B; a click on the editor's text.
 function clickSteps() {
   const text = 'abc';
-  const reply = {text, by: 'element', click: ok({inputRoute: 1, receivedAt: 1000}), lines: [{kind: 'focus-call', why: 'reply-button', at: 1001},
+  const reply = {text, by: 'element', click: ok({inputRoute: 1, receivedAt: 1000}), clickAnsweredAt: 1025, lines: [{kind: 'focus-call', why: 'reply-button', at: 1001},
     {kind: 'reply-open', delayMs: 120, at: 1001}, {kind: 'focus-call', why: 'reply', at: 1120}, ...keysOf(text, 'reply', 1240)],
   type: ok({receivedAt: 1030, endedAt: 1290, focusSettle: {reads: 5, ms: 200, changed: true, click: true}})};
   const field = {text, by: 'element', click: ok({receivedAt: 1000}), type: ok({receivedAt: 1030, endedAt: 1060}), lines: keysOf(text, 'keysB', 1040)};
@@ -225,16 +231,20 @@ test('D1\'s click cells: the late move valid only when the request raced the Rep
   assert.deepEqual([held.valid, held.held, held.requestBeforeFocusMs, held.firstKeyAfterFocusMs, held.clickPlusKeysMs, held.firstKeyMs], [true, true, 90, 120, 290, 240]);
   const lateRequest = replyAttempt({...reply, type: ok({receivedAt: 1200})});
   assert.deepEqual([lateRequest.valid, lateRequest.invalid], [false, 'the type_text request arrived after the Reply took focus']);
-  const pastBound = replyAttempt({...reply, type: ok({receivedAt: 1120 - REPLY_BOUND_MS - 1})});
-  assert.deepEqual([pastBound.valid, pastBound.invalid], [false, `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the request)`]);
-  assert.equal(replyAttempt({...reply, type: ok({receivedAt: 1120 - REPLY_BOUND_MS})}).valid, true);
+  assert.equal(held.armToFocusMs, 95);
+  // The bound is the click's arm's: a slow gap between the calls does not stretch it.
+  const pastBound = replyAttempt({...reply, clickAnsweredAt: 1120 - REPLY_BOUND_MS - 1, type: ok({receivedAt: 1060})});
+  assert.deepEqual([pastBound.valid, pastBound.invalid], [false, `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the click's arm)`]);
+  assert.equal(replyAttempt({...reply, clickAnsweredAt: 1120 - REPLY_BOUND_MS}).valid, true);
+  assert.equal(replyAttempt({...reply, clickAnsweredAt: null}).valid, false, 'an untimed answer');
   assert.equal(replyAttempt({...reply, click: refused('clickUnconfirmed')}).valid, false);
   assert.deepEqual(Object.values((({valid, held}) => ({valid, held}))(noArmAttempt(field, 'keysB'))), [true, true]);
   assert.equal(noArmAttempt({...field, type: ok({focusSettle: {reads: 4, ms: 160, click: true}})}, 'keysB').held, false, 'a settle on a field click is a FAIL');
   assert.equal(noArmAttempt({...field, lines: [key('a', 'keysA', 1040), ...keysOf('bc', 'keysB', 1042)]}, 'keysB').held, false);
   assert.equal(noArmAttempt(editor, 'editor').held, false, 'a field\'s readback must succeed');
   assert.equal(noArmAttempt(editor, 'editor', {typeMustSucceed: false}).held, true, 'an editor\'s need not');
-  assert.equal(noArmAttempt({...editor, click: refused('screenChangedSinceScreenshot')}, 'editor').valid, false);
+  const refusal = noArmAttempt({...editor, click: refused('screenChangedSinceScreenshot')}, 'editor', {typeMustSucceed: false});
+  assert.deepEqual([refusal.valid, refusal.held], [true, false], 'a refusal on an established target fails');
 });
 
 test('the click cells\' points: a node\'s frame in the screenshot\'s pixels, the editor\'s text where the observation lists it', () => {

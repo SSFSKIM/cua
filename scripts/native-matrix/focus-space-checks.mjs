@@ -14,7 +14,7 @@
 // finished before the type_text arrived: pairs of attempts alternate 120 and 200 ms.
 export const FOCUS_ANCHOR_PLAN = Object.freeze({
   paletteAttempts: 8, autofocusAttempts: 2, autofocusWaitMs: 1_600, betweenMs: 1_200, settleMs: 500,
-  replyAttempts: 8, replyDelaysMs: Object.freeze([120, 200]), fieldAttempts: 3, editorAttempts: 3, boldAttempts: 3,
+  replyAttempts: 8, replyDelaysMs: Object.freeze([120, 200]), fieldAttempts: 4, editorAttempts: 3, boldAttempts: 3,
   minValid: Object.freeze({palette: 3, autofocus: 1, reply: 3, field: 2, editor: 2}),
 });
 const WORDS = 'the quick brown fox jumps over the lazy dog ';
@@ -107,39 +107,53 @@ export function clickTiming(click, type, keys) {
     firstKeyMs: finite(from) && finite(keys[0]?.at) ? round(keys[0].at - from) : null, settleMs: type?.meta?.focusSettle?.ms ?? null};
 }
 
-// How late after the type_text request a Reply's focus is still inside D1's bound: the settle's last floor read comes
-// about 150 ms after the click answered, and the move must reach accessibility before it (30 ms of margin). A later move
-// is the bound's documented residual (it goes on as main does), not judged.
+// How late after the click's arm a Reply's focus is still inside D1's bound: the settle's floor runs 150 ms from the arm,
+// recorded as the click answers, and the move must reach accessibility before its last read (30 ms of margin). The arm's
+// time is taken as the harness's receipt of the click's answer (`clickAnsweredAt`), a few ms after it. A later move is
+// the bound's documented residual (it goes on as main does), not judged.
 export const REPLY_BOUND_MS = 120;
 
 // The late move: a click on Open reply, which takes focus and focuses the Reply input it shows 120 ms (or 200 ms) later,
-// then at once type_text. Valid when the click answered, the page opened the reply and the type_text request arrived
-// before the Reply took focus (a race there was: on main the leading keys land in the button), the focus within
-// REPLY_BOUND_MS of the request; held when type_text answered success and every typed key landed in the Reply, in order.
-export function replyAttempt({text, by, delayMs = null, click, type, lines}) {
+// then at once type_text. Valid when the click answered, the page opened the reply, the type_text request arrived before
+// the Reply took focus (a race there was: on main the leading keys land in the button), and the focus came within
+// REPLY_BOUND_MS of the click's arm; held when type_text answered success and every typed key landed in the Reply, in
+// order.
+export function replyAttempt({text, by, delayMs = null, click, clickAnsweredAt = null, type, lines}) {
   const open = lines.find(l => l?.kind === 'reply-open') ?? null, focus = focusCall(lines, 'reply'), keys = typedKeys(lines);
   const receivedAt = type?.meta?.receivedAt;
   const raced = focus && finite(receivedAt) ? receivedAt < focus.at : false;
-  const inBound = raced && focus.at - receivedAt <= REPLY_BOUND_MS;
+  const inBound = raced && finite(clickAnsweredAt) && focus.at - clickAnsweredAt <= REPLY_BOUND_MS;
   const valid = Boolean(click?.ok && open && focus && raced && inBound);
   const held = Boolean(type?.ok && charsIn(keys, 'reply') === text && keys.every(k => k.target === 'reply'));
   return {valid, held, ...(!valid ? {invalid: !click?.ok ? `the click answered ${said(click)}` : !open ? 'the page saw no click on Open reply' : !focus ? 'the Reply never took focus'
-    : !raced ? 'the type_text request arrived after the Reply took focus' : `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the request)`} : {}),
+    : !raced ? 'the type_text request arrived after the Reply took focus' : !finite(clickAnsweredAt) ? 'the click\'s answer was not timed'
+      : `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the click's arm)`} : {}),
     by, delayMs, clickRoute: click?.meta?.inputRoute ?? null, type: said(type), requestBeforeFocusMs: focus && finite(receivedAt) ? round(focus.at - receivedAt) : null,
+    armToFocusMs: focus && finite(clickAnsweredAt) ? round(focus.at - clickAnsweredAt) : null,
     firstKeyAfterFocusMs: focus && finite(keys[0]?.at) ? round(keys[0].at - focus.at) : null, focusSettle: type?.meta?.focusSettle ?? null,
     ...clickTiming(click, type, keys), keys: targetsOf(keys)};
 }
 
 // A control whose click arms nothing (`target`: Keys B, a field clicked from Keys A; the editor, focused already, clicked
-// on its text by coordinates): valid when the click answered; held when every typed key landed in the target, in order,
-// and the type_text ran no settle (its meta carries no focusSettle). `typeMustSucceed`: the field's readback is checked,
-// a rich editor's is not.
+// on its text by coordinates). The target was established (found in the observation) before the click was sent, so
+// every attempt is valid and an engine refusal is a failure; held when the click answered success, every typed key
+// landed in the target, in order, and the type_text ran no settle (its meta carries no focusSettle). `typeMustSucceed`:
+// the field's readback is checked, a rich editor's is not.
 export function noArmAttempt({text, by, click, type, lines}, target, {typeMustSucceed = true} = {}) {
   const keys = typedKeys(lines);
-  const valid = Boolean(click?.ok);
-  const held = Boolean((type?.ok || !typeMustSucceed) && keys.length > 0 && charsIn(keys, target) === text && keys.every(k => k.target === target) && !type?.meta?.focusSettle);
-  return {valid, held, ...(!valid ? {invalid: `the click answered ${said(click)}`} : {}), by, clickRoute: click?.meta?.inputRoute ?? null, type: said(type),
+  const held = Boolean(click?.ok && (type?.ok || !typeMustSucceed) && keys.length > 0 && charsIn(keys, target) === text && keys.every(k => k.target === target)
+    && !type?.meta?.focusSettle);
+  return {valid: true, held, by, click: said(click), clickRoute: click?.meta?.inputRoute ?? null, type: said(type),
     focusSettle: type?.meta?.focusSettle ?? null, ...clickTiming(click, type, keys), keys: targetsOf(keys)};
+}
+
+// A no-arm control's row: rowOf's, and NO VERDICT unless every click path in `paths` ('element', 'point') has a held
+// sample of its own, so one path cannot pass the row for another.
+export function pathRow(attempts, min, paths) {
+  const row = rowOf(attempts, min, 'attempts');
+  const missing = paths.filter(path => !attempts.some(a => a.by === path && a.valid && a.held));
+  if (row.result !== 'PASS' || !missing.length) return row;
+  return {...row, result: 'NO VERDICT', why: `no held sample by ${missing.join(' or ')}`};
 }
 
 // Measured, not judged: a click on Bold (no focus move), then type_text into the editor.
@@ -159,19 +173,22 @@ export function timingSummary(attempts) {
 export function focusAnchorVerdict(steps, plan = FOCUS_ANCHOR_PLAN) {
   const rows = {}, detail = {};
   const stopped = name => (steps[name]?.problem ? {result: 'NO VERDICT', why: steps[name].problem} : null);
-  const judged = (name, row, attempts, min) => { detail[row] = attempts; rows[row] = stopped(name) && !attempts.length ? stopped(name) : rowOf(attempts, min, 'attempts'); };
+  const judged = (name, row, attempts, min, paths = null) => {
+    detail[row] = attempts;
+    rows[row] = stopped(name) && !attempts.length ? stopped(name) : paths ? pathRow(attempts, min, paths) : rowOf(attempts, min, 'attempts');
+  };
   detail.palette = (steps.palette?.attempts ?? []).map(a => paletteAttempt(a));
   rows.palette = stopped('palette') && !detail.palette.length ? stopped('palette') : rowOf(detail.palette, plan.minValid.palette, 'attempts');
   detail.autofocus = (steps.autofocus?.attempts ?? []).map(a => autofocusAttempt(a));
   rows.autofocusControl = stopped('autofocus') && !detail.autofocus.length ? stopped('autofocus') : rowOf(detail.autofocus, plan.minValid.autofocus, 'attempts');
   rows.routeThreeControl = routeThreeRow([...(steps.palette?.attempts ?? []), ...(steps.autofocus?.attempts ?? [])]);
   judged('clickReply', 'clickReply', (steps.clickReply?.attempts ?? []).map(a => replyAttempt(a)), plan.minValid.reply);
-  judged('clickField', 'clickFieldControl', (steps.clickField?.attempts ?? []).map(a => noArmAttempt(a, 'keysB')), plan.minValid.field);
-  judged('clickEditor', 'clickEditorControl', (steps.clickEditor?.attempts ?? []).map(a => noArmAttempt(a, 'editor', {typeMustSucceed: false})), plan.minValid.editor);
+  judged('clickField', 'clickFieldControl', (steps.clickField?.attempts ?? []).map(a => noArmAttempt(a, 'keysB')), plan.minValid.field, ['element', 'point']);
+  judged('clickEditor', 'clickEditorControl', (steps.clickEditor?.attempts ?? []).map(a => noArmAttempt(a, 'editor', {typeMustSucceed: false})), plan.minValid.editor, ['point']);
   const bold = (steps.clickBold?.attempts ?? []).map(a => boldAttempt(a));
   const measured = {bold: {...timingSummary(bold), attempts: bold, ...(steps.clickBold?.problem ? {problem: steps.clickBold.problem} : {})},
-    reply: timingSummary(detail.clickReply.filter(a => a.valid)), field: timingSummary(detail.clickFieldControl.filter(a => a.valid)),
-    editor: timingSummary(detail.clickEditorControl.filter(a => a.valid))};
+    reply: timingSummary(detail.clickReply.filter(a => a.valid)), field: timingSummary(detail.clickFieldControl.filter(a => a.held)),
+    editor: timingSummary(detail.clickEditorControl.filter(a => a.held))};
   return {result: gateResult(rows), rows, detail, measured};
 }
 

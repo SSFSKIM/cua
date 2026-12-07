@@ -351,7 +351,7 @@ final class AutoForegroundTests: XCTestCase {
   func testTheMinimizedAndUnconfirmedPressRefusalsNeverFallBack() {
     var clock = 0.0
     for (name, route) in [("windowMinimized", { (_: inout InputMeta) throws in
-      throw minimizedPageActionRefusal(chromium: true, minimized: { true }, app: "Discord")! }),
+      throw minimizedPageActionRefusal(chromium: true, minimized: { true }, insideWebArea: { true }, app: "Discord")! }),
                           ("clickUnconfirmed", { (meta: inout InputMeta) throws in
       try pressConfirmingValue(app: "Discord", checksValue: true, role: kAXRadioButtonRole, readValue: { "0" }, now: { clock }, sleep: { clock += $0 }) {
         try deliverAction("AXPress", route: .action, perform: { _ in .success }, meta: &meta)

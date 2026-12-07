@@ -202,11 +202,24 @@ let menuBarRoles: Set<String> = [kAXMenuBarRole, kAXMenuBarItemRole, kAXMenuRole
 /// `window`'s placement read live, against its own process's hidden flag. A window whose number cannot be read has no
 /// placement the window server can confirm (the frame fallback searches only windows on screen): it is read as no
 /// window, so the app-level check stands in.
+///
+/// A missing on-screen flag alone is no proof of another Space (#367's probe found windows on the current Space without
+/// it): the claim stands only on the window's positive membership in a Space no display shows now
+/// (`confirmedAnotherSpace`); an empty or unread membership goes ahead, as before #664.
 func liveTargetWindowRead(_ window: AXUIElement?) -> TargetWindowRead {
   guard let window else { return .noWindow }
   let owner = pid(of: window), windowFrame = frame(of: window)
-  guard windowNumber(of: window, pid: owner, frame: windowFrame) != nil else { return .noWindow }
-  return .window(livePlacement(of: window, application: AXUIElementCreateApplication(owner), frame: windowFrame))
+  guard let number = windowNumber(of: window, pid: owner, frame: windowFrame) else { return .noWindow }
+  let placement = livePlacement(of: window, application: AXUIElementCreateApplication(owner), frame: windowFrame)
+  return .window(confirmedAnotherSpace(placement, windowSpaces: { SpaceMembership.of(number) }, currentSpaces: SpaceMembership.current))
+}
+
+/// `placement` kept as another Space only when the window's Spaces read non-empty and none of them is shown now (both
+/// read non-empty); read only for that placement. Any other placement as it is.
+func confirmedAnotherSpace(_ placement: WindowPlacement?, windowSpaces: () -> Set<UInt64>, currentSpaces: () -> Set<UInt64>) -> WindowPlacement? {
+  guard placement == .anotherSpace else { return placement }
+  let spaces = windowSpaces(), current = currentSpaces()
+  return !spaces.isEmpty && !current.isEmpty && spaces.isDisjoint(with: current) ? .anotherSpace : nil
 }
 
 /// Whether the app `pid` has its windows on another Space and none here (`windowsOnAnotherSpace` over the live reads).

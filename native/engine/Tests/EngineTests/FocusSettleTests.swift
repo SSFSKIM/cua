@@ -22,9 +22,16 @@ private final class Scene {
   var t: Double = 0
   var reads = 0
   let script: (Double) -> FocusState<Field>
+  /// What each read costs on the clock, in order (none: free); a read takes no longer than the budget it is given.
+  var costs: [Double] = []
   init(_ script: @escaping (Double) -> FocusState<Field>) { self.script = script }
   var focusReads: FocusReads<Field> {
-    FocusReads(state: { [unowned self] in self.reads += 1; return self.script(self.t) }, same: { $0.id == $1.id },
+    FocusReads(state: { [unowned self] left in
+      self.reads += 1
+      let cost = self.costs.isEmpty ? 0 : self.costs.removeFirst()
+      self.t += min(cost, max(0, left))
+      return cost > left ? .unknown : self.script(self.t)
+    }, same: { $0.id == $1.id },
                now: { [unowned self] in self.t }, sleep: { [unowned self] in self.t += $0 })
   }
 }
@@ -70,6 +77,16 @@ final class FocusSettleTests: XCTestCase {
     let record = settleFocus(after: FocusMove(at: 0, before: .unknown), reads: scene.focusReads)
     XCTAssertEqual(record?.capped, true)
     XCTAssertLessThanOrEqual(scene.t, focusSettleCapMs)
+  }
+
+  /// Slow reads (330 ms, then 360 ms) are bounded by what is left of the cap: the settle returns by about 400 ms (the
+  /// regression check's item 5).
+  func testSlowReadsStayInsideTheCap() {
+    let scene = Scene { _ in state(composer) }
+    scene.costs = [330, 360]
+    let record = settleFocus(after: FocusMove(at: 0, before: state(palette)), reads: scene.focusReads)
+    XCTAssertNotNil(record)
+    XCTAssertLessThanOrEqual(scene.t, focusSettleCapMs + 1)
   }
 
   /// A read that fails counts as no change: the floor's two agreeing reads, then on.

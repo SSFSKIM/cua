@@ -86,7 +86,8 @@ extension Engine {
       // #664 (Minimized.swift): a Chromium-family page in a minimized window does not act on an accessibility action;
       // refused before anything scrolls it into view.
       if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
-                                                  minimized: { elementWindowMinimized(resolved.element, ax: ax) }, app: app.displayName) {
+                                                  minimized: { elementWindowMinimized(resolved.element, ax: ax) },
+                                                insideWebArea: { liveInsideWebArea(resolved.element) }, app: app.displayName) {
         throw refusal
       }
       let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
@@ -102,7 +103,8 @@ extension Engine {
       }
       // #664: and again once positioned, the element read afresh (a window minimized meanwhile).
       if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
-                                                  minimized: { elementWindowMinimized(target.element, ax: ax) }, app: app.displayName) {
+                                                  minimized: { elementWindowMinimized(target.element, ax: ax) },
+                                                insideWebArea: { liveInsideWebArea(target.element) }, app: app.displayName) {
         throw refusal
       }
       if target.entry.identity.role == kAXMenuBarItemRole {
@@ -130,7 +132,7 @@ extension Engine {
       // #664: a Press on a checkbox or radio button (a tab) is confirmed by its value, as an element click's is.
       let role = target.entry.identity.role
       try pressConfirmingValue(app: app.displayName, checksValue: secondaryPressChecksValue(action: chosen.name, role: role), role: role,
-                               unconfirmed: actionValueUnconfirmed(app.displayName),
+                               unconfirmed: actionValueUnconfirmed(app.displayName), goneIsSuccess: true,
                                readValue: { attribute(target.element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
                                sleep: { usleep(UInt32($0 * 1000)) }) {
         try guarding.checkInFlight()  // the last check, after the value's baseline read, just before the action

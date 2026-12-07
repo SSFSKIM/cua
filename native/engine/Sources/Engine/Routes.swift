@@ -781,25 +781,35 @@ func webAreaPressDecision<Element>(_ control: Element, walkedRole: String, fresh
 /// #664: every route-1 element click on such a role takes it too (`unconfirmed`, its own sentence), so a press with no
 /// effect answers clickUnconfirmed whatever the cause; and a radio button (a tab) whose value read selected (1) before
 /// its press is success once it still reads selected after, since pressing it again changes nothing it can show.
-func pressConfirmingValue(app: String, checksValue: Bool, role: String? = nil, unconfirmed: EngineError? = nil, readValue: () -> String?,
-                          now: () -> Double, sleep: (Double) -> Void, press: () throws -> Void) throws {
+///
+/// `goneIsSuccess` (#664's route-1 callers, where main answered success for every accepted press): a value that no
+/// longer reads after the press (the control went away with it) answers success; only a readable, unchanged value is
+/// unconfirmed. #282's web-area route keeps its rule, unreadable after readable being unconfirmed.
+func pressConfirmingValue(app: String, checksValue: Bool, role: String? = nil, unconfirmed: EngineError? = nil, goneIsSuccess: Bool = false,
+                          readValue: () -> String?, now: () -> Double, sleep: (Double) -> Void, press: () throws -> Void) throws {
   guard checksValue else { return try press() }
   let baseline = readValue()
   try press()
   let refusal = unconfirmed ?? pressUnconfirmed(app)
   // Selected before and still selected after: pressing it again changes nothing it can show. One deselected meanwhile
-  // (an asynchronous switch before the press) is not the requested state.
+  // (an asynchronous switch before the press) is not the requested state; one that no longer reads (the control gone
+  // with the press) answers as the press did.
   if role == kAXRadioButtonRole, baseline == "1" {
-    if readValue() == "1" { return }
+    let after = readValue()
+    if after == "1" || (after == nil && goneIsSuccess) { return }
     throw refusal
   }
   guard let before = baseline else { throw refusal }
+  // Only a value that still reads, and reads unchanged, is unconfirmed: a control that no longer reads after an
+  // accepted press (it went away with it, a dialog's checkbox that closed it) answers as the press did.
   let started = now()
   repeat {
     if let after = readValue(), after != before { return }
     sleep(webAreaValueSampleMs)
   } while now() - started < webAreaValueSettleMs
-  if let after = readValue(), after != before { return }
+  let after = readValue()
+  if after == nil && goneIsSuccess { return }
+  if let after, after != before { return }
   throw refusal
 }
 

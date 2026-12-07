@@ -7,6 +7,18 @@ import XCTest
 // injected readings; nothing is read live or posted.
 
 final class SpaceRefusalTests: XCTestCase {
+  /// A missing on-screen flag is no proof: another Space needs the window's positive membership in a Space not shown
+  /// now (the regression check's item 1); an empty or unread membership goes ahead.
+  func testAnotherSpaceNeedsPositiveMembership() {
+    XCTAssertEqual(confirmedAnotherSpace(.anotherSpace, windowSpaces: { [2] }, currentSpaces: { [1] }), .anotherSpace)
+    XCTAssertNil(confirmedAnotherSpace(.anotherSpace, windowSpaces: { [] }, currentSpaces: { [1] }), "membership unread")
+    XCTAssertNil(confirmedAnotherSpace(.anotherSpace, windowSpaces: { [1, 2] }, currentSpaces: { [1] }), "on a Space shown now")
+    XCTAssertNil(confirmedAnotherSpace(.anotherSpace, windowSpaces: { [2] }, currentSpaces: { [] }), "current Spaces unread")
+    var read = false
+    XCTAssertEqual(confirmedAnotherSpace(.offScreen, windowSpaces: { read = true; return [] }, currentSpaces: { [] }), .offScreen)
+    XCTAssertFalse(read)
+  }
+
   func testAWindowOnAnotherSpaceRefusesAndAWindowHereOrOffScreenDoesNot() {
     var asked = 0
     let app: () -> Bool = { asked += 1; return true }
@@ -34,24 +46,30 @@ final class SpaceRefusalTests: XCTestCase {
 }
 
 final class MinimizedPageActionTests: XCTestCase {
-  func testAChromiumFamilyMinimizedWindowRefusesAnActionAndAnAppKitOneDoesNot() {
-    let refusal = minimizedPageActionRefusal(chromium: true, minimized: { true }, app: "MAWS")
+  func testAChromiumFamilyMinimizedPageRefusesAnActionAndAnAppKitOneDoesNot() {
+    let refusal = minimizedPageActionRefusal(chromium: true, minimized: { true }, insideWebArea: { true }, app: "MAWS")
     XCTAssertEqual(refusal?.errorName, "windowMinimized")
-    XCTAssertNil(minimizedPageActionRefusal(chromium: true, minimized: { false }, app: "MAWS"))
+    XCTAssertNil(minimizedPageActionRefusal(chromium: true, minimized: { false }, insideWebArea: { true }, app: "MAWS"))
     var read = false
-    XCTAssertNil(minimizedPageActionRefusal(chromium: false, minimized: { read = true; return true }, app: "TextEdit"),
+    XCTAssertNil(minimizedPageActionRefusal(chromium: false, minimized: { read = true; return true }, insideWebArea: { true }, app: "TextEdit"),
                  "an AppKit app keeps Accessibility's exemption")
     XCTAssertFalse(read, "the window is read only for a Chromium-family app")
+  }
+
+  /// The window's own chrome (its close button), outside every web page, keeps main's behaviour (the regression check's
+  /// item 3).
+  func testAMinimizedWindowsOwnChromeIsNotRefused() {
+    XCTAssertNil(minimizedPageActionRefusal(chromium: true, minimized: { true }, insideWebArea: { false }, app: "MAWS"))
   }
 }
 
 final class PressConfirmingValueTests: XCTestCase {
-  private func press(role: String, values: [String?], unconfirmed: EngineError? = nil) -> (error: EngineError?, pressed: Int) {
+  private func press(role: String, values: [String?], unconfirmed: EngineError? = nil, goneIsSuccess: Bool = false) -> (error: EngineError?, pressed: Int) {
     var reads = values
     var pressed = 0
     var clock = 0.0
     do {
-      try pressConfirmingValue(app: "MAWS", checksValue: true, role: role, unconfirmed: unconfirmed,
+      try pressConfirmingValue(app: "MAWS", checksValue: true, role: role, unconfirmed: unconfirmed, goneIsSuccess: goneIsSuccess,
                                readValue: { reads.count > 1 ? reads.removeFirst() : reads.first ?? nil }, now: { clock },
                                sleep: { clock += $0 }) { pressed += 1 }
       return (nil, pressed)
@@ -72,6 +90,15 @@ final class PressConfirmingValueTests: XCTestCase {
     XCTAssertTrue(error?.message.contains("accessibility action in MAWS, but the control's state did not change") == true)
     XCTAssertEqual(press(role: kAXRadioButtonRole, values: ["0"]).error?.errorName, "clickUnconfirmed")
     XCTAssertEqual(press(role: kAXCheckBoxRole, values: [nil]).error?.errorName, "clickUnconfirmed", "an unread baseline confirms nothing")
+  }
+
+  /// A control that no longer reads after an accepted press (gone with it) answers as the press did; only a readable,
+  /// unchanged value is unconfirmed (the regression check's item 4).
+  func testAControlThatGoesAwayWithItsPressIsNotUnconfirmed() {
+    XCTAssertNil(press(role: kAXCheckBoxRole, values: ["0", nil], goneIsSuccess: true).error)
+    XCTAssertNil(press(role: kAXRadioButtonRole, values: ["1", nil], goneIsSuccess: true).error)
+    XCTAssertEqual(press(role: kAXCheckBoxRole, values: ["0", "0"], goneIsSuccess: true).error?.errorName, "clickUnconfirmed")
+    XCTAssertEqual(press(role: kAXCheckBoxRole, values: ["0", nil]).error?.errorName, "clickUnconfirmed", "#282's web-area rule kept")
   }
 
   /// A radio button (a tab) already selected stays selected: its press is success.

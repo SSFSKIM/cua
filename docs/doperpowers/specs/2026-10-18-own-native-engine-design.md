@@ -9567,7 +9567,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     read shows focus elsewhere than just before that key, the next agreeing read ends the wait (⌘K pays its 30-80 ms
     and one read); with no move seen, two agreeing reads not before 150 ms after the key. At 400 ms they go on, as main
     does; a read that fails counts as no change; nothing is refused, and a settle spends the key. A click no longer
-    arms it. The meta carries `focusSettle` {reads, ms, changed?, capped?}.
+    arms it. The meta carries `focusSettle` {reads, ms, changed?, capped?}. Every read gets at most what is left of the
+    400 ms, so the cap is a real one; type_text settles before it reads the input source that chooses its route, and
+    its keyed route checks that same source (the regression check of 9adcc7193).
   - **Moved to a follow-up on #663** (the commits stay in history: FocusAnchor.swift up to ec76a340e): anchoring focus
     during the sequence (the sampler and its stops), the submit key's anchor to the typed field, the settle after a
     click, set_value or select_text, the stop when the app comes to the front, the "The focus in" refusals, the secret
@@ -9725,6 +9727,12 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     takes the Space check too; a secondary Press on a checkbox or radio button is value-confirmed as a click is; and a
     Chromium-family minimized window is refused before the element is positioned (a scroll into view or a scrollbar
     write would change the page first), for a click and a secondary action.
+  - The regression check against main of 9adcc7193: another Space is claimed only on the window's positive membership
+    in a Space no display shows (`confirmedAnotherSpace`; a missing on-screen flag alone is no proof, #367's probe found
+    windows here without it), an empty or unread membership going ahead; the minimized refusal covers only elements
+    inside a web page (the window's own chrome keeps main's behaviour); and on the route-1 callers a control that no
+    longer reads after an accepted press answers success, as main did, only a readable unchanged value being
+    `clickUnconfirmed` (#282's web-area route keeps its own rule).
   - With #654's automatic route 4: the Space refusal comes before any route is chosen (the token's resolution, the
     coordinate's placement), so route 4 never activates an app whose window is on another Space, which would move the
     person to that Space; the minimized refusal and the unconfirmed press are not `backgroundClickRefused`, so an

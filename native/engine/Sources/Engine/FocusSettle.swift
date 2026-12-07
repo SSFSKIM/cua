@@ -32,7 +32,8 @@ enum FocusState<Element> {
 
 /// The reads the settle makes, the live ones over Accessibility (`live(pid:)`), replaced in the unit tests.
 struct FocusReads<Element> {
-  var state: () -> FocusState<Element>
+  /// The focused element, its reads bounded by the milliseconds given (the settle's budget left); unknown when none is.
+  var state: (_ leftMs: Double) -> FocusState<Element>
   var same: (Element, Element) -> Bool
   var now: () -> Double
   var sleep: (Double) -> Void
@@ -41,17 +42,27 @@ struct FocusReads<Element> {
 extension FocusReads where Element == AXUIElement {
   /// The app's focused element, each read bounded by `focusReadTimeoutMs`.
   static func live(pid: pid_t) -> FocusReads<AXUIElement> {
-    let timeout = Float(focusReadTimeoutMs / 1000)
     let application = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(application, timeout)
-    return FocusReads(state: {
+    return FocusReads(state: { leftMs in
+      // Each read gets at most what is left of the budget (and of `focusReadTimeoutMs`); none left, none is sent.
+      let started = monotonicMilliseconds()
+      func timeout() -> Float? {
+        let left = min(focusReadTimeoutMs, leftMs - (monotonicMilliseconds() - started))
+        return left >= 1 ? Float(left / 1000) : nil
+      }
+      guard let first = timeout() else { return .unknown }
+      AXUIElementSetMessagingTimeout(application, first)
       var value: CFTypeRef?
       switch AXUIElementCopyAttributeValue(application, kAXFocusedUIElementAttribute as CFString, &value) {
       case .success:
         guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .none }
         let element = value as! AXUIElement  // swiftlint:disable:this force_cast
-        AXUIElementSetMessagingTimeout(element, timeout)
-        return .focused(element, role: attribute(element, kAXRoleAttribute) as? String, frame: frame(of: element))
+        guard let next = timeout() else { return .focused(element, role: nil, frame: nil) }
+        AXUIElementSetMessagingTimeout(element, next)
+        let role = attribute(element, kAXRoleAttribute) as? String
+        guard let last = timeout() else { return .focused(element, role: role, frame: nil) }
+        AXUIElementSetMessagingTimeout(element, last)
+        return .focused(element, role: role, frame: frame(of: element))
       case .noValue, .attributeUnsupported: return .none
       default: return .unknown
       }
@@ -114,11 +125,12 @@ struct FocusSettleRecord: Equatable {
 func settleFocus<Element>(after move: FocusMove<Element>?, reads: FocusReads<Element>) -> FocusSettleRecord? {
   let started = reads.now()
   guard let move, started - move.at <= focusSettleWindowMs else { return nil }
-  var previous = reads.state()
-  var record = FocusSettleRecord(reads: 1, ms: 0, changed: !sameFocus(previous, move.before, same: reads.same))
-  while reads.now() - started + focusSettleIntervalMs <= focusSettleCapMs {
+  let left = { focusSettleCapMs - (reads.now() - started) }  // every read is bounded by it, so the cap is a cap
+  var previous = reads.state(left())
+  var record = FocusSettleRecord(reads: 1, ms: reads.now() - started, changed: !sameFocus(previous, move.before, same: reads.same))
+  while reads.now() - started + focusSettleIntervalMs < focusSettleCapMs {
     reads.sleep(focusSettleIntervalMs)
-    let next = reads.state()
+    let next = reads.state(left())
     record.reads += 1
     record.ms = reads.now() - started
     if record.ms > focusSettleCapMs { break }

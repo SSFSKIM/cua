@@ -767,7 +767,8 @@ extension Engine {
         }
         // #664 (Minimized.swift): a Chromium-family page in a minimized window, refused before anything scrolls it.
         if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
-                                                    minimized: { elementWindowMinimized(resolved.element, ax: .live) }, app: app.displayName) {
+                                                    minimized: { elementWindowMinimized(resolved.element, ax: .live) },
+                                                insideWebArea: { liveInsideWebArea(resolved.element) }, app: app.displayName) {
           throw refusal
         }
         let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
@@ -804,7 +805,7 @@ extension Engine {
             try carryActionClick(entry, app: app.displayName, press: {
               let route = forced == nil ? actionRoute(for: target, app: app, connection: context.connection) : .action
               try pressConfirmingValue(app: app.displayName, checksValue: entry == .press && webAreaValueCheckedRoles.contains(role), role: role,
-                                       unconfirmed: actionValueUnconfirmed(app.displayName),
+                                       unconfirmed: actionValueUnconfirmed(app.displayName), goneIsSuccess: true,
                                        readValue: { attribute(element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
                                        sleep: { usleep(UInt32($0 * 1000)) }) {
                 try elementActionClick(element, owner: target.owner, action: action, route: route, point: pointing.point,
@@ -1144,7 +1145,7 @@ extension Engine {
       // one, the focus read before its keys, so the next sequence's settle can tell when it moved.
       let focusReads = FocusReads.live(pid: pid)
       signposted("pressKey.focusSettle") { settleFocusBeforeKeys(pid: pid, reads: focusReads, meta: &meta) }
-      let focusBefore = presses.contains(where: movesFocusByItself) ? focusReads.state() : nil
+      let focusBefore = presses.contains(where: movesFocusByItself) ? focusReads.state(focusReadTimeoutMs) : nil
       defer { if let focusBefore, meta.startedAt != nil { recentFocusMoves.record(pid: pid, before: focusBefore) } }
       // #582 (ruling 1206): the keys go to the process serving the focused element once the activation has run.
       let keys = try signposted("pressKey.finalKeyTarget") { try finalKeyTarget(application, pid: pid, app: app, context: context) }
@@ -1198,11 +1199,12 @@ extension Engine {
 
       // #359: select_text's range, taken whichever route types, so a later type_text never expects it again.
       let selection = clickOrdering.takeSelection(pid: pid)
+      // #663 (FocusSettle.swift): the focus settled after a focus-moving key on the app, before the input source that
+      // chooses the route is read, so the keyed route checks the source that chose it.
+      settleFocusBeforeKeys(pid: pid, reads: FocusReads.live(pid: pid), meta: &meta)
       let source = currentInputSource()
       // macOS may hold a source per app; the session's reading then says nothing about a background app.
       let perContextUnknown = perContextInputEnabled() && frontmostPid() != pid
-      // #663 (FocusSettle.swift): the focus settled after a focus-moving key on the app, before either route's first key.
-      settleFocusBeforeKeys(pid: pid, reads: FocusReads.live(pid: pid), meta: &meta)
       // A concealed request is refused here, before any event and any pasteboard write (ruling 1128 included).
       switch try typedTextRoute(text, concealed: concealed, source: source, perContextUnknown: perContextUnknown,
                                 chromiumFamily: webAccessibility.isChromiumFamily(app.appPath), spikeKeyed: spikeKeyed, meta: &meta) {
@@ -1232,7 +1234,7 @@ extension Engine {
       let target = keys.pid
       let poster = EventPoster.toProcess(target, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
       var posted = false
-      let initialSource = currentInputSourceID()
+      let initialSource = source.id  // the source that chose this route: a switch since stops the keys (#616)
       defer { context.connection.markActed(app) }  // text stopped midway changed the app too
       // #354: the focused field snapshotted here, the last thing before the first event, and read back after the last;
       // settled first when press_key posted to the app within the window (ruling 1ea561bc:754); before that, #359's wait

@@ -92,10 +92,16 @@ func refuseMinimizedKeyboardInput(application: AXUIElement, app: String, ax: AXO
   throw EngineError(name: windowMinimizedReason, "The \(app) window is minimized, so keys, typed text and pastes do not reach it. Ask the user to restore the window, or use setValue, which acts without it.")
 }
 
-/// #664: an advertised action (a route-1 click, a secondary action) on an element of a Chromium-family app whose window
-/// reads minimized is refused before anything is sent; any other app keeps Accessibility's exemption. `minimized` is
-/// read only for a Chromium-family app.
-func minimizedPageActionRefusal(chromium: Bool, minimized: () -> Bool, app: String) -> EngineError? {
-  guard chromium, minimized() else { return nil }
+/// #664: an advertised action (a route-1 click, a secondary action) on an element inside a web page (an AXWebArea, which
+/// the renderer serves) of a Chromium-family app whose window reads minimized is refused before anything is sent; the
+/// window's own chrome (its close button) and any other app keep Accessibility's exemption. `minimized` and
+/// `insideWebArea` are read only for a Chromium-family app, in that order.
+func minimizedPageActionRefusal(chromium: Bool, minimized: () -> Bool, insideWebArea: () -> Bool, app: String) -> EngineError? {
+  guard chromium, minimized(), insideWebArea() else { return nil }
   return EngineError(name: windowMinimizedReason, "The \(app) window is minimized, and its page does not act on accessibility actions while it is minimized, so nothing was pressed. Ask the user to restore the window, then try again.")
+}
+
+/// Whether an element is a web page's or inside one, read live.
+func liveInsideWebArea(_ element: AXUIElement) -> Bool {
+  elementInsideWebArea(element, role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) })
 }

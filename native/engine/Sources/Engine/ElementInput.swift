@@ -865,7 +865,8 @@ extension Engine {
                           tolerates: ((AXError) -> Bool)? = nil, meta: inout InputMeta) throws {
     // #664 (Minimized.swift): a Chromium-family page in a minimized window does not act on the action.
     if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
-                                                minimized: { elementWindowMinimized(element, ax: .live) }, app: app.displayName) {
+                                                minimized: { elementWindowMinimized(element, ax: .live) },
+                                                insideWebArea: { liveInsideWebArea(element) }, app: app.displayName) {
       throw refusal
     }
     try pressAfterFinalCheck(holds: route == .activation, hold: {

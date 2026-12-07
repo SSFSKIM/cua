@@ -14,7 +14,7 @@
 // finished before the type_text arrived: pairs of attempts alternate 120 and 200 ms.
 export const FOCUS_ANCHOR_PLAN = Object.freeze({
   paletteAttempts: 8, autofocusAttempts: 2, autofocusWaitMs: 1_600, betweenMs: 1_200, settleMs: 500,
-  replyAttempts: 8, replyDelaysMs: Object.freeze([120, 200]), fieldAttempts: 4, editorAttempts: 3, boldAttempts: 3,
+  replyAttempts: 8, replyDelaysMs: Object.freeze([120, 200]), fieldAttempts: 4, editorAttempts: 3, boldAttempts: 3, fieldTimingAttempts: 12,
   minValid: Object.freeze({palette: 3, autofocus: 1, reply: 3, field: 2, editor: 2}),
 });
 const WORDS = 'the quick brown fox jumps over the lazy dog ';
@@ -189,6 +189,10 @@ export function focusAnchorVerdict(steps, plan = FOCUS_ANCHOR_PLAN) {
   const measured = {bold: {...timingSummary(bold), attempts: bold, ...(steps.clickBold?.problem ? {problem: steps.clickBold.problem} : {})},
     reply: timingSummary(detail.clickReply.filter(a => a.valid)), field: timingSummary(detail.clickFieldControl.filter(a => a.held)),
     editor: timingSummary(detail.clickEditorControl.filter(a => a.held))};
+  // The field's element path alone, back to back (measured, not judged): the samples that held, and every total.
+  const fieldTiming = (steps.fieldTiming?.attempts ?? []).map(a => noArmAttempt(a, 'keysB'));
+  measured.fieldElement = {...timingSummary(fieldTiming.filter(a => a.held)), held: fieldTiming.filter(a => a.held).length, of: fieldTiming.length,
+    totals: fieldTiming.map(a => a.clickPlusKeysMs), ...(steps.fieldTiming?.problem ? {problem: steps.fieldTiming.problem} : {})};
   return {result: gateResult(rows), rows, detail, measured};
 }
 

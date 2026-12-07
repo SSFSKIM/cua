@@ -40,14 +40,14 @@ export function render(report) {
       lines.push('', '## Measured: a click, then type_text at once (ms from the click\'s arrival; median / max of n)');
       for (const [name, m] of Object.entries(v.measured)) {
         const s = x => (x ? `${x.median} / ${x.max} (n ${x.n})` : 'none');
-        lines.push(`- ${name}: click plus keys ${s(m.clickPlusKeysMs)}; first key ${s(m.firstKeyMs)}; settle ${s(m.settleMs)}${m.problem ? ` (stopped: ${m.problem})` : ''}`);
+        lines.push(`- ${name}: click plus keys ${s(m.clickPlusKeysMs)}; first key ${s(m.firstKeyMs)}; settle ${s(m.settleMs)}${m.totals ? `; held ${m.held}/${m.of}, totals ${m.totals.join(', ')}` : ''}${m.problem ? ` (stopped: ${m.problem})` : ''}`);
       }
       (v.measured.bold?.attempts ?? []).forEach((a, i) => lines.push(`  - bold ${i + 1}: ${JSON.stringify(a)}`));
     }
   }
   // Each click attempt's phases on the engine's clock (ms), in the log as well as the report: ci-kit uploads a gate's
   // artifacts only when it fails.
-  const clicks = ['clickReply', 'clickField', 'clickEditor', 'clickBold'].flatMap(name => (report.steps?.[name]?.attempts ?? []).map((a, i) => [name, i, a]));
+  const clicks = ['clickReply', 'clickField', 'clickEditor', 'clickBold', 'fieldTiming'].flatMap(name => (report.steps?.[name]?.attempts ?? []).map((a, i) => [name, i, a]));
   if (clicks.length) lines.push('', '## Phases (ms)');
   for (const [name, i, a] of clicks) {
     const c = a.click?.meta ?? {}, t = a.type?.meta ?? {}, d = (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? Math.round(x - y) : null);

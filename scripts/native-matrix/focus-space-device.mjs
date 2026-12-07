@@ -114,6 +114,9 @@ export async function focusAnchorCheck({record, io, plan = FOCUS_ANCHOR_PLAN}) {
   await run('clickEditor', step => clickThenType(step, {attempts: plan.editorAttempts, focus: 'editor', text: i => paletteText(14 + i),
     aim: shot => at(shot, 'the editor\'s text', editorTextPoint(shot, node(shot, 'Editor')))}));
   await run('clickBold', step => clickThenType(step, {attempts: plan.boldAttempts, focus: 'editor', aim: either('Bold'), text: i => paletteText(17 + i)}));
+  // Measured, against main's: element clicks into Keys B back to back, the path that arms nothing and reads nothing.
+  await run('fieldTiming', step => clickThenType(step, {attempts: plan.fieldTimingAttempts, focus: 'keysA', aim: shot => ({node: node(shot, 'Keys B')}),
+    text: i => paletteText(i)}));
 
   await io.frontTextEdit().catch(() => {});
   return {steps};

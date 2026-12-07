@@ -9699,6 +9699,34 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     mid-type_text: userChanged in flight, no key after its activation (2 of 3 attempts valid; the third the anchor
     stopped first, as the activation moved the focused element). The owner typing in TextEdit during a 2000-character
     type_text stopped nothing (2000/2000).
+  - **Follow-up (2026-12-07, the design note of that day on main 7af5aea8b): D1, the click-armed settle; D2 dropped.**
+    Engine 0.4.2, plugin 0.33.2. The gap #668 left (G1): a click whose effect moves focus asynchronously ("New chat",
+    "Reply", a search icon mounting a composer that autofocuses tens to hundreds of ms later), then keys at once, which
+    went to whatever held focus before. D1 (FocusSettle.swift `clickArmsFocusSettle`, never refuses): only a plain left
+    click that answered, whose resolved target is positively a control (AXButton, AXMenuButton, AXLink, AXRadioButton,
+    AXTab, AXCheckBox), arms it: the token's element, or the element a coordinate click finally resolved after any
+    re-hit. An AXStaticText or AXImage hit (a web button's label, an icon) walks up at most 3 parents: the first control
+    ancestor arms, a text-entry or editable ancestor (an `AXEditableAncestor`), or none in reach, does not, so a click on
+    text in a rich editor arms nothing. Any other role, or none read, keeps main's path. Such a click reads the app's
+    focus once before its events as `before` (one bounded read, control clicks only); the next type_text or press_key
+    within 1 s runs #668's loop with one change to its end rule: only a read showing focus on a text-entry element other
+    than `before` is the move, since focus landing on the clicked control (the v1 failure: a focusable "Reply" reads as
+    the clicked element) or on a container is not where keys go. The bound: with no move seen, 150-200 ms; with a move
+    seen, the next agreeing read, capped at 400 ms (a 120 ms mount is seen at the 150 ms read and confirmed at 200 ms); an
+    editor that takes focus after the floor, with no earlier move seen, goes on as main does: a mitigation of G1, not a
+    guarantee. A retarget discards it as before: a click, set_value or select_text that answered drops what was pending
+    from before it began (a control click's own arm, recorded as it answers, stays), and a press_key opening with an
+    editing chord drops a click's arm (not a key's). #668's press_key arming is unchanged. The meta's `focusSettle`
+    carries `click: true` when a click armed it. Hosted proof: the `focus-anchor` gate's click cells (below, with the
+    run).
+    - D2, the front-stop (G2: the person bringing the driven app to the front with no event attributed to it), dropped to
+      the backlog after two design checks: no signal the engine has tells the person's switch apart from the app's own or
+      the engine's. NSWorkspace's frontmost lags; didActivateApplication notifications can't be matched to their cause by
+      pid and time (route 3's synthetic post, route 4's raise and restore taking up to 1 s, a previous call's Return that
+      activates the app after its call answered); and the agent's own ⌘V and Return turn the check off for most of a
+      paste anyway. G2's harm is bounded without it: keys posted to the pid keep going to the field they were going to,
+      and the person's first click or key in the app is attributed and stops the next unit (residual: the `listenOnly`
+      tap's delivery race). Revisit if a case shows keys misdirected by a switch (tech-debt-tracker.md).
   Date/Author: 2026-12-06, cursor235's builder for #663.
 - Decision (#664, 2026-12-06; the diagnosis on #664 of the same day is the statement of work): **an action whose
   effect cannot happen is refused or reported, never answered as success.** In the MAWS run an AX click on a tab

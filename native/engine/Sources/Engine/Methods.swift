@@ -302,12 +302,18 @@ final class Engine: @unchecked Sendable {
                                        connection: connection.id, access: .live(pid: active.pid, launched: active.generation))
     }
     defer { if let active { webAccessibility.noteActivity(pid: active.pid, launched: active.generation, connection: connection.id) } }
-    // #663: an input's end opens the window in which a key sequence on the app settles its focus first.
-    // #663: an input's end opens the window in which a key sequence on the app settles its focus first, by what the
-    // method said of focus (`focusIntent`; none said: it may have moved focus).
+    // #663: an input that reached the app (its meta's `startedAt`, on its answer or its error) opens the window in which
+    // a key sequence on the app settles its focus first, by what the method said of focus (`focusIntent`; none said: it
+    // may have moved focus). set_value's and select_text's answered success confirmed their field.
     connection.focusIntent = nil
+    var reached = false
+    var answered = false
     defer {
-      if let active, inputMethods.contains(method) { recentInputs.record(pid: active.pid, intent: connection.focusIntent ?? .mayMove) }
+      if let active, inputMethods.contains(method), reached {
+        var intent = connection.focusIntent ?? .mayMove
+        if answered, ["set_value", "select_text"].contains(method), case .expects(let field) = intent { intent = .confirmed(field) }
+        recentInputs.record(pid: active.pid, intent: intent)
+      }
       connection.focusIntent = nil
     }
     timingSignposts.emitEvent("cursor.begin")
@@ -342,7 +348,15 @@ final class Engine: @unchecked Sendable {
     }
     let spanBefore = connection.menuSpan.serial
     defer { if step == .endAfter && connection.menuSpan.serial == spanBefore { connection.endMenuInteraction() } }
-    let answer = try dispatch(method, args, context, target)
+    let answer: Any
+    do {
+      answer = try dispatch(method, args, context, target)
+    } catch let error as EngineError {
+      reached = inputReachedApp(error.extra["meta"])
+      throw error
+    }
+    reached = inputReachedApp((answer as? [String: Any])?["meta"])
+    answered = true
     // #663: an observation or a non-key input that answered is the caller's own retarget: a submitting key no longer
     // needs this connection's last type_text field (a paste keeps it, as typed text does). A failed call clears nothing.
     if let active, typedAnchorCleared(by: method) { typedFocusAnchors.clear(connection: connection.id, pid: active.pid) }
@@ -417,4 +431,10 @@ func hidIdleMilliseconds() -> Int {
 /// input but keys and paste.
 func typedAnchorCleared(by method: String) -> Bool {
   (method == "get_app_state" || inputMethods.contains(method)) && !["type_text", "press_key", "paste"].contains(method)
+}
+
+/// #663: whether an input method's meta (on its answer or its error) says some of its input went out (`startedAt`).
+func inputReachedApp(_ meta: Any?) -> Bool {
+  guard let meta = meta as? [String: Any], let started = meta["startedAt"] else { return false }
+  return !(started is NSNull)
 }

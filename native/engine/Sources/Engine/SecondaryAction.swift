@@ -100,6 +100,11 @@ extension Engine {
       }, app: app.displayName) {
         throw refusal
       }
+      // #664: and again once positioned, the element read afresh (a window minimized meanwhile).
+      if let refusal = minimizedPageActionRefusal(chromium: webAccessibility.isChromiumFamily(app.appPath),
+                                                  minimized: { elementWindowMinimized(target.element, ax: ax) }, app: app.displayName) {
+        throw refusal
+      }
       if target.entry.identity.role == kAXMenuBarItemRole {
         if chosen.name == kAXPickAction, menuOfMenuBarItem(target.element, ax: ax) != nil {
           try holdMenuRecord(target.element, storedFrame: target.entry.frame, app: app, appPid: appPid, guarding: guarding, context: context, meta: &meta)
@@ -121,7 +126,6 @@ extension Engine {
       let menuScope = showsMenu ? MenuScope(element: target.element, hosts: menuHosts(of: target.element, ax: ax),
                                             applications: menuApplicationPids(owner: target.owner, appPid: appPid).map { prepare(AXUIElementCreateApplication($0)) }) : nil
       let menusBefore = menuScope.map { openMenus($0, ax: ax) } ?? MenuReading()
-      try guarding.checkInFlight()
       var performed = AXError.failure
       // #664: a Press on a checkbox or radio button (a tab) is confirmed by its value, as an element click's is.
       let role = target.entry.identity.role
@@ -129,6 +133,7 @@ extension Engine {
                                unconfirmed: actionValueUnconfirmed(app.displayName),
                                readValue: { attribute(target.element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
                                sleep: { usleep(UInt32($0 * 1000)) }) {
+        try guarding.checkInFlight()  // the last check, after the value's baseline read, just before the action
         // The cursor points at the element after the action returns, and only when it succeeded (Cursor/CursorHub.swift).
         cursor.afterElementAction(connection: context.connection.id, app: app.key, element: target.element, storedFrame: target.entry.frame) {
           meta.posting { performed = performOffered(chosen, on: target.element, ax: ax); return true }

@@ -1164,20 +1164,28 @@ extension Engine {
       meta.keyTargetCutOff = keys.walkCutOff ? keys.pid : nil
       let poster = EventPoster.toProcess(keys.pid, sourceState: privateSourceArg(args) ? .privateState : .hidSystemState)
       focus.include(keys.pid)
-      if let (refusal, stop) = submitAnchorRefusal(presses, anchor: typedFocusAnchors.recent(connection: context.connection.id, pid: pid,
-                                                                                             at: monotonicMilliseconds()),
-                                                   reads: focusReads, app: guarding.app) {
+      let typedField = typedFocusAnchors.recent(connection: context.connection.id, pid: pid, at: monotonicMilliseconds())
+      if let (refusal, stop) = submitAnchorRefusal(presses, anchor: typedField, reads: focusReads, app: guarding.app) {
         meta.focusChanged = stop
         throw refusal
       }
+      var submitStop: FocusStop?
+      defer { if let submitStop { meta.focusChanged = submitStop } }
       focus.arm(settled)
       var pressIndex = 0
       var neutralSoFar = true  // every press before this one is focus-neutral
       let anchored = guarding.alsoChecking {
         let press = presses[min(pressIndex, presses.count - 1)]
         focus.comparesFocus = neutralSoFar
-        // A submitting press always reads the focus, however soon after the last read.
-        try focus.check(force: press.keyCode.map(submittingKeyCodes.contains) == true)
+        // A submitting press always reads the focus, however soon after the last read, and, while no press before it
+        // moved focus on purpose, needs the typed field again, found as the check before the sequence found it (the
+        // read-back's lookup where the app names no focus).
+        let submitting = press.keyCode.map(submittingKeyCodes.contains) == true
+        try focus.check(force: submitting)
+        if submitting, neutralSoFar, let (refusal, stop) = submitAnchorRefusal([press], anchor: typedField, reads: focusReads, app: guarding.app) {
+          submitStop = stop
+          throw refusal
+        }
         if pressIndex == 0 { try refuseLateKeys(deadline: context.deadline) }  // the check's reads took time
         neutralSoFar = neutralSoFar && focusNeutral(press)
         pressIndex += 1
@@ -1240,16 +1248,20 @@ extension Engine {
       // stops at the app coming to the front; the focus a keying request was anchored to is kept for a submitting key.
       let focusReads = self.focusReads(pid: pid)
       // A later settle: typing keeps focus where it is, unless the text holds a Return or Tab.
-      context.connection.focusIntent = text.contains(where: { $0 == "\n" || $0 == "\r" || $0 == "\t" }) ? .mayMove : .neutral
+      context.connection.focusIntent = typedTextMovesFocus(text) ? .mayMove : .neutral
       var focus: FocusAnchor<AXUIElement>?
+      // The field the keys meant, for a submitting key soon after, taken before the first key (`fieldBeforeKeys`) and
+      // kept once a key went out, whatever the answer.
+      var typedField: FocusState<AXUIElement>?
+      func fieldBeforeKeys(_ anchor: FocusAnchor<AXUIElement>) {
+        // The anchor's focused element, else (an app that names none, as a background Safari or Electron window can) the
+        // read-back lookup's field.
+        typedField = anchor.anchored ?? focusedOrNil(focusReads.stateOrField())
+      }
       defer {
-        if let focus {
-          if let stop = focus.stop { meta.focusChanged = stop }
-          // The field the keys meant, for a submitting key soon after: the anchor's focused element, else (an app that
-          // named none, as a background Safari or Electron window can) the read-back lookup's field.
-          if meta.startedAt != nil, let anchored = focus.anchored ?? focusedOrNil(focusReads.stateOrField()) {
-            typedFocusAnchors.record(connection: context.connection.id, pid: pid, anchored, at: monotonicMilliseconds())
-          }
+        if let focus, let stop = focus.stop { meta.focusChanged = stop }
+        if meta.startedAt != nil, let typedField {
+          typedFocusAnchors.record(connection: context.connection.id, pid: pid, typedField, at: monotonicMilliseconds())
         }
       }
       switch try typedTextRoute(text, concealed: concealed, source: source, perContextUnknown: perContextUnknown,
@@ -1280,6 +1292,7 @@ extension Engine {
                                            let (state, record) = try settleFocus(lastInput: self.recentInputs.last(pid: pid), reads: focusReads)
                                            settle.record = record
                                            anchor.arm(state)
+                                           fieldBeforeKeys(anchor)
                                          } catch let capped as FocusSettleCapped {
                                            settle = (capped.record, true)
                                            throw focusUnsettled(guarding.app)
@@ -1314,7 +1327,10 @@ extension Engine {
       let units = typedUnits(text, press: layout.press(for:))
       anchor.include(target)
       anchor.arm(settled)
-      // The anchor's reads on a thread of their own while the keys go out, so they never wait on the busy app.
+      // The anchor's reads on a thread of their own while the keys go out, so they never wait on the busy app; a read
+      // confirms the focus first, before the read-back's snapshot and the first key.
+      try anchor.confirmBeforeFirstKey()
+      fieldBeforeKeys(anchor)
       anchor.startSampling()
       defer { anchor.stopSampling() }
       // #354: the focused field snapshotted here, the last thing before the first event, and read back after the last;
@@ -1543,4 +1559,10 @@ func ownerPid(of element: AXUIElement, fallback: pid_t) -> pid_t {
 func focusedOrNil<Element>(_ state: FocusState<Element>) -> FocusState<Element>? {
   if case .focused = state { return state }
   return nil
+}
+
+/// #663: whether typed text holds a key that can move focus by itself (a Return or a Tab), read by Unicode scalar: "\r\n"
+/// is one Character, equal to neither "\r" nor "\n".
+func typedTextMovesFocus(_ text: String) -> Bool {
+  text.unicodeScalars.contains { $0 == "\n" || $0 == "\r" || $0 == "\t" }
 }

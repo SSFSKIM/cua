@@ -43,6 +43,9 @@ let focusSettleQuietMs: Double = 150
 let focusSettleCapMs: Double = 400
 /// The anchor's sampling step: a boundary sooner than this after the last read reads nothing.
 let focusAnchorSampleMs: Double = 5
+/// How long keys may go on, while the anchor's sampler runs, after the focus was last confirmed on the baseline; past
+/// it a boundary reads the focus itself.
+let focusAffirmedMaxAgeMs: Double = 50
 /// The messaging timeout of every focus read.
 let focusReadTimeoutMs: Double = 100
 /// How long after a type_text a submitting press_key on the app needs the focus that type_text was anchored to.
@@ -156,11 +159,13 @@ extension FocusReads where Element == AXUIElement {
       for _ in 0..<focusParentWalkLimit {
         let role = attribute(current, kAXRoleAttribute) as? String
         if role == "AXWebArea" { return FocusContext(window: window, document: current) }
-        if role == kAXWindowRole { break }
-        guard let next = parent(current) else { break }
+        // Reaching the window says there is no web document; an ancestry cut short (an unread parent, the limit) says
+        // nothing either way, so the context is unknown.
+        if role == kAXWindowRole { return FocusContext(window: window, document: nil) }
+        guard let next = parent(current) else { return nil }
         current = next
       }
-      return FocusContext(window: window, document: nil)
+      return nil
     }, inside: { element, target in
       var current: AXUIElement? = element
       for _ in 0..<focusParentWalkLimit {
@@ -252,8 +257,10 @@ enum SettleIntent<Element> {
   /// field (a "New chat" button), a drag, a secondary action, a coordinate click on anything but a text field: focus may
   /// move asynchronously, tens of ms later.
   case mayMove
-  /// A click on a text field, its value set or its text selected: focus goes to that element.
+  /// A click on a text field: focus goes to that element, though the app may still re-mount or move it.
   case expects(Element)
+  /// set_value or select_text on a field that answered success: its own read-back confirmed the field settled.
+  case confirmed(Element)
 }
 
 /// The last input to the app: when it ended and what it says about focus.
@@ -275,16 +282,20 @@ func settleFocus<Element>(lastInput: RecentInput<Element>?, reads: FocusReads<El
   var previous = reads.state()
   guard let lastInput, started - lastInput.at <= focusSettleWindowMs else { return (previous, nil) }
   let target: Element?
+  var confirmed = false
   switch lastInput.intent {
   case .neutral: return (previous, nil)
   case .expects(let field): target = field
+  case .confirmed(let field): target = field; confirmed = true
   case .mayMove: target = nil
   }
   func atTarget(_ state: FocusState<Element>) -> Bool {
     guard let target, case .focused(let element, _, _, _) = state else { return false }
     return reads.inside(element, target)
   }
-  if atTarget(previous) { return (previous, nil) }
+  // Only an input whose own result confirmed its field takes one read on it; after a click on a text field two reads in
+  // a row must find it there (a queued re-mount or move can follow the first).
+  if confirmed, atTarget(previous) { return (previous, nil) }
   var record = FocusSettleRecord(reads: 1, ms: 0)
   while reads.now() - started + focusSettleIntervalMs <= focusSettleCapMs {
     reads.sleep(focusSettleIntervalMs)
@@ -293,7 +304,7 @@ func settleFocus<Element>(lastInput: RecentInput<Element>?, reads: FocusReads<El
     record.ms = reads.now() - started
     // A read that ended past the cap (a slow app) settles nothing: the cap bounds the acceptance, not only the waits.
     if record.ms > focusSettleCapMs { break }
-    if atTarget(next) { return (next, record) }
+    if atTarget(next), confirmed || atTarget(previous) { return (next, record) }
     // Any other focus is taken only once it holds and the floor has passed (a field expected but not reached yet).
     let quiet = reads.now() - lastInput.at >= focusSettleQuietMs
     if quiet, sameFocus(previous, next, same: reads.same, context: reads.context) == true { return (next, record) }
@@ -379,6 +390,8 @@ final class FocusAnchor<Element>: @unchecked Sendable {
   private var compares = true
   /// The sampler's latest verdict: the role of a focus that moved off the baseline, when one did.
   private var moved: (role: String?, at: Double)?
+  /// When a read last found the focus on the baseline (the sampler's or a boundary's own).
+  private var affirmedAt: Double?
   private var sampling = false
   /// press_key turns the compare off after a press that moves focus by itself.
   var comparesFocus: Bool {
@@ -431,51 +444,87 @@ final class FocusAnchor<Element>: @unchecked Sendable {
 
   func stopSampling() { lock.withLock { sampling = false } }
 
-  /// One read against the baseline: a moved focus is kept as the latest verdict; an unknown baseline taken.
-  func sampleOnce() {
-    guard let role = readMoved() else { return }
-    lock.withLock { if moved == nil { moved = (role, reads.now()) } }
+  /// One read against the baseline: a moved focus is kept as the latest verdict, a confirmed one stamped.
+  func sampleOnce() { note(read()) }
+
+  private enum Verdict {
+    case same
+    case moved(String?)
+    case unknown
   }
 
-  /// The focus read now against the baseline: the new focus's role (in an optional) when it moved, nil otherwise.
-  private func readMoved() -> String?? {
+  private func note(_ verdict: Verdict) {
+    let now = reads.now()
+    lock.withLock {
+      switch verdict {
+      case .same: affirmedAt = now
+      case .moved(let role): if moved == nil { moved = (role, now) }
+      case .unknown: break
+      }
+    }
+  }
+
+  /// The focus read now against the baseline. An unknown baseline is taken from the read, and confirms nothing yet.
+  private func read() -> Verdict {
     let (baseline, compares) = lock.withLock { (self.baseline, self.compares) }
-    guard compares, let baseline else { return nil }
+    guard compares, let baseline else { return .unknown }
     let current: FocusState<Element>
     switch reads.focused() {
-    case .unknown: return nil
+    case .unknown: return .unknown
     case .none: current = .none
     case .element(let element):
-      if case .focused(let anchoredElement, _, _, _) = baseline, reads.same(anchoredElement, element) { return nil }
+      if case .focused(let anchoredElement, _, _, _) = baseline, reads.same(anchoredElement, element) { return .same }
       current = .focused(element, role: reads.role(element), frame: reads.frame(element))
     }
     if case .unknown = baseline {
       let taken = reads.withContext(current)
       lock.withLock { self.baseline = taken }
-      return nil
+      return .unknown
     }
-    guard sameFocus(baseline, current, same: reads.same, context: reads.context) == false else { return nil }
-    return .some(current.role)
+    switch sameFocus(baseline, current, same: reads.same, context: reads.context) {
+    case true?: return .same
+    case false?: return .moved(current.role)
+    case nil: return .unknown
+    }
   }
 
-  /// A boundary: the front, then the focus: the sampler's latest verdict while it runs (unless `force`), else a read,
-  /// skipped when the last was under `focusAnchorSampleMs` ago (unless `force`).
+  /// A boundary: the front, then the focus. While the sampler runs, a boundary (not forced) takes its latest verdict, but
+  /// only while the focus was confirmed on the baseline within `focusAffirmedMaxAgeMs` (by a sample or a boundary's
+  /// own read): before the first confirmation, or with the sampler stalled or its reads unknown for longer, the boundary
+  /// reads itself. Otherwise a read, skipped when the last was under `focusAnchorSampleMs` ago (unless `force`).
   func check(force: Bool = false) throws {
     // Item 4: the app was behind at the start and is in front now, and not by the engine's own activation (a fake
     // activation's guard just before the sequence included).
     if !startedInFront, frontmost().map(pids.contains) == true, !engineActivated(lock.withLock({ pids })) {
       throw userChanged(app, phase: posted() ? .inFlight : .beforeAction)
     }
-    let (isSampling, compares, seen) = lock.withLock { (sampling, self.compares, moved) }
+    let (isSampling, compares, seen, affirmed) = lock.withLock { (sampling, self.compares, moved, affirmedAt) }
     guard compares else { return }
-    if isSampling && !force {
-      guard let seen else { return }
-      try stopFor(seen.role)
-    }
+    if let seen { try stopFor(seen.role) }
     let now = reads.now()
-    if !force, let last = lastSampleAt, now - last < focusAnchorSampleMs { return }
+    if isSampling && !force, let affirmed, now - affirmed <= focusAffirmedMaxAgeMs { return }
+    if !force, !isSampling, let last = lastSampleAt, now - last < focusAnchorSampleMs { return }
     lastSampleAt = now
-    if let role = readMoved() { try stopFor(role) }
+    let verdict = read()
+    note(verdict)
+    if case .moved(let role) = verdict { try stopFor(role) }
+  }
+
+  /// Before the first key: one read must confirm the focus on the baseline, up to three reads `focusSettleIntervalMs`
+  /// apart. A moved focus stops the keys; a focus no read could tell refuses them, nothing sent.
+  func confirmBeforeFirstKey() throws {
+    for attempt in 0..<3 {
+      if attempt > 0 { reads.sleep(focusSettleIntervalMs) }
+      let verdict = read()
+      note(verdict)
+      switch verdict {
+      case .same: return
+      case .moved(let role): try stopFor(role)
+      case .unknown: continue
+      }
+    }
+    stop = FocusStop(stage: .settle, role: nil)
+    throw focusUnsettled(app)
   }
 
   private func stopFor(_ role: String?) throws -> Never {
@@ -489,9 +538,11 @@ final class RecentInputs: @unchecked Sendable {
   private let lock = NSLock()
   private var latest: [pid_t: RecentInput<AXUIElement>] = [:]
 
+  /// A neutral input never replaces a pending "may move" (typing right after a ⌘K leaves the palette's move pending).
   func record(pid: pid_t, intent: SettleIntent<AXUIElement>, at time: Double = monotonicMilliseconds()) {
     lock.withLock {
       latest = latest.filter { time - $0.value.at <= focusSettleWindowMs }
+      if case .neutral = intent, case .mayMove? = latest[pid]?.intent { return }
       latest[pid] = RecentInput(at: time, intent: intent)
     }
   }

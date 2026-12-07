@@ -744,6 +744,10 @@ final class FakeActivation {
       system.scheduleHoldRelease(opened.openingCapMs) { release() }
       hold = opened
     }
+    // #663: the app in the engine's hand through the events and this guard's samples and restore, as through the
+    // activation's own guard: a key sequence's front check takes its coming forward meanwhile for the engine's doing.
+    engineActivations.begin([pid, appPid])
+    defer { engineActivations.end([pid, appPid]) }
     let minimumMs = hold.untilOrderReadsBack ? activationPointGuardMinimumMs : deliveryGuardMinimumMs
     let targetWindow = window ?? windowID
     var outcome = DeliveryGuardOutcome()

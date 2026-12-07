@@ -9631,6 +9631,16 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       vendor lane, unchanged between the two dispatches, moved -48% to +25% in median over the same rows, so no row moved
       beyond run-to-run noise. 585442930 (run 47723786876) had shown no median beyond noise either, but a tail: TextEdit
       typeText.replace's p95 488 against 326, one runner's samples 80-390 ms higher.
+  - The final medium review of 585442930..038fe54fa: the sampler's verdict counts at a boundary only while a read
+    confirmed the focus on the baseline within the last 50 ms (else the boundary reads itself), and one read must
+    confirm it before the first key; a single read on the field ends the settle only after set_value or select_text,
+    whose own read-back confirmed it, while after a click on a text field two reads in a row must find it (no floor);
+    the typed field is captured before the first key, never at cleanup; press_key checks it again at a submitting press
+    while no earlier press moved focus on purpose, through the read-back's lookup too; an intent is recorded only for
+    input that reached the app (`startedAt`), and a neutral one never replaces a pending "may move"; "\r\n" counts as a
+    Return; route 3's delivery guard keeps the app in the engine's hand through its events and restore; an ancestry
+    read short of the window is an unknown context; and the secondary action rechecks a minimized Chromium window after
+    positioning and runs its last intervention check after the value's baseline read.
   - Not used: #655's machine-wide press counter, which would stop the agent whenever the owner types in another app.
     Not covered: the `paste` method (one ⌘V; its placement is #664's), and keys the app has queued but not handled,
     which land wherever focus is when it handles them; and the front check's own lag (NSWorkspace's cached frontmost

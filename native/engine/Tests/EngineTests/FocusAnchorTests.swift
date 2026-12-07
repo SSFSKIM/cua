@@ -107,26 +107,46 @@ final class FocusSettleTests: XCTestCase {
     XCTAssertEqual(record?.capped, false)
   }
 
-  /// The refinement: after a click on a text field focus usually is there already, so there is no wait; a focus still
-  /// on its way is waited for until it lands, without the floor.
-  func testAnExpectedFieldEndsTheSettleAsSoonAsFocusIsOnIt() throws {
+  /// After set_value or select_text, whose own read-back confirmed the field, one read on it is enough; focus inside the
+  /// field (its inner text element) is on it.
+  func testAConfirmedFieldEndsTheSettleAtTheFirstReadOnIt() throws {
     let scene = Scene { _ in .element(composer) }
     scene.t = 5
-    let (settled, record) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: scene.focusReads)
+    let (settled, record) = try settleFocus(lastInput: RecentInput(at: 0, intent: .confirmed(composer)), reads: scene.focusReads)
     XCTAssertNil(record, "no wait")
     XCTAssertEqual(scene.reads, 1)
     XCTAssertEqual(settled.role, "AXTextArea")
-    // Focus inside the field (its inner text element) is on it.
     let inner = Field(id: 9, role: "AXStaticText", frame: .zero, parent: composer.id)
     let insideScene = Scene { _ in .element(inner) }
-    XCTAssertNil(try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: insideScene.focusReads).record)
-    // Focus landing 60 ms later: waited for, no floor.
+    XCTAssertNil(try settleFocus(lastInput: RecentInput(at: 0, intent: .confirmed(composer)), reads: insideScene.focusReads).record)
+  }
+
+  /// After a click on a text field two reads in a row must find it there, with no floor: one 50 ms read more.
+  func testAClickedFieldNeedsTwoReadsOnIt() throws {
+    let scene = Scene { _ in .element(composer) }
+    scene.t = 5
+    let (settled, record) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: scene.focusReads)
+    XCTAssertEqual(settled.role, "AXTextArea")
+    XCTAssertEqual(record?.reads, 2)
+    XCTAssertLessThan(scene.t, focusSettleQuietMs)
+    // The first read matches, the next shows a queued move: the move is waited out, never taken for the field.
+    let moving = Scene { $0 < 50 ? .element(composer) : .element(palette) }
+    moving.t = 5
+    let (after, _) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: moving.focusReads)
+    XCTAssertEqual(after.role, "AXTextField", "settled on where focus went, after the floor")
+    XCTAssertGreaterThanOrEqual(moving.t, focusSettleQuietMs)
+    // Focus landing 60 ms later: two reads on it, no floor.
     let landing = Scene { $0 < 60 ? .element(palette) : .element(composer) }
     landing.t = 5
     let (late, lateRecord) = try settleFocus(lastInput: RecentInput(at: 0, intent: .expects(composer)), reads: landing.focusReads)
     XCTAssertEqual(late.role, "AXTextArea")
-    XCTAssertEqual(lateRecord?.reads, 3)
-    XCTAssertLessThan(landing.t, focusSettleQuietMs)
+    XCTAssertEqual(lateRecord?.reads, 4, "two reads on it after it lands, at 105 and 155 ms")
+  }
+
+  func testTypedTextWithAReturnOrTabMayMoveFocusCRLFIncluded() {
+    XCTAssertTrue(typedTextMovesFocus("a\r\nb"))
+    XCTAssertTrue(typedTextMovesFocus("a\tb"))
+    XCTAssertFalse(typedTextMovesFocus("plain text"))
   }
 
   func testANeutralInputTakesOneRead() throws {
@@ -297,9 +317,10 @@ final class FocusAnchorTests: XCTestCase {
     focus.arm(state(composer))
     focus.startSampling(spawn: { _ in })  // the loop never runs: the test calls its step itself
     try focus.check()
-    XCTAssertEqual(scene.reads, 0, "no read on the posting thread")
+    XCTAssertEqual(scene.reads, 1, "the first boundary reads itself: nothing confirmed yet")
     focused = palette
     try focus.check()
+    XCTAssertEqual(scene.reads, 1, "confirmed just now: no read on the posting thread")
     focus.sampleOnce()
     XCTAssertThrowsError(try focus.check()) { XCTAssertTrue(($0 as? EngineError)?.message.contains("moved off") == true) }
     XCTAssertEqual(focus.stop, FocusStop(stage: .sequence, role: "AXTextField"))
@@ -308,6 +329,48 @@ final class FocusAnchorTests: XCTestCase {
     forced.startSampling(spawn: { _ in })
     XCTAssertThrowsError(try forced.check(force: true), "a forced boundary reads inline")
     forced.stopSampling()
+  }
+
+  /// The sampler stalled: before any confirmed read a boundary reads itself, and once the last confirmation is older than
+  /// `focusAffirmedMaxAgeMs` it reads again.
+  func testAStalledSamplerNeverLetsKeysGoUnchecked() throws {
+    var focused = composer
+    let scene = Scene { _ in .element(focused) }
+    let focus = anchor(scene)
+    focus.arm(state(composer))
+    focus.startSampling(spawn: { _ in })  // stalled: never samples
+    try focus.check()
+    XCTAssertEqual(scene.reads, 1, "no confirmed read yet: the boundary reads")
+    try focus.check()
+    XCTAssertEqual(scene.reads, 1, "confirmed just now: the verdict stands")
+    scene.t += focusAffirmedMaxAgeMs + 1
+    focused = palette
+    XCTAssertThrowsError(try focus.check(), "stale: the boundary reads and finds the move")
+    XCTAssertEqual(scene.reads, 2)
+  }
+
+  func testTheFirstKeyNeedsAConfirmedRead() throws {
+    var lookup: FocusLookup<Field> = .unknown
+    let scene = Scene { _ in lookup }
+    let focus = anchor(scene)
+    focus.arm(state(composer))
+    XCTAssertThrowsError(try focus.confirmBeforeFirstKey()) { XCTAssertTrue(($0 as? EngineError)?.message.contains("still moving") == true) }
+    XCTAssertEqual(scene.reads, 3)
+    lookup = .element(composer)
+    XCTAssertNoThrow(try focus.confirmBeforeFirstKey())
+    lookup = .element(palette)
+    XCTAssertThrowsError(try anchor(scene).armed(composer).confirmBeforeFirstKey())
+  }
+
+  func testOnlyInputThatReachedTheAppCountsAndNeutralKeepsAPendingMove() {
+    XCTAssertTrue(inputReachedApp(["startedAt": 1]))
+    XCTAssertFalse(inputReachedApp(["startedAt": NSNull()]))
+    XCTAssertFalse(inputReachedApp(nil))
+    let inputs = RecentInputs()
+    inputs.record(pid: 3, intent: .mayMove, at: 100)
+    inputs.record(pid: 3, intent: .neutral, at: 150)
+    if case .mayMove? = inputs.last(pid: 3)?.intent {} else { XCTFail("a neutral input erased the pending move") }
+    XCTAssertEqual(inputs.last(pid: 3)?.at, 100)
   }
 
   /// The anchor rides the intervention guard's in-flight check, detection on or off.
@@ -408,5 +471,12 @@ final class SubmitAnchorTests: XCTestCase {
     XCTAssertNotNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
     scene.field = nil
     XCTAssertNotNil(submitAnchorRefusal(returnKey, anchor: state(composer), reads: scene.focusReads, app: "MAWS"))
+  }
+}
+
+private extension FocusAnchor where Element == Field {
+  func armed(_ field: Field) -> Self {
+    arm(.focused(field, role: field.role, frame: field.frame))
+    return self
   }
 }

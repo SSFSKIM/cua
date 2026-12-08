@@ -9747,6 +9747,32 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     its last event, and a coordinate click on a button spends about 95 ms before its first. Seen there, not D1's: an
     element click on the Bold button (mousedown prevented) focused it by Chromium's AXPress in 1 of 3 attempts in each
     run, so that type_text's keys went to the button, on main too.
+    - Speed against main (#192's rule: no slowdown beyond run-to-run noise), 2026-12-07/08:
+      - The field's element click, 12 back to back in one run each (focus-anchor's `fieldTiming`, runs 47897233071
+        and 47897230399 on the same gate files): click plus keys median 68 ms (63-81) on the head against 101 (76-162)
+        on main. The path classifies nothing (an element click's role that cannot arm returns before any read).
+      - The #192 rows, m5-sittings sitting C with speed_extra, 30 samples a side, xcode-27 (head e96fcb77d run
+        47896952701, main 7af5aea8b run 47896946673), cua lane median/p95 in ms, the vendor lane's median beside:
+
+        | row | head | main | vendor head / main |
+        | --- | --- | --- | --- |
+        | TextEdit typeText.replace | 298.3/360.2 | 260.8/322.8 | 308.4 / 290.9 |
+        | TextEdit pressKey.selectAll | 10.9/19.2 | 9.4/16.2 | 13.0 / 11.5 |
+        | Chrome typeText.replace | 243.2/305.0 | 250.9/309.8 | 350.2 / 322.9 |
+        | Chrome pressKey.tab | 12.1/19.7 | 9.7/16.4 | 14.4 / 10.9 |
+
+        The vendor lane, the same in both, moved +6% to +32% over the eight speed rows; the cua rows moved -3% to +25%.
+        Main's first run job drew a fast host (both lanes about half the others: Chrome pressKey.tab 5.6 cua and 6.8
+        vendor against 9-17 everywhere else), which pulls main's pooled medians down; per run job, the head's cua
+        medians (TextEdit typeText.replace 301, 303, 229) sit inside main's (165, 281, 280).
+      - TextEdit and Electron 10×600 (type-speed-long), posting median in ms. Dispatched together on separate runners,
+        the head read slower in its first two pairs (TextEdit 1717 and 1448 against 1180 and 1267; Electron 2392 and
+        1883 against 1398 and 1533), but over seven runs a side main's engine alone ranged 1144-1801 (TextEdit) and
+        1174-2497 (Electron) by host, and neither the version string (main's engine at 0.4.2 read 1144/1174; the head's
+        at 0.4.1, 1463/1958 and 1747/2365) nor the fixture (main's engine with the head's fixture read 1163/1253 and
+        1801/2497) carried it. On one runner (probe gate type-speed-ab: both engines built and approved in homes of
+        their own, turns A B B A A B, 15 samples a side; runs 47977089258 and 47977094903): TextEdit 1517 against 1372
+        and 1411 against 1434, Electron 1959 against 1831 and 1880 against 1933. No row moved beyond run-to-run noise.
     - D2, the front-stop (G2: the person bringing the driven app to the front with no event attributed to it), dropped to
       the backlog after two design checks: no signal the engine has tells the person's switch apart from the app's own or
       the engine's. NSWorkspace's frontmost lags; didActivateApplication notifications can't be matched to their cause by

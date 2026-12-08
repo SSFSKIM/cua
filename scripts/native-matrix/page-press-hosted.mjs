@@ -461,8 +461,8 @@ export async function main(argv = process.argv.slice(2)) {
       const t0 = Date.now();
       let answer;
       try {
-        const {result} = await client.execute('click', {app: app.path, x, y}, {lineage: shot.lineage});
-        answer = {ok: true, meta: result?.meta ?? {}};
+        const {result, engineMs} = await client.execute('click', {app: app.path, x, y}, {lineage: shot.lineage});
+        answer = {ok: true, meta: result?.meta ?? {}, engineMs: engineMs ?? null};
       } catch (error) {
         answer = {ok: false, errorName: error?.errorName ?? null, message: String(error?.message ?? error).slice(0, 300), meta: error?.meta ?? {}};
       }
@@ -505,6 +505,8 @@ export async function main(argv = process.argv.slice(2)) {
           const done = await engineClick(app, point);
           await sleep(SETTLE_MS);
           row.answer = {ok: done.answer.ok, errorName: done.answer.errorName ?? null, ...brief(done.answer.meta)};
+          // The click's time: the client's request to its answer, and the engine's own (its receipt to its answer).
+          row.timing = {wallMs: done.end - done.start, engineMs: done.answer.engineMs ?? null};
           row.page = countEvents(server.events, {app: app.label, from: done.start - 50, to: done.end + SETTLE_MS, target});
           await sleep(AFTER_MS - SETTLE_MS + 300);
           row.windows = windowReadings(watch.lines, {start: done.start, end: done.end, target: app.pid, person});

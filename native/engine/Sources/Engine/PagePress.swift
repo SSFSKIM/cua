@@ -14,7 +14,11 @@ import Foundation
 // - the start (the element token's element, or a coordinate click's hit) when it advertises AXPress; else its parents
 //   climbed only through a label's text and an icon (`pagePressClimbRoles`) to the first that does. Nothing else is
 //   climbed: the React root container advertises AXPress (React's delegated listeners live there), its frame won the
-//   hit-test at a point outside it in 4 of 12 samples, and a press there answers success and runs no handler;
+//   hit-test at a point outside it in 4 of 12 samples, and a press there answers success and runs no handler. An icon
+//   climbs only to a control or an item (`pagePressImageParents`): a plain group's listener may read which image was
+//   clicked (`event.target`, a gallery), which a press on the group would lose;
+// - for an element token whose clickable point hit a strict descendant, the walk from that hit must reach the same node:
+//   a nested control (a range input inside a clickable row) keeps the pointer route, as main posts at it;
 // - never a node with an AXPress-advertising descendant (that root, or any container of handlers), nor one whose
 //   descendants cannot all be read within `pagePressDescendantBound`, nor the AXWebArea itself;
 // - for a coordinate click, never a role whose handler reads the pointer's position (`pagePressPositionalRoles`, and a
@@ -51,6 +55,11 @@ let pagePressSettleMs: Double = 3_500
 /// How many descendants the container check reads before it answers unknown (and the press declines).
 let pagePressDescendantBound = 400
 
+/// What an icon's walk may climb to (the high review of 1ae97833e..b1e1a5612, finding 4): a control or an item, whose own
+/// handler a press reaches as a click would. A list item is Chromium's AXGroup whose parent is an AXList
+/// (`pagePressListItem`); any other AXGroup is not, and its click goes to route 4.
+let pagePressImageParents: Set<String> = ["AXButton", "AXLink", "AXRow", "AXCell", "AXMenuItem", "AXTab", "AXRadioButton", "AXCheckBox"]
+
 /// Why the page press declined, nothing pressed (`pressRouteDeclined` on the wire).
 enum PagePressDecline: String, Error, Equatable {
   /// Within `pagePressSettleMs` of the engine's enablement write attempt.
@@ -67,6 +76,11 @@ enum PagePressDecline: String, Error, Equatable {
   case containerUnread
   /// The page's document reads still loading or busy (ruling 1647).
   case documentLoading
+  /// An icon's walk reached a node that is neither a control nor an item (a plain group whose listener may read the
+  /// image clicked).
+  case imageDelegated
+  /// An element token's point hit a strict descendant whose own walk does not reach the token's node (a nested control).
+  case nestedHit
   /// The node does not lie in a web area.
   case outsideWebArea
   /// A role or a parent could not be read.
@@ -77,8 +91,10 @@ enum PagePressDecline: String, Error, Equatable {
 struct PagePressReads<Element> {
   var role: (Element) -> String?
   var parent: (Element) -> Element?
-  /// Nil when the children could not be read.
-  var children: (Element) -> [Element]?
+  /// How many children an element has; nil when it could not be read.
+  var childCount: (Element) -> Int?
+  /// The first `max` children; nil when they could not be read.
+  var children: (Element, Int) -> [Element]?
   /// Nil when the actions could not be read.
   var actions: (Element) -> [String]?
   var editable: (Element) -> Bool
@@ -86,6 +102,13 @@ struct PagePressReads<Element> {
   /// A web area's document: whether it reads loaded (AXLoaded) and busy (AXElementBusy); nil where unread.
   var loaded: (Element) -> Bool? = { _ in true }
   var busy: (Element) -> Bool? = { _ in false }
+}
+
+/// Where a click's page press starts: a coordinate click's hit, or an element token's node with the hit at its clickable
+/// point (`pagePressElementDecision`) and the check that the token's node still holds at the action boundary.
+enum PagePressStart {
+  case coordinate(hit: AXUIElement)
+  case element(token: AXUIElement, hit: AXUIElement, targetHolds: () -> Bool)
 }
 
 /// The node the page press presses, its role, whether the walk climbed to it, and the web area it lies in.
@@ -101,9 +124,31 @@ extension PagePressReads where Element == AXUIElement {
   /// from an image by `pageCanvas`.
   static var live: PagePressReads<AXUIElement> {
     PagePressReads(role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) },
-                   children: childrenRead, actions: establishedActionNames(of:), editable: { attribute($0, "AXEditableAncestor") != nil },
+                   childCount: childCountRead, children: pageChildrenRead(_:max:), actions: establishedActionNames(of:),
+                   editable: { attribute($0, "AXEditableAncestor") != nil },
                    canvas: pageCanvas, loaded: { optionalBool(attribute($0, "AXLoaded")) },
                    busy: { optionalBool(attribute($0, "AXElementBusy")) })
+  }
+}
+
+/// An element's number of children (AXUIElementGetAttributeValueCount); 0 for none, nil when unread.
+private func childCountRead(_ element: AXUIElement) -> Int? {
+  var count: CFIndex = 0
+  switch AXUIElementGetAttributeValueCount(element, kAXChildrenAttribute as CFString, &count) {
+  case .success: return count
+  case .noValue, .attributeUnsupported: return 0
+  default: return nil
+  }
+}
+
+/// An element's first `max` children (AXUIElementCopyAttributeValues), never more; nil when unread.
+private func pageChildrenRead(_ element: AXUIElement, max: Int) -> [AXUIElement]? {
+  guard max > 0 else { return [] }
+  var values: CFArray?
+  switch AXUIElementCopyAttributeValues(element, kAXChildrenAttribute as CFString, 0, max, &values) {
+  case .success: return elementList(values).map(prepare)
+  case .noValue, .attributeUnsupported: return []
+  default: return nil
   }
 }
 
@@ -140,6 +185,7 @@ func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePre
                               walk: inout [String]) -> Result<PagePressTarget<Element>, PagePressDecline> {
   var current = start
   var level = 0
+  var climbedImage = false
   while true {
     guard let role = reads.role(current) else {
       walk.append("unreadable")
@@ -151,6 +197,9 @@ func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePre
     if role == "AXWebArea" { return .failure(.noPress) }  // the page itself is never pressed
     guard let actions = reads.actions(current) else { return .failure(.incompleteAncestry) }
     if actions.contains("AXPress") {
+      if climbedImage, !pagePressImageParents.contains(role), !pagePressListItem(current, role: role, reads: reads) {
+        return .failure(.imageDelegated)
+      }
       switch hasPressableDescendant(current, reads: reads, bound: pagePressDescendantBound) {
       case true?: return .failure(.pressableContainer)
       case nil: return .failure(.containerUnread)
@@ -166,6 +215,7 @@ func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePre
       }
     }
     guard pagePressClimbRoles.contains(role), level < 300 else { return .failure(.noPress) }
+    if role == "AXImage" { climbedImage = true }
     guard let next = reads.parent(current) else { return .failure(.incompleteAncestry) }
     current = next
     level += 1
@@ -185,19 +235,30 @@ func pageWebArea<Element>(above element: Element, reads: PagePressReads<Element>
   return .failure(.incompleteAncestry)
 }
 
+/// Whether `element` is a list item as Chromium exposes one: an AXGroup whose parent is an AXList.
+func pagePressListItem<Element>(_ element: Element, role: String, reads: PagePressReads<Element>) -> Bool {
+  role == "AXGroup" && reads.parent(element).flatMap(reads.role) == "AXList"
+}
+
 /// Whether any descendant of `element` advertises AXPress, read breadth-first: nil (unknown) when a node's children or
-/// actions could not be read or more than `bound` descendants would have to be.
+/// actions could not be read, or as soon as the nodes read and waiting would pass `bound` (a wide list is counted before
+/// any of it is fetched, and never fetched past the bound).
 func hasPressableDescendant<Element>(_ element: Element, reads: PagePressReads<Element>, bound: Int) -> Bool? {
-  guard var pending = reads.children(element) else { return nil }
-  var read = 0
-  while !pending.isEmpty {
-    let node = pending.removeFirst()
-    read += 1
-    if read > bound { return nil }
+  var pending: [Element] = []
+  var next = 0
+  func enqueue(_ node: Element) -> Bool {
+    guard let count = reads.childCount(node), pending.count + count <= bound,
+          let below = reads.children(node, count), below.count == count else { return false }
+    pending.append(contentsOf: below)
+    return true
+  }
+  guard enqueue(element) else { return nil }
+  while next < pending.count {
+    let node = pending[next]
+    next += 1
     guard let actions = reads.actions(node) else { return nil }
     if actions.contains("AXPress") { return true }
-    guard let below = reads.children(node) else { return nil }
-    pending.append(contentsOf: below)
+    guard enqueue(node) else { return nil }
   }
   return false
 }
@@ -208,6 +269,22 @@ func pagePressDecision<Element>(_ start: Element, coordinate: Bool, settled: Boo
                                 walk: inout [String]) -> Result<PagePressTarget<Element>, PagePressDecline> {
   guard settled else { return .failure(.fresh) }
   return pagePressTarget(start, coordinate: coordinate, reads: reads, walk: &walk)
+}
+
+/// An element token's page press (the high review's finding 1): the token's own decision (`pagePressDecision`, not a
+/// coordinate click's), and, where its clickable point hit a strict descendant (`hit`, not `same` as the token), that
+/// hit's own walk, as a coordinate hit's (positional roles and a canvas refused), must reach the same node; else
+/// `nestedHit`, and the click keeps the pointer route as main does.
+func pagePressElementDecision<Element>(token: Element, hit: Element, same: (Element, Element) -> Bool, settled: Bool,
+                                       reads: PagePressReads<Element>, walk: inout [String]) -> Result<PagePressTarget<Element>, PagePressDecline> {
+  let decided = pagePressDecision(token, coordinate: false, settled: settled, reads: reads, walk: &walk)
+  guard case .success(let target) = decided, !same(hit, token) else { return decided }
+  var hitWalk: [String] = []
+  guard case .success(let fromHit) = pagePressTarget(hit, coordinate: true, reads: reads, walk: &hitWalk), same(fromHit.element, target.element) else {
+    walk = hitWalk
+    return .failure(.nestedHit)
+  }
+  return decided
 }
 
 /// Whether a click may take the page press at all: the automatic route 4's eligibility (`autoForegroundApplies`: a
@@ -253,4 +330,11 @@ func pagePressConfirmed(app: String, press: () throws -> Void, held: () -> Bool)
 func pagePressPageChanged(_ app: String) -> EngineError {
   EngineError(name: "clickUnconfirmed",
     "The click could not be confirmed: \(app)'s page replaced the element or began loading a new document as the click was pressed, so it may not have reached the element. Observe the app with get_app_state before any retry, and never retry blindly.")
+}
+
+/// The page press's refusal at the action boundary (the high review's finding 2): the element token's node changed since
+/// it was aimed (its point, window, frame, cover or identity; a virtualized list reuses a handle for another row).
+func pagePressTargetChanged(_ app: String) -> EngineError {
+  EngineError(name: "screenChangedSinceScreenshot",
+    "The click was not sent: the element in \(app) moved or changed since it was observed. Observe the app again before clicking.")
 }

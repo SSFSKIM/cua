@@ -15,6 +15,11 @@ import Foundation
 // trigger's answer (or the start without one). One hit-test, the choice, the web area's load state, and the press
 // unless `--press off`. `--describe on` adds every attribute name and the role description of each node the walk read.
 // Prints one JSON line: Unix ms times, the walk, the decision, the AXError.
+//
+// Compiled only into the gate's test bundle (`CUA_PAGE_PRESS_PROBE`, defined by scripts/native-matrix/page-press-build.mjs
+// in a copy of the source; the high review of 1ae97833e..b1e1a5612, finding 3): it presses in any pid with the bundle's
+// Accessibility grant and no forbidden-app check, so no release carries it.
+#if CUA_PAGE_PRESS_PROBE
 enum PagePressProbe {
   static func run(_ arguments: [String]) -> Int32 {
     var options: [String: String] = [:]
@@ -107,11 +112,12 @@ enum PagePressProbe {
       out["pressMsAfterTrigger"] = pressAt - from
       out["axError"] = Int(gatedPerform(target.element, kAXPressAction).rawValue)
       out["pressDoneAt"] = now()
-      // The pressed element and its web area for 600 ms after the press, every 25 ms: the engine's watch
-      // (`pagePressHeld`) reads the first `pagePressDocumentWatchMs` of it; the rest shows how late a change came.
-      var after: [[String: Any]] = []
+      // The verdict is the engine's own watch, run as the engine runs it right after the press (`pagePressHeld`).
       let reads = PagePressReads<AXUIElement>.live
       let watchFrom = now()
+      out["documentHeld"] = pagePressHeld(target, reads: reads, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) })
+      // Diagnostics only, never the verdict: the element and its web area every 25 ms after the watch, to 600 ms.
+      var after: [[String: Any]] = []
       while now() - watchFrom < 600 {
         after.append(["ms": now() - watchFrom, "element": reads.role(target.element) ?? NSNull(), "role": reads.role(target.webArea) ?? NSNull(),
                       "loaded": reads.loaded(target.webArea).map { $0 as Any } ?? NSNull(),
@@ -119,11 +125,8 @@ enum PagePressProbe {
         usleep(25_000)
       }
       out["documentAfter"] = after
-      // What the engine's watch would have answered: every sample inside its window held.
-      out["documentHeld"] = after.filter { ($0["ms"] as? Double ?? 0) <= pagePressDocumentWatchMs }.allSatisfy {
-        $0["element"] is String && $0["role"] as? String == "AXWebArea" && $0["loaded"] as? Bool == true && $0["busy"] as? Bool != true
-      }
       return Probe.emit(out, status: 0)
     }
   }
 }
+#endif

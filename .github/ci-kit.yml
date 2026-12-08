@@ -409,7 +409,8 @@ gates:
       HOME="$H" node scripts/native-matrix/route4-auto-hosted.mjs --out route4-auto-out
     artifacts: ["route4-auto-out/**"]
   # #654 phase 2(b): a background page's plain left click by Chromium's own AXPress, live
-  # (scripts/native-matrix/page-press-hosted.mjs): the run's own engine built and approved in a disposable home, Chrome for
+  # (scripts/native-matrix/page-press-hosted.mjs): the run's own engine, as the test bundle that carries --probe page-press
+  # (scripts/native-matrix/page-press-build.mjs), built and approved in a disposable home, Chrome for
   # Testing and the Electron fixture behind the person's TextEdit on a loopback page with plain and React 18 targets, a
   # 2 ms front/window-order sampler. Each cell needs exactly one trusted mousedown, mouseup and click, TextEdit frontmost,
   # the window order unchanged, and the answer and route it expects (AXPress, #282's allowlist, or route 4 after the
@@ -431,7 +432,8 @@ gates:
       # A short name: the engine's socket under the home must fit sun_path's 103 characters.
       H=$(mktemp -d "$RUNNER_TEMP/cua-pp.XXXXXX")
       H=$(cd "$H" && pwd -P)
-      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/page-press-build.json"
+      # The test bundle: the engine with --probe page-press compiled in, which no release carries.
+      HOME="$H" node scripts/native-matrix/page-press-build.mjs --scratch "$RUNNER_TEMP/pp-src" > "$RUNNER_TEMP/page-press-build.json"
       HOME="$H" node scripts/hosted-sittings.mjs approve
       npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/react" react@18.3.1 react-dom@18.3.1 > /dev/null
       export PAGE_PRESS_REACT="$RUNNER_TEMP/react/node_modules"

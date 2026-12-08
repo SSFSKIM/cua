@@ -9851,6 +9851,25 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     its frame won the hit-test at a point outside it in 4 of 12 samples, and pressing it answers success with no handler
     run), nor one whose descendants cannot all be read within 400, nor the AXWebArea, nor anything editable (#283's).
     React 18 elements given `onClick` advertise AXPress themselves (React sets `onclick` to a no-op on each).
+  - Amended by the high review of 1ae97833e..b1e1a5612 (its findings 1, 2 and 4; the coordinator's direction):
+    - An element token whose clickable point hit a strict descendant (the reason #258's gate chose a pointer click) is
+      pressed only when the walk from that hit, read as a coordinate hit's (positional roles and a canvas refused),
+      reaches the same node (`pagePressElementDecision`); else `nestedHit` and route 4, so a clickable row whose point
+      hits a range input inside it is clicked at the input, as main does.
+    - The target is checked again at the action boundary, after the descendant scan and any focus hold, whether a hold
+      ran or not: a coordinate click's by the stale-point guard run again (`waited`), an element token's by the check
+      phase 1's automatic route 4 makes (`elementTargetHolds`: its point, window, frame, cover and identity, since a
+      virtualized list reuses handles), refused `screenChangedSinceScreenshot` with nothing pressed.
+    - An icon (AXImage) climbs only to a control or an item: AXButton, AXLink, AXRow, AXCell, AXMenuItem, AXTab,
+      AXRadioButton, AXCheckBox, or a list item (an AXGroup in an AXList). A press on a plain group loses `event.target`
+      for a delegated listener that reads which image was clicked (a gallery), so that click is `imageDelegated` and
+      route 4. Text keeps its climb.
+    - Also from that review: the descendant scan counts a node's children before fetching them and declines as soon as
+      the nodes read and waiting would pass 400; `--probe page-press` is compiled only into the gate's test bundle
+      (`CUA_PAGE_PRESS_PROBE`, scripts/native-matrix/page-press-build.mjs), never a release; the document cells are
+      judged by the engine's own watch (`pagePressHeld`), and the gate judges each requested phase on its own evidence (a
+      trial without a decision is missing evidence, never a decline; a fresh trial whose first decision came 3.5 s or
+      more after the write is inconclusive and runs again on another fresh process).
   - Freshness (binds): no press within 3.5 s of the engine's own enablement write attempt
     (`WebAccessibility.lastEnablementAttempt`, accepted or not); an app the engine found enabled counts as settled.
     Advertising AXPress is no readiness signal: Electron's provisional tree advertised it 45-67 ms after the write and

@@ -61,12 +61,16 @@ export const EXPECT = Object.freeze({
   div: {route: 'axpress'}, ptree: {route: 'axpress'}, plist: {route: 'axpress'}, rdiv: {route: 'axpress'}, rtree: {route: 'axpress'}, rlist: {route: 'axpress'},
   plain: {route: 'route4', declined: 'noPress'}, rroot: {route: 'route4', declined: 'pressableContainer'},
   slider: {route: 'route4', declined: 'positional'}, canvas: {route: 'route4', declined: 'positional'},
+  // The high review's finding 4: an image inside a plain group whose listener reads which image was clicked goes to
+  // route 4 (the click posted on the image); an icon inside a tree item presses the item. `point` names the node the
+  // agent's point is on, `target` the element the page's events are counted on.
+  gallery: {route: 'route4', declined: 'imageDelegated', point: 'gimg'}, iconitem: {route: 'axpress', point: 'iicon'},
 });
 // The Electron fixture with its title bar keeps today's path, outside the page press's scope: its AXActivationPoint lies
 // in its frame, so route 3's activation click makes the window key and the click is posted and delivered (`route3`;
 // the spike's cua-shared row, and run 47997483883). The frameless one (as Discord draws its own title bar) is judged
 // as Chrome is.
-export const expectFor = (app, target) => (app === 'electron' ? {route: 'route3'} : EXPECT[target]);
+export const expectFor = (app, target) => (app === 'electron' ? {route: 'route3', point: EXPECT[target].point} : EXPECT[target]);
 const DOCUMENT_KINDS = Object.freeze(['nav', 'tab', 'remount']);
 const DELAYS = Object.freeze([50, 100, 250, 500, 1000, 2000]);
 // More samples where a document change meets the press (ruling 1647's 100 ms).
@@ -89,6 +93,8 @@ export const PAGE = `<!doctype html>
 ul{margin:0;padding:0;list-style:none}
 #link{top:8px;background:#e3ecff;color:#123}#button{top:60px;font-size:16px}#div{top:112px;background:#dff3e3}#plain{top:164px;background:#eee}
 #ptree{top:216px;background:#f3e9dc}#plist{top:268px;background:#ece0f3}#slider{top:320px;padding:0}#canvas{top:372px;background:#fff}
+#gallery{left:80px;top:424px;width:110px;height:40px;background:#e8e8f8;justify-content:flex-start}#iconitem{left:200px;top:424px;width:120px;height:40px;background:#f3e9dc}
+#gimg,#iicon{width:32px;height:32px;margin-left:6px}
 #rroot{position:absolute;left:340px;top:0;width:340px;height:470px;display:block;background:#fafafa}
 #rroot [data-t]{left:10px}#rdiv{top:8px;background:#dff3e3}#rbutton{top:60px;font-size:16px}#rlink{top:112px;background:#e3ecff;color:#123}
 #rtree{top:164px;background:#f3e9dc}#rlist{top:216px;background:#ece0f3}
@@ -102,6 +108,8 @@ ul{margin:0;padding:0;list-style:none}
 <ul aria-label="Plain list"><li id="plist" data-t="plist">List item</li></ul>
 <input id="slider" data-t="slider" type="range" min="0" max="100" value="50" aria-label="Slider">
 <canvas id="canvas" data-t="canvas" width="300" height="44"></canvas>
+<div id="gallery" data-t="gallery"><img id="gimg" data-p="gimg" alt="Photo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>
+<ul role="tree" aria-label="Icon tree"><li id="iconitem" data-t="iconitem" role="treeitem"><img id="iicon" data-p="iicon" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="> Item</li></ul>
 <img id="img" data-t="img" alt="probe image" style="top:424px;width:40px;height:40px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <div id="rroot" data-t="rroot"></div>
 <script src="/react.js"></script><script src="/react-dom.js"></script>
@@ -118,7 +126,9 @@ for (const type of 'pointerdown pointerup mousedown mouseup click'.split(' ')) d
     rect: el ? rectOf(el) : null, at: Date.now()});
   if (type === 'click' && el && el.tagName === 'A') e.preventDefault();
 }, true);
-for (const id of ['div', 'ptree', 'plist', 'slider', 'canvas']) document.getElementById(id).addEventListener('click', () => {});
+for (const id of ['div', 'ptree', 'plist', 'slider', 'canvas', 'iconitem']) document.getElementById(id).addEventListener('click', () => {});
+// A gallery's delegated listener, which reads which image was clicked.
+document.getElementById('gallery').addEventListener('click', e => { window.__picked = e.target && e.target.id; });
 const e = window.React && React.createElement, noop = () => {};
 const many = Array.from({length: 600}, (_, i) => i);
 const App = () => e(React.Fragment, null,
@@ -133,7 +143,7 @@ const render = () => root && root.render(e('div', {key: mount}, e(App)));
 render();
 const layout = () => {
   const rects = {};
-  for (const el of document.querySelectorAll('[data-t]')) rects[el.dataset.t] = rectOf(el);
+  for (const el of document.querySelectorAll('[data-t], [data-p]')) rects[el.dataset.t || el.dataset.p] = rectOf(el);
   send('/layout', {screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight, rects, at: Date.now()});
 };
 const commands = new EventSource('/commands?app=' + encodeURIComponent(app));
@@ -288,6 +298,49 @@ export function judgeCell({expect, answer, page, windows, person}) {
   return {pass: problems.length === 0, problems};
 }
 
+const FRESH_TRIES = 3;
+
+// A fresh trial whose first decision came within 3.5 s of the write: the first click by route 4 (`fresh`), delivered
+// once, the person's app front after; the second by AXPress, delivered once, nothing moved. -> [problem].
+export function judgeFresh(t, person) {
+  const problems = [], f = t.first.answer, s = t.second?.answer ?? {};
+  if (f.pressRouteDeclined !== 'fresh' || f.inputRoute !== 4 || !f.ok) problems.push(`first: ${JSON.stringify(f)}`);
+  if (!t.first.page.once) problems.push(`first page ${JSON.stringify(t.first.page.counts)}`);
+  if (t.first.windows.frontAfter !== person) problems.push('first: the person\'s app not front after');
+  if (s.pressRoute !== 'axpress' || !s.ok) problems.push(`second: ${JSON.stringify(s)}`);
+  if (!t.second?.page.once) problems.push(`second page ${JSON.stringify(t.second?.page.counts ?? null)}`);
+  if (!t.second?.windows.kept) problems.push(`second windows ${JSON.stringify(t.second?.windows ?? null)}`);
+  return problems;
+}
+
+// The document phase's planned trials for `apps` apps.
+export const plannedDocumentTrials = apps => apps * DOCUMENT_KINDS.length * DELAYS.reduce((n, d) => n + samplesAt(d), 0);
+
+// Each requested phase judged on its own evidence. engine: cells ran and every one passed. fresh: one judged row per app
+// and each passed. document: every planned trial completed with evidence (a press, or a decline with its reason; a
+// failed trigger, a probe error or a broken cleanup is missing evidence), each app and kind pressed at least once, and
+// no trial the engine would answer success for with nothing on its target (ruling 1647). -> {phase: {pass, why}}.
+export function phaseVerdicts(report, phases, {documentTrials}) {
+  const out = {};
+  if (phases.includes('engine')) {
+    const failed = report.rows.filter(r => !r.pass);
+    out.engine = {pass: report.rows.length > 0 && failed.length === 0, why: report.rows.length ? `${failed.length} of ${report.rows.length} cells failed` : 'no cells ran'};
+  }
+  if (phases.includes('fresh')) {
+    const failed = report.fresh.filter(r => !r.pass);
+    out.fresh = {pass: report.fresh.length >= 2 && failed.length === 0, why: `${report.fresh.length} apps, ${failed.length} failed`};
+  }
+  if (phases.includes('document')) {
+    const rows = report.documents, missing = rows.filter(r => r.evidence !== 'pressed' && r.evidence !== 'declined');
+    const unpressed = [...new Set(rows.map(r => `${r.app} ${r.kind}`))].filter(k => !rows.some(r => `${r.app} ${r.kind}` === k && r.evidence === 'pressed'));
+    const misreports = rows.filter(r => r.misreport);
+    const problems = [...(rows.length !== documentTrials ? [`${rows.length} of ${documentTrials} trials ran`] : []), ...(missing.length ? [`${missing.length} without evidence`] : []),
+      ...(unpressed.length ? [`never pressed: ${unpressed.join(', ')}`] : []), ...(misreports.length ? [`${misreports.length} misreported`] : [])];
+    out.document = {pass: problems.length === 0, why: problems.join('; ') || `${rows.length} trials, ${rows.filter(r => r.evidence === 'pressed').length} pressed`};
+  }
+  return out;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, phases: {type: 'string'}}});
   if (!values.out) { console.error('usage: page-press-hosted.mjs --out <dir> [--phases engine,fresh,document]'); return 2; }
@@ -429,7 +482,7 @@ export async function main(argv = process.argv.slice(2)) {
         try {
           row.repaired = await repair(app);
           const layout = server.layouts[app.label];
-          const point = targetPoint(layout, target);
+          const point = targetPoint(layout, expect.point ?? target);
           if (!point) throw new Error(`no layout for ${app.id}`);
           row.point = point;
           await sleep(QUIET_MS);
@@ -485,16 +538,20 @@ export async function main(argv = process.argv.slice(2)) {
           row.engineAnswer = a.axError === undefined ? 'declined' : a.axError !== 0 ? 'actionFailed' : a.documentHeld === false ? 'clickUnconfirmed' : 'success';
           row.misreport = row.engineAnswer === 'success' && (clicks.length === 0 || !clicks.some(c => c.target === target));
           row.wrongTarget = a.axError === 0 && clicks.length > 0 && !clicks.some(c => c.target === target);
+          // A trial counts only when its trigger was answered and the probe gave a decision: a press, or a decline with
+          // its reason. Anything else is missing evidence, never a decline.
+          row.evidence = a.triggerStatus !== 200 || a.error ? 'missing' : row.pressed ? 'pressed' : a.declined ? 'declined' : 'missing';
           // Back to one document of the app, loaded.
           if (kind === 'tab') {
             await sleep(500);
             await fetch(server.trigger(app.label, 'close')).catch(() => {});
-            await waitFor(() => (server.streams[app.label] ?? []).length <= 1, 'the new tab did not close', 10_000).catch(e => { row.cleanup = e.message; });
+            await waitFor(() => (server.streams[app.label] ?? []).length <= 1, 'the new tab did not close', 10_000);
           }
           if (kind === 'nav') await waitFor(() => loaded(app.label, since), 'the navigated page did not load', 15_000);
           await sleep(1_200);
         } catch (error) {
           row.problem = String(error.message).slice(0, 300);
+          row.evidence = 'missing';
         }
         report.documents.push(row);
         process.stderr.write(`page-press-document: ${JSON.stringify(row)}\n`);
@@ -503,48 +560,49 @@ export async function main(argv = process.argv.slice(2)) {
     }
 
     if (phases.includes('fresh')) {
-      // Each app relaunched on a new profile: clicked at once after its first observation, then after the settle.
+      // Each app relaunched on a new profile: clicked at once after an observation under a short deadline, then after
+      // the settle. The first decision must come within 3.5 s of the write to judge the rule: a missing measurement fails,
+      // a late one is inconclusive and the trial runs again on another fresh process, up to FRESH_TRIES.
       for (const old of [...apps]) {
-        const row = {phase: 'fresh', app: old.id};
+        const row = {phase: 'fresh', app: old.id, tries: []};
+        let current = old;
         try {
-          await end(old.pid);
-          const app = await start(old.id === 'chrome' ? 'chrome' : 'electron', `${old.id === 'chrome' ? 'chrome' : 'frameless'}-fresh`, old.id !== 'chrome');
-          await rewatch([person, ...apps.filter(a => a !== old).map(a => a.pid), app.pid]);
-          await sleep(1_500);
-          if (!personInFront()) { activate('TextEdit'); await waitFor(personInFront, 'TextEdit did not come back', 10_000); await sleep(800); }
-          const layout = server.layouts[app.label];
-          const point = targetPoint(layout, 'rdiv');
-          const observed = Date.now();
-          const first = await engineClick(app, point, 1_500);
-          await sleep(SETTLE_MS);
-          row.first = {sinceObservationMs: first.start - observed, answer: {ok: first.answer.ok, errorName: first.answer.errorName ?? null, ...brief(first.answer.meta)},
-            page: countEvents(server.events, {app: app.label, from: first.start - 50, to: first.end + SETTLE_MS, target: 'rdiv'})};
-          await sleep(AFTER_MS);
-          row.first.windows = windowReadings(watch.lines, {start: first.start, end: first.end, target: app.pid, person});
-          await repair(app);
-          await sleep(Math.max(0, observed + 4_500 - Date.now()));
-          const second = await engineClick(app, point);
-          await sleep(SETTLE_MS);
-          row.second = {answer: {ok: second.answer.ok, errorName: second.answer.errorName ?? null, ...brief(second.answer.meta)},
-            page: countEvents(server.events, {app: app.label, from: second.start - 50, to: second.end + SETTLE_MS, target: 'rdiv'})};
-          await sleep(AFTER_MS);
-          row.second.windows = windowReadings(watch.lines, {start: second.start, end: second.end, target: app.pid, person});
-          const f = row.first.answer, s = row.second.answer;
-          row.problems = [];
-          // The first press is within 3.5 s of the write only when the engine says so; a slower runner is no verdict.
-          if (f.pressSinceEnablementMs !== null && f.pressSinceEnablementMs < 3_500) {
-            if (f.pressRouteDeclined !== 'fresh' || f.inputRoute !== 4 || !f.ok) row.problems.push(`first: ${JSON.stringify(f)}`);
-            if (!row.first.page.once) row.problems.push(`first page ${JSON.stringify(row.first.page.counts)}`);
-            if (row.first.windows.frontAfter !== person) row.problems.push('first: the person\'s app not front after');
-          } else row.noVerdictFirst = `the first click's decision came ${f.pressSinceEnablementMs} ms after the write`;
-          if (s.pressRoute !== 'axpress' || !s.ok) row.problems.push(`second: ${JSON.stringify(s)}`);
-          if (!row.second.page.once) row.problems.push(`second page ${JSON.stringify(row.second.page.counts)}`);
-          if (!row.second.windows.kept) row.problems.push(`second windows ${JSON.stringify(row.second.windows)}`);
-          row.pass = row.problems.length === 0;
-          apps[apps.indexOf(old)] = app;
+          for (let n = 1; n <= FRESH_TRIES && row.pass === undefined; n++) {
+            await end(current.pid);
+            const app = await start(old.id === 'chrome' ? 'chrome' : 'electron', `${old.id === 'chrome' ? 'chrome' : 'frameless'}-fresh${n}`, old.id !== 'chrome');
+            current = app;
+            await rewatch([person, ...apps.filter(a => a !== old).map(a => a.pid), app.pid]);
+            await sleep(1_500);
+            if (!personInFront()) { activate('TextEdit'); await waitFor(personInFront, 'TextEdit did not come back', 10_000); await sleep(800); }
+            const point = targetPoint(server.layouts[app.label], 'rdiv');
+            const observed = Date.now();
+            const first = await engineClick(app, point, 1_500);
+            await sleep(SETTLE_MS);
+            const t = {first: {sinceObservationMs: first.start - observed, answer: {ok: first.answer.ok, errorName: first.answer.errorName ?? null, ...brief(first.answer.meta)},
+              page: countEvents(server.events, {app: app.label, from: first.start - 50, to: first.end + SETTLE_MS, target: 'rdiv'})}};
+            await sleep(AFTER_MS);
+            t.first.windows = windowReadings(watch.lines, {start: first.start, end: first.end, target: app.pid, person});
+            row.tries.push(t);
+            const f = t.first.answer;
+            if (f.pressSinceEnablementMs === null) { row.pass = false; row.problems = [`try ${n}: the first answer carries no pressSinceEnablementMs: ${JSON.stringify(f)}`]; break; }
+            if (f.pressSinceEnablementMs >= 3_500) { t.inconclusive = `the first decision came ${f.pressSinceEnablementMs} ms after the write`; continue; }
+            await repair(app);
+            await sleep(Math.max(0, observed + 4_500 - Date.now()));
+            const second = await engineClick(app, point);
+            await sleep(SETTLE_MS);
+            t.second = {answer: {ok: second.answer.ok, errorName: second.answer.errorName ?? null, ...brief(second.answer.meta)},
+              page: countEvents(server.events, {app: app.label, from: second.start - 50, to: second.end + SETTLE_MS, target: 'rdiv'})};
+            await sleep(AFTER_MS);
+            t.second.windows = windowReadings(watch.lines, {start: second.start, end: second.end, target: app.pid, person});
+            row.problems = judgeFresh(t, person);
+            row.pass = row.problems.length === 0;
+          }
+          if (row.pass === undefined) { row.pass = false; row.problems = [`inconclusive on all ${FRESH_TRIES} fresh processes: every first decision came 3.5 s or more after the write`]; }
+          apps[apps.indexOf(old)] = current;
         } catch (error) {
           row.pass = false;
           row.problems = [`problem: ${String(error.message).slice(0, 300)}`];
+          apps[apps.indexOf(old)] = current;
         }
         report.fresh.push(row);
         process.stderr.write(`page-press-fresh: ${JSON.stringify(row)}\n`);
@@ -557,9 +615,8 @@ export async function main(argv = process.argv.slice(2)) {
         await engineCells(frameless);
       }
     }
-    const judged = [...report.rows, ...report.fresh];
-    // A document cell the engine would answer success for, with nothing on its target, fails the run (ruling 1647).
-    report.result = judged.length && judged.every(r => r.pass) && !report.documents.some(d => d.misreport) ? 'PASS' : 'FAIL';
+    report.verdicts = phaseVerdicts(report, phases, {documentTrials: plannedDocumentTrials(apps.length)});
+    report.result = Object.values(report.verdicts).every(v => v.pass) ? 'PASS' : 'FAIL';
     return report.result === 'PASS' ? 0 : 1;
   } catch (error) {
     report.problem = String(error.stack ?? error.message).slice(0, 1_200);
@@ -582,7 +639,7 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 export function render(report) {
-  const lines = [`# page-press (#654 phase 2(b)): ${report.result ?? '?'}`, '',
+  const lines = [`# page-press (#654 phase 2(b)): ${report.result ?? '?'}`, '', ...Object.entries(report.verdicts ?? {}).map(([k, v]) => `- ${k}: ${v.pass ? 'PASS' : 'FAIL'} (${v.why})`),
     `- engine ${report.engine?.engineVersion ?? '?'} build ${String(report.engine?.build ?? '?').slice(0, 12)}; Chrome for Testing ${report.chrome?.version ?? '?'}; Electron ${report.electron?.electronVersion ?? '?'}`];
   if (report.problem) lines.push(`- problem: ${report.problem}`);
   lines.push('', '| app | cell | rep | expect | answer | md/mu/click | windows | clientX/Y (agent; centre) | verdict |', '|---|---|---|---|---|---|---|---|---|');
@@ -592,7 +649,10 @@ export function render(report) {
   }
   if (report.fresh?.length) {
     lines.push('', '## fresh');
-    for (const f of report.fresh) lines.push(`- ${f.app}: ${f.pass ? 'PASS' : `FAIL ${(f.problems ?? []).join('; ')}`}; first ${JSON.stringify(f.first?.answer ?? null)}; second ${JSON.stringify(f.second?.answer ?? null)}${f.noVerdictFirst ? `; ${f.noVerdictFirst}` : ''}`);
+    for (const f of report.fresh) {
+      const t = f.tries?.at(-1);
+      lines.push(`- ${f.app}: ${f.pass ? 'PASS' : `FAIL ${(f.problems ?? []).join('; ')}`}; tries ${f.tries?.length ?? 0}; first ${JSON.stringify(t?.first?.answer ?? null)}; second ${JSON.stringify(t?.second?.answer ?? null)}`);
+    }
   }
   if (report.documents?.length) {
     lines.push('', '## document (ruling 1647, measured)', '', '| app | kind | delay | target | hit ms | walk | declined | pressed | axError | clicks | false success | engine answer |', '|---|---|---|---|---|---|---|---|---|---|---|---|');

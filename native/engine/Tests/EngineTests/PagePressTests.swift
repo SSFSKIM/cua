@@ -30,10 +30,19 @@ final class PagePressTests: XCTestCase {
 
   /// Every read the walk made, counted.
   private var reads = 0
+  /// Every child the scan fetched, counted.
+  private var fetched = 0
 
   private var live: PagePressReads<Node> {
     PagePressReads(role: { self.reads += 1; return $0.role }, parent: { self.reads += 1; return $0.parent },
-                   children: { self.reads += 1; return $0.childrenUnreadable ? nil : $0.children }, actions: { self.reads += 1; return $0.actions },
+                   childCount: { self.reads += 1; return $0.childrenUnreadable ? nil : $0.children.count },
+                   children: { node, max in
+                     self.reads += 1
+                     guard !node.childrenUnreadable else { return nil }
+                     let some = Array(node.children.prefix(max))
+                     self.fetched += some.count
+                     return some
+                   }, actions: { self.reads += 1; return $0.actions },
                    editable: { $0.editable }, canvas: { $0.canvas }, loaded: { $0.loaded }, busy: { $0.busy })
   }
 
@@ -120,12 +129,68 @@ final class PagePressTests: XCTestCase {
     let unreadActions = Node("AXGroup", press: true, parent: page())
     Node("AXStaticText", parent: unreadActions).actions = nil
     XCTAssertEqual(declined(unreadActions), .containerUnread)
+    // A wide list is counted, never fetched, past the bound.
     let wide = Node("AXGroup", press: true, parent: page())
-    for _ in 0...pagePressDescendantBound { Node("AXStaticText", parent: wide) }
+    for _ in 0...pagePressDescendantBound * 5 { Node("AXStaticText", parent: wide) }
+    fetched = 0
     XCTAssertEqual(declined(wide), .containerUnread, "past the bound: unknown, never taken for none")
+    XCTAssertEqual(fetched, 0)
     let atBound = Node("AXGroup", press: true, parent: page())
     for _ in 0..<pagePressDescendantBound { Node("AXStaticText", parent: atBound) }
     XCTAssertTrue(pressed(atBound) === atBound)
+    // Declined as soon as the nodes read and waiting would pass the bound: here at the second level, its first wide
+    // child counted and not fetched.
+    let deep = Node("AXGroup", press: true, parent: page())
+    let rows = (0..<10).map { _ in Node("AXGroup", parent: deep) }
+    for _ in 0..<pagePressDescendantBound { Node("AXStaticText", parent: rows[0]) }
+    fetched = 0
+    XCTAssertEqual(declined(deep), .containerUnread)
+    XCTAssertEqual(fetched, 10, "the ten rows, never the wide row's children")
+  }
+
+  // MARK: Icons (the high review's finding 4)
+
+  func testAnIconClimbsOnlyToAControlOrAnItem() {
+    // A gallery's plain group whose listener reads which image was clicked: route 4, the click posted on the image.
+    let gallery = Node("AXGroup", press: true, parent: page())
+    XCTAssertEqual(declined(Node("AXImage", parent: gallery)), .imageDelegated)
+    XCTAssertEqual(declined(Node("AXImage", parent: Node("AXStaticText", parent: gallery))), .imageDelegated, "through text too")
+    // A control or an item takes the press: a button, a link, a tree item (AXRow), a cell, a menu item, a tab, a radio
+    // button, a checkbox, a list item (an AXGroup in an AXList).
+    for role in ["AXButton", "AXLink", "AXRow", "AXCell", "AXMenuItem", "AXTab", "AXRadioButton", "AXCheckBox"] {
+      let control = Node(role, press: true, parent: page())
+      XCTAssertTrue(pressed(Node("AXImage", parent: control)) === control, role)
+    }
+    let item = Node("AXGroup", press: true, parent: Node("AXList", parent: page()))
+    XCTAssertTrue(pressed(Node("AXImage", parent: item)) === item, "a list item")
+    // Text keeps its climb to a group.
+    XCTAssertTrue(pressed(Node("AXStaticText", parent: gallery)) === gallery)
+  }
+
+  // MARK: An element token's hit (the high review's finding 1)
+
+  private func elementDecision(token: Node, hit: Node) -> Result<PagePressTarget<Node>, PagePressDecline> {
+    var walk: [String] = []
+    return pagePressElementDecision(token: token, hit: hit, same: { $0 === $1 }, settled: true, reads: live, walk: &walk)
+  }
+
+  func testAnElementTokensNestedHitMustReachTheSameNode() {
+    // A clickable row whose point hits a range input inside it: the pointer route, as main posts at the slider.
+    let row = Node("AXRow", press: true, parent: Node("AXOutline", parent: page()))
+    let slider = Node("AXSlider", parent: row)
+    guard case .failure(.nestedHit) = elementDecision(token: row, hit: slider) else { return XCTFail("a nested slider was not kept on the pointer route") }
+    // A nested group with no handler of its own between the hit and the row: the same.
+    let wrapper = Node("AXGroup", parent: row)
+    guard case .failure(.nestedHit) = elementDecision(token: row, hit: Node("AXStaticText", parent: wrapper)) else { return XCTFail("nested group") }
+    // Its label's text or icon reaches the row: pressed.
+    guard case .success(let found) = elementDecision(token: row, hit: Node("AXStaticText", parent: row)), found.element === row else { return XCTFail("label") }
+    guard case .success = elementDecision(token: row, hit: row) else { return XCTFail("the hit is the token") }
+    // A token that is the label itself climbs to the row, and so does its hit.
+    let label = Node("AXStaticText", parent: row)
+    guard case .success(let viaLabel) = elementDecision(token: label, hit: label), viaLabel.element === row else { return XCTFail("label token") }
+    // A hit elsewhere (another row's text) is not this token's.
+    let other = Node("AXRow", press: true, parent: Node("AXOutline", parent: page()))
+    guard case .failure(.nestedHit) = elementDecision(token: row, hit: Node("AXStaticText", parent: other)) else { return XCTFail("other row") }
   }
 
   func testPositionalRolesAndACanvasAreNeverPressedForACoordinateClick() {
@@ -142,8 +207,9 @@ final class PagePressTests: XCTestCase {
     let drawn = Node("AXImage", parent: holder)
     drawn.canvas = true
     XCTAssertEqual(declined(drawn), .positional)
-    // An image is no canvas.
-    XCTAssertTrue(pressed(Node("AXImage", parent: holder)) === holder)
+    // An image is no canvas: inside a button it presses the button.
+    let button = Node("AXButton", press: true, parent: page())
+    XCTAssertTrue(pressed(Node("AXImage", parent: button)) === button)
     // Chrome 155 and Electron 44 give a canvas and an image the same role and description; only an image has a URL.
     XCTAssertTrue(pageCanvasReads(role: "AXImage", url: nil))
     XCTAssertTrue(pageCanvasReads(role: "AXImage", url: ""))

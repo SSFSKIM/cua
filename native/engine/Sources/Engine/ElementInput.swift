@@ -402,7 +402,9 @@ extension Engine {
                                            engine: pointer.engine)
           pointer.elementRoute = webAreaPress(hit, button: button, count: count, point: point, windowID: pointing.windowID, app: app,
                                               appPid: appPid, guarding: guarding, context: context,
-                                              pagePress: pressable ? (pointing.element, false) : nil)
+                                              pagePress: pressable ? .element(token: pointing.element, hit: hit, targetHolds: { [self] in
+            elementTargetHolds(pointing, point: point, identity: identity)
+          }) : nil)
         }
       case .focusPress:
         // #315 (ruling 1cd6ed32): set_value's and select_text's fallback on a Gecko page focuses the field by its press.
@@ -436,16 +438,7 @@ extension Engine {
     let automatic = assist?.reason == .autoForeground
     // #654: the automatic assist's target check: the element read again, its clickable point, window and frame the same
     // and not covered, and its identity the token's (a virtualized list reuses a handle and its bounds for another row).
-    func fallbackTargetHolds() -> Bool {
-      let again = ElementPointing(pointing.element, owner: owner)
-      guard again.point == point, again.windowFrame == pointing.windowFrame, again.windowID == pointing.windowID,
-            !again.relation.covered else { return false }
-      guard let identity else { return true }
-      guard let data = ElementSource().data(pointing.element) else { return false }
-      // Its value ignored (a control's changes with use), but a static text's, which can be its only label.
-      return ElementIdentity(data, pid: identity.pid).matches(identity, ignoringValue: identity.role != kAXStaticTextRole as String, sameElement: true,
-                                                              ignoringPlaceholder: true)
-    }
+    func fallbackTargetHolds() -> Bool { elementTargetHolds(pointing, point: point, identity: identity) }
     try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
       try deliverClick(target, route: route, button: button, count: count, activation: route == .activation ? activation() : nil,
                        activations: heldActivations,
@@ -559,7 +552,7 @@ extension Engine {
                     appPid: pid_t, guarding: InterventionGuard, context: ExecutionContext,
                     stalePoint: StalePointGate<AXUIElement>? = nil,
                     popUpPress: PopUpPressChecks? = nil,
-                    pagePress: (start: AXUIElement, coordinate: Bool)? = nil) -> ((inout InputMeta) throws -> Void)? {
+                    pagePress: PagePressStart? = nil) -> ((inout InputMeta) throws -> Void)? {
     guard button == .left, count == 1 else { return nil }
     let engine = webAccessibility.pageEngine(app.appPath)
     var walk: [String] = []
@@ -586,7 +579,7 @@ extension Engine {
         }
       }
       if let pagePress, why == .roleNotAllowed || why == .incompleteAncestry {
-        return pagePressRoute(from: pagePress.start, coordinate: pagePress.coordinate, point: point, windowID: windowID, app: app, appPid: appPid,
+        return pagePressRoute(from: pagePress, point: point, windowID: windowID, app: app, appPid: appPid,
                               guarding: guarding, context: context, stalePoint: stalePoint) { meta in refused(why, &meta) }
       }
       return { meta in
@@ -633,13 +626,28 @@ extension Engine {
     }
   }
 
+  /// Whether an element click's target still holds (#654): the element read again, its clickable point, window and frame
+  /// the same and not covered, and its identity the token's (a virtualized list reuses a handle and its bounds for
+  /// another row). Phase 1's automatic route 4 and the page press both check it before they deliver.
+  func elementTargetHolds(_ pointing: ElementPointing, point: CGPoint, identity: ElementIdentity?) -> Bool {
+    let again = ElementPointing(pointing.element, owner: pointing.owner)
+    guard again.point == point, again.windowFrame == pointing.windowFrame, again.windowID == pointing.windowID,
+          !again.relation.covered else { return false }
+    guard let identity else { return true }
+    guard let data = ElementSource().data(pointing.element) else { return false }
+    // Its value ignored (a control's changes with use), but a static text's, which can be its only label.
+    return ElementIdentity(data, pid: identity.pid).matches(identity, ignoringValue: identity.role != kAXStaticTextRole as String, sameElement: true,
+                                                            ignoringPlaceholder: true)
+  }
+
   /// The page press (#654 phase 2(b), PagePress.swift) as #282's element route, decided when the route runs, nothing
   /// posted before: declined (`pressRouteDeclined`, the walks recorded by `declined`) as `backgroundClickRefused`, which
   /// the click's automatic route 4 then carries; else the node's AXPress as an element click's (`elementActionClick`: the
-  /// focus hold when the app does not believe it has focus, the stale-point guard's checks for a coordinate click),
-  /// recorded `pressRoute: "axpress"`, answered as #282's allowlisted press is: success on the action's success, a
-  /// value-checked role by its value (`pressConfirmingValue`).
-  func pagePressRoute(from start: AXUIElement, coordinate: Bool, point: CGPoint, windowID: CGWindowID?, app: ResolvedApp, appPid: pid_t,
+  /// focus hold when the app does not believe it has focus), recorded `pressRoute: "axpress"`, answered as #282's
+  /// allowlisted press is: success on the action's success, a value-checked role by its value (`pressConfirmingValue`).
+  /// The target is checked again at the action boundary, after the scan and any hold, whether a hold ran or not (the high
+  /// review's finding 2): a coordinate click's by the stale-point guard run again, an element token's by `targetHolds`.
+  func pagePressRoute(from start: PagePressStart, point: CGPoint, windowID: CGWindowID?, app: ResolvedApp, appPid: pid_t,
                       guarding: InterventionGuard, context: ExecutionContext, stalePoint: StalePointGate<AXUIElement>?,
                       declined record: @escaping (inout InputMeta) -> Void) -> (inout InputMeta) throws -> Void {
     let engine = webAccessibility.pageEngine(app.appPath)
@@ -650,20 +658,34 @@ extension Engine {
       if let attempt { meta.pressSinceEnablementMs = Int((now - attempt).rounded()) }
       let settled = pagePressSettled(lastEnablementAttempt: attempt, now: now)
       var walk: [String] = []
-      let decision = pagePressDecision(start, coordinate: coordinate, settled: settled, reads: .live, walk: &walk)
+      let decision: Result<PagePressTarget<AXUIElement>, PagePressDecline>
+      switch start {
+      case .coordinate(let hit):
+        decision = pagePressDecision(hit, coordinate: true, settled: settled, reads: .live, walk: &walk)
+      case .element(let token, let hit, _):
+        decision = pagePressElementDecision(token: token, hit: hit, same: { CFEqual($0, $1) }, settled: settled, reads: .live, walk: &walk)
+      }
       guard case .success(let target) = decision else {
         record(&meta)
         if case .failure(let why) = decision { meta.pressRouteDeclined = why }
         if !walk.isEmpty { meta.elementClick?.pressWalk = walk }
         throw backgroundClickRefused(app.displayName, engine: engine)
       }
-      try checkStalePoint(stalePoint, pressing: target.element, waited: false, meta: &meta)
       let owner = ownerPid(of: target.element, fallback: appPid)
       try refuseForbiddenOwner(owner)
       actionTargets(owner, app: app, connection: context.connection)
       meta.pressRoute = "axpress"
       meta.elementClick = ElementClickRecord(plan: .action(kAXPressAction), reason: .webArea, hit: nil, pressedRole: target.role,
                                              pressedAncestor: target.climbed, pressWalk: walk)
+      // At the action boundary, whether a focus hold ran or not.
+      let finalCheck: (_ afterHold: Bool, _ meta: inout InputMeta) throws -> Void = { afterHold, meta in
+        if let stalePoint {
+          let checked = stalePoint.check(target.element, waited: true, afterActivation: afterHold, now: monotonicMilliseconds, reads: .live)
+          meta.stalePoint = checked.record
+          if let refusal = checked.refusal { throw refusal }
+        }
+        if case .element(_, _, let targetHolds) = start, !targetHolds() { throw pagePressTargetChanged(app.displayName) }
+      }
       let sleep: (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) }
       try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(target.role), role: target.role,
                                readValue: { attribute(target.element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
@@ -672,8 +694,7 @@ extension Engine {
         try pagePressConfirmed(app: app.displayName, press: {
           try elementActionClick(target.element, owner: owner, action: kAXPressAction,
                                  route: actionRoute(owner: owner, app: app, connection: context.connection), point: point, windowID: windowID,
-                                 app: app, appPid: appPid, guarding: guarding, context: context,
-                                 finalCheck: finalStalePointCheck(stalePoint, pressing: target.element), meta: &meta)
+                                 app: app, appPid: appPid, guarding: guarding, context: context, finalCheck: finalCheck, meta: &meta)
         }, held: { pagePressHeld(target, reads: .live, now: monotonicMilliseconds, sleep: sleep) })
       }
     }

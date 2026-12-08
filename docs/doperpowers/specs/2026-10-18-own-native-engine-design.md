@@ -9870,6 +9870,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       judged by the engine's own watch (`pagePressHeld`), and the gate judges each requested phase on its own evidence (a
       trial without a decision is missing evidence, never a decline; a fresh trial whose first decision came 3.5 s or
       more after the write is inconclusive and runs again on another fresh process).
+    - Hosted, after these, run 48018323719 on 40a861f54: engine 96 of 96 cells (the gallery's image by route 4,
+      `imageDelegated`, on Chrome and the frameless fixture; the icon in a tree item by AXPress), fresh 2 of 2 (each on
+      its first process, 2528 and 2510 ms after the write), document 96 trials with evidence, 86 pressed, none misreported.
   - Freshness (binds): no press within 3.5 s of the engine's own enablement write attempt
     (`WebAccessibility.lastEnablementAttempt`, accepted or not); an app the engine found enabled counts as settled.
     Advertising AXPress is no readiness signal: Electron's provisional tree advertised it 45-67 ms after the write and

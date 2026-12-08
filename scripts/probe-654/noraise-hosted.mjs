@@ -61,6 +61,12 @@ const CANDIDATES = Object.freeze([
   {id: 'ax-point-guarded', kind: 'probe', mode: 'ax-point', guard: 'on'},
   {id: 'axpress', kind: 'probe', mode: 'axpress'},
 ]);
+// The second pass (React, roles, the fresh-AX bound): the strict AXPress cells and the ladder's steps (ms after the
+// enablement write; `signal`: press as soon as the target advertises AXPress).
+const PASS2_CELLS = Object.freeze(['link', 'button', 'div', 'plain', 'ptree', 'plist', 'rdiv', 'rbutton', 'rlink', 'rtree', 'rlist']);
+const LADDER = Object.freeze([100, 200, 400, 800, 1600, 3200, 'signal']);
+const LADDER_SAMPLES = 4;
+const LADDER_TARGETS = Object.freeze(['link', 'button', 'div']);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(test, what, boundMs = 20_000) {
   for (const t0 = Date.now(); ;) {
@@ -74,13 +80,21 @@ async function waitFor(test, what, boundMs = 20_000) {
 export const PAGE = `<!doctype html>
 <html lang="en" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>noraise page</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;font:18px -apple-system,sans-serif;background:#f4f4f4}
-[data-t]{position:absolute;left:40px;width:300px;height:80px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
-#link{top:20px;background:#e3ecff;color:#123}#button{top:120px;font-size:18px}#div{top:220px;background:#dff3e3;cursor:default}#plain{top:320px;background:#eee;cursor:default}</style>
+[data-t]{position:absolute;left:40px;width:300px;height:60px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:default}
+ul{margin:0;padding:0;list-style:none}
+#link{top:20px;background:#e3ecff;color:#123}#button{top:90px;font-size:18px}#div{top:160px;background:#dff3e3}#plain{top:230px;background:#eee}
+#ptree{top:300px;background:#f3e9dc}#plist{top:370px;background:#ece0f3}
+#rroot [data-t]{left:380px}#rdiv{top:20px;background:#dff3e3}#rbutton{top:90px;font-size:18px}#rlink{top:160px;background:#e3ecff;color:#123}
+#rtree{top:230px;background:#f3e9dc}#rlist{top:300px;background:#ece0f3}</style>
 </head><body>
 <a id="link" data-t="link" href="#l">Link target</a>
 <button id="button" data-t="button" type="button">Button target</button>
 <div id="div" data-t="div">Div target</div>
 <div id="plain" data-t="plain">Plain div, no handler</div>
+<ul role="tree" aria-label="Plain tree"><li id="ptree" data-t="ptree" role="treeitem">Tree item</li></ul>
+<ul aria-label="Plain list"><li id="plist" data-t="plist">List item</li></ul>
+<div id="rroot"></div>
+<script src="/react.js"></script><script src="/react-dom.js"></script>
 <script>
 const app = new URLSearchParams(location.search).get('app') || '?';
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({app, ...body}));
@@ -90,12 +104,31 @@ for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']
   if (type === 'click' && el && el.tagName === 'A') e.preventDefault();
 }, true);
 document.getElementById('div').addEventListener('click', () => {});
+document.getElementById('ptree').addEventListener('click', () => {});
+document.getElementById('plist').addEventListener('click', () => {});
+// React 18 mounted with createRoot: onClick handlers live on the root container (React's delegation), none on the elements.
+if (window.React && window.ReactDOM && ReactDOM.createRoot) {
+  const e = React.createElement, noop = () => {};
+  const App = () => e(React.Fragment, null,
+    e('div', {id: 'rdiv', 'data-t': 'rdiv', onClick: noop}, 'React div'),
+    e('button', {id: 'rbutton', 'data-t': 'rbutton', type: 'button', onClick: noop}, 'React button'),
+    e('a', {id: 'rlink', 'data-t': 'rlink', href: '#r', onClick: ev => ev.preventDefault()}, 'React link'),
+    e('ul', {role: 'tree', 'aria-label': 'React tree'}, e('li', {id: 'rtree', 'data-t': 'rtree', role: 'treeitem', onClick: noop}, 'React tree item')),
+    e('ul', {'aria-label': 'React list'}, e('li', {id: 'rlist', 'data-t': 'rlist', onClick: noop}, 'React list item')));
+  ReactDOM.createRoot(document.getElementById('rroot')).render(e(App));
+  window.__react = React.version;
+}
 const layout = () => {
   const rects = {};
   for (const el of document.querySelectorAll('[data-t]')) { const r = el.getBoundingClientRect(); rects[el.dataset.t] = {x: r.left, y: r.top, width: r.width, height: r.height}; }
   send('/layout', {screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight, rects, at: Date.now()});
 };
-addEventListener('load', () => { layout(); send('/event', {type: 'load', target: 'none', isTrusted: true, at: Date.now()}); });
+addEventListener('load', () => setTimeout(() => {
+  layout();
+  const el = document.getElementById('rdiv');
+  const ownHandler = el ? {onclick: typeof el.onclick, keys: Object.keys(el).filter(k => k.startsWith('__react')).length} : null;
+  send('/event', {type: 'load', target: 'none', isTrusted: true, at: Date.now(), react: window.__react ?? null, rdiv: ownHandler});
+}, 300));
 addEventListener('resize', layout);
 setInterval(layout, 3000);
 </script></body></html>
@@ -104,6 +137,13 @@ setInterval(layout, 3000);
 async function pageServer() {
   const events = [], layouts = {};
   const server = createServer((request, response) => {
+    if (request.method === 'GET' && (request.url === '/react.js' || request.url === '/react-dom.js')) {
+      const dir = process.env.NORAISE_REACT;
+      const file = dir && join(dir, request.url === '/react.js' ? 'react/umd/react.production.min.js' : 'react-dom/umd/react-dom.production.min.js');
+      if (file && fs.existsSync(file)) { response.writeHead(200, {'content-type': 'text/javascript'}); response.end(fs.readFileSync(file)); }
+      else { response.writeHead(404); response.end(); }
+      return;
+    }
     if (request.method === 'GET' && (request.url === '/' || request.url.startsWith('/?'))) {
       response.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
       response.end(PAGE);
@@ -195,7 +235,7 @@ export function countEvents(events, {app, from, to, target}) {
 }
 
 export async function main(argv = process.argv.slice(2)) {
-  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, only: {type: 'string'}, cells: {type: 'string'}}});
+  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, only: {type: 'string'}, cells: {type: 'string'}, pass: {type: 'string'}}});
   const only = values.only ? values.only.split(',') : null, cells = values.cells ? values.cells.split(',') : CELLS;
   if (!values.out) { console.error('usage: noraise-hosted.mjs --out <dir>'); return 2; }
   assertGithubHosted(process.env, process.platform, 'the noraise spike');
@@ -307,11 +347,11 @@ export async function main(argv = process.argv.slice(2)) {
       }
       return {start, end: Date.now(), answer, screenshotPoint: {x, y}};
     };
-    const probeClick = async (candidate, app, point) => {
+    const probeClick = async (candidate, app, point, target = null, extra = []) => {
       const dir = fs.mkdtempSync(join(scratch, 'probe-'));
       const file = join(dir, 'out.json');
       const probeArgs = ['--probe', 'noraise', '--mode', candidate.mode, '--pid', String(app.pid), '--x', String(point.x), '--y', String(point.y), '--user-pid', String(textEditPid),
-        ...(candidate.guard ? ['--guard', candidate.guard] : [])];
+        ...(candidate.guard ? ['--guard', candidate.guard] : []), ...(candidate.strict && target ? ['--target-id', target] : []), ...extra];
       const launchAt = Date.now();
       execFileSync('/usr/bin/open', ['-n', '-g', '--stdout', file, '--stderr', join(dir, 'err.txt'), '-a', bundle, '--args', ...probeArgs], {stdio: 'ignore', timeout: 15_000});
       const answer = await waitFor(() => {
@@ -330,7 +370,7 @@ export async function main(argv = process.argv.slice(2)) {
         if (!point) throw new Error(`no layout for ${app.id}`);
         row.point = point;
         await sleep(QUIET_MS);
-        const done = await click(point);
+        const done = await click(point, target);
         await sleep(SETTLE_MS);
         Object.assign(row, {start: done.start, end: done.end, answer: done.answer, ...(done.launchAt ? {launchAt: done.launchAt} : {}), ...(done.screenshotPoint ? {screenshotPoint: done.screenshotPoint} : {})});
         row.page = countEvents(server.events, {app: app.id, from: (done.launchAt ?? done.start) - 50, to: done.end + SETTLE_MS, target});
@@ -344,6 +384,76 @@ export async function main(argv = process.argv.slice(2)) {
       process.stderr.write(`noraise: ${row.app} ${row.candidate} ${row.cell} #${row.rep}: ${row.problem ?? `page ${JSON.stringify(row.page?.counts)} kept ${row.windows?.kept}`}\n`);
       write();
     };
+
+    if (values.pass === 'second') {
+      report.pass = 'second';
+      report.react = server.events.filter(e => e.type === 'load').map(e => ({app: e.app, react: e.react ?? null, rdiv: e.rdiv ?? null}));
+      const strict = {id: 'axpress-strict', kind: 'probe', mode: 'axpress', strict: true};
+      for (const app of apps) {
+        try { await reset(app); } catch (error) { report.problems.push(`${app.id} strict: reset: ${error.message}`); continue; }
+        // The enablement first, outside every judged cell (a press at the plain div, which nothing presses), then the tree's time.
+        const warm = targetPoint(server.layouts[app.id], 'plain');
+        if (warm) report[`${app.id}Warm`] = (await probeClick(strict, app, warm, 'plain')).answer;
+        await sleep(4_000);
+        for (const target of PASS2_CELLS) for (let rep = 1; rep <= REPS; rep++) await runCell({app, candidate: strict, target, rep, click: (point, t) => probeClick(strict, app, point, t)});
+      }
+      // The fresh-AX ladder: each sample a new instance (its own profile), the probe its first Accessibility client.
+      report.fresh = [];
+      const bundleOf = app => (app.id === 'chrome' ? CHROME_FOR_TESTING_BUNDLE_ID : FIXTURE_BUNDLE_ID);
+      const freshLaunch = async (app, label) => {
+        const before = new Set(runningApps(bundleOf(app)).map(a => a.pid));
+        const url = `${server.url}?app=${label}`;
+        const dir = join(scratch, `fresh-${label}`);
+        if (app.id === 'chrome') {
+          fs.mkdirSync(join(dir, 'Default'), {recursive: true, mode: 0o700});
+          fs.writeFileSync(join(dir, 'Default', 'Preferences'), JSON.stringify(chromePreferences()), {mode: 0o600});
+          const a = chromeArgs({userDataDir: dir, url, placement: CHROME_FRAME});
+          a.splice(-1, 0, ...CHROME_KEEP_RUNNING);
+          execFileSync('/usr/bin/open', ['-n', '-g', '-a', placed.appPath, '--args', ...a], {stdio: 'ignore', timeout: 30_000});
+        } else {
+          fs.mkdirSync(dir, {recursive: true, mode: 0o700});
+          execFileSync('/usr/bin/open', ['-n', '-g', '-a', built.appPath, '--args', `--cua-fixture-user-data=${dir}`, `--cua-fixture-bounds=${b.x},${b.y},${b.width},${b.height}`, `--cua-fixture-url=${url}`],
+            {stdio: 'ignore', timeout: 30_000});
+        }
+        await waitFor(() => server.events.some(e => e.app === label && e.type === 'load'), `the fresh ${app.id} page did not load`, 90_000);
+        return waitFor(() => runningApps(bundleOf(app)).map(a => a.pid).find(pid => !before.has(pid)), `the fresh ${app.id} did not register`);
+      };
+      const end = async pid => {
+        try { process.kill(pid, 'SIGTERM'); } catch {}
+        const gone = await (async () => { for (let i = 0; i < 40; i++) { try { process.kill(pid, 0); } catch { return true; } await sleep(250); } return false; })();
+        if (!gone) try { process.kill(pid, 'SIGKILL'); } catch {}
+      };
+      let n = 0;
+      for (const app of apps) for (const step of LADDER) for (let k = 0; k < LADDER_SAMPLES; k++) {
+        const target = LADDER_TARGETS[k % LADDER_TARGETS.length], label = `${app.id}F${++n}`;
+        const row = {app: app.id, step, k: k + 1, target, label};
+        let pid = null;
+        try {
+          pid = await freshLaunch(app, label);
+          row.pid = pid;
+          await sleep(1_500);
+          if (!personInFront()) { activateApp('TextEdit'); await waitFor(personInFront, 'TextEdit did not come back', 10_000); await sleep(500); }
+          const point = targetPoint(server.layouts[label], target);
+          if (!point) throw new Error('no layout');
+          const done = await probeClick(strict, {...app, pid}, point, target, step === 'signal' ? ['--until-advertised', 'on'] : ['--delay', String(step)]);
+          await sleep(SETTLE_MS);
+          const a = done.answer;
+          row.page = countEvents(server.events, {app: label, from: (a.enabledAt ?? done.launchAt) - 50, to: (a.doneAt ?? Date.now()) + SETTLE_MS, target});
+          row.answer = {advertised: a.advertised ?? null, axError: a.axError ?? null, error: a.error ?? null, pressMsAfterEnable: a.pressMsAfterEnable ?? null, readyMs: a.readyMs ?? null,
+            pressedId: a.pressedId ?? null, hit: a.pageHit?.role ?? null, walk: (a.walk ?? []).map(w => `${w.role}${w.id ? `#${w.id}` : ''}${w.press ? '*' : ''}`).join('>'), exitStatus: a.exitStatus};
+          row.falseSuccess = a.axError === 0 && row.page.none;
+          row.deliveredOnce = row.page.once;
+        } catch (error) {
+          row.problem = String(error.message).slice(0, 300);
+        } finally {
+          if (pid) await end(pid);
+        }
+        report.fresh.push(row);
+        process.stderr.write(`noraise-fresh: ${JSON.stringify(row)}\n`);
+        write();
+      }
+      return 0;
+    }
 
     for (const app of apps) {
       for (const candidate of CANDIDATES.filter(c => !only || only.includes(c.id))) {
@@ -408,13 +518,16 @@ return {png, w, h, x, y, t0, t1: Date.now(), error};`);
     // The answers in the log too (ci-kit keeps a passing gate's artifacts only when they upload).
     for (const r of report.rows) process.stdout.write(`noraise-answer: ${JSON.stringify({app: r.app, candidate: r.candidate, cell: r.cell, rep: r.rep, page: r.page, windows: r.windows, answer: r.answer && {...r.answer, meta: undefined}})}\n`);
     process.stdout.write(`noraise-vendor: ${JSON.stringify(report.vendor)}\n`);
+    for (const f of report.fresh ?? []) process.stdout.write(`noraise-fresh-row: ${JSON.stringify(f)}\n`);
+    if (report.react) process.stdout.write(`noraise-react: ${JSON.stringify(report.react)}\n`);
+    for (const k of ['chromeWarm', 'electronWarm']) if (report[k]) process.stdout.write(`noraise-${k}: ${JSON.stringify(report[k])}\n`);
   }
 }
 
 const brief = a => {
   if (!a) return '?';
   if (a.mode) {  // a probe
-    if (a.mode === 'axpress') return `AXPress ${a.axError ?? a.error ?? '?'} on ${a.pressed?.role ?? '?'} (hit ${a.pageHit?.role ?? '?'}, waited ${Math.round(a.waitedMs ?? 0)} ms)`;
+    if (a.mode === 'axpress') return `AXPress ${a.axError ?? a.error ?? '?'} on ${a.pressed?.role ?? '?'}${a.pressedId ? `#${a.pressedId}` : ''} (walk ${(a.walk ?? []).map(w => `${w.role}${w.id ? `#${w.id}` : ''}${w.press ? '*' : ''}`).join('>') || a.pageHit?.role || '?'}; ancestor press ${a.ancestorPress ? `${a.ancestorPress.role}#${a.ancestorPress.id}` : 'none'})`;
     return `posted; arm ${a.armHit?.role ?? 'none'}${a.activationPointInside === false ? ' (AXActivationPoint outside)' : ''}; guard ${a.guard?.raises ?? '-'} raises ${a.guard?.frontRestores ?? '-'} front restores`;
   }
   if ('inputRoute' in a || 'errorName' in a) return a.ok ? `ok route ${a.inputRoute}${a.foregroundReason ? ` (${a.foregroundReason})` : ''}` : `${a.errorName ?? 'error'} ${a.code ?? ''}`.trim();

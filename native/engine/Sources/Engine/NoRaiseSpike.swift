@@ -101,12 +101,14 @@ enum NoRaiseSpike {
     }
     guard let mode = options["mode"], ["first-native", "ax-point", "axpress"].contains(mode), let pid = options["pid"].flatMap({ pid_t($0) }),
           let x = options["x"].flatMap(Double.init), let y = options["y"].flatMap(Double.init), let user = options["user-pid"].flatMap({ pid_t($0) }) else {
-      return Probe.emit(["error": "usage: --probe noraise --mode first-native|ax-point|axpress --pid <n> --x <x> --y <y> --user-pid <n> [--guard on|off]"], status: 64)
+      return Probe.emit(["error": "usage: --probe noraise --mode first-native|ax-point|axpress --pid <n> --x <x> --y <y> --user-pid <n> [--guard on|off] [--target-id <id>] [--delay <ms>] [--until-advertised on]"], status: 64)
     }
     let guarded = options["guard"] == "on"
     let page = CGPoint(x: x, y: y)
     var out: [String: Any] = ["mode": mode, "guard": guarded, "startedAt": unixMs(), "trusted": AXIsProcessTrusted(), "frontAtStart": any(frontPid().map(Int.init))]
     let app = prepare(AXUIElementCreateApplication(pid))
+    // AXPress touches no window: the enablement is its first Accessibility call on the app (the fresh-AX ladder's clock).
+    if mode == "axpress" { return axpress(app: app, pid: pid, page: page, options: options, out: out) }
     guard let found = targetWindow(app, containing: page) else {
       out["error"] = "no window of the pid holds the point"
       return Probe.emit(out, status: 3)
@@ -115,7 +117,6 @@ enum NoRaiseSpike {
     let windowID = windowNumber(of: window, pid: pid, frame: windowFrame)
     out["windowFrame"] = rectWire(windowFrame)
     out["windowID"] = any(windowID.map(Int.init))
-    if mode == "axpress" { return axpress(app: app, pid: pid, page: page, out: out) }
 
     let activationPoint = point(attribute(window, "AXActivationPoint"))
     out["activationPoint"] = pointWire(activationPoint)
@@ -215,46 +216,83 @@ enum NoRaiseSpike {
     return Probe.emit(out, status: 0)
   }
 
-  static func axpress(app: AXUIElement, pid: pid_t, page: CGPoint, out given: [String: Any]) -> Int32 {
+  /// The second pass (#654 2b: React, roles and the fresh-AX bound). `--target-id <DOM id>`: press only the element of
+  /// that AXDOMIdentifier or a descendant on the hit's walk (never an ancestor), and record every node of the walk to the
+  /// AXWebArea with whether it advertises AXPress. `--delay <ms>`: the fresh-AX ladder: the enablement written first,
+  /// then exactly this long, then one hit-test and the press (no wait for the tree). `--until-advertised on`: after the
+  /// write, poll every 20 ms until the target advertises AXPress (up to 6 s), then press at once.
+  static func axpress(app: AXUIElement, pid: pid_t, page: CGPoint, options: [String: String], out given: [String: Any]) -> Int32 {
     var out = given
+    let targetID = options["target-id"]
+    let delay = options["delay"].flatMap(Double.init)
+    let untilAdvertised = options["until-advertised"] == "on"
+    let enabledAt = unixMs()
+    out["enabledAt"] = enabledAt
     out["euiWrite"] = Int(gatedWrite(app, "AXEnhancedUserInterface", kCFBooleanTrue).rawValue)
     out["manualWrite"] = Int(gatedWrite(app, "AXManualAccessibility", kCFBooleanTrue).rawValue)
-    let waitStart = unixMs()
+    if let delay {
+      let left = delay - (unixMs() - enabledAt)
+      if left > 0 { usleep(UInt32(left * 1000)) }
+    }
+
+    struct Walk { var nodes: [[String: Any]] = []; var press: AXUIElement? = nil; var pressDepth = -1; var targetSeen = false; var ancestorPress: [String: Any]? = nil }
+    func walk(_ hit: AXUIElement) -> Walk {
+      var w = Walk()
+      var node: AXUIElement? = hit
+      var depth = 0
+      while let current = node, depth < 40 {
+        let r = role(current) ?? "?"
+        let id = attribute(current, "AXDOMIdentifier") as? String
+        let presses = (establishedActionNames(of: current) ?? []).contains("AXPress")
+        w.nodes.append(["role": r, "id": any(id), "press": presses])
+        if r == "AXWebArea" { break }
+        if let targetID {
+          if presses, w.press == nil, !w.targetSeen { w.press = current; w.pressDepth = depth }
+          if id == targetID { w.targetSeen = true }
+          else if w.targetSeen, presses, w.ancestorPress == nil { w.ancestorPress = ["role": r, "id": any(id), "depth": depth] }
+        } else if presses, w.press == nil { w.press = current; w.pressDepth = depth; break }
+        node = elementAttribute(current, kAXParentAttribute)
+        depth += 1
+      }
+      if targetID != nil, !w.targetSeen { w.press = nil }
+      return w
+    }
+
     var hit: AXUIElement? = nil
-    while unixMs() - waitStart < 6_000 {
-      if let h = hitTest(application: pid, at: page), inWebArea(h), role(h) != "AXWebArea" { hit = h; break }
-      usleep(100_000)
+    var found = Walk()
+    let waitStart = unixMs()
+    if delay != nil {
+      hit = hitTest(application: pid, at: page)
+      if let h = hit { found = walk(h) }
+    } else {
+      while unixMs() - waitStart < 6_000 {
+        if let h = hitTest(application: pid, at: page), inWebArea(h), role(h) != "AXWebArea" {
+          hit = h
+          found = walk(h)
+          if !untilAdvertised || found.press != nil { break }
+        }
+        usleep(untilAdvertised ? 20_000 : 100_000)
+      }
     }
+    out["readyMs"] = unixMs() - enabledAt
     out["waitedMs"] = unixMs() - waitStart
-    out["pageHit"] = describe(hit ?? hitTest(application: pid, at: page))
-    guard let hit else {
-      out["error"] = "the point never hit an element inside a web area"
-      out["doneAt"] = unixMs()
-      return Probe.emit(out, status: 4)
-    }
-    var node: AXUIElement? = hit
-    var target: AXUIElement? = nil
-    var depth = 0
-    var walk: [String] = []
-    while let current = node, depth < 8 {
-      let r = role(current) ?? "?"
-      walk.append(r)
-      if r == "AXWebArea" { break }
-      if (establishedActionNames(of: current) ?? []).contains("AXPress") { target = current; break }
-      node = elementAttribute(current, kAXParentAttribute)
-      depth += 1
-    }
-    out["walk"] = walk
-    guard let target else {
-      out["error"] = "no element up to the web area advertises AXPress"
+    out["pageHit"] = describe(hit)
+    out["walk"] = found.nodes
+    out["targetSeen"] = found.targetSeen
+    out["advertised"] = found.press != nil
+    out["ancestorPress"] = any(found.ancestorPress)
+    guard let target = found.press else {
+      out["error"] = hit == nil ? "no hit at the point" : (targetID != nil && !found.targetSeen) ? "the target was not on the hit's walk" : "nothing at or below the target advertises AXPress"
       out["doneAt"] = unixMs()
       return Probe.emit(out, status: 5)
     }
     out["pressed"] = describe(target)
-    out["pressedDepth"] = depth
+    out["pressedId"] = any(attribute(target, "AXDOMIdentifier") as? String)
+    out["pressedDepth"] = found.pressDepth
     let pressAt = unixMs()
     let error = gatedPerform(target, kAXPressAction)
     out["events"] = ["pressAt": pressAt, "pressDoneAt": unixMs()]
+    out["pressMsAfterEnable"] = pressAt - enabledAt
     out["axError"] = Int(error.rawValue)
     usleep(100_000)
     out["frontAtEnd"] = any(frontPid().map(Int.init))

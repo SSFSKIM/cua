@@ -519,8 +519,8 @@ gates:
     on: [dispatch]
     lane: hosted-macos
     timeout: 60
-    # Runs 2 and 3: AXPress's no-handler control, then the vendor alone (its runtime in the runner user's home).
-    env: {NORAISE_ARGS: "--only vendor --cells link,button,div"}
+    # The second pass: React 18 (createRoot) and ARIA-role cells by strict AXPress, then the fresh-AX ladder.
+    env: {NORAISE_ARGS: "--pass second"}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
@@ -536,5 +536,7 @@ gates:
       CUA_NATIVE_ENGINE=vendor node bin/cua.mjs install --json > "$RUNNER_TEMP/noraise-install.json"
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/noraise-build.json"
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/react" react@18.3.1 react-dom@18.3.1 > /dev/null
+      export NORAISE_REACT="$RUNNER_TEMP/react/node_modules"
       HOME="$H" node scripts/probe-654/noraise-hosted.mjs --out noraise-out ${NORAISE_ARGS:-}
     artifacts: ["noraise-out/**"]

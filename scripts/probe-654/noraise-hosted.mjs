@@ -74,12 +74,13 @@ async function waitFor(test, what, boundMs = 20_000) {
 export const PAGE = `<!doctype html>
 <html lang="en" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>noraise page</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;font:18px -apple-system,sans-serif;background:#f4f4f4}
-[data-t]{position:absolute;left:40px;width:300px;height:100px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
-#link{top:30px;background:#e3ecff;color:#123}#button{top:160px;font-size:18px}#div{top:290px;background:#dff3e3;cursor:default}</style>
+[data-t]{position:absolute;left:40px;width:300px;height:80px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+#link{top:20px;background:#e3ecff;color:#123}#button{top:120px;font-size:18px}#div{top:220px;background:#dff3e3;cursor:default}#plain{top:320px;background:#eee;cursor:default}</style>
 </head><body>
 <a id="link" data-t="link" href="#l">Link target</a>
 <button id="button" data-t="button" type="button">Button target</button>
 <div id="div" data-t="div">Div target</div>
+<div id="plain" data-t="plain">Plain div, no handler</div>
 <script>
 const app = new URLSearchParams(location.search).get('app') || '?';
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({app, ...body}));
@@ -194,7 +195,8 @@ export function countEvents(events, {app, from, to, target}) {
 }
 
 export async function main(argv = process.argv.slice(2)) {
-  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}}});
+  const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, only: {type: 'string'}, cells: {type: 'string'}}});
+  const only = values.only ? values.only.split(',') : null, cells = values.cells ? values.cells.split(',') : CELLS;
   if (!values.out) { console.error('usage: noraise-hosted.mjs --out <dir>'); return 2; }
   assertGithubHosted(process.env, process.platform, 'the noraise spike');
   const out = values.out, home = homedir(), scratch = join(process.env.RUNNER_TEMP ?? home, 'noraise');
@@ -341,12 +343,12 @@ export async function main(argv = process.argv.slice(2)) {
     };
 
     for (const app of apps) {
-      for (const candidate of CANDIDATES) {
+      for (const candidate of CANDIDATES.filter(c => !only || only.includes(c.id))) {
         try { await reset(app); } catch (error) { report.problems.push(`${app.id} ${candidate.id}: reset: ${error.message}`); continue; }
         const click = candidate.kind === 'engine'
           ? point => engineClick(candidate.desktop ? dedicated : shared, app, point)
           : point => probeClick(candidate, app, point);
-        for (const target of CELLS) for (let rep = 1; rep <= REPS; rep++) await runCell({app, candidate, target, rep, click});
+        for (const target of cells) for (let rep = 1; rep <= REPS; rep++) await runCell({app, candidate, target, rep, click});
       }
     }
     try { shared.close(); dedicated.close(); } catch {}
@@ -361,7 +363,7 @@ export async function main(argv = process.argv.slice(2)) {
     report.vendor.engine = warm.result?._meta?.['cua/nativeEngine'] ?? null;
     await sleep(5_000);
     const vendorCandidate = {id: 'vendor', kind: 'vendor'};
-    for (const app of apps) {
+    for (const app of (only && !only.includes('vendor')) ? [] : apps) {
       try { await reset(app); } catch (error) { report.problems.push(`${app.id} vendor: reset: ${error.message}`); continue; }
       const bundleId = app.id === 'chrome' ? CHROME_FOR_TESTING_BUNDLE_ID : FIXTURE_BUNDLE_ID;
       const click = async point => {
@@ -376,12 +378,13 @@ const t0 = Date.now(); let error = null;
 try { await app.click([x, y]); } catch (e) { error = String(e?.message ?? e).slice(0, 300); }
 return {png, w, h, x, y, t0, t1: Date.now(), error};`);
         const reply = await session.js(code, 120_000);
-        const parsed = parseCell((reply.result?.content ?? []).filter(c => c.type === 'text').map(c => c.text).join('\n'));
+        const text = (reply.result?.content ?? []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+        const parsed = parseCell(text);
         const v = parsed?.value ?? {};
         return {start: v.t0 ?? Date.now(), end: v.t1 ?? Date.now(), answer: {ok: parsed?.ok === true && !v.error, error: v.error ?? parsed?.error ?? null, screenshot: {png: v.png, w: v.w, h: v.h}, at: {x: v.x, y: v.y},
-          errorName: reply.result?._meta?.['cua/errorName'] ?? null}};
+          errorName: reply.result?._meta?.['cua/errorName'] ?? null, isError: reply.result?.isError ?? null, ...(parsed ? {} : {raw: text.slice(0, 600), transport: reply.error?.message ?? (reply.timedOut ? 'timed out' : null)})}};
       };
-      for (const target of CELLS) for (let rep = 1; rep <= REPS; rep++) await runCell({app, candidate: vendorCandidate, target, rep, click});
+      for (const target of cells) for (let rep = 1; rep <= REPS; rep++) await runCell({app, candidate: vendorCandidate, target, rep, click});
     }
     return 0;
   } catch (error) {
@@ -396,6 +399,9 @@ return {png, w, h, x, y, t0, t1: Date.now(), error};`);
     report.finished = new Date().toISOString();
     write();
     process.stdout.write(render(report));
+    // The answers in the log too (ci-kit keeps a passing gate's artifacts only when they upload).
+    for (const r of report.rows) process.stdout.write(`noraise-answer: ${JSON.stringify({app: r.app, candidate: r.candidate, cell: r.cell, rep: r.rep, page: r.page, windows: r.windows, answer: r.answer && {...r.answer, meta: undefined}})}\n`);
+    process.stdout.write(`noraise-vendor: ${JSON.stringify(report.vendor)}\n`);
   }
 }
 

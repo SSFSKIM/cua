@@ -519,6 +519,8 @@ gates:
     on: [dispatch]
     lane: hosted-macos
     timeout: 60
+    # The second run: AXPress's misreport control (a div with no handler) and the vendor's answers, printed to the log.
+    env: {NORAISE_ARGS: "--only axpress,vendor --cells link,button,div,plain"}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
@@ -534,5 +536,5 @@ gates:
       HOME="$H" CUA_NATIVE_ENGINE=vendor node bin/cua.mjs install --json > "$RUNNER_TEMP/noraise-install.json"
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/noraise-build.json"
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
-      HOME="$H" node scripts/probe-654/noraise-hosted.mjs --out noraise-out
+      HOME="$H" node scripts/probe-654/noraise-hosted.mjs --out noraise-out ${NORAISE_ARGS:-}
     artifacts: ["noraise-out/**"]

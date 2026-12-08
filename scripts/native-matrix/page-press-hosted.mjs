@@ -64,13 +64,15 @@ export const EXPECT = Object.freeze({
   // The high review's finding 4: an image inside a plain group whose listener reads which image was clicked goes to
   // route 4 (the click posted on the image); an icon inside a tree item presses the item. `point` names the node the
   // agent's point is on, `target` the element the page's events are counted on.
-  gallery: {route: 'route4', declined: 'imageDelegated', point: 'gimg'}, iconitem: {route: 'axpress', point: 'iicon'},
+  // `picked`: the image the gallery's delegated listener must read as `event.target` (the click on the image itself).
+  gallery: {route: 'route4', declined: 'imageDelegated', point: 'gimg', picked: 'gimg'}, iconitem: {route: 'axpress', point: 'iicon'},
+  lgallery: {route: 'route4', declined: 'imageDelegated', point: 'limg', picked: 'limg'},
 });
 // The Electron fixture with its title bar keeps today's path, outside the page press's scope: its AXActivationPoint lies
 // in its frame, so route 3's activation click makes the window key and the click is posted and delivered (`route3`;
 // the spike's cua-shared row, and run 47997483883). The frameless one (as Discord draws its own title bar) is judged
 // as Chrome is.
-export const expectFor = (app, target) => (app === 'electron' ? {route: 'route3', point: EXPECT[target].point} : EXPECT[target]);
+export const expectFor = (app, target) => (app === 'electron' ? {route: 'route3', point: EXPECT[target].point, picked: EXPECT[target].picked} : EXPECT[target]);
 const DOCUMENT_KINDS = Object.freeze(['nav', 'tab', 'remount']);
 const DELAYS = Object.freeze([50, 100, 250, 500, 1000, 2000]);
 // More samples where a document change meets the press (ruling 1647's 100 ms).
@@ -92,7 +94,8 @@ export const PAGE = `<!doctype html>
 [data-t]{position:absolute;left:20px;width:300px;height:44px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:default;margin:0}
 ul{margin:0;padding:0;list-style:none}
 #link{top:8px;background:#e3ecff;color:#123}#button{top:60px;font-size:16px}#div{top:112px;background:#dff3e3}#plain{top:164px;background:#eee}
-#ptree{top:216px;background:#f3e9dc}#plist{top:268px;background:#ece0f3}#slider{top:320px;padding:0}#canvas{top:372px;background:#fff}
+#ptree{top:216px;background:#f3e9dc}#plist{top:268px;background:#ece0f3}#slider{top:320px;padding:0}#canvas{top:372px;width:140px;background:#fff}
+#lgallery{left:180px;top:372px;width:140px;background:#e8f0e8;justify-content:flex-start}#limg{width:32px;height:32px;margin-left:6px}
 #gallery{left:80px;top:424px;width:110px;height:40px;background:#e8e8f8;justify-content:flex-start}#iconitem{left:200px;top:424px;width:120px;height:40px;background:#f3e9dc}
 #gimg,#iicon{width:32px;height:32px;margin-left:6px}
 #rroot{position:absolute;left:340px;top:0;width:340px;height:470px;display:block;background:#fafafa}
@@ -107,7 +110,8 @@ ul{margin:0;padding:0;list-style:none}
 <ul role="tree" aria-label="Plain tree"><li id="ptree" data-t="ptree" role="treeitem">Tree item</li></ul>
 <ul aria-label="Plain list"><li id="plist" data-t="plist">List item</li></ul>
 <input id="slider" data-t="slider" type="range" min="0" max="100" value="50" aria-label="Slider">
-<canvas id="canvas" data-t="canvas" width="300" height="44"></canvas>
+<canvas id="canvas" data-t="canvas" width="140" height="44"></canvas>
+<ul aria-label="List gallery"><li id="lgallery" data-t="lgallery"><img id="limg" data-p="limg" alt="Thumbnail" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></li></ul>
 <div id="gallery" data-t="gallery"><img id="gimg" data-p="gimg" alt="Photo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div>
 <ul role="tree" aria-label="Icon tree"><li id="iconitem" data-t="iconitem" role="treeitem"><img id="iicon" data-p="iicon" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="> Item</li></ul>
 <img id="img" data-t="img" alt="probe image" style="top:424px;width:40px;height:40px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
@@ -127,17 +131,17 @@ for (const type of 'pointerdown pointerup mousedown mouseup click'.split(' ')) d
   if (type === 'click' && el && el.tagName === 'A') e.preventDefault();
 }, true);
 for (const id of ['div', 'ptree', 'plist', 'slider', 'canvas', 'iconitem']) document.getElementById(id).addEventListener('click', () => {});
-// A gallery's delegated listener, which reads which image was clicked.
-document.getElementById('gallery').addEventListener('click', e => { window.__picked = e.target && e.target.id; });
+// Galleries' delegated listeners, which read which image was clicked; the image is beaconed (\`picked\`).
+for (const id of ['gallery', 'lgallery']) document.getElementById(id).addEventListener('click', e => send('/event', {type: 'picked', target: (e.target && e.target.id) || 'none', isTrusted: e.isTrusted, at: Date.now()}));
 const e = window.React && React.createElement, noop = () => {};
 const many = Array.from({length: 600}, (_, i) => i);
-const App = () => e(React.Fragment, null,
+const App = () => (React.useEffect(() => { send('/event', {type: 'mounted', target: String(mount), isTrusted: true, at: Date.now()}); }, []), e(React.Fragment, null,
   e('div', {id: 'rdiv', 'data-t': 'rdiv', onClick: noop}, 'React div'),
   e('button', {id: 'rbutton', 'data-t': 'rbutton', type: 'button', onClick: noop}, 'React button'),
   e('a', {id: 'rlink', 'data-t': 'rlink', href: '#r', onClick: ev => ev.preventDefault()}, 'React link'),
   e('ul', {role: 'tree', 'aria-label': 'React tree'}, e('li', {id: 'rtree', 'data-t': 'rtree', role: 'treeitem', onClick: noop}, 'React tree item')),
   e('ul', {'aria-label': 'React list'}, e('li', {id: 'rlist', 'data-t': 'rlist', onClick: noop}, 'React list item')),
-  e('ul', {id: 'rmany', 'aria-label': 'Many'}, many.map(i => e('li', {key: i, onClick: noop}, 'Row ' + i + ' of mount ' + mount))));
+  e('ul', {id: 'rmany', 'aria-label': 'Many'}, many.map(i => e('li', {key: i, onClick: noop}, 'Row ' + i + ' of mount ' + mount)))));
 const root = window.ReactDOM && ReactDOM.createRoot(document.getElementById('rroot'));
 const render = () => root && root.render(e('div', {key: mount}, e(App)));
 render();
@@ -267,7 +271,7 @@ export function windowReadings(lines, {start, end, target, person}) {
 
 // The page's events of one click on one app between `from` and `to`.
 export function countEvents(events, {app, from, to, target}) {
-  const mine = events.filter(e => e.app === app && !['load', 'command'].includes(e.type) && e.at >= from && e.at <= to);
+  const mine = events.filter(e => e.app === app && !['load', 'command', 'picked', 'mounted'].includes(e.type) && e.at >= from && e.at <= to);
   const counts = {};
   for (const type of 'pointerdown pointerup mousedown mouseup click'.split(' ')) counts[type] = mine.filter(e => e.type === type && e.target === target && e.isTrusted).length;
   const untrusted = mine.filter(e => e.target === target && !e.isTrusted).map(e => e.type);
@@ -278,9 +282,11 @@ export function countEvents(events, {app, from, to, target}) {
 }
 
 // One engine cell's verdict from its answer, the page and the windows.
-export function judgeCell({expect, answer, page, windows, person}) {
+export function judgeCell({expect, answer, page, windows, person, picked = []}) {
   const m = answer.meta ?? {};
   const problems = [];
+  // A gallery's listener must have read the image itself as the click's target.
+  if (expect.picked && !(picked.length === 1 && picked[0] === expect.picked)) problems.push(`picked ${JSON.stringify(picked)}, expected ${expect.picked}`);
   if (!answer.ok) problems.push(`answered ${answer.errorName ?? 'an error'}`);
   if (!page.once) problems.push(`page ${JSON.stringify(page.counts)}${page.elsewhere.length ? ` elsewhere ${page.elsewhere.join(',')}` : ''}`);
   if (expect.route === 'route3') {
@@ -341,10 +347,20 @@ export function phaseVerdicts(report, phases, {documentTrials}) {
   return out;
 }
 
+// The phases a run asks for: every name known, none empty, none twice. -> [phase], or throws.
+export const PHASES = Object.freeze(['engine', 'fresh', 'document']);
+export function parsePhases(value) {
+  const phases = (value ?? PHASES.join(',')).split(',');
+  const bad = phases.filter((p, i) => !PHASES.includes(p) || phases.indexOf(p) !== i);
+  if (!phases.length || bad.length) throw new Error(`--phases takes ${PHASES.join(', ')}, each once; not ${JSON.stringify(bad.length ? bad : value)}`);
+  return phases;
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, phases: {type: 'string'}}});
   if (!values.out) { console.error('usage: page-press-hosted.mjs --out <dir> [--phases engine,fresh,document]'); return 2; }
-  const phases = (values.phases ?? 'engine,fresh,document').split(',');
+  let phases;
+  try { phases = parsePhases(values.phases); } catch (error) { console.error(error.message); return 2; }
   assertGithubHosted(process.env, process.platform, 'the page-press cell');
   const out = values.out, home = homedir(), scratch = join(process.env.RUNNER_TEMP ?? home, 'page-press');
   fs.mkdirSync(out, {recursive: true});
@@ -499,7 +515,8 @@ export async function main(argv = process.argv.slice(2)) {
             row.clientPoint = {clientX: click.clientX, clientY: click.clientY, agentX: Math.round(agent.x), agentY: Math.round(agent.y),
               centreX: r ? Math.round(r.x + r.width / 2) : null, centreY: r ? Math.round(r.y + r.height / 2) : null};
           }
-          Object.assign(row, judgeCell({expect, answer: done.answer, page: row.page, windows: row.windows, person}));
+          row.picked = server.events.filter(e => e.app === app.label && e.type === 'picked' && e.at >= done.start - 50 && e.at <= done.end + SETTLE_MS).map(e => e.target);
+          Object.assign(row, judgeCell({expect, answer: done.answer, page: row.page, windows: row.windows, person, picked: row.picked}));
         } catch (error) {
           row.pass = false;
           row.problems = [`problem: ${String(error.message).slice(0, 300)}`];
@@ -540,7 +557,10 @@ export async function main(argv = process.argv.slice(2)) {
           row.wrongTarget = a.axError === 0 && clicks.length > 0 && !clicks.some(c => c.target === target);
           // A trial counts only when its trigger was answered and the probe gave a decision: a press, or a decline with
           // its reason. Anything else is missing evidence, never a decline.
-          row.evidence = a.triggerStatus !== 200 || a.error ? 'missing' : row.pressed ? 'pressed' : a.declined ? 'declined' : 'missing';
+          // The transition itself, seen by the page after the press: a new tab's document loaded, a remount committed
+          // (its new App's effect); a navigation's load is awaited below. An answered trigger alone is no evidence.
+          row.transition = kind === 'nav' || server.events.some(e => e.app === app.label && e.receivedAt >= since && e.type === (kind === 'tab' ? 'load' : 'mounted'));
+          row.evidence = a.triggerStatus !== 200 || a.error || !row.transition ? 'missing' : row.pressed ? 'pressed' : a.declined ? 'declined' : 'missing';
           // Back to one document of the app, loaded.
           if (kind === 'tab') {
             await sleep(500);

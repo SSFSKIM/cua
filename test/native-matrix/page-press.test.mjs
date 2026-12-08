@@ -40,6 +40,22 @@ test('a fresh trial: route 4 for the fresh reason first, AXPress after, each del
 });
 
 test('the titled Electron fixture keeps route 3, the agent\'s point kept for a cell that names one', () => {
-  assert.deepEqual(expectFor('electron', 'gallery'), {route: 'route3', point: 'gimg'});
-  assert.deepEqual(expectFor('frameless', 'gallery'), {route: 'route4', declined: 'imageDelegated', point: 'gimg'});
+  assert.deepEqual(expectFor('electron', 'gallery'), {route: 'route3', point: 'gimg', picked: 'gimg'});
+  assert.deepEqual(expectFor('frameless', 'gallery'), {route: 'route4', declined: 'imageDelegated', point: 'gimg', picked: 'gimg'});
+});
+
+test('unknown, empty or repeated phase names are refused before the gate starts', async () => {
+  const {parsePhases} = await import('../../scripts/native-matrix/page-press-hosted.mjs');
+  assert.deepEqual(parsePhases(undefined), ['engine', 'fresh', 'document']);
+  assert.deepEqual(parsePhases('document'), ['document']);
+  for (const bad of ['', 'engine,', 'docs', 'engine,engine']) assert.throws(() => parsePhases(bad), /--phases takes/, bad);
+});
+
+test('a gallery cell passes only when its listener read the image itself', async () => {
+  const {judgeCell} = await import('../../scripts/native-matrix/page-press-hosted.mjs');
+  const cell = picked => judgeCell({expect: expectFor('chrome', 'lgallery'), person: 7, picked, page: {once: true, counts: {}, elsewhere: []},
+    windows: {frontAfter: 7}, answer: {ok: true, meta: {inputRoute: 4, foregroundReason: 'autoForeground', pressRouteDeclined: 'imageDelegated'}}});
+  assert.equal(cell(['limg']).pass, true);
+  assert.equal(cell(['lgallery']).pass, false, 'the list item as the target: a press on the item');
+  assert.equal(cell([]).pass, false);
 });

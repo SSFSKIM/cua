@@ -402,7 +402,7 @@ extension Engine {
                                            engine: pointer.engine)
           pointer.elementRoute = webAreaPress(hit, button: button, count: count, point: point, windowID: pointing.windowID, app: app,
                                               appPid: appPid, guarding: guarding, context: context,
-                                              pagePress: pressable ? .element(token: pointing.element, hit: hit, targetHolds: { [self] in
+                                              pagePress: pressable ? .element(token: pointing.element, hit: hit, rehit: { hitTest(application: pointing.owner, at: point) }, targetHolds: { [self] in
             elementTargetHolds(pointing, point: point, identity: identity)
           }) : nil)
         }
@@ -660,9 +660,9 @@ extension Engine {
       var walk: [String] = []
       let decision: Result<PagePressTarget<AXUIElement>, PagePressDecline>
       switch start {
-      case .coordinate(let hit):
+      case .coordinate(let hit, _):
         decision = pagePressDecision(hit, coordinate: true, settled: settled, reads: .live, walk: &walk)
-      case .element(let token, let hit, _):
+      case .element(let token, let hit, _, _):
         decision = pagePressElementDecision(token: token, hit: hit, same: { CFEqual($0, $1) }, settled: settled, reads: .live, walk: &walk)
       }
       guard case .success(let target) = decision else {
@@ -684,7 +684,20 @@ extension Engine {
           meta.stalePoint = checked.record
           if let refusal = checked.refusal { throw refusal }
         }
-        if case .element(_, _, let targetHolds) = start, !targetHolds() { throw pagePressTargetChanged(app.displayName) }
+        if case .element(_, _, _, let targetHolds) = start, !targetHolds() { throw pagePressTargetChanged(app.displayName) }
+        // The point hit-tested again and decided again: it must still reach the node pressed (a control that appeared
+        // there during the scan or the hold is refused, nothing pressed).
+        var again: [String] = []
+        let same: (AXUIElement, AXUIElement) -> Bool = { CFEqual($0, $1) }
+        let decided: Result<PagePressTarget<AXUIElement>, PagePressDecline>
+        switch start {
+        case .coordinate(_, let rehit):
+          decided = rehit().map { pagePressDecision($0, coordinate: true, settled: true, reads: .live, walk: &again) } ?? .failure(.noPress)
+        case .element(let token, _, let rehit, _):
+          decided = rehit().map { pagePressElementDecision(token: token, hit: $0, same: same, settled: true, reads: .live, walk: &again) }
+            ?? .failure(.nestedHit)
+        }
+        guard pagePressSameTarget(target.element, again: decided, same: same) else { throw pagePressTargetChanged(app.displayName) }
       }
       let sleep: (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) }
       try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(target.role), role: target.role,

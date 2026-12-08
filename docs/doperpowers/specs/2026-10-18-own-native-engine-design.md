@@ -9860,10 +9860,16 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       ran or not: a coordinate click's by the stale-point guard run again (`waited`), an element token's by the check
       phase 1's automatic route 4 makes (`elementTargetHolds`: its point, window, frame, cover and identity, since a
       virtualized list reuses handles), refused `screenChangedSinceScreenshot` with nothing pressed.
-    - An icon (AXImage) climbs only to a control or an item: AXButton, AXLink, AXRow, AXCell, AXMenuItem, AXTab,
-      AXRadioButton, AXCheckBox, or a list item (an AXGroup in an AXList). A press on a plain group loses `event.target`
-      for a delegated listener that reads which image was clicked (a gallery), so that click is `imageDelegated` and
-      route 4. Text keeps its climb.
+    - An icon (AXImage) climbs only to a control: AXButton, AXLink, AXRow, AXCell, AXMenuItem, AXTab, AXRadioButton or
+      AXCheckBox. A press on a group, a list item's included (one item can hold several thumbnails under one listener),
+      loses `event.target` for a delegated listener that reads which image was clicked (a gallery), so that click is
+      `imageDelegated` and route 4. Text keeps its climb.
+    - The re-review (the last round): at the action boundary the point is hit-tested and decided again
+      (`pagePressElementDecision` for a token, `pagePressDecision` for a coordinate click) and must reach the node
+      chosen (`pagePressSameTarget`), else `screenChangedSinceScreenshot` with nothing pressed (a slider that appeared
+      over a row); the gate's galleries (a plain group and a list item) require their listener to read the image as
+      `event.target`, and a tab or remount trial counts only once the page saw the new document load or the remount
+      commit.
     - Also from that review: the descendant scan counts a node's children before fetching them and declines as soon as
       the nodes read and waiting would pass 400; `--probe page-press` is compiled only into the gate's test bundle
       (`CUA_PAGE_PRESS_PROBE`, scripts/native-matrix/page-press-build.mjs), never a release; the document cells are

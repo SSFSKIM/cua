@@ -81,7 +81,7 @@ final class PagePressTests: XCTestCase {
   }
 
   func testTheWalkClimbsThroughTextAndAnIconToTheElementWithTheHandler() {
-    // The spike's walks: AXStaticText > AXGroup#div*, AXStaticText > AXRow#rtree* in an AXOutline, an icon in a list item.
+    // The spike's walks: AXStaticText > AXGroup#div*, AXStaticText > AXRow#rtree* in an AXOutline, an icon in a tree item.
     let div = Node("AXGroup", press: true, parent: page())
     let label = Node("AXStaticText", parent: div)
     guard case .success(let found) = target(label) else { return XCTFail("declined") }
@@ -89,9 +89,8 @@ final class PagePressTests: XCTestCase {
     XCTAssertTrue(found.climbed)
     let row = Node("AXRow", press: true, parent: Node("AXOutline", parent: page()))
     XCTAssertTrue(pressed(Node("AXStaticText", parent: row)) === row)
-    let item = Node("AXGroup", press: true, parent: Node("AXList", parent: page()))
-    let icon = Node("AXImage", parent: Node("AXStaticText", parent: item))
-    XCTAssertTrue(pressed(icon) === item, "text and icons, any number of them")
+    let icon = Node("AXImage", parent: Node("AXStaticText", parent: row))
+    XCTAssertTrue(pressed(icon) === row, "text and icons, any number of them")
   }
 
   func testTheWalkNeverClimbsThroughAGroupSoTheReactRootIsNeverReached() {
@@ -156,13 +155,14 @@ final class PagePressTests: XCTestCase {
     XCTAssertEqual(declined(Node("AXImage", parent: gallery)), .imageDelegated)
     XCTAssertEqual(declined(Node("AXImage", parent: Node("AXStaticText", parent: gallery))), .imageDelegated, "through text too")
     // A control or an item takes the press: a button, a link, a tree item (AXRow), a cell, a menu item, a tab, a radio
-    // button, a checkbox, a list item (an AXGroup in an AXList).
+    // button, a checkbox.
     for role in ["AXButton", "AXLink", "AXRow", "AXCell", "AXMenuItem", "AXTab", "AXRadioButton", "AXCheckBox"] {
       let control = Node(role, press: true, parent: page())
       XCTAssertTrue(pressed(Node("AXImage", parent: control)) === control, role)
     }
+    // No group, a list item's included: one item can hold several thumbnails under one listener.
     let item = Node("AXGroup", press: true, parent: Node("AXList", parent: page()))
-    XCTAssertTrue(pressed(Node("AXImage", parent: item)) === item, "a list item")
+    XCTAssertEqual(declined(Node("AXImage", parent: item)), .imageDelegated, "a list item")
     // Text keeps its climb to a group.
     XCTAssertTrue(pressed(Node("AXStaticText", parent: gallery)) === gallery)
   }
@@ -172,6 +172,22 @@ final class PagePressTests: XCTestCase {
   private func elementDecision(token: Node, hit: Node) -> Result<PagePressTarget<Node>, PagePressDecline> {
     var walk: [String] = []
     return pagePressElementDecision(token: token, hit: hit, same: { $0 === $1 }, settled: true, reads: live, walk: &walk)
+  }
+
+  /// The re-review's finding 1: at the action boundary the point is decided again on a fresh hit, which must reach the
+  /// node pressed; a slider that appeared at the point during the scan or the hold leaves the row unpressed.
+  func testTheActionBoundaryDecidesAgainOnAFreshHit() {
+    let row = Node("AXRow", press: true, parent: Node("AXOutline", parent: page()))
+    let label = Node("AXStaticText", parent: row)
+    guard case .success(let first) = elementDecision(token: row, hit: label) else { return XCTFail("declined") }
+    XCTAssertTrue(pagePressSameTarget(first.element, again: elementDecision(token: row, hit: label), same: { $0 === $1 }), "unchanged")
+    let slider = Node("AXSlider", parent: row)
+    XCTAssertFalse(pagePressSameTarget(first.element, again: elementDecision(token: row, hit: slider), same: { $0 === $1 }), "a slider appeared")
+    // A coordinate click's fresh hit on another element with a handler, or on nothing pressable, is not the same.
+    let other = Node("AXGroup", press: true, parent: page())
+    var walk: [String] = []
+    XCTAssertFalse(pagePressSameTarget(first.element, again: pagePressDecision(other, coordinate: true, settled: true, reads: live, walk: &walk), same: { $0 === $1 }))
+    XCTAssertFalse(pagePressSameTarget(first.element, again: .failure(.noPress), same: { $0 === $1 }))
   }
 
   func testAnElementTokensNestedHitMustReachTheSameNode() {

@@ -24,7 +24,7 @@
 import {execFileSync, spawn} from 'node:child_process';
 import * as fs from 'node:fs';
 import {createServer} from 'node:http';
-import {homedir} from 'node:os';
+import {homedir, userInfo} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
@@ -215,7 +215,10 @@ export async function main(argv = process.argv.slice(2)) {
     const bundle = fs.realpathSync(installed.bundlePath);
     report.engine = {build: installed.build, engineVersion: installed.engineVersion};
     // The vendor's helper granted before its first launch (the hosted kit's one TCC writer, under the pinned O0 entry).
-    const runtime = locateRuntime({home: join(home, 'Library', 'Application Support', 'cua')});
+    // The vendor's runtime in the runner user's own home (the hosted setup's install; a disposable HOME's install could
+    // not start its native pipe, run 47988635653), its session run under that home too.
+    const realHome = userInfo().homedir;
+    const runtime = locateRuntime({home: join(realHome, 'Library', 'Application Support', 'cua')});
     report.vendor = {release: runtime.release};
     const rows = grantRows([{client: CLIENTS.vendor, bundle: runtime.paths.skyServiceApp}], {env: process.env, platform: process.platform, log: line => process.stderr.write(`${line}\n`)});
     report.vendor.rowsMissing = rows.missing;
@@ -356,11 +359,13 @@ export async function main(argv = process.argv.slice(2)) {
     stopEngine();
 
     // The vendor's engine, last: one session, its first capture made before any judged click (replayd's alert).
-    session = openSession({args: [CUA, 'serve'], env: {...process.env, CUA_NATIVE_ENGINE: 'vendor'}, clientName: 'cua-654-noraise', onServerRequest: msg => (msg.method === 'elicitation/create' ? {action: 'accept', content: {}} : msg.method === 'roots/list' ? {roots: []} : {})});
+    const {CUA_HOME: _ignored, ...vendorEnv} = process.env;
+    session = openSession({args: [CUA, 'serve'], env: {...vendorEnv, HOME: realHome, CUA_NATIVE_ENGINE: 'vendor'}, clientName: 'cua-654-noraise', onServerRequest: msg => (msg.method === 'elicitation/create' ? {action: 'accept', content: {}} : msg.method === 'roots/list' ? {roots: []} : {})});
     await session.initialize();
     const warm = await session.js(cell(`const app = await cua.getApp(${JSON.stringify(TEXTEDIT_BUNDLE_ID)}); const shot = await app.getScreenshot({emit: false}); return {bytes: shot.length};`), 120_000);
     report.vendor.warmUp = parseCell((warm.result?.content ?? []).filter(c => c.type === 'text').map(c => c.text).join('\n')) ?? {error: warm.error?.message ?? 'no answer'};
     report.vendor.engine = warm.result?._meta?.['cua/nativeEngine'] ?? null;
+    report.vendor.serveStderrTail = String(session.stderr).split('\n').filter(Boolean).slice(-15).map(l => l.slice(0, 300));
     await sleep(5_000);
     const vendorCandidate = {id: 'vendor', kind: 'vendor'};
     for (const app of (only && !only.includes('vendor')) ? [] : apps) {

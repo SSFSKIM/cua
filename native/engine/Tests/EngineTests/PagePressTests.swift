@@ -172,20 +172,27 @@ final class PagePressTests: XCTestCase {
     XCTAssertTrue(found.webArea === area)
   }
 
-  func testThePressedPagesDocumentIsWatchedAfterThePress() {
+  func testThePressedElementAndItsDocumentAreWatchedAfterThePress() {
     var clock = 0.0
     var slept: [Double] = []
     let area = page()
-    let held = pagePressDocumentHeld(area, reads: live, now: { clock }, sleep: { slept.append($0); clock += $0 })
+    let div = Node("AXGroup", press: true, parent: area)
+    let held = pagePressHeld(PagePressTarget(element: div, role: "AXGroup", climbed: false, webArea: area), reads: live, now: { clock },
+                             sleep: { slept.append($0); clock += $0 })
     XCTAssertTrue(held)
     XCTAssertEqual(slept.reduce(0, +), pagePressDocumentWatchMs)
-    // Gone with its document 100 ms in (an outgoing page's web area), or loading, or busy: not held, at once.
-    for change in [{ (n: Node) in n.role = nil }, { $0.loaded = false }, { $0.busy = true }] as [(Node) -> Void] {
+    // 100 ms in: the element gone (a React remount replacing it), the web area gone with its document (an outgoing page),
+    // or loading, or busy: not held, at once.
+    let changes: [(Node, Node) -> Void] = [{ element, _ in element.role = nil }, { _, area in area.role = nil },
+                                            { _, area in area.loaded = false }, { _, area in area.busy = true }]
+    for change in changes {
       let changing = page()
+      let element = Node("AXGroup", press: true, parent: changing)
       clock = 0
-      let result = pagePressDocumentHeld(changing, reads: live, now: { clock }, sleep: { ms in
+      let result = pagePressHeld(PagePressTarget(element: element, role: "AXGroup", climbed: false, webArea: changing), reads: live,
+                                 now: { clock }, sleep: { ms in
         clock += ms
-        if clock >= 100 { change(changing) }
+        if clock >= 100 { change(element, changing) }
       })
       XCTAssertFalse(result)
       XCTAssertLessThanOrEqual(clock, 100)
@@ -193,16 +200,16 @@ final class PagePressTests: XCTestCase {
   }
 
   /// Ruling 1647: a press that could have been swallowed never answers as delivered.
-  func testAPressWhoseDocumentChangedAnswersClickUnconfirmedNeverSuccess() {
+  func testAPressWhosePageChangedAnswersClickUnconfirmedNeverSuccess() {
     var pressed = 0
-    XCTAssertThrowsError(try pagePressConfirmed(app: "Discord", press: { pressed += 1 }, documentHeld: { false })) { error in
+    XCTAssertThrowsError(try pagePressConfirmed(app: "Discord", press: { pressed += 1 }, held: { false })) { error in
       XCTAssertEqual((error as? EngineError)?.errorName, "clickUnconfirmed")
       XCTAssertTrue((error as? EngineError)?.message.contains("never retry blindly") == true)
     }
     XCTAssertEqual(pressed, 1, "pressed once, never again")
-    XCTAssertNoThrow(try pagePressConfirmed(app: "Discord", press: { pressed += 1 }, documentHeld: { true }))
+    XCTAssertNoThrow(try pagePressConfirmed(app: "Discord", press: { pressed += 1 }, held: { true }))
     var watched = false
-    XCTAssertThrowsError(try pagePressConfirmed(app: "Discord", press: { throw EngineError(name: "actionFailed", "x") }, documentHeld: { watched = true; return true }))
+    XCTAssertThrowsError(try pagePressConfirmed(app: "Discord", press: { throw EngineError(name: "actionFailed", "x") }, held: { watched = true; return true }))
     XCTAssertFalse(watched, "a failed press answers as it failed")
   }
 

@@ -476,7 +476,7 @@ export async function main(argv = process.argv.slice(2)) {
           const from = (a.triggeredAt ?? since) - 50;
           row.answer = {status: a.triggerStatus ?? null, hitMs: a.hitMsAfterTrigger ?? null, pressMs: a.pressMsAfterTrigger ?? null, walk: (a.walk ?? []).join('>'),
             declined: a.declined ?? null, target: a.target ?? null, axError: a.axError ?? null, webArea: a.webArea ?? null, error: a.error ?? null,
-            documentHeld: a.documentHeld ?? null, documentChangedMs: (a.documentAfter ?? []).find(d => d.role !== 'AXWebArea' || d.loaded !== true || d.busy === true)?.ms ?? null};
+            documentHeld: a.documentHeld ?? null, documentChangedMs: (a.documentAfter ?? []).find(d => d.element == null || d.role !== 'AXWebArea' || d.loaded !== true || d.busy === true)?.ms ?? null};
           const clicks = server.events.filter(e => e.app === app.label && e.type === 'click' && e.at >= from && e.at <= Date.now());
           row.clicks = clicks.map(e => ({target: e.target, gen: e.gen, trusted: e.isTrusted}));
           row.pressed = a.axError !== undefined;

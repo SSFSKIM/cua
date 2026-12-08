@@ -28,10 +28,11 @@ import Foundation
 //   Electron's new window, pressed 100 ms after it opened, had its React root pressed before its children existed).
 // Any of those declines to route 4 (the press records why, `pressRouteDeclined`), nothing pressed. A press that goes
 // answers as #282's allowlisted press does, success on the AXPress's own success (ruling 757: a dispatched action is a
-// dispatch; a role with a value is read back), and only once its document has held for `pagePressDocumentWatchMs`
-// after it: a page that began replacing its document as it was pressed answers `clickUnconfirmed` (ruling 1647: a press
-// that could have been swallowed never answers as delivered; Electron's press on an outgoing document answered success
-// and reached nothing).
+// dispatch; a role with a value is read back), and only once the element and its document have held for
+// `pagePressDocumentWatchMs` after it: an element that left the page, or a page that began replacing its document, as it
+// was pressed answers `clickUnconfirmed` (ruling 1647: a press that could have been swallowed never answers as
+// delivered; Electron's press on an outgoing document, and Chrome's on an element a React remount was replacing, each
+// answered success and reached nothing).
 
 /// The roles the walk from the start may climb through to the node that advertises AXPress: a label's text and an icon,
 /// the plain children of an element with a handler (every measured target was the hit or its parent through these).
@@ -218,18 +219,23 @@ func pagePressApplies(automatic: Bool, route: InputRoute, forced: InputRoute?, b
     && autoForegroundApplies(route: route, forced: forced, button: button, count: count, desktop: desktop, optedOut: optedOut)
 }
 
-/// How long after the press the page's document is watched (ruling 1647), and how often: a press that lands as its page
-/// begins to replace the document can answer success and reach nothing (the page-press gate, run 47997483883: Electron
-/// 44, a press 166 ms after the page's own navigation began, on the outgoing document, AXError 0 and no event).
+/// How long after the press the pressed element and its page's document are watched (ruling 1647), and how often. A press
+/// that lands as the page replaces its document, or as the element leaves it, can answer success and reach nothing (the
+/// page-press gate: run 47997483883, Electron 44, a press 166 ms after the page's own navigation began, on the outgoing
+/// document; run 48001487916, Chrome 155, a press 96 ms after a React root's remount began, on the element the remount
+/// was replacing; each AXError 0 with no event on the page).
 let pagePressDocumentWatchMs: Double = 250
 let pagePressDocumentSampleMs: Double = 50
 
-/// Whether the press's web area still holds its loaded document for `pagePressDocumentWatchMs` after the press: false
-/// as soon as it reads no longer an AXWebArea (gone with its document), not loaded, or busy.
-func pagePressDocumentHeld<Element>(_ webArea: Element, reads: PagePressReads<Element>, now: () -> Double, sleep: (Double) -> Void) -> Bool {
+/// Whether the pressed element and its page hold for `pagePressDocumentWatchMs` after the press: false as soon as the
+/// element no longer reads (gone from the page), or the web area no longer reads as one (gone with its document), reads
+/// not loaded, or busy. An element the click's own handler removes reads the same, and so answers unconfirmed too.
+func pagePressHeld<Element>(_ target: PagePressTarget<Element>, reads: PagePressReads<Element>, now: () -> Double,
+                            sleep: (Double) -> Void) -> Bool {
   let end = now() + pagePressDocumentWatchMs
   while true {
-    guard reads.role(webArea) == "AXWebArea", reads.loaded(webArea) == true, reads.busy(webArea) != true else { return false }
+    guard reads.role(target.element) != nil, reads.role(target.webArea) == "AXWebArea", reads.loaded(target.webArea) == true,
+          reads.busy(target.webArea) != true else { return false }
     let left = end - now()
     guard left > 0 else { return true }
     sleep(min(pagePressDocumentSampleMs, left))
@@ -237,14 +243,14 @@ func pagePressDocumentHeld<Element>(_ webArea: Element, reads: PagePressReads<El
 }
 
 /// The press's answer (ruling 1647: a press that could have been swallowed never answers as delivered): the press, then
-/// its document watched (`pagePressDocumentHeld`); a document that changed answers `clickUnconfirmed`.
-func pagePressConfirmed(app: String, press: () throws -> Void, documentHeld: () -> Bool) throws {
+/// the element and its document watched (`pagePressHeld`); either changed answers `clickUnconfirmed`.
+func pagePressConfirmed(app: String, press: () throws -> Void, held: () -> Bool) throws {
   try press()
-  guard documentHeld() else { throw pagePressDocumentChanged(app) }
+  guard held() else { throw pagePressPageChanged(app) }
 }
 
-/// The page press's answer when its page began replacing its document as it was pressed.
-func pagePressDocumentChanged(_ app: String) -> EngineError {
+/// The page press's answer when its element left the page, or the page began replacing its document, as it was pressed.
+func pagePressPageChanged(_ app: String) -> EngineError {
   EngineError(name: "clickUnconfirmed",
-    "The click could not be confirmed: \(app)'s page began loading a new document as the click was pressed, so it may not have reached the element. Observe the app with get_app_state before any retry, and never retry blindly.")
+    "The click could not be confirmed: \(app)'s page replaced the element or began loading a new document as the click was pressed, so it may not have reached the element. Observe the app with get_app_state before any retry, and never retry blindly.")
 }

@@ -211,11 +211,13 @@ async function pageServer() {
     close: () => new Promise(resolve => { for (const list of Object.values(streams)) for (const r of list) r.end(); server.close(resolve); server.closeAllConnections(); })};
 }
 
-// The target's centre in global points from the page's latest layout, and a global point in the page's client space.
+// The agent's point on a target in global points from the page's latest layout, off its centre (a fifth of the way in,
+// a third down) so the page's clientX/Y tells the agent's point from Chromium's own; the React root's in its empty
+// strip. And a global point in the page's client space.
 export function targetPoint(layout, target) {
   const r = layout?.rects?.[target];
   if (!r) return null;
-  const at = target === 'rroot' ? {x: r.x + r.width / 2, y: r.y + r.height - 30} : {x: r.x + r.width / 2, y: r.y + r.height / 2};  // the root's empty strip
+  const at = target === 'rroot' ? {x: r.x + r.width / 2, y: r.y + r.height - 30} : {x: r.x + r.width / 5, y: r.y + r.height / 3};
   return {x: Math.round(layout.screenX + (layout.outerWidth - layout.innerWidth) / 2 + at.x), y: Math.round(layout.screenY + (layout.outerHeight - layout.innerHeight) + at.y)};
 }
 export const clientPoint = (layout, point) => ({x: point.x - layout.screenX - (layout.outerWidth - layout.innerWidth) / 2, y: point.y - layout.screenY - (layout.outerHeight - layout.innerHeight)});

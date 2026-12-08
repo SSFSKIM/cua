@@ -1,0 +1,175 @@
+import ApplicationServices
+import Foundation
+
+// #654 phase 2(b), the page press (the coordinator's rulings 1646 and 1647; the native engine spec's Decision Log, "#654
+// phase 2(b)"): in shared mode a click's plain left click into a background Chromium or Electron page that #282's
+// allowlisted element route cannot carry, and that would otherwise be refused (`backgroundClickRefused`) and so taken by
+// phase 1's automatic route 4, is carried by Chromium's own AXPress on the element its handler sits on, with no window
+// raised and the person's app kept in front. Measured on GitHub's hosted macOS (Chrome for Testing 155, Electron 44, the
+// spike's runs 47986470934 to 47992610295): every such press delivered trusted pointer and mouse events and one click
+// exactly once, nothing reordered, on a link, a button, a div, a tree item and a list item, plain or React 18's
+// (React sets a no-op `onclick` on every element given `onClick`, so Blink sees a handler on the element itself).
+//
+// What the press may act on is strict, because a wrong press answers success with nothing delivered:
+// - the start (the element token's element, or a coordinate click's hit) when it advertises AXPress; else its parents
+//   climbed only through a label's text and an icon (`pagePressClimbRoles`) to the first that does. Nothing else is
+//   climbed: the React root container advertises AXPress (React's delegated listeners live there), its frame won the
+//   hit-test at a point outside it in 4 of 12 samples, and a press there answers success and runs no handler;
+// - never a node with an AXPress-advertising descendant (that root, or any container of handlers), nor one whose
+//   descendants cannot all be read within `pagePressDescendantBound`, nor the AXWebArea itself;
+// - for a coordinate click, never a role whose handler reads the pointer's position (`pagePressPositionalRoles`, and a
+//   canvas): Chromium plays the press at its own point, not the agent's;
+// - never while the process's accessibility may still be coming up: within `pagePressSettleMs` of the engine's own
+//   enablement write attempt (`WebAccessibility.lastEnablementAttempt`). Advertising AXPress is no readiness signal:
+//   Electron exposes a provisional tree 45-67 ms after the write whose nodes advertise AXPress, swallow the press and
+//   answer success (3 of 4 samples); the complete tree came 2.03-2.06 s after it, and every press at 3.2 s delivered.
+//   An app the engine found already enabled (no write) counts as settled.
+// Any of those declines to route 4 (the press records why, `pressRouteDeclined`), nothing pressed. A press that goes
+// answers as #282's allowlisted press does: success on the AXPress's own success, the one confirmation that route has
+// for a role with no value to check (ruling 757: a dispatched action is a dispatch).
+
+/// The roles the walk from the start may climb through to the node that advertises AXPress: a label's text and an icon,
+/// the plain children of an element with a handler (every measured target was the hit or its parent through these).
+let pagePressClimbRoles: Set<String> = ["AXStaticText", "AXImage"]
+
+/// The roles whose meaning depends on where the pointer is, never pressed for a coordinate click (AXPress clicks at
+/// Chromium's own point): a slider, a scroll bar, a splitter, a stepper, a colour well, a value indicator. A canvas
+/// (Chromium's AXImage) is read apart (`PagePressReads.canvas`).
+let pagePressPositionalRoles: Set<String> = ["AXSlider", "AXScrollBar", "AXSplitter", "AXIncrementor", "AXColorWell", "AXValueIndicator"]
+
+/// How long after the engine's own enablement write attempt a process's page is taken to be complete (the spike's
+/// fresh-AX ladder, run 47992610295: the complete tree 2.03-2.06 s after the write in both apps, every press at 3.2 s
+/// delivered; the rest is margin).
+let pagePressSettleMs: Double = 3_500
+
+/// How many descendants the container check reads before it answers unknown (and the press declines).
+let pagePressDescendantBound = 400
+
+/// Why the page press declined, nothing pressed (`pressRouteDeclined` on the wire).
+enum PagePressDecline: String, Error, Equatable {
+  /// Within `pagePressSettleMs` of the engine's enablement write attempt.
+  case fresh
+  /// The walk met a text-entry element (#283's focus route is the one for it).
+  case editable
+  /// A coordinate click on a position-dependent role or a canvas.
+  case positional
+  /// Nothing advertises AXPress at the start or above it through text and icons (the page itself is never pressed).
+  case noPress
+  /// The node that advertises AXPress has a descendant that does too.
+  case pressableContainer
+  /// Its descendants could not all be read within the bound.
+  case containerUnread
+  /// The node does not lie in a web area.
+  case outsideWebArea
+  /// A role or a parent could not be read.
+  case incompleteAncestry
+}
+
+/// The reads the page press makes (the unit tests' seams).
+struct PagePressReads<Element> {
+  var role: (Element) -> String?
+  var parent: (Element) -> Element?
+  /// Nil when the children could not be read.
+  var children: (Element) -> [Element]?
+  /// Nil when the actions could not be read.
+  var actions: (Element) -> [String]?
+  var editable: (Element) -> Bool
+  var canvas: (Element) -> Bool
+}
+
+extension PagePressReads where Element == AXUIElement {
+  /// The live reads. A canvas is Chromium's AXImage (`nativeRoleFromAXRole` maps kCanvas to it, with no subrole) told
+  /// from an image by `pageCanvas`.
+  static var live: PagePressReads<AXUIElement> {
+    PagePressReads(role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) },
+                   children: childrenRead, actions: establishedActionNames(of:), editable: { attribute($0, "AXEditableAncestor") != nil },
+                   canvas: pageCanvas)
+  }
+}
+
+/// Whether a page node is a canvas: an AXImage whose role description Chromium gives as a canvas's.
+func pageCanvas(_ element: AXUIElement) -> Bool {
+  guard attribute(element, kAXRoleAttribute) as? String == "AXImage" else { return false }
+  return pageCanvasRoleDescription(attribute(element, kAXRoleDescriptionAttribute) as? String)
+}
+
+/// A role description that names a canvas.
+func pageCanvasRoleDescription(_ description: String?) -> Bool {
+  description?.lowercased().contains("canvas") == true
+}
+
+/// Whether a process's page is settled for the press at `now`: no enablement write attempt by the engine, or the last
+/// one at least `pagePressSettleMs` ago (monotonic ms).
+func pagePressSettled(lastEnablementAttempt: Double?, now: Double) -> Bool {
+  guard let lastEnablementAttempt else { return true }
+  return now - lastEnablementAttempt >= pagePressSettleMs
+}
+
+/// What the page press presses from `start` (the module comment's rules, freshness apart), the roles it read recorded
+/// in `walk`: the node, its role, and whether it was climbed to. `coordinate`: the start is a coordinate click's hit.
+func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePressReads<Element>,
+                              walk: inout [String]) -> Result<(element: Element, role: String, climbed: Bool), PagePressDecline> {
+  var current = start
+  var level = 0
+  while true {
+    guard let role = reads.role(current) else {
+      walk.append("unreadable")
+      return .failure(.incompleteAncestry)
+    }
+    walk.append(role)
+    if webAreaEditableRoles.contains(role) || reads.editable(current) { return .failure(.editable) }
+    if coordinate, pagePressPositionalRoles.contains(role) || reads.canvas(current) { return .failure(.positional) }
+    if role == "AXWebArea" { return .failure(.noPress) }  // the page itself is never pressed
+    guard let actions = reads.actions(current) else { return .failure(.incompleteAncestry) }
+    if actions.contains("AXPress") {
+      switch hasPressableDescendant(current, reads: reads, bound: pagePressDescendantBound) {
+      case true?: return .failure(.pressableContainer)
+      case nil: return .failure(.containerUnread)
+      case false?: break
+      }
+      switch webAreaAncestry(above: current, role: reads.role, parent: reads.parent) {
+      case .success: return .success((current, role, level > 0))
+      case .failure(.roleNotAllowed): return .failure(.outsideWebArea)
+      case .failure: return .failure(.incompleteAncestry)
+      }
+    }
+    guard pagePressClimbRoles.contains(role), level < 300 else { return .failure(.noPress) }
+    guard let next = reads.parent(current) else { return .failure(.incompleteAncestry) }
+    current = next
+    level += 1
+  }
+}
+
+/// Whether any descendant of `element` advertises AXPress, read breadth-first: nil (unknown) when a node's children or
+/// actions could not be read or more than `bound` descendants would have to be.
+func hasPressableDescendant<Element>(_ element: Element, reads: PagePressReads<Element>, bound: Int) -> Bool? {
+  guard var pending = reads.children(element) else { return nil }
+  var read = 0
+  while !pending.isEmpty {
+    let node = pending.removeFirst()
+    read += 1
+    if read > bound { return nil }
+    guard let actions = reads.actions(node) else { return nil }
+    if actions.contains("AXPress") { return true }
+    guard let below = reads.children(node) else { return nil }
+    pending.append(contentsOf: below)
+  }
+  return false
+}
+
+/// The page press's decision: declined as `fresh` before anything is read while the process may still be coming up
+/// (a fresh tree is never pressed, so never answers success unconfirmed), else `pagePressTarget`'s.
+func pagePressDecision<Element>(_ start: Element, coordinate: Bool, settled: Bool, reads: PagePressReads<Element>,
+                                walk: inout [String]) -> Result<(element: Element, role: String, climbed: Bool), PagePressDecline> {
+  guard settled else { return .failure(.fresh) }
+  return pagePressTarget(start, coordinate: coordinate, reads: reads, walk: &walk)
+}
+
+/// Whether a click may take the page press at all: the automatic route 4's eligibility (`autoForegroundApplies`: a
+/// click method's plain left click on the ladder's own route 3, shared mode, the app not opted out) into a
+/// Chromium-family process. The owner's `routes` override wins either way: 3 keeps the refusal, 4 never reaches route 3.
+func pagePressApplies(automatic: Bool, route: InputRoute, forced: InputRoute?, button: MouseButton, count: Int, desktop: DesktopMode,
+                      optedOut: Bool, engine: PageEngine) -> Bool {
+  automatic && engine == .chromium
+    && autoForegroundApplies(route: route, forced: forced, button: button, count: count, desktop: desktop, optedOut: optedOut)
+}

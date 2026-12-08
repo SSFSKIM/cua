@@ -112,7 +112,7 @@ const gen = Number(params.get('gen') || 0);
 let mount = 0;
 const send = (path, body) => navigator.sendBeacon(path, JSON.stringify({app, gen: gen + '.' + mount, ...body}));
 const rectOf = el => { const r = el.getBoundingClientRect(); return {x: r.left, y: r.top, width: r.width, height: r.height}; };
-for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) document.addEventListener(type, e => {
+for (const type of 'pointerdown pointerup mousedown mouseup click'.split(' ')) document.addEventListener(type, e => {
   const el = e.target && e.target.closest ? e.target.closest('[data-t]') : null;
   send('/event', {type, target: el ? el.dataset.t : 'none', isTrusted: e.isTrusted, button: e.button, detail: e.detail, clientX: e.clientX, clientY: e.clientY,
     rect: el ? rectOf(el) : null, at: Date.now()});
@@ -259,7 +259,7 @@ export function windowReadings(lines, {start, end, target, person}) {
 export function countEvents(events, {app, from, to, target}) {
   const mine = events.filter(e => e.app === app && !['load', 'command'].includes(e.type) && e.at >= from && e.at <= to);
   const counts = {};
-  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) counts[type] = mine.filter(e => e.type === type && e.target === target && e.isTrusted).length;
+  for (const type of 'pointerdown pointerup mousedown mouseup click'.split(' ')) counts[type] = mine.filter(e => e.type === type && e.target === target && e.isTrusted).length;
   const untrusted = mine.filter(e => e.target === target && !e.isTrusted).map(e => e.type);
   const elsewhere = mine.filter(e => e.target !== target).map(e => `${e.type}@${e.target}`);
   const click = mine.find(e => e.type === 'click' && e.target === target) ?? null;

@@ -370,7 +370,8 @@ export async function main(argv = process.argv.slice(2)) {
     const vendorCandidate = {id: 'vendor', kind: 'vendor'};
     for (const app of (only && !only.includes('vendor')) ? [] : apps) {
       try { await reset(app); } catch (error) { report.problems.push(`${app.id} vendor: reset: ${error.message}`); continue; }
-      const bundleId = app.id === 'chrome' ? CHROME_FOR_TESTING_BUNDLE_ID : FIXTURE_BUNDLE_ID;
+      // By path: by bundle id the vendor answered ambiguousApp for Chrome for Testing (run 47989797733).
+      const bundleId = app.path;
       const click = async point => {
         const win = windowsOf(app)[0]?.bounds;
         const code = cell(`const app = await cua.getApp(${JSON.stringify(bundleId)});

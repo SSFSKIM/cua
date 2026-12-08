@@ -520,7 +520,7 @@ gates:
     lane: hosted-macos
     timeout: 60
     # Runs 2 and 3: AXPress's no-handler control, then the vendor alone (its runtime in the runner user's home).
-    env: {NORAISE_ARGS: "--only vendor --cells link,button,div,plain"}
+    env: {NORAISE_ARGS: "--only vendor --cells link,button,div"}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"

@@ -5,3 +5,6 @@ body.keylog textarea#text { height: 40px; }
 body.keylog select#list { height: 60px; }
 #keylog input, #keylog textarea { display: block; margin: 0 0 8px; width: 420px; }
 #keylog [role=tablist] { display: flex; gap: 6px; }
+#keylog [role=toolbar] { display: flex; gap: 6px; margin: 8px 0; }
+#keylog #editor { width: 420px; margin: 0 0 8px; padding: 2px 4px; border: 1px solid #888; white-space: nowrap; overflow: hidden; }
+#keylog input#reply[hidden] { display: none; }

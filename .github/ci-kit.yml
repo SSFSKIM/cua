@@ -412,8 +412,10 @@ gates:
   # run's own engine built and approved in a disposable home, as route4-idle does, the Electron fixture on its key-log
   # page behind the person's TextEdit, every key judged by the page's own log in event order. A palette that ⌘K opens
   # focuses its input 30-80 ms later: every key of a type_text sent at once lands in it. Controls: the ⌘K by route 3 does
-  # not stop the type_text; with the palette already focused, no settle. Dispatch only: `ci-gate <sha> --gates
-  # focus-anchor`.
+  # not stop the type_text; with the palette already focused, no settle. The click-armed settle (D1): a click on a
+  # button that takes focus and focuses a new input 120 ms later, then type_text at once, every key in the new input;
+  # controls a click from one field into another and a coordinate click on the text of a focused rich editor, neither
+  # settling; a non-focusing Bold click's latency measured. Dispatch only: `ci-gate <sha> --gates focus-anchor`.
   - name: focus-anchor
     on: [dispatch]
     lane: hosted-macos

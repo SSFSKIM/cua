@@ -8,9 +8,14 @@
 
 // The #663 cells' plan. betweenMs: the pause before each attempt, past the engine's 1 s window after a focus-moving
 // press in which type_text settles focus (FocusSettle.swift), so an attempt's settle is its own ⌘K's.
+// The click cells (#663's D1, the click-armed settle) follow: a click, at once type_text; their attempts alternate an
+// element click and a coordinate click where the target allows both. The Reply's delay is timed from the page's click
+// handler, which a route-3 click answers some 15-165 ms after (run 47881197443), so a 120 ms delay alone had mostly
+// finished before the type_text arrived: pairs of attempts alternate 120 and 200 ms.
 export const FOCUS_ANCHOR_PLAN = Object.freeze({
   paletteAttempts: 8, autofocusAttempts: 2, autofocusWaitMs: 1_600, betweenMs: 1_200, settleMs: 500,
-  minValid: Object.freeze({palette: 3, autofocus: 1}),
+  replyAttempts: 8, replyDelaysMs: Object.freeze([120, 200]), fieldAttempts: 4, editorAttempts: 3, boldAttempts: 3, fieldTimingAttempts: 12,
+  minValid: Object.freeze({palette: 3, autofocus: 1, reply: 3, field: 2, editor: 2}),
 });
 const WORDS = 'the quick brown fox jumps over the lazy dog ';
 // A text of `length` characters, lower-case letters and spaces only (no Shift, no key the layout lacks).
@@ -74,16 +79,121 @@ export function routeThreeRow(attempts) {
     routes: attempts.map(a => a.press?.meta?.inputRoute ?? null), ...(routed.length ? {} : {why: 'no ⌘K press went by route 3'})};
 }
 
+// ---- #663 D1: the click-armed settle -------------------------------------------------------------------------------
+
+// A point of the observation's screenshot (its pixels) inside a node's screen frame (points), `fx` and `fy` the fractions
+// across and down: the screenshot is the observed window's image, sized from the window's frame. -> {x, y} or null.
+export function shotPoint(shot, frame, fx = 0.5, fy = 0.5) {
+  const image = shot?.screenshot, win = shot?.window?.frame, f = frame;
+  if (!f || !win || !image || ![f.x, f.y, f.width, f.height, win.x, win.y, win.width, win.height, image.width, image.height].every(finite)) return null;
+  if (!(f.width > 0 && f.height > 0 && win.width > 0 && win.height > 0)) return null;
+  const x = Math.floor((f.x + f.width * fx - win.x) * image.width / win.width), y = Math.floor((f.y + f.height * fy - win.y) * image.height / win.height);
+  return x >= 0 && y >= 0 && x < image.width && y < image.height ? {x, y} : null;
+}
+const inside = (f, outer) => f && outer && f.x >= outer.x && f.y >= outer.y && f.x + f.width <= outer.x + outer.width + 1 && f.y + f.height <= outer.y + outer.height + 1;
+// The point on the rich editor's text: the middle of a static text the observation lists inside the editor's frame, else
+// a point a tenth of the way across its middle line (the line starts at its left edge). -> {x, y} or null.
+export function editorTextPoint(shot, editor) {
+  const nodes = Array.isArray(shot?.nodes) ? shot.nodes : [];
+  const text = nodes.find(n => n?.role === 'AXStaticText' && n.frame?.width > 0 && inside(n.frame, editor?.frame));
+  return text ? shotPoint(shot, text.frame, 0.3) : shotPoint(shot, editor?.frame, 0.1);
+}
+
+// A click's and its type_text's times on the engine's clock: from the click's arrival to the type_text's last event
+// (click plus keys) and to its first key in the page's log.
+export function clickTiming(click, type, keys) {
+  const from = click?.meta?.receivedAt;
+  return {clickPlusKeysMs: finite(from) && finite(type?.meta?.endedAt) ? round(type.meta.endedAt - from) : null,
+    firstKeyMs: finite(from) && finite(keys[0]?.at) ? round(keys[0].at - from) : null, settleMs: type?.meta?.focusSettle?.ms ?? null};
+}
+
+// How late after the click's arm a Reply's focus is still inside D1's bound: the settle's floor runs 150 ms from the arm,
+// recorded as the click answers, and the move must reach accessibility before its last read (30 ms of margin). The arm's
+// time is taken as the harness's receipt of the click's answer (`clickAnsweredAt`), a few ms after it. A later move is
+// the bound's documented residual (it goes on as main does), not judged.
+export const REPLY_BOUND_MS = 120;
+
+// The late move: a click on Open reply, which takes focus and focuses the Reply input it shows 120 ms (or 200 ms) later,
+// then at once type_text. Valid when the click answered, the page opened the reply, the type_text request arrived before
+// the Reply took focus (a race there was: on main the leading keys land in the button), and the focus came within
+// REPLY_BOUND_MS of the click's arm; held when type_text answered success and every typed key landed in the Reply, in
+// order.
+export function replyAttempt({text, by, delayMs = null, click, clickAnsweredAt = null, type, lines}) {
+  const open = lines.find(l => l?.kind === 'reply-open') ?? null, focus = focusCall(lines, 'reply'), keys = typedKeys(lines);
+  const receivedAt = type?.meta?.receivedAt;
+  const raced = focus && finite(receivedAt) ? receivedAt < focus.at : false;
+  const inBound = raced && finite(clickAnsweredAt) && focus.at - clickAnsweredAt <= REPLY_BOUND_MS;
+  const valid = Boolean(click?.ok && open && focus && raced && inBound);
+  const held = Boolean(type?.ok && charsIn(keys, 'reply') === text && keys.every(k => k.target === 'reply'));
+  return {valid, held, ...(!valid ? {invalid: !click?.ok ? `the click answered ${said(click)}` : !open ? 'the page saw no click on Open reply' : !focus ? 'the Reply never took focus'
+    : !raced ? 'the type_text request arrived after the Reply took focus' : !finite(clickAnsweredAt) ? 'the click\'s answer was not timed'
+      : `the Reply took focus past the bound (${REPLY_BOUND_MS} ms after the click's arm)`} : {}),
+    by, delayMs, clickRoute: click?.meta?.inputRoute ?? null, type: said(type), requestBeforeFocusMs: focus && finite(receivedAt) ? round(focus.at - receivedAt) : null,
+    armToFocusMs: focus && finite(clickAnsweredAt) ? round(focus.at - clickAnsweredAt) : null,
+    firstKeyAfterFocusMs: focus && finite(keys[0]?.at) ? round(keys[0].at - focus.at) : null, focusSettle: type?.meta?.focusSettle ?? null,
+    ...clickTiming(click, type, keys), keys: targetsOf(keys)};
+}
+
+// A control whose click arms nothing (`target`: Keys B, a field clicked from Keys A; the editor, focused already, clicked
+// on its text by coordinates). The target was established (found in the observation) before the click was sent, so
+// every attempt is valid and an engine refusal is a failure; held when the click answered success, every typed key
+// landed in the target, in order, and the type_text ran no settle (its meta carries no focusSettle). `typeMustSucceed`:
+// the field's readback is checked, a rich editor's is not.
+export function noArmAttempt({text, by, click, type, lines}, target, {typeMustSucceed = true} = {}) {
+  const keys = typedKeys(lines);
+  const held = Boolean(click?.ok && (type?.ok || !typeMustSucceed) && keys.length > 0 && charsIn(keys, target) === text && keys.every(k => k.target === target)
+    && !type?.meta?.focusSettle);
+  return {valid: true, held, by, click: said(click), clickRoute: click?.meta?.inputRoute ?? null, type: said(type),
+    focusSettle: type?.meta?.focusSettle ?? null, ...clickTiming(click, type, keys), keys: targetsOf(keys)};
+}
+
+// A no-arm control's row: rowOf's, and NO VERDICT unless every click path in `paths` ('element', 'point') has a held
+// sample of its own, so one path cannot pass the row for another.
+export function pathRow(attempts, min, paths) {
+  const row = rowOf(attempts, min, 'attempts');
+  const missing = paths.filter(path => !attempts.some(a => a.by === path && a.valid && a.held));
+  if (row.result !== 'PASS' || !missing.length) return row;
+  return {...row, result: 'NO VERDICT', why: `no held sample by ${missing.join(' or ')}`};
+}
+
+// Measured, not judged: a click on Bold (no focus move), then type_text into the editor.
+export function boldAttempt({text, by, click, type, lines}) {
+  const keys = typedKeys(lines);
+  return {by, click: said(click), type: said(type), clickRoute: click?.meta?.inputRoute ?? null, focusSettle: type?.meta?.focusSettle ?? null,
+    inEditor: charsIn(keys, 'editor') === text, ...clickTiming(click, type, keys), keys: targetsOf(keys)};
+}
+
+// The click-plus-keys times of a set of attempts: count, median and largest of each measure.
+export function timingSummary(attempts) {
+  const stat = values => { const v = values.filter(finite).sort((a, b) => a - b); return v.length ? {n: v.length, median: v[Math.floor((v.length - 1) / 2)], max: v.at(-1)} : null; };
+  return {clickPlusKeysMs: stat(attempts.map(a => a.clickPlusKeysMs)), firstKeyMs: stat(attempts.map(a => a.firstKeyMs)), settleMs: stat(attempts.map(a => a.settleMs))};
+}
+
 // The #663 gate's verdict from focusAnchorCheck's steps.
 export function focusAnchorVerdict(steps, plan = FOCUS_ANCHOR_PLAN) {
   const rows = {}, detail = {};
   const stopped = name => (steps[name]?.problem ? {result: 'NO VERDICT', why: steps[name].problem} : null);
+  const judged = (name, row, attempts, min, paths = null) => {
+    detail[row] = attempts;
+    rows[row] = stopped(name) && !attempts.length ? stopped(name) : paths ? pathRow(attempts, min, paths) : rowOf(attempts, min, 'attempts');
+  };
   detail.palette = (steps.palette?.attempts ?? []).map(a => paletteAttempt(a));
   rows.palette = stopped('palette') && !detail.palette.length ? stopped('palette') : rowOf(detail.palette, plan.minValid.palette, 'attempts');
   detail.autofocus = (steps.autofocus?.attempts ?? []).map(a => autofocusAttempt(a));
   rows.autofocusControl = stopped('autofocus') && !detail.autofocus.length ? stopped('autofocus') : rowOf(detail.autofocus, plan.minValid.autofocus, 'attempts');
   rows.routeThreeControl = routeThreeRow([...(steps.palette?.attempts ?? []), ...(steps.autofocus?.attempts ?? [])]);
-  return {result: gateResult(rows), rows, detail};
+  judged('clickReply', 'clickReply', (steps.clickReply?.attempts ?? []).map(a => replyAttempt(a)), plan.minValid.reply);
+  judged('clickField', 'clickFieldControl', (steps.clickField?.attempts ?? []).map(a => noArmAttempt(a, 'keysB')), plan.minValid.field, ['element', 'point']);
+  judged('clickEditor', 'clickEditorControl', (steps.clickEditor?.attempts ?? []).map(a => noArmAttempt(a, 'editor', {typeMustSucceed: false})), plan.minValid.editor, ['point']);
+  const bold = (steps.clickBold?.attempts ?? []).map(a => boldAttempt(a));
+  const measured = {bold: {...timingSummary(bold), attempts: bold, ...(steps.clickBold?.problem ? {problem: steps.clickBold.problem} : {})},
+    reply: timingSummary(detail.clickReply.filter(a => a.valid)), field: timingSummary(detail.clickFieldControl.filter(a => a.held)),
+    editor: timingSummary(detail.clickEditorControl.filter(a => a.held))};
+  // The field's element path alone, back to back (measured, not judged): the samples that held, and every total.
+  const fieldTiming = (steps.fieldTiming?.attempts ?? []).map(a => noArmAttempt(a, 'keysB'));
+  measured.fieldElement = {...timingSummary(fieldTiming.filter(a => a.held)), held: fieldTiming.filter(a => a.held).length, of: fieldTiming.length,
+    totals: fieldTiming.map(a => a.clickPlusKeysMs), ...(steps.fieldTiming?.problem ? {problem: steps.fieldTiming.problem} : {})};
+  return {result: gateResult(rows), rows, detail, measured};
 }
 
 export function gateResult(rows) {

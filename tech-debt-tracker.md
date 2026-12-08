@@ -723,4 +723,11 @@
   `pressKey.tab` paid about 3 ms more in the speed re-measure (the focus read before a focus-moving key); (6) a single
   600-character type_text into TextEdit can answer `typeUnconfirmed` (fieldUnreadable, -25204), on main too; (7) the
   focus-anchor, submit-anchor and front-stop work moved to #663's follow-up, with its own promise gaps logged above.
+- **#663's front-stop (D2) deferred** (2026-12-07, with D1, the click-armed settle): a person's switch into the driven app
+  (⌘-Tab, the Dock, Mission Control, a notification) is not detected by itself, only their first event in it, since no
+  signal tells their switch apart from the app's own or the engine's activation; revisit if a case shows keys misdirected
+  by a switch (the Decision Log's #663 entry, the follow-up's D2 bullet).
+- **D1's click arm skips the overlay and pop-up carriers** (2026-12-07, the high review of 7af5aea8b..412ef2cd3): a
+  coordinate click carried by #453's overlay press or #458/#463's pop-up press returns before `deliverClick`, so a
+  successful control click there arms no settle; a gap in D1's promise, not a regression (main's path, unobserved harm).
 

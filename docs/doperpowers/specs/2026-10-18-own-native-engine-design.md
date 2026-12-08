@@ -9699,6 +9699,88 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     mid-type_text: userChanged in flight, no key after its activation (2 of 3 attempts valid; the third the anchor
     stopped first, as the activation moved the focused element). The owner typing in TextEdit during a 2000-character
     type_text stopped nothing (2000/2000).
+  - **Follow-up (2026-12-07, the design note of that day on main 7af5aea8b): D1, the click-armed settle; D2 dropped.**
+    Engine 0.4.2, plugin 0.33.2. The gap #668 left (G1): a click whose effect moves focus asynchronously ("New chat",
+    "Reply", a search icon mounting a composer that autofocuses tens to hundreds of ms later), then keys at once, which
+    went to whatever held focus before. D1 (FocusSettle.swift `clickArmsFocusSettle`, never refuses): only a plain left
+    click that answered, whose resolved target is positively a control (AXButton, AXMenuButton, AXLink, AXRadioButton,
+    AXTab, AXCheckBox), arms it: the token's element, or the element a coordinate click finally resolved after any
+    re-hit. An AXStaticText or AXImage hit (a web button's label, an icon) walks up at most 3 parents: the first control
+    ancestor arms, a text-entry or editable ancestor (an `AXEditableAncestor`), or none in reach, does not, so a click on
+    text in a rich editor arms nothing. Any other role, or none read, keeps main's path. The classification's reads, the
+    first on the hit included, share one 100 ms budget, and an element click whose role cannot arm reads nothing; a read
+    that runs out or fails (an editability unread included) arms nothing. Such a click reads the app's focus once
+    before its events as `before` (one bounded read, control clicks only); the next type_text or press_key within 1 s
+    runs #668's loop with one change to its end rule: only a read showing focus on a text-entry element other than
+    `before` is the move, since focus landing on the clicked control (the v1 failure: a focusable "Reply" reads as the
+    clicked element) or on a container is not where keys go, and the wait ends early only on two agreeing reads that
+    both show it (a field seen once, then focus back on the button, holds the floor; `changed` is telemetry). The bound:
+    with no move seen, 150-200 ms; with a move seen, the next agreeing read, capped at 400 ms (a 120 ms mount is seen at
+    the 150 ms read and confirmed at 200 ms); an
+    editor that takes focus after the floor, with no earlier move seen, goes on as main does: a mitigation of G1, not a
+    guarantee. A retarget discards it as before: a click, set_value or select_text that answered drops what was pending
+    from before it began (a control click's own arm, recorded as it answers, stays), and a press_key opening with an
+    editing chord drops a click's arm (not a key's). #668's press_key arming is unchanged. The meta's `focusSettle`
+    carries `click: true` when a click armed it. Hosted proof, the `focus-anchor` gate's click cells, run 47892605603
+    on 9298d45e2 (every row PASS, the palette rows unchanged): an "Open reply" button that takes focus and focuses a
+    Reply input it shows 120 or 200 ms after its handler, type_text at once, held 5/5 valid (all 15 keys in the Reply,
+    settled 107-247 ms), and every key landed in the Reply in the 3 invalid ones too. A 120 ms mount rarely raced: a
+    route-3 click answers 15-165 ms after the page's handler ran (run 47881197443: 5 of 6 at 120 ms had finished before
+    the request), so the cell alternates 120 and 200 ms and counts an attempt only when the Reply took focus after the
+    type_text request and within 120 ms of the click's answer (its arm). A click from Keys A into Keys B (2 by element,
+    2 by coordinates, each path needing a held sample, a refusal failing) and a coordinate click on the text of a
+    focused contenteditable (3/3), then type_text: no settle, every key in place. The same cells on main's engine
+    (probe branch, run 47888170036), click arrival to the type_text's last event, median ms:
+
+    | cell | head | main |
+    | --- | --- | --- |
+    | field (no arm) | 105 | 69 |
+    | editor (no arm) | 286 | 265 |
+    | Bold (no move) | 443 | 257 |
+    | late move | 473 | 209 |
+
+    On main the late move lost keys in all 5 attempts that raced: 62 of their 75 keys landed on the Open reply button.
+    Bold's excess over main is the settle (157-171 ms, 4 reads, never capped); the field's is noise: an element click
+    reads nothing to classify (7 ms to its first event on both), and the per-path totals are element 86/105 against
+    69/68 and coordinates 277/278 against 262, the difference in the click's tail and the keys' own duration, not in a
+    read. Most of every cell's time is main's click path: a synthesized or coordinate click answers about 152 ms after
+    its last event, and a coordinate click on a button spends about 95 ms before its first. Seen there, not D1's: an
+    element click on the Bold button (mousedown prevented) focused it by Chromium's AXPress in 1 of 3 attempts in each
+    run, so that type_text's keys went to the button, on main too.
+    - Speed against main (#192's rule: no slowdown beyond run-to-run noise), 2026-12-07/08:
+      - The field's element click, 12 back to back in one run each (focus-anchor's `fieldTiming`, runs 47897233071
+        and 47897230399 on the same gate files): click plus keys median 68 ms (63-81) on the head against 101 (76-162)
+        on main. The path classifies nothing (an element click's role that cannot arm returns before any read).
+      - The #192 rows, m5-sittings sitting C with speed_extra, 30 samples a side, xcode-27 (head e96fcb77d run
+        47896952701, main 7af5aea8b run 47896946673), cua lane median/p95 in ms, the vendor lane's median beside:
+
+        | row | head | main | vendor head / main |
+        | --- | --- | --- | --- |
+        | TextEdit typeText.replace | 298.3/360.2 | 260.8/322.8 | 308.4 / 290.9 |
+        | TextEdit pressKey.selectAll | 10.9/19.2 | 9.4/16.2 | 13.0 / 11.5 |
+        | Chrome typeText.replace | 243.2/305.0 | 250.9/309.8 | 350.2 / 322.9 |
+        | Chrome pressKey.tab | 12.1/19.7 | 9.7/16.4 | 14.4 / 10.9 |
+
+        The vendor lane, the same in both, moved +6% to +32% over the eight speed rows; the cua rows moved -3% to +25%.
+        Main's first run job drew a fast host (both lanes about half the others: Chrome pressKey.tab 5.6 cua and 6.8
+        vendor against 9-17 everywhere else), which pulls main's pooled medians down; per run job, the head's cua
+        medians (TextEdit typeText.replace 301, 303, 229) sit inside main's (165, 281, 280).
+      - TextEdit and Electron 10×600 (type-speed-long), posting median in ms. Dispatched together on separate runners,
+        the head read slower in its first two pairs (TextEdit 1717 and 1448 against 1180 and 1267; Electron 2392 and
+        1883 against 1398 and 1533), but over seven runs a side main's engine alone ranged 1144-1801 (TextEdit) and
+        1174-2497 (Electron) by host, and neither the version string (main's engine at 0.4.2 read 1144/1174; the head's
+        at 0.4.1, 1463/1958 and 1747/2365) nor the fixture (main's engine with the head's fixture read 1163/1253 and
+        1801/2497) carried it. On one runner (probe gate type-speed-ab: both engines built and approved in homes of
+        their own, turns A B B A A B, 15 samples a side; runs 47977089258 and 47977094903): TextEdit 1517 against 1372
+        and 1411 against 1434, Electron 1959 against 1831 and 1880 against 1933. No row moved beyond run-to-run noise.
+    - D2, the front-stop (G2: the person bringing the driven app to the front with no event attributed to it), dropped to
+      the backlog after two design checks: no signal the engine has tells the person's switch apart from the app's own or
+      the engine's. NSWorkspace's frontmost lags; didActivateApplication notifications can't be matched to their cause by
+      pid and time (route 3's synthetic post, route 4's raise and restore taking up to 1 s, a previous call's Return that
+      activates the app after its call answered); and the agent's own ⌘V and Return turn the check off for most of a
+      paste anyway. G2's harm is bounded without it: keys posted to the pid keep going to the field they were going to,
+      and the person's first click or key in the app is attributed and stops the next unit (residual: the `listenOnly`
+      tap's delivery race). Revisit if a case shows keys misdirected by a switch (tech-debt-tracker.md).
   Date/Author: 2026-12-06, cursor235's builder for #663.
 - Decision (#664, 2026-12-06; the diagnosis on #664 of the same day is the statement of work): **an action whose
   effect cannot happen is refused or reported, never answered as success.** In the MAWS run an AX click on a tab

@@ -9,13 +9,15 @@ import XCTest
 
 final class PagePressTests: XCTestCase {
   private final class Node {
-    let role: String?
+    var role: String?
     weak var parent: Node?
     var children: [Node] = []
     var actions: [String]?
     var editable = false
     var canvas = false
     var childrenUnreadable = false
+    var loaded: Bool? = true
+    var busy: Bool? = false
 
     @discardableResult
     init(_ role: String?, press: Bool = false, parent: Node? = nil) {
@@ -32,7 +34,7 @@ final class PagePressTests: XCTestCase {
   private var live: PagePressReads<Node> {
     PagePressReads(role: { self.reads += 1; return $0.role }, parent: { self.reads += 1; return $0.parent },
                    children: { self.reads += 1; return $0.childrenUnreadable ? nil : $0.children }, actions: { self.reads += 1; return $0.actions },
-                   editable: { $0.editable }, canvas: { $0.canvas })
+                   editable: { $0.editable }, canvas: { $0.canvas }, loaded: { $0.loaded }, busy: { $0.busy })
   }
 
   /// A page in a window: the AXWebArea, kept alive by the window held in `keep`.
@@ -43,7 +45,7 @@ final class PagePressTests: XCTestCase {
     return Node("AXWebArea", parent: Node("AXGroup", parent: window))
   }
 
-  private func target(_ start: Node, coordinate: Bool = true) -> Result<(element: Node, role: String, climbed: Bool), PagePressDecline> {
+  private func target(_ start: Node, coordinate: Bool = true) -> Result<PagePressTarget<Node>, PagePressDecline> {
     var walk: [String] = []
     return pagePressTarget(start, coordinate: coordinate, reads: live, walk: &walk)
   }
@@ -142,9 +144,66 @@ final class PagePressTests: XCTestCase {
     XCTAssertEqual(declined(drawn), .positional)
     // An image is no canvas.
     XCTAssertTrue(pressed(Node("AXImage", parent: holder)) === holder)
-    XCTAssertTrue(pageCanvasRoleDescription("canvas"))
-    XCTAssertFalse(pageCanvasRoleDescription("image"))
-    XCTAssertFalse(pageCanvasRoleDescription(nil))
+    // Chrome 155 and Electron 44 give a canvas and an image the same role and description; only an image has a URL.
+    XCTAssertTrue(pageCanvasReads(role: "AXImage", url: nil))
+    XCTAssertTrue(pageCanvasReads(role: "AXImage", url: ""))
+    XCTAssertFalse(pageCanvasReads(role: "AXImage", url: URL(string: "data:image/gif;base64,R0lGODlhAQABAAAAACw=")!))
+    XCTAssertFalse(pageCanvasReads(role: "AXGroup", url: nil))
+  }
+
+  // MARK: The document (ruling 1647)
+
+  func testADocumentStillLoadingOrBusyIsNotPressed() {
+    // Electron's new window 100 ms after it opened: its React root pressed before its children existed.
+    let area = page()
+    let root = Node("AXGroup", press: true, parent: area)
+    area.loaded = false
+    area.busy = true
+    XCTAssertEqual(declined(root), .documentLoading)
+    area.busy = false
+    XCTAssertEqual(declined(root), .documentLoading, "not loaded")
+    area.loaded = nil
+    XCTAssertEqual(declined(root), .documentLoading, "unread is not loaded")
+    area.loaded = true
+    area.busy = true
+    XCTAssertEqual(declined(root), .documentLoading, "busy")
+    area.busy = nil
+    guard case .success(let found) = target(root) else { return XCTFail("a loaded page whose busy state does not read") }
+    XCTAssertTrue(found.webArea === area)
+  }
+
+  func testThePressedPagesDocumentIsWatchedAfterThePress() {
+    var clock = 0.0
+    var slept: [Double] = []
+    let area = page()
+    let held = pagePressDocumentHeld(area, reads: live, now: { clock }, sleep: { slept.append($0); clock += $0 })
+    XCTAssertTrue(held)
+    XCTAssertEqual(slept.reduce(0, +), pagePressDocumentWatchMs)
+    // Gone with its document 100 ms in (an outgoing page's web area), or loading, or busy: not held, at once.
+    for change in [{ (n: Node) in n.role = nil }, { $0.loaded = false }, { $0.busy = true }] as [(Node) -> Void] {
+      let changing = page()
+      clock = 0
+      let result = pagePressDocumentHeld(changing, reads: live, now: { clock }, sleep: { ms in
+        clock += ms
+        if clock >= 100 { change(changing) }
+      })
+      XCTAssertFalse(result)
+      XCTAssertLessThanOrEqual(clock, 100)
+    }
+  }
+
+  /// Ruling 1647: a press that could have been swallowed never answers as delivered.
+  func testAPressWhoseDocumentChangedAnswersClickUnconfirmedNeverSuccess() {
+    var pressed = 0
+    XCTAssertThrowsError(try pagePressConfirmed(app: "Discord", press: { pressed += 1 }, documentHeld: { false })) { error in
+      XCTAssertEqual((error as? EngineError)?.errorName, "clickUnconfirmed")
+      XCTAssertTrue((error as? EngineError)?.message.contains("never retry blindly") == true)
+    }
+    XCTAssertEqual(pressed, 1, "pressed once, never again")
+    XCTAssertNoThrow(try pagePressConfirmed(app: "Discord", press: { pressed += 1 }, documentHeld: { true }))
+    var watched = false
+    XCTAssertThrowsError(try pagePressConfirmed(app: "Discord", press: { throw EngineError(name: "actionFailed", "x") }, documentHeld: { watched = true; return true }))
+    XCTAssertFalse(watched, "a failed press answers as it failed")
   }
 
   func testTextEntryAndAnythingEditableDecline() {

@@ -23,10 +23,15 @@ import Foundation
 //   enablement write attempt (`WebAccessibility.lastEnablementAttempt`). Advertising AXPress is no readiness signal:
 //   Electron exposes a provisional tree 45-67 ms after the write whose nodes advertise AXPress, swallow the press and
 //   answer success (3 of 4 samples); the complete tree came 2.03-2.06 s after it, and every press at 3.2 s delivered.
-//   An app the engine found already enabled (no write) counts as settled.
+//   An app the engine found already enabled (no write) counts as settled;
+// - never into a document that reads still loading or busy (ruling 1647: a new document is fresh as a new process is;
+//   Electron's new window, pressed 100 ms after it opened, had its React root pressed before its children existed).
 // Any of those declines to route 4 (the press records why, `pressRouteDeclined`), nothing pressed. A press that goes
-// answers as #282's allowlisted press does: success on the AXPress's own success, the one confirmation that route has
-// for a role with no value to check (ruling 757: a dispatched action is a dispatch).
+// answers as #282's allowlisted press does, success on the AXPress's own success (ruling 757: a dispatched action is a
+// dispatch; a role with a value is read back), and only once its document has held for `pagePressDocumentWatchMs`
+// after it: a page that began replacing its document as it was pressed answers `clickUnconfirmed` (ruling 1647: a press
+// that could have been swallowed never answers as delivered; Electron's press on an outgoing document answered success
+// and reached nothing).
 
 /// The roles the walk from the start may climb through to the node that advertises AXPress: a label's text and an icon,
 /// the plain children of an element with a handler (every measured target was the hit or its parent through these).
@@ -59,6 +64,8 @@ enum PagePressDecline: String, Error, Equatable {
   case pressableContainer
   /// Its descendants could not all be read within the bound.
   case containerUnread
+  /// The page's document reads still loading or busy (ruling 1647).
+  case documentLoading
   /// The node does not lie in a web area.
   case outsideWebArea
   /// A role or a parent could not be read.
@@ -75,6 +82,17 @@ struct PagePressReads<Element> {
   var actions: (Element) -> [String]?
   var editable: (Element) -> Bool
   var canvas: (Element) -> Bool
+  /// A web area's document: whether it reads loaded (AXLoaded) and busy (AXElementBusy); nil where unread.
+  var loaded: (Element) -> Bool? = { _ in true }
+  var busy: (Element) -> Bool? = { _ in false }
+}
+
+/// The node the page press presses, its role, whether the walk climbed to it, and the web area it lies in.
+struct PagePressTarget<Element> {
+  let element: Element
+  let role: String
+  let climbed: Bool
+  let webArea: Element
 }
 
 extension PagePressReads where Element == AXUIElement {
@@ -83,19 +101,29 @@ extension PagePressReads where Element == AXUIElement {
   static var live: PagePressReads<AXUIElement> {
     PagePressReads(role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) },
                    children: childrenRead, actions: establishedActionNames(of:), editable: { attribute($0, "AXEditableAncestor") != nil },
-                   canvas: pageCanvas)
+                   canvas: pageCanvas, loaded: { optionalBool(attribute($0, "AXLoaded")) },
+                   busy: { optionalBool(attribute($0, "AXElementBusy")) })
   }
 }
 
-/// Whether a page node is a canvas: an AXImage whose role description Chromium gives as a canvas's.
-func pageCanvas(_ element: AXUIElement) -> Bool {
-  guard attribute(element, kAXRoleAttribute) as? String == "AXImage" else { return false }
-  return pageCanvasRoleDescription(attribute(element, kAXRoleDescriptionAttribute) as? String)
+/// A boolean attribute's value, nil when it did not read as one.
+private func optionalBool(_ value: Any?) -> Bool? {
+  (value as? NSNumber)?.boolValue
 }
 
-/// A role description that names a canvas.
-func pageCanvasRoleDescription(_ description: String?) -> Bool {
-  description?.lowercased().contains("canvas") == true
+/// Whether a page node is a canvas (the page-press gate's attribute dump, run 47997483883: Chrome for Testing 155 and
+/// Electron 44 give a `<canvas>` and an `<img>` the same role, AXImage, no subrole and the role description "image";
+/// only the image's AXURL reads, its source): an AXImage with no AXURL. An ARIA `role="img"` element reads the same and
+/// is taken for a canvas too, which sends its coordinate click to route 4, never to a wrong point.
+func pageCanvas(_ element: AXUIElement) -> Bool {
+  pageCanvasReads(role: attribute(element, kAXRoleAttribute) as? String, url: attribute(element, "AXURL"))
+}
+
+/// `pageCanvas` on its two reads.
+func pageCanvasReads(role: String?, url: Any?) -> Bool {
+  guard role == "AXImage" else { return false }
+  guard let url else { return true }
+  return "\(url)".isEmpty
 }
 
 /// Whether a process's page is settled for the press at `now`: no enablement write attempt by the engine, or the last
@@ -108,7 +136,7 @@ func pagePressSettled(lastEnablementAttempt: Double?, now: Double) -> Bool {
 /// What the page press presses from `start` (the module comment's rules, freshness apart), the roles it read recorded
 /// in `walk`: the node, its role, and whether it was climbed to. `coordinate`: the start is a coordinate click's hit.
 func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePressReads<Element>,
-                              walk: inout [String]) -> Result<(element: Element, role: String, climbed: Bool), PagePressDecline> {
+                              walk: inout [String]) -> Result<PagePressTarget<Element>, PagePressDecline> {
   var current = start
   var level = 0
   while true {
@@ -127,10 +155,13 @@ func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePre
       case nil: return .failure(.containerUnread)
       case false?: break
       }
-      switch webAreaAncestry(above: current, role: reads.role, parent: reads.parent) {
-      case .success: return .success((current, role, level > 0))
-      case .failure(.roleNotAllowed): return .failure(.outsideWebArea)
-      case .failure: return .failure(.incompleteAncestry)
+      switch pageWebArea(above: current, reads: reads) {
+      case .success(let webArea):
+        // Ruling 1647: a document still loading is not pressed (Electron's new window 100 ms after it opened, whose
+        // React root was pressed before its children existed).
+        guard reads.loaded(webArea) == true, reads.busy(webArea) != true else { return .failure(.documentLoading) }
+        return .success(PagePressTarget(element: current, role: role, climbed: level > 0, webArea: webArea))
+      case .failure(let why): return .failure(why)
       }
     }
     guard pagePressClimbRoles.contains(role), level < 300 else { return .failure(.noPress) }
@@ -138,6 +169,19 @@ func pagePressTarget<Element>(_ start: Element, coordinate: Bool, reads: PagePre
     current = next
     level += 1
   }
+}
+
+/// The AXWebArea `element` lies in: its parents read up to one, never past a window, sheet or application
+/// (`outsideWebArea`), every role and parent read within 300 levels (`incompleteAncestry`).
+func pageWebArea<Element>(above element: Element, reads: PagePressReads<Element>) -> Result<Element, PagePressDecline> {
+  var current = element
+  for _ in 0...300 {
+    guard let next = reads.parent(current), let above = reads.role(next) else { return .failure(.incompleteAncestry) }
+    if above == "AXWebArea" { return .success(next) }
+    if ["AXWindow", "AXSheet", "AXApplication"].contains(above) { return .failure(.outsideWebArea) }
+    current = next
+  }
+  return .failure(.incompleteAncestry)
 }
 
 /// Whether any descendant of `element` advertises AXPress, read breadth-first: nil (unknown) when a node's children or
@@ -160,7 +204,7 @@ func hasPressableDescendant<Element>(_ element: Element, reads: PagePressReads<E
 /// The page press's decision: declined as `fresh` before anything is read while the process may still be coming up
 /// (a fresh tree is never pressed, so never answers success unconfirmed), else `pagePressTarget`'s.
 func pagePressDecision<Element>(_ start: Element, coordinate: Bool, settled: Bool, reads: PagePressReads<Element>,
-                                walk: inout [String]) -> Result<(element: Element, role: String, climbed: Bool), PagePressDecline> {
+                                walk: inout [String]) -> Result<PagePressTarget<Element>, PagePressDecline> {
   guard settled else { return .failure(.fresh) }
   return pagePressTarget(start, coordinate: coordinate, reads: reads, walk: &walk)
 }
@@ -172,4 +216,35 @@ func pagePressApplies(automatic: Bool, route: InputRoute, forced: InputRoute?, b
                       optedOut: Bool, engine: PageEngine) -> Bool {
   automatic && engine == .chromium
     && autoForegroundApplies(route: route, forced: forced, button: button, count: count, desktop: desktop, optedOut: optedOut)
+}
+
+/// How long after the press the page's document is watched (ruling 1647), and how often: a press that lands as its page
+/// begins to replace the document can answer success and reach nothing (the page-press gate, run 47997483883: Electron
+/// 44, a press 166 ms after the page's own navigation began, on the outgoing document, AXError 0 and no event).
+let pagePressDocumentWatchMs: Double = 250
+let pagePressDocumentSampleMs: Double = 50
+
+/// Whether the press's web area still holds its loaded document for `pagePressDocumentWatchMs` after the press: false
+/// as soon as it reads no longer an AXWebArea (gone with its document), not loaded, or busy.
+func pagePressDocumentHeld<Element>(_ webArea: Element, reads: PagePressReads<Element>, now: () -> Double, sleep: (Double) -> Void) -> Bool {
+  let end = now() + pagePressDocumentWatchMs
+  while true {
+    guard reads.role(webArea) == "AXWebArea", reads.loaded(webArea) == true, reads.busy(webArea) != true else { return false }
+    let left = end - now()
+    guard left > 0 else { return true }
+    sleep(min(pagePressDocumentSampleMs, left))
+  }
+}
+
+/// The press's answer (ruling 1647: a press that could have been swallowed never answers as delivered): the press, then
+/// its document watched (`pagePressDocumentHeld`); a document that changed answers `clickUnconfirmed`.
+func pagePressConfirmed(app: String, press: () throws -> Void, documentHeld: () -> Bool) throws {
+  try press()
+  guard documentHeld() else { throw pagePressDocumentChanged(app) }
+}
+
+/// The page press's answer when its page began replacing its document as it was pressed.
+func pagePressDocumentChanged(_ app: String) -> EngineError {
+  EngineError(name: "clickUnconfirmed",
+    "The click could not be confirmed: \(app)'s page began loading a new document as the click was pressed, so it may not have reached the element. Observe the app with get_app_state before any retry, and never retry blindly.")
 }

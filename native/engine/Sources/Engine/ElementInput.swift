@@ -664,13 +664,17 @@ extension Engine {
       meta.pressRoute = "axpress"
       meta.elementClick = ElementClickRecord(plan: .action(kAXPressAction), reason: .webArea, hit: nil, pressedRole: target.role,
                                              pressedAncestor: target.climbed, pressWalk: walk)
+      let sleep: (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) }
       try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(target.role), role: target.role,
                                readValue: { attribute(target.element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
-                               sleep: { usleep(UInt32($0 * 1000)) }) {
-        try elementActionClick(target.element, owner: owner, action: kAXPressAction,
-                               route: actionRoute(owner: owner, app: app, connection: context.connection), point: point, windowID: windowID,
-                               app: app, appPid: appPid, guarding: guarding, context: context,
-                               finalCheck: finalStalePointCheck(stalePoint, pressing: target.element), meta: &meta)
+                               sleep: sleep) {
+        // Ruling 1647: the page's document watched after the press; one it began replacing answers clickUnconfirmed.
+        try pagePressConfirmed(app: app.displayName, press: {
+          try elementActionClick(target.element, owner: owner, action: kAXPressAction,
+                                 route: actionRoute(owner: owner, app: app, connection: context.connection), point: point, windowID: windowID,
+                                 app: app, appPid: appPid, guarding: guarding, context: context,
+                                 finalCheck: finalStalePointCheck(stalePoint, pressing: target.element), meta: &meta)
+        }, documentHeld: { pagePressDocumentHeld(target.webArea, reads: .live, now: monotonicMilliseconds, sleep: sleep) })
       }
     }
   }

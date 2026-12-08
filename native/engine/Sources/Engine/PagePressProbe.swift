@@ -107,6 +107,22 @@ enum PagePressProbe {
       out["pressMsAfterTrigger"] = pressAt - from
       out["axError"] = Int(gatedPerform(target.element, kAXPressAction).rawValue)
       out["pressDoneAt"] = now()
+      // The press's web area for 600 ms after it, every 25 ms: the engine's watch (`pagePressDocumentHeld`) reads the
+      // first `pagePressDocumentWatchMs` of it; the rest shows how late a document change came.
+      var after: [[String: Any]] = []
+      let reads = PagePressReads<AXUIElement>.live
+      let watchFrom = now()
+      while now() - watchFrom < 600 {
+        let role = reads.role(target.webArea)
+        after.append(["ms": now() - watchFrom, "role": role ?? NSNull(), "loaded": reads.loaded(target.webArea).map { $0 as Any } ?? NSNull(),
+                      "busy": reads.busy(target.webArea).map { $0 as Any } ?? NSNull()])
+        usleep(25_000)
+      }
+      out["documentAfter"] = after
+      // What the engine's watch would have answered: every sample inside its window held.
+      out["documentHeld"] = after.filter { ($0["ms"] as? Double ?? 0) <= pagePressDocumentWatchMs }.allSatisfy {
+        $0["role"] as? String == "AXWebArea" && $0["loaded"] as? Bool == true && $0["busy"] as? Bool != true
+      }
       return Probe.emit(out, status: 0)
     }
   }

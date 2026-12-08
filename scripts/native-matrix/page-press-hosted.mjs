@@ -17,12 +17,15 @@
 //   engine   the engine in shared mode, getApp's screenshot then click([x, y]) per cell, REPS each, every cell judged:
 //            exactly one trusted mousedown, mouseup and click on the target; TextEdit frontmost; the window order
 //            unchanged (route-4 cells: TextEdit frontmost again after); the answer matching what the page saw, and the
-//            route the cell expects (EXPECT). Where AXPress played its event (clientX/Y) is recorded.
-//   fresh    each app relaunched on a new profile, observed, clicked at once (the press within 3.5 s of the engine's
-//            enablement write: route 4, `pressRouteDeclined: "fresh"`), then again after 4.5 s (AXPress).
-//   document the coordinator's ruling 1647, measured, not judged: `--probe page-press` presses what the engine would at a
-//            target DELAYS ms after the page navigates, opens a new tab (a new window in Electron) or remounts its React
-//            tree, each recorded against the page's log; a press that answers success with nothing delivered is counted.
+//            route the cell expects (`expectFor`: the titled Electron fixture keeps today's route 3). Where AXPress
+//            played its event (clientX/Y) is recorded.
+//   document the coordinator's ruling 1647: `--probe page-press` presses what the engine would at a target DELAYS ms
+//            after the page navigates, opens a new tab (a new window in Electron) or remounts its React tree, each
+//            recorded against the page's log with the document's state after the press; a cell the engine would answer
+//            success for with nothing on its target (`misreport`) fails the run.
+//   fresh    Chrome relaunched, and the Electron fixture relaunched frameless, each on a new profile, observed under a
+//            short deadline and clicked at once (the press within 3.5 s of the engine's enablement write: route 4,
+//            `pressRouteDeclined: "fresh"`), then again after 4.5 s (AXPress); then the frameless fixture's engine cells.
 //
 //   node scripts/native-matrix/page-press-hosted.mjs --out <dir> [--phases engine,fresh,document]
 // Writes <dir>/report.json and report.md. Exit 0 PASS, 1 FAIL, 2 when the stage failed.
@@ -59,8 +62,15 @@ export const EXPECT = Object.freeze({
   plain: {route: 'route4', declined: 'noPress'}, rroot: {route: 'route4', declined: 'pressableContainer'},
   slider: {route: 'route4', declined: 'positional'}, canvas: {route: 'route4', declined: 'positional'},
 });
+// The Electron fixture with its title bar keeps today's path, outside the page press's scope: its AXActivationPoint lies
+// in its frame, so route 3's activation click makes the window key and the click is posted and delivered (`route3`;
+// the spike's cua-shared row, and run 47997483883). The frameless one (as Discord draws its own title bar) is judged
+// as Chrome is.
+export const expectFor = (app, target) => (app === 'electron' ? {route: 'route3'} : EXPECT[target]);
 const DOCUMENT_KINDS = Object.freeze(['nav', 'tab', 'remount']);
 const DELAYS = Object.freeze([50, 100, 250, 500, 1000, 2000]);
+// More samples where a document change meets the press (ruling 1647's 100 ms).
+const samplesAt = delay => (delay <= 100 ? 4 : 2);
 const DOCUMENT_TARGETS = Object.freeze(['rdiv', 'div']);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(test, what, boundMs = 20_000) {
@@ -261,7 +271,10 @@ export function judgeCell({expect, answer, page, windows, person}) {
   const problems = [];
   if (!answer.ok) problems.push(`answered ${answer.errorName ?? 'an error'}`);
   if (!page.once) problems.push(`page ${JSON.stringify(page.counts)}${page.elsewhere.length ? ` elsewhere ${page.elsewhere.join(',')}` : ''}`);
-  if (expect.route === 'axpress' || expect.route === 'allowlisted') {
+  if (expect.route === 'route3') {
+    if (m.inputRoute !== 3 || m.pressRoute || m.elementClick) problems.push(`route ${m.inputRoute} pressRoute ${m.pressRoute ?? '-'} elementClick ${m.elementClick?.reason ?? '-'}`);
+    if (windows.frontAfter !== person) problems.push(`front after ${windows.frontAfter}`);
+  } else if (expect.route === 'axpress' || expect.route === 'allowlisted') {
     if (!windows.kept) problems.push(`windows fronts ${windows.fronts.join(',')} moved ${windows.orderMoved}`);
     if (expect.route === 'axpress' && m.pressRoute !== 'axpress') problems.push(`pressRoute ${m.pressRoute ?? 'none'} (declined ${m.pressRouteDeclined ?? '-'})`);
     if (expect.route === 'allowlisted' && (m.pressRoute || m.elementClick?.reason !== 'webArea')) problems.push(`route ${m.inputRoute} reason ${m.elementClick?.reason ?? '-'} pressRoute ${m.pressRoute ?? '-'}`);
@@ -299,7 +312,7 @@ export async function main(argv = process.argv.slice(2)) {
     const built = buildElectronFixture({cacheRoot: join(scratch, 'electron-fixture-cache')});
     report.electron = {electronVersion: built.electronVersion};
     const b = ELECTRON_BOUNDS;
-    const launch = (kind, label) => {
+    const launch = (kind, label, frameless = false) => {
       const dir = join(scratch, `profile-${label}`);
       const url = `${server.url}?app=${label}`;
       if (kind === 'chrome') {
@@ -311,18 +324,20 @@ export async function main(argv = process.argv.slice(2)) {
       } else {
         fs.mkdirSync(dir, {recursive: true, mode: 0o700});
         execFileSync('/usr/bin/open', ['-n', '-g', '-a', built.appPath, '--args', `--cua-fixture-user-data=${dir}`, `--cua-fixture-bounds=${b.x},${b.y},${b.width},${b.height}`,
-          `--cua-fixture-url=${url}`], {stdio: 'ignore', timeout: 30_000});
+          `--cua-fixture-url=${url}`, ...(frameless ? ['--cua-fixture-frameless'] : [])], {stdio: 'ignore', timeout: 30_000});
       }
     };
     const bundleOf = kind => (kind === 'chrome' ? CHROME_FOR_TESTING_BUNDLE_ID : FIXTURE_BUNDLE_ID);
     const pathOf = kind => (kind === 'chrome' ? placed.appPath : built.appPath);
     const loaded = (label, after = 0) => server.events.some(e => e.app === label && e.type === 'load' && e.receivedAt >= after) && server.layouts[label];
-    const start = async (kind, label) => {
+    // One instance of an app at a time: the engine binds an app by its path. `frameless`: the Electron fixture with no
+    // title bar, judged as Chrome is (`expectFor`).
+    const start = async (kind, label, frameless = false) => {
       const before = new Set(runningApps(bundleOf(kind)).map(a => a.pid));
-      launch(kind, label);
+      launch(kind, label, frameless);
       await waitFor(() => loaded(label), `the page did not load in ${kind}`, 180_000);
       const pid = await waitFor(() => runningApps(bundleOf(kind)).map(a => a.pid).find(p => !before.has(p)), `${kind} did not register`);
-      return {id: kind, label, path: pathOf(kind), pid};
+      return {id: frameless ? 'frameless' : kind, label, path: pathOf(kind), pid};
     };
     const end = async pid => {
       try { process.kill(pid, 'SIGTERM'); } catch {}
@@ -361,8 +376,14 @@ export async function main(argv = process.argv.slice(2)) {
     client = createEngineClient({nodeRepl: engineNodeRepl(openSeam), appPath: installed.bundlePath});
     const screenshots = join(scratch, 'screenshots');
     fs.mkdirSync(screenshots, {recursive: true});
-    const engineClick = async (app, point) => {
-      const shot = await getState(client, app.path, screenshots);
+    // `observeDeadlineMs`: the observation's deadline, which a fresh app's readiness wait (#366, 2.5 s after the write)
+    // cannot fit, so it reads at once and the click comes within the press's 3.5 s.
+    const engineClick = async (app, point, observeDeadlineMs = null) => {
+      let shot;
+      if (observeDeadlineMs) {
+        const {result} = await client.execute('get_app_state', {app: app.path, includeScreenshot: true, outputDirectory: screenshots}, {deadlineMs: observeDeadlineMs});
+        shot = result;
+      } else shot = await getState(client, app.path, screenshots);
       const win = shot?.window?.frame, image = shot?.screenshot;
       if (!win || !image) return {start: Date.now(), end: Date.now(), answer: {ok: false, errorName: 'noObservation'}};
       const x = Math.floor((point.x - win.x) * image.width / win.width), y = Math.floor((point.y - win.y) * image.height / win.height);
@@ -399,9 +420,10 @@ export async function main(argv = process.argv.slice(2)) {
     }
     write();
 
-    if (phases.includes('engine')) {
-      for (const app of apps) for (const target of Object.keys(EXPECT)) for (let rep = 1; rep <= REPS; rep++) {
-        const row = {phase: 'engine', app: app.id, cell: target, rep, expect: EXPECT[target]};
+    const engineCells = async app => {
+      for (const target of Object.keys(EXPECT)) for (let rep = 1; rep <= REPS; rep++) {
+        const expect = expectFor(app.id, target);
+        const row = {phase: 'engine', app: app.id, cell: target, rep, expect};
         try {
           row.repaired = await repair(app);
           const layout = server.layouts[app.label];
@@ -422,7 +444,7 @@ export async function main(argv = process.argv.slice(2)) {
             row.clientPoint = {clientX: click.clientX, clientY: click.clientY, agentX: Math.round(agent.x), agentY: Math.round(agent.y),
               centreX: r ? Math.round(r.x + r.width / 2) : null, centreY: r ? Math.round(r.y + r.height / 2) : null};
           }
-          Object.assign(row, judgeCell({expect: EXPECT[target], answer: done.answer, page: row.page, windows: row.windows, person}));
+          Object.assign(row, judgeCell({expect, answer: done.answer, page: row.page, windows: row.windows, person}));
         } catch (error) {
           row.pass = false;
           row.problems = [`problem: ${String(error.message).slice(0, 300)}`];
@@ -431,15 +453,19 @@ export async function main(argv = process.argv.slice(2)) {
         process.stderr.write(`page-press: ${row.app} ${row.cell} #${row.rep}: ${row.pass ? 'PASS' : `FAIL ${row.problems.join('; ')}`} ${JSON.stringify(row.answer ?? {})}\n`);
         write();
       }
-    }
+    };
+    if (phases.includes('engine')) for (const app of apps) await engineCells(app);
 
     if (phases.includes('document')) {
       // The coordinator's ruling 1647: a press DELAYS ms after a page's own new document or subtree, both apps.
-      for (const app of apps) for (const kind of DOCUMENT_KINDS) for (const delay of DELAYS) for (let k = 0; k < 2; k++) {
+      for (const app of apps) for (const kind of DOCUMENT_KINDS) for (const delay of DELAYS) for (let k = 0; k < samplesAt(delay); k++) {
         const target = DOCUMENT_TARGETS[k % DOCUMENT_TARGETS.length];
         const row = {phase: 'document', app: app.id, kind, delay, target};
         try {
           await repair(app);
+          // An observation keeps the engine's enablement from its grace release (5 min after the app's last activity),
+          // which would leave nothing advertising AXPress (run 47997483883's last Electron cells).
+          await getState(client, app.path, screenshots);
           const point = targetPoint(server.layouts[app.label], target);
           await sleep(800);
           const since = Date.now();
@@ -447,11 +473,15 @@ export async function main(argv = process.argv.slice(2)) {
           await sleep(1_500);
           const from = (a.triggeredAt ?? since) - 50;
           row.answer = {status: a.triggerStatus ?? null, hitMs: a.hitMsAfterTrigger ?? null, pressMs: a.pressMsAfterTrigger ?? null, walk: (a.walk ?? []).join('>'),
-            declined: a.declined ?? null, target: a.target ?? null, axError: a.axError ?? null, webArea: a.webArea ?? null, error: a.error ?? null};
+            declined: a.declined ?? null, target: a.target ?? null, axError: a.axError ?? null, webArea: a.webArea ?? null, error: a.error ?? null,
+            documentHeld: a.documentHeld ?? null, documentChangedMs: (a.documentAfter ?? []).find(d => d.role !== 'AXWebArea' || d.loaded !== true || d.busy === true)?.ms ?? null};
           const clicks = server.events.filter(e => e.app === app.label && e.type === 'click' && e.at >= from && e.at <= Date.now());
           row.clicks = clicks.map(e => ({target: e.target, gen: e.gen, trusted: e.isTrusted}));
           row.pressed = a.axError !== undefined;
           row.falseSuccess = a.axError === 0 && clicks.length === 0;
+          // What the engine answers for it: success only when its watch saw the document hold.
+          row.engineAnswer = a.axError === undefined ? 'declined' : a.axError !== 0 ? 'actionFailed' : a.documentHeld === false ? 'clickUnconfirmed' : 'success';
+          row.misreport = row.engineAnswer === 'success' && (clicks.length === 0 || !clicks.some(c => c.target === target));
           row.wrongTarget = a.axError === 0 && clicks.length > 0 && !clicks.some(c => c.target === target);
           // Back to one document of the app, loaded.
           if (kind === 'tab') {
@@ -476,14 +506,14 @@ export async function main(argv = process.argv.slice(2)) {
         const row = {phase: 'fresh', app: old.id};
         try {
           await end(old.pid);
-          const app = await start(old.id, `${old.id}-fresh`);
+          const app = await start(old.id === 'chrome' ? 'chrome' : 'electron', `${old.id === 'chrome' ? 'chrome' : 'frameless'}-fresh`, old.id !== 'chrome');
           await rewatch([person, ...apps.filter(a => a !== old).map(a => a.pid), app.pid]);
           await sleep(1_500);
           if (!personInFront()) { activate('TextEdit'); await waitFor(personInFront, 'TextEdit did not come back', 10_000); await sleep(800); }
           const layout = server.layouts[app.label];
           const point = targetPoint(layout, 'rdiv');
           const observed = Date.now();
-          const first = await engineClick(app, point);
+          const first = await engineClick(app, point, 1_500);
           await sleep(SETTLE_MS);
           row.first = {sinceObservationMs: first.start - observed, answer: {ok: first.answer.ok, errorName: first.answer.errorName ?? null, ...brief(first.answer.meta)},
             page: countEvents(server.events, {app: app.label, from: first.start - 50, to: first.end + SETTLE_MS, target: 'rdiv'})};
@@ -518,9 +548,16 @@ export async function main(argv = process.argv.slice(2)) {
         process.stderr.write(`page-press-fresh: ${JSON.stringify(row)}\n`);
         write();
       }
+      // The frameless Electron fixture's cells, judged as Chrome's, once its page has settled.
+      const frameless = apps.find(a => a.id === 'frameless');
+      if (frameless && phases.includes('engine')) {
+        await sleep(4_000);
+        await engineCells(frameless);
+      }
     }
     const judged = [...report.rows, ...report.fresh];
-    report.result = judged.length && judged.every(r => r.pass) ? 'PASS' : 'FAIL';
+    // A document cell the engine would answer success for, with nothing on its target, fails the run (ruling 1647).
+    report.result = judged.length && judged.every(r => r.pass) && !report.documents.some(d => d.misreport) ? 'PASS' : 'FAIL';
     return report.result === 'PASS' ? 0 : 1;
   } catch (error) {
     report.problem = String(error.stack ?? error.message).slice(0, 1_200);
@@ -556,13 +593,13 @@ export function render(report) {
     for (const f of report.fresh) lines.push(`- ${f.app}: ${f.pass ? 'PASS' : `FAIL ${(f.problems ?? []).join('; ')}`}; first ${JSON.stringify(f.first?.answer ?? null)}; second ${JSON.stringify(f.second?.answer ?? null)}${f.noVerdictFirst ? `; ${f.noVerdictFirst}` : ''}`);
   }
   if (report.documents?.length) {
-    lines.push('', '## document (ruling 1647, measured)', '', '| app | kind | delay | target | hit ms | walk | declined | pressed | axError | clicks | false success |', '|---|---|---|---|---|---|---|---|---|---|---|');
+    lines.push('', '## document (ruling 1647, measured)', '', '| app | kind | delay | target | hit ms | walk | declined | pressed | axError | clicks | false success | engine answer |', '|---|---|---|---|---|---|---|---|---|---|---|---|');
     for (const d of report.documents) {
       const a = d.answer ?? {};
-      lines.push(`| ${d.app} | ${d.kind} | ${d.delay} | ${d.target} | ${a.hitMs ?? '—'} | ${a.walk ?? '—'} | ${a.declined ?? '—'} | ${a.target ? `${a.target.role}#${a.target.id}` : '—'} | ${a.axError ?? '—'} | ${(d.clicks ?? []).map(c => `${c.target}@${c.gen}`).join(',') || '—'} | ${d.falseSuccess ? 'YES' : d.problem ? `problem: ${d.problem}` : 'no'} |`);
+      lines.push(`| ${d.app} | ${d.kind} | ${d.delay} | ${d.target} | ${a.hitMs ?? '—'} | ${a.walk ?? '—'} | ${a.declined ?? '—'} | ${a.target ? `${a.target.role}#${a.target.id}` : '—'} | ${a.axError ?? '—'} | ${(d.clicks ?? []).map(c => `${c.target}@${c.gen}`).join(',') || '—'} | ${d.falseSuccess ? 'YES' : d.problem ? `problem: ${d.problem}` : 'no'} | ${d.engineAnswer ?? '—'}${d.misreport ? ' MISREPORT' : ''} |`);
     }
     const pressed = report.documents.filter(d => d.pressed), fs_ = report.documents.filter(d => d.falseSuccess);
-    lines.push('', `- presses ${pressed.length}, false successes ${fs_.length}`);
+    lines.push('', `- presses ${pressed.length}, false successes ${fs_.length}, misreports the engine would answer ${report.documents.filter(d => d.misreport).length}`);
   }
   return `${lines.join('\n')}\n`;
 }

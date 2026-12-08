@@ -115,7 +115,31 @@ enum PagePressProbe {
       // The verdict is the engine's own watch, run as the engine runs it right after the press (`pagePressHeld`).
       let reads = PagePressReads<AXUIElement>.live
       let watchFrom = now()
-      out["documentHeld"] = pagePressHeld(target, reads: reads, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) })
+      // probe/654-short-watch only: `pagePressHeld`'s own sampling (its reads, every `pagePressDocumentSampleMs` from the
+      // press's end, the last at or after `pagePressDocumentWatchMs`), kept through a failure with each sample's time,
+      // so one press gives both a 100 ms and the 250 ms verdict: a watch of W holds when every sample up to the first at
+      // or after W held. `documentHeld` is the 250 ms one, the production watch's answer.
+      var samples: [[String: Any]] = []
+      let sampleFrom = monotonicMilliseconds()
+      while true {
+        let ms = monotonicMilliseconds() - sampleFrom
+        let held = reads.role(target.element) != nil && reads.role(target.webArea) == "AXWebArea" && reads.loaded(target.webArea) == true
+          && reads.busy(target.webArea) != true
+        samples.append(["ms": ms, "held": held])
+        if ms >= pagePressDocumentWatchMs { break }
+        usleep(UInt32(min(pagePressDocumentSampleMs, pagePressDocumentWatchMs - ms) * 1000))
+      }
+      func verdict(_ watch: Double) -> Bool {
+        var all = true
+        for sample in samples {
+          all = all && (sample["held"] as? Bool ?? false)
+          if (sample["ms"] as? Double ?? 0) >= watch { break }
+        }
+        return all
+      }
+      out["documentHeld"] = verdict(pagePressDocumentWatchMs)
+      out["documentHeld100"] = verdict(100)
+      out["watchSamples"] = samples
       // Diagnostics only, never the verdict: the element and its web area every 25 ms after the watch, to 600 ms.
       var after: [[String: Any]] = []
       while now() - watchFrom < 600 {

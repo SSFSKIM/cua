@@ -420,6 +420,8 @@ gates:
     on: [dispatch]
     lane: hosted-macos
     timeout: 60
+    # probe/654-short-watch only: the document phase alone.
+    env: {PAGE_PRESS_PHASES: document}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"

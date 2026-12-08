@@ -555,6 +555,10 @@ export async function main(argv = process.argv.slice(2)) {
           row.falseSuccess = a.axError === 0 && clicks.length === 0;
           // What the engine answers for it: success only when its watch saw the document hold.
           row.engineAnswer = a.axError === undefined ? 'declined' : a.axError !== 0 ? 'actionFailed' : a.documentHeld === false ? 'clickUnconfirmed' : 'success';
+          // probe/654-short-watch: the same press under a 100 ms watch, and whether the page saw it on its target.
+          row.engineAnswer100 = a.axError === undefined ? 'declined' : a.axError !== 0 ? 'actionFailed' : a.documentHeld100 === false ? 'clickUnconfirmed' : 'success';
+          row.delivered = clicks.some(c => c.target === target);
+          row.watchSamples = a.watchSamples ?? null;
           row.misreport = row.engineAnswer === 'success' && (clicks.length === 0 || !clicks.some(c => c.target === target));
           row.wrongTarget = a.axError === 0 && clicks.length > 0 && !clicks.some(c => c.target === target);
           // A trial counts only when its trigger was answered and the probe gave a decision: a press, or a decline with

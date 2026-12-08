@@ -110,6 +110,9 @@ app.whenReady().then(() => {
   const pointerdown = argument('cua-fixture-page') === 'pointerdown';
   const keylog = argument('cua-fixture-page') === 'keylog';
   if (keylog) recordKeys(path.join(userData, 'cua-fixture-keylog.jsonl'), path.join(userData, 'cua-fixture-control.json'), window);
-  window.loadFile(path.join(__dirname, 'index.html'), pointerdown ? {query: {page: 'pointerdown'}} : keylog ? {query: {page: 'keylog'}} : {});
+  // #654 phase 2(b) spike only (probe/654-noraise): --cua-fixture-url=http://127.0.0.1:<port>/... loads the spike's page.
+  const url = argument('cua-fixture-url');
+  if (url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url)) window.loadURL(url);
+  else window.loadFile(path.join(__dirname, 'index.html'), pointerdown ? {query: {page: 'pointerdown'}} : keylog ? {query: {page: 'keylog'}} : {});
 });
 app.on('window-all-closed', () => app.quit());

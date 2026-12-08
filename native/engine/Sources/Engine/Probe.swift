@@ -34,6 +34,8 @@ enum Probe {
       return watchActivations()
     case "cursor":
       return CursorProbe.run(Array(arguments.dropFirst()))
+    case "noraise":  // #654 phase 2(b) spike only (probe/654-noraise)
+      return NoRaiseSpike.run(Array(arguments.dropFirst()))
     default:
       return emit(["error": "usage: --probe input-source current|<id> [--at <unix ms>] | keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>] [--key-codes-only|--ansi-keys] <text> | keystroke --user-pid <n> --user-bounds <x,y,w,h> [--user-title-hash <sha256>] [--at <unix ms>] --keys <press_key spec>... | focus [--window <pid,x,y,w,h>] | text-view --pid <n> [--set-horizontal <0..1>] [--set-vertical <0..1>] | window-frame --pid <n> --window <cgWindowID> --frame <x,y,w,h> | watch-activations | cursor [--window <n> [--seconds <n>]]"],
                   status: 64)

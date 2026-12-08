@@ -510,3 +510,29 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/space-minimized-hosted.mjs --out space-minimized-out
     artifacts: ["space-minimized-out/**"]
+  # #654 phase 2(b), spike only (branch probe/654-noraise, never for merge): background clicks into Chrome for Testing
+  # and the Electron fixture by the candidate routes and by the vendor's engine, each judged by the page's own event log
+  # and a 2 ms front/window-order sampler (scripts/probe-654/noraise-hosted.mjs). The run's own engine built and approved
+  # in a disposable home, the vendor's pinned runtime installed into the same home (its rows written by the script before
+  # its helper's first launch). Dispatch only: `ci-gate <sha> --gates probe-654-noraise`.
+  - name: probe-654-noraise
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "probe-654-noraise: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-nr.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" CUA_NATIVE_ENGINE=vendor node bin/cua.mjs install --json > "$RUNNER_TEMP/noraise-install.json"
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/noraise-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/probe-654/noraise-hosted.mjs --out noraise-out
+    artifacts: ["noraise-out/**"]

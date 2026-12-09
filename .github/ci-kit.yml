@@ -439,6 +439,32 @@ gates:
       export PAGE_PRESS_REACT="$RUNNER_TEMP/react/node_modules"
       HOME="$H" node scripts/native-matrix/page-press-hosted.mjs --out page-press-out ${PAGE_PRESS_PHASES:+--phases "$PAGE_PRESS_PHASES"}
     artifacts: ["page-press-out/**"]
+  # probe/654-transition-watch only, not for merge (#654 phase 2(b)): whether the page press's 250 ms watch can be armed
+  # only where a swallow can happen (scripts/native-matrix/transition-watch-hosted.mjs): the page-press test bundle with
+  # `--probe page-watch`, presses with no watch on settled pages, beside and inside a churning React subtree, and around
+  # a navigation, a new tab and a React remount, each with the AXObserver notifications around it. A measurement: exit 0
+  # whenever the stage ran. Dispatch only: `ci-gate <sha> --gates probe-654-transition-watch`.
+  - name: probe-654-transition-watch
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 80
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "transition-watch: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-tw.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node scripts/native-matrix/page-press-build.mjs --scratch "$RUNNER_TEMP/tw-src" > "$RUNNER_TEMP/tw-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve
+      npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/react" react@18.3.1 react-dom@18.3.1 > /dev/null
+      export PAGE_PRESS_REACT="$RUNNER_TEMP/react/node_modules"
+      HOME="$H" node scripts/native-matrix/transition-watch-hosted.mjs --out transition-watch-out
+    artifacts: ["transition-watch-out/**"]
   # #663: type_text settles focus after a focus-moving press_key, live (scripts/native-matrix/focus-anchor-hosted.mjs): the
   # run's own engine built and approved in a disposable home, as route4-idle does, the Electron fixture on its key-log
   # page behind the person's TextEdit, every key judged by the page's own log in event order. A palette that ⌘K opens

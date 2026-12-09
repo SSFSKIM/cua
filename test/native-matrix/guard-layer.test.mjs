@@ -13,6 +13,8 @@ const row = ({ok = true, errorName = null, route = 3, viewDown = 1, inside = 1, 
 test('a higher-layer window passes on one delivery, ok by route 3, the front and the order kept', () => {
   for (const mode of ['floating', 'utility', 'ontop', 'plain']) assert.equal(judge(mode, row()).result, 'PASS', mode);
   assert.equal(judge('floating', row({stable: false})).result, 'FAIL');
+  assert.equal(judge('plain', row({stable: false})).result, 'PASS', 'an ordinary window\'s repaired reorder');
+  assert.equal(judge('plain', row({stable: false, aboveAtEnd: true})).result, 'FAIL');
   assert.equal(judge('floating', row({front: false})).result, 'FAIL');
   assert.equal(judge('floating', row({ok: false, errorName: 'activationFailed', viewDown: 0, inside: 0})).result, 'FAIL', 'the old false failure');
 });

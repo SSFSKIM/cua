@@ -10,7 +10,8 @@
 //
 //   floating, utility, ontop   higher-layer windows: one delivery by route 3, an honest answer (ok, or clickUnconfirmed,
 //                              route 3's answer for any AppKit view), TextEdit front throughout, the order kept
-//   plain                      an ordinary window: the same
+//   plain                      an ordinary window: the same, but judged by where it is left (a brief reorder the guard
+//                              repairs inside its screen-update hold is main's too)
 //   raise-once                 raises itself once on activation: one delivery, an honest answer, TextEdit front, not left
 //                              above
 //   raise-hold                 keeps raising itself for 1.5 s: one delivery and an honest answer; its order is recorded, not
@@ -57,8 +58,11 @@ export function judge(mode, row) {
   if (!answer.ok && answer.errorName !== 'clickUnconfirmed') return fail(`refused: ${answer.errorName}`);
   if (saw.viewDown !== 1) return fail(`the control got ${saw.viewDown} downs`);
   if (answer.inputRoute !== 3) return fail(`route ${answer.inputRoute}`);
-  if (['floating', 'utility', 'ontop', 'plain'].includes(mode) && !windows.orderStable) return fail('the window order changed');
-  if (mode === 'raise-once' && windows.aboveAtEnd) return fail('left above the person\'s window');
+  // A higher-layer window is above the person's by its level throughout: any change of side is the route's. An ordinary
+  // window may be reordered for a few milliseconds by the activation pair (main's too), which the guard repairs inside
+  // its screen-update hold: it is judged by where it is left.
+  if (['floating', 'utility', 'ontop'].includes(mode) && !windows.orderStable) return fail('the window order changed');
+  if (['plain', 'raise-once'].includes(mode) && windows.aboveAtEnd) return fail('left above the person\'s window');
   return mode === 'raise-hold' ? {result: 'RECORDED', why: `above at end: ${windows.aboveAtEnd}`} : {result: 'PASS'};
 }
 

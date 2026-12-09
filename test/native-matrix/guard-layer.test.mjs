@@ -39,6 +39,18 @@ test('a window moved up a layer must be caught as activationFailed with nothing 
   assert.match(judge('rise', caught({inside: 1})).why, /1 mouse downs inside/);
 });
 
+test('a window moved up a layer is also right when the click was delivered unconfirmed, the person\'s app in front and the window not left above', () => {
+  // Run 48356610344, rise #2: front=person orderStable=false aboveAtEnd=false, one down in the window
+  const delivered = extra => ({...row({stable: false, aboveAtEnd: false, rose: true, ...extra}), answer: {ok: false, errorName: 'clickUnconfirmed', inputRoute: 3}});
+  assert.equal(judge('rise', delivered()).result, 'PASS');
+  assert.match(judge('rise', delivered({aboveAtEnd: true})).why, /left above/);
+  assert.match(judge('rise', delivered({front: false})).why, /lost the front/);
+  assert.match(judge('rise', delivered({rose: false})).why, /never moved up a layer/);
+  assert.match(judge('rise', delivered({viewDown: 2, inside: 2})).why, /more than once/);
+  assert.match(judge('rise', row({rose: true, aboveAtEnd: false})).why, /not caught/, 'an ok answer is no refusal and no unconfirmed');
+  assert.match(judge('rise', {...delivered(), answer: {ok: false, errorName: 'targetGone'}}).why, /not caught|answered targetGone/);
+});
+
 test('a raise once is repaired; a raise held past the repairs is recorded, not judged on its order', () => {
   assert.equal(judge('raise-once', row({stable: false})).result, 'PASS');
   assert.equal(judge('raise-once', row({stable: false, aboveAtEnd: true})).result, 'FAIL');

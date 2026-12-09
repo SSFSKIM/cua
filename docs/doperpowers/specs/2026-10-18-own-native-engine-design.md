@@ -9949,6 +9949,16 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
         `clickUnconfirmed`. On the churning list that was 5/589 (1.0 %) at 50, 100 and 150 ms, 36/589 (6.1 %) at
         200 ms, and 51/589 (8.7 %) at 250 ms. Stable controls, settled pages and delivered transition presses: 0 at
         every length.
+    - Measured at 150 ms, the page-press gate on 24e94d33 (run 48233886087; 102 of 102 engine cells, the fresh and
+      document phases passing), client request to answer:
+
+      | Path | Clicks | Median | p95 |
+      |---|---|---|---|
+      | The page press | 28 | 174 ms | 219 ms |
+      | Phase 1's route 4 (same run) | 24 | 152 ms | 294 ms |
+      | #282's allowlisted press (same run) | 16 | 30 ms | 72 ms |
+
+      With the 250 ms watch (run 48030476841), the page press was 285 ms median and 351 ms p95.
   - Not done: Discord's own build (tech-debt-tracker); a press for an app whose route 3 delivers with a brief reorder
     (outside the ruled scope); `activationFailed`'s fallback (phase 2(a)).
   Date/Author: 2026-12-07, cursor235's builder for #654.

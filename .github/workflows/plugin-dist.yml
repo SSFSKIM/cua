@@ -1,0 +1,44 @@
+# The plugin's distribution (#661, #635): after every push to main, the `dist` branch gets main's plugin files
+# (scripts/plugin-dist.mjs: the npm package set, about 11 MB) as a new commit on top of its last, or nothing when they
+# did not change (an evidence-only merge publishes nothing). Claude Code clones `dist` as the marketplace
+# (`claude plugin marketplace add SSFSKIM/cua#dist`) and installs from it; main's own marketplace entry points at it
+# too. This workflow writes `dist` with its own GITHUB_TOKEN (contents: write), always as a fast-forward; the
+# repository's ruleset "dist" refuses a force-push and a deletion. Nobody pushes to it by hand: a dist commit that is
+# not main's plugin files at the sha its message names fails `plugin-dist.mjs verify`.
+name: plugin-dist
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: plugin-dist
+  cancel-in-progress: false
+jobs:
+  publish:
+    # A dispatch on another branch would run that branch's copy of this file; only main's publishes.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # main's tip when the run starts, not the pushed sha: runs are serialized (concurrency above), and GitHub keeps
+      # only the newest pending run, so whichever run comes last publishes the newest main. A re-run of an old push
+      # publishes the newest main too, never an older one.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Check the dist set
+        run: node scripts/plugin-dist.mjs check
+      - name: Publish to dist
+        run: |
+          set -euo pipefail
+          # Absent only before the first publish; a failed fetch of an existing dist ends in a refused push below.
+          git fetch --no-tags --depth 1 origin +refs/heads/dist:refs/remotes/origin/dist || echo "no dist branch yet"
+          commit=$(node scripts/plugin-dist.mjs commit --parent origin/dist)
+          if [ "$commit" = unchanged ]; then echo "dist already holds main's plugin files"; exit 0; fi
+          node scripts/plugin-dist.mjs verify "$commit"
+          git push origin "$commit:refs/heads/dist"
+          echo "dist -> $commit ($(git log -1 --format=%s "$commit"))" >> "$GITHUB_STEP_SUMMARY"

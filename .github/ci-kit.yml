@@ -43,6 +43,10 @@ gates:
         [ "$attempt" = 3 ] && exit 1
       done
       claude plugin validate .
+      # What users install: the dist tree this commit would publish (scripts/plugin-dist.mjs, #661).
+      dist=$(mktemp -d)/dist
+      node scripts/plugin-dist.mjs export "$dist"
+      claude plugin validate "$dist"
       npm run test:mods
   # #117: cua's own native engine (native/engine/, a Swift package on Apple frameworks only). `cua engine build --sign
   # adhoc` builds the real release bundle under a scratch HOME, as a Mac's install does: compiled, assembled, signed ad

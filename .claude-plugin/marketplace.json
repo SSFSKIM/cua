@@ -8,8 +8,12 @@
     {
       "name": "cua",
       "description": "Computer use on macOS through cua's own engine by default (OpenAI's computer-use runtime with CUA_NATIVE_ENGINE=vendor) and on Linux through cua's own runtime and its own engine, the only one there since cua 0.30.0 (requires the runtime installed with `cua install`; on Linux, the plugin copy's own bin/cua.mjs install), one server for every machine (devices_list and devices_use switch it to a remote device added with `cua devices`), the cua-remote skill, /secret, and a secrets guard that redacts and never refuses",
-      "version": "0.33.4",
-      "source": "./",
+      "version": "0.33.5",
+      "source": {
+        "source": "github",
+        "repo": "SSFSKIM/cua",
+        "ref": "dist"
+      },
       "author": {
         "name": "SSFSKIM"
       },

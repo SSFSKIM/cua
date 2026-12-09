@@ -116,6 +116,10 @@ claude plugin marketplace add SSFSKIM/cua
 claude plugin install cua@cua
 ```
 
+Until #661 lands, the marketplace's clone (about 430 MB even shallow, most of it `docs/evidence`) can outrun Claude
+Code's 120-second git timeout, and `add` or `update` then fails with `Git clone timed out after 120s`. Raise the limit
+for that shell first: `export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=600000` (milliseconds).
+
 This repository is its own marketplace, so the installed plugin follows `main` (`claude plugin marketplace update cua`
 picks up a new version). The plugin runs `node --disable-sigusr1 cua-shim.mjs`, which is `cua serve`, as the MCP server
 `plugin:cua:cua_repl` with `CUA_SHIM_SURFACES=computer,browser`; its tools are `mcp__plugin_cua_cua_repl__*`. The

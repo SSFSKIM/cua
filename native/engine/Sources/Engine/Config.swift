@@ -11,8 +11,10 @@ import Foundation
 // session's cursor off, absent or `true` leaves it on. `cursorDebug` names one diagnostic arm of the cursor for an attended
 // sitting (CursorDebug; #235's Decision Log, 2026-10-31), absent meaning none. Any other value of any of them, or a file
 // that is not a JSON object, stops the engine at start with a sentence naming the setting, so a policy, an override or a
-// switch the owner wrote is never silently replaced or dropped. Every other key is ignored, among them
-// `pasteFocusEnforcement`, the retired switch of #187's 3b slot (every activation now posts its click, Activation.swift).
+// switch the owner wrote is never silently replaced or dropped. `screenshotLimit` (#657) sizes the screenshots and is the one
+// key read again while the engine runs (ScreenshotLimitSetting), so an agent whose model reads smaller images can set it
+// for its own next screenshot. Every other key is ignored, among them `pasteFocusEnforcement`, the retired switch of
+// #187's 3b slot (every activation now posts its click, Activation.swift).
 
 /// Who may hold a connection to the engine (the spec's Design, "Socket and peer check").
 enum PeerPolicy: String {
@@ -54,6 +56,8 @@ struct EngineSettings {
   var cursor = true
   /// The cursor's diagnostic arm, none by default.
   var cursorDebug: CursorDebug?
+  /// The screenshots' size limit as the file held it at launch, validated there (ScreenshotLimitSetting reads it at captures).
+  var screenshotLimit = ScreenshotLimit.defaultLimit
 
   /// A setting the engine cannot run under; `message` names the setting and the file.
   struct Invalid: Error {
@@ -79,7 +83,8 @@ struct EngineSettings {
       policy = named
     }
     return EngineSettings(peerPolicy: policy, routes: try parseRoutes(object["routes"], path: path), cursor: try parseCursor(object["cursor"], path: path),
-                          cursorDebug: try parseCursorDebug(object["cursorDebug"], path: path))
+                          cursorDebug: try parseCursorDebug(object["cursorDebug"], path: path),
+                          screenshotLimit: try ScreenshotLimit.parse(object["screenshotLimit"], path: path))
   }
 
   /// `cursorDebug`: absent, or the name of one arm.
@@ -121,5 +126,116 @@ struct EngineSettings {
     guard FileManager.default.fileExists(atPath: path) else { return try parse(nil, path: path) }
     guard let data = FileManager.default.contents(atPath: path) else { throw Invalid(message: "\(path) cannot be read; the engine reads peerPolicy from it") }
     return try parse(data, path: path)
+  }
+}
+
+/// How large a screenshot may be (#657; the engine spec's Decision Log, 2026-12-09), `screenshotLimit` in engine.json. A
+/// capture is the window's frame times the backing scale (the vendor's size); one over the limit is captured smaller,
+/// its aspect kept (Screenshot.swift `screenshotFittedSize`), so the image the model is shown is the image the engine maps
+/// its coordinates in. Claude Code resizes any image over 2000 px a side, and the model API one over its tier's budget of
+/// visual tokens (one per 28 × 28 patch), and neither tells the model which space it answers in.
+///
+///   absent       2000 px a side and 4,600 tokens: Claude Code's edge, and 184 tokens under the 4,784 of Claude 4.7 and
+///                later (about 2% a side), so a small change in the API's rounding does not resize it again
+///   "standard"   1568 px a side and 1,500 tokens, 68 under the 1,568 of the models before Claude 4.7
+///   a number     that many pixels a side (at least 64), under the default's 4,600 tokens
+///   false        no limit: every screenshot at the vendor's size
+enum ScreenshotLimit: Equatable, Sendable {
+  case fit(maxSide: Int, maxTokens: Int)
+  case off
+
+  static let defaultTokens = 4600
+  static let defaultLimit = ScreenshotLimit.fit(maxSide: 2000, maxTokens: defaultTokens)
+  static let standard = ScreenshotLimit.fit(maxSide: 1568, maxTokens: 1500)
+  static let minimumSide = 64
+
+  /// `screenshotLimit`: absent, "standard", a whole number of pixels of at least 64, or false.
+  static func parse(_ given: Any?, path: String) throws -> ScreenshotLimit {
+    guard let given else { return defaultLimit }
+    if let name = given as? String, name == "standard" { return standard }
+    if let number = given as? NSNumber {
+      if CFGetTypeID(number) == CFBooleanGetTypeID() {
+        if !number.boolValue { return .off }
+      } else if number.doubleValue.rounded() == number.doubleValue, number.doubleValue >= Double(minimumSide), number.doubleValue <= 100_000 {
+        return .fit(maxSide: number.intValue, maxTokens: defaultTokens)
+      }
+    }
+    throw EngineSettings.Invalid(message: "screenshotLimit in \(path) must be \"standard\" (for models before Claude 4.7), a whole number of pixels a side of at least \(minimumSide), or false for no limit (or absent: 2000 px a side and 4,600 visual tokens)")
+  }
+
+  /// The setting as the observation's timings name it.
+  var name: String {
+    switch self {
+    case .off: return "off"
+    case .fit(let side, let tokens) where side == 2000 && tokens == ScreenshotLimit.defaultTokens: return "default"
+    case .fit(let side, let tokens) where side == 1568 && tokens == 1500: return "standard"
+    case .fit(let side, _): return String(side)
+    }
+  }
+}
+
+/// `screenshotLimit` as engine.json holds it now: read at launch with the other settings, and again before a capture
+/// whenever the file's modification time, size or inode changed since (one stat when none did), so a change applies to
+/// the next screenshot without stopping the engine, which `cua engine stop` refuses while a session uses it. A value the
+/// engine cannot use fails that observation (`screenCaptureFailed`) with the sentence naming the setting, and the file is
+/// read again at the next.
+final class ScreenshotLimitSetting: @unchecked Sendable {
+  private struct Stamp: Equatable {
+    let seconds: Int
+    let nanoseconds: Int
+    let size: Int64
+    let inode: UInt64
+  }
+
+  private let lock = NSLock()
+  private let path: String?
+  private var stamp: Stamp?
+  /// Whether the file was read here yet: the first capture reads it whatever its stamp, since the launch read it
+  /// before this was made and an edit in between would otherwise pair the old value with the new stamp.
+  private var read = false
+  private var value: ScreenshotLimit
+
+  /// A fixed limit, read from no file (the unit tests' engines).
+  init(fixed: ScreenshotLimit = .defaultLimit) {
+    path = nil
+    value = fixed
+  }
+
+  /// The file at `path`, first read at the first capture (the launch validated it).
+  init(path: String) {
+    self.path = path
+    value = .defaultLimit
+  }
+
+  private static func stamp(_ path: String) -> Stamp? {
+    var info = stat()
+    guard stat(path, &info) == 0 else { return nil }
+    return Stamp(seconds: info.st_mtimespec.tv_sec, nanoseconds: info.st_mtimespec.tv_nsec, size: Int64(info.st_size), inode: UInt64(info.st_ino))
+  }
+
+  func current() throws -> ScreenshotLimit {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let path else { return value }
+    let now = Self.stamp(path)
+    if read && now == stamp { return value }
+    let fresh: ScreenshotLimit
+    if now == nil {
+      fresh = .defaultLimit
+    } else {
+      do {
+        guard let data = FileManager.default.contents(atPath: path),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+          throw EngineSettings.Invalid(message: "\(path) is not a JSON object; the engine reads screenshotLimit from it")
+        }
+        fresh = try ScreenshotLimit.parse(object["screenshotLimit"], path: path)
+      } catch let invalid as EngineSettings.Invalid {
+        throw screenCaptureFailed("No screenshot was taken: \(invalid.message).")
+      }
+    }
+    value = fresh
+    stamp = now
+    read = true
+    return fresh
   }
 }

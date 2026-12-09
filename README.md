@@ -369,6 +369,18 @@ change at the next session): `{"<bundle id>": 3}` keeps the app in the backgroun
 (`backgroundClickRefused`, nothing sent) where they cannot land there, and `{"<bundle id>": 4}` brings it forward for
 every click the engine synthesizes. Any other value stops the engine at start. `cua doctor`'s `engine` row lists both.
 
+**Screenshot size.** Claude Code shows any image over 2000 pixels a side smaller, and the model API resizes one over
+its budget of visual tokens, and neither tells the model which size it answers in. So the engine (from 0.4.8) captures
+a window larger than that smaller, its aspect kept, and coordinates are always the pixels of the screenshot the agent was
+given. `"screenshotLimit"` in `~/.config/cua/engine.json` sets the limit, and is read again whenever the file changes,
+so it applies to the next screenshot: absent, each side at most 2000 pixels and at most 4,600 visual tokens (one per
+28 × 28 patch; Claude 4.7 and later take 4,784, so about 3.6 million pixels); `"standard"`, 1568 pixels and 1,500
+tokens, for a model before Claude 4.7; a whole number of at least 64, that many pixels a side under the default's
+tokens; `false`, no limit (the vendor's size, the window's frame times its display's scale). Windows within the limit
+come back as before. Any other value fails the screenshot, naming the setting, and stops the engine at start. The
+vendor's engine, Linux and browser tabs are not capped yet: there the MCP server adds a line after any image larger
+than a model reads whole, giving its size and the factor to apply.
+
 **Status, stop and doctor.** `cua engine status` shows the approved bundle, whether its signature matches the
 configured identity, whether it is approved, a build pending beside it, the running engine's grants and the agent
 cursor's switch. `cua engine stop` stops the running engine (refused while a session uses it; the next session launches

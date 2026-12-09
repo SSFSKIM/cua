@@ -75,6 +75,8 @@ final class Engine: @unchecked Sendable {
   let cursorEnabled: Bool
   /// The cursor's diagnostic arm, `cursorDebug` in engine.json as read at launch (Config.swift); nil for none.
   let cursorDebug: CursorDebug?
+  /// `screenshotLimit` in engine.json as it is now (Config.swift `ScreenshotLimitSetting`, #657): the size a capture fits.
+  let screenshotLimits: ScreenshotLimitSetting
   /// The monotonic clock (ms) the web enablement stamps its writes on and the Chromium readiness wait reads (#366,
   /// ChromiumReadiness.swift), and the sleeper that wait runs on: the system's, replaced in the unit tests.
   let monotonicClock: () -> Double
@@ -90,8 +92,9 @@ final class Engine: @unchecked Sendable {
        cursor: CursorHub = CursorHub(), cursorEnabled: Bool = true,
        cursorDebug: CursorDebug? = nil, enablementRecord: EnablementRecord? = nil,
        clock: @escaping () -> Double = monotonicMilliseconds, sleep: @escaping (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) },
-       keyTargetReads: KeyTargetReads = .live()) {
+       keyTargetReads: KeyTargetReads = .live(), screenshotLimits: ScreenshotLimitSetting = ScreenshotLimitSetting()) {
     self.paths = paths
+    self.screenshotLimits = screenshotLimits
     self.keyTargetReads = keyTargetReads
     self.monotonicClock = clock
     self.pause = sleep

@@ -220,6 +220,8 @@ export async function openConnection({home, env = process.env, sessionId, input,
       sandboxState: sandboxStateFor(sandbox, planned.cwd), onWithdrawn, devices, inAppBrowser: Boolean(browserBackends), nativeEngine: planned.nativeEngine,
       // The engine every launch of this connection drives, for the js rules (src/mcp/surface.mjs jsRulesFor).
       engine: replHost.engine?.engine ?? null,
+      // The approved macOS engine's version: one before #657's screenshot cap keeps the full-size coordinate rule.
+      engineVersion: replHost.engine?.app?.engineVersion ?? null,
       // The REPL host every launch runs, which decides whether approval answers carry their provenance (#216).
       replHost: replHost.host,
       cursorContext: cursorContext ? () => cursorContext : null,

@@ -616,3 +616,27 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/screenshot-cap-hosted.mjs --out screenshot-cap-out
     artifacts: ["screenshot-cap-out/**"]
+  # #259's reproduction spike, on probe/259-* only (scripts/native-matrix/caret-point-hosted.mjs): coordinate clicks into a
+  # multi-line field in the Electron fixture, Chrome for Testing and TextEdit, front and behind the person's app, each
+  # caret read back against the aimed line and column, at 1x and (if offered) a HiDPI mode. Dispatch only:
+  # `ci-gate <sha> --gates caret-point`.
+  - name: caret-point
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "caret-point: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-cp.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/caret-point-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/caret-point-hosted.mjs --out caret-point-out
+    artifacts: ["caret-point-out/**"]

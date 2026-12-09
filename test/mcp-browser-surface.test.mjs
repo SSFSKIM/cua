@@ -509,6 +509,16 @@ test('on macOS the js rules follow the selected engine: cua\'s coordinate, scree
   for (const grant of ENGINE_GRANTS) assert.ok(grantSteps(grant, '/x').startsWith(`cua Engine needs ${grant.pane}: `), grant.key);
 });
 
+test('an approved cua engine older than the screenshot cap keeps the full-size coordinate rule and its own other rules', async () => {
+  const older = jsRulesFor(['computer'], {platform: 'darwin', engine: 'cua', engineVersion: '0.4.7'});
+  assert.match(older, MAC_VENDOR_COORDINATE_RULE);
+  for (const rule of [MAC_CUA_COORDINATE_RULE, MAC_CUA_LIMIT_RULE]) assert.doesNotMatch(older, rule);
+  for (const rule of [MAC_CUA_SECRETS_RULE, MAC_CUA_PERMISSION_RULE]) assert.match(older, rule);
+  for (const version of ['0.4.8', '0.5.0', null]) assert.equal(jsRulesFor(['computer'], {platform: 'darwin', engine: 'cua', engineVersion: version}), jsRulesFor(['computer'], {platform: 'darwin', engine: 'cua'}), String(version));
+  const h = harness({server: {surfaces: ['computer'], platform: 'darwin', engine: 'cua', engineVersion: '0.4.6', profiles: {list: () => []}}});
+  assert.match((await toolsOf(h)).find(t => t.name === 'js').description, MAC_VENDOR_COORDINATE_RULE, 'the server passes the version on');
+});
+
 test('a macOS server shows the js rules of the engine it was given', async () => {
   for (const [engine, present, absent] of [['cua', MAC_CUA_RULES, MAC_VENDOR_RULES], ['vendor', MAC_VENDOR_RULES, MAC_CUA_RULES], [null, MAC_VENDOR_RULES, MAC_CUA_RULES]]) {
     const h = harness({server: {surfaces: ['computer'], platform: 'darwin', engine, profiles: {list: () => []}}});

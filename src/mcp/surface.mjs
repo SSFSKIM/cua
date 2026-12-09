@@ -3,6 +3,7 @@
 // correction, token-bearing URL redaction). Pure functions; the server applies them to relayed messages.
 import {isAbsolute} from 'node:path';
 import {fail} from '../runtime/errors.mjs';
+import {belowMinimum} from '../services/engine/client.mjs';
 import {labelLargeImages, SETTING} from './image-size.mjs';
 
 const SURFACES = ['computer', 'browser'];
@@ -270,15 +271,22 @@ const macosComputerRules = (coordinates, engineRules) => [
   '- If REPL state is confused, js_reset and rebind; never also use osascript.',
 ];
 const FULL_SIZE_COORDINATES = 'coordinates are the screenshot\'s full-size pixels (scale what you read by full ÷ shown size)';
+const CUA_ENGINE_RULES = [
+  '- A {{secret:KEY}}: setValue, or typeText under a Latin layout; never paste.',
+  '- "cua Engine needs …": the user grants it, not you; then retry.',
+];
 const COMPUTER_RULES = {
   vendor: macosComputerRules(`accessibility element indexes; ${FULL_SIZE_COORDINATES}`,
     ['- typeText drops characters the layout cannot key (emoji); paste those and multiline text.']),
   cua: macosComputerRules('element indexes; coordinates are the given screenshot\'s pixels', [
     `- Model before Claude 4.7? Set ${SETTING}.`,
-    '- A {{secret:KEY}}: setValue, or typeText under a Latin layout; never paste.',
-    '- "cua Engine needs …": the user grants it, not you; then retry.',
+    ...CUA_ENGINE_RULES,
   ]),
+  // cua's engine before it capped its screenshots (SCREENSHOT_CAP_ENGINE): the full-size rule, its own rules otherwise.
+  cuaUncapped: macosComputerRules(`accessibility element indexes; ${FULL_SIZE_COORDINATES}`, CUA_ENGINE_RULES),
 };
+// The first engine version that fits its screenshots under `screenshotLimit` (#657, native/engine Version.swift).
+export const SCREENSHOT_CAP_ENGINE = '0.4.8';
 // The Linux text rule F2 measured (above) was the vendor engine's, which cua 0.30.0 retired on Linux (#171 M6b). With
 // cua's own Linux engine (#171; its spec's Decision Log, M5 pre-flight) the same calls insert exact text through one
 // verified paste, and an app that ignores background input is refused on a shared desktop with nothing sent ("<App>
@@ -295,8 +303,11 @@ const BROWSER_POINTER = '- Chrome: follow the rules in profiles_list\'s descript
 
 // `engine`: the native engine the connection selected (launch.mjs nativeEngineFor's `engine`), which decides the
 // engine's rules above on macOS; any other value, or none, keeps the vendor's there. Linux has cua's alone.
-export function jsRulesFor(surfaces, {platform = process.platform, engine, inAppBrowser = false} = {}) {
-  const computer = !surfaces.includes('computer') ? [] : platform === 'linux' ? LINUX_COMPUTER_RULES : COMPUTER_RULES[engine === 'cua' ? 'cua' : 'vendor'];
+// `engineVersion`: the approved cua engine's version (launch.mjs's selection `app.engineVersion`); one older than
+// SCREENSHOT_CAP_ENGINE still returns full-size screenshots, so its coordinate rule is the full-size one. None: current.
+export function jsRulesFor(surfaces, {platform = process.platform, engine, engineVersion = null, inAppBrowser = false} = {}) {
+  const macos = engine !== 'cua' ? 'vendor' : engineVersion && belowMinimum(engineVersion, SCREENSHOT_CAP_ENGINE) ? 'cuaUncapped' : 'cua';
+  const computer = !surfaces.includes('computer') ? [] : platform === 'linux' ? LINUX_COMPUTER_RULES : COMPUTER_RULES[macos];
   return [JS_TITLE, ...computer, ...(surfaces.includes('browser') ? [...(inAppBrowser ? [JS_MAWS_RULE] : []), BROWSER_POINTER] : [])].join('\n');
 }
 
@@ -313,8 +324,8 @@ const hintFor = (name, surfaces, platform, maws) => (!surfaces.includes('browser
 
 // `inAppBrowser`: a MAWS backend is configured (profiles_list's description, js's hint and rules say so). `engine`: as
 // jsRulesFor's.
-export function modelTools(upstreamTools, {surfaces = ['computer'], platform = process.platform, devices = false, inAppBrowser = false, engine} = {}) {
-  const jsRules = jsRulesFor(surfaces, {platform, engine, inAppBrowser});
+export function modelTools(upstreamTools, {surfaces = ['computer'], platform = process.platform, devices = false, inAppBrowser = false, engine, engineVersion} = {}) {
+  const jsRules = jsRulesFor(surfaces, {platform, engine, engineVersion, inAppBrowser});
   const passed = (Array.isArray(upstreamTools) ? upstreamTools : [])
     .filter(tool => PASSED_THROUGH.has(tool.name))
     .map(tool => ({

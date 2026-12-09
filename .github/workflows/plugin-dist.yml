@@ -2,7 +2,8 @@
 # (scripts/plugin-dist.mjs: the npm package set, about 11 MB) as a new commit on top of its last, or nothing when they
 # did not change (an evidence-only merge publishes nothing). Claude Code clones `dist` as the marketplace
 # (`claude plugin marketplace add SSFSKIM/cua#dist`) and installs from it; main's own marketplace entry points at it
-# too. Only this workflow writes `dist`, always as a fast-forward.
+# too. Only this workflow writes `dist`, with its own GITHUB_TOKEN and always as a fast-forward; the repository's
+# ruleset "dist" refuses every other update, a force-push and a deletion.
 name: plugin-dist
 on:
   push:
@@ -40,5 +41,6 @@ jobs:
           git fetch --no-tags --depth 1 origin +refs/heads/dist:refs/remotes/origin/dist || echo "no dist branch yet"
           commit=$(node scripts/plugin-dist.mjs commit --parent origin/dist)
           if [ "$commit" = unchanged ]; then echo "dist already holds main's plugin files"; exit 0; fi
+          node scripts/plugin-dist.mjs verify "$commit"
           git push origin "$commit:refs/heads/dist"
           echo "dist -> $commit ($(git log -1 --format=%s "$commit"))" >> "$GITHUB_STEP_SUMMARY"

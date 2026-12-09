@@ -35,4 +35,6 @@ Working rules:
   the owner, a TCC grant, branded Chrome or the owner's real profile, or its own state (`scripts/mini-rules.mjs`'s
   header). A change that moves a sandbox fingerprint on purpose re-records
   `docs/evidence/2026-10-18-hosted-macos-gate/baseline/` in the same pull request.
+- Users install from the `dist` branch, which only CI writes from `main` (`scripts/plugin-dist.mjs`, #661): a file the
+  plugin runs ships only if package.json `files` lists it. Never push to `dist` by hand.
 - The board is this repository's GitHub issues, worked through the `task` CLI as the `task:tickets` skill describes.

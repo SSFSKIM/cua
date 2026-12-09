@@ -2,7 +2,7 @@
 // down and up its process sees, and what reaches its one control, so the harness can tell how many mouse pairs route 3's
 // failed guard and route 4's fallback deliver to one pid. Built by actfail-hosted.mjs into a throwaway .app bundle.
 //
-//   ActFail --log <file> --mode plain|floating|steal --activation-point button|titlebar [--first-mouse yes] [--x <n> --y <n>]
+//   ActFail --log <file> --mode plain|floating|utility|ontop|raise-once|raise-hold|steal --activation-point button|titlebar [--first-mouse yes] [--x <n> --y <n>]
 //
 //   plain     an ordinary titled window
 //   floating  the window at NSWindow.Level.floating and kept on screen when inactive: route 3's guard reads it in front of
@@ -68,6 +68,15 @@ final class FixtureWindow: NSWindow {
   }
 }
 
+/// The utility panel (`--mode utility`): NSPanel's floating utility window, kept on screen when its app is inactive.
+final class FixturePanel: NSPanel {
+  var target: TargetView?
+  override func accessibilityActivationPoint() -> NSPoint {
+    guard let target else { return super.accessibilityActivationPoint() }
+    return convertPoint(toScreen: target.convert(NSPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil))
+  }
+}
+
 final class FixtureApp: NSApplication {
   override func sendEvent(_ event: NSEvent) {
     switch event.type {
@@ -90,22 +99,48 @@ app.setActivationPolicy(.regular)
 let x = CGFloat(Double(options["x"] ?? "") ?? 400), yTop = CGFloat(Double(options["y"] ?? "") ?? 260)
 let size = NSSize(width: 480, height: 320)
 let contentRect = NSRect(x: x, y: primaryHeight() - yTop - size.height, width: size.width, height: size.height)
-let window = FixtureWindow(contentRect: contentRect, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+let window: NSWindow
+if mode == "utility" {
+  let panel = FixturePanel(contentRect: contentRect, styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
+  panel.isFloatingPanel = true
+  window = panel
+} else {
+  window = FixtureWindow(contentRect: contentRect, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+}
 window.title = "ActFail \(mode)"
 window.isReleasedWhenClosed = false
 let content = NSView(frame: NSRect(origin: .zero, size: size))
 let target = TargetView(frame: NSRect(x: 140, y: 100, width: 200, height: 120))
 content.addSubview(target)
 window.contentView = content
-window.target = target
-if mode == "floating" {
-  window.level = .floating
-  window.hidesOnDeactivate = false
+(window as? FixtureWindow)?.target = target
+(window as? FixturePanel)?.target = target
+switch mode {
+case "floating": window.level = .floating
+case "ontop": window.level = .statusBar  // an always-on-top window above every ordinary and floating one
+default: break
 }
+window.hidesOnDeactivate = false
+// raise-once: the window ordered to the front once when the app becomes active while another app is frontmost (an app
+// that raises its window on activation); raise-hold: kept ordered to the front for 1.5 s (a raise the guard cannot win).
+var raiseTimer: Timer?
 let center = NotificationCenter.default
 center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
   let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
   log(["event": "active", "state": "become", "front": front.map { Int($0) } ?? -1])
+  if mode == "raise-once", front != getpid() {
+    window.orderFrontRegardless()
+    log(["event": "raised"])
+  }
+  if mode == "raise-hold", front != getpid() {
+    let until = Date().addingTimeInterval(1.5)
+    raiseTimer?.invalidate()
+    raiseTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
+      if Date() > until { timer.invalidate(); return }
+      window.orderFrontRegardless()
+    }
+    log(["event": "raised"])
+  }
   if mode == "steal", front != getpid() {
     DispatchQueue.main.async {
       let took = NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps])

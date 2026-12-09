@@ -232,15 +232,25 @@ struct ActivationSystem {
   func believesItHasFocus(_ pid: pid_t) -> Bool { frontmost() == pid || keyFocus() == pid }
 }
 
-/// The on-screen order of two windows: true when `window` is in front of `other` (CGWindowList lists front to back).
+/// The on-screen order of two windows: true when `window` is in front of `other` within the same window layer
+/// (CGWindowList lists front to back, higher layers first). A window in a higher layer than `other` (a floating panel, a
+/// utility or always-on-top window) is above it by its level, not by anything an activation did, so it does not count
+/// (#654 phase 2(a): route 3's guard timed out on every click into such a window). True too when `other` is not listed.
 func windowIsInFront(_ window: CGWindowID, of other: CGWindowID) -> Bool {
   guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+  return windowIsInFront(window, of: other, in: list)
+}
+
+/// `windowIsInFront` over a window list as CGWindowListCopyWindowInfo answers it.
+func windowIsInFront(_ window: CGWindowID, of other: CGWindowID, in list: [[String: Any]]) -> Bool {
+  var windowLayer: Int?
   for info in list {
     guard let number = (info[kCGWindowNumber as String] as? Int).map({ CGWindowID($0) }) else { continue }
-    if number == window { return true }
-    if number == other { return false }
+    let layer = info[kCGWindowLayer as String] as? Int ?? 0
+    if number == window { windowLayer = layer }
+    if number == other { return windowLayer == layer }
   }
-  return false
+  return windowLayer != nil
 }
 
 /// The frontmost on-screen window of `pid` in the ordinary layer (CGWindowList lists front to back); nil when it has none.

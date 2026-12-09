@@ -48,6 +48,17 @@ enum ActFailSpike {
 
   static func kindWire(_ kind: ActivationClickKind?) -> Any { any(kind.map { String(describing: $0) }) }
 
+  /// main's `windowIsInFront` before #654 phase 2(a): list order alone, every layer compared.
+  static func windowIsInFrontAnyLayer(_ window: CGWindowID, of other: CGWindowID) -> Bool {
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+    for info in list {
+      guard let number = (info[kCGWindowNumber as String] as? Int).map({ CGWindowID($0) }) else { continue }
+      if number == window { return true }
+      if number == other { return false }
+    }
+    return false
+  }
+
   static func run(_ arguments: [String]) -> Int32 {
     var options: [String: String] = [:]
     var i = 0
@@ -84,6 +95,9 @@ enum ActFailSpike {
 
     var system = ActivationSystem()
     system.frontmost = frontPid
+    // --order legacy: main's window-order reading, which ignores window layers (the head before #654 phase 2(a)).
+    if options["order"] == "legacy" { system.isInFront = windowIsInFrontAnyLayer }
+    out["order"] = options["order"] ?? "layer"
     func runRoute4() {
       let foreground = ForegroundAssist(appPid: pid, app: "actfail fixture", reason: .autoForeground, system: system)
       var r4: [String: Any] = ["startedAt": unixMs()]
@@ -162,12 +176,26 @@ enum ActFailSpike {
     }
 
     if failure == nil {
-      // Route 3 delivered as shared mode does: the click through the arm, the hold released, the activation withdrawn.
+      // Route 3 delivered as shared mode does (Input.swift `deliverPointer`): the click through the arm inside the
+      // delivery guard, the after-action watch, then the activation withdrawn.
       let made = clickEvents(target, button: .left, count: 1, flags: [])
+      let watches = AfterActionWatches()
       events["clickAt"] = unixMs()
-      out["consumedArm"] = activation.postAction(made) { _ = postToProcess(made, pid: pid) }
+      var consumed = false
+      do {
+        let outcome = try activation.deliver(window: windowID, watches: watches, pointer: true, ranBy: activation) {
+          consumed = activation.postAction(made) { _ = postToProcess(made, pid: pid) }
+        }
+        out["delivery"] = any(outcome?.wire)
+      } catch {
+        out["deliveryError"] = String(describing: error)
+      }
+      out["consumedArm"] = consumed
       activation.releaseOpenHold()
       events["releaseAt"] = unixMs()
+      usleep(UInt32(deliveryRepairWindowMs * 1000) + 200_000)
+      watches.cancel()
+      out["afterActionRepairs"] = any(watches.wire)
       out["deactivated"] = activation.deactivate()
     } else {
       events["unwindAt"] = unixMs()

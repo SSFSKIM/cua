@@ -32,7 +32,7 @@ func sample() {
       guard let owner = (info[kCGWindowOwnerPID as String] as? Int).map(Int32.init), let number = info[kCGWindowNumber as String] as? Int else { continue }
       let layer = info[kCGWindowLayer as String] as? Int ?? -1
       if top == -1 && layer == 0 { top = owner }
-      if pids.contains(owner) && layer >= 0 && layer < 25 { order.append("\(owner):\(number):\(layer)") }
+      if pids.contains(owner) && layer >= 0 && layer < 1000 { order.append("\(owner):\(number):\(layer)") }
     }
   }
   let key = "\(front)|\(cps)|\(top)|\(order.joined(separator: ","))"

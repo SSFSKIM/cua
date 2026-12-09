@@ -33,7 +33,7 @@ const ORDER_WATCH = fileURLToPath(new URL('./order-watch.swift', import.meta.url
 const FIXTURE = fileURLToPath(new URL('./actfail-fixture.swift', import.meta.url));
 const REPS = 3;
 const QUIET_MS = 1_500, SETTLE_MS = 1_500;
-const CELLS = Object.freeze([
+const FIRST_CELLS = Object.freeze([
   {id: 'control-route3', fixture: 'plain', control: 'route3'},
   {id: 'control-route3-firstmouse', fixture: 'plainFirstMouse', control: 'route3'},
   {id: 'timeout-nopair-r4-firstmouse', fixture: 'floatingFirstMouse', unwind: 'no-pair', route4: true},
@@ -50,7 +50,21 @@ const CELLS = Object.freeze([
   {id: 'third-today-r4', fixture: 'plain', unwind: 'today', route4: true, third: true},
   {id: 'third-nopair-r4', fixture: 'plain', unwind: 'no-pair', route4: true, third: true},
 ]);
-const FIXTURES = Object.freeze({
+// --pass layer (#654 phase 2(a), second pass): route 3's shared-mode click, guard and delivery guard included, into
+// higher-layer windows (floating, utility panel, always-on-top) and normal-layer windows that raise themselves on
+// activation (once: the guard repairs it; held: the guard must refuse), each under main's layer-blind order reading
+// (`legacy`) and the within-layer fix (`layer`). First-mouse controls, so route 3 can deliver at all.
+const LAYER_KINDS = Object.freeze(['floating', 'utility', 'ontop', 'raiseOnce', 'raiseHold', 'plainFM']);
+const LAYER_CELLS = Object.freeze(LAYER_KINDS.flatMap(kind => ['legacy', 'layer'].map(order => ({id: `${kind}-${order}`, fixture: kind, control: 'route3', order}))));
+const LAYER_FIXTURES = Object.freeze({
+  floating: {mode: 'floating', activationPoint: 'button', x: 300, y: 300, firstMouse: true},
+  utility: {mode: 'utility', activationPoint: 'button', x: 330, y: 340, firstMouse: true},
+  ontop: {mode: 'ontop', activationPoint: 'button', x: 360, y: 380, firstMouse: true},
+  raiseOnce: {mode: 'raise-once', activationPoint: 'button', x: 390, y: 420, firstMouse: true},
+  raiseHold: {mode: 'raise-hold', activationPoint: 'button', x: 420, y: 460, firstMouse: true},
+  plainFM: {mode: 'plain', activationPoint: 'button', x: 450, y: 500, firstMouse: true},
+});
+const FIXTURES_FIRST = Object.freeze({
   plain: {mode: 'plain', activationPoint: 'button', x: 300, y: 300},
   floating: {mode: 'floating', activationPoint: 'button', x: 320, y: 340},
   floatingTitlebar: {mode: 'floating', activationPoint: 'titlebar', x: 340, y: 380},
@@ -118,11 +132,14 @@ function windowReadings(lines, {from, to, fixture, person}) {
     personFrontAtEnd: last?.front === person,
     aboveAtStart: before ? above(before) : null,
     aboveAtEnd: last ? above(last) : null,
+    orderStable: before ? during.every(l => above(l) === above(before)) : null,
   };
 }
 
 async function main() {
-  const {values} = parseArgs({options: {out: {type: 'string'}}});
+  const {values} = parseArgs({options: {out: {type: 'string'}, pass: {type: 'string'}}});
+  const layerPass = values.pass === 'layer';
+  const CELLS = layerPass ? LAYER_CELLS : FIRST_CELLS, FIXTURES = layerPass ? LAYER_FIXTURES : FIXTURES_FIRST;
   if (!values.out) { console.error('usage: actfail-hosted.mjs --out <dir>'); return 2; }
   assertGithubHosted(process.env, process.platform, 'the activationFailed spike');
   const out = values.out, home = homedir(), scratch = join(process.env.RUNNER_TEMP ?? home, 'actfail');
@@ -210,7 +227,7 @@ async function main() {
             row.repairedFront = true;
           }
           await sleep(QUIET_MS);
-          const args = ['--pid', String(f.pid), '--x', String(point.x), '--y', String(point.y), '--unwind', cell.unwind ?? 'today', '--route4', cell.route4 ? 'on' : 'off',
+          const args = ['--pid', String(f.pid), '--x', String(point.x), '--y', String(point.y), '--unwind', cell.unwind ?? 'today', '--route4', cell.route4 ? 'on' : 'off', ...(cell.order ? ['--order', cell.order] : []),
             ...(cell.control ? ['--control', cell.control] : []), ...(cell.third && finderPid ? ['--third', String(finderPid)] : [])];
           const {launchAt, answer} = await probe(args);
           await sleep(SETTLE_MS);
@@ -221,7 +238,7 @@ async function main() {
             + `kind@fail=${answer.clickKindAtFailure} after=${answer.clickKindAfterUnwind ?? '-'} unwind=${JSON.stringify(answer.deactivated ?? null)} `
             + `r4=${r4 ? `${r4.answer}${r4.errorName ? `/${r4.errorName}` : ''} restored=${r4.restored} keyWin=${r4.keyWindowRestored}` : '-'} `
             + `proc=${row.fixtureSaw.procDown}d/${row.fixtureSaw.procUp}u(out ${row.fixtureSaw.procDownOutside}) view=${row.fixtureSaw.viewDown}d/${row.fixtureSaw.viewUp}u `
-            + `seq=${row.fixtureSaw.sequence.join(',')} front@end=${row.windows.personFrontAtEnd ? 'person' : row.windows.frontAtEnd} above@end=${row.windows.aboveAtEnd} fronts=${row.windows.fronts.join('/')}`);
+            + `seq=${row.fixtureSaw.sequence.join(',')} front@end=${row.windows.personFrontAtEnd ? 'person' : row.windows.frontAtEnd} above@end=${row.windows.aboveAtEnd} orderStable=${row.windows.orderStable} delivery=${answer.delivery ? JSON.stringify({restores: answer.delivery.restores, raiseLeft: answer.delivery.raiseLeft, guardMs: answer.delivery.guardMs, transient: answer.delivery.transientRaise}) : '-'} guardMs=${answer.guardMs} repairs=${answer.afterActionRepairs ? JSON.stringify(answer.afterActionRepairs) : '-'} fronts=${row.windows.fronts.join('/')}`);
         } catch (error) {
           row.error = String(error?.message ?? error);
           console.log(`actfail: ${cell.id} #${rep} ERROR ${row.error}`);
@@ -232,7 +249,7 @@ async function main() {
       }
       const ok = rows.filter(r => !r.error);
       const sum = key => ok.map(r => r.fixtureSaw[key]);
-      report.cells[cell.id] = {rows: rows.length, procDown: sum('procDown'), viewDown: sum('viewDown'), personFrontAtEnd: ok.filter(r => r.windows.personFrontAtEnd).length,
+      report.cells[cell.id] = {rows: rows.length, orderStable: ok.filter(r => r.windows.orderStable).length, procDown: sum('procDown'), viewDown: sum('viewDown'), personFrontAtEnd: ok.filter(r => r.windows.personFrontAtEnd).length,
         guard: ok.map(r => typeof r.answer.guard === 'string' ? r.answer.guard : r.answer.guard?.errorName), route4: ok.map(r => r.answer.route4?.answer ?? null)};
       console.log(`actfail-cell: ${cell.id} ${JSON.stringify(report.cells[cell.id])}`);
     }

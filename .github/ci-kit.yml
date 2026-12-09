@@ -520,6 +520,8 @@ gates:
     on: [dispatch]
     lane: hosted-macos
     timeout: 40
+    # The second pass: the guard's within-layer window order against main's, on higher-layer and normal-layer windows.
+    env: {ACTFAIL_ARGS: "--pass layer"}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
@@ -534,5 +536,5 @@ gates:
       H=$(cd "$H" && pwd -P)
       HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/actfail-build.json"
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
-      HOME="$H" node scripts/probe-654/actfail-hosted.mjs --out actfail-out
+      HOME="$H" node scripts/probe-654/actfail-hosted.mjs --out actfail-out ${ACTFAIL_ARGS:-}
     artifacts: ["actfail-out/**"]

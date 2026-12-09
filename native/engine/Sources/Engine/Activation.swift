@@ -649,7 +649,7 @@ final class FakeActivation {
     postActivation(planned)
     let started = system.now()
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
-    let needed = holdsThroughDelivery ? activationGuardStableSamplesBeforeDelivery : activationGuardStableSamples
+    let needed = holdsThroughDelivery ? (Spike671.variant == "guard3" ? 3 : activationGuardStableSamplesBeforeDelivery) : activationGuardStableSamples
     var stable = 0
     while stable < needed {
       system.sleep(activationGuardSampleMs)
@@ -657,6 +657,7 @@ final class FakeActivation {
       let front = signposted("route3.guard.frontmost") { system.frontmost() }
       if front != user {
         if let front, front == pid || front == appPid {
+          Spike671.stealSeen("guard", front: front)
           throw activationFailed(system.reactivate(user)
             ? "the app came to the front, and the frontmost app was restored"
             : "the app came to the front, and the frontmost app could not be restored")
@@ -778,6 +779,15 @@ final class FakeActivation {
     // events are stamped with read now, before they go (a joined activation's click into another of the process's windows).
     let targetLayerBefore = targetWindow == windowID ? layerBefore : targetWindow.flatMap(system.windowLayer)
     var outcome = DeliveryGuardOutcome()
+    // #671 spike: the front read once more just before the events.
+    if Spike671.variant == "precheck", let front = system.frontmost(), front != hold.user.pid {
+      if front == pid || front == appPid {
+        Spike671.stealSeen("precheck", front: front)
+        _ = system.reactivate(hold.user.pid)
+      }
+      hold.release()
+      throw activationFailed("the app came to the front before the click's events (spike precheck)")
+    }
     post()
     let posted = system.now()
     // #324: a hold kept until the order reads back is capped from its events, by a timer of its own beside the ceiling's.
@@ -851,6 +861,7 @@ final class FakeActivation {
       }
       if targetFront {
         stable = 0
+        Spike671.stealSeen(released ? "deliveryAfterRelease" : "delivery", front: front ?? pid)
         let accepted = system.reactivate(hold.user.pid)
         repairedAt(round(system.now() - posted))
         guard accepted else { refused = true; break }  // refused: the target stays in front, reported
@@ -1103,6 +1114,7 @@ final class AfterActionWatch: @unchecked Sendable {
     }
     guard system.secondsSinceInput() * 1000 >= system.now() - posted else { return false }  // the person acted
     if targetFront {
+      Spike671.stealSeen("watch", front: front ?? pid)
       guard system.reactivate(user.pid) else { return false }  // refused: no repair, and the watch ends
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
       return true

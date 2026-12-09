@@ -433,6 +433,7 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     return
   }
   let shared = meta.context.connection.desktop == .shared
+  Spike671.begin(pid: pid)  // #671 spike: the variant for this action
   // An earlier action's after-action watch ends before anything of this one happens (its activation included).
   let watches = meta.context.connection.afterAction
   watches.cancel()
@@ -456,6 +457,7 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     // samples after the events are its own time (`delivery.guardMs`), not the action's.
     func postAll() {
       meta.posting { _ = postToProcess(made, pid: pid, post: post); return true }
+      Spike671.eventsPosted(made)
       pointerPosted()
     }
     // The agent cursor is told only once the events are sure to go out: inside the delivery guard's `post`, after its
@@ -566,6 +568,11 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
       return
     }
   }
+  if Spike671.answersUnconfirmed {  // #671 spike: a steal seen by the delivery guard after the events
+    Spike671.end("clickUnconfirmed(steal)")
+    throw clickUnconfirmed(pointer.app, noun: pointer.noun)
+  }
+  Spike671.end(consumedArm && pointer.view != .acceptsFirstMouse ? "clickUnconfirmed" : "ok")
   if consumedArm, pointer.view != .acceptsFirstMouse { throw clickUnconfirmed(pointer.app, noun: pointer.noun) }
 }
 

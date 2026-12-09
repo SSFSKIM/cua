@@ -537,3 +537,25 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/guard-layer-hosted.mjs --out guard-layer-out
     artifacts: ["guard-layer-out/**"]
+  # #671, spike only (branch probe/671-steal-after-guard, never for merge): route 3's click into an app that activates
+  # itself after the guard passed, through the engine's client (scripts/probe-671/steal-hosted.mjs; the per-click option
+  # variants in native/engine/Sources/Engine/Spike671.swift). One gate per pass, so the three run side by side.
+  # Dispatch only: `ci-gate <sha> --gates probe-671-rate,probe-671-steal,probe-671-ordinary`.
+  - name: probe-671-rate
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/probe-671/gate.sh rate
+    artifacts: ["steal671-out/**"]
+  - name: probe-671-steal
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/probe-671/gate.sh steal
+    artifacts: ["steal671-out/**"]
+  - name: probe-671-ordinary
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/probe-671/gate.sh ordinary
+    artifacts: ["steal671-out/**"]

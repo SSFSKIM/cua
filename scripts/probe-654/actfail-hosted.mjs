@@ -35,6 +35,9 @@ const REPS = 3;
 const QUIET_MS = 1_500, SETTLE_MS = 1_500;
 const CELLS = Object.freeze([
   {id: 'control-route3', fixture: 'plain', control: 'route3'},
+  {id: 'control-route3-firstmouse', fixture: 'plainFirstMouse', control: 'route3'},
+  {id: 'timeout-nopair-r4-firstmouse', fixture: 'floatingFirstMouse', unwind: 'no-pair', route4: true},
+  {id: 'timeout-today-r4-firstmouse', fixture: 'floatingFirstMouse', unwind: 'today', route4: true},
   {id: 'control-route4', fixture: 'plain', control: 'route4'},
   {id: 'timeout-today-r4', fixture: 'floating', unwind: 'today', route4: true},
   {id: 'timeout-nopair-r4', fixture: 'floating', unwind: 'no-pair', route4: true},
@@ -52,6 +55,8 @@ const FIXTURES = Object.freeze({
   floating: {mode: 'floating', activationPoint: 'button', x: 320, y: 340},
   floatingTitlebar: {mode: 'floating', activationPoint: 'titlebar', x: 340, y: 380},
   steal: {mode: 'steal', activationPoint: 'button', x: 360, y: 420},
+  plainFirstMouse: {mode: 'plain', activationPoint: 'button', x: 380, y: 460, firstMouse: true},
+  floatingFirstMouse: {mode: 'floating', activationPoint: 'button', x: 400, y: 500, firstMouse: true},
 });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(test, what, boundMs = 20_000) {
@@ -166,7 +171,7 @@ async function main() {
     const fixtures = {};
     for (const [name, f] of Object.entries(FIXTURES)) {
       const log = join(scratch, `fixture-${name}.jsonl`);
-      execFileSync('/usr/bin/open', ['-n', '-g', '--env', 'RUNNER_ENVIRONMENT=github-hosted', '-a', appPath, '--args', '--log', log, '--mode', f.mode, '--activation-point', f.activationPoint, '--x', String(f.x), '--y', String(f.y)],
+      execFileSync('/usr/bin/open', ['-n', '-g', '--env', 'RUNNER_ENVIRONMENT=github-hosted', '-a', appPath, '--args', '--log', log, '--mode', f.mode, '--activation-point', f.activationPoint, '--x', String(f.x), '--y', String(f.y), ...(f.firstMouse ? ['--first-mouse', 'yes'] : [])],
         {stdio: 'ignore', timeout: 15_000});
       const ready = await waitFor(() => readLog(log).find(r => r.event === 'ready'), `fixture ${name} did not start`);
       fixtures[name] = {log, ...ready};

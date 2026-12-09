@@ -2,7 +2,7 @@
 // down and up its process sees, and what reaches its one control, so the harness can tell how many mouse pairs route 3's
 // failed guard and route 4's fallback deliver to one pid. Built by actfail-hosted.mjs into a throwaway .app bundle.
 //
-//   ActFail --log <file> --mode plain|floating|steal --activation-point button|titlebar [--x <n> --y <n>]
+//   ActFail --log <file> --mode plain|floating|steal --activation-point button|titlebar [--first-mouse yes] [--x <n> --y <n>]
 //
 //   plain     an ordinary titled window
 //   floating  the window at NSWindow.Level.floating and kept on screen when inactive: route 3's guard reads it in front of
@@ -48,6 +48,7 @@ func topLeft(_ r: NSRect) -> [String: Double] {
 }
 
 final class TargetView: NSView {
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { options["first-mouse"] == "yes" }
   override func mouseDown(with event: NSEvent) { log(["event": "view", "kind": "down", "active": NSApp.isActive]) }
   override func mouseUp(with event: NSEvent) { log(["event": "view", "kind": "up", "active": NSApp.isActive]) }
   override func draw(_ dirtyRect: NSRect) { NSColor.systemTeal.setFill(); bounds.fill() }

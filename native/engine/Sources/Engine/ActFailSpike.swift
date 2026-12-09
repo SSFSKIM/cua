@@ -19,7 +19,21 @@ import Foundation
 //                     the front" failure, as a person's own switch makes it)
 //   --control route3  no failure expected: the activation, then the click through the arm (`postAction`), then the release
 //   --control route4  no route 3 at all: route 4 alone
+//
+// The probe runs no main run loop, so NSWorkspace's frontmost application is never updated in it (run 48226475360: the
+// guard and route 4 read the front as it was at launch). Every front reading here, the engine's seams included, is the
+// Process Manager's instead.
 enum ActFailSpike {
+  private typealias GetFrontProcess = @convention(c) (UnsafeMutablePointer<ProcessSerialNumber>) -> Int16
+  private typealias GetProcessPID = @convention(c) (UnsafePointer<ProcessSerialNumber>, UnsafeMutablePointer<pid_t>) -> Int32
+  private static let getFrontProcess: GetFrontProcess? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "GetFrontProcess").map { unsafeBitCast($0, to: GetFrontProcess.self) }
+  private static let getProcessPID: GetProcessPID? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "GetProcessPID").map { unsafeBitCast($0, to: GetProcessPID.self) }
+  static func frontPid() -> pid_t? {
+    guard let getFrontProcess, let getProcessPID else { return nil }
+    var psn = ProcessSerialNumber()
+    var pid: pid_t = 0
+    return getFrontProcess(&psn) == 0 && getProcessPID(&psn, &pid) == 0 && pid > 0 ? pid : nil
+  }
   static func any<T>(_ value: T?) -> Any { value.map { $0 as Any } ?? NSNull() }
   static func unixMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
   static func pointWire(_ p: CGPoint?) -> Any { any(p.map { ["x": $0.x, "y": $0.y] }) }
@@ -50,7 +64,7 @@ enum ActFailSpike {
     let third = options["third"].flatMap { pid_t($0) }
     let clickPoint = CGPoint(x: x, y: y)
     var out: [String: Any] = ["unwind": unwind, "route4": route4, "control": any(control), "third": any(third.map(Int.init)),
-                              "startedAt": unixMs(), "trusted": AXIsProcessTrusted(), "frontAtStart": any(frontmostPid().map(Int.init))]
+                              "startedAt": unixMs(), "trusted": AXIsProcessTrusted(), "frontAtStart": any(frontPid().map(Int.init))]
     let app = prepare(AXUIElementCreateApplication(pid))
     var found: (AXUIElement, CGRect)?
     for candidate in elementList(attribute(app, kAXWindowsAttribute)) {
@@ -68,8 +82,10 @@ enum ActFailSpike {
     let target = ClickTarget(point: clickPoint, windowFrame: windowFrame, windowID: windowID, pid: pid)
     var events: [String: Any] = [:]
 
+    var system = ActivationSystem()
+    system.frontmost = frontPid
     func runRoute4() {
-      let foreground = ForegroundAssist(appPid: pid, app: "actfail fixture", reason: .autoForeground)
+      let foreground = ForegroundAssist(appPid: pid, app: "actfail fixture", reason: .autoForeground, system: system)
       var r4: [String: Any] = ["startedAt": unixMs()]
       do {
         try foreground.run { beforePosting in
@@ -101,11 +117,10 @@ enum ActFailSpike {
     if control == "route4" {
       runRoute4()
       out["doneAt"] = unixMs()
-      out["frontAtEnd"] = any(frontmostPid().map(Int.init))
+      out["frontAtEnd"] = any(frontPid().map(Int.init))
       return Probe.emit(out, status: 0)
     }
 
-    var system = ActivationSystem()
     if let third {
       let sleep = system.sleep
       var fired = false
@@ -114,8 +129,8 @@ enum ActFailSpike {
           fired = true
           events["thirdAt"] = unixMs()
           events["thirdAnswered"] = NSRunningApplication(processIdentifier: third)?.activate(options: []) ?? false
-          for _ in 0..<50 where frontmostPid() != third { usleep(2_000) }
-          events["thirdFrontAt"] = frontmostPid() == third ? unixMs() : NSNull()
+          for _ in 0..<50 where frontPid() != third { usleep(2_000) }
+          events["thirdFrontAt"] = frontPid() == third ? unixMs() : NSNull()
         }
         sleep(ms)
       }
@@ -160,7 +175,7 @@ enum ActFailSpike {
       case "today":
         out["deactivated"] = activation.deactivate()
       case "no-pair":
-        if activation.activated, frontmostPid() != pid {
+        if activation.activated, frontPid() != pid {
           out["deactivated"] = postSubtype(NSEvent.EventSubtype.applicationDeactivated.rawValue, windowID: windowID, pid: pid)
         } else {
           out["deactivated"] = "not due"
@@ -178,7 +193,7 @@ enum ActFailSpike {
     out["posts"] = ["activations": posts.activations, "clicks": posts.clicks, "deactivations": posts.deactivations]
     out["events"] = events
     out["doneAt"] = unixMs()
-    out["frontAtEnd"] = any(frontmostPid().map(Int.init))
+    out["frontAtEnd"] = any(frontPid().map(Int.init))
     return Probe.emit(out, status: 0)
   }
 }

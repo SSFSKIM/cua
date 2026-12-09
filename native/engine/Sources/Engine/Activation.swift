@@ -157,7 +157,10 @@ private enum KeyFocus {
   }
 }
 
-func frontmostPid() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+func frontmostPid() -> pid_t? {
+  if Spike671.has("cps") { return Spike671.cpsFront() }  // #671 spike: the Process Manager's front
+  return NSWorkspace.shared.frontmostApplication?.processIdentifier
+}
 
 /// What route 3 reads and does outside its own state (the posting, the frontmost app, key focus, the screen-update hold,
 /// the user's re-activation, the user's window and the window order, the activation point and the clock) as replaceable
@@ -649,7 +652,7 @@ final class FakeActivation {
     postActivation(planned)
     let started = system.now()
     defer { guardMs = ((system.now() - started) * 1000).rounded() / 1000 }
-    let needed = holdsThroughDelivery ? (Spike671.variant == "guard3" ? 3 : activationGuardStableSamplesBeforeDelivery) : activationGuardStableSamples
+    let needed = holdsThroughDelivery ? (Spike671.has("guard3") ? 3 : activationGuardStableSamplesBeforeDelivery) : activationGuardStableSamples
     var stable = 0
     while stable < needed {
       system.sleep(activationGuardSampleMs)
@@ -658,7 +661,9 @@ final class FakeActivation {
       if front != user {
         if let front, front == pid || front == appPid {
           Spike671.stealSeen("guard", front: front)
-          throw activationFailed(system.reactivate(user)
+          let restored = system.reactivate(user)
+          if Spike671.has("guardwatch") { Spike671.watchAfterRefusal(SystemBox(system), user: user, pid: pid, appPid: appPid) }
+          throw activationFailed(restored
             ? "the app came to the front, and the frontmost app was restored"
             : "the app came to the front, and the frontmost app could not be restored")
         }
@@ -674,6 +679,7 @@ final class FakeActivation {
         throw activationFailed("the app's window did not stay behind the frontmost window within 1 s")
       }
     }
+    Spike671.guardPassed(nsFront: NSWorkspace.shared.frontmostApplication?.processIdentifier, user: user, pid: pid)
     if holdsThroughDelivery {
       keepsHold = true
       openHoldLock.withLock {
@@ -780,7 +786,7 @@ final class FakeActivation {
     let targetLayerBefore = targetWindow == windowID ? layerBefore : targetWindow.flatMap(system.windowLayer)
     var outcome = DeliveryGuardOutcome()
     // #671 spike: the front read once more just before the events.
-    if Spike671.variant == "precheck", let front = system.frontmost(), front != hold.user.pid {
+    if Spike671.has("precheck"), let front = system.frontmost(), front != hold.user.pid {
       if front == pid || front == appPid {
         Spike671.stealSeen("precheck", front: front)
         _ = system.reactivate(hold.user.pid)

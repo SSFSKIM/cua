@@ -138,12 +138,23 @@ button.title = "Target"
 button.bezelStyle = .regularSquare
 button.target = actions
 button.action = #selector(Actions.fire(_:))
-window.target = button
+// `--control view`: #654's control instead, a plain view that logs its mouseDown and mouseUp and runs no tracking loop.
+final class TargetView: NSView {
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { firstMouse }
+  override func mouseDown(with event: NSEvent) { log(["event": "view", "kind": "down", "active": NSApp.isActive, "key": window?.isKeyWindow ?? false, "eu": event.timestamp * 1000]) }
+  override func mouseUp(with event: NSEvent) { log(["event": "view", "kind": "up", "eu": event.timestamp * 1000]) }
+  override func draw(_ dirtyRect: NSRect) { NSColor.systemTeal.setFill(); bounds.fill() }
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .button }
+  override func accessibilityLabel() -> String? { "Target" }
+}
+let target: NSView = options["control"] == "view" ? TargetView(frame: button.frame) : button
+window.target = target
 window.title = "Steal \(mode)"
 window.isReleasedWhenClosed = false
 window.hidesOnDeactivate = false
 let content = NSView(frame: NSRect(origin: .zero, size: size))
-content.addSubview(button)
+content.addSubview(target)
 window.contentView = content
 
 // The watchdog: a tracking loop holding a down with no up for 1.5 s is freed by an up posted into the fixture's own
@@ -191,6 +202,6 @@ center.addObserver(forName: NSApplication.didResignActiveNotification, object: n
 window.orderFrontRegardless()
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
   log(["event": "ready", "pid": Int(getpid()), "mode": mode, "stealDelayMs": stealDelayMs, "firstMouse": firstMouse, "frame": topLeft(window.frame),
-       "target": topLeft(window.convertToScreen(button.convert(button.bounds, to: nil))), "windowNumber": window.windowNumber])
+       "control": options["control"] ?? "button", "target": topLeft(window.convertToScreen(target.convert(target.bounds, to: nil))), "windowNumber": window.windowNumber])
 }
 app.run()

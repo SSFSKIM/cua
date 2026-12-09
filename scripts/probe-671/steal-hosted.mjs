@@ -29,7 +29,9 @@ const ORDER_WATCH = fileURLToPath(new URL('../native-matrix/fixtures/window-orde
 const BUNDLE_ID = 'dev.cua.probe671.steal';
 const QUIET_MS = 1_000, SETTLE_MS = 1_900;
 const VARIANTS = ['main', 'flag', 'repair', 'precheck', 'guard3'];
+const VARIANTS2 = ['main', 'cps', 'guardwatch', 'cps+guardwatch'];
 const FIXTURES = {
+  stealView: {mode: 'steal', firstMouse: false, control: 'view'},
   steal: {mode: 'steal', firstMouse: false},
   stealFM: {mode: 'steal', firstMouse: true},
   stealFM10: {mode: 'steal', firstMouse: true, delay: 10},
@@ -44,6 +46,11 @@ const PASSES = {
     {fixture: 'stealFM10', variants: ['main'], reps: 20}, {fixture: 'stealFM20', variants: ['main'], reps: 20}, {fixture: 'stealFM40', variants: ['main'], reps: 20}],
   steal: [{fixture: 'stealFM', variants: VARIANTS, reps: 30}, {fixture: 'steal', variants: VARIANTS, reps: 30}],
   ordinary: [{fixture: 'plainFM', variants: VARIANTS, reps: 30}, {fixture: 'plain', variants: VARIANTS, reps: 30}, {fixture: 'raiseOnceFM', variants: VARIANTS, reps: 30}],
+  // Round 2: #654's own control (a plain view) with and without the delivery guard; the front read from the Process
+  // Manager, and a watch after the guard's refusal, on the steal fixtures and the ordinary ones.
+  rate2: [{fixture: 'stealView', variants: ['main', 'nodeliver'], reps: 30}, {fixture: 'stealFM', variants: ['main', 'nodeliver'], reps: 20}],
+  steal2: [{fixture: 'steal', variants: VARIANTS2, reps: 30}, {fixture: 'stealFM', variants: VARIANTS2, reps: 30}],
+  ordinary2: [{fixture: 'plainFM', variants: VARIANTS2, reps: 30}, {fixture: 'plain', variants: VARIANTS2, reps: 30}, {fixture: 'raiseOnceFM', variants: VARIANTS2, reps: 30}],
 };
 
 const readLines = file => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
@@ -104,6 +111,9 @@ export function readRow(fixtureLog, engineLog, {from, to}) {
     procDownOutside: n(r => r.event === 'process' && r.kind === 'down' && r.inside === false),
     qDown: n(r => r.event === 'dequeue' && r.kind === 'down'), qUp: n(r => r.event === 'dequeue' && r.kind === 'up'),
     qUpNested: n(r => r.event === 'dequeue' && r.kind === 'up' && r.depth > 0),
+    viewUp: n(r => r.event === 'view' && r.kind === 'up'),
+    guardPassed: (g => g ? {ns: g.ns, cps: g.cps, user: g.user, target: g.target} : null)(e.find(r => r.kind === 'guardPassed')),
+    stealReadings: steals.map(s => ({phase: s.phase, ns: s.ns, cps: s.cps})),
     viewDown: n(r => r.event === 'view' && r.kind === 'down'), trackEnd: n(r => r.event === 'view' && r.kind === 'trackEnd'),
     actions: n(r => r.event === 'action'), watchdog: n(r => r.event === 'watchdog'),
     discards: f.filter(r => r.event === 'discard').map(r => `${r.level}:${r.mask}:${r.before}`),
@@ -115,7 +125,9 @@ export function readRow(fixtureLog, engineLog, {from, to}) {
   };
 }
 
-function windowReadings(lines, {from, to, fixture, person}) {
+function windowReadings(rawLines, {from, to, fixture, person}) {
+  // The Process Manager's front (the sampler's `cps`), which NSWorkspace's reading follows late.
+  const lines = rawLines.map(l => ({...l, front: l.cps > 0 ? l.cps : l.front}));
   const before = lines.filter(l => l.t <= from).at(-1);
   const during = lines.filter(l => l.t > from && l.t <= to);
   const all = [before, ...during].filter(Boolean);
@@ -187,7 +199,7 @@ export async function main(argv = process.argv.slice(2)) {
       const reps = Number(values.reps ?? cell.reps);
       const log = join(scratch, `fixture-${cell.fixture}.jsonl`);
       execFileSync('/usr/bin/open', ['-n', '-g', '-a', app, '--args', '--log', log, '--mode', spec.mode, '--x', '400', '--y', '300',
-        ...(spec.firstMouse ? ['--first-mouse', 'yes'] : []), ...(spec.delay ? ['--steal-delay', String(spec.delay)] : [])], {stdio: 'ignore', timeout: 15_000});
+        ...(spec.firstMouse ? ['--first-mouse', 'yes'] : []), ...(spec.control ? ['--control', spec.control] : []), ...(spec.delay ? ['--steal-delay', String(spec.delay)] : [])], {stdio: 'ignore', timeout: 15_000});
       const ready = await waitFor(() => readLines(log).find(r => r.event === 'ready'), `the ${cell.fixture} fixture did not start`);
       fixturePid = ready.pid;
       watch = sampler(watcher, [person, fixturePid]);
@@ -228,7 +240,7 @@ export async function main(argv = process.argv.slice(2)) {
           console.log(`steal671: ${cell.fixture}/${variant} #${rep} answer=${a?.ok ? 'ok' : a?.errorName} route=${a?.inputRoute} clickMs=${r1(row.clickMs)} guardMs=${a?.activationGuardMs} dGuardMs=${d?.guardMs ?? '-'} frontRestored=${d?.frontmostRestored ?? '-'}`
             + ` steals=${r?.stealPhases?.join('+') || '-'} repairUps=${r?.repairUps} proc=${r?.procDownInside}d/${r?.procUpInside}u q=${r?.qDown}d/${r?.qUp}u(nested ${r?.qUpNested}) view=${r?.viewDown} track=${r?.trackEnd} action=${r?.actions} watchdog=${r?.watchdog}`
             + ` stolen=${r?.stolen} at=${JSON.stringify(r?.at ?? {})} front@end=${row.windows?.personFrontAtEnd ? 'person' : row.windows?.fronts?.join('/')} fixtureFrontMs=${row.windows?.fixtureFrontMs} above@end=${row.windows?.aboveAtEnd}`
-            + ` discards=${r?.discards?.join(';') || '-'} seq=${r?.seq?.join(',') ?? '-'}${row.error ? ` ERROR ${row.error}` : ''}`);
+            + ` gp=${JSON.stringify(r?.guardPassed ?? null)} sr=${JSON.stringify(r?.stealReadings ?? [])} discards=${r?.discards?.join(';') || '-'} seq=${r?.seq?.join(',') ?? '-'}${row.error ? ` ERROR ${row.error}` : ''}`);
         }
       }
       for (const variant of cell.variants) {
@@ -248,6 +260,15 @@ export async function main(argv = process.argv.slice(2)) {
           watchdog: count(r => r.read.watchdog > 0),
           personFrontAtEnd: count(r => r.windows.personFrontAtEnd), aboveAtEnd: count(r => r.windows.aboveAtEnd),
           okButNoAction: count(r => r.answer.ok && r.read.actions !== 1),
+          viewDownNoUp: count(r => r.read.viewDown >= 1 && r.read.viewUp === 0 && r.read.trackEnd === 0),
+          upNotDequeued: count(r => r.read.posted && r.read.qUp === 0),
+          // The guard's refusal ("came to the front"): how many left the fixture in front at the end.
+          guardRefusals: count(r => r.read.stealPhases[0] === 'guard' || r.read.stealPhases[0] === 'precheck'),
+          guardRefusalFrontLost: count(r => (r.read.stealPhases[0] === 'guard' || r.read.stealPhases[0] === 'precheck') && !r.windows.personFrontAtEnd),
+          postedFrontLost: count(r => r.read.posted && !r.windows.personFrontAtEnd),
+          // At the guard's pass: the Process Manager already had the fixture in front while NSWorkspace still read the person's app.
+          guardPassedCpsTarget: count(r => r.read.guardPassed && r.read.guardPassed.cps === r.read.guardPassed.target),
+          flashMs: (v => ({p50: v[Math.floor(v.length / 2)] ?? null, p90: v[Math.floor(v.length * 0.9)] ?? null, max: v.at(-1) ?? null}))(rows.filter(r => r.read.posted).map(r => r.windows.fixtureFrontMs).sort((a, b) => a - b)),
           clickMs: {p50: q(0.5), p90: q(0.9), mean: r1(ms.reduce((s, v) => s + v, 0) / (ms.length || 1))},
           guardMsP50: r1(rows.map(r => r.answer.activationGuardMs ?? 0).sort((a, b) => a - b)[Math.floor(rows.length / 2)]),
         };

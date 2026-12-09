@@ -559,3 +559,21 @@ gates:
     timeout: 60
     run: sh scripts/probe-671/gate.sh ordinary
     artifacts: ["steal671-out/**"]
+  - name: probe-671-rate2
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/probe-671/gate.sh rate2
+    artifacts: ["steal671-out/**"]
+  - name: probe-671-steal2
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/probe-671/gate.sh steal2
+    artifacts: ["steal671-out/**"]
+  - name: probe-671-ordinary2
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/probe-671/gate.sh ordinary2
+    artifacts: ["steal671-out/**"]

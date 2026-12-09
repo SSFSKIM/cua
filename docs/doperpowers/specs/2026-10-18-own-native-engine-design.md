@@ -9891,7 +9891,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     opened, before its children existed (web area AXLoaded 0, AXElementBusy 1); in run 48001487916 Chrome's press 96 ms
     after a remount began landed on the element being replaced (AXError 0, nothing). So: no press into a web area that
     reads not loaded or busy (`documentLoading`), and after a press the element and its web area are read every 50 ms
-    for 250 ms; an element that no longer reads, or a document gone, loading or busy, answers `clickUnconfirmed`, never
+    for 150 ms (250 ms until the watch-length entry below); an element that no longer reads, or a document gone, loading or busy, answers `clickUnconfirmed`, never
     success (`pagePressConfirmed`; an element the click's own handler removes answers so too). Run 48005211230: of 96
     document cells, 3 answered `clickUnconfirmed` (Electron's remount at 50 ms, the one press that reached nothing; two
     Chrome presses on an outgoing document that did reach it), none answered success with nothing on its target.
@@ -9924,6 +9924,31 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - The route4-auto gate's page now reports clicks from a document listener, its div carrying no handler of its own, so
     its click stays route 3's refusal and route 4 (run 48005233990: three lands and 12 of 12 plain clicks by route 4,
     the opt-out refused; its known NO VERDICT on the key coverage, tech-debt-tracker).
+  - The watch's length (2026-12-09; the coordinator's recommendation to the owner, measured on the probe branches
+    probe/654-transition-watch and probe/654-short-watch, report
+    https://github.com/SSFSKIM/cua/issues/654#issuecomment-7541040475): **150 ms, on every press**, no longer 250 ms.
+    - Why every press: no signal seen before the press marks a changing page, so the watch cannot be armed only where the
+      risk lives. A resident probe pressed with no watch and kept an AXObserver on the app, the web area and the pressed
+      node (runs 48226836123 and 48230724589). None of the 29 swallows it saw had any notification before the press.
+      React remounts and in-page churn posted no Destroyed, LayoutChanged, ChildrenChanged or Created notification, on
+      the pressed node or anywhere; navigations posted theirs 11–227 ms after the trigger, too late. The risk is local:
+      - settled pages: 0 swallows in 640 presses;
+      - stable controls beside a list React re-renders every 200–500 ms: 0 in 1200;
+      - inside that list: 1 in 1200.
+      
+      But it shows only as a read after the press: the pressed element no longer reads.
+
+      "The engine's own last input within N s" cannot see app-made changes (a live list, a push) or a navigation's
+      network wait.
+    - Why 150 ms: the watch catches a swallow when a read issued within it fails.
+      - **Swallows caught,** by watch length (20 sampled swallows: remounts and Electron navigations read every ~12 ms,
+        plus run 48035068715's Chrome navigation and Electron remount read every 50 ms): 18/20 at 50 ms, 19–20/20 at
+        100 ms (the Chrome navigation first read failing at 108 ms, its first read having blocked 58 ms), 20/20 at
+        150 ms and above.
+      - **Cost on delivered presses:** a delivered press whose row the list replaced within the watch answers
+        `clickUnconfirmed`. On the churning list that was 5/589 (1.0 %) at 50, 100 and 150 ms, 36/589 (6.1 %) at
+        200 ms, and 51/589 (8.7 %) at 250 ms. Stable controls, settled pages and delivered transition presses: 0 at
+        every length.
   - Not done: Discord's own build (tech-debt-tracker); a press for an app whose route 3 delivers with a brief reorder
     (outside the ruled scope); `activationFailed`'s fallback (phase 2(a)).
   Date/Author: 2026-12-07, cursor235's builder for #654.

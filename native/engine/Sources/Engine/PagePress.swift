@@ -295,8 +295,12 @@ func pagePressApplies(automatic: Bool, route: InputRoute, forced: InputRoute?, b
 /// that lands as the page replaces its document, or as the element leaves it, can answer success and reach nothing (the
 /// page-press gate: run 47997483883, Electron 44, a press 166 ms after the page's own navigation began, on the outgoing
 /// document; run 48001487916, Chrome 155, a press 96 ms after a React root's remount began, on the element the remount
-/// was replacing; each AXError 0 with no event on the page).
-let pagePressDocumentWatchMs: Double = 250
+/// was replacing; each AXError 0 with no event on the page). 150 ms (the Decision Log's "#654 phase 2(b)", the watch's
+/// length): every swallow sampled across three hosted runs first read failing within 108 ms of the press, while a longer
+/// watch also catches rows a live list legitimately replaced (a delivered press answered unconfirmed: 1.0 % of a churning
+/// list's presses at 150 ms, 8.7 % at 250 ms). It runs on every press, because nothing seen before the press marks a
+/// changing page.
+let pagePressDocumentWatchMs: Double = 150
 let pagePressDocumentSampleMs: Double = 50
 
 /// Whether the pressed element and its page hold for `pagePressDocumentWatchMs` after the press: false as soon as the

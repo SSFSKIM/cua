@@ -448,6 +448,7 @@ gates:
     on: [dispatch]
     lane: hosted-macos
     timeout: 80
+    env: {TW_SETTLED_REPS: "1", TW_CHURN_PRESSES: "8", TW_DELAYS: "50,100", TW_REPS: "1"}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"

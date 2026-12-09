@@ -9877,6 +9877,11 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     Both are pinned in WindowOrderLayerTests. The gate's `rise` cell now also requires the fixture's own record that its
     window moved up a layer, and no mouse down inside the window (the cleanup's inert click outside the frame is
     expected). Gate run 48240649372 on f9df73aae: every cell as before, the rise cell 3/3 with its rise recorded.
+  - Amended 2026-12-09 (#673, the coordinator's ruling 1656; harness only, no version change): the `rise` cell accepts
+    either outcome, a refusal (`activationFailed`, no mouse down inside the window) or the delivered-unconfirmed one
+    (`clickUnconfirmed`, the person's app in front throughout and the window not left above), since a level change that
+    lands after the guard's read is delivered honestly (run 48255683131 row 3, run 48356610344 rise #2). Any other
+    answer, a window left above or the person's app out of front still fails.
   Date/Author: 2026-12-08, cursor235's builder for #654.
 - Decision (#671, 2026-12-09; the design session's decision after #671's spike, issue #671): **route 3's guard refusal
   because the app came to the front runs the after-action watch.**

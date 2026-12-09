@@ -3,6 +3,7 @@
 // correction, token-bearing URL redaction). Pure functions; the server applies them to relayed messages.
 import {isAbsolute} from 'node:path';
 import {fail} from '../runtime/errors.mjs';
+import {labelLargeImages, SETTING} from './image-size.mjs';
 
 const SURFACES = ['computer', 'browser'];
 
@@ -254,16 +255,26 @@ const JS_TITLE = 'Host rules (cua), before the documentation below:';
 // user's to take, since a model driving the Mac could otherwise open System Settings itself. The budget is tight: with the computer surface
 // alone the runtime's js description is 1,511 characters and Claude Code cuts at 2,048, which leaves cua's engine about
 // 200 characters for its lines (test/mcp-browser-surface.test.mjs checks it).
-const macosComputerRules = engineRules => [
-  '- Prefer accessibility element indexes; coordinates are screenshot pixels (apply the host\'s downscale); role names are in the system language.',
+//
+// Coordinates (#657): Claude Code shows an image over 2000 px a side smaller, and the model API resizes one over its
+// visual-token budget; a click takes the pixels of the image the engine returned. cua's engine returns screenshots no
+// larger than both allow (native/engine Config.swift `ScreenshotLimit`), so on it the pixels the model reads are the
+// click's, except for a model before Claude 4.7, whose smaller budget the setting `standard` fits: the only engine rule
+// that names it, at the cost of #117 M4's "typeText enters any text under any input source", which the budget could not
+// also hold (cua's first-call documentation says the same of typeText). The vendor's engine keeps its full-size pixels,
+// which the proxy labels after an image larger than a model reads whole (./image-size.mjs).
+const macosComputerRules = (coordinates, engineRules) => [
+  `- Prefer ${coordinates}; role names are in the system language.`,
   '- Drop a quit app\'s handle: getAXState() relaunches it.',
   ...engineRules,
   '- If REPL state is confused, js_reset and rebind; never also use osascript.',
 ];
+const FULL_SIZE_COORDINATES = 'coordinates are the screenshot\'s full-size pixels (scale what you read by full ÷ shown size)';
 const COMPUTER_RULES = {
-  vendor: macosComputerRules(['- typeText drops characters the layout cannot key (emoji); paste those and multiline text.']),
-  cua: macosComputerRules([
-    '- typeText enters any text under any input source.',
+  vendor: macosComputerRules(`accessibility element indexes; ${FULL_SIZE_COORDINATES}`,
+    ['- typeText drops characters the layout cannot key (emoji); paste those and multiline text.']),
+  cua: macosComputerRules('element indexes; coordinates are the given screenshot\'s pixels', [
+    `- Model before Claude 4.7? Set ${SETTING}.`,
     '- A {{secret:KEY}}: setValue, or typeText under a Latin layout; never paste.',
     '- "cua Engine needs …": the user grants it, not you; then retry.',
   ]),
@@ -277,7 +288,7 @@ const LINUX_COMPUTER_RULES = [
   '- setValue and selectText do not exist; paste types like typeText.',
   '- typeText and paste insert exact text, Unicode and newlines included; pressKey takes X keysyms (minus, space).',
   '- "does not accept background input": nothing was sent, since this desktop is shared; use the element\'s action, or tell the user.',
-  '- Prefer accessibility element indexes; coordinates are screenshot pixels (apply the host\'s downscale).',
+  `- Prefer accessibility element indexes; ${FULL_SIZE_COORDINATES}.`,
   '- Approval is per app: a window\'s app as listWindows() names it, launch_app\'s id, and the whole desktop for input without a window.',
 ];
 const BROWSER_POINTER = '- Chrome: follow the rules in profiles_list\'s description (DOM-only tabs, per-phase budgets up to 120 s, evaluate in the page, slow createBrowserTab).';
@@ -327,8 +338,9 @@ function sniff(item) {
   return hit && hit[1] !== item.mimeType ? {...item, mimeType: hit[1]} : item;
 }
 
+// The MIME type corrected, and an image larger than a model reads whole labelled with its size (./image-size.mjs, #657).
 export function correctImages(result) {
-  return Array.isArray(result?.content) ? {...result, content: result.content.map(sniff)} : result;
+  return Array.isArray(result?.content) ? {...result, content: labelLargeImages(result.content.map(sniff))} : result;
 }
 
 // Token-bearing URLs in js/js_reset results (issue #24): a page or tab inventory can carry a credential the agent has

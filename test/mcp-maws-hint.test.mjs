@@ -81,7 +81,8 @@ test('settingsFrom names the in-app browser in the notes only when told a backen
 // re-recorded when secrets_list's description gained the masked-field rule (ruling 1ea561bc:795, 798), and again when
 // #405 narrowed its length sentence to what the screen shows, on every platform (the macOS observation reads such a
 // field as `secure text`, with no length), and again when #171 M6b left Linux cua's engine's js rules alone (the vendor
-// engine's GTK 3 rule went with that engine; macOS's texts are byte for byte as before).
+// engine's GTK 3 rule went with that engine; macOS's texts are byte for byte as before), and again when #657
+// rewrote the coordinate rule on macOS and Linux (screenshots sized under a model's image limit on cua's engine).
 function noBackendTexts() {
   const texts = [];
   for (const platform of PLATFORMS) for (const surfaces of SURFACE_SETS) for (const devices of [false, true]) {
@@ -93,5 +94,5 @@ function noBackendTexts() {
   return texts;
 }
 test('without a MAWS backend every hint, js rule block and host note is byte for byte what it was before #368', () => {
-  assert.equal(createHash('sha256').update(JSON.stringify(noBackendTexts())).digest('hex'), '5719d2533095c4b2542e55cb9c323def072064e6aa55b19a97c044e1395074e1');
+  assert.equal(createHash('sha256').update(JSON.stringify(noBackendTexts())).digest('hex'), '31ec39765a48be2266cb680b9468be5d08f2ef753358b073d9dcc33d17d604be');
 });

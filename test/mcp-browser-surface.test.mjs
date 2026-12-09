@@ -212,7 +212,7 @@ const BROWSER_RULES = {
 };
 const BROWSER_POINTER = /Chrome: follow the rules in profiles_list's description/;
 const COMPUTER_RULES = {
-  'element indexes; coordinates in screenshot pixels, downscaled': /Prefer accessibility element indexes; coordinates are screenshot pixels \(apply the host's downscale\)/,
+  'element indexes; coordinates in full-size screenshot pixels, scaled': /Prefer accessibility element indexes; coordinates are the screenshot's full-size pixels \(scale what you read by full ÷ shown size\)/,
   'role names in the system language': /role names are in the system language/,
   'drop a quit app\'s handle': /Drop a quit app's handle: getAXState\(\) relaunches it\./,
   'typeText drops emoji: paste those': /typeText drops characters the layout cannot key \(emoji\); paste those and multiline text\./,
@@ -224,7 +224,7 @@ const LINUX_RULES = {
   'no setValue or selectText; paste types': /setValue and selectText do not exist; paste types like typeText/,
   'exact text by typeText and paste': /typeText and paste insert exact text, Unicode and newlines included/,
   'X keysyms': /pressKey takes X keysyms \(minus, space\)/,
-  'element indexes; coordinates in screenshot pixels, downscaled': /Prefer accessibility element indexes; coordinates are screenshot pixels \(apply the host's downscale\)/,
+  'element indexes; coordinates in full-size screenshot pixels, scaled': /Prefer accessibility element indexes; coordinates are the screenshot's full-size pixels \(scale what you read by full ÷ shown size\)/,
   // #117 M3: Linux asks per app too, and says what an app is there.
   'approval per window app, launched id or the whole desktop': /Approval is per app: a window's app as listWindows\(\) names it, launch_app's id, and the whole desktop for input without a window\./,
 };
@@ -472,26 +472,31 @@ test('on Linux the js rules are cua\'s engine\'s, whatever engine is passed', ()
 
 // The macOS js rules follow the engine too (#117 M4 re-cut, T6). The vendor engine's typeText drops what the layout
 // cannot key; cua's keys a Latin layout, sends the rest as Unicode and pastes under any other input source, so its
-// rule says it takes any text. cua's engine never pastes a secret, and its permission errors name "cua Engine", whose
-// grants are the user's to make.
+// rule said it takes any text, until #657 needed its room. cua's engine never pastes a secret, and its permission errors
+// name "cua Engine", whose grants are the user's to make. #657: cua's engine returns screenshots a model reads whole, so
+// its coordinates are the given screenshot's pixels, and a model before Claude 4.7 is told the setting that fits it; the
+// vendor's engine keeps full-size pixels.
 const MAC_VENDOR_TEXT_RULE = COMPUTER_RULES['typeText drops emoji: paste those'];
-const MAC_CUA_TEXT_RULE = /typeText enters any text under any input source\./;
+const MAC_VENDOR_COORDINATE_RULE = COMPUTER_RULES['element indexes; coordinates in full-size screenshot pixels, scaled'];
+const MAC_VENDOR_RULES = [MAC_VENDOR_TEXT_RULE, MAC_VENDOR_COORDINATE_RULE];
+const MAC_CUA_COORDINATE_RULE = /Prefer element indexes; coordinates are the given screenshot's pixels; role names are in the system language\./;
+const MAC_CUA_LIMIT_RULE = /Model before Claude 4\.7\? Set "screenshotLimit": "standard" in ~\/\.config\/cua\/engine\.json\./;
 const MAC_CUA_SECRETS_RULE = /A \{\{secret:KEY\}\}: setValue, or typeText under a Latin layout; never paste\./;
 // Keyed to the sentence the model receives, not the error's name, which the trusted worker does not forward.
 const MAC_CUA_PERMISSION_RULE = /"cua Engine needs …": the user grants it, not you; then retry\./;
-const MAC_CUA_RULES = [MAC_CUA_TEXT_RULE, MAC_CUA_SECRETS_RULE, MAC_CUA_PERMISSION_RULE];
+const MAC_CUA_RULES = [MAC_CUA_COORDINATE_RULE, MAC_CUA_LIMIT_RULE, MAC_CUA_SECRETS_RULE, MAC_CUA_PERMISSION_RULE];
 
-test('on macOS the js rules follow the selected engine: cua\'s typing, secrets and permission rules in place of the vendor\'s typing rule', () => {
+test('on macOS the js rules follow the selected engine: cua\'s coordinate, screenshot-limit, secrets and permission rules in place of the vendor\'s coordinate and typing rules', () => {
   for (const surfaces of [['computer'], ['computer', 'browser']]) {
     const vendor = jsRulesFor(surfaces, {platform: 'darwin', engine: 'vendor'});
     const cua = jsRulesFor(surfaces, {platform: 'darwin', engine: 'cua'});
     assert.equal(jsRulesFor(surfaces, {platform: 'darwin'}), vendor, `${surfaces}: an engine not named keeps the vendor engine's rules`);
-    assert.match(vendor, MAC_VENDOR_TEXT_RULE, surfaces.join());
+    for (const rule of MAC_VENDOR_RULES) assert.match(vendor, rule, `${surfaces}: vendor ${rule}`);
     for (const rule of MAC_CUA_RULES) assert.doesNotMatch(vendor, rule, `${surfaces}: vendor ${rule}`);
-    assert.doesNotMatch(cua, MAC_VENDOR_TEXT_RULE, surfaces.join());
+    for (const rule of MAC_VENDOR_RULES) assert.doesNotMatch(cua, rule, `${surfaces}: cua ${rule}`);
     for (const rule of MAC_CUA_RULES) assert.match(cua, rule, `${surfaces}: cua ${rule}`);
     const without = (text, ...rules) => text.split('\n').filter(line => !rules.some(rule => rule.test(line)));
-    assert.deepEqual(without(cua, ...MAC_CUA_RULES), without(vendor, MAC_VENDOR_TEXT_RULE), `${surfaces}: only the engine's rules change`);
+    assert.deepEqual(without(cua, ...MAC_CUA_RULES), without(vendor, ...MAC_VENDOR_RULES), `${surfaces}: only the engine's rules change`);
     assert.ok(cua.length + 2 < DESCRIPTION_CAP, `${surfaces}: cua's rules are never cut`);
   }
   // Against the measured vendor text and the text cua's own host serves today (src/repl-host/instructions.mjs).
@@ -505,7 +510,7 @@ test('on macOS the js rules follow the selected engine: cua\'s typing, secrets a
 });
 
 test('a macOS server shows the js rules of the engine it was given', async () => {
-  for (const [engine, present, absent] of [['cua', MAC_CUA_RULES, [MAC_VENDOR_TEXT_RULE]], ['vendor', [MAC_VENDOR_TEXT_RULE], MAC_CUA_RULES], [null, [MAC_VENDOR_TEXT_RULE], MAC_CUA_RULES]]) {
+  for (const [engine, present, absent] of [['cua', MAC_CUA_RULES, MAC_VENDOR_RULES], ['vendor', MAC_VENDOR_RULES, MAC_CUA_RULES], [null, MAC_VENDOR_RULES, MAC_CUA_RULES]]) {
     const h = harness({server: {surfaces: ['computer'], platform: 'darwin', engine, profiles: {list: () => []}}});
     const js = (await toolsOf(h)).find(t => t.name === 'js');
     for (const rule of present) assert.match(js.description, rule, `${engine}: ${rule}`);

@@ -512,3 +512,27 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/space-minimized-hosted.mjs --out space-minimized-out
     artifacts: ["space-minimized-out/**"]
+  # #654 phase 2(a), spike only (branch probe/654-activation-failed, never for merge): route 3's failed guard
+  # (activationFailed) on an AppKit fixture, then route 4's automatic bring-forward, counting every mouse down and up the
+  # fixture's process sees and the window order (scripts/probe-654/actfail-hosted.mjs, the engine's `--probe actfail`).
+  # Dispatch only: `ci-gate <sha> --gates probe-654-actfail`.
+  - name: probe-654-actfail
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "probe-654-actfail: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-af.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/actfail-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/probe-654/actfail-hosted.mjs --out actfail-out
+    artifacts: ["actfail-out/**"]

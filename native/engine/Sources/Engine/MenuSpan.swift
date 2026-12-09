@@ -286,7 +286,10 @@ final class HeldActivations: @unchecked Sendable {
   /// undone, unless a real event already withdrew it (the undoing posts the kept inert click first, so its click kind is
   /// read after it). `pointer`: the holder posts its own left mouse down (`FakeActivation.defersArmClick`, and its
   /// refusal before subtype 1, #282); nil for one that does not.
-  private func run(_ make: () -> FakeActivation, pointer: PointerHold? = nil, meta: inout InputMeta) throws -> FakeActivation {
+  /// `watches`: the acquiring connection's, on which a refusal because the app came to the front starts the after-action
+  /// watch (#671, `FakeActivation.activate`); nil for none.
+  private func run(_ make: () -> FakeActivation, pointer: PointerHold? = nil, watches: AfterActionWatches?,
+                   meta: inout InputMeta) throws -> FakeActivation {
     let activation = make()
     let pid = activation.pid
     activation.realEpoch = { [self] in epoch(pid) }
@@ -298,7 +301,7 @@ final class HeldActivations: @unchecked Sendable {
       meta.activationClickKind = activation.clickKind ?? meta.activationClickKind
     }
     do {
-      try activation.activate()
+      try activation.activate(refusalWatch: watches)
     } catch {
       if !isStale(activation) { activation.deactivate() }
       throw error
@@ -326,8 +329,11 @@ final class HeldActivations: @unchecked Sendable {
   /// that `rearmsSpentArm` re-arms; and one `refusedWithoutActivationPointClick` is refused (`PointerRefused`) before
   /// anything is posted, withdrawn or run, when the held activation it would join clicked no activation point, as a new
   /// one is before its subtype 1 (`FakeActivation.activate`).
-  func acquire(pid: pid_t, holder: ActivationHolder, pointer: PointerHold? = nil, beforeActivating: () throws -> Void,
-               make: () -> FakeActivation, meta: inout InputMeta) throws -> () -> Bool {
+  ///
+  /// `watches`: the holder's connection's after-action watches, which a run's refusal because the app came to the front
+  /// starts its watch on (#671); nil for none.
+  func acquire(pid: pid_t, holder: ActivationHolder, pointer: PointerHold? = nil, watches: AfterActionWatches? = nil,
+               beforeActivating: () throws -> Void, make: () -> FakeActivation, meta: inout InputMeta) throws -> () -> Bool {
     lock.lock()
     defer { lock.unlock() }
     try beforeActivating()
@@ -335,7 +341,7 @@ final class HeldActivations: @unchecked Sendable {
     if var entry = held[pid] {
       if isSpent(entry) {
         meta.activationJoin = .replacedSpent
-        entry.activation = try run(make, pointer: pointer, meta: &meta)
+        entry.activation = try run(make, pointer: pointer, watches: watches, meta: &meta)
         entry.withdrawn = false
       } else {
         let rearming = pointer?.rearmsSpentArm == true && rearms(entry, for: holder)
@@ -343,7 +349,7 @@ final class HeldActivations: @unchecked Sendable {
         if pointer?.refusedWithoutActivationPointClick == true, entry.activation.activatedWithoutActivationPointClick { throw PointerRefused() }
         if rearming, entry.activation.deactivate() {
           do {
-            entry.activation = try run(make, pointer: pointer, meta: &meta)
+            entry.activation = try run(make, pointer: pointer, watches: watches, meta: &meta)
           } catch {
             held[pid]?.withdrawn = true
             throw error
@@ -359,7 +365,7 @@ final class HeldActivations: @unchecked Sendable {
       held[pid] = entry
     } else {
       meta.activationJoin = .fresh
-      let activation = try run(make, pointer: pointer, meta: &meta)
+      let activation = try run(make, pointer: pointer, watches: watches, meta: &meta)
       shares += 1
       held[pid] = Entry(activation: activation, holders: [shares: holder], pointers: defers ? [shares] : [])
     }
@@ -380,7 +386,8 @@ final class HeldActivations: @unchecked Sendable {
   /// (or was withdrawn), `make()`'s run in its place (a failed guard throws and leaves the spent one held); otherwise the
   /// kept inert click when the arm is still set, recorded in `meta`, as a joiner with no mouse down of its own posts it:
   /// the holder's input never meets a set arm, whatever left it set.
-  func refresh(pid: pid_t, beforeActivating: () throws -> Void, make: () -> FakeActivation, meta: inout InputMeta) throws {
+  func refresh(pid: pid_t, watches: AfterActionWatches? = nil, beforeActivating: () throws -> Void, make: () -> FakeActivation,
+               meta: inout InputMeta) throws {
     lock.lock()
     defer { lock.unlock() }
     guard var entry = held[pid] else { return }
@@ -391,7 +398,7 @@ final class HeldActivations: @unchecked Sendable {
       return
     }
     meta.activationJoin = .replacedSpent
-    entry.activation = try run(make, meta: &meta)
+    entry.activation = try run(make, watches: watches, meta: &meta)
     entry.withdrawn = false
     held[pid] = entry
   }
@@ -458,7 +465,7 @@ func recordHeldMenu(_ item: AXUIElement, app key: String, pid: pid_t, connection
                     activation: () -> FakeActivation, beforeActivating: () throws -> Void, announce: () -> Void = {},
                     meta: inout InputMeta) throws {
   let release = try activations.acquire(pid: pid, holder: ActivationHolder(connection: connection.id, menuSpan: true),
-                                        beforeActivating: beforeActivating, make: activation, meta: &meta)
+                                        watches: connection.afterAction, beforeActivating: beforeActivating, make: activation, meta: &meta)
   connection.recordMenu(item, app: key, release: release)
   announce()
 }

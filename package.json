@@ -34,6 +34,8 @@
     "scripts/accept/front-window.swift",
     "cua-shim.mjs",
     "verify.mjs",
+    "hooks/",
+    "skills/",
     ".claude-plugin/",
     "README.md"
   ],

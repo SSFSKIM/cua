@@ -8,7 +8,9 @@ import UniformTypeIdentifiers
 // Screenshot (the spec's Design, "Screenshot"): a JPEG of the key window through ScreenCaptureKit
 // (SCContentFilter(desktopIndependentWindow:), SCScreenshotManager.captureImage), at the vendor's size (U1; R/F-helper-
 // logic.md §15): the window's bounds times the backing scale factor of the screen that best matches them, 2.0 when none
-// does, each side rounded up; quality 0.8, written with mode 0600 into the request's outputDirectory (the engine creates
+// does, each side rounded up, then fitted under engine.json's `screenshotLimit` (#657, `screenshotFittedSize`: by default
+// at most 2000 px a side and 4,600 visual tokens, so parity with the vendor's size holds up to that limit); quality 0.8,
+// written with mode 0600 into the request's outputDirectory (the engine creates
 // it, never through a symbolic link: writePrivately) and returned as a file: URL. CGWindowListCreateImage is deprecated
 // and not a fallback. Nothing here runs before a request asks for a capture.
 
@@ -179,11 +181,36 @@ func screenshotPixelSize(_ frame: CGRect, scale: CGFloat) -> (width: Int, height
   (Int((frame.width * scale).rounded(.up)), Int((frame.height * scale).rounded(.up)))
 }
 
+/// #657: the size a capture of `width` × `height` pixels is taken at under `limit` (Config.swift `ScreenshotLimit`): the
+/// size itself when it fits, else the largest size of the same aspect with each side at most the limit's and at most
+/// its visual tokens, ⌈w / 28⌉ × ⌈h / 28⌉. Anthropic's reference `resized_size`
+/// (platform.claude.com/docs/en/build-with-claude/vision-coordinates, "Resize your image before uploading"): a binary
+/// search along the long side, the short side rounded.
+func screenshotFittedSize(_ width: Int, _ height: Int, limit: ScreenshotLimit) -> (width: Int, height: Int) {
+  guard case let .fit(maxSide, maxTokens) = limit, width > 0, height > 0 else { return (width, height) }
+  func fits(_ w: Int, _ h: Int) -> Bool {
+    w <= maxSide && h <= maxSide && ((w + 27) / 28) * ((h + 27) / 28) <= maxTokens
+  }
+  if fits(width, height) { return (width, height) }
+  if height > width {
+    let turned = screenshotFittedSize(height, width, limit: limit)
+    return (turned.height, turned.width)
+  }
+  let aspect = Double(width) / Double(height)
+  let short = { (long: Int) in max(Int((Double(long) / aspect).rounded()), 1) }
+  var lo = 1, hi = width  // lo always fits (one pixel a side is one token); hi never does
+  while lo + 1 < hi {
+    let mid = (lo + hi) / 2
+    if fits(mid, short(mid)) { lo = mid } else { hi = mid }
+  }
+  return (lo, short(lo))
+}
+
 /// The screenshot's file name: the engine's pid, the revision its observation reports, and a random part.
 func screenshotFileName(revision: Int) -> String { "cua-engine-\(getpid())-\(revision)-\(UUID().uuidString.prefix(8)).jpg" }
 
 /// A screenshot as the capture returned it, with the window frame (in points) it was sized for and the screen's scale
-/// it was sized by.
+/// it was sized by (a capped image's pixels per point are smaller: its size over the frame, ObservedScreenshot).
 struct CapturedScreenshot {
   let url: String
   let width: Int
@@ -312,7 +339,16 @@ extension Engine {
     guard var target = lookup.window else { throw EngineError(name: "noCapturableWindow", "No capturable window found: \(name)") }
     let configuration = SCStreamConfiguration()
     let scale = screenshotScale(for: frame, screens: screenScales.current)
-    let size = screenshotPixelSize(frame, scale: scale)
+    let native = screenshotPixelSize(frame, scale: scale)
+    // #657: a window over the limit is captured smaller (ScreenCaptureKit scales a window down to the configured size),
+    // filling the image exactly: the fitted aspect differs from the window's by under a pixel, which the click's two
+    // scales (ObservedScreenshot) absorb. A window within it is captured as before, with nothing else set.
+    let limit = try screenshotLimits.current()
+    let size = screenshotFittedSize(native.width, native.height, limit: limit)
+    if size != native {
+      configuration.preservesAspectRatio = false
+      timings.set("screenshotCapped", ["limit": limit.name, "from": [native.width, native.height], "to": [size.width, size.height]])
+    }
     configuration.width = size.width
     configuration.height = size.height
     configuration.showsCursor = false

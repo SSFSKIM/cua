@@ -590,3 +590,29 @@ gates:
     timeout: 60
     run: sh scripts/native-matrix/refusal-watch-gate.sh ordinary
     artifacts: ["refusal-watch-out/**"]
+  # #657: screenshots fitted under engine.json's screenshotLimit, live (scripts/native-matrix/screenshot-cap-hosted.mjs):
+  # the run's own engine built and approved in a disposable home, as guard-layer does, then on one engine whose setting
+  # changes between cells (it reads the key again when the file changes): TextEdit's window at its own size under the
+  # default, and a screen-filling grid fixture under the default, false, 800 and "standard", each screenshot at the fitted
+  # size, each cell's colour at its centre in the image, a click there reaching that cell, a point one past the width
+  # refused naming the size, a drag and a scroll landing in their cells. Dispatch only: `ci-gate <sha> --gates screenshot-cap`.
+  - name: screenshot-cap
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 30
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "screenshot-cap: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-sc.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/screenshot-cap-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/screenshot-cap-hosted.mjs --out screenshot-cap-out
+    artifacts: ["screenshot-cap-out/**"]

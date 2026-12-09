@@ -50,8 +50,10 @@ export const PASSES = Object.freeze({steal: ['steal', 'stealFM'], ordinary: ['pl
 
 const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
 const answerKind = a => (a ? (a.ok ? 'ok' : a.errorName ?? 'error') : 'none');
-/// The guard's refusal because the target came to the front (Activation.swift `activate`).
-export const isFrontRefusal = a => Boolean(a && !a.ok && a.errorName === 'activationFailed' && /: the app came to the front/.test(a.message ?? ''));
+/// The guard's refusal because the target came to the front, with the person's app restored (Activation.swift
+/// `activate`): the one the watch runs after. A restore the system refused starts no watch, so it is not counted.
+export const isFrontRefusal = a => Boolean(a && !a.ok && a.errorName === 'activationFailed'
+  && /: the app came to the front, and the frontmost app was restored/.test(a.message ?? ''));
 const quantile = (values, p) => { const v = [...values].sort((a, b) => a - b); return v.length ? r1(v[Math.min(v.length - 1, Math.floor(p * v.length))]) : null; };
 
 /// One cell's summary of its rows (those with no harness error).
@@ -68,6 +70,8 @@ export function summarize(rows) {
     leftBehind: count(r => !r.windows.personFrontAtEnd),
     aboveAtEnd: count(r => r.windows.aboveAtEnd),
     actionsOnce: count(r => r.saw.actions === 1), actionsNone: count(r => r.saw.actions === 0), actionsMore: count(r => r.saw.actions > 1),
+    // The fixture's own up freed a tracking loop the engine's events left holding a down (no delivery to trust).
+    watchdog: count(r => r.saw.watchdog > 0),
     refusalFixtureFrontMs: {p50: quantile(refusals.map(r => r.windows.fixtureFrontMs), 0.5), p90: quantile(refusals.map(r => r.windows.fixtureFrontMs), 0.9),
       max: refusals.length ? Math.max(...refusals.map(r => r.windows.fixtureFrontMs)) : null},
     clickMs: {p50: quantile(good.map(r => r.clickMs), 0.5), p90: quantile(good.map(r => r.clickMs), 0.9)},
@@ -101,6 +105,7 @@ export function judge(pass, main, branch) {
     if (JSON.stringify(b.answers) !== JSON.stringify(m.answers)) fails.push(`${name}: answers ${JSON.stringify(b.answers)}, main ${JSON.stringify(m.answers)}`);
     if (b.leftBehind) fails.push(`${name}: TextEdit not in front at the end of ${b.leftBehind} rows`);
     if (b.aboveAtEnd) fails.push(`${name}: the window left above TextEdit in ${b.aboveAtEnd} rows`);
+    if (b.watchdog > m.watchdog) fails.push(`${name}: the fixture freed a held down in ${b.watchdog} rows, main ${m.watchdog}`);
     if (FIXTURES[name].firstMouse && b.actionsOnce !== b.rows) fails.push(`${name}: the button fired exactly once in ${b.actionsOnce} of ${b.rows} rows`);
     if (Math.abs(b.clickMs.p50 - m.clickMs.p50) > p50Tolerance(m.clickMs.p50)) fails.push(`${name}: click p50 ${b.clickMs.p50} ms, main ${m.clickMs.p50} ms`);
   }
@@ -121,8 +126,11 @@ function sampler(path, pids) {
       try { const row = JSON.parse(line); if (!row.done) lines.push(row); } catch {}
     }
   });
-  const stop = () => new Promise(resolve => { child.once('close', resolve); child.stdin.end(); setTimeout(() => child.kill('SIGKILL'), 3_000).unref(); });
-  return {lines, stop};
+  // Its end is caught at the spawn, so a sampler that exits early neither hangs `stop` nor lends a stale front to a row.
+  let exited = false;
+  const closed = new Promise(resolve => child.once('close', () => { exited = true; resolve(); }));
+  const stop = () => { child.stdin.end(); setTimeout(() => child.kill('SIGKILL'), 3_000).unref(); return closed; };
+  return {lines, stop, alive: () => !exited};
 }
 
 function fixtureSaw(log, from, to) {
@@ -227,6 +235,7 @@ async function run({pass, label, out}) {
           await sleep(SETTLE_MS);
           const window = {from: start - 5, to: end + SETTLE_MS - 50};
           row.saw = fixtureSaw(readLines(log), window.from, window.to);
+          if (!watch.alive()) throw new Error('the front sampler exited');
           row.windows = windowReadings(watch.lines, {...window, fixture: fixturePid, person});
         } catch (error) {
           row.error = String(error?.message ?? error).slice(0, 300);

@@ -14,6 +14,8 @@ test('only the guard\'s refusal because the app came to the front counts as one'
   assert.equal(isFrontRefusal(refusal), true);
   assert.equal(isFrontRefusal({...refusal, message: 'The action was not performed: another app came to the front'}), false, 'a third app\'s front is the person\'s');
   assert.equal(isFrontRefusal({...refusal, message: 'the app\'s window did not stay behind the frontmost window within 1 s'}), false);
+  assert.equal(isFrontRefusal({...refusal, message: 'The action was not performed: the app came to the front, and the frontmost app could not be restored, so'}), false,
+    'a refused restore starts no watch');
   assert.equal(isFrontRefusal(unconfirmed), false);
   assert.equal(isFrontRefusal({ok: true}), false);
 });
@@ -48,4 +50,6 @@ test('the ordinary pass needs main\'s answers, the front kept, one firing and ma
   assert.equal(judge('ordinary', main, cells({answer: {ok: true}})).result, 'FAIL');
   assert.equal(judge('ordinary', main, cells({above: true})).result, 'FAIL');
   assert.equal(judge('ordinary', main, {...cells(), plainFM: summarize(rows(30, {actions: 2}))}).result, 'FAIL');
+  const freed = {...row(), saw: {stolen: false, actions: 1, watchdog: 1}};
+  assert.match(judge('ordinary', main, {...cells(), plainFM: summarize([...rows(29), freed])}).why[0], /freed a held down/, 'a button the fixture freed is no delivery');
 });

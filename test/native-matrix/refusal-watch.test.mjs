@@ -47,6 +47,7 @@ test('the ordinary pass needs main\'s answers, the front kept, one firing and ma
   const main = cells();
   assert.equal(judge('ordinary', main, cells({clickMs: 91})).result, 'PASS', 'within 5 ms');
   assert.equal(judge('ordinary', main, cells({clickMs: 95})).result, 'FAIL');
+  assert.equal(judge('ordinary', main, cells({clickMs: 70})).result, 'PASS', 'faster is no regression');
   assert.equal(judge('ordinary', main, cells({answer: {ok: true}})).result, 'FAIL');
   assert.equal(judge('ordinary', main, cells({above: true})).result, 'FAIL');
   assert.equal(judge('ordinary', main, {...cells(), plainFM: summarize(rows(30, {actions: 2}))}).result, 'FAIL');

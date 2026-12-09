@@ -18,7 +18,7 @@
 //     steal     PASS: the branch made at least `MIN_REFUSALS` refusals and left TextEdit in front after every row;
 //               NO VERDICT when it made fewer, or when main left none behind (the fixture did not reproduce the loss)
 //     ordinary  PASS: per cell, the branch answers as main does, keeps TextEdit in front and the window not above it,
-//               fires a first-mouse button exactly once, and its click p50 is within `P50_TOLERANCE` of main's
+//               fires a first-mouse button exactly once, and its click p50 is no slower than main's by more than `p50Tolerance`
 // Writes report.json and report.md under <dir> (run: <dir>; judge: <dir>/verdict.*). Exit 0 PASS, 1 FAIL, 3 NO VERDICT,
 // 2 refused or a setup step failed.
 import {execFileSync, spawn} from 'node:child_process';
@@ -37,8 +37,12 @@ const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift',
 const BUNDLE_ID = 'dev.cua.refusal-watch.steal';
 const QUIET_MS = 1_000, SETTLE_MS = 1_900;
 export const REFUSALS_PER_CELL = 34, MAX_ROWS = 120, MIN_REFUSALS = 60, ORDINARY_REPS = 30;
-/// The click p50's tolerance against main's: 5 ms or 5 %, whichever is more (#671's spike: rounds 1.7 ms apart).
+/// How much slower than main the click p50 may be: 5 ms or 5 %, whichever is more (#671's spike: rounds 1.7 ms apart). One
+/// sided: the change runs nothing on the ordinary path, so only a slowdown is a regression, and the phase that runs first
+/// (main's) meets the VM's warm-up (run 48283108518: main's first cell 92.9 ms with a p90 of 229.6, the branch's 87.2).
 export const p50Tolerance = mainP50 => Math.max(5, 0.05 * mainP50);
+/// Clicks at the start of each cell that are made as every row is and never scored: the VM's and the engine's warm-up.
+export const WARMUP_ROWS = 3;
 const FIXTURES = {
   steal: {mode: 'steal', firstMouse: false},
   stealFM: {mode: 'steal', firstMouse: true},
@@ -107,7 +111,7 @@ export function judge(pass, main, branch) {
     if (b.aboveAtEnd) fails.push(`${name}: the window left above TextEdit in ${b.aboveAtEnd} rows`);
     if (b.watchdog > m.watchdog) fails.push(`${name}: the fixture freed a held down in ${b.watchdog} rows, main ${m.watchdog}`);
     if (FIXTURES[name].firstMouse && b.actionsOnce !== b.rows) fails.push(`${name}: the button fired exactly once in ${b.actionsOnce} of ${b.rows} rows`);
-    if (Math.abs(b.clickMs.p50 - m.clickMs.p50) > p50Tolerance(m.clickMs.p50)) fails.push(`${name}: click p50 ${b.clickMs.p50} ms, main ${m.clickMs.p50} ms`);
+    if (b.clickMs.p50 - m.clickMs.p50 > p50Tolerance(m.clickMs.p50)) fails.push(`${name}: click p50 ${b.clickMs.p50} ms, main ${m.clickMs.p50} ms`);
   }
   return fails.length ? {result: 'FAIL', why: fails} : {result: 'PASS', why: cells.map(name => `${name}: p50 ${branch[name].clickMs.p50} ms, main ${main[name].clickMs.p50} ms`)};
 }
@@ -212,8 +216,8 @@ async function run({pass, label, out}) {
       const more = () => (pass === 'steal'
         ? rows.filter(r => isFrontRefusal(r.answer)).length < REFUSALS_PER_CELL && rows.length < MAX_ROWS
         : rows.length < ORDINARY_REPS);
-      for (let rep = 1; more(); rep++) {
-        const row = {fixture: name, rep};
+      for (let rep = 1 - WARMUP_ROWS; more(); rep++) {
+        const row = {fixture: name, rep, ...(rep < 1 ? {warmup: true} : {})};
         try {
           if (!personFront()) { await bringPerson(); row.personBroughtBack = true; }
           await sleep(QUIET_MS);
@@ -240,10 +244,10 @@ async function run({pass, label, out}) {
         } catch (error) {
           row.error = String(error?.message ?? error).slice(0, 300);
         }
-        rows.push(row);
+        if (!row.warmup) rows.push(row);
         report.rows.push(row);
         const a = row.answer;
-        console.log(`refusal-watch: ${label} ${name} #${rep} answer=${answerKind(a)}${isFrontRefusal(a) ? '(front)' : ''} route=${a?.inputRoute ?? '-'} clickMs=${row.clickMs ?? '-'}`
+        console.log(`refusal-watch: ${label} ${name} ${row.warmup ? 'warm-up' : `#${rep}`} answer=${answerKind(a)}${isFrontRefusal(a) ? '(front)' : ''} route=${a?.inputRoute ?? '-'} clickMs=${row.clickMs ?? '-'}`
           + ` guardMs=${a?.activationGuardMs ?? '-'} stolen=${row.saw?.stolen} actions=${row.saw?.actions} front@end=${row.windows?.personFrontAtEnd ? 'person' : 'LOST'}`
           + ` fixtureFrontMs=${row.windows?.fixtureFrontMs} above@end=${row.windows?.aboveAtEnd}${row.error ? ` ERROR ${row.error}` : ''}`);
       }

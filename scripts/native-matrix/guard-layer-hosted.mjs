@@ -8,9 +8,11 @@
 // (./fixtures/layer-window-fixture.swift) behind TextEdit, the person's app, with a 2 ms sampler of the front app and the
 // window order (./fixtures/window-order-watch.swift). One fixture runs at a time.
 //
-//   floating, utility, ontop   higher-layer windows: one delivery, the answer ok, TextEdit front throughout, the order kept
+//   floating, utility, ontop   higher-layer windows: one delivery by route 3, an honest answer (ok, or clickUnconfirmed,
+//                              route 3's answer for any AppKit view), TextEdit front throughout, the order kept
 //   plain                      an ordinary window: the same
-//   raise-once                 raises itself once on activation: one delivery, ok, TextEdit front, not left above
+//   raise-once                 raises itself once on activation: one delivery, an honest answer, TextEdit front, not left
+//                              above
 //   raise-hold                 keeps raising itself for 1.5 s: one delivery and an honest answer; its order is recorded, not
 //                              judged (a raise outlasting the 1 s repair window, tech-debt-tracker.md with #485)
 //   rise                       moves up to the floating layer on activation: caught, refused as activationFailed with
@@ -40,7 +42,10 @@ export function judge(mode, row) {
   const {answer, saw, windows} = row;
   const fail = why => ({result: 'FAIL', why});
   if (!answer || !saw || !windows) return fail('incomplete row');
-  // Honest: an ok answer delivered exactly once; a refusal delivered nothing.
+  // Honest: an ok answer delivered exactly once; a refusal delivered nothing. `clickUnconfirmed` says the events went
+  // but their effect is unknown: route 3's answer for a mouse down that consumed the activation's arm in a view not
+  // known to accept first mouse, which every AppKit view is (Input.swift; only Chromium's native views are known), so it
+  // is an honest answer for one delivery as well as for none.
   if (answer.ok && saw.viewDown !== 1) return fail(`answered ok, the control got ${saw.viewDown} downs`);
   if (!answer.ok && answer.errorName !== 'clickUnconfirmed' && saw.viewDown !== 0) return fail(`answered ${answer.errorName}, the control got ${saw.viewDown} downs`);
   if (saw.viewDown > 1 || saw.procDownInside > 1) return fail(`delivered more than once (control ${saw.viewDown}, process inside ${saw.procDownInside})`);
@@ -49,7 +54,8 @@ export function judge(mode, row) {
     if (answer.ok || answer.errorName !== 'activationFailed') return fail(`a window moved up a layer was not caught (${answer.ok ? 'ok' : answer.errorName})`);
     return {result: 'PASS'};
   }
-  if (!answer.ok) return fail(`refused: ${answer.errorName}`);
+  if (!answer.ok && answer.errorName !== 'clickUnconfirmed') return fail(`refused: ${answer.errorName}`);
+  if (saw.viewDown !== 1) return fail(`the control got ${saw.viewDown} downs`);
   if (answer.inputRoute !== 3) return fail(`route ${answer.inputRoute}`);
   if (['floating', 'utility', 'ontop', 'plain'].includes(mode) && !windows.orderStable) return fail('the window order changed');
   if (mode === 'raise-once' && windows.aboveAtEnd) return fail('left above the person\'s window');
@@ -191,7 +197,7 @@ export async function main(argv = process.argv.slice(2)) {
           row.verdict = {result: 'FAIL', why: row.error};
         }
         report.rows.push(row);
-        console.log(`guard-layer: ${mode} #${rep} ${row.verdict.result}${row.verdict.why ? ` (${row.verdict.why})` : ''} seq=${row.saw?.sequence?.join(',') ?? '-'}`);
+        console.log(`guard-layer: ${mode} #${rep} ${row.verdict.result}${row.verdict.why ? ` (${row.verdict.why})` : ''} answer=${row.answer?.ok ? 'ok' : row.answer?.errorName} route=${row.answer?.inputRoute} guardMs=${row.answer?.activationGuardMs} control=${row.saw?.viewDown} front=${row.windows?.personFrontThroughout ? 'person' : row.windows?.fronts?.join('/')} orderStable=${row.windows?.orderStable} aboveAtEnd=${row.windows?.aboveAtEnd} seq=${row.saw?.sequence?.join(',') ?? '-'}`);
       }
       await watch.stop();
       watch = null;

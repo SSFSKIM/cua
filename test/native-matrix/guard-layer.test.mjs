@@ -17,6 +17,12 @@ test('a higher-layer window passes on one delivery, ok by route 3, the front and
   assert.equal(judge('floating', row({ok: false, errorName: 'activationFailed', viewDown: 0, inside: 0})).result, 'FAIL', 'the old false failure');
 });
 
+test('clickUnconfirmed, route 3\'s answer for an AppKit view, is honest for one delivery; the cell still needs that one', () => {
+  const unconfirmed = extra => ({...row(extra), answer: {ok: false, errorName: 'clickUnconfirmed', inputRoute: 3}});
+  assert.equal(judge('floating', unconfirmed()).result, 'PASS');
+  assert.match(judge('floating', unconfirmed({viewDown: 0, inside: 0})).why, /got 0 downs/);
+});
+
 test('an answer that does not match what the control got fails, whichever way', () => {
   assert.match(judge('plain', row({viewDown: 0})).why, /answered ok/);
   assert.match(judge('rise', row({ok: false, errorName: 'activationFailed', viewDown: 1})).why, /answered activationFailed/);

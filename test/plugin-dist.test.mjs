@@ -4,26 +4,30 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {DIST_BRANCH, DIST_REPO, commitDist, distMarketplace, distPaths, distProblems, exportDist, sourceOf, verifyDist} from '../scripts/plugin-dist.mjs';
+import {DIST_BRANCH, DIST_REPO, commitDist, distMarketplace, distPaths, distProblems, distTree, exportDist, sourceOf, verifyDist} from '../scripts/plugin-dist.mjs';
 import {engineBuild} from '../src/runtime/engine-bundle.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const json = path => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+const git = (...args) => execFileSync('git', args, {cwd: ROOT, encoding: 'utf8'}).trim();
 
 let built;  // one build for the file: npm pack and the plumbing take a few seconds
 const build = () => {
   if (built) return built;
   const paths = distPaths(ROOT);
-  const {sha} = commitDist(ROOT, {parent: null, paths});
+  const tree = distTree(ROOT, paths);
   const dir = mkdtempSync(join(tmpdir(), 'plugin-dist-test-'));
-  exportDist(ROOT, sha, dir);
-  return (built = {paths, sha, dir});
+  exportDist(ROOT, tree, dir);
+  return (built = {paths, tree, dir});
 };
 test.after(() => built && rmSync(built.dir, {recursive: true, force: true}));
+// A dist commit names HEAD as its source, so commitDist builds one only from a checkout that is HEAD, as CI's is.
+const SKIP_DIRTY = 'the checkout differs from HEAD, and commitDist refuses to name HEAD for it';
+const dirty = () => Boolean(git('status', '--porcelain', '--untracked-files=no'));
 
 test('the dist set ships: the plugin\'s own files, no records, specs or suite, every reference inside it, under the ceiling', () => {
   const {paths} = build();
@@ -31,11 +35,14 @@ test('the dist set ships: the plugin\'s own files, no records, specs or suite, e
   assert.ok(paths.length > 300, `${paths.length} files`);
 });
 
-test('the dist commit carries main\'s version, serves the plugin from itself, and names the main commit it was built from', () => {
-  const {sha, dir} = build();
+test('the dist commit carries main\'s version, serves the plugin from itself, names the main commit it was built from, and is the bot\'s', t => {
+  if (dirty()) return t.skip(SKIP_DIRTY);
+  const {dir, paths, tree} = build();
+  const {sha} = commitDist(ROOT, {parent: null, paths});
+  assert.equal(git('rev-parse', `${sha}^{tree}`), tree);
   assert.deepEqual(verifyDist(ROOT, sha), []);
-  const message = execFileSync('git', ['log', '-1', '--format=%B', sha], {cwd: ROOT, encoding: 'utf8'});
-  assert.equal(sourceOf(message), execFileSync('git', ['rev-parse', 'HEAD'], {cwd: ROOT, encoding: 'utf8'}).trim());
+  assert.equal(sourceOf(git('log', '-1', '--format=%B', sha)), git('rev-parse', 'HEAD'));
+  assert.equal(git('log', '-1', '--format=%an <%ae> / %cn', sha), 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> / github-actions[bot]');
   const market = JSON.parse(readFileSync(join(dir, '.claude-plugin/marketplace.json'), 'utf8'));
   assert.deepEqual(market.plugins.map(p => p.source), ['./']);
   // Everything but the source is main's entry.
@@ -48,16 +55,18 @@ test('main\'s marketplace entry installs the plugin from the dist branch, so a m
   assert.equal(entry.version, json('.claude-plugin/plugin.json').version);
 });
 
-test('a dist tree that has not changed makes no commit: dist moves only when what it holds does', () => {
-  const {sha, paths} = build();
-  assert.deepEqual(commitDist(ROOT, {parent: sha, paths}), {sha, tree: execFileSync('git', ['rev-parse', `${sha}^{tree}`], {cwd: ROOT, encoding: 'utf8'}).trim(), unchanged: true});
+test('a dist tree that has not changed makes no commit: dist moves only when what it holds does', t => {
+  if (dirty()) return t.skip(SKIP_DIRTY);
+  const {paths, tree} = build();
+  const {sha} = commitDist(ROOT, {parent: null, paths});
+  assert.deepEqual(commitDist(ROOT, {parent: sha, paths}), {sha, tree, unchanged: true});
 });
 
 test('the dist copy\'s engine source gives the checkout\'s build id, and its executables keep their mode', () => {
   const {dir} = build();
   assert.equal(engineBuild({sourceRoot: join(dir, 'native', 'engine'), assembler: join(dir, 'src', 'runtime', 'engine-bundle.mjs')}), engineBuild());
   for (const path of ['bin/cua.mjs', 'bin/cua-codex-compat', 'hooks/cua-approve.sh'])
-    assert.equal(execFileSync('git', ['ls-files', '-s', '--', path], {cwd: ROOT, encoding: 'utf8'}).slice(0, 6), '100755', path);
+    assert.ok(statSync(join(dir, path)).mode & 0o100, `${path} is executable in the dist copy`);
 });
 
 test('the check names what would break an install: a dangling import, an excluded tree, a configured path absent, a version apart', () => {

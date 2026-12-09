@@ -97,8 +97,8 @@ export function distProblems(root, paths) {
   return problems;
 }
 
-// HEAD's dist tree as a commit on `parent` (a ref, or null for a root commit): {sha, tree, unchanged}.
-export function commitDist(root = ROOT, {parent = `origin/${DIST_BRANCH}`, paths = distPaths(root)} = {}) {
+// The index's dist tree (its blobs and modes, marketplace.json rewritten), written to the object store: its id.
+export function distTree(root = ROOT, paths = distPaths(root)) {
   const index = join(mkdtempSync(join(tmpdir(), 'plugin-dist-')), 'index');
   const env = {...process.env, GIT_INDEX_FILE: index};
   try {
@@ -113,17 +113,30 @@ export function commitDist(root = ROOT, {parent = `origin/${DIST_BRANCH}`, paths
     });
     git(root, ['read-tree', '--empty'], {env});
     git(root, ['update-index', '--index-info'], {env, input: `${lines.join('\n')}\n`});
-    const tree = git(root, ['write-tree'], {env}).trim();
-    const parentSha = parent && git(root, ['rev-parse', '--verify', '-q', `${parent}^{commit}`], {stdio: ['ignore', 'pipe', 'ignore']}).trim();
-    if (parentSha && git(root, ['rev-parse', `${parentSha}^{tree}`]).trim() === tree) return {sha: parentSha, tree, unchanged: true};
-    const head = git(root, ['rev-parse', 'HEAD']).trim();
-    const {version} = JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'), 'utf8'));
-    const message = `dist: main ${head} (cua ${version})\n\nThe plugin's files of ${head}, built by scripts/plugin-dist.mjs.\n`;
-    const sha = git(root, ['commit-tree', tree, ...(parentSha ? ['-p', parentSha] : []), '-F', '-'], {input: message}).trim();
-    return {sha, tree, unchanged: false};
+    return git(root, ['write-tree'], {env}).trim();
   } finally {
     rmSync(dirname(index), {recursive: true, force: true});
   }
+}
+
+// The commits dist holds are the bot's, whoever builds one (a person's identity never enters the public branch).
+const BOT = '41898282+github-actions[bot]@users.noreply.github.com';
+const BOT_IDENTITY = {GIT_AUTHOR_NAME: 'github-actions[bot]', GIT_AUTHOR_EMAIL: BOT, GIT_COMMITTER_NAME: 'github-actions[bot]', GIT_COMMITTER_EMAIL: BOT};
+
+// HEAD's dist tree as a commit on `parent` (a ref, or null for a root commit): {sha, tree, unchanged}. The commit
+// names HEAD as its source, so a checkout whose index or tracked files differ from HEAD is refused: what it would
+// build is not HEAD's.
+export function commitDist(root = ROOT, {parent = `origin/${DIST_BRANCH}`, paths} = {}) {
+  const dirty = git(root, ['status', '--porcelain', '--untracked-files=no']).trim();
+  if (dirty) throw new Error(`the checkout differs from HEAD, so a dist commit naming HEAD would not be HEAD's files:\n${dirty}`);
+  const tree = distTree(root, paths ?? distPaths(root));
+  const parentSha = parent && git(root, ['rev-parse', '--verify', '-q', `${parent}^{commit}`], {stdio: ['ignore', 'pipe', 'ignore']}).trim();
+  if (parentSha && git(root, ['rev-parse', `${parentSha}^{tree}`]).trim() === tree) return {sha: parentSha, tree, unchanged: true};
+  const head = git(root, ['rev-parse', 'HEAD']).trim();
+  const {version} = JSON.parse(git(root, ['show', `${head}:.claude-plugin/plugin.json`]));
+  const message = `dist: main ${head} (cua ${version})\n\nThe plugin's files of ${head}, built by scripts/plugin-dist.mjs.\n`;
+  const sha = git(root, ['commit-tree', tree, ...(parentSha ? ['-p', parentSha] : []), '-F', '-'], {input: message, env: {...process.env, ...BOT_IDENTITY}}).trim();
+  return {sha, tree, unchanged: false};
 }
 
 // The main commit a dist commit names in its message (`dist: main <sha> (cua <version>)`).
@@ -148,10 +161,10 @@ export function verifyDist(root, commit) {
   return problems;
 }
 
-// A dist commit's files, written under `dir` as Claude Code's clone of it would hold them.
-export function exportDist(root, commit, dir) {
+// A dist tree's (or commit's) files, written under `dir` as Claude Code's clone of it would hold them.
+export function exportDist(root, treeish, dir) {
   mkdirSync(dir, {recursive: true});
-  const archive = spawnSync('git', ['archive', '--format=tar', commit], {cwd: root, maxBuffer: 1 << 28});
+  const archive = spawnSync('git', ['archive', '--format=tar', treeish], {cwd: root, maxBuffer: 1 << 28});
   if (archive.status !== 0) throw new Error(`git archive failed: ${archive.stderr}`);
   execFileSync('tar', ['-x', '-C', dir], {input: archive.stdout});
 }
@@ -164,9 +177,9 @@ function main(argv) {
     return problems.length ? 1 : 0;
   }
   if (command === 'export' && rest[0]) {
-    const {sha} = commitDist(ROOT, {parent: null});
-    exportDist(ROOT, sha, rest[0]);
-    console.log(sha);
+    const tree = distTree(ROOT);
+    exportDist(ROOT, tree, rest[0]);
+    console.log(tree);
     return 0;
   }
   if (command === 'list') { for (const path of distPaths()) console.log(path); return 0; }

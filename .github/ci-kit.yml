@@ -448,7 +448,8 @@ gates:
     on: [dispatch]
     lane: hosted-macos
     timeout: 80
-    env: {TW_SETTLED_REPS: "1", TW_CHURN_PRESSES: "8", TW_DELAYS: "50,100", TW_REPS: "1"}
+    # The second pass: churn and the swallow-prone transitions again, the watch's reads every 10 ms after each press.
+    env: {TW_PHASES: "churn,transition", TW_KINDS: "remount,nav", TW_DELAYS: "0,25,50,75,100", TW_REPS: "6", TW_SAMPLE_MS: "10"}
     run: |
       set -eu
       node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"

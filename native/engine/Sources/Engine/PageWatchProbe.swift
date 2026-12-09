@@ -232,7 +232,26 @@ enum PageWatchProbe {
     out["axError"] = Int(gatedPerform(target.element, kAXPressAction).rawValue)
     let pressDoneAt = unixMs()
     out["pressDoneAt"] = pressDoneAt
-    usleep(UInt32(postMs * 1000))
+    // The watch's own reads, every `sampleMs` from the press's end to `postMs` (the first time each changed): the element
+    // gone, and the web area gone, not loaded or busy (`pagePressHeld`'s conditions), so any watch length can be judged.
+    let sampleMs = (command["sampleMs"] as? NSNumber)?.doubleValue ?? 0
+    if sampleMs > 0 {
+      let reads = PagePressReads<AXUIElement>.live
+      var samples = 0
+      while unixMs() - pressDoneAt < postMs {
+        let at = unixMs() - pressDoneAt
+        samples += 1
+        if out["goneMs"] == nil, reads.role(target.element) == nil { out["goneMs"] = at }
+        if out["docMs"] == nil, reads.role(target.webArea) != "AXWebArea" || reads.loaded(target.webArea) != true || reads.busy(target.webArea) == true {
+          out["docMs"] = at
+        }
+        let left = sampleMs - (unixMs() - pressDoneAt - at)
+        if left > 0 { usleep(UInt32(left * 1000)) }
+      }
+      out["samples"] = samples
+    } else {
+      usleep(UInt32(postMs * 1000))
+    }
     // The web area's state after the wait (as the watch reads it).
     out["after"] = ["element": nullable(attribute(target.element, kAXRoleAttribute) as? String),
                     "web": nullable(attribute(target.webArea, kAXRoleAttribute) as? String),

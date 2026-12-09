@@ -43,7 +43,9 @@ const SETTLED_REPS = Number(process.env.TW_SETTLED_REPS ?? 32);
 const CHURN_PRESSES = Number(process.env.TW_CHURN_PRESSES ?? 300);  // per area per app
 const CHURN_ROWS = Object.freeze(['row:2', 'row:6', 'row:10']);
 const STABLE_TARGETS = Object.freeze(['rside0', 'rtool', 'rside1', 'rdiv']);
-const KINDS = Object.freeze(['nav', 'tab', 'remount']);
+const KINDS = Object.freeze((process.env.TW_KINDS ?? 'nav,tab,remount').split(','));
+// The watch's reads every SAMPLE_MS after each press (0: none), so a watch of any length can be judged afterwards.
+const SAMPLE_MS = Number(process.env.TW_SAMPLE_MS ?? 0);
 const DELAYS = Object.freeze((process.env.TW_DELAYS ?? '0,25,50,75,100,150,250,500').split(',').map(Number));
 const REPS = Number(process.env.TW_REPS ?? 3);
 const ROW_H = 28;
@@ -274,7 +276,7 @@ export function signals(result) {
 export async function main(argv = process.argv.slice(2)) {
   const {values} = parseArgs({args: argv, options: {out: {type: 'string'}, phases: {type: 'string'}}});
   if (!values.out) { console.error('usage: transition-watch-hosted.mjs --out <dir> [--phases settled,churn,transition]'); return 2; }
-  const phases = (values.phases ?? 'settled,churn,transition').split(',');
+  const phases = (values.phases ?? process.env.TW_PHASES ?? 'settled,churn,transition').split(',');
   assertGithubHosted(process.env, process.platform, 'the transition-watch probe');
   const out = values.out, home = homedir(), scratch = join(process.env.RUNNER_TEMP ?? home, 'transition-watch');
   fs.mkdirSync(out, {recursive: true});
@@ -353,11 +355,11 @@ export async function main(argv = process.argv.slice(2)) {
     const press = (app, name, extra = {}) => {
       const point = pointOf(server.layouts[app.label], name);
       if (!point) throw new Error(`no point for ${name} in ${app.id}`);
-      return server.command(app.label, {op: 'press', x: point.x, y: point.y, preListMs: 300, postMs: 300, ...extra});
+      return server.command(app.label, {op: 'press', x: point.x, y: point.y, preListMs: 300, postMs: 300, sampleMs: SAMPLE_MS, ...extra});
     };
     const brief = r => ({hitToPressMs: r.pressAt && r.hitAt ? Math.round(r.pressAt - r.hitAt) : null, pressMs: r.pressDoneAt && r.pressAt ? Math.round(r.pressDoneAt - r.pressAt) : null,
       walk: r.walk ?? null, target: r.target?.id ?? null, role: r.target?.role ?? null, declined: r.declined ?? null, axError: r.axError ?? null, error: r.error ?? null,
-      after: r.after ?? null, pre500: r.pre500 ?? null, pre2000: r.pre2000 ?? null});
+      after: r.after ?? null, goneMs: r.goneMs ?? null, docMs: r.docMs ?? null, samples: r.samples ?? null, pre500: r.pre500 ?? null, pre2000: r.pre2000 ?? null});
     // A run of presses judged after it ends (the next press's start bounds each one's clicks).
     const judgeRun = (app, results, extra) => {
       for (let i = 0; i < results.length; i++) {

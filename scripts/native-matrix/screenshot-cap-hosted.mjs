@@ -4,7 +4,8 @@
 //
 // cua's engine captures a window over engine.json's `screenshotLimit` smaller (native/engine Config.swift
 // `ScreenshotLimit`), and maps coordinates by the image it returned. The runner's display is too small for a window over
-// the default 2000 px, so the mapping is proven under limits the setting lowers, on one engine whose setting changes
+// the default 2000 px, so the mapping is proven under limits the setting lowers (the display switched to 1920x1080 first,
+// and each lowered limit required to bind), on one engine whose setting changes
 // between cells (it reads the key again when the file changes): the AppKit grid fixture (./fixtures/grid-window-fixture.swift),
 // a window filling the screen with twelve coloured cells.
 //
@@ -36,9 +37,17 @@ const DEFAULT_TOKENS = 4600;
 export const SETTINGS = Object.freeze([
   {name: 'default', value: undefined, limit: {maxSide: 2000, maxTokens: DEFAULT_TOKENS}},
   {name: 'off', value: false, limit: null},
-  {name: '800', value: 800, limit: {maxSide: 800, maxTokens: DEFAULT_TOKENS}},
-  {name: 'standard', value: 'standard', limit: {maxSide: 1568, maxTokens: 1500}},
+  {name: '800', value: 800, limit: {maxSide: 800, maxTokens: DEFAULT_TOKENS}, mustBind: true},
+  {name: 'standard', value: 'standard', limit: {maxSide: 1568, maxTokens: 1500}, mustBind: true},
 ]);
+
+/// The size row's verdict: the image at the expected size, and, for a lowered limit, a window over it (else the row
+/// proves nothing about that limit).
+export function judgeSize({setting, image, native, expected}) {
+  if (image.width !== expected.width || image.height !== expected.height) return {result: 'FAIL', why: `${image.width} × ${image.height}, expected ${expected.width} × ${expected.height}`};
+  if (setting.mustBind && expected.width === native.width && expected.height === native.height) return {result: 'FAIL', why: `the window (${native.width} × ${native.height}) is within the ${setting.name} limit: no proof of it`};
+  return {result: 'PASS'};
+}
 
 /// The vendor's size for a window frame (points) at a scale, each side rounded up (Screenshot.swift `screenshotPixelSize`).
 export const nativeSize = (frame, scale) => ({width: Math.ceil(frame.width * scale), height: Math.ceil(frame.height * scale)});
@@ -81,6 +90,7 @@ export function judgeClick({cell, shown, reached, answer}) {
 
 export function render(report) {
   const lines = [`# screenshot-cap (#657): ${report.result}`, '', `- engine: ${report.engine?.engineVersion ?? '?'} build ${String(report.engine?.build ?? '?').slice(0, 12)}`];
+  if (report.displayMode) lines.push(`- display mode: ${report.displayMode.ok ? 'switched' : `not switched (${report.displayMode.detail})`}, read back ${JSON.stringify(report.displayMode.readBack?.bounds ?? null)}`);
   if (report.fixture) lines.push(`- fixture window: ${report.fixture.frame.width} × ${report.fixture.frame.height} points at scale ${report.fixture.scale}`);
   if (report.problem) lines.push(`- problem: ${report.problem}`);
   for (const cell of report.cells ?? []) {
@@ -141,6 +151,12 @@ export async function main(argv = process.argv.slice(2)) {
 `);
     execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app], {stdio: 'inherit'});
     typingAidsOff();
+    // The image's 1024x768 display holds no window over the lowered limits' sizes: 1920x1080 at 1x, as the sittings'
+    // setup switches it (../hosted-sittings/display-mode.mjs), for the session.
+    const {switchDisplayMode} = await import('../hosted-sittings/display-mode.mjs');
+    const mode = await switchDisplayMode();
+    report.displayMode = {ok: mode.ok !== false, detail: mode.detail ?? null, readBack: mode.record?.readBack ?? null};
+    console.log(`screenshot-cap: display mode ${JSON.stringify(report.displayMode)}`);
     const screenshots = join(scratch, 'screenshots');
     fs.mkdirSync(screenshots, {recursive: true});
     const observe = async target => {
@@ -182,8 +198,7 @@ export async function main(argv = process.argv.slice(2)) {
         cell.native = nativeSize(win, shot.screenshot.scale);
         cell.expected = expectedSize(cell.native, setting.limit);
         cell.capped = shot.timings?.screenshotCapped ?? null;
-        const sized = image.width === cell.expected.width && image.height === cell.expected.height;
-        cell.rows.push({what: 'size', verdict: sized ? {result: 'PASS'} : {result: 'FAIL', why: `${image.width} × ${image.height}, expected ${cell.expected.width} × ${cell.expected.height}`}});
+        cell.rows.push({what: 'size', verdict: judgeSize({setting, image, native: cell.native, expected: cell.expected})});
         const jpeg = fileURLToPath(shot.screenshot.url), bmp = join(scratch, `${setting.name}.bmp`);
         fs.copyFileSync(jpeg, join(values.out, `${setting.name}.jpg`));
         execFileSync('/usr/bin/sips', ['-s', 'format', 'bmp', jpeg, '--out', bmp], {stdio: 'ignore', timeout: 30_000});

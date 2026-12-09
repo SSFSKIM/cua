@@ -2,7 +2,7 @@
 // come back at, a pixel read out of the BMP sips writes, the cell a colour names, and a click row's verdict.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bmpPixel, expectedSize, imagePoint, judgeClick, nativeSize, nearest, SETTINGS} from '../../scripts/native-matrix/screenshot-cap-hosted.mjs';
+import {bmpPixel, expectedSize, imagePoint, judgeClick, judgeSize, nativeSize, nearest, SETTINGS} from '../../scripts/native-matrix/screenshot-cap-hosted.mjs';
 
 test('the expected size is the window\'s own within the limit, its fitted size over it, and its own with no limit', () => {
   const limit = name => SETTINGS.find(s => s.name === name).limit;
@@ -15,6 +15,11 @@ test('the expected size is the window\'s own within the limit, its fitted size o
   assert.ok(Math.ceil(standard.width / 28) * Math.ceil(standard.height / 28) <= 1500 && standard.width < 1568, JSON.stringify(standard));
   assert.deepEqual(expectedSize(nativeSize({width: 1280, height: 820}, 2), limit('default')), {width: 2000, height: 1281}, 'the engine\'s unit test\'s window');
   assert.deepEqual(nativeSize({width: 300.3, height: 200.1}, 2), {width: 601, height: 401}, 'rounded up, as the engine');
+  const s800 = SETTINGS.find(s => s.name === '800'), small = {width: 700, height: 500};
+  assert.equal(judgeSize({setting: s800, image: small, native: small, expected: small}).result, 'FAIL', 'a lowered limit the window is within proves nothing');
+  assert.equal(judgeSize({setting: SETTINGS[0], image: small, native: small, expected: small}).result, 'PASS');
+  assert.equal(judgeSize({setting: s800, image: {width: 800, height: 431}, native, expected: {width: 800, height: 431}}).result, 'PASS');
+  assert.equal(judgeSize({setting: s800, image: native, native, expected: {width: 800, height: 431}}).result, 'FAIL');
 });
 
 test('a BMP pixel is read bottom-up or top-down, 24 or 32 bits', () => {

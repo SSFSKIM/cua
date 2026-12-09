@@ -1914,6 +1914,15 @@ final class GuardSeam {
   /// When set, the window order by window: the target process's windows above the user's (a guard's read names the one
   /// it checks). A raise of the user's window puts it back above them all. Takes precedence over `targetAbove`.
   var windowsAbove: Set<CGWindowID>?
+  /// The target window's layer as the window list answers it (#654: read before the activation); none by default.
+  var windowLayer: Int?
+  /// Layers by window, answered before `windowLayer`.
+  var windowLayers: [CGWindowID: Int] = [:]
+  /// How many events had been posted at each read of a window's layer, the window each read asked for, and the layer each
+  /// window-order read was given.
+  var windowLayerReads: [Int] = []
+  var windowLayerQueries: [CGWindowID] = []
+  var layersBefore: [Int?] = []
   /// Run before each read of the frontmost app answers (#200: what the apps do between a guard's samples).
   var onFrontmostRead: (() -> Void)?
   /// Raises and re-activations made while no screen-update hold was open (#200: none once the cap released it).
@@ -2054,9 +2063,15 @@ final class GuardSeam {
       return id.map { (AXUIElementCreateApplication(990_002), $0) }
     }
     system.userWindowNumber = { _ in 42 }
+    system.windowLayer = { window in
+      self.windowLayerReads.append(self.posts.count)
+      self.windowLayerQueries.append(window)
+      return self.windowLayers[window] ?? self.windowLayer
+    }
     var samples = 0
-    system.isInFront = { window, _ in
+    system.isInFront = { window, _, layer in
       samples += 1
+      self.layersBefore.append(layer)
       if let above = self.windowsAbove { return above.contains(window) }
       return self.targetAbove ?? self.targetInFront(samples)
     }

@@ -18,7 +18,8 @@ import Foundation
 // refused as activationFailed with its own events never posted (never retried with ⌘), when the poll times out or the
 // user's app loses frontmost: when the engine's own action brought the target to the front (the target's process, or
 // the bound app's when the target is a panel served by another process) the user's app is made frontmost again first;
-// when a third app did (most likely the user's own switch) the front is left alone. After the action's events, the
+// when a third app did (most likely the user's own switch) the front is left alone; an app that takes the front again
+// after that re-activation is answered by the after-action watch, run from the refusal (#671). After the action's events, the
 // matching deactivation (subtype 2) unless the app has really become active.
 //
 // Per action for synthesized clicks, drags and paste (the second sitting's ruling); held across an interaction for
@@ -621,7 +622,14 @@ final class FakeActivation {
   /// The click's plan is read before subtype 1 (the activation point and the hit-test there are window geometry, which
   /// subtype 1 does not move), so a holder refused for it (`refusesPointerWithoutActivationPointClick`, #282) is refused
   /// with nothing posted and no screen-update hold taken.
-  func activate() throws {
+  ///
+  /// #671: the guard's refusal because the target (or the bound app) came to the front makes the user's app frontmost
+  /// again and, given `refusalWatch` (the connection's watches), starts the after-action watch from the refusal under its
+  /// own rules, so an app that activates itself again once the user's app is back is answered too, to
+  /// `deliveryRepairWindowMs` after the refusal or until the next request cancels it. Not after a refused re-activation
+  /// (the watch ends on one), nor on the other refusals: a third app's front is the user's, and the guard's timeout has
+  /// just raised the user's window back. Nil (a dedicated-mode pointer): the one re-activation alone, as before.
+  func activate(refusalWatch watches: AfterActionWatches? = nil) throws {
     guard !system.believesItHasFocus(pid) else {
       epoch = realEpoch?()
       return
@@ -657,7 +665,12 @@ final class FakeActivation {
       let front = signposted("route3.guard.frontmost") { system.frontmost() }
       if front != user {
         if let front, front == pid || front == appPid {
-          throw activationFailed(system.reactivate(user)
+          let restored = system.reactivate(user)
+          if restored, let watches {
+            watches.begin(AfterActionWatch(system: system, user: guarded, pid: pid, appPid: appPid, window: windowID, layerBefore: layerBefore,
+                                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, sink: watches))
+          }
+          throw activationFailed(restored
             ? "the app came to the front, and the frontmost app was restored"
             : "the app came to the front, and the frontmost app could not be restored")
         }
@@ -1038,7 +1051,9 @@ final class RepairWindow: @unchecked Sendable {
 }
 
 /// One pointer action's after-action watch (#200): from its delivery guard's return to `deliveryRepairWindowMs` after its
-/// events (after its last, when the action passed a `RepairWindow`: the paste route's), a sample every
+/// events (after its last, when the action passed a `RepairWindow`: the paste route's), or from route 3's guard refusing
+/// because the target came to the front to `deliveryRepairWindowMs` after the refusal (#671, `FakeActivation.activate`:
+/// `posted` is the refusal's time, and the repairs' key), a sample every
 /// `activationGuardSampleMs` on `schedule`'s thread, under the guard's rules: the target's window above the user's is
 /// answered with the user's window raised back, the target's process (or the bound app's) in front with the user's app
 /// made frontmost again; it ends at the window's end, at the person's first input since the events,

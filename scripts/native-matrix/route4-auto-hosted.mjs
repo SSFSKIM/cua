@@ -5,8 +5,9 @@
 // ./residue-checks.mjs route4AutoVerdict:
 //   - the runner record the keystroke probe requires (ruling 1392), written to the runner user's own home, where the
 //     probe reads it (as ./route4-idle-hosted.mjs does);
-//   - a loopback server (127.0.0.1, an ephemeral port) serving one page (PAGE): a full-page div with a click listener and
-//     no role, tabindex or link, which route 3 refuses to click in the background, and a key-down listener on the
+//   - a loopback server (127.0.0.1, an ephemeral port) serving one page (PAGE): a full-page div whose clicks a document
+//     listener reports (no handler of its own, so no AXPress for #654 phase 2(b)'s page press) and with no role,
+//     tabindex or link, which route 3 refuses to click in the background, and a key-down listener on the
 //     window; each event is sent back by beacon and kept in arrival order (pageEvent: its type, whether trusted, the
 //     button, whether the key was a letter or digit, the page's time);
 //   - the pinned Chrome for Testing (./fixtures/chrome-for-testing.mjs) launched in the background on its own profile
@@ -58,7 +59,9 @@ export const PAGE = `<!doctype html>
 <script>
 const send = event => navigator.sendBeacon('/event', JSON.stringify(event));
 const report = e => send({type: e.type, isTrusted: e.isTrusted, ...(e.type === 'click' ? {button: e.button} : {key: e.key}), at: Date.now()});
-document.getElementById('target').addEventListener('click', report);
+// On the document, never the div (#654 phase 2(b)): a handler on the div makes Chromium advertise its AXPress, which the
+// engine presses with no window raised; with none the click stays route 3's refusal and so route 4.
+document.addEventListener('click', e => { if (e.target.id === 'target') report(e); });
 window.addEventListener('keydown', report);
 window.addEventListener('load', () => send({type: 'load', isTrusted: true, at: Date.now()}));
 </script></body></html>

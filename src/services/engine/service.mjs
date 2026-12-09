@@ -171,10 +171,12 @@ const NOTE_CHARS = 500;
 // keyFocusIsTarget}, on the refusal and on the element route that carried it instead, #538; `keyTargetCutOff`: {pid}, the
 // process a press_key's, type_text's or paste's keys went to by ordinary routing when the check for a remote-view panel
 // was cut off at its time budget, #582; `focusSettle`: {reads, ms, changed?, capped?, click?}, the settle of the app's
-// focus a type_text or press_key ran before its first key after a focus-moving key or a control's click on the app, #663).
+// focus a type_text or press_key ran before its first key after a focus-moving key or a control's click on the app, #663;
+// `pressRoute`: "axpress", a background page's click carried by Chromium's own AXPress, `pressRouteDeclined` why that
+// press was not taken, `pressSinceEnablementMs` the time from the engine's enablement write to its decision, #654 phase 2(b)).
 const OPTIONAL_INPUT_META = ['activationGuardMs', 'activationClick', 'activationClickKind', 'activationJoin', 'pointUnconfirmed', 'intervention', 'entered', 'enteredRange', 'beforeInput', 'routeAdvice', 'delivery', 'afterActionRepairs', 'paste',
   'elementClick', 'coordinateClick', 'pointerEstablish', 'stalePoint', 'scroll', 'typeReadback', 'keyEffect', 'menu', 'overlayClick', 'pointerRefusal', 'keyTargetCutOff',
-  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle'];
+  'foregroundReason', 'foregroundRestored', 'foregroundPressedInFront', 'focusSettle', 'pressRoute', 'pressRouteDeclined', 'pressSinceEnablementMs'];
 
 // The Skyshot timings the native matrix keeps per call (scripts/native-matrix/lane.mjs engineMetaOf), so a row on a
 // web-shaped app shows how its observations went: whether the app is web-shaped and Chromium's, the application

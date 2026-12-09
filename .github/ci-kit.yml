@@ -543,3 +543,28 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/space-minimized-hosted.mjs --out space-minimized-out
     artifacts: ["space-minimized-out/**"]
+  # #654 phase 2(a): route 3's guard compares window order within the target's layer
+  # (scripts/native-matrix/guard-layer-hosted.mjs): the engine's shared-mode click on an AppKit fixture behind TextEdit,
+  # its window floating, a utility panel, always-on-top, ordinary, raising itself once or for 1.5 s, or moving up a layer
+  # on activation; each judged on one delivery, an honest answer, TextEdit front throughout and the window order (the
+  # move up a layer caught as activationFailed). Dispatch only: `ci-gate <sha> --gates guard-layer`.
+  - name: guard-layer
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "guard-layer: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-gl.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/guard-layer-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/guard-layer-hosted.mjs --out guard-layer-out
+    artifacts: ["guard-layer-out/**"]

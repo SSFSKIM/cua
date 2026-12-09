@@ -14,7 +14,7 @@ import Foundation
 // whichever is first, so a slow guard (a raise waiting out its AX timeout included) never freezes the display for long;
 // the release itself runs on a serial queue of its own, off the request path (ScreenUpdateReleases), since it blocks
 // while one of the engine's own windows animates (the agent cursor's panel, #235); and a 10 ms poll for up to 1 s that
-// answers the target's window ordering above the user's focused window with AXRaise on the user's window. The guard fails, and the action is
+// answers the target's window ordering above the user's focused window within its layer (`windowIsInFront`) with AXRaise on the user's window. The guard fails, and the action is
 // refused as activationFailed with its own events never posted (never retried with ⌘), when the poll times out or the
 // user's app loses frontmost: when the engine's own action brought the target to the front (the target's process, or
 // the bound app's when the target is a panel served by another process) the user's app is made frontmost again first;
@@ -182,7 +182,11 @@ struct ActivationSystem {
   /// The user's front window by its number alone, from the window list (no Accessibility call on the user's app): the
   /// menu's held activation, whose restore is by activation only.
   var userWindowNumber: (pid_t) -> CGWindowID? = frontWindowNumber
-  var isInFront: (CGWindowID, CGWindowID) -> Bool = windowIsInFront
+  /// Whether the target's window is in front of the user's within its layer; the third argument is the target window's
+  /// layer as read before the activation (`windowLayer`), nil when it was not read (`windowIsInFront`, #654).
+  var isInFront: (CGWindowID, CGWindowID, Int?) -> Bool = { windowIsInFront($0, of: $1, layerBefore: $2) }
+  /// A window's layer on the on-screen window list; nil when it is not listed.
+  var windowLayer: (CGWindowID) -> Int? = onScreenWindowLayer
   var raise: (AXUIElement) -> Void = { _ = gatedPerform($0, kAXRaiseAction) }
   var activationPoint: (AXUIElement) -> CGPoint? = { point(attribute($0, "AXActivationPoint")) }
   /// The window's frame and number as an activation reads them (the paste's; the unit tests place a window of their own).
@@ -232,15 +236,38 @@ struct ActivationSystem {
   func believesItHasFocus(_ pid: pid_t) -> Bool { frontmost() == pid || keyFocus() == pid }
 }
 
-/// The on-screen order of two windows: true when `window` is in front of `other` (CGWindowList lists front to back).
-func windowIsInFront(_ window: CGWindowID, of other: CGWindowID) -> Bool {
+/// The on-screen order of two windows within a layer: true when `window` is listed in front of `other` (CGWindowList
+/// lists front to back, higher layers first) and its layer is not above `other`'s. A window in a higher layer than the
+/// user's (a floating or utility panel, an always-on-top window) is above it by its level, not by anything route 3 did,
+/// and is never undone (#654: the guard timed out on every click into one). `layerBefore`, the window's layer read before
+/// the activation, keeps a window the activation moved up a layer counted as raised: the lower of the two layers is
+/// compared. With no such reading (the window was not listed before the activation, or nothing read it) the order alone
+/// decides, as before #654: a missing baseline is no proof that the window was already above by its level. True too when
+/// `other` is not listed, as before.
+func windowIsInFront(_ window: CGWindowID, of other: CGWindowID, layerBefore: Int? = nil) -> Bool {
   guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+  return windowIsInFront(window, of: other, layerBefore: layerBefore, in: list)
+}
+
+/// `windowIsInFront` over a window list as CGWindowListCopyWindowInfo answers it.
+func windowIsInFront(_ window: CGWindowID, of other: CGWindowID, layerBefore: Int?, in list: [[String: Any]]) -> Bool {
+  var windowLayer: Int?
   for info in list {
     guard let number = (info[kCGWindowNumber as String] as? Int).map({ CGWindowID($0) }) else { continue }
-    if number == window { return true }
-    if number == other { return false }
+    let layer = info[kCGWindowLayer as String] as? Int ?? 0
+    if number == window {
+      guard let layerBefore else { return true }  // no baseline: the order alone
+      windowLayer = min(layer, layerBefore)
+    }
+    if number == other { return windowLayer.map { $0 <= layer } ?? false }
   }
-  return false
+  return windowLayer != nil
+}
+
+/// A window's layer on the on-screen window list; nil when it is not listed.
+func onScreenWindowLayer(_ window: CGWindowID) -> Int? {
+  guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+  return list.first { (($0[kCGWindowNumber as String] as? Int).map { CGWindowID($0) }) == window }.map { $0[kCGWindowLayer as String] as? Int ?? 0 }
 }
 
 /// The frontmost on-screen window of `pid` in the ordinary layer (CGWindowList lists front to back); nil when it has none.
@@ -574,6 +601,9 @@ final class FakeActivation {
   private var keptInert: (point: CGPoint, place: InertClickPoint)?
   /// Where the activation point lay against the window's frame, once the activation pair was posted; nil before.
   private(set) var pointPlace: ActivationPointPlace?
+  /// The window's layer read just before this activation's subtype 1 (#654): what its guard, delivery guard and
+  /// after-action watch compare the user's window against; nil when not read (no guard ran, or the window was not listed).
+  private(set) var layerBefore: Int?
   /// When the activation's subtype 1 and its click were posted, on the system's clock; nil when not.
   private(set) var activatedAt: Double?
   private(set) var clickPostedAt: Double?
@@ -605,6 +635,8 @@ final class FakeActivation {
     let system = system
     let guarded = guardedUser(user)
     let userWindow = guarded.window
+    layerBefore = windowID.flatMap(system.windowLayer)
+    let layerBefore = layerBefore
     let holdStarted = system.now()
     let stamp = ReenableStamp()
     let release = OnceRelease(system.holdScreenUpdates(stamp))
@@ -631,7 +663,7 @@ final class FakeActivation {
         }
         throw activationFailed("another app came to the front")
       }
-      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { system.isInFront(windowID, userWindow.id) }) {
+      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { system.isInFront(windowID, userWindow.id, layerBefore) }) {
         stable = 0
         userWindow.restore()
       } else {
@@ -742,6 +774,9 @@ final class FakeActivation {
     }
     let minimumMs = hold.untilOrderReadsBack ? activationPointGuardMinimumMs : deliveryGuardMinimumMs
     let targetWindow = window ?? windowID
+    // The target window's layer before the events: the activation's reading for its own window, else the window the
+    // events are stamped with read now, before they go (a joined activation's click into another of the process's windows).
+    let targetLayerBefore = targetWindow == windowID ? layerBefore : targetWindow.flatMap(system.windowLayer)
     var outcome = DeliveryGuardOutcome()
     post()
     let posted = system.now()
@@ -785,7 +820,7 @@ final class FakeActivation {
         if reactivationPending { outcome.frontmostRestored = true }
         reactivationPending = false
         if let targetWindow, let window = hold.user.window {
-          targetAbove = signposted("route3.delivery.windowOrder") { system.isInFront(targetWindow, window.id) }
+          targetAbove = signposted("route3.delivery.windowOrder") { system.isInFront(targetWindow, window.id, targetLayerBefore) }
           let at = system.now()
           if targetAbove {
             if raiseSeen == nil { raiseSeen = at }
@@ -850,7 +885,7 @@ final class FakeActivation {
     // third app's front or a refused re-activation.
     if let watches, !outcome.otherAppFront, !outcome.personInput, !refused,
        repairWindow?.contains(ended, firstEvent: posted) ?? (ended - posted < deliveryRepairWindowMs) {
-      watches.begin(AfterActionWatch(system: system, user: hold.user, pid: pid, appPid: appPid, window: targetWindow, posted: posted,
+      watches.begin(AfterActionWatch(system: system, user: hold.user, pid: pid, appPid: appPid, window: targetWindow, layerBefore: targetLayerBefore, posted: posted,
                                      postedAt: outcome.postedAt, repairWindow: repairWindow, sink: watches))
     }
     return outcome
@@ -1019,18 +1054,20 @@ final class AfterActionWatch: @unchecked Sendable {
   private let pid: pid_t
   private let appPid: pid_t
   private let window: CGWindowID?
+  private let layerBefore: Int?
   private let posted: Double
   private let postedAt: Int64
   private let repairWindow: RepairWindow?
   private weak var sink: AfterActionWatches?
 
-  fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, posted: Double,
+  fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
                    postedAt: Int64, repairWindow: RepairWindow?, sink: AfterActionWatches) {
     self.system = system
     self.user = user
     self.pid = pid
     self.appPid = appPid
     self.window = window
+    self.layerBefore = layerBefore
     self.posted = posted
     self.postedAt = postedAt
     self.repairWindow = repairWindow
@@ -1059,7 +1096,7 @@ final class AfterActionWatch: @unchecked Sendable {
     if front != user.pid {
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
-    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id) }) {
+    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id, layerBefore) }) {
       targetFront = false
     } else {
       return true

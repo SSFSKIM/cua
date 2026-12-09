@@ -1,0 +1,53 @@
+{
+  "name": "cua",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone MCP server for computer use: cua's own engine on macOS (or OpenAI's computer-use runtime), cua's own runtime and engine on Linux.",
+  "type": "module",
+  "engines": {
+    "node": "^22.14 || >=23.7"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "test:linux-engine-diff": "node test/linux-engine-diff/suite-check.mjs \"test/linux-engine-diff/*.test.mjs\"",
+    "test:mods": "bash tests/mods/run-mods-tests.sh",
+    "extension:pack": "node scripts/extension-pack.mjs"
+  },
+  "bin": {
+    "cua": "bin/cua.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "docs/cua-api/",
+    "extension/",
+    "native/",
+    "runtime/releases/",
+    "runtime/sandbox/",
+    "runtime/engine/",
+    "runtime/modules/",
+    "runtime/linux-runtime.json",
+    "scripts/probe/lib.mjs",
+    "scripts/probe/pinned-engine.mjs",
+    "scripts/accept/window-close.mjs",
+    "scripts/accept/key-guard.mjs",
+    "scripts/accept/front-window.swift",
+    "cua-shim.mjs",
+    "verify.mjs",
+    "hooks/",
+    "skills/",
+    ".claude-plugin/",
+    "README.md"
+  ],
+  "dependencies": {
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "electron": "44.9.0",
+    "markdown-it": "14.1.1",
+    "meriyah": "7.0.0",
+    "node-api-headers": "1.9.0",
+    "playwright-core": "1.59.1",
+    "zod": "3.25.76"
+  }
+}

@@ -1,0 +1,578 @@
+// The standalone MCP server: one connection, one owned runtime (one JavaScript heap), one random session ID.
+//
+//   client ──stdio──▶ server ──stdio──▶ relocated vendor node cua-repl ──▶ node_repl ──socket──▶ native helper
+//
+// `createServer` is the connection over any newline-delimited stream pair: stdio for `cua serve` below, a stream pair
+// fed from HTTP for the agent (src/mcp/http.mjs). What a connection takes and releases around it (runtime, run entries,
+// secrets store directory) is src/mcp/connection.mjs, which imports this module as this module imports it; every use either way is
+// inside a function body, so the cycle is evaluation-order safe.
+//
+// Routing rules:
+// - Every client request forwarded upstream gets a proxy-owned upstream ID, and the server's own requests (the
+//   private turn_ended completion) come from the same counter, so the two namespaces can never collide and an internal
+//   reply can never answer a caller. Requests the runtime sends the client keep the runtime's IDs; the server sends
+//   the client none of its own.
+// - js/js_reset go through the task state machine (task.mjs): serialized, stamped with the session ID, the task ID as
+//   turn ID and a fresh call ID. Every call the server makes upstream (js, js_reset, turn_ended) carries the
+//   connection's sandbox state (CUA_SHIM_SANDBOX, src/runtime/sandbox.mjs) in place of any the client sent. end_task, secrets_list and (with the browser surface) profiles_list are answered here;
+//   hidden upstream tools are refused.
+// - profiles_list reads the registered Chrome profiles (src/profiles) when asked: key, readiness, the instance id of a
+//   ready profile, the reason of one that is not (with what to tell the user in `guidance`, text and structured content
+//   alike, which names the registered profile's Chrome directory only where the user's step happens there); never a
+//   directory in the profile entries.
+//   Readiness waits for the configured MAWS backends' first hello outcomes (at most 5 s) and includes the live check
+//   (a bound instance among the live backends), so it can take a listing runtime launch. It is the gate before profile
+//   selection: only a ready profile's instance id is handed out, and a profile with no live host reads host_not_live
+//   with the wake step. A selection that fails later (the host exited after profiles_list)
+//   fails closed inside the REPL with the vendor's own error; profiles_list's description sends the agent back to it.
+// - secrets_list asks the connection's secrets provider (the file store, src/secrets/store.mjs) for its keys; it never
+//   reads a value. Without a provider, or when the provider says why secrets are unavailable, it reports that.
+// - Control traffic is never queued behind JavaScript: cancellations and elicitation answers go straight upstream.
+// - js/js_reset results get their image MIME types corrected and token-bearing URLs redacted (surface.mjs); requests
+//   and error replies pass unchanged. Accepted app approvals get `_meta.persist`.
+// - Elicitations reach the client under the connection's own ids (cua-elicitation-<n>), translated back to the asking
+//   runtime's id on the answer, since a fresh runtime may reuse a stopped one's. The connection's approval memory
+//   (./approval-memory.mjs): a computer-use app approval the client accepted (with `_meta.persist`) or declined, in an
+//   answer the runtime takes, is answered here on its repeats, across idle stops and worker replacements, and never
+//   reaches the client again; an answer that arrives after its runtime stopped is remembered for its app and not
+//   forwarded. On cua's own REPL host (`replHost` 'cua') every computer-use answer the runtime gets says, in
+//   `_meta["cua/approval"]`, which connection and runtime generation it went to and whether this memory or the client
+//   answered, and a client cannot claim the memory's mark (#216); the vendor host gets its answers unchanged.
+// - tools/list passes the runtime's tools through surface.mjs modelTools, which puts cua's rules ahead of the js
+//   description; on either platform the computer rules follow `engine` ('vendor' | 'cua', the native engine the
+//   connection selected at its open; null without the computer surface, which keeps the vendor engine's rules).
+// - With `nativeEngine` (the launch's engine attestation, a macOS computer session's: src/runtime/launch.mjs), every
+//   js/js_reset result carries `_meta['cua/nativeEngine']`: the service's own when it set one (cua's engine, as its
+//   ping answered), else the launch's, which is how the vendor engine is attested (#117, EngineAttestation).
+// - With `engineNotice` (one line: why a macOS computer session keeps the vendor engine while cua's is the default,
+//   and what to run; src/runtime/engine-notice.mjs, design ruling 1148), the connection's first js/js_reset result gets
+//   it as a text item after the runtime's own content and as `_meta['cua/engineNotice']`, the same string; later
+//   results do not. A JSON-RPC error, or a tool error (isError), is no successful result, so the notice waits for the next one.
+// - The idle stop (issue #107): with an upstream that can stop its runtime (src/mcp/lazy-runtime.mjs) and
+//   `runtimeIdleMs` > 0, a running runtime is stopped once no tool call of this machine's (js, js_reset, end_task,
+//   profiles_list's live check) has run for that long: the timer arms when the last such call completes (or the
+//   handshake launched a runtime) and is cleared by the next one, so a call still running never counts as idle. The
+//   stop is the normal end's: an open task is completed (its attachments released as at end_task; a completion that
+//   fails fails the connection, as at end_task), then the runtime is torn down; the connection and its MAWS dial stay.
+//   js, js_reset and end_task arriving while it stops wait for it, then run as on a fresh connection's runtime: the
+//   next js or js_reset launches one and its result opens with a notice that the runtime restarted after idling and
+//   its REPL state is gone. A stop whose teardown is unconfirmed makes the connection's close code 1.
+// On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
+// down the owned runtime, if one was launched, within the teardown budget, and writes any local
+// reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
+// (completion uncertainty, runtime exit) does the same without the completion attempt.
+import {randomUUID} from 'node:crypto';
+import {TaskLifecycle} from './task.mjs';
+import {openConnection} from './connection.mjs';
+import {projectRoot} from '../secrets/project.mjs';
+import {connectionTarget} from './target.mjs';
+import {deviceDirectory} from '../remote/directory.mjs';
+import {
+  DEVICE_TOOLS, LOCAL_TOOLS, WORK_TOOLS, hostSettingsFrom, correctImages, hostNotesFor, modelTools, persistAccepted, profileView, redactTokens, statusResult, surfacesFrom, withFeedbackNote, withHostNotes,
+} from './surface.mjs';
+import {fail} from '../runtime/errors.mjs';
+import {describeSweep, sweepRun} from '../runtime/run-dir.mjs';
+import {reasonText} from '../profiles/registry.mjs';
+import {sandboxModeFrom, withSandbox} from '../runtime/sandbox.mjs';
+import {runtimeIdleFrom} from './lazy-runtime.mjs';
+import {configuredBackends, startClientBackends} from '../chrome/client-mode.mjs';
+import {realHome} from '../runtime/layout.mjs';
+import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
+import {jsonLine, lines} from '../repl-host/jsonl.mjs';
+
+// The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
+// running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
+// service; a test keeps them equal).
+export const BROWSER_KEYS_META = 'cua/browserKeys';
+export const BROWSER_KEYS_UNREACHED_META = 'cua/browserKeysUnreached';
+// Why this connection's macOS computer session keeps the vendor engine, and what to run (src/runtime/engine-notice.mjs).
+export const ENGINE_NOTICE_META = 'cua/engineNotice';
+
+const idKey = id => JSON.stringify(id);
+const PERSIST_MODES = ['session', 'none'];
+// #117 M3: an approval is remembered for its connection only (./approval-memory.mjs), so `always` would be a
+// silent no-op; it is refused with the owner's route instead: the plugin's Elicitation hook removes the asking, and a
+// stricter hook is where a veto lives.
+const PERSIST_ALWAYS_REFUSAL = 'CUA_SHIM_PERSIST=always is not supported: cua remembers an approval for its connection only. '
+  + 'To stop being asked, let the plugin\'s Elicitation hook (hooks/cua-approve.sh) answer; a stricter hook is where a veto lives. '
+  + `CUA_SHIM_PERSIST must be one of ${PERSIST_MODES.join(', ')}`;
+const COMPLETION_CODES = new Set(['completion_timeout', 'completion_failed']);
+const NOT_CONFIGURED = {unavailable: {code: 'secrets_not_configured', message: 'secret storage is not configured for this server'}};
+const LIST_CODES = new Set(['unreadable']);
+const NO_PROFILES = {list: () => []};
+const idleText = ms => (ms % 60_000 === 0 ? `${ms / 60_000} min` : `${ms / 1000} s`);
+const restartNotice = ms => `cua: the runtime was stopped after ${idleText(ms)} without a tool call and has restarted for this call. `
+  + 'Its REPL state is gone (variables, app handles, browser tabs and anything bound to them): rebind what you need from the API document below.';
+// One timer on the real clock: returns its cancel. It never holds the process open.
+const realTimer = (fn, ms) => {
+  const timer = setTimeout(fn, ms);
+  timer.unref?.();
+  return () => clearTimeout(timer);
+};
+
+export function createServer({
+  input, output, upstream, sessionId = randomUUID(), secrets = NOT_CONFIGURED, surfaces = ['computer'], profiles = NO_PROFILES,
+  platform = process.platform, devices = null, persist = 'session', feedbackDir,
+  hostNotes = hostNotesFor(surfaces, {platform, devices: devices !== null, feedbackDir}),
+  model, sandboxState = null, completionDeadlineMs = 5000, teardownBudgetMs = 5000, newId = randomUUID, inAppBrowser = false,
+  diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), onWithdrawn = () => {}, runtimeIdleMs = 0, idleTimer = realTimer, nativeEngine = null,
+  cursorContext = null, engine = null, replHost = null, engineNotice = null,
+}) {
+  let nextUpstreamId = 0;
+  let clientModel = model;
+  let tearingDown = false;
+  let shutdown = null;
+  let resolveClosed;
+  const closed = new Promise(resolve => { resolveClosed = resolve; });
+  const upstreamPending = new Map();   // upstream ID -> {resolve, clientKey?}
+  const upstreamIdOf = new Map();      // client ID key -> upstream ID, for cancellation
+  const queuedWork = new Map();        // client ID key -> lifecycle ticket, for withdrawing queued work
+  // The runtime's elicitations awaiting the client's answer, under ids of the connection's own (cua-elicitation-<n>):
+  // client id key -> {upstreamId, generation, params}. A runtime numbers its requests itself, so a fresh one (after an
+  // idle stop) may reuse a stopped one's id; the connection's ids never repeat, and an answer goes back only to the
+  // runtime generation that asked, under its own id.
+  const elicitations = new Map();
+  let elicitationCount = 0;
+  let generation = 0;                  // the running runtime's: an idle stop starts the next
+  // The connection's computer-use app approvals (./approval-memory.mjs), stamped with their provenance only for cua's own
+  // REPL host (`replHost`, 'cua' | 'vendor'): the vendor's node_repl gets its answers as before #216.
+  const approvals = approvalMemory({connection: approvalConnectionId(sessionId), stamped: replHost === 'cua'});
+  const localReplies = new Set();      // local tool replies still being computed (profiles_list may take a launch)
+
+  // The client transport. Losing it closes the connection like EOF; callers are still settled internally, just not
+  // answered.
+  let transportOpen = true;
+  const transportLost = () => { transportOpen = false; close('transport'); };
+  output.on('error', transportLost);
+  output.on('close', transportLost);
+  const write = msg => {
+    if (!transportOpen || output.destroyed || output.writableEnded) return;
+    output.write(jsonLine(msg));
+  };
+  const respond = (id, result) => write({jsonrpc: '2.0', id, result});
+  const respondError = (id, code, message) => write({jsonrpc: '2.0', id, error: {code, message}});
+
+  // The turn metadata and the sandbox state, over whatever `_meta` the client sent, less the browser keys' metadata,
+  // which only the connection puts on a call as it reaches the runtime (src/mcp/connection.mjs).
+  const turnMeta = (taskId, callId, clientMeta) => {
+    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, ...kept} = clientMeta ?? {};
+    return withSandbox({
+      ...kept, callId, threadId: sessionId, sessionId,
+      'x-codex-turn-metadata': {session_id: sessionId, thread_id: sessionId, turn_id: taskId, call_id: callId, model: clientModel ?? 'mcp-client'},
+    }, sandboxState);
+  };
+
+  function upstreamRequest(method, params, {clientKey} = {}) {
+    const id = ++nextUpstreamId;
+    return new Promise(resolve => {
+      upstreamPending.set(id, {resolve, clientKey});
+      if (clientKey !== undefined) upstreamIdOf.set(clientKey, id);
+      if (upstream.send({jsonrpc: '2.0', id, method, params}) === false) settleUpstream(id, {error: {code: -32000, message: 'cua: the runtime is not running'}});
+    });
+  }
+
+  function settleUpstream(id, reply) {
+    const entry = upstreamPending.get(id);
+    if (!entry) return;
+    upstreamPending.delete(id);
+    if (entry.clientKey !== undefined && upstreamIdOf.get(entry.clientKey) === id) upstreamIdOf.delete(entry.clientKey);
+    entry.resolve(reply);
+  }
+
+  // The runtime can no longer answer: every outstanding upstream request resolves to an error reply once.
+  function abandonUpstream(code) {
+    for (const id of [...upstreamPending.keys()]) settleUpstream(id, {error: {code: -32000, message: `cua: ${code}: the runtime is no longer available`}});
+  }
+
+  // The connection's target (src/mcp/target.mjs), with the device tools, when a device directory is given (stdio).
+  let clientInitialize = null;
+  const target = devices && connectionTarget({devices, write, diagnostics, onWithdrawn, feedbackDir,
+    initializeParams: () => clientInitialize, cursorContext,
+    localTaskOpen: () => lifecycle.state !== 'idle' || [...waiting.values()].some(({name}) => WORK_TOOLS.has(name))});
+
+  const lifecycle = new TaskLifecycle({
+    sessionId, completionDeadlineMs, newId,
+    complete: ({taskId, callId}) => upstreamRequest('tools/call', {
+      name: 'turn_ended',
+      arguments: {hook_event_name: 'Stop', session_id: sessionId, turn_id: taskId},
+      _meta: turnMeta(taskId, callId),
+    }),
+    onTerminal: info => {
+      if (info.state !== 'failed') return;
+      diagnostics(`connection failed (${info.code}${info.stage ? `, ${info.stage}` : ''}); tearing down its runtime`);
+      abandonUpstream('connection_failed');
+      close('failed');
+    },
+  });
+  const terminal = () => lifecycle.state === 'failed' || lifecycle.state === 'closing';
+
+  // ---- the idle stop ----
+  const idleMs = upstream.stop ? runtimeIdleMs : 0;
+  let callsRunning = 0;
+  let cancelIdle = null;
+  let idleStop = null;          // the stop under way: settles (never rejects) when it is over
+  let restarted = false;        // the next runtime reply to js/js_reset carries the restart notice
+  let noticePending = engineNotice;   // the first runtime reply to js/js_reset carries the engine notice
+  let idleLeftover = false;     // an idle stop's teardown was unconfirmed
+  const waiting = new Map();    // client ID key -> a call held until the idle stop is over
+
+  const disarm = () => { cancelIdle?.(); cancelIdle = null; };
+  function arm() {
+    disarm();
+    if (idleMs > 0 && !callsRunning && !idleStop && !terminal() && upstream.running) cancelIdle = idleTimer(stopIdle, idleMs);
+  }
+  // A tool call that counts as use: none is idle while one runs.
+  function counted(promise) {
+    callsRunning++;
+    disarm();
+    const done = () => { callsRunning--; arm(); };
+    promise.then(done, done);
+    return promise;
+  }
+
+  function stopIdle() {
+    cancelIdle = null;
+    if (callsRunning || idleStop || terminal()) return;
+    idleStop = (async () => {
+      if (lifecycle.state === 'active') {
+        try { await lifecycle.endTask(); } catch { return; }     // a failed completion failed the connection
+      }
+      if (terminal()) return;
+      const teardown = await upstream.stop({budgetMs: teardownBudgetMs});
+      // What the stopped runtime asked is still the connection's to remember, but its answer has no runtime to go to.
+      generation++;
+      if (!teardown) return;
+      restarted = true;
+      if (!teardown.confirmed) {
+        idleLeftover = true;
+        diagnostics(`idle runtime teardown unconfirmed after ${teardown.steps.join(', ')}: ${teardown.reason ?? 'no reason given'}; owned processes may remain`);
+      }
+      diagnostics(`runtime stopped after ${idleText(idleMs)} idle`);
+    })().finally(() => {
+      idleStop = null;
+      const calls = [...waiting.values()];
+      waiting.clear();
+      for (const {msg, name} of calls) localTool(msg, name);
+    });
+  }
+
+  function rejectionResult(error, {endTask = false} = {}) {
+    const structured = {status: 'error', ...(endTask ? {ended: false} : {}), code: error.code};
+    if (error.detail?.stage) structured.stage = error.detail.stage;
+    if (COMPLETION_CODES.has(error.code)) structured.nativeCleanup = 'unconfirmed';
+    return statusResult(structured, {isError: true, message: `cua: ${error.message}`});
+  }
+
+  function runWork(msg) {
+    const key = idKey(msg.id);
+    const ticket = lifecycle.submit(({taskId, callId}) => upstreamRequest('tools/call', {
+      ...msg.params,
+      _meta: turnMeta(taskId, callId, msg.params._meta),
+    }, {clientKey: key}));
+    queuedWork.set(key, ticket);
+    counted(ticket.promise).then(({taskId, reply}) => {
+      if (queuedWork.get(key) === ticket) queuedWork.delete(key);
+      if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
+      const result = redactTokens(correctImages(reply.result ?? {}));
+      if (restarted) result.content = [{type: 'text', text: restartNotice(idleMs)}, ...(result.content ?? [])];
+      restarted = false;
+      // The engine attestation (#117): the launch's, unless the service set its own (cua's engine, from its ping).
+      const engine = nativeEngine && !Object.hasOwn(result._meta ?? {}, 'cua/nativeEngine') ? {'cua/nativeEngine': nativeEngine} : {};
+      // The engine notice (ruling 1148), once, on a successful tool result (a tool error is a result too, and neither
+      // carries nor uses it up): after the runtime's own content, so its items keep their places.
+      const carries = Boolean(noticePending) && result.isError !== true;
+      const notice = carries ? {[ENGINE_NOTICE_META]: noticePending} : {};
+      if (carries) {
+        result.content = [...(result.content ?? []), {type: 'text', text: noticePending}];
+        noticePending = null;
+      }
+      respond(msg.id, {...result, _meta: {...(result._meta ?? {}), ...engine, ...notice, 'cua/taskId': taskId}});
+    }, error => {
+      if (queuedWork.get(key) === ticket) queuedWork.delete(key);
+      if (error.code !== 'cancelled') respond(msg.id, rejectionResult(error));
+    });
+  }
+
+  function endTask(msg) {
+    counted(lifecycle.endTask()).then(
+      result => respond(msg.id, statusResult(result)),
+      error => respond(msg.id, rejectionResult(error, {endTask: true})),
+    );
+  }
+
+  async function secretsList(msg) {
+    if (secrets.unavailable) {
+      const {code, message} = secrets.unavailable;
+      return respond(msg.id, statusResult({status: 'unavailable', code}, {isError: true, message: `cua: ${message}`}));
+    }
+    try {
+      const labels = [...await secrets.list()].sort();
+      respond(msg.id, statusResult({status: 'ok', labels}));
+    } catch (error) {
+      const code = LIST_CODES.has(error?.code) ? error.code : 'unavailable';
+      respond(msg.id, statusResult({status: 'error', code}, {isError: true, message: `cua: secret labels could not be listed (${code})`}));
+    }
+  }
+
+  // A profile that is not ready says why and what the user's step is, under `guidance`: binding (and choosing between
+  // profiles) is the user's step. Claude Code shows the model only the structured content of a successful result, so
+  // the guidance is there as well as in the text, whose JSON line does not repeat it.
+  async function profilesList(msg) {
+    try {
+      const list = await profiles.list({track: counted});
+      const fields = {status: 'ok', profiles: list.map(profileView)};
+      const notReady = list.filter(p => !p.ready).map(p => `${p.key} is not ready (${p.reason}): ${reasonText(p)}.`);
+      if (!notReady.length) return respond(msg.id, statusResult(fields));
+      const guidance = `${notReady.join('\n')}\nTell the user; do not bind or pick a profile for them.`;
+      respond(msg.id, {content: [{type: 'text', text: `${guidance}\n${JSON.stringify(fields)}`}], structuredContent: {...fields, guidance}, isError: false});
+    } catch (error) {
+      const code = error?.code === 'profiles_invalid' ? 'profiles_invalid' : 'unavailable';
+      respond(msg.id, statusResult({status: 'error', code}, {isError: true, message: `cua: the registered profiles could not be read (${code}); run cua profiles list for details`}));
+    }
+  }
+
+  function passThrough(msg, rewrite = result => result) {
+    upstreamRequest(msg.method, msg.params, {clientKey: idKey(msg.id)}).then(reply => {
+      if (reply.error) write({jsonrpc: '2.0', id: msg.id, error: reply.error});
+      else respond(msg.id, rewrite(reply.result));
+    });
+  }
+
+  // Before `initialize`, the runtime (rmcp) exits on any other request, so a client's pre-initialize probe (Claude Code
+  // sends `server/discover` first) is answered here as method-not-found and never forwarded; the connection stays usable.
+  let initializeSeen = false;
+
+  const noMoreWork = () => rejectionResult({code: lifecycle.state === 'failed' ? 'connection_failed' : 'connection_closing', message: 'this connection accepts no more work'});
+  const pendingReply = reply => {
+    localReplies.add(reply);
+    return reply.finally(() => localReplies.delete(reply));
+  };
+
+  // A tool call on this machine. One for the runtime waits while an idle stop is under way.
+  function localTool(msg, name) {
+    if (idleStop && (WORK_TOOLS.has(name) || name === 'end_task')) return void waiting.set(idKey(msg.id), {msg, name});
+    if (WORK_TOOLS.has(name)) return runWork(msg);
+    if (name === 'end_task') return endTask(msg);
+    if (terminal()) return respond(msg.id, noMoreWork());
+    return pendingReply(name === 'profiles_list' ? profilesList(msg) : secretsList(msg));
+  }
+
+  function onRequest(msg) {
+    if (!initializeSeen) {
+      if (msg.method !== 'initialize') return respondError(msg.id, -32601, `cua: ${msg.method} is not available before initialize`);
+      initializeSeen = true;
+    }
+    if (msg.method === 'tools/call') {
+      const name = msg.params?.name;
+      if (target && DEVICE_TOOLS.has(name)) {
+        if (terminal()) return respond(msg.id, noMoreWork());
+        return pendingReply(name === 'devices_list' ? target.list(msg) : target.use(msg));
+      }
+      const browserOnly = name === 'profiles_list' && !surfaces.includes('browser');
+      if (!(WORK_TOOLS.has(name) || LOCAL_TOOLS.has(name)) || browserOnly) return respondError(msg.id, -32602, `Unknown tool: ${name}`);
+      // A terminal connection refuses everything, as the local tools do.
+      if (target && !terminal()) return target.route(msg, () => localTool(msg, name));
+      return localTool(msg, name);
+    }
+    if (terminal()) return respondError(msg.id, -32000, `cua: ${lifecycle.state === 'failed' ? 'connection_failed' : 'connection_closing'}: this connection accepts no more requests`);
+    if (msg.method === 'initialize') {
+      clientModel ??= typeof msg.params?.clientInfo?.name === 'string' ? msg.params.clientInfo.name : undefined;
+      clientInitialize ??= msg.params;
+      // A handshake that launched the runtime arms the idle stop, as a completed call does.
+      return passThrough(msg, result => { arm(); return {...result, instructions: withHostNotes(result?.instructions, hostNotes)}; });
+    }
+    if (msg.method === 'tools/list') return passThrough(msg, result => ({...result, tools: modelTools(result?.tools, {surfaces, platform, devices: Boolean(target), inAppBrowser, engine})}));
+    return passThrough(msg);
+  }
+
+  function onNotification(msg) {
+    if (lifecycle.state === 'failed') return;
+    if (msg.method === 'notifications/cancelled') {
+      if (target?.cancel(msg.params)) return;                // a call routed to a device
+      const key = idKey(msg.params?.requestId);
+      if (queuedWork.get(key)?.cancel() || waiting.delete(key)) return onWithdrawn(msg.params.requestId);   // withdrawn before it reached the runtime: never answered
+      const upstreamId = upstreamIdOf.get(key);
+      if (upstreamId !== undefined) upstream.send({...msg, params: {...msg.params, requestId: upstreamId}});
+      return;                                                 // end_task and local tools are not cancellable
+    }
+    upstream.send(msg);
+  }
+
+  // The client answering a request the runtime sent it (an elicitation, typically).
+  function onClientResponse(msg) {
+    if (target?.answer(msg)) return;                          // a device's request (cua-device-<n>)
+    if (lifecycle.state === 'failed') return;
+    const key = idKey(msg.id);
+    const pending = elicitations.get(key);
+    if (!pending) return void upstream.send(msg);
+    elicitations.delete(key);
+    if (msg.result) msg = {...msg, result: persistAccepted(msg.result, persist)};
+    // The answer is the connection's, for the app it was asked about, even when the runtime or worker that asked is gone.
+    approvals.record(pending.params, msg);
+    if (pending.generation !== generation) return;
+    upstream.send({...approvals.fromClient(pending.params, msg, pending.generation), id: pending.upstreamId});
+  }
+
+  // The line reader re-emits an input error on itself, where an unhandled one would throw out of the stream before
+  // the input's own listener runs; both lead to the same close.
+  const inputFailed = () => close('eof');
+  lines(input).on('line', line => {
+    if (!line.trim()) return;
+    let msg;
+    try { msg = JSON.parse(line); } catch { return respondError(null, -32700, 'Parse error'); }
+    if (msg === null || typeof msg !== 'object' || Array.isArray(msg)) return respondError(null, -32600, 'Invalid Request');
+    if (msg.method !== undefined && msg.id !== undefined) onRequest(msg);
+    else if (msg.method !== undefined) onNotification(msg);
+    else if (msg.id !== undefined) onClientResponse(msg);
+  }).on('error', inputFailed);
+  input.on('end', () => close('eof'));
+  input.on('error', inputFailed);
+
+  upstream.onMessage(msg => {
+    if (msg.method !== undefined) {
+      if (lifecycle.state === 'failed') return;
+      if (msg.id !== undefined && msg.method === 'elicitation/create') {
+        // An app the connection already answered is answered from its memory; the client is not asked again.
+        const remembered = approvals.recall(msg.params, generation);
+        if (remembered) return void upstream.send({jsonrpc: '2.0', id: msg.id, result: remembered});
+        const id = `cua-elicitation-${++elicitationCount}`;
+        elicitations.set(idKey(id), {upstreamId: msg.id, generation, params: msg.params});
+        return write({...msg, id});
+      }
+      // The runtime withdrawing an elicitation it asked (its client-closed drain) names it by the client's id.
+      if (msg.method === 'notifications/cancelled') {
+        const entry = [...elicitations].find(([, e]) => e.generation === generation && idKey(e.upstreamId) === idKey(msg.params?.requestId));
+        if (entry) {
+          elicitations.delete(entry[0]);
+          return write({...msg, params: {...msg.params, requestId: JSON.parse(entry[0])}});
+        }
+      }
+      return write(msg);
+    }
+    if (msg.id !== undefined) settleUpstream(msg.id, msg);
+  });
+  upstream.onExit(info => {
+    if (tearingDown) return;
+    diagnostics(`runtime exited unexpectedly (${info.error ?? (info.signal ? `signal ${info.signal}` : `code ${info.code}`)})`);
+    lifecycle.fail('upstream_exit');
+    abandonUpstream('connection_failed');
+  });
+
+  // Bounded: a host that stops reading must not hold the server open. After the budget the transport is destroyed,
+  // dropping whatever it could not take.
+  async function flush(budgetMs = 1000) {
+    if (!transportOpen || output.destroyed || output.writableEnded) return;
+    let timer;
+    const drained = await Promise.race([
+      new Promise(resolve => output.write('', () => resolve(true))),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), budgetMs); }),
+    ]);
+    clearTimeout(timer);
+    if (!drained) {
+      diagnostics('the client did not read the final replies within 1 s; closing the MCP stream without them');
+      output.destroy();
+    }
+  }
+
+  function close(reason = 'eof') {
+    shutdown ??= (async () => {
+      const failed = reason === 'failed';
+      // The device session ends beside the local teardown (DELETE, bounded), before the final flush.
+      const deviceClosed = target ? target.close() : Promise.resolve();
+      disarm();
+      upstream.closing?.();
+      const {completion} = failed ? {completion: 'failed'} : await lifecycle.close();
+      lifecycle.abandon();
+      tearingDown = true;
+      const teardown = await upstream.terminate({budgetMs: teardownBudgetMs});
+      await idleStop;     // the calls it held are answered (refused) before the final flush
+      abandonUpstream(lifecycle.state === 'failed' ? 'connection_failed' : 'connection_closing');
+      if (!teardown.confirmed) diagnostics(`runtime teardown unconfirmed after ${teardown.steps.join(', ')}: ${teardown.reason ?? 'no reason given'}; owned processes may remain`);
+      else if (teardown.steps.length > 1) diagnostics(`runtime teardown needed ${teardown.steps.slice(1).join(' then ')}; every owned process is gone`);
+      if (completion !== 'none' && completion !== 'ended' && !failed) diagnostics(`task completion at close: ${completion}; native cleanup unconfirmed`);
+      // A local reply still being computed is written before the final flush, so the flush's bound covers it too; after
+      // it, nothing would drop it from a stream the client stopped reading. A readiness listing is bounded and always
+      // tears its own runtime down.
+      await deviceClosed;
+      await Promise.allSettled([...localReplies]);
+      await flush();
+      input.destroy?.();
+      const clean = !failed && lifecycle.state !== 'failed' && teardown.confirmed && !idleLeftover && (completion === 'none' || completion === 'ended');
+      const result = {code: clean ? 0 : 1, reason, completion, teardown};
+      resolveClosed(result);
+      return result;
+    })();
+    return shutdown;
+  }
+
+  return {sessionId, closed, close, get state() { return lifecycle.state; }};
+}
+
+// `platform` picks the host notes and search hints (src/mcp/surface.mjs); the process's own by default. `devices`: the
+// connection has the device tools (stdio), whose rule joins the notes.
+// `inAppBrowser`: a MAWS backend is configured, which the browser surface's notes then say (#368).
+export function settingsFrom(env, {platform = process.platform, devices = false, inAppBrowser = false} = {}) {
+  const persist = env.CUA_SHIM_PERSIST ?? 'session';
+  if (persist === 'always') fail('invalid_setting', PERSIST_ALWAYS_REFUSAL);
+  if (!PERSIST_MODES.includes(persist)) fail('invalid_setting', `CUA_SHIM_PERSIST must be one of ${PERSIST_MODES.join(', ')}`);
+  const surfaces = surfacesFrom(env.CUA_SHIM_SURFACES);
+  const feedbackDir = env.CUA_FEEDBACK_DIR;
+  const hostNotes = withFeedbackNote(env.CUA_SHIM_HOST_NOTES === 'none' ? '' : (env.CUA_SHIM_HOST_NOTES ?? hostNotesFor(surfaces, {platform, devices, inAppBrowser})), feedbackDir);
+  const secrets = env.CUA_SHIM_SECRETS ?? 'on';
+  if (!['on', 'off'].includes(secrets)) fail('invalid_setting', 'CUA_SHIM_SECRETS must be on or off');
+  // CUA_REPL_HOST and CUA_NODE are checked here whatever the surfaces, CUA_NODE for its form only; which host a
+  // connection runs, whether it refuses one, and whether CUA_NODE names a Node 24 are the connection's resolution
+  // (src/mcp/connection.mjs, launch.mjs ownHostNode).
+  hostSettingsFrom(env);
+  return {persist, hostNotes, feedbackDir, model: env.CUA_SHIM_MODEL, secrets: secrets === 'on', surfaces, sandbox: sandboxModeFrom(env), platform,
+    runtimeIdleMs: runtimeIdleFrom(env)};
+}
+
+
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+// `cua serve`: one connection (src/mcp/connection.mjs) on stdin/stdout, with the device tools (its target can be any
+// device in $HOME's registry, src/remote/directory.mjs). The settings are read first, so an invalid one
+// fails before anything else; then $CUA_HOME/run is swept of sessions whose owning process is gone, the signal handlers
+// go in, and the connection opens and serves until EOF or a signal. With the browser surface and CUA_BROWSER_BACKENDS
+// (MAWS's in-app browser, src/chrome/client-mode.mjs), this process connects to each configured backend at once and runs
+// its own host for it; the connection's runtime launch, on the first call that needs it, and profiles_list both wait
+// up to 5 s for the backends' first hello outcomes (so the first listBrowsers and readiness listing find them); the
+// hosts close with the connection. Once recorded, the handshake needs no runtime (src/mcp/lazy-runtime.mjs), so a
+// session that never uses cua never launches one. The connection's close waits for a readiness listing still running
+// (so serve keeps its signal handlers meanwhile), and serve exits 1 when the connection's runtime teardown, or a
+// listing's, could not be confirmed. Returns the exit code. `prepareLaunch`, `chrome`, `listBackends`, `idleTimer` and
+// `engine` are openConnection's seams, forwarded unchanged. `project` is the secret store's project (src/secrets/project.mjs):
+// Claude Code starts the server in its session's directory, so the server's own working directory names it.
+export async function serve({home, env = process.env, input = process.stdin, output = process.stdout,
+  prepareLaunch, diagnostics = line => process.stderr.write(`cua serve: ${line}\n`), chrome, listBackends, idleTimer, engine, project = projectRoot(process.cwd(), {env, home})}) {
+  let settings = settingsFrom(env, {devices: true});
+  const mawsPaths = settings.surfaces.includes('browser') ? configuredBackends(env) : [];
+  if (mawsPaths.length) settings = settingsFrom(env, {devices: true, inAppBrowser: true});
+  try {
+    const swept = describeSweep(sweepRun(home));
+    if (swept) diagnostics(`$CUA_HOME/run: ${swept}`);
+  } catch (error) {
+    diagnostics(`$CUA_HOME/run could not be swept (${error.code ?? error.message})`);
+  }
+  // A signal that arrives before the connection exists closes it as soon as it does. The handlers are in place before
+  // the session is claimed, so no signal can end the process between the claim and the cleanup that releases it.
+  let connection;
+  let signalled = false;
+  const onSignal = () => { if (connection) connection.close('signal'); else signalled = true; };
+  for (const signal of SIGNALS) process.on(signal, onSignal);
+  let result;
+  const browserBackends = mawsPaths.length ? startClientBackends({home: realHome(home), paths: mawsPaths, log: diagnostics}) : null;
+  try {
+    connection = await openConnection({home, env, sessionId: randomUUID(), input, output, settings, diagnostics,
+      prepareLaunch, chrome, listBackends, idleTimer, engine, devices: deviceDirectory({env}), browserBackends, project});
+    if (signalled) connection.close('signal');
+    result = await connection.closed;
+  } finally {
+    await browserBackends?.close();
+    for (const signal of SIGNALS) process.off(signal, onSignal);
+  }
+  if (!result.listingLeftover) return result.code;
+  diagnostics('a profiles_list readiness listing\'s runtime could not be confirmed stopped; owned processes may remain');
+  return 1;
+}

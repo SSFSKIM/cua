@@ -1273,3 +1273,11 @@ In `macos/typing`, #663's first sentence now reads:
 
 > Within a second after a `pressKey` in the same app of a key that can move focus by itself (Return, Tab, Escape, or a super chord other than super+a, super+c, super+v, super+x and super+z), `typeText` and `pressKey` first wait, up to 0.4 s, for the app's focused element to hold still, so keys typed right after a super+k go to the box it opens; once the time is up they send their keys anyway, so check where they went if the app is slow.
 
+
+### Table 3 amendment (2026-12-09, #657)
+
+#657 (the own native engine spec's Decision Log, the #657 entry) captures a window over a model's image limit smaller,
+so the screenshot the model is shown is the one the engine maps coordinates in. `agent-cursor.md`'s coordinate
+paragraph and `macos/action-answers` now begin:
+
+> Coordinates are the pixels of the screenshot as you were given it: a window larger than about 2000 pixels a side, or 3.6 million pixels, comes back smaller, at a size a model reads whole. If your model reads images below 2000 pixels (a model before Claude 4.7), set `"screenshotLimit": "standard"` in `~/.config/cua/engine.json`, and the next screenshot comes at its size.

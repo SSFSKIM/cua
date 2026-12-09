@@ -112,12 +112,33 @@ release installed earlier keeps the `chrome-plugin` directory it was given; noth
 ### As a Claude Code plugin
 
 ```sh
-claude plugin marketplace add SSFSKIM/cua
+claude plugin marketplace add SSFSKIM/cua#dist
 claude plugin install cua@cua
 ```
 
-This repository is its own marketplace, so the installed plugin follows `main` (`claude plugin marketplace update cua`
-picks up a new version). The plugin runs `node --disable-sigusr1 cua-shim.mjs`, which is `cua serve`, as the MCP server
+The marketplace is this repository's `dist` branch: the plugin's own files (package.json `files`, about 11 MB), which
+CI writes from `main` after each merge that changes them (`scripts/plugin-dist.mjs`, `.github/workflows/plugin-dist.yml`;
+#661). `main` itself carries the records, specs and tests, and Claude Code's clone of a branch is its whole tree,
+re-cloned whenever the branch moves: about 430 MB for `main`, which outruns Claude Code's 120-second git timeout on an
+ordinary connection. The installed plugin still follows `main`: a new version on `main` reaches `dist` within minutes,
+and `claude plugin marketplace update cua` picks it up.
+
+**A machine registered as plain `SSFSKIM/cua`** (before cua 0.33.5) keeps working: `main`'s marketplace entry installs
+the plugin from `dist`, so its installs are the slim copy. But its marketplace refresh still clones all of `main` to read
+that entry, so it keeps hitting the timeout (`CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=600000` raises it) and paying 430 MB per
+`main` merge. Move it to `dist` once; nothing cua keeps lives in the plugin's data, so the reinstall loses nothing:
+
+```sh
+claude plugin marketplace remove cua
+claude plugin marketplace add SSFSKIM/cua#dist
+claude plugin install cua@cua
+```
+
+(`marketplace add SSFSKIM/cua#dist` alone is refused while your settings declare the plain source; editing
+`extraKnownMarketplaces.cua.source` in `~/.claude/settings.json` to add `"ref": "dist"` works too, and the next session
+re-fetches it.) A file the plugin runs must be listed in package.json `files`, or it does not ship.
+
+The plugin runs `node --disable-sigusr1 cua-shim.mjs`, which is `cua serve`, as the MCP server
 `plugin:cua:cua_repl` with `CUA_SHIM_SURFACES=computer,browser`; its tools are `mcp__plugin_cua_cua_repl__*`. The
 installed copy needs no `npm ci`: `ws`, the one dependency, is loaded only on the relay path of `cua agent`, never by
 `serve` (the suite checks that; a copy without `node_modules` reaches the runtime check). Claude Code never installs

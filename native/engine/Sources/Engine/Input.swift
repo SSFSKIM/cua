@@ -551,8 +551,11 @@ func deliverPointer(to pid: pid_t, route: InputRoute, activation: FakeActivation
     // focusing click inside set_value's held activation), unless the action re-arms a hold of its own connection whose
     // arm was spent early (`HeldActivations.acquire`), whose new activation's guard and click are recorded as a run's.
     do {
+      // #671: a refusal because the app came to the front is watched after, as a delivered click is (dedicated mode
+      // puts nothing back).
       release = try activations.acquire(pid: activation.pid, holder: ActivationHolder(connection: meta.context.connection.id),
-                                        pointer: hold, beforeActivating: beforeActivating, make: { activation }, meta: &meta)
+                                        pointer: hold, watches: shared ? watches : nil, beforeActivating: beforeActivating,
+                                        make: { activation }, meta: &meta)
     } catch is PointerRefused {
       try refused(backgroundClickRefused(pointer.app, engine: pointer.engine))
       return
@@ -1304,7 +1307,7 @@ extension Engine {
                                 meta: inout InputMeta) throws -> (() -> Bool)? {
     guard route == .activation else { return nil }
     return try heldActivations.acquire(pid: pid, holder: ActivationHolder(connection: meta.context.connection.id),
-                                       beforeActivating: guarding.checkInFlight, make: {
+                                       watches: meta.context.connection.afterAction, beforeActivating: guarding.checkInFlight, make: {
       FakeActivation(pid: pid, window: primaryWindow(of: application) ?? application)
     }, meta: &meta)
   }

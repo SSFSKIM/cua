@@ -43,6 +43,10 @@ gates:
         [ "$attempt" = 3 ] && exit 1
       done
       claude plugin validate .
+      # What users install: the dist tree this commit would publish (scripts/plugin-dist.mjs, #661).
+      dist=$(mktemp -d)/dist
+      node scripts/plugin-dist.mjs export "$dist"
+      claude plugin validate "$dist"
       npm run test:mods
   # #117: cua's own native engine (native/engine/, a Swift package on Apple frameworks only). `cua engine build --sign
   # adhoc` builds the real release bundle under a scratch HOME, as a Mac's install does: compiled, assembled, signed ad
@@ -568,3 +572,21 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/guard-layer-hosted.mjs --out guard-layer-out
     artifacts: ["guard-layer-out/**"]
+  # #671: route 3's guard refusal because the app came to the front runs the after-action watch
+  # (scripts/native-matrix/refusal-watch-hosted.mjs, ./refusal-watch-gate.sh): the engine's shared-mode click on an AppKit
+  # fixture behind TextEdit, main's engine and then this checkout's in the same job. `steal`: on an app that activates
+  # itself, TextEdit is in front at the end of every row, 60 refusals at least, against main's losses. `ordinary`: a plain
+  # window with and without first mouse and one raising itself once answer as on main, at main's click p50. Dispatch only:
+  # `ci-gate <sha> --gates refusal-watch-steal,refusal-watch-ordinary`.
+  - name: refusal-watch-steal
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 75
+    run: sh scripts/native-matrix/refusal-watch-gate.sh steal
+    artifacts: ["refusal-watch-out/**"]
+  - name: refusal-watch-ordinary
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/native-matrix/refusal-watch-gate.sh ordinary
+    artifacts: ["refusal-watch-out/**"]

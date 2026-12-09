@@ -100,7 +100,8 @@ app.whenReady().then(() => {
   // requirement before a click or key cell (ruling 1169's addition; pilot B read the fixture frontmost with no key
   // window). A launch without it (the matrix's launch row, mid-run) takes nothing.
   const window = new BrowserWindow({
-    ...bounds(), title: 'cua Electron fixture', show: false,
+    // --cua-fixture-frameless (#654 phase 2(b)'s page-press gate): a window with no title bar, as Discord draws its own.
+    ...bounds(), title: 'cua Electron fixture', show: false, ...(process.argv.includes('--cua-fixture-frameless') ? {frame: false} : {}),
     webPreferences: {contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js')},
   });
   window.on('focus', () => counters.bump('windowFocus'));
@@ -110,6 +111,14 @@ app.whenReady().then(() => {
   const pointerdown = argument('cua-fixture-page') === 'pointerdown';
   const keylog = argument('cua-fixture-page') === 'keylog';
   if (keylog) recordKeys(path.join(userData, 'cua-fixture-keylog.jsonl'), path.join(userData, 'cua-fixture-control.json'), window);
-  window.loadFile(path.join(__dirname, 'index.html'), pointerdown ? {query: {page: 'pointerdown'}} : keylog ? {query: {page: 'keylog'}} : {});
+  // #654 phase 2(b) (the page-press gate, ../../page-press-hosted.mjs): --cua-fixture-url=http://127.0.0.1:<port>/... loads
+  // the gate's loopback page; a window it opens (its new-tab cell) lies over this one, shown inactive like it.
+  const url = argument('cua-fixture-url');
+  if (url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url)) {
+    window.webContents.setWindowOpenHandler(() => ({action: 'allow', overrideBrowserWindowOptions: {...bounds(), show: false,
+      ...(process.argv.includes('--cua-fixture-frameless') ? {frame: false} : {})}}));
+    window.webContents.on('did-create-window', child => child.once('ready-to-show', () => child.showInactive()));
+    window.loadURL(url);
+  } else window.loadFile(path.join(__dirname, 'index.html'), pointerdown ? {query: {page: 'pointerdown'}} : keylog ? {query: {page: 'keylog'}} : {});
 });
 app.on('window-all-closed', () => app.quit());

@@ -225,6 +225,9 @@ final class WebAccessibility: @unchecked Sendable {
   /// Per process, when the engine's last accepted write of its attribute true returned (monotonic ms;
   /// `lastEnablementWrite`, #366); kept past the entry's retirement, as `writes` is.
   private var acceptedWriteAt: [String: Double] = [:]
+  /// Per process, when the engine's last attempt to write its attribute true returned, accepted or not (monotonic ms;
+  /// `lastEnablementAttempt`, #654 phase 2(b)); kept past the entry's retirement, as `writes` is.
+  private var attemptedWriteAt: [String: Double] = [:]
   /// Per process, the token of the grace release armed at its last activity (#292); absent when none is armed. Every
   /// observation and input replaces it, so only the newest armed timer may release.
   private var pendingRelease: [String: Int] = [:]
@@ -314,6 +317,16 @@ final class WebAccessibility: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     return acceptedWriteAt[Self.process(pid, launched)]
+  }
+
+  /// When the engine's last attempt to write the process's attribute true returned, accepted or not (monotonic ms), or nil
+  /// when it has made none (#654 phase 2(b), `pagePressSettled`): Chrome for Testing answers its write -25208 and reaches
+  /// its complete mode anyway, so the attempt, not the acceptance, starts the page's settle. A process the engine found
+  /// enabled already has none.
+  func lastEnablementAttempt(pid: pid_t, launched: Date?) -> Double? {
+    lock.lock()
+    defer { lock.unlock() }
+    return attemptedWriteAt[Self.process(pid, launched)]
   }
 
   func hasSeenWebArea(pid: pid_t, launched: Date?) -> Bool {
@@ -463,6 +476,7 @@ final class WebAccessibility: @unchecked Sendable {
     let writtenAt = now()
     lock.lock()
     freshSinceByProcess[key] = writtenAt
+    attemptedWriteAt[key] = writtenAt
     lock.unlock()
     let after = written == .success ? true : entry.access.read(name)
     guard written == .success || (written == .notImplemented && after == true) else {

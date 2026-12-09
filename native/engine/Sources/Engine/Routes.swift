@@ -174,6 +174,9 @@ struct ElementClickRecord: Equatable {
   /// why it stopped (`walkStopped`, a `WebAreaRefusal` case name).
   var walk: [String]? = nil
   var walkStopped: String? = nil
+  /// #654 phase 2(b): the roles the page press's walk read from its start (PagePress.swift `pagePressTarget`), pressed
+  /// or declined; `pressed` "hit" | "ancestor" then says whether it climbed.
+  var pressWalk: [String]? = nil
   /// `focusField` and `focusedNotPlaced` only: the caret's offset placed (`placed`), or why it was not (a
   /// `CaretNotPlaced` case name). #313, a WebKit page's field whose caret was written: `placed` (read back at the point),
   /// why the point gave no offset (read back at 0), or `selectionMismatch` / `secure` (not confirmed).
@@ -201,6 +204,7 @@ struct ElementClickRecord: Equatable {
     if let pressedAncestor { wire["pressed"] = pressedAncestor ? "ancestor" : "hit" }
     if let walk { wire["walk"] = walk }
     if let walkStopped { wire["walkStopped"] = walkStopped }
+    if let pressWalk { wire["pressWalk"] = pressWalk }
     if let caret { wire["caret"] = caret }
     if let focus { wire["focus"] = focus }
     if let focusStep { wire["focusStep"] = focusStep }

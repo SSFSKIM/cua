@@ -151,6 +151,13 @@ struct InputMeta {
   var foregroundRestored: Bool?
   /// Route 4 only (#654): why it carried the click, the owner's override or the engine's fallback after route 3's refusal.
   var foregroundReason: ForegroundReason?
+  /// #654 phase 2(b) (PagePress.swift): `axpress` when a background page's click was carried by Chromium's own AXPress on
+  /// the element its handler sits on (route 1, no window raised); `pressRouteDeclined`, why that press was not taken
+  /// and the click went on to route 3's refusal and so, unless opted out, route 4.
+  var pressRoute: String?
+  var pressRouteDeclined: PagePressDecline?
+  /// The milliseconds from the engine's last enablement write attempt to the page press's decision; nil with none.
+  var pressSinceEnablementMs: Int?
   /// Route 4 only (#654): whether a press by the person came while the app was in front, after the last idle reading
   /// (ForegroundAssist `pressedWhileInFront`); nil when it was not read.
   var foregroundPressedInFront: Bool?
@@ -273,6 +280,9 @@ struct InputMeta {
     if let foregroundRestored { wire["foregroundRestored"] = foregroundRestored }
     if let foregroundReason { wire["foregroundReason"] = foregroundReason.rawValue }
     if let foregroundPressedInFront { wire["foregroundPressedInFront"] = foregroundPressedInFront }
+    if let pressRoute { wire["pressRoute"] = pressRoute }
+    if let pressRouteDeclined { wire["pressRouteDeclined"] = pressRouteDeclined.rawValue }
+    if let pressSinceEnablementMs { wire["pressSinceEnablementMs"] = pressSinceEnablementMs }
     if let delivery { wire["delivery"] = delivery.wire }
     if let pointerRefusal { wire["pointerRefusal"] = pointerRefusal.wire }
     if let paste { wire["paste"] = paste.wire }
@@ -1022,8 +1032,13 @@ extension Engine {
                               context: context)
           }
           let checks = webAreaPopUp == nil ? nil : PopUpPressChecks()
+          // #654 phase 2(b): a click no allowlisted control carries is pressed on the hit's handler (PagePress.swift).
+          let pressable = webAreaPopUp == nil
+            && pagePressApplies(automatic: true, route: route, forced: forced, button: button, count: count, desktop: context.connection.desktop,
+                                optedOut: routeThreeOverride(app.bundleIdentifier, routes: routes), engine: pointer.engine)
           let elementRoute = webAreaPress(hit, button: button, count: count, point: placed.point, windowID: windowID, app: app,
-                                          appPid: appPid, guarding: guarding, context: context, stalePoint: gate, popUpPress: checks)
+                                          appPid: appPid, guarding: guarding, context: context, stalePoint: gate, popUpPress: checks,
+                                          pagePress: pressable ? .coordinate(hit: hit, rehit: { hitTest(window: placed.window, pid: appPid, at: placed.point) }) : nil)
           if let target = webAreaPopUp, let checks, let elementRoute {
             // Decided: the press takes the pointer's place outright, whatever the activation would click (an Electron
             // page's in-window activation point included), never a posted click behind it.

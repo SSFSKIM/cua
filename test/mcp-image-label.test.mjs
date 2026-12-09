@@ -52,6 +52,8 @@ test('an image a model reads whole gets no label; a larger one gets its size, th
   assert.match(label, /shown it at about 2000×1281: multiply the coordinates you read off it by 1\.28\./);
   assert.match(label, /below 2000 px \(before Claude 4\.7\)/);
   assert.ok(label.includes(SETTING) && SETTING === '"screenshotLimit": "standard" in ~/.config/cua/engine.json', label);
+  // Each axis its own factor where the fitted side rounds: 2009 × 1080 shows at 2000 × 1075.
+  assert.match(oversizeLabel({width: 2009, height: 1080}), /multiply x by 1\.004 \(2009 ÷ 2000\) and y by 1\.005 \(1080 ÷ 1075\)/);
   // Within Claude Code's edge but over the API's token budget: labelled too.
   assert.match(oversizeLabel({width: 2000, height: 2000}), /2000×2000 pixels/);
 });
@@ -78,5 +80,5 @@ test('the proxy labels a large image in a js result', async () => {
   const {result} = await call.response;
   assert.deepEqual(result.content.map(c => c.type), ['image', 'text', 'image']);
   assert.equal(result.content[0].mimeType, 'image/jpeg', 'the MIME type corrected as before');
-  assert.match(result.content[1].text, /2846×1558 pixels.*about 2000×1095: multiply the coordinates you read off it by 1\.42\./s);
+  assert.match(result.content[1].text, /2846×1558 pixels.*about 2000×1095: multiply the coordinates you read off it by 1\.423\./s);
 });

@@ -58,14 +58,19 @@ export function imageSize(bytes) {
   return null;
 }
 
-const factor = value => String(Number(value.toFixed(2)));
+const factor = value => String(Number(value.toFixed(3)));
+// The factor for each axis, one when they agree to three decimals (a fitted side is rounded, so they can differ).
+const factors = (size, shown) => {
+  const x = factor(size.width / shown.width), y = factor(size.height / shown.height);
+  return x === y ? `multiply the coordinates you read off it by ${x}` : `multiply x by ${x} (${size.width} ÷ ${shown.width}) and y by ${y} (${size.height} ÷ ${shown.height})`;
+};
 
 // The label for an image of `width` × `height` pixels, or null when a model reads it whole.
 export function oversizeLabel({width, height}) {
   if (!(width > 0 && height > 0) || fits(width, height, SHOWN_LIMIT)) return null;
   const shown = fittedSize(width, height);
   return `[cua] The image above is ${width}×${height} pixels; a screenshot's click, scroll and drag coordinates are in those pixels. `
-    + `It is larger than a model reads whole, so you were likely shown it at about ${shown.width}×${shown.height}: multiply the coordinates you read off it by ${factor(width / shown.width)}. `
+    + `It is larger than a model reads whole, so you were likely shown it at about ${shown.width}×${shown.height}: ${factors({width, height}, shown)}. `
     + `If your model reads images below 2000 px (before Claude 4.7), it saw less: multiply by ${width} ÷ the width it saw, and on cua's macOS engine set ${SETTING} so screenshots come at that size.`;
 }
 

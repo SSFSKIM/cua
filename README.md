@@ -370,8 +370,8 @@ change at the next session): `{"<bundle id>": 3}` keeps the app in the backgroun
 every click the engine synthesizes. Any other value stops the engine at start. `cua doctor`'s `engine` row lists both.
 
 **Screenshot size.** Claude Code shows any image over 2000 pixels a side smaller, and the model API resizes one over
-its budget of visual tokens, and neither tells the model which size it answers in. So the engine captures a window
-larger than that smaller, its aspect kept, and coordinates are always the pixels of the screenshot the agent was
+its budget of visual tokens, and neither tells the model which size it answers in. So the engine (from 0.4.8) captures
+a window larger than that smaller, its aspect kept, and coordinates are always the pixels of the screenshot the agent was
 given. `"screenshotLimit"` in `~/.config/cua/engine.json` sets the limit, and is read again whenever the file changes,
 so it applies to the next screenshot: absent, each side at most 2000 pixels and at most 4,600 visual tokens (one per
 28 × 28 patch; Claude 4.7 and later take 4,784, so about 3.6 million pixels); `"standard"`, 1568 pixels and 1,500

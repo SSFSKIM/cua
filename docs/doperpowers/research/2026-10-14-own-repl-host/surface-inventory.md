@@ -1280,4 +1280,4 @@ In `macos/typing`, #663's first sentence now reads:
 so the screenshot the model is shown is the one the engine maps coordinates in. `agent-cursor.md`'s coordinate
 paragraph and `macos/action-answers` now begin:
 
-> Coordinates are the pixels of the screenshot as you were given it: a window larger than about 2000 pixels a side, or 3.6 million pixels, comes back smaller, at a size a model reads whole. If your model reads images below 2000 pixels (a model before Claude 4.7), set `"screenshotLimit": "standard"` in `~/.config/cua/engine.json`, and the next screenshot comes at its size.
+> From cua Engine 0.4.8, a window larger than about 2000 pixels a side, or 3.6 million pixels, comes back smaller, at a size a model reads whole, so coordinates are the pixels of the screenshot as you were given it. If your model reads images below 2000 pixels (a model before Claude 4.7), set `"screenshotLimit": "standard"` in `~/.config/cua/engine.json`, and the next screenshot comes at its size.

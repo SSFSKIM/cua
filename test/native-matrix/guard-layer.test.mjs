@@ -47,7 +47,7 @@ test('a window moved up a layer is also right when the click was delivered uncon
   assert.match(judge('rise', delivered({front: false})).why, /lost the front/);
   assert.match(judge('rise', delivered({rose: false})).why, /never moved up a layer/);
   assert.match(judge('rise', delivered({viewDown: 2, inside: 2})).why, /more than once/);
-  assert.match(judge('rise', row({rose: true, aboveAtEnd: false})).why, /not caught/, 'an ok answer is no refusal and no unconfirmed');
+  assert.match(judge('rise', row({rose: true, inside: 0})).why, /not caught/, 'an ok answer is no refusal and no unconfirmed');
   assert.match(judge('rise', {...delivered(), answer: {ok: false, errorName: 'targetGone'}}).why, /not caught|answered targetGone/);
 });
 

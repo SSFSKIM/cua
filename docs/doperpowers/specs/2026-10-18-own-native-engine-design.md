@@ -9867,6 +9867,13 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     repaired 3/3; a window that moves up a layer on activation was caught 3/3 as `activationFailed` (1004-1019 ms) with
     nothing delivered; the 1.5 s self-raiser was left above 3/3, recorded. Unit tests: WindowOrderLayerTests, in
     `engine-swift` on the same run. Engine 0.4.4, plugin 0.33.4.
+  - The medium review of 1ae97833e..4589ad38c (P2, P3), fixed: with no baseline the order alone decides, as on main. A
+    target window not on screen before subtype 1 has no layer read, and a missing reading is no proof it was already
+    above by its level, so it no longer passes as one. A delivery stamped with another of the process's windows than the
+    activation's (a joined activation) reads that window's layer before its events go, instead of comparing with none.
+    Both are pinned in WindowOrderLayerTests. The gate's `rise` cell now also requires the fixture's own record that its
+    window moved up a layer, and no mouse down inside the window (the cleanup's inert click outside the frame is
+    expected). Gate run 48240649372 on f9df73aae: every cell as before, the rise cell 3/3 with its rise recorded.
   Date/Author: 2026-12-08, cursor235's builder for #654.
 
 ## Outcomes & Retrospective

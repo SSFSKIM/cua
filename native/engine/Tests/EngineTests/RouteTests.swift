@@ -1916,9 +1916,12 @@ final class GuardSeam {
   var windowsAbove: Set<CGWindowID>?
   /// The target window's layer as the window list answers it (#654: read before the activation); none by default.
   var windowLayer: Int?
-  /// How many events had been posted at each read of the target window's layer, and the layer each window-order read
-  /// was given.
+  /// Layers by window, answered before `windowLayer`.
+  var windowLayers: [CGWindowID: Int] = [:]
+  /// How many events had been posted at each read of a window's layer, the window each read asked for, and the layer each
+  /// window-order read was given.
   var windowLayerReads: [Int] = []
+  var windowLayerQueries: [CGWindowID] = []
   var layersBefore: [Int?] = []
   /// Run before each read of the frontmost app answers (#200: what the apps do between a guard's samples).
   var onFrontmostRead: (() -> Void)?
@@ -2060,9 +2063,10 @@ final class GuardSeam {
       return id.map { (AXUIElementCreateApplication(990_002), $0) }
     }
     system.userWindowNumber = { _ in 42 }
-    system.windowLayer = { _ in
+    system.windowLayer = { window in
       self.windowLayerReads.append(self.posts.count)
-      return self.windowLayer
+      self.windowLayerQueries.append(window)
+      return self.windowLayers[window] ?? self.windowLayer
     }
     var samples = 0
     system.isInFront = { window, _, layer in

@@ -52,6 +52,10 @@ export function judge(mode, row) {
   if (saw.viewDown > 1 || saw.procDownInside > 1) return fail(`delivered more than once (control ${saw.viewDown}, process inside ${saw.procDownInside})`);
   if (!windows.personFrontThroughout) return fail(`TextEdit lost the front (${windows.fronts.join('/')})`);
   if (mode === 'rise') {
+    // The proof: the fixture's window did move up a layer, and nothing reached inside it (the cleanup's inert click
+    // outside the frame is expected).
+    if (!saw.rose) return fail('the window never moved up a layer');
+    if (saw.procDownInside !== 0) return fail(`${saw.procDownInside} mouse downs inside the window`);
     if (answer.ok || answer.errorName !== 'activationFailed') return fail(`a window moved up a layer was not caught (${answer.ok ? 'ok' : answer.errorName})`);
     return {result: 'PASS'};
   }
@@ -102,6 +106,7 @@ function fixtureSaw(log, from, to) {
   return {
     procDown: n(r => r.event === 'process' && r.kind === 'down'), procDownInside: n(r => r.event === 'process' && r.kind === 'down' && r.inside === true),
     viewDown: n(r => r.event === 'view' && r.kind === 'down'), viewUp: n(r => r.event === 'view' && r.kind === 'up'),
+    rose: rows.some(r => r.event === 'level' && r.level > 0),
     sequence: rows.filter(r => ['process', 'view', 'active', 'raised', 'level'].includes(r.event) || (r.event === 'appkit' && (r.subtype === 1 || r.subtype === 2)))
       .map(r => r.event === 'appkit' ? `st${r.subtype}` : r.event === 'active' ? r.state : r.event === 'level' ? `level${r.level}` : r.event === 'raised' ? 'raised'
         : `${r.event === 'view' ? 'V' : 'P'}${r.kind}${r.inside === false ? '-out' : ''}`),

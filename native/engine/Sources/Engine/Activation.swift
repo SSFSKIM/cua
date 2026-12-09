@@ -241,7 +241,9 @@ struct ActivationSystem {
 /// user's (a floating or utility panel, an always-on-top window) is above it by its level, not by anything route 3 did,
 /// and is never undone (#654: the guard timed out on every click into one). `layerBefore`, the window's layer read before
 /// the activation, keeps a window the activation moved up a layer counted as raised: the lower of the two layers is
-/// compared. True too when `other` is not listed, as before.
+/// compared. With no such reading (the window was not listed before the activation, or nothing read it) the order alone
+/// decides, as before #654: a missing baseline is no proof that the window was already above by its level. True too when
+/// `other` is not listed, as before.
 func windowIsInFront(_ window: CGWindowID, of other: CGWindowID, layerBefore: Int? = nil) -> Bool {
   guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
   return windowIsInFront(window, of: other, layerBefore: layerBefore, in: list)
@@ -253,7 +255,10 @@ func windowIsInFront(_ window: CGWindowID, of other: CGWindowID, layerBefore: In
   for info in list {
     guard let number = (info[kCGWindowNumber as String] as? Int).map({ CGWindowID($0) }) else { continue }
     let layer = info[kCGWindowLayer as String] as? Int ?? 0
-    if number == window { windowLayer = min(layer, layerBefore ?? layer) }
+    if number == window {
+      guard let layerBefore else { return true }  // no baseline: the order alone
+      windowLayer = min(layer, layerBefore)
+    }
     if number == other { return windowLayer.map { $0 <= layer } ?? false }
   }
   return windowLayer != nil
@@ -769,7 +774,9 @@ final class FakeActivation {
     }
     let minimumMs = hold.untilOrderReadsBack ? activationPointGuardMinimumMs : deliveryGuardMinimumMs
     let targetWindow = window ?? windowID
-    let targetLayerBefore = targetWindow == windowID ? layerBefore : nil
+    // The target window's layer before the events: the activation's reading for its own window, else the window the
+    // events are stamped with read now, before they go (a joined activation's click into another of the process's windows).
+    let targetLayerBefore = targetWindow == windowID ? layerBefore : targetWindow.flatMap(system.windowLayer)
     var outcome = DeliveryGuardOutcome()
     post()
     let posted = system.now()

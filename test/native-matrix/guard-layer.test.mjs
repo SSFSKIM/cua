@@ -4,9 +4,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {judge} from '../../scripts/native-matrix/guard-layer-hosted.mjs';
 
-const row = ({ok = true, errorName = null, route = 3, viewDown = 1, inside = 1, front = true, stable = true, aboveAtEnd = false} = {}) => ({
+const row = ({ok = true, errorName = null, route = 3, viewDown = 1, inside = 1, front = true, stable = true, aboveAtEnd = false, rose = false} = {}) => ({
   answer: ok ? {ok, inputRoute: route} : {ok, errorName},
-  saw: {viewDown, procDownInside: inside},
+  saw: {viewDown, procDownInside: inside, rose},
   windows: {personFrontThroughout: front, fronts: front ? [1] : [1, 2], orderStable: stable, aboveAtEnd},
 });
 
@@ -31,9 +31,12 @@ test('an answer that does not match what the control got fails, whichever way', 
   assert.match(judge('plain', row({viewDown: 2, inside: 2})).why, /answered ok|more than once/);
 });
 
-test('a window moved up a layer must be caught as activationFailed with nothing delivered', () => {
-  assert.equal(judge('rise', row({ok: false, errorName: 'activationFailed', viewDown: 0, inside: 0, stable: false, aboveAtEnd: true})).result, 'PASS');
-  assert.match(judge('rise', row()).why, /not caught/);
+test('a window moved up a layer must be caught as activationFailed with nothing delivered inside it', () => {
+  const caught = extra => row({ok: false, errorName: 'activationFailed', viewDown: 0, inside: 0, stable: false, aboveAtEnd: true, rose: true, ...extra});
+  assert.equal(judge('rise', caught()).result, 'PASS');
+  assert.match(judge('rise', row({rose: true, inside: 0})).why, /not caught/);
+  assert.match(judge('rise', caught({rose: false})).why, /never moved up a layer/);
+  assert.match(judge('rise', caught({inside: 1})).why, /1 mouse downs inside/);
 });
 
 test('a raise once is repaired; a raise held past the repairs is recorded, not judged on its order', () => {

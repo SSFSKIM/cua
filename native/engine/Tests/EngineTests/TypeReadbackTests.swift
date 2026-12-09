@@ -27,6 +27,8 @@ final class FakeField {
   var caretUnreadableAfterTyping = false
   /// What a Return adds at the very end of the value, wherever it was typed (a placeholder line far from the caret).
   var lineAtEndAfterReturn = ""
+  /// #665: a contenteditable whose empty value reads "\n": the first delivery replaces that newline.
+  var emptyLineGoes = false
   private(set) var delivered = false
   /// The selected range a read answers.
   var reportedRange: NSRange? {
@@ -95,7 +97,9 @@ final class FakeField {
   }
 
   func deliver(_ text: [UInt16]) {
-    guard !ignoresInput, var current = value, let selection = range, NSMaxRange(selection) <= (current as NSString).length else { return }
+    guard !ignoresInput, var current = value, var selection = range, NSMaxRange(selection) <= (current as NSString).length else { return }
+    // #665: an empty contenteditable's lone "\n" is its empty line, which the first character replaces.
+    if emptyLineGoes, current == "\n" { current = ""; selection = NSRange(location: 0, length: 0) }
     let typed = String(utf16CodeUnits: text, count: text.count)
     if typed == "\r" && !returnInserts { return }
     let inserted = transform(typed == "\r" ? "\n" : typed)
@@ -1773,6 +1777,68 @@ final class TypeReadbackTests: XCTestCase {
     let (missing, missingMeta) = type("line\n", into: FakeApp(dropped))
     XCTAssertEqual(missing?.errorName, "typeUnconfirmed")
     XCTAssertEqual(record(missingMeta)["reason"] as? String, "valueMismatch")
+  }
+
+  // MARK: #665, an empty contenteditable's lone newline
+
+  /// An empty contenteditable reads "\n", its empty line, which the typing replaces: the field reads the typed text
+  /// alone, and that confirms, with the caret at either end of the newline, literal or concealed.
+  func testAnEmptyContenteditablesNewlineGoneWithTheTypingConfirms() {
+    for location in [0, 1] {
+      let field = FakeField(value: "\n", range: NSRange(location: location, length: 0))
+      field.emptyLineGoes = true
+      let (error, meta) = type("hello world", into: FakeApp(field))
+      XCTAssertEqual(field.value, "hello world")
+      XCTAssertNil(error, "the caret at \(location)")
+      XCTAssertEqual(record(meta)["confirmed"] as? Bool, true)
+      XCTAssertEqual(record(meta)["emptyLine"] as? Bool, true)
+    }
+    let secret = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    secret.emptyLineGoes = true
+    let (error, meta) = type("s3cr3t", into: FakeApp(secret), concealed: true)
+    XCTAssertNil(error, "a secret is held to the caret after it, which reads right after the text")
+    XCTAssertEqual(record(meta)["confirmed"] as? Bool, true)
+    XCTAssertNil(record(meta)["emptyLine"], "a concealed record says nothing of the field")
+
+    // A field that keeps the newline reads the expected value, as on main.
+    let keeps = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    let (kept, keptMeta) = type("hello", into: FakeApp(keeps))
+    XCTAssertEqual(keeps.value, "hello\n")
+    XCTAssertNil(kept)
+    XCTAssertNil(record(keptMeta)["emptyLine"])
+  }
+
+  /// Only that case: a wrong text in such a field, the same field as a single-line role, and a field holding more than
+  /// the lone newline each still refuse.
+  func testTheEmptyLineNeverLoosensAnotherComparison() {
+    let wrong = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    wrong.emptyLineGoes = true
+    wrong.transform = { $0 == "o" ? "0" : $0 }
+    let (mismatch, mismatchMeta) = type("hello", into: FakeApp(wrong))
+    XCTAssertEqual(mismatch?.errorName, "typeUnconfirmed")
+    XCTAssertEqual(record(mismatchMeta)["reason"] as? String, "valueMismatch")
+    let secretWrong = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    secretWrong.emptyLineGoes = true
+    secretWrong.transform = { $0 == "o" ? "0" : $0 }
+    XCTAssertEqual(type("hello", into: FakeApp(secretWrong), concealed: true).0?.errorName, "typeUnconfirmed")
+
+    let line = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    line.role = "AXTextField"
+    line.emptyLineGoes = true
+    XCTAssertEqual(type("hello", into: FakeApp(line)).0?.errorName, "typeUnconfirmed", "only a text area's empty line")
+
+    let typed = Array("abc".utf16), newline: [UInt16] = [0x0A]
+    XCTAssertEqual(readbackEmptyLineExpected(role: "AXTextArea", before: newline, range: NSRange(location: 0, length: 0), typed: typed), typed)
+    XCTAssertEqual(readbackEmptyLineExpected(role: "AXTextArea", before: newline, range: NSRange(location: 1, length: 0), typed: typed), typed)
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextField", before: newline, range: NSRange(location: 0, length: 0), typed: typed))
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextArea", before: Array("\n\n".utf16), range: NSRange(location: 0, length: 0), typed: typed))
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextArea", before: Array("x\n".utf16), range: NSRange(location: 1, length: 0), typed: typed))
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextArea", before: [], range: NSRange(location: 0, length: 0), typed: typed))
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextArea", before: newline, range: NSRange(location: 0, length: 1), typed: typed),
+                 "a selection over the newline already expects the text alone")
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextArea", before: newline, range: NSRange(location: 0, length: 0), typed: []),
+                 "nothing typed: the snapshot's own value proves nothing")
+    XCTAssertNil(readbackEmptyLineExpected(role: "AXTextArea", before: newline, range: NSRange(location: 0, length: 0), typed: newline))
   }
 
   /// A Return in a single-line field can submit it: the text before it is confirmed first, the Return not.

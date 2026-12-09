@@ -607,6 +607,25 @@ extension ConnectionState {
     guard let lineage = lineages[app.key], wanted == lineage.id else { throw ElementErrors.noLongerValid }
     return try lineage.resolve(token, resolver: resolver(lineage), refetch: refetch, readiness: readiness)
   }
+
+  /// #665: where `token`'s element stood in the app's current lineage, which must be `wanted` (TargetGone.swift): its
+  /// parent's handle, the parent's children's handles when the observation kept every one, and its role. Nil for an
+  /// unknown token, the window's root, or a menu-bar entry.
+  func formerPlace(_ token: String, app: ResolvedApp, lineage wanted: String) -> FormerPlace<AXUIElement>? {
+    guard let lineage = lineages[app.key], wanted == lineage.id, let number = tokenNumber(token) else { return nil }
+    return lineage.current?.formerPlace(of: number)
+  }
+}
+
+extension Revision {
+  /// #665: `number`'s parent's handle, its siblings' handles when the observation kept all the parent's children
+  /// (`listed`), and its role; nil when it has no parent here.
+  func formerPlace(of number: Int) -> FormerPlace<AXUIElement>? {
+    guard let entry = entries[number], let parentNumber = children.first(where: { $0.value.contains(number) })?.key,
+          let parent = entries[parentNumber], let kept = children[parentNumber] else { return nil }
+    let siblings = parent.listed == kept.count ? kept.compactMap { entries[$0]?.element } : nil
+    return FormerPlace(parent: parent.element, siblings: siblings, role: entry.identity.role)
+  }
 }
 
 /// The elements an observation would emit now (the window's tree within its depth, width and node caps and its deadline,

@@ -313,11 +313,12 @@ struct InputMeta {
 /// Attaches `meta` to an error (the wire's `meta` member, beside code, message and errorName), in place of any meta it
 /// had, except the permission boundary's marker (Permissions.swift), which an input method's permissionsPending keeps. A
 /// userIntervened answer names what the meta reached as what may have taken effect (#212), in its message and as the
-/// meta's `interruption`.
+/// meta's `interruption`. An answer whose target was seen gone carries it as `targetGone` (#665, TargetGone.swift).
 func withMeta(_ error: EngineError, _ meta: InputMeta) -> EngineError {
   var error = error
   var wire = meta.wire
   if let permission = (error.extra["meta"] as? [String: Any])?["permission"] { wire["permission"] = permission }
+  if let gone = error.targetGone { wire["targetGone"] = gone.rawValue }
   error.extra["meta"] = wire
   return error.interrupted(adding: meta.effects.reached)
 }

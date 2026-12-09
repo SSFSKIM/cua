@@ -1134,6 +1134,27 @@ test('#282: the engine\'s background-click refusal and clickUnconfirmed reach th
   }
 });
 
+test('#665: a target seen gone after the action rides as cua/targetGone on clickUnconfirmed and valueUnconfirmed, the sentence whole, reset by the next call', async t => {
+  const clicked = "The click could not be confirmed: the control was gone from Example's page just after it was pressed. That is often the click's own effect, as a close button removes its tab, but a page re-rendering the control as it was pressed can also leave the click unreached. Observe the app with get_app_state to see what happened before any retry, and never retry blindly.";
+  const written = 'The value was sent to Example and accepted, but the field was then replaced by another element, so it could not be read again to confirm the value. That is often the app\'s own response to the value, as a dialog or a new view takes the field\'s place. Observe the app (take a screenshot or call getAXState()) to see what happened before any retry, and never retry blindly.';
+  const {getApp, call, meta} = await session(t, {handlers: {
+    'execute:click': () => { throw new EngineFailure(-10005, clicked, 'clickUnconfirmed', {meta: {...INPUT_META, targetGone: 'removed'}}); },
+    'execute:set_value': () => { throw new EngineFailure(-10005, written, 'valueUnconfirmed', {meta: {...INPUT_META, targetGone: 'replaced'}}); },
+  }});
+  const {app} = await getApp('TextEdit');
+  for (const [name, message, act, gone] of [['clickUnconfirmed', clicked, () => app.click([10, 20]), 'removed'],
+    ['valueUnconfirmed', written, () => app.setValue(1, 'x'), 'replaced']]) {
+    await assert.rejects(call(act), error => {
+      assert.equal(error.message, `Computer Use server error -10005: ${message}`, 'the whole sentence');
+      assert.equal(error.errorName, name, 'the code agents key on is kept');
+      return true;
+    });
+    assert.equal(meta['cua/targetGone'], gone, name);
+    await call(() => app.getAXState({emit: false}));
+    assert.equal(meta['cua/targetGone'], null, 'reset by the next call');
+  }
+});
+
 test('against an engine without the cursor method the session goes on, and end_task still ends the task and closes the connection, sending no hide', async t => {
   const {service, engine, turnEnded} = await ownService(t, {CUA_CURSOR: '0'}, {handlers: {cursor: undefined}});
   assert.deepEqual(await service.handleRpc({type: 'execute', method: 'list_apps', args: [{}]}), []);

@@ -453,6 +453,71 @@ final class ActivationGuardTests: XCTestCase {
     XCTAssertEqual(seam.releases, 1)
   }
 
+  /// #671: an app that activates itself takes the front again once the guard's one re-activation has brought the user's
+  /// app back. The refusal starts the after-action watch on the watches it is given, which puts the user's app back again
+  /// within a sample, records the repair under the refusal's time, and ends at the repair window.
+  func testTheRefusalWatchesTheFrontAfterTheAppTakesItAgain() throws {
+    let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+    let watches = AfterActionWatches()
+    XCTAssertThrowsError(try activation(seam).activate(refusalWatch: watches)) { error in
+      XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed")
+    }
+    let refusedAt = seam.clock
+    XCTAssertEqual(seam.reactivated, [user])
+    XCTAssertTrue(watches.watching, "the watch runs on after the refusal")
+    seam.frontmost = target  // the app activates itself again
+    seam.advance(15)
+    XCTAssertEqual(seam.reactivated, [user, user], "the user's app made frontmost again")
+    XCTAssertEqual(seam.frontmost, user)
+    let wire = try XCTUnwrap(watches.wire)
+    XCTAssertEqual(wire["repairs"] as? Int, 1)
+    let actions = try XCTUnwrap(wire["actions"] as? [[String: Any]])
+    XCTAssertEqual(actions.first?["postedAt"] as? Int, Int(GuardSeam.unixEpoch) + Int(refusedAt), "keyed by the refusal's time")
+    seam.advance(deliveryRepairWindowMs)
+    XCTAssertFalse(watches.watching, "ended at the repair window after the refusal")
+    seam.frontmost = target
+    seam.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(seam.reactivated.count, 2, "nothing after the window")
+  }
+
+  /// The watch after a refusal is the after-action watch, so the next request's cancel ends it before it repairs.
+  func testTheNextRequestCancelsTheRefusalsWatch() {
+    let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+    let watches = AfterActionWatches()
+    XCTAssertThrowsError(try activation(seam).activate(refusalWatch: watches))
+    watches.cancel()
+    seam.frontmost = target
+    seam.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(seam.reactivated, [user], "only the guard's own re-activation")
+    XCTAssertNil(watches.wire)
+  }
+
+  /// Only the refusal because the target came to the front starts a watch, and only once its re-activation was accepted:
+  /// not a guard that passes (the ordinary path), a third app's front (the user's), the guard's timeout, or a refused
+  /// re-activation (on which the watch itself would end).
+  func testNoWatchStartsExceptAfterTheTargetCameToTheFrontAndTheUsersAppWasBroughtBack() throws {
+    let passed = GuardSeam(frontmost: user)
+    let passedWatches = AfterActionWatches()
+    try activation(passed).activate(refusalWatch: passedWatches)
+    XCTAssertFalse(passedWatches.watching)
+    XCTAssertEqual(passed.scheduledBy, [.holdRelease], "the hold's cap alone: no watch sample scheduled")
+
+    let third = GuardSeam(frontmost: user, frontmostAfterPost: other)
+    let thirdWatches = AfterActionWatches()
+    XCTAssertThrowsError(try activation(third).activate(refusalWatch: thirdWatches))
+    XCTAssertFalse(thirdWatches.watching)
+
+    let timedOut = GuardSeam(frontmost: user, targetInFront: { _ in true })
+    let timedOutWatches = AfterActionWatches()
+    XCTAssertThrowsError(try activation(timedOut).activate(refusalWatch: timedOutWatches))
+    XCTAssertFalse(timedOutWatches.watching)
+
+    let refused = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivates: false)
+    let refusedWatches = AfterActionWatches()
+    XCTAssertThrowsError(try activation(refused).activate(refusalWatch: refusedWatches))
+    XCTAssertFalse(refusedWatches.watching)
+  }
+
   func testThePanelsAppComingToTheFrontIsTheEnginesDoingToo() {
     // The target is a panel's service (990_001); the bound app (990_004) is what comes to the front.
     let app: pid_t = 990_004
@@ -558,6 +623,31 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertNil(meta.startedAt)
     XCTAssertNil(meta.endedAt)
     XCTAssertNotNil(meta.activationGuardMs, "the failed guard's duration is kept for the diagnosis")
+  }
+
+  /// #671 through a click: in shared mode the refusal runs the connection's after-action watch, so an app that takes the
+  /// front again (here at the activation's undoing, whose subtype 2 brings it forward) is put behind the user's app once
+  /// more; in dedicated mode, which puts nothing back, the guard's one re-activation stands alone.
+  func testARefusedClicksAppThatTakesTheFrontAgainIsWatchedInSharedModeOnly() throws {
+    for mode in [DesktopMode.shared, .dedicated] {
+      let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+      let connection = ConnectionState(id: 1, fd: -1)
+      connection.desktop = mode
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+      XCTAssertThrowsError(try click(seam, meta: &meta)) { error in
+        XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed")
+      }
+      XCTAssertEqual(seam.frontmost, target, "the undoing's subtype 2 brought the app forward again")
+      seam.advance(15)
+      if mode == .shared {
+        XCTAssertEqual(seam.reactivated, [user, user], "the watch put the user's app back")
+        XCTAssertEqual(seam.frontmost, user)
+        XCTAssertEqual(connection.afterAction.wire?["repairs"] as? Int, 1)
+      } else {
+        XCTAssertEqual(seam.reactivated, [user], "dedicated: the guard's own re-activation only")
+        XCTAssertFalse(connection.afterAction.watching)
+      }
+    }
   }
 
   func testRouteThreePostsThePlainClickAfterTheActivationAndWithdrawsIt() throws {

@@ -66,7 +66,7 @@ final class Server: @unchecked Sendable {
     if let arm = settings.cursorDebug { FileHandle.standardError.write(Data("cua-engine: cursor: the diagnostic arm \(arm.rawValue) is on (engine.json cursorDebug)\n".utf8)) }
     self.engine = Engine(paths: paths, routes: settings.routes, cursor: cursor, cursorEnabled: settings.cursor, cursorDebug: settings.cursorDebug,
                          enablementRecord: .live(directory: paths.enablementRecord),
-                         screenshotLimits: ScreenshotLimitSetting(path: EngineSettings.path(), initial: settings.screenshotLimit))
+                         screenshotLimits: ScreenshotLimitSetting(path: EngineSettings.path()))
   }
 
   /// Claims the directory and the lock, restores the web enablement dead engines left on (#293: after the lock, so no

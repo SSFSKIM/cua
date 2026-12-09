@@ -56,7 +56,7 @@ struct EngineSettings {
   var cursor = true
   /// The cursor's diagnostic arm, none by default.
   var cursorDebug: CursorDebug?
-  /// The screenshots' size limit as the file held it at launch (ScreenshotLimitSetting reads it again on a change).
+  /// The screenshots' size limit as the file held it at launch, validated there (ScreenshotLimitSetting reads it at captures).
   var screenshotLimit = ScreenshotLimit.defaultLimit
 
   /// A setting the engine cannot run under; `message` names the setting and the file.
@@ -190,6 +190,9 @@ final class ScreenshotLimitSetting: @unchecked Sendable {
   private let lock = NSLock()
   private let path: String?
   private var stamp: Stamp?
+  /// Whether the file was read here yet: the first capture reads it whatever its stamp, since the launch read it
+  /// before this was made and an edit in between would otherwise pair the old value with the new stamp.
+  private var read = false
   private var value: ScreenshotLimit
 
   /// A fixed limit, read from no file (the unit tests' engines).
@@ -198,11 +201,10 @@ final class ScreenshotLimitSetting: @unchecked Sendable {
     value = fixed
   }
 
-  /// The file at `path`, whose value at launch was `initial`.
-  init(path: String, initial: ScreenshotLimit) {
+  /// The file at `path`, first read at the first capture (the launch validated it).
+  init(path: String) {
     self.path = path
-    value = initial
-    stamp = Self.stamp(path)
+    value = .defaultLimit
   }
 
   private static func stamp(_ path: String) -> Stamp? {
@@ -216,7 +218,7 @@ final class ScreenshotLimitSetting: @unchecked Sendable {
     defer { lock.unlock() }
     guard let path else { return value }
     let now = Self.stamp(path)
-    if now == stamp { return value }
+    if read && now == stamp { return value }
     let fresh: ScreenshotLimit
     if now == nil {
       fresh = .defaultLimit
@@ -233,6 +235,7 @@ final class ScreenshotLimitSetting: @unchecked Sendable {
     }
     value = fresh
     stamp = now
+    read = true
     return fresh
   }
 }

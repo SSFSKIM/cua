@@ -134,10 +134,11 @@ final class ScreenshotLimitSettingTests: XCTestCase {
       // A different size every time, so the change is seen whatever the file system's time resolution.
       try Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic)
     }
-    let setting = ScreenshotLimitSetting(path: file, initial: .defaultLimit)
+    let setting = ScreenshotLimitSetting(path: file)
     XCTAssertEqual(try setting.current(), .defaultLimit, "no file")
     try write(#"{"screenshotLimit": "standard"}"#)
     XCTAssertEqual(try setting.current(), .standard)
+    XCTAssertEqual(try ScreenshotLimitSetting(path: file).current(), .standard, "a fresh setting reads the file at its first capture")
     try write(#"{"cursor": false, "screenshotLimit": 800}"#)
     XCTAssertEqual(try setting.current(), .fit(maxSide: 800, maxTokens: 4600))
     try write(#"{"screenshotLimit": "huge"}"#)

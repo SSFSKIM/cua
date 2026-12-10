@@ -347,13 +347,14 @@ final class Engine: @unchecked Sendable {
     // The watch starts only when the request posted the press (a refusal before it, nothing pressed, starts none), and
     // the person's input since the press began ends it.
     let pressBegan = monotonicMilliseconds(), postedBefore = connection.inputsPosted  // before the front's read
+    let cursorAtPress = step == .endAfter ? ActivationSystem().cursorLocation() : nil
     let menuPressUser = step == .endAfter
       ? menuPressWatchedUser(step: step, desktop: connection.desktop, frontmost: frontmostPid(), target: target?.pid) : nil
     defer {
       if step == .endAfter && connection.menuSpan.serial == spanBefore {
         connection.endMenuInteraction()
         if let menuPressUser, let pid = target?.pid, connection.inputsPosted != postedBefore {
-          connection.afterAction.watchAfterMenuPress(user: menuPressUser, pid: pid, pressBegan: pressBegan)
+          connection.afterAction.watchAfterMenuPress(user: menuPressUser, pid: pid, pressBegan: pressBegan, cursorAtPress: cursorAtPress)
         } else {
           let posted = connection.inputsPosted != postedBefore
           methodsLog.debug("menu press watch not begun: user \(menuPressUser ?? -1), posted \(posted)")

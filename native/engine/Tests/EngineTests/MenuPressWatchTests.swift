@@ -28,7 +28,7 @@ final class MenuPressWatchTests: XCTestCase {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let watches = AfterActionWatches()
     let pressedAt = seam.clock
-    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
     XCTAssertTrue(watches.watching)
     seam.advance(300)
     XCTAssertEqual(seam.reactivated, [], "nothing to repair while the user's app holds the front")
@@ -58,7 +58,7 @@ final class MenuPressWatchTests: XCTestCase {
     XCTAssertEqual(observingMethods, ["get_app_state", "list_apps", "resolve_app"])
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let watches = AfterActionWatches()
-    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
     seam.advance(5)
     watches.cancel(observing: true)  // get_app_state, sent as the press answered
     XCTAssertTrue(watches.watching)
@@ -88,7 +88,7 @@ final class MenuPressWatchTests: XCTestCase {
   func testTheWatchEndsOnItsOwnRules() {
     let cancelled = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let cancelledWatches = AfterActionWatches()
-    cancelledWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: cancelled.clock, system: cancelled.system)
+    cancelledWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: cancelled.clock, cursorAtPress: nil, system: cancelled.system)
     cancelledWatches.cancel()
     cancelled.frontmost = target
     cancelled.advance(menuPressRepairWindowMs)
@@ -96,7 +96,7 @@ final class MenuPressWatchTests: XCTestCase {
 
     let person = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let personWatches = AfterActionWatches()
-    personWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: person.clock, system: person.system)
+    personWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: person.clock, cursorAtPress: nil, system: person.system)
     person.advance(100)
     person.secondsSinceSwitchInput = 0.05  // the person clicked the target's new window
     person.frontmost = target
@@ -106,7 +106,7 @@ final class MenuPressWatchTests: XCTestCase {
 
     let third = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let thirdWatches = AfterActionWatches()
-    thirdWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: third.clock, system: third.system)
+    thirdWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: third.clock, cursorAtPress: nil, system: third.system)
     third.frontmost = other
     third.advance(20)
     third.frontmost = target
@@ -119,7 +119,7 @@ final class MenuPressWatchTests: XCTestCase {
   func testAMoveDoesNotEndTheMenuPressWatch() {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let watches = AfterActionWatches()
-    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
     seam.advance(300)
     seam.secondsSinceInput = 0.001  // a mouse move, as the app takes the front
     seam.frontmost = target
@@ -134,7 +134,7 @@ final class MenuPressWatchTests: XCTestCase {
     let refused = GuardSeam(frontmost: user, reactivationTakesFront: true)
     refused.reactivationRefused = [user]
     let refusedWatches = AfterActionWatches()
-    refusedWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: refused.clock, system: refused.system)
+    refusedWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: refused.clock, cursorAtPress: nil, system: refused.system)
     refused.frontmost = target
     refused.advance(25)
     XCTAssertEqual(refused.reactivated, [user, user], "refused at each sample, still watching")
@@ -149,7 +149,7 @@ final class MenuPressWatchTests: XCTestCase {
 
     let none = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let noneWatches = AfterActionWatches()
-    noneWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: none.clock, system: none.system)
+    noneWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: none.clock, cursorAtPress: nil, system: none.system)
     none.frontmost = nil
     none.advance(30)
     XCTAssertTrue(noneWatches.watching, "no app in front is no third app")
@@ -168,7 +168,7 @@ final class MenuPressWatchTests: XCTestCase {
     seam.advance(40)  // the press's AX call
     seam.secondsSinceSwitchInput = 0.02  // the person clicked 20 ms ago, inside the press
     seam.frontmost = target
-    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, cursorAtPress: nil, system: seam.system)
     seam.advance(menuPressRepairWindowMs)
     XCTAssertEqual(seam.reactivated, [])
     XCTAssertFalse(watches.watching)
@@ -183,7 +183,7 @@ final class MenuPressWatchTests: XCTestCase {
                                     windowID: 41, system: seam.system)
     XCTAssertThrowsError(try activation.activate(refusalWatch: watches))
     XCTAssertTrue(watches.watching)
-    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
     watches.cancel(observing: true)
     XCTAssertFalse(watches.watching, "still the delivery's watch, which an observation ends: none was begun in its place")
   }
@@ -199,5 +199,57 @@ final class MenuPressWatchTests: XCTestCase {
     XCTAssertEqual(connection.inputsPosted, 0, "a preparation step's post")
     meta.posting { true }
     XCTAssertEqual(connection.inputsPosted, 1)
+  }
+
+  /// Each of the person's hands-on inputs ends the menu press's watch, read at the decision point
+  /// (`secondsSinceMenuPressInput`): a key, a mouse button, a modifier, a scroll, and each trackpad gesture and
+  /// Mission Control swipe; a move reads nothing there (it is the cursor's position's to say).
+  func testEachHandsOnInputKindCountsAndAMoveIsNotOneOfThem() {
+    let kinds: [(String, UInt32)] = [("key down", CGEventType.keyDown.rawValue), ("key up", CGEventType.keyUp.rawValue),
+                                     ("modifier", CGEventType.flagsChanged.rawValue), ("button down", CGEventType.leftMouseDown.rawValue),
+                                     ("button up", CGEventType.leftMouseUp.rawValue), ("right button", CGEventType.rightMouseDown.rawValue),
+                                     ("other button", CGEventType.otherMouseUp.rawValue), ("scroll wheel", CGEventType.scrollWheel.rawValue),
+                                     ("rotate", 18), ("begin gesture", 19), ("end gesture", 20), ("gesture (Dock swipe)", 29),
+                                     ("magnify (Dock control)", 30), ("swipe", 31), ("smart magnify", 32)]
+    for (name, raw) in kinds {
+      let since = secondsSinceMenuPressInput { $0.rawValue == raw ? 0.01 : 1_000 }
+      XCTAssertEqual(since, 0.01, "\(name) counts as the person's")
+    }
+    XCTAssertEqual(secondsSinceMenuPressInput { $0 == .mouseMoved || $0 == .leftMouseDragged ? 0.01 : 1_000 }, 1_000, "a move is not read by type")
+  }
+
+  /// A scroll or gesture (any of the hands-on kinds) while the watch runs ends it as a key does.
+  func testAScrollOrGestureEndsTheWatch() {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let watches = AfterActionWatches()
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
+    seam.advance(200)
+    seam.secondsSinceSwitchInput = secondsSinceMenuPressInput { $0.rawValue == 31 ? 0.05 : 1_000 }  // a swipe to the app's Space
+    seam.frontmost = target
+    seam.advance(menuPressRepairWindowMs)
+    XCTAssertEqual(seam.reactivated, [], "the person's swipe is theirs")
+  }
+
+  /// A real move (the cursor more than `menuPressMoveTolerance` from where it was at the press) is the person's; an
+  /// event that moves nothing, or a cursor that cannot be read, is not.
+  func testACursorMovedFromThePressEndsTheWatchAndAnUnmovedOneDoesNot() {
+    let at = CGPoint(x: 500, y: 400)
+    for (moved, ends) in [(CGPoint(x: 510, y: 400), true), (CGPoint(x: 502, y: 401), false), (at, false)] {
+      let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+      seam.cursorLocation = at
+      let watches = AfterActionWatches()
+      watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: at, system: seam.system)
+      seam.advance(200)
+      seam.cursorLocation = moved
+      seam.frontmost = target
+      seam.advance(10)
+      XCTAssertEqual(seam.reactivated, ends ? [] : [user], "cursor at \(moved)")
+    }
+    let unread = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let unreadWatches = AfterActionWatches()
+    unreadWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: unread.clock, cursorAtPress: at, system: unread.system)
+    unread.frontmost = target
+    unread.advance(10)
+    XCTAssertEqual(unread.reactivated, [user], "a cursor that cannot be read counts no move")
   }
 }

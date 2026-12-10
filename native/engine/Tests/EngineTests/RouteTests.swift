@@ -1999,6 +1999,8 @@ final class GuardSeam {
   var secondsSincePress: Double = 1_000
   /// Seconds since the person's last key, button or modifier change (#683's menu press watch); none by default.
   var secondsSinceSwitchInput: Double = 1_000
+  /// Where the cursor is (#683's menu press watch); none by default.
+  var cursorLocation: CGPoint?
   /// When the person last pressed a key, and a mouse button, on the fake clock (route 4's readings after its restore,
   /// #654); never by default.
   var keyPressedAt: Double?
@@ -2114,6 +2116,7 @@ final class GuardSeam {
     system.secondsSinceInput = { self.secondsSinceInput }
     system.secondsSincePress = { self.secondsSincePress }
     system.secondsSinceSwitchInput = { self.secondsSinceSwitchInput }
+    system.cursorLocation = { self.cursorLocation }
     system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
     system.secondsSinceButtonPress = { self.buttonPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
     system.holdScreenUpdates = { stamp in

@@ -10111,11 +10111,16 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     window raised; the menu's activation restores by activation only), its repairs keyed by the press's end. Five
     differences from the other watches, each the menu's: its window is `menuPressRepairWindowMs`, 3 s, not 1 s, since
     the steals measured came up to 872 ms after the press (run 48524142951) and a slower app or machine shows its
-    window later, while the watch costs the press nothing; the person's input that ends it is a key,
-    button or modifier going down or up (`secondsSinceSwitchInput`; a Command released ends a Command-Tab), since a
-    move or a scroll cannot switch the app, and any HID event ended a watch just as
-    Finder took the front on a runner where no one touched the mouse (run 48521873306, 768 ms after the press); a
-    request that only observes
+    window later, while the watch costs the press nothing; the person's hands on the machine end it, so it never
+    undoes a switch they made (the coordinator's ruling on PR #685): a key, mouse button or modifier going down or up
+    (a Command released ends a Command-Tab), a scroll wheel, and the trackpad's gestures and Mission Control's swipes
+    (`menuPressInputTypes`: AppKit's types 18 to 20 and 29 to 32, the Dock's control among them), and a mouse move, read
+    not by its event but by the cursor found more than 4 pt (`menuPressMoveTolerance`) from where it was at the press.
+    Not any HID event: one ended a watch just as Finder took the front on a runner where no one touched the machine
+    (run 48521873306, 768 ms after the press), and a move's event cannot be told from it by its type, nor cheaply by
+    its source (the HID state's per-type timer keeps no source); the cursor's position can, since an event that moved
+    nothing leaves it where it was. Whether the HID state times every gesture type is not read live (no runner has a
+    trackpad); a type it does not time counts nothing, as before; a request that only observes
     (`observingMethods`: get_app_state, list_apps, resolve_app) leaves it running, since an agent's observation at once
     after the press settles for 250 ms or more, past the steal; a refused re-activation and a sample that reads no app
     in front do not end it; and a watch already live when the press returns (a synthesized item click's own) is kept.

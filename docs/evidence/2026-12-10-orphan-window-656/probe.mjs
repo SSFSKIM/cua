@@ -15,7 +15,7 @@
 //              another session, opens no window.
 //   2. restart Chrome closed (Browser.close) and started again on the same profile and directory: which script runs
 //              now is recorded; if still the stale one, 1's checks again.
-//   3. reload  chrome.runtime.reload(), what chrome://extensions' reload does: the worker runs this checkout's script;
+//   3. reload  chrome://extensions' reload (developerPrivate.reload, what its button calls): the worker runs this checkout's script;
 //              createTab opens cua's window on the session's tab, and the turn's end closes it. And Chrome's own answer
 //              to windows.create {focused: false, url} on macOS (the ticket's other candidate), five times.
 // Exit 0 when every check held.
@@ -175,17 +175,41 @@ try {
   host.sock.destroy();
 
   // 3. the remedy: reload (chrome://extensions' reload button)
-  await inWorker('setTimeout(() => chrome.runtime.reload(), 100), true');
+  // the person's reload: chrome://extensions' reload button (developerPrivate.reload), with no DevTools session on the
+  // worker (one could hold the old version)
+  await dt('Target.detachFromTarget', {sessionId: workerSession}).catch(() => {});
   workerSession = null;
-  await sleep(1500);
-  const workers = async () => (await dt('Target.getTargets')).targetInfos.filter(t => t.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)).map(t => `${t.type} ${t.url}`);
-  host = await hostPeer(20_000).catch(() => null);
+  const page = async url => {
+    const {targetId} = await dt('Target.createTarget', {url, newWindow: false, background: true});
+    const {sessionId} = await dt('Target.attachToTarget', {targetId, flatten: true});
+    const evaluate = async expression => {
+      const r = await dt('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true}, sessionId);
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    };
+    await until(`${url} loaded`, async () => (await evaluate('document.readyState')) === 'complete', 15_000);
+    return {targetId, evaluate};
+  };
+  const extensionsPage = await page('chrome://extensions');
+  const reloaded = await until('developerPrivate', () => extensionsPage.evaluate(`typeof chrome.developerPrivate?.reload === 'function'
+    ? chrome.developerPrivate.reload('${EXTENSION_ID}', {failQuietly: false}).then(() => 'reloaded', e => 'refused: ' + e.message) : null`), 15_000);
+  note('reload', `chrome://extensions reload: ${reloaded}`);
+  await dt('Target.closeTarget', {targetId: extensionsPage.targetId}).catch(() => {});
+  const extTargets = async () => (await dt('Target.getTargets')).targetInfos.filter(t => t.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)).map(t => `${t.type} ${t.url}`);
+  host = await hostPeer(30_000).catch(() => null);
   if (!host) {
-    note('reload', `no host 20 s after the reload; the extension's targets: ${JSON.stringify(await workers())}; sockets: ${JSON.stringify(readdirSync(sockDir))}`);
-    // what the person's next look does: the popup asks the worker for its status, which starts a worker that is not running
-    await dt('Target.createTarget', {url: `chrome-extension://${EXTENSION_ID}/popup.html`, newWindow: false, background: true});
-    host = await hostPeer(30_000).catch(() => null);
-    note('reload', `after opening the popup page: host ${host ? 'up' : 'still none'}; targets: ${JSON.stringify(await workers())}`);
+    note('reload', `no host 30 s after the reload; the extension's targets: ${JSON.stringify(await extTargets())}; sockets: ${JSON.stringify(readdirSync(sockDir))}`);
+    const internals = await page('chrome://serviceworker-internals/?devtools');
+    await sleep(2000);
+    const text = await internals.evaluate(`document.body.innerText`).catch(e => `unread: ${e.message}`);
+    const mine = String(text).split(/\n(?=Scope:)/).filter(block => block.includes('${EXTENSION_ID}')).join('\n---\n');
+    note('reload', `serviceworker-internals for the extension: ${JSON.stringify(mine.slice(0, 1500))}`);
+    const pop = await page(`chrome-extension://${EXTENSION_ID}/popup.html`);
+    const regs = await pop.evaluate(`navigator.serviceWorker.getRegistrations().then(rs => rs.map(r => ({scope: r.scope, active: r.active?.state ?? null, installing: r.installing?.state ?? null, waiting: r.waiting?.state ?? null})))`).catch(e => `error: ${e.message}`);
+    const status = await pop.evaluate(`chrome.runtime.sendMessage({type: 'cua.status'}).then(r => JSON.stringify(r), e => 'error: ' + e.message)`).catch(e => `error: ${e.message}`);
+    note('reload', `registrations ${JSON.stringify(regs)}; worker status ${status}`);
+    host = await hostPeer(20_000).catch(() => null);
+    note('reload', `after the popup: host ${host ? 'up' : 'still none'}; targets ${JSON.stringify(await extTargets())}`);
     if (!host) throw new Error('no host after the reload');
   }
   await countCreated();

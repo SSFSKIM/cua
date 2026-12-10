@@ -968,6 +968,25 @@ No new npm dependencies.
   takes the focus) and reusing the window's New Tab page as the first tab (a chrome:// page the debugger cannot attach
   to, and no primitive navigates it). An install on 0.3.0 (a Store install until the owner publishes 0.4.0, a Linux
   VM's self-hosted CRX) keeps the earlier placement until it is updated.
+- Decision (2026-12-10, #656; host only, extension unchanged at 0.4.0; plugin 0.33.14): a `windows.create {url}`
+  answered without its `tabId` is a worker older than its manifest. The host closes the window it just opened (by its
+  tabs: `tabs.query` and `tabs.remove`, which every extension version offers), refuses the create with "the cua
+  extension's service worker is older than its manifest (<version>): … Reload the cua extension at chrome://extensions
+  (its reload button), then try again", refuses every later create of that host before it opens a window, and writes
+  the reason into its status (`staleWorker`), which `cua doctor`'s `chrome.hosts.live` reports as a warning. Cause
+  (docs/evidence/2026-12-10-orphan-window-656/, hosted run 48562836663): `a138e6408` raised the manifest to 0.4.0
+  while `windows.create` still ignored `url` and answered `{id}` alone, and the fix wave changed the handler without
+  raising the version; Chrome keeps running the script it registered while the manifest's version is unchanged, across
+  an in-place update of the files and across a Chrome restart (Chromium `ServiceWorkerTaskQueue::ActivateExtension`),
+  and the hello's version is the manifest's (`getManifest()`), so a stale worker says 0.4.0. Only a reload or a version
+  change registers the script again; the reload was shown to give a working `createTab`. Chrome answering
+  `{focused: false, url}` without its tab, the other candidate, did not happen (5 of 5). Refusing, not falling back
+  to the placement in the person's window: there a created tab's renderer is starved on Chrome 158 (#626's rationale),
+  the stale worker is code from an intermediate commit whose other primitives are not trusted either, and one reload
+  fixes it for good. Not done: a proactive check at hello (the hello cannot tell a stale worker from a current one
+  without the worker reporting its own script; an extension change, and only unpacked loads can go stale, since every
+  packed release changes the version). The rule this leaves: a change to `extension/background.js`'s behaviour raises
+  the manifest's version in the same commit, on a branch too, or an unpacked load of that branch keeps the old script.
 
 ## Outcomes & Retrospective
 

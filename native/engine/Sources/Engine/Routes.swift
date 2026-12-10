@@ -788,20 +788,25 @@ func webAreaPressDecision<Element>(_ control: Element, walkedRole: String, fresh
 ///
 /// `goneIsSuccess` (#664's route-1 callers, where main answered success for every accepted press): a value that no
 /// longer reads after the press (the control went away with it) answers success; only a readable, unchanged value is
-/// unconfirmed. #282's web-area route keeps its rule, unreadable after readable being unconfirmed.
+/// unconfirmed. #282's web-area route keeps its rule, unreadable after readable being unconfirmed; there #665's `gone`
+/// is asked of a value that no longer reads, and a control it finds gone answers `pressTargetGone` instead, still
+/// clickUnconfirmed, saying the control left the page.
 func pressConfirmingValue(app: String, checksValue: Bool, role: String? = nil, unconfirmed: EngineError? = nil, goneIsSuccess: Bool = false,
+                          gone: () -> TargetGone? = { nil },
                           readValue: () -> String?, now: () -> Double, sleep: (Double) -> Void, press: () throws -> Void) throws {
   guard checksValue else { return try press() }
   let baseline = readValue()
   try press()
   let refusal = unconfirmed ?? pressUnconfirmed(app)
+  // A value that no longer reads after a readable one: the control gone, when that can be shown, else as before.
+  func unreadable() -> EngineError { gone().map { pressTargetGone(app, $0) } ?? refusal }
   // Selected before and still selected after: pressing it again changes nothing it can show. One deselected meanwhile
   // (an asynchronous switch before the press) is not the requested state; one that no longer reads (the control gone
   // with the press) answers as the press did.
   if role == kAXRadioButtonRole, baseline == "1" {
     let after = readValue()
     if after == "1" || (after == nil && goneIsSuccess) { return }
-    throw refusal
+    throw after == nil ? unreadable() : refusal
   }
   guard let before = baseline else { throw refusal }
   // Only a value that still reads, and reads unchanged, is unconfirmed: a control that no longer reads after an
@@ -814,7 +819,7 @@ func pressConfirmingValue(app: String, checksValue: Bool, role: String? = nil, u
   let after = readValue()
   if after == nil && goneIsSuccess { return }
   if let after, after != before { return }
-  throw refusal
+  throw after == nil ? unreadable() : refusal
 }
 
 /// #664: `clickUnconfirmed` for a route-1 element click on a checkbox or radio button whose value did not change.

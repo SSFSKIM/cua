@@ -319,10 +319,17 @@ func pagePressHeld<Element>(_ target: PagePressTarget<Element>, reads: PagePress
 }
 
 /// The press's answer (ruling 1647: a press that could have been swallowed never answers as delivered): the press, then
-/// the element and its document watched (`pagePressHeld`); either changed answers `clickUnconfirmed`.
-func pagePressConfirmed(app: String, press: () throws -> Void, held: () -> Bool) throws {
+/// the element and its document watched (`pagePressHeld`); either changed answers `clickUnconfirmed`. #665: when the
+/// document still holds and the element is shown gone (`gone`, asked only then), the answer says so (`pressTargetGone`).
+func pagePressConfirmed(app: String, press: () throws -> Void, held: () -> Bool, gone: () -> TargetGone? = { nil }) throws {
   try press()
-  guard held() else { throw pagePressPageChanged(app) }
+  guard held() else { throw gone().map { pressTargetGone(app, $0) } ?? pagePressPageChanged(app) }
+}
+
+/// #665: whether the pressed element's page still reads as the same loaded document (`pagePressHeld`'s document checks
+/// alone), so an element gone from it left that page rather than going with a new document.
+func pagePressDocumentHolds<Element>(_ target: PagePressTarget<Element>, reads: PagePressReads<Element>) -> Bool {
+  reads.role(target.webArea) == "AXWebArea" && reads.loaded(target.webArea) == true && reads.busy(target.webArea) != true
 }
 
 /// The page press's answer when its element left the page, or the page began replacing its document, as it was pressed.

@@ -9976,6 +9976,50 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     Unit tests: ScreenshotFittedSizeTests and ScreenshotLimitSettingTests (engine-swift), test/mcp-image-label.test.mjs,
     test/native-matrix/screenshot-cap.test.mjs. Engine 0.4.8, plugin 0.33.9 (#670 holds 0.4.7 and 0.33.8).
   Date/Author: 2026-12-09, cursor235's builder for #657.
+- Decision (#665, 2026-12-09; the dogfood run of 2026-12-06 driving MAWS, `MAWS/plugin/cua/dogfood-feedback/peers-m5-gui.md`):
+  **an answer that cannot confirm an action because its target is gone says the target is gone; an empty
+  contenteditable's lone newline is not a mismatch.** Engine 0.4.9, plugin 0.33.10.
+  - Gone, not unchanged (TargetGone.swift): a click whose control no longer read after the press answered "the
+    control's value did not change" (a tab's Close button, which closed the tab), and a set_value whose field the app
+    replaced answered "the field could not be found again". Both stay unconfirmed, since nothing can read an effect on
+    a target that is no longer there, and keep their codes (`clickUnconfirmed`, `valueUnconfirmed`), which agents and
+    tests key on. What changes is what they say: on positive evidence only, the handle reading kAXErrorInvalidUIElement
+    or its parent no longer listing it, the sentence says the control was gone from the page just after the press, or
+    the field was removed or replaced, often the action's own effect, so observe; and the meta carries `targetGone`
+    ("removed" | "replaced"; the service passes it as cua/targetGone, reset per call). "replaced" needs the former
+    place: set_value's from the observation (`Revision.formerPlace`: the parent, and its children when the walk kept
+    all of them), and a new element of the field's role among that parent's children now. A click reads only its
+    control's parent before the press (one AX read, value-checked roles and the page press only), so it says
+    "removed". Without the evidence every answer is main's, word for word.
+  - Where: #282's web-area press on a value-checked role (`pressConfirmingValue`'s `gone`, asked only of a value that
+    stopped reading); the page press's document watch (`pagePressConfirmed`'s `gone`, asked only when the web area
+    still reads the same loaded document, so a navigation keeps ruling 1647's sentence); set_value's re-check
+    (`confirmingWrittenValue`'s `gone`, asked only once the re-fetch failed). The page press's sentence keeps 1647's
+    caution: a page re-rendering the control as it was pressed can also leave the click unreached. Route-1 presses
+    (`goneIsSuccess`) still answer a gone control as success, as since #664; nothing that confirms on main is asked.
+  - The empty line (`readbackEmptyLineExpected`): an AXTextArea whose value read exactly "\n" before typing, with a
+    caret (no selection) at either end of it, may read the typed text alone afterwards, accepted beside the expected
+    value, never in its place, and only with the caret read right after the text, then a value read after that caret
+    read (literal, recorded `emptyLine: true`, and concealed alike: a field with a placeholder line of its own reads the
+    typed text alone for text whose ending Return was dropped, the medium review's finding 1). Typed text that is empty
+    or only that newline takes no such candidate. A
+    textarea that truly holds one newline and loses it as text is typed would read as confirmed: no app was seen to do
+    that, and the role alone cannot tell a textarea from a contenteditable.
+  - Hosted proof, the dispatch-only gate `confirmation` (scripts/native-matrix/confirmation-hosted.mjs): the frameless
+    Electron fixture on a loopback page behind TextEdit, the engine's own client in shared mode, each cell twice from a
+    fresh page. Run 48442156110 on 53e12d1ea, PASS 22/22: a role=tab that removes itself on click, clicked at its point
+    (#282's element route, AXRadioButton) and a div that does (the page press), each `clickUnconfirmed` with targetGone
+    "removed", the page having seen the click; set_value into a field the page replaces as its value arrives,
+    `valueUnconfirmed` with targetGone "replaced", the value in the new field; type_text into `<p><br></p>`, its value
+    read "\n" before, confirmed with `emptyLine`. Controls, each success with no targetGone: a tab that selects itself,
+    a plain button, a counting div (the page press), a plain field, an empty contenteditable with no line (it reads
+    ""), one holding text, a textarea. Unit tests: TargetGoneTests, TypeReadbackTests (the empty line and its
+    non-cases), test/services-engine-service.test.mjs, test/native-matrix/confirmation.test.mjs.
+  - The medium review of 7fb7b9a39..16e94e46b: the literal empty line confirmed without the caret (fixed, above); the
+    search for a replacement read every new child's role (fixed: at most `targetGoneRoleReads`, 16, then "removed");
+    "replaced" judged against the observation's siblings rather than the write's (deferred, tech-debt-tracker.md: only
+    the label can be off, and a read before every write would slow set_value).
+  Date/Author: 2026-12-09, cursor235's builder for #665.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background

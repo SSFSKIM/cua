@@ -42,6 +42,9 @@ struct EngineError: Error, @unchecked Sendable {
   /// A userIntervened answer's account (#212, Intervention.swift), which `withMeta` completes from the input meta; never
   /// on the wire itself, only as the meta's `interruption`.
   var interruption: Interruption? = nil
+  /// #665 (TargetGone.swift): an unconfirmed answer's target seen gone after the action, which `withMeta` puts in the
+  /// meta as `targetGone`.
+  var targetGone: TargetGone? = nil
 
   init(_ vendor: VendorCode, _ message: String, extra: [String: Any] = [:]) {
     self.code = vendor.rawValue

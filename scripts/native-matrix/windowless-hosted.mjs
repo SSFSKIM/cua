@@ -58,6 +58,9 @@ const PASTEBOARD = 'cua-659 pasteboard marker';
 export const SAMPLES = 30;
 // #683: how many more times the windowed Finder's New Finder Window runs after its control.
 export const MENU_REPEATS = 6;
+// The engine's menu press watch runs this long after the press (Activation.swift menuPressRepairWindowMs): each menu cell
+// waits it out, so the next cell's own activation of either app is never answered by the last one's watch.
+export const MENU_WATCH_MS = 3_000;
 export const NO_WINDOW_LINE = /\n\[no open window: \S.* is running with no open window, so there is nothing to show or click in and no screenshot\. Open one through its menu bar below/;
 export const REFUSAL = what => `has no open window, so there is nowhere for ${what} to go; nothing was sent. Open a window through its menu bar (getAXState lists it), then observe again.`;
 // The inputs refused on a windowless handle, each with what its refusal names.
@@ -375,6 +378,7 @@ async function cells({out}) {
       // What the after-action watch repaired on the connection (#683), read by an observation after the window.
       const after = await observe(app, false);
       m.repairs = after.ok ? after.result.afterActionRepairs ?? null : after.errorName;
+      await sleep(Math.max(0, m.at.pressed + MENU_WATCH_MS + 200 - Date.now()));
       m.front = frontKept(watch.lines, {from, to, person: front});
       m.end = frontAtEnd(watch.lines, {from, to, person: front});
       m.timeline = watch.lines.filter(l => l.t >= from - 200 && l.t <= to).map(l => ({t: l.t, front: l.front, cps: l.cps, top: l.top}));

@@ -40,13 +40,15 @@ final class MenuPressWatchTests: XCTestCase {
     let actions = try XCTUnwrap(watches.wire?["actions"] as? [[String: Any]])
     XCTAssertEqual(actions.first?["postedAt"] as? Int, Int(GuardSeam.unixEpoch) + Int(pressedAt))
     XCTAssertEqual(actions.first?["latencyMs"] as? Double, 310, "the first sample after the steal")
-    seam.advance(menuPressRepairWindowMs - 400)
-    XCTAssertTrue(watches.watching, "past route 3's 1 s, still watching")
-    seam.advance(400)
+    seam.advance(2_000)  // past route 3's 1 s: a slower window's app takes the front at about 2.3 s
+    seam.frontmost = target
+    seam.advance(10)
+    XCTAssertEqual(seam.reactivated, [user, user], "put back past route 3's 1 s")
+    seam.advance(menuPressRepairWindowMs)
     XCTAssertFalse(watches.watching, "ended at the menu press's window")
     seam.frontmost = target
     seam.advance(menuPressRepairWindowMs)
-    XCTAssertEqual(seam.reactivated, [user], "nothing after the window")
+    XCTAssertEqual(seam.reactivated, [user, user], "nothing after the window")
   }
 
   /// The observation an agent sends at once after the press settles past the moment the window shows: a request that
@@ -96,7 +98,7 @@ final class MenuPressWatchTests: XCTestCase {
     let personWatches = AfterActionWatches()
     personWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: person.clock, system: person.system)
     person.advance(100)
-    person.secondsSincePress = 0.05  // the person clicked the target's new window
+    person.secondsSinceSwitchInput = 0.05  // the person clicked the target's new window
     person.frontmost = target
     person.advance(menuPressRepairWindowMs)
     XCTAssertEqual(person.reactivated, [], "the person's input since the press is theirs")
@@ -164,7 +166,7 @@ final class MenuPressWatchTests: XCTestCase {
     let watches = AfterActionWatches()
     let pressBegan = seam.clock
     seam.advance(40)  // the press's AX call
-    seam.secondsSincePress = 0.02  // the person clicked 20 ms ago, inside the press
+    seam.secondsSinceSwitchInput = 0.02  // the person clicked 20 ms ago, inside the press
     seam.frontmost = target
     watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, system: seam.system)
     seam.advance(menuPressRepairWindowMs)

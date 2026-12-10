@@ -220,6 +220,13 @@ struct ActivationSystem {
   /// The same reading split in two, for route 4's reading after its restore (#654): seconds since the last key down, and
   /// since the last mouse button down, machine-wide on the HID system state.
   var secondsSinceKeyPress: () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) }
+  /// Seconds since the last key or mouse button going down or up, or a modifier changing (a Command released ends a
+  /// Command-Tab), machine-wide on the HID system state; moves and scrolls do not count: the person's own switch of app,
+  /// which ends a menu press's watch (#683).
+  var secondsSinceSwitchInput: () -> Double = {
+    [CGEventType.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp]
+      .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+  }
   var secondsSinceButtonPress: () -> Double = {
     [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown]
       .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
@@ -1080,9 +1087,9 @@ final class AfterActionWatch: @unchecked Sendable {
   private let repairWindow: RepairWindow?
   /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`), and neither
   /// does a sample that reads no app in front or a re-activation refused (both possible while the app's own activation
-  /// is still landing): it samples on to its window's end. The person's input that ends it is a key or button press
-  /// (`secondsSincePress`), the only input that can be their own switch of app: any HID event (a move) ended it in run
-  /// 48521873306 just as Finder took the front, on a runner where no one moves the mouse.
+  /// is still landing): it samples on to its window's end. The person's input that ends it is a key, button or modifier
+  /// (`secondsSinceSwitchInput`), the only input that can be their own switch of app: any HID event (a move) ended it
+  /// in run 48521873306 just as Finder took the front, on a runner where no one moves the mouse.
   fileprivate let afterMenuPress: Bool
   /// The re-activations this watch had refused (a menu press's, which samples on after one).
   private var refusals = 0
@@ -1147,7 +1154,7 @@ final class AfterActionWatch: @unchecked Sendable {
       return true
     }
     endReason = "personActed"
-    let sinceInput = afterMenuPress ? system.secondsSincePress() : system.secondsSinceInput()
+    let sinceInput = afterMenuPress ? system.secondsSinceSwitchInput() : system.secondsSinceInput()
     guard sinceInput * 1000 >= system.now() - inputSince else { return false }  // the person acted
     if targetFront {
       endReason = "refused"

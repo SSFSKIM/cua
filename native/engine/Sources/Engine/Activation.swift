@@ -1073,10 +1073,13 @@ final class AfterActionWatch: @unchecked Sendable {
   private let posted: Double
   private let postedAt: Int64
   private let repairWindow: RepairWindow?
+  /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`).
+  fileprivate let outlivesObservations: Bool
   private weak var sink: AfterActionWatches?
 
   fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
-                   postedAt: Int64, repairWindow: RepairWindow?, sink: AfterActionWatches) {
+                   postedAt: Int64, repairWindow: RepairWindow?, outlivesObservations: Bool = false, sink: AfterActionWatches) {
+    self.outlivesObservations = outlivesObservations
     self.system = system
     self.user = user
     self.pid = pid
@@ -1147,8 +1150,15 @@ final class AfterActionWatches: @unchecked Sendable {
   /// Ends the live watch, waiting out its sample in progress: no repair starts once this returns. Every request that
   /// acts or observes on the connection calls it first (Methods.swift `execute`), as does every pointer action; a closed
   /// connection's watch is ended by the next such request on any connection (`ClosedConnectionWatches`, #237).
-  func cancel() {
+  func cancel() { cancel(observing: false) }
+
+  /// `cancel()`, but for a request that only observes (`observing`: get_app_state, list_apps, resolve_app), which leaves a
+  /// menu press's watch running (#683): the observation an agent commonly sends at once after the press settles for
+  /// 250 ms or more, past the moment the item's window shows and its app takes the front, and it posts nothing a watch
+  /// could misread. Any other watch ends as before.
+  func cancel(observing: Bool) {
     let (watch, done) = lock.withLock { () -> (AfterActionWatch?, (() -> Void)?) in
+      if observing, live?.outlivesObservations == true { return (nil, nil) }
       defer { live = nil; whenEnded = nil }
       return (live, whenEnded)
     }
@@ -1163,6 +1173,18 @@ final class AfterActionWatches: @unchecked Sendable {
       whenEnded = done
       return true
     }
+  }
+
+  /// #683: the watch after a press on an item of the recorded menu, which ends the menu interaction (MenuSpan.swift): an
+  /// item that opens a window (File > New) has its app take the front as the window shows, about 0.3 s after the press,
+  /// and nothing else is watching by then. The watch runs from the press's end under its own rules (the repair window,
+  /// the person's input, a third app in front, a refused re-activation, the next request's cancel unless it only
+  /// observes), keeping `user` (the app frontmost as the press began) in front of `pid` by re-activation alone: no window
+  /// of the user's is raised, since the menu's activation restores by activation only. Its repairs are keyed by the
+  /// press's end (Unix ms).
+  func watchAfterMenuPress(user: pid_t, pid: pid_t, system: ActivationSystem = ActivationSystem()) {
+    begin(AfterActionWatch(system: system, user: GuardedUser(pid: user, window: nil), pid: pid, appPid: pid, window: nil, layerBefore: nil,
+                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, outlivesObservations: true, sink: self))
   }
 
   fileprivate func begin(_ watch: AfterActionWatch) {

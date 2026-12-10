@@ -1074,16 +1074,21 @@ final class AfterActionWatch: @unchecked Sendable {
   private let posted: Double
   private let postedAt: Int64
   private let repairWindow: RepairWindow?
-  /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`).
-  fileprivate let outlivesObservations: Bool
+  /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`), and neither
+  /// does a sample that reads no app in front or a re-activation refused (both seen while the app's own activation is
+  /// still landing): it samples on to its window's end. Run 48511831316 lost the front once, with no repair, to one of
+  /// those or another end its records could not name.
+  fileprivate let afterMenuPress: Bool
+  /// The re-activations this watch had refused (a menu press's, which samples on after one).
+  private var refusals = 0
   /// The person's input from this time on (the system's clock) ends the watch: `posted`, but for a menu press's watch
   /// the press's start, so a click the person made while the press ran is theirs too (#683's review).
   private let inputSince: Double
   private weak var sink: AfterActionWatches?
 
   fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
-                   postedAt: Int64, repairWindow: RepairWindow?, outlivesObservations: Bool = false, inputSince: Double? = nil, sink: AfterActionWatches) {
-    self.outlivesObservations = outlivesObservations
+                   postedAt: Int64, repairWindow: RepairWindow?, afterMenuPress: Bool = false, inputSince: Double? = nil, sink: AfterActionWatches) {
+    self.afterMenuPress = afterMenuPress
     self.inputSince = inputSince ?? posted
     self.system = system
     self.user = user
@@ -1112,9 +1117,9 @@ final class AfterActionWatch: @unchecked Sendable {
   /// Why the watch ended, for a menu press's (#683): a debug line on the engine's log, read by the hosted gate.
   private var endReason = "cancelled"
   private func endedLog() {
-    guard outlivesObservations else { return }
-    let reason = endReason, elapsed = system.now() - posted, user = user.pid, pid = pid
-    watchLog.debug("menu press watch ended: \(reason, privacy: .public) after \(elapsed, format: .fixed(precision: 1)) ms (user \(user), target \(pid))")
+    guard afterMenuPress else { return }
+    let reason = endReason, elapsed = system.now() - posted, user = user.pid, pid = pid, refusals = refusals
+    watchLog.debug("menu press watch ended: \(reason, privacy: .public) after \(elapsed, format: .fixed(precision: 1)) ms (user \(user), target \(pid), \(refusals) refused)")
   }
 
   /// One sample and its repair; false when the watch ends.
@@ -1127,6 +1132,7 @@ final class AfterActionWatch: @unchecked Sendable {
     let targetFront: Bool
     if front != user.pid {
       endReason = "thirdApp \(front.map(String.init) ?? "none")"
+      if front == nil && afterMenuPress { return true }  // no app in front for a moment: sampled again
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
     } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id, layerBefore) }) {
@@ -1138,7 +1144,10 @@ final class AfterActionWatch: @unchecked Sendable {
     guard system.secondsSinceInput() * 1000 >= system.now() - inputSince else { return false }  // the person acted
     if targetFront {
       endReason = "refused"
-      guard system.reactivate(user.pid) else { return false }  // refused: no repair, and the watch ends
+      guard system.reactivate(user.pid) else {  // refused: no repair; the watch ends, a menu press's samples on
+        refusals += 1
+        return afterMenuPress
+      }
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
       return true
     }
@@ -1177,7 +1186,7 @@ final class AfterActionWatches: @unchecked Sendable {
   /// could misread. Any other watch ends as before.
   func cancel(observing: Bool) {
     let (watch, done) = lock.withLock { () -> (AfterActionWatch?, (() -> Void)?) in
-      if observing, live?.outlivesObservations == true { return (nil, nil) }
+      if observing, live?.afterMenuPress == true { return (nil, nil) }
       defer { live = nil; whenEnded = nil }
       return (live, whenEnded)
     }
@@ -1197,7 +1206,7 @@ final class AfterActionWatches: @unchecked Sendable {
   /// #683: the watch after a press on an item of the recorded menu, which ends the menu interaction (MenuSpan.swift): an
   /// item that opens a window (File > New) has its app take the front as the window shows, about 0.3 s after the press,
   /// and nothing else is watching by then. The watch runs from the press's end under its own rules (the repair window,
-  /// the person's input, a third app in front, a refused re-activation, the next request's cancel unless it only
+  /// the person's input, a third app in front, the next request's cancel unless it only
   /// observes), keeping `user` (the app frontmost as the press began) in front of `pid` by re-activation alone: no window
   /// of the user's is raised, since the menu's activation restores by activation only. Its repairs are keyed by the
   /// press's end (Unix ms); the person's input since `pressBegan` (the system's clock, the request's start) ends it.
@@ -1206,7 +1215,7 @@ final class AfterActionWatches: @unchecked Sendable {
   func watchAfterMenuPress(user: pid_t, pid: pid_t, pressBegan: Double, system: ActivationSystem = ActivationSystem()) {
     guard !watching else { return }
     begin(AfterActionWatch(system: system, user: GuardedUser(pid: user, window: nil), pid: pid, appPid: pid, window: nil, layerBefore: nil,
-                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, outlivesObservations: true,
+                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, afterMenuPress: true,
                            inputSince: pressBegan, sink: self))
   }
 

@@ -79,8 +79,8 @@ final class MenuPressWatchTests: XCTestCase {
     XCTAssertFalse(refusalWatches.watching, "an observation ends any other watch, as before")
   }
 
-  /// The watch's own rules hold: the next request's cancel, the person's input, a third app in front and a refused
-  /// re-activation each end it with no repair after.
+  /// The watch's own rules hold: the next request's cancel, the person's input and a third app in front each end it with
+  /// no repair after.
   func testTheWatchEndsOnItsOwnRules() {
     let cancelled = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let cancelledWatches = AfterActionWatches()
@@ -109,13 +109,37 @@ final class MenuPressWatchTests: XCTestCase {
     third.advance(deliveryRepairWindowMs)
     XCTAssertEqual(third.reactivated, [], "a third app in front is the person's")
 
-    let refused = GuardSeam(frontmost: user, reactivates: false)
+  }
+
+  /// Unlike route 3's other watches, a menu press's samples on after a refused re-activation and after a sample that
+  /// reads no app in front, both seen while the app's own activation lands: the next accepted re-activation repairs.
+  func testARefusedReactivationOrNoFrontDoesNotEndTheMenuPressWatch() throws {
+    let refused = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    refused.reactivationRefused = [user]
     let refusedWatches = AfterActionWatches()
     refusedWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: refused.clock, system: refused.system)
     refused.frontmost = target
-    refused.advance(deliveryRepairWindowMs)
-    XCTAssertEqual(refused.reactivated, [user], "one refused re-activation, then the watch ends")
+    refused.advance(25)
+    XCTAssertEqual(refused.reactivated, [user, user], "refused at each sample, still watching")
+    XCTAssertTrue(refusedWatches.watching)
     XCTAssertNil(refusedWatches.wire, "a refused re-activation is no repair")
+    refused.reactivationRefused = []
+    refused.advance(10)
+    XCTAssertEqual(refused.frontmost, user)
+    XCTAssertEqual(refusedWatches.wire?["repairs"] as? Int, 1)
+    refused.advance(deliveryRepairWindowMs)
+    XCTAssertFalse(refusedWatches.watching, "still ended at its window")
+
+    let none = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let noneWatches = AfterActionWatches()
+    noneWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: none.clock, system: none.system)
+    none.frontmost = nil
+    none.advance(30)
+    XCTAssertTrue(noneWatches.watching, "no app in front is no third app")
+    none.frontmost = target
+    none.advance(10)
+    XCTAssertEqual(none.reactivated, [user])
+    XCTAssertEqual(none.frontmost, user)
   }
 
   /// The person's input while the press ran (their click on the target's window, say) is theirs: the watch, begun as

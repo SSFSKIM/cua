@@ -58,6 +58,14 @@
 //   js, js_reset and end_task arriving while it stops wait for it, then run as on a fresh connection's runtime: the
 //   next js or js_reset launches one and its result opens with a notice that the runtime restarted after idling and
 //   its REPL state is gone. A stop whose teardown is unconfirmed makes the connection's close code 1.
+// - One delivery of cua's API documents per connection (#666): on cua's own host a successful js result names the
+//   documents it carries (`_meta['cua/documents']`, name -> digest; stripped here), and the connection remembers them
+//   with the runtime generation that delivered them. Every js and js_reset to a later runtime carries the earlier
+//   runtimes' documents in its request metadata (`cua/deliveredDocuments`, which a client cannot set), and cua's facade
+//   withholds a document it would write again with the same text (src/cua-api/bootstrap-emitter.mjs);
+//   `cua.rewriteDocumentation()` still writes it. The restart notice then says so in one line and names that call.
+//   Within one runtime a kernel reset (js_reset, a cell's timeout, a kernel exit) delivers them again, as the vendor's
+//   host does, which the parity suites pin.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
 // reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
@@ -80,7 +88,8 @@ import {configuredBackends, startClientBackends} from '../chrome/client-mode.mjs
 import {realHome} from '../runtime/layout.mjs';
 import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
 import {jsonLine, lines} from '../repl-host/jsonl.mjs';
-import {DEFERRED_DOCUMENTS_SENTENCE} from '../repl-host/results.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../repl-host/results.mjs';
+import {DELIVERED_DOCUMENTS_META} from '../cua-api/bootstrap-emitter.mjs';
 
 // The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
 // running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
@@ -108,6 +117,13 @@ const idleText = ms => (ms % 60_000 === 0 ? `${ms / 60_000} min` : `${ms / 1000}
 const restartNotice = (ms, deferred) => `cua: the runtime was stopped after ${idleText(ms)} without a tool call and has restarted for this call. `
   + 'Its REPL state is gone (variables, app handles, browser tabs and anything bound to them): rebind what you need from the API document '
   + (deferred ? 'that comes with your next successful call\'s result.' : 'below.');
+// The notice when the restarted runtime withheld cua's API document the connection already has (#666): one line, naming
+// the bindings to redo for the connection's surfaces and the call that writes the document again.
+const rebindCalls = surfaces => [surfaces.includes('computer') && 'cua.getApp(...)', surfaces.includes('browser') && 'cua.getTab(...)'].filter(Boolean).join(' or ');
+const REWRITE_CALL = 'await cua.rewriteDocumentation()';
+export const withheldNotice = (ms, surfaces) => `cua: the runtime restarted after ${idleText(ms)} idle, so its in-memory state and bound handles `
+  + `(variables, apps, tabs) are gone: rebind what you need with ${rebindCalls(surfaces)}. cua's API document is unchanged and is not `
+  + `repeated here; to read it again, run: ${REWRITE_CALL}`;
 const defersDocuments = content => (content ?? []).some(item => item?.type === 'text' && item.text === DEFERRED_DOCUMENTS_SENTENCE);
 // One timer on the real clock: returns its cancel. It never holds the process open.
 const realTimer = (fn, ms) => {
@@ -140,6 +156,14 @@ export function createServer({
   const elicitations = new Map();
   let elicitationCount = 0;
   let generation = 0;                  // the running runtime's: an idle stop starts the next
+  // cua's API documents a successful result delivered (#666): name -> {digest, generation}, the latest text and the
+  // runtime that first delivered it.
+  const delivered = new Map();
+  // The documents earlier runtimes delivered, name -> digest, or null for none.
+  const deliveredBefore = gen => {
+    const earlier = [...delivered].filter(([, entry]) => entry.generation < gen).map(([name, entry]) => [name, entry.digest]);
+    return earlier.length ? Object.fromEntries(earlier) : null;
+  };
   // The connection's computer-use app approvals (./approval-memory.mjs), stamped with their provenance only for cua's own
   // REPL host (`replHost`, 'cua' | 'vendor'): the vendor's node_repl gets its answers as before #216.
   const approvals = approvalMemory({connection: approvalConnectionId(sessionId), stamped: replHost === 'cua'});
@@ -161,7 +185,7 @@ export function createServer({
   // The turn metadata and the sandbox state, over whatever `_meta` the client sent, less the browser keys' metadata,
   // which only the connection puts on a call as it reaches the runtime (src/mcp/connection.mjs).
   const turnMeta = (taskId, callId, clientMeta) => {
-    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, ...kept} = clientMeta ?? {};
+    const {[BROWSER_KEYS_META]: _, [BROWSER_KEYS_UNREACHED_META]: __, [DELIVERED_DOCUMENTS_META]: ___, ...kept} = clientMeta ?? {};
     return withSandbox({
       ...kept, callId, threadId: sessionId, sessionId,
       'x-codex-turn-metadata': {session_id: sessionId, thread_id: sessionId, turn_id: taskId, call_id: callId, model: clientModel ?? 'mcp-client'},
@@ -271,16 +295,34 @@ export function createServer({
 
   function runWork(msg) {
     const key = idKey(msg.id);
-    const ticket = lifecycle.submit(({taskId, callId}) => upstreamRequest('tools/call', {
-      ...msg.params,
-      _meta: turnMeta(taskId, callId, msg.params._meta),
-    }, {clientKey: key}));
+    let sent = {generation, withheld: null};     // the runtime the call went to and the documents it told the facade about
+    const ticket = lifecycle.submit(({taskId, callId}) => {
+      sent = {generation, withheld: deliveredBefore(generation)};
+      const withheld = sent.withheld ? {[DELIVERED_DOCUMENTS_META]: sent.withheld} : {};
+      return upstreamRequest('tools/call', {
+        ...msg.params,
+        _meta: {...turnMeta(taskId, callId, msg.params._meta), ...withheld},
+      }, {clientKey: key});
+    });
     queuedWork.set(key, ticket);
     counted(ticket.promise).then(({taskId, reply}) => {
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      if (restarted) result.content = [{type: 'text', text: restartNotice(idleMs, defersDocuments(result.content))}, ...(result.content ?? [])];
+      const {[DOCUMENTS_META]: documents, ...meta} = result._meta ?? {};
+      if (result._meta) result._meta = meta;
+      if (result.isError !== true && documents && typeof documents === 'object') {
+        for (const [name, digest] of Object.entries(documents)) {
+          // The same text again keeps its first delivery's runtime, so a runtime that rewrote it on request still withholds it.
+          if (typeof digest === 'string' && delivered.get(name)?.digest !== digest) delivered.set(name, {digest, generation: sent.generation});
+        }
+      }
+      if (restarted) {
+        // The facade withheld the core when it was offered and the result neither carries it nor holds it back.
+        const withheld = Boolean(sent.withheld?.['cua.core']) && !documents?.['cua.core'] && !defersDocuments(result.content);
+        const notice = withheld ? withheldNotice(idleMs, surfaces) : restartNotice(idleMs, defersDocuments(result.content));
+        result.content = [{type: 'text', text: notice}, ...(result.content ?? [])];
+      }
       restarted = false;
       // The engine attestation (#117): the launch's, unless the service set its own (cua's engine, from its ping).
       const engine = nativeEngine && !Object.hasOwn(result._meta ?? {}, 'cua/nativeEngine') ? {'cua/nativeEngine': nativeEngine} : {};

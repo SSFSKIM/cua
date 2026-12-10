@@ -16,7 +16,7 @@ import {PassThrough} from 'node:stream';
 import {REPO, scratch, userHomeBeside} from './fixtures/runtime-fixture.mjs';
 import {fakeInstalledHome, fakeUpstreamLaunch, installedHomeSupported} from './fixtures/installed-home.mjs';
 import {fakeUpstream, harness, textOf, tick} from './fixtures/mcp-harness.mjs';
-import {serve, settingsFrom} from '../src/mcp/server.mjs';
+import {serve, settingsFrom, withheldNotice} from '../src/mcp/server.mjs';
 import {handshakeRecords, lazyRuntime} from '../src/mcp/lazy-runtime.mjs';
 import {browserKeysStamp} from '../src/mcp/connection.mjs';
 import {loadPins, resolveRuntime, selectPin} from '../src/runtime/manifest.mjs';
@@ -25,7 +25,8 @@ import {chromeFacts, chromeUserData, CUA_EXTENSION_ID} from '../src/profiles/chr
 import {createFakeMawsExtension} from './helpers/fake-maws-peer.mjs';
 import {writeCuaRecord, writeVendorRecord} from './fixtures/route-records.mjs';
 import {hostIdentity, REPL_HOST_VERSION} from '../src/repl-host/identity.mjs';
-import {DEFERRED_DOCUMENTS_SENTENCE} from '../src/repl-host/results.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../src/repl-host/results.mjs';
+import {DELIVERED_DOCUMENTS_META} from '../src/cua-api/bootstrap-emitter.mjs';
 import {BROWSER_SERVICE_IMPL_DIR} from '../src/runtime/launch.mjs';
 import {openConnection} from '../src/mcp/connection.mjs';
 import {verifiedLinuxEngineVersion} from '../src/runtime/linux-engine.mjs';
@@ -759,6 +760,103 @@ test('the restart notice points to the API document below, or, when the result d
   assert.deepEqual(failed.result.content.map(c => c.text), [`${notice}that comes with your next successful call's result.`, 'boom', DEFERRED_DOCUMENTS_SENTENCE]);
   const succeeded = await callThenIdle(3, (runtime, call) => runtime.text(call, 'docs'));
   assert.deepEqual(succeeded.result.content.map(c => c.text), [`${notice}below.`, 'docs']);
+});
+
+// #666: one delivery of cua's API documents per connection. `documents` replies as cua's host does for a success that
+// carries them (src/repl-host/results.mjs DOCUMENTS_META).
+const withDocuments = (runtime, call, texts, documents) => runtime.reply(call, {content: texts.map(text => ({type: 'text', text})), isError: false,
+  _meta: {[DOCUMENTS_META]: documents}});
+const jsCall = (runtime, code) => runtime.next(m => m.method === 'tools/call' && m.params?.arguments?.code === code, {label: `upstream js ${code}`});
+const idleStop = async (h, runtime, index) => {
+  h.clock.fire();
+  await answer(runtime, 'turn_ended', '{}');
+  await until(`idle stop ${index}`, () => h.stops() === index);
+  runtime.exit({code: 0, signal: null});
+};
+
+test('a document delivered before an idle stop is offered to the next runtime as delivered, and the restart notice is one line naming the call that writes it again', async t => {
+  const h = idleHarness();
+  t.after(async () => { h.client.eof(); await h.server.closed; });
+  await h.client.request('initialize', INIT).response;
+  const DIGESTS = {'cua.core': 'core-digest', 'cua.browser.b1': 'b1-digest'};
+  // A client cannot claim a delivery: its own key never reaches the runtime.
+  const js1 = h.client.call('js', {code: 'first'}, {meta: {[DELIVERED_DOCUMENTS_META]: {'cua.core': 'forged'}}});
+  await until('launch 1', () => h.runtimes.length === 1);
+  const [first] = h.runtimes;
+  const call1 = await first.nextCall('js');
+  assert.equal(Object.hasOwn(call1.params._meta, DELIVERED_DOCUMENTS_META), false, 'the client\'s key is dropped; a first runtime is offered nothing');
+  withDocuments(first, call1, ['CORE', 'B1', 'state'], DIGESTS);
+  const delivered = (await js1.response).result;
+  assert.deepEqual(delivered.content.map(c => c.text), ['CORE', 'B1', 'state'], 'the first delivery is unchanged');
+  assert.equal(Object.hasOwn(delivered._meta, DOCUMENTS_META), false, 'the host\'s report stays with the connection');
+  const js2 = h.client.call('js', {code: 'same runtime'});
+  const call2 = await jsCall(first, 'same runtime');
+  assert.equal(Object.hasOwn(call2.params._meta, DELIVERED_DOCUMENTS_META), false, 'within one runtime a kernel reset delivers them again, as the vendor\'s host does');
+  first.text(call2, 'two');
+  await js2.response;
+  await idleStop(h, first, 1);
+
+  const js3 = h.client.call('js', {code: 'after the restart'});
+  await until('launch 2', () => h.runtimes.length === 2);
+  const second = h.runtimes[1];
+  const call3 = await second.nextCall('js');
+  assert.deepEqual(call3.params._meta[DELIVERED_DOCUMENTS_META], DIGESTS, 'the earlier runtime\'s documents, by digest');
+  second.text(call3, 'state');
+  const notice = 'cua: the runtime restarted after 1 min idle, so its in-memory state and bound handles (variables, apps, tabs) are gone: rebind what you need with '
+    + 'cua.getApp(...). cua\'s API document is unchanged and is not repeated here; to read it again, run: await cua.rewriteDocumentation()';
+  assert.equal(withheldNotice(60_000, ['computer']), notice);
+  assert.deepEqual((await js3.response).result.content.map(c => c.text), [notice, 'state'], 'one line, no document');
+  // Asked for again, the document comes back and is delivered by this runtime; later calls still offer the earlier ones.
+  const js4 = h.client.call('js', {code: 'await cua.rewriteDocumentation()'});
+  const call4 = await jsCall(second, 'await cua.rewriteDocumentation()');
+  assert.deepEqual(call4.params._meta[DELIVERED_DOCUMENTS_META], DIGESTS);
+  withDocuments(second, call4, ['CORE'], {'cua.core': 'core-digest'});
+  assert.deepEqual((await js4.response).result.content.map(c => c.text), ['CORE'], 'no notice twice');
+  const js5 = h.client.call('js_reset', {});
+  const call5 = await second.nextCall('js_reset');
+  assert.deepEqual(call5.params._meta[DELIVERED_DOCUMENTS_META], DIGESTS, 'a reset of the restarted runtime keeps withholding them');
+  second.text(call5, 'js kernel reset');
+  await js5.response;
+  await idleStop(h, second, 2);
+
+  // A js_reset that opens a runtime says so too, and a browser connection is told to rebind its tabs.
+  const js6 = h.client.call('js_reset', {});
+  await until('launch 3', () => h.runtimes.length === 3);
+  h.runtimes[2].text(await h.runtimes[2].nextCall('js_reset'), 'js kernel reset');
+  assert.equal((await js6.response).result.content[0].text, notice);
+  assert.match(withheldNotice(90_000, ['computer', 'browser']), /^cua: the runtime restarted after 90 s idle, .* with cua\.getApp\(\.\.\.\) or cua\.getTab\(\.\.\.\)\. /);
+});
+
+test('a restart before any successful delivery offers nothing and the document still arrives; a document the restarted runtime writes anyway keeps the notice that points below', async t => {
+  const h = idleHarness();
+  t.after(async () => { h.client.eof(); await h.server.closed; });
+  await h.client.request('initialize', INIT).response;
+  const js1 = h.client.call('js', {code: 'fails'});
+  await until('launch 1', () => h.runtimes.length === 1);
+  const [first] = h.runtimes;
+  // An error delivers nothing, whatever it reports.
+  first.reply(await first.nextCall('js'), {content: [{type: 'text', text: 'boom'}, {type: 'text', text: DEFERRED_DOCUMENTS_SENTENCE}], isError: true,
+    _meta: {[DOCUMENTS_META]: {'cua.core': 'core-digest'}}});
+  assert.equal((await js1.response).result.isError, true);
+  await idleStop(h, first, 1);
+  const js2 = h.client.call('js', {code: 'again'});
+  await until('launch 2', () => h.runtimes.length === 2);
+  const second = h.runtimes[1];
+  const call2 = await second.nextCall('js');
+  assert.equal(Object.hasOwn(call2.params._meta, DELIVERED_DOCUMENTS_META), false, 'nothing was delivered');
+  withDocuments(second, call2, ['CORE', 'ok'], {'cua.core': 'core-digest'});
+  const below = 'cua: the runtime was stopped after 1 min without a tool call and has restarted for this call. Its REPL state is gone '
+    + '(variables, app handles, browser tabs and anything bound to them): rebind what you need from the API document below.';
+  assert.deepEqual((await js2.response).result.content.map(c => c.text), [below, 'CORE', 'ok']);
+  await idleStop(h, second, 2);
+  // Offered, but written anyway (its text changed): the notice points below.
+  const js3 = h.client.call('js', {code: 'third'});
+  await until('launch 3', () => h.runtimes.length === 3);
+  const third = h.runtimes[2];
+  const call3 = await third.nextCall('js');
+  assert.deepEqual(call3.params._meta[DELIVERED_DOCUMENTS_META], {'cua.core': 'core-digest'});
+  withDocuments(third, call3, ['NEW CORE', 'ok'], {'cua.core': 'new-digest'});
+  assert.deepEqual((await js3.response).result.content.map(c => c.text), [below, 'NEW CORE', 'ok']);
 });
 
 test('a call that races the idle stop, during its completion or its teardown, waits and runs on a fresh runtime; the dying one is never heard from', async t => {

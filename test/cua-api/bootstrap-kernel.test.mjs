@@ -11,6 +11,7 @@ import {kernelNode, startKernel} from '../repl-host/kernel-harness.mjs';
 import {CUA_BOOTSTRAP_BANNER} from '../../src/runtime/launch.mjs';
 import {API_MANIFEST} from '../../src/browser-service/api-manifest.mjs';
 import {browserDouble} from './browser-client-harness.mjs';
+import {DELIVERED_DOCUMENTS_META, documentDigest} from '../../src/cua-api/bootstrap-emitter.mjs';
 
 const {node, skip} = kernelNode();
 const doc = name => readFileSync(new URL(`../../docs/cua-api/${name}`, import.meta.url), 'utf8');
@@ -107,6 +108,24 @@ test('a selected browser\'s documents come before the state; emit:false suppress
   assert.deepEqual(rewritten.named_outputs, [MAC_CORE, `${doc('other-browser-apis.md')}\n\nDOC b1`], 'each document once for this request');
   const app = ok(await exec('const notes = await cua.getApp("Notes"); await cua.listApps({emit: false}); nodeRepl.write(typeof notes.getAXState);'));
   assert.deepEqual([app.output, app.named_outputs], ['function', ['AX Notes']], 'getApp emits the initial state; listApps({emit:false}) nothing');
+});
+
+test('a fresh kernel withholds the documents the request names as delivered with the same text; rewriteDocumentation as its first cell writes the core (#666)', {skip}, async t => {
+  const browserDocument = `${doc('other-browser-apis.md')}\n\nDOC b1`;
+  const delivered = {[DELIVERED_DOCUMENTS_META]: {'cua.core': documentDigest(MAC_CORE), 'cua.browser.b1': documentDigest(browserDocument)}};
+  const {exec} = facadeKernel(t);
+  const first = ok(await exec('await cua.rewriteDocumentation();', delivered));
+  assert.deepEqual(first.named_outputs, [MAC_CORE], 'the first cell after a restart, nothing bound: the call writes the core, once');
+  const selected = ok(await exec('await cua.getBrowser({id: "b1"}); nodeRepl.write("selected");', delivered));
+  assert.deepEqual([selected.named_outputs, selected.output], [[], 'selected'], 'the browser\'s document withheld');
+  assert.deepEqual(ok(await exec('await cua.rewriteDocumentation();', delivered)).named_outputs, [MAC_CORE, browserDocument], 'and written on request');
+
+  const plain = facadeKernel(t);
+  const withheld = ok(await plain.exec('nodeRepl.write(typeof cua.getApp);', delivered));
+  assert.deepEqual([withheld.named_outputs, withheld.output], [[], 'function'], 'a plain first cell: the facade installed, the core withheld');
+  const other = facadeKernel(t);
+  const changed = ok(await other.exec('1;', {[DELIVERED_DOCUMENTS_META]: {'cua.core': documentDigest('an older core')}}));
+  assert.deepEqual(changed.named_outputs, [MAC_CORE], 'a core whose text differs from the delivered one is written');
 });
 
 test('the request\'s valid confirmations override replaces the bundled policy in the core document', {skip}, async t => {

@@ -332,6 +332,8 @@ export function createService({nodeRepl, client = null}) {
     // A view (#658: `root` or `depth`) never sends disableDiff, which would start a new lineage and renumber from 0: it
     // prints its full scope on the observation's own numbering, so disableDiff has nothing left to do there.
     const {root, depth, view} = viewOptions(input);
+    // A root the latest observation already refuses is refused before the engine observes anything (#658).
+    if (root !== undefined) observations.checkRoot(target.appPath, root);
     const args = {app: target.appPath, includeScreenshot: true, outputDirectory, ...(!view && input.disableDiff !== undefined ? {disableDiff: input.disableDiff} : {})};
     const skyshot = await call('get_app_state', args);
     const seen = skyshot.app ?? {};
@@ -356,6 +358,8 @@ export function createService({nodeRepl, client = null}) {
     const index = input.element_index;
     const args = {app: input.app};
     for (const field of FIELDS[method]) if (Object.hasOwn(input, field)) args[field] = input[field];
+    // After a view refused once the engine had observed, nothing is sent until an observation succeeds (#658).
+    observations.ready(target.appPath);
     let lineage = observations.lineage(target.appPath);
     if (index !== undefined) {
       const element = observations.element(target.appPath, index);

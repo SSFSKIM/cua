@@ -137,8 +137,9 @@ export function layout(skyshot, numbering) {
     if (index === undefined) throw new Error(`the numbering has no index for token ${token}; advance it over this Skyshot first`);
     return index;
   };
+  // `unnamed` (#658, ./view.mjs): a group by its role whose line is the bare role word, which a view leaves out.
   const number = (node, depth) => ({
-    index: indexOf(node.token), depth, text: lineText(node, urls), detailText: detailText(node),
+    index: indexOf(node.token), depth, text: lineText(node, urls), detailText: detailText(node), unnamed: unnamedGroup(node, urls),
     children: node.children.map(child => number(child, depth + 1)),
   });
   const roots = presented.roots.map(root => number(root, 0));
@@ -176,12 +177,20 @@ export function renderView(skyshot, numbering, {root, depth} = {}) {
 
 // The outline a plain observation prints in place of a text of `length` characters past OUTLINE_CAP (#658, ./view.mjs):
 // the view of the whole tree at the deepest depth that fits OUTLINE_BUDGET, cua's markers, the hint line, the trailer.
+// A trailer longer than OUTLINE_TRAILER (many selected rows, a long selected text) gives way to a line saying so, so
+// the outline stays within its budget; the observation's returned text keeps it whole.
+export const OUTLINE_TRAILER = 4_000;
 export function renderOutline(skyshot, numbering, length) {
   const view = layout(skyshot, numbering);
-  const around = hint => `${view.header}\n${[...view.markers, hint].join('\n')}\n${view.trailer}`;
+  const trailer = view.trailer.length <= OUTLINE_TRAILER ? view.trailer
+    : `\n[the selection or focus is ${view.trailer.length} characters, left out of the outline; getAXState() returns it whole]`;
+  const around = hint => `${view.header}\n${[...view.markers, hint].join('\n')}\n${trailer}`;
   const shown = outline(view.roots, around(outlineHint({length, depth: 99, complete: false})).length + 1);
-  return `${view.header}\n${[...shown.lines, ...view.markers, outlineHint({length, ...shown})].join('\n')}\n${view.trailer}`;
+  return `${view.header}\n${[...shown.lines, ...view.markers, outlineHint({length, ...shown})].join('\n')}\n${trailer}`;
 }
+
+// A group whose line is the bare role word `container`: an unnamed container, which a view leaves out (#658).
+const unnamedGroup = (node, urls) => node.role === 'AXGroup' && lineText(node, urls) === 'container' && detailText(node) === null;
 
 // `<tabs><index> <text>[ <detailText>]` [F §2.4, §4.5].
 export function elementLine({index, depth, text, detailText}) {

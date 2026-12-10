@@ -308,7 +308,7 @@ export async function main(argv = process.argv.slice(2)) {
     });
     await step('offscreen', async () => {
       const rowIndex = indexOf(run.rows.text, rowPattern(0));
-      const {value} = await read('getAXState({root: <row 0>, depth: 1})', () => chat.getAXState({root: rowIndex, depth: 1, emit: false}));
+      const {value} = await read('getAXState({root: <row 0>})', () => chat.getAXState({root: rowIndex, emit: false}));
       const index = indexOf(value, buttonPattern('Reply'));
       const since = Date.now();
       const answer = await answerOf(() => chat.click(index), meta);

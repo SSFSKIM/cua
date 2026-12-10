@@ -123,16 +123,46 @@ test('unnamed containers are transparent: their children print at their level, a
   assert.match(full.get(index('wrap')), /^container$/);
 });
 
-test('lines but the root\'s are cut at the cap, marking how much was cut, never inside a surrogate pair', () => {
+test('lines but the root\'s are cut at the cap, at a word\'s edge, their (showing …) included; a word longer than the cap is left out whole', () => {
   const sky = chat({rows: 3, longRow: 1}), numbering = advanceNumbering(null, sky);
   const row = numbering.indexes.get('r1');
   const long = treeLines(renderView(sky, numbering, {depth: 3}), sky, numbering).find(line => parsed(line).index === row);
   const own = fullTexts(sky, numbering).get(row);
-  assert.equal(parsed(long).rest, `${own.slice(0, VIEW_LINE_CAP)}…(+${own.length - VIEW_LINE_CAP} chars) (+7)`);
+  assert.equal(own.slice(0, 21), 'container Author 1 , ', 'the row\'s label: then a 1000-character word');
+  assert.equal(parsed(long).rest, `container Author 1 ,…(+${own.length - 20} chars) (+7)`, 'no part of the long word is printed');
   assert.equal(parsed(treeLines(renderView(sky, numbering, {root: row, depth: 0}), sky, numbering)[0]).rest, `${own} (+7)`, 'the root\'s own line is whole');
-  const emoji = `${'a'.repeat(VIEW_LINE_CAP - 1)}😀tail`;
-  assert.equal(capText(emoji), `${'a'.repeat(VIEW_LINE_CAP - 1)}…(+${emoji.length - VIEW_LINE_CAP + 1} chars)`);
+  const words = Array.from({length: 80}, (_, i) => `word${i}`).join(' ');
+  const cut = capText(words);
+  assert.ok(cut.length <= VIEW_LINE_CAP + 20 && words.startsWith(cut.split('…')[0]) && /word\d+…\(\+\d+ chars\)$/.test(cut), cut);
+  assert.equal(cut.split('…')[0].length + Number(/\(\+(\d+) chars\)$/.exec(cut)[1]), words.length);
+  assert.equal(capText(`${'a'.repeat(VIEW_LINE_CAP - 1)}😀tail`), `…(+${VIEW_LINE_CAP + 5} chars)`, 'a token is never cut into, a surrogate pair neither');
   assert.equal(capText('short'), 'short');
+  // A partial list's `(showing …)` counts toward the cap.
+  const listed = skyshot([node('w', 0, 'AXWindow', {roleDescription: 'standard window', title: 'W'}),
+    node('l', 1, 'AXList', {roleDescription: 'list', title: 'y '.repeat(140), shown: {ranges: Array.from({length: 30}, (_, i) => [i * 10, i * 10 + 2]), of: 900}}),
+    node('i', 2, 'AXStaticText', {roleDescription: 'text', value: 'item'})]);
+  const listedNumbering = advanceNumbering(null, listed);
+  const line = treeLines(renderView(listed, listedNumbering, {depth: 1}), listed, listedNumbering)[1];
+  assert.ok(line.length < VIEW_LINE_CAP + 30 && /…\(\+\d+ chars\) \(\+1\)$/.test(line), line);
+});
+
+test('a group is left out by its role: a menu item titled container stays', () => {
+  const sky = skyshot([node('w', 0, 'AXWindow', {roleDescription: 'standard window', title: 'W'}), node('g', 1, 'AXGroup'),
+    node('a', 2, 'AXButton', {roleDescription: 'button', title: 'A', actions: ['AXPress']}), node('b', 2, 'AXButton', {roleDescription: 'button', title: 'B', actions: ['AXPress']})],
+  {menuBar: [node('mb', 0, 'AXMenuBar', {roleDescription: ''}), node('m', 1, 'AXMenuBarItem', {title: 'container'})]});
+  const numbering = advanceNumbering(null, sky);
+  const lines = treeLines(renderView(sky, numbering, {depth: 1}), sky, numbering).map(parsed);
+  assert.deepEqual(lines.map(line => [line.level, line.rest]), [[0, 'standard window W'], [1, 'button A'], [1, 'button B'], [0, 'menu bar'], [1, 'container']]);
+});
+
+test('an outline leaves out a trailer past OUTLINE_TRAILER, saying so; the text keeps it', () => {
+  const sky = chat();
+  sky.selectedElements = Array.from({length: 120}, (_, r) => `r${r}`);
+  const observations = createObservations();
+  const {text, outline} = observations.read('Chat', sky, {disableDiff: true});
+  assert.ok(text.includes('\nSelected:\n') && !outline.includes('\nSelected:\n'));
+  assert.match(outline, /\n\[the selection or focus is \d+ characters, left out of the outline; getAXState\(\) returns it whole\]$/);
+  assert.ok(outline.length <= OUTLINE_BUDGET, `${outline.length}`);
 });
 
 test('the options: root an element index and depth a level count, each a non-negative integer', () => {
@@ -210,8 +240,16 @@ test('a root no longer held, never issued, or of another lineage is refused, and
   assert.throws(() => observations.read(app, fewer, {root: gone}), {errorName: 'elementNoLongerValid', message: /no longer valid/});
   assert.throws(() => observations.read(app, fewer, {root: 9999}), {errorName: 'invalidElementID', message: /: 9999 is an invalid element ID$/});
   assert.throws(() => observations.read(app, chat({rows: 5, lineage: 'L2'}), {root: 0}), {errorName: 'elementNoLongerValid'});
-  assert.deepEqual(observations.element(app, gone), {token: 'r4', lineage: 'L1'}, 'the last observation shown is still the baseline');
-  assert.match(observations.read(app, fewer).text, new RegExp(`Removed element IDs: ${gone}-${gone + 7}`));
+  // The engine observed for those reads: input waits for an observation that succeeds.
+  assert.throws(() => observations.element(app, gone), {errorName: 'observationRequired', message: /nothing is sent until it is observed again: call getAXState\(\) first\.$/});
+  assert.throws(() => observations.ready(app), {errorName: 'observationRequired'});
+  assert.match(observations.read(app, fewer).text, new RegExp(`Removed element IDs: ${gone}-${gone + 7}`), 'the last observation shown is still the baseline');
+  observations.ready(app);
+  // Checked before the engine is asked, against the latest observation.
+  assert.throws(() => observations.checkRoot(app, gone), {errorName: 'elementNoLongerValid'});
+  assert.throws(() => observations.checkRoot(app, 9999), {errorName: 'invalidElementID'});
+  assert.throws(() => observations.checkRoot('/Applications/Other.app', 0), {errorName: 'elementNoLongerValid'});
+  observations.checkRoot(app, 0);
   // A depth view with no root needs no earlier observation.
   assert.match(createObservations().read(app, chat({rows: 5}), {depth: 0}).text, /^Window: "Chat", App: Example\.\n0 standard window Chat, Secondary Actions: Raise \(\+\d+\)\n$/);
 });

@@ -1220,3 +1220,22 @@ test('a view (#658): root and depth stay in the service and never send disableDi
   assert.ok(answer.text.length > 30_000 && !answer.text.includes('[outline:'), `${answer.text.length}`);
   assert.match(answer.outline, /^Window: "Untitled", App: TextEdit\.\n\d+ standard window Untitled, Secondary Actions: Raise \(\+600\)\n\[outline: this observation is \d+ characters, past the 30000 one read prints, so the tree is shown to depth 0,/);
 });
+
+test('a view whose root vanished while the engine observed is refused, and no input goes to the app until an observation succeeds (#658)', async t => {
+  const {getApp, call, engine, trees} = await session(t);
+  const {app} = await getApp('TextEdit');
+  const tree = trees.get(APPS.TextEdit.appPath);
+  tree.nodes = [win('Untitled'), button('t1', 'OK')];
+  const observed = appStates(engine).length;
+  await assert.rejects(call(() => app.getAXState({root: 2})), {message: /The element ID is no longer valid/});
+  assert.equal(appStates(engine).length, observed + 1, 'the engine observed: index 2 was live before the read');
+  const sent = engine.executes().length;
+  await assert.rejects(call(() => app.click([5, 5])), {message: /nothing is sent until it is observed again: call getAXState\(\) first\./});
+  await assert.rejects(call(() => app.click(1)), {message: /call getAXState\(\) first/});
+  assert.equal(engine.executes().length, sent, 'no input reached the engine');
+  await assert.rejects(call(() => app.getAXState({root: 2})), {message: /no longer valid/}, 'still gone');
+  assert.equal(appStates(engine).length, observed + 2);
+  assert.match(await call(() => app.getAXState({emit: false})), /Removed element IDs: 2/, 'the diff is against the last observation shown');
+  await call(() => app.click(1));
+  assert.deepEqual(engine.executes().at(-1).args.element, 't1');
+});

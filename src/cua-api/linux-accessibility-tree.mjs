@@ -42,7 +42,7 @@ function render() {
 // to_string's, but for those the view leaves out or cuts.
 export function view_forest(tree) {
   const root = prune(tree);
-  const node = kept => ({index: kept.id, text: describe(kept), detailText: null, children: kept.children.map(node)});
+  const node = kept => ({index: kept.id, text: describe(kept), detailText: null, unnamed: isContainer(kept) && describe(kept) === 'container', children: kept.children.map(node)});
   return root == null ? [] : [node(root)];
 }
 

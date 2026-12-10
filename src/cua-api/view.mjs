@@ -1,14 +1,18 @@
 // cua's scoped observation views (#658; docs/doperpowers/specs/2026-10-18-own-native-engine-design.md, Decision Log,
 // the #658 entry): what `getAXState({root, depth})` prints, and the outline a plain observation prints in place of a
-// text past OUTLINE_CAP. Pure, over an already numbered tree whose nodes are {index, text, detailText, children}: the
-// line `<tabs><index> <text>[ <detailText>]` is the renderer's own, and a node's index is the one the full tree prints,
-// so every index a view or an outline prints is the full tree's (the numbering is made before anything is chosen).
+// text past OUTLINE_CAP. Pure, over an already numbered tree whose nodes are {index, text, detailText, unnamed,
+// children}: the line `<tabs><index> <text>[ <detailText>]` is the renderer's own, and a node's index is the one the
+// full tree prints, so every index a view or an outline prints is the full tree's (the numbering is made before anything
+// is chosen).
 //
-// - A node whose text is the bare role word `container` (an unnamed group: no flags, no parts, no `(showing …)`) is
-//   transparent: it prints no line and counts for no level; its children take its place.
+// - A node the platform's renderer marks `unnamed` (a group, by its role, whose line is the bare role word `container`:
+//   no flags, no parts, no `(showing …)`) is transparent: it prints no line and counts for no level; its children take
+//   its place. The role decides, not the text: a menu item titled `container` prints the same text.
 // - `depth` counts the levels printed below the root, or below the window's top level when there is no root; a node at
 //   the cut with anything under it ends ` (+k)`, k the elements under it a deeper view would print.
-// - Every line but the root's has its text cut at VIEW_LINE_CAP characters, ending `…(+n chars)`.
+// - Every line but the root's has its text (with its `(showing …)`) cut at VIEW_LINE_CAP characters, ending
+//   `…(+n chars)`, at the last whitespace before the cap: a word, a URL or a token is printed whole or not at all, so a
+//   cut never prints part of a stored secret the tool result's guard would only recognize whole.
 // - Nothing is merged: each printed element is its own line with its own index (the #658 entry's second invariant).
 //
 // Two copies with the same bytes: src/services/engine/view.mjs (macOS, cua's engine service) and src/cua-api/view.mjs
@@ -23,7 +27,7 @@ export const OUTLINE_CAP = 30_000;
 // The outline prints the deepest level whose text fits this.
 export const OUTLINE_BUDGET = 12_000;
 
-const transparent = node => node.text === 'container' && !node.detailText;
+const transparent = node => node.unnamed === true;
 // A node's children as a view sees them: each transparent child replaced by its own, repeatedly.
 export const viewChildren = node => node.children.flatMap(child => (transparent(child) ? viewChildren(child) : [child]));
 
@@ -38,10 +42,11 @@ export function findNode(forest, index) {
   return null;
 }
 
-// `text` cut at the cap, never inside a surrogate pair.
+// `text` cut at the cap, at the last whitespace at or before it (nothing of a first word longer than the cap).
 export function capText(text) {
   if (text.length <= VIEW_LINE_CAP) return text;
-  const cut = /[\ud800-\udbff]/.test(text[VIEW_LINE_CAP - 1]) ? VIEW_LINE_CAP - 1 : VIEW_LINE_CAP;
+  const space = text.slice(0, VIEW_LINE_CAP + 1).search(/\s\S*$/);
+  const cut = space < 0 ? 0 : space;
   return `${text.slice(0, cut)}…(+${text.length - cut} chars)`;
 }
 
@@ -51,8 +56,8 @@ export function viewEntries(tops, {uncappedRoot = false} = {}) {
   const entries = [];
   const visit = (node, level) => {
     const at = entries.length;
-    const text = uncappedRoot && level === 0 ? node.text : capText(node.text);
-    entries.push({level, line: `${'\t'.repeat(level)}${node.index} ${text}${node.detailText ? ` ${node.detailText}` : ''}`, count: 0});
+    const own = `${node.text}${node.detailText ? ` ${node.detailText}` : ''}`;
+    entries.push({level, line: `${'\t'.repeat(level)}${node.index} ${uncappedRoot && level === 0 ? own : capText(own)}`, count: 0});
     for (const child of viewChildren(node)) visit(child, level + 1);
     entries[at].count = entries.length - at - 1;
   };

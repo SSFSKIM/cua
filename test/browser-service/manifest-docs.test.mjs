@@ -109,6 +109,10 @@ test('the browser documentation teaches cua\'s service: the Chrome rules, the li
   assert.match(guide, /DOM-only/);
   assert.match(guide, /`tab\.playwright` locators/);
   assert.match(guide, /Press keys on a focusable element[^\n]*never a frame's or the document's `body`/);
+  // #679: tab.cua's points are the given screenshot's pixels, a capped one's scaled to the page (screenshot-limit.mjs).
+  assert.match(pointer, /`tab\.cua` coordinates are the given screenshot's pixels/);
+  assert.match(guide, /`tab\.cua` coordinates are the pixels of the tab's latest screenshot as you were given it/);
+  assert.match(guide, /"screenshotLimit": "standard"` in `~\/\.config\/cua\/engine\.json`/);
   // The lifted budgets, per phase (actions.mjs: resolution, then dispatch and the load it starts, each get timeoutMs).
   assert.match(guide, /a budget per phase, in milliseconds: 3000 by default, at most 120000/);
   assert.match(guide, /finding its element[^\n]*up to `timeoutMs`, then the action itself and any page load it starts up to `timeoutMs` again/);

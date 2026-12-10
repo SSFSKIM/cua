@@ -18,6 +18,7 @@ import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {BrowserServiceError, DEADLINE_EXCEEDED, sentOnce, sentOnceSentence} from '../../src/browser-service/errors.mjs';
 import {InjectedScripts} from '../../src/browser-service/injected.mjs';
 import {CuaInput, INPUT_HANDLERS} from '../../src/browser-service/input.mjs';
+import {ScreenshotSpaces} from '../../src/browser-service/screenshot-limit.mjs';
 import {NAVIGATION_HANDLERS} from '../../src/browser-service/navigation.mjs';
 import {READ_HANDLERS} from '../../src/browser-service/reads.mjs';
 import {takeScreenshot} from '../../src/browser-service/screenshot.mjs';
@@ -325,7 +326,7 @@ function inputOn(delay = () => 0) {
     async waitForPageLoadEvent(target, options) { loads.push({options, at: Date.now()}); const deadline = await options.after; loads.at(-1).deadline = deadline; loads.at(-1).armedAt = Date.now(); },
   };
   const cursor = new Cursor({async moveMouse() { return {}; }});
-  const session = {cdp, cursor, platform: 'linux', input: new CuaInput(cdp, cursor, null, {platform: 'linux'})};
+  const session = {cdp, cursor, platform: 'linux', input: new CuaInput(cdp, cursor, null, {platform: 'linux'}), screenshotSpaces: new ScreenshotSpaces()};
   return {log, loads, session, run: (type, params) => INPUT_HANDLERS[type]({browser_id: 'b', tab_id: '4', ...params}, session)};
 }
 

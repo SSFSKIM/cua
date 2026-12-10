@@ -38,10 +38,12 @@ async function within(work, ms, message) {
   try { return await Promise.race([work, bound]); } finally { clearTimeout(timer); }
 }
 
-// -> {cdp, load(path, {origin}), evaluate(expression), url(path, origin), requests, pageSocketUrl}; `pages` maps a path to
-// its HTML, read at each request, and `requests` lists what the pages asked for ({host, path, found}). `pageSocketUrl`
-// is the page's DevTools WebSocket, for a test that opens debugger sessions of its own beside the helper's.
-export async function realChrome(t, pages = {}) {
+// -> {cdp, load(path, {origin}), evaluate(expression), url(path, origin), requests, pageSocketUrl, onEvent(listener)};
+// `pages` maps a path to its HTML, read at each request, and `requests` lists what the pages asked for ({host, path,
+// found}). `pageSocketUrl` is the page's DevTools WebSocket, for a test that opens debugger sessions of its own beside
+// the helper's; `onEvent(listener)` hears the page's CDP events ({method, params}) until the function it returns is
+// called. `windowSize` [width, height] is the headless window's, which is the viewport's.
+export async function realChrome(t, pages = {}, {windowSize = [1000, 800]} = {}) {
   const path = chromePath();
   if (path == null) return null;
   const requests = [];
@@ -61,7 +63,7 @@ export async function realChrome(t, pages = {}) {
   // Puppeteer's quiet set beside headless: no keychain or password-store prompt (macOS), no background fetches
   const child = spawn(path, ['--headless=new', `--user-data-dir=${join(home, 'profile')}`, '--remote-debugging-port=0', '--no-first-run',
     '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic', '--disable-background-networking', '--disable-component-update',
-    '--disable-sync', '--window-size=1000,800', 'about:blank'], {env: {PATH: process.env.PATH, HOME: home}, stdio: 'ignore'});
+    '--disable-sync', `--window-size=${windowSize.join(',')}`, 'about:blank'], {env: {PATH: process.env.PATH, HOME: home}, stdio: 'ignore'});
   let socket = null;
   t.after(async () => {
     socket?.close();
@@ -119,5 +121,9 @@ export async function realChrome(t, pages = {}) {
     await within(loaded, 20_000, `real Chrome did not load ${pathname} in 20 s`);
     sent.length = 0;
   };
-  return {cdp, load, evaluate, url, requests, pageSocketUrl: target.webSocketDebuggerUrl};
+  const onEvent = listener => {
+    listeners.push(listener);
+    return () => { const at = listeners.indexOf(listener); if (at >= 0) listeners.splice(at, 1); };
+  };
+  return {cdp, load, evaluate, url, requests, pageSocketUrl: target.webSocketDebuggerUrl, onEvent};
 }

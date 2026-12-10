@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {Clipboard} from '../../src/browser-service/clipboard.mjs';
 import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {CuaInput, INPUT_HANDLERS, pointThroughQuad} from '../../src/browser-service/input.mjs';
+import {ScreenshotSpaces} from '../../src/browser-service/screenshot-limit.mjs';
 import {onControlledClock} from './support/controlled-clock.mjs';
 
 // The virtual clipboard with its page bridge recorded rather than installed (the bridge has its own tests,
@@ -54,7 +55,7 @@ function setup({frames = {}, nodes = {}, points = {}, quads = {}} = {}) {
       return {result: {value: points[ref] ?? null}};
     },
   };
-  const session = {cdp, cursor, visibleDom, platform: 'linux', clipboard: bridgelessClipboard(), tabs: {get: async id => ({id, url: 'https://fixture.test/'})}};
+  const session = {cdp, cursor, visibleDom, platform: 'linux', clipboard: bridgelessClipboard(), tabs: {get: async id => ({id, url: 'https://fixture.test/'})}, screenshotSpaces: new ScreenshotSpaces()};
   session.input = new CuaInput(cdp, cursor, visibleDom, {platform: 'linux'});
   const run = (type, params) => INPUT_HANDLERS[type]({browser_id: 'b', tab_id: '4', ...params}, session);
   const mouse = () => log.filter(e => e.method === 'Input.dispatchMouseEvent').map(e => e.params);

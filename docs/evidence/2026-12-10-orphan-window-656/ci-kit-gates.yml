@@ -1,0 +1,7 @@
+# #656: the gate the hosted macOS proof ran as, on branch 656-probe only (never merged): added under `gates:` in
+# .github/ci-kit.yml on that branch, then `ci-gate --gates orphan-window-656 <that branch's commit>`. Dispatch only.
+  - name: orphan-window-656
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 20
+    run: sh docs/evidence/2026-12-10-orphan-window-656/hosted-macos.sh

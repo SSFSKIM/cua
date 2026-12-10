@@ -6,6 +6,9 @@
 //            the unnamed output (console lines and unnamed writes) when it is non-empty or nothing else was produced,
 //            then the images in emission order, then the execution's content items;
 //   error:   the error sentence, then the named outputs and the non-empty unnamed output; images are dropped.
+// One declared difference from the vendor (#659, deferDocuments below): an error never carries cua's API documents
+// (`cua.core`, `cua.browser.<id>`); DEFERRED_DOCUMENTS_SENTENCE stands after the error sentence in their place, and the
+// kernel's next successful result carries them first.
 // `_meta['codex/nodeReplExecutionDurationMs']` is the submitted code's duration when the kernel reported one; the
 // response meta trusted code set (`nodeRepl.setResponseMeta`, already merged across calls by the worker) is the rest of
 // `_meta`, on success and error alike, the host's own duration key taking precedence.
@@ -17,15 +20,37 @@ const text = value => ({type: 'text', text: value});
 // is a text item of its own.
 const contentItem = item => (typeof item === 'string' ? text(item) : item);
 
-// `execution`: {ok, error, output, namedOutputs, images, contentItems, durationMs, responseMeta}.
-export function assembleResult({ok, error, output = '', namedOutputs = [], images = [], contentItems = [], durationMs = null, responseMeta = null}) {
+export const DEFERRED_DOCUMENTS_SENTENCE = '(cua\'s API document comes with your next successful call\'s result.)';
+const isDocument = name => name === 'cua.core' || (typeof name === 'string' && name.startsWith('cua.browser.'));
+
+// The documents a kernel's result holds back (#659). A first cell's banner writes cua's API documents (about 15k
+// characters) once per kernel, so an error after it (a failing first call) would bury its one-line sentence under them;
+// they are held for that kernel instead and lead its next successful result. `named`: the result's named outputs as
+// [name, text] pairs in order (a name not known is null); `pending`: the pairs this kernel still holds. -> {namedOutputs:
+// the texts the result carries, pending: what the kernel holds afterwards, deferred: whether the result stands in for
+// held documents}. An error adds its documents to the held ones (by name, in order of first appearance, the latest text
+// kept) and keeps them held however many errors follow; a success carries the held documents before its own named
+// outputs, except one the success writes afresh itself (a rewrite), and holds nothing afterwards.
+export function deferDocuments({ok, named, pending = []}) {
+  if (ok) {
+    const fresh = new Set(named.map(([name]) => name));
+    return {namedOutputs: [...pending.filter(([name]) => !fresh.has(name)), ...named].map(([, value]) => value), pending: [], deferred: false};
+  }
+  const held = new Map(pending);
+  for (const [name, value] of named) if (isDocument(name)) held.set(name, value);
+  return {namedOutputs: named.filter(([name]) => !isDocument(name)).map(([, value]) => value), pending: [...held], deferred: held.size > 0};
+}
+
+// `execution`: {ok, error, output, namedOutputs, images, contentItems, durationMs, responseMeta, documentsDeferred};
+// `documentsDeferred` (an error's only) puts DEFERRED_DOCUMENTS_SENTENCE right after the error sentence.
+export function assembleResult({ok, error, output = '', namedOutputs = [], images = [], contentItems = [], durationMs = null, responseMeta = null, documentsDeferred = false}) {
   const named = namedOutputs.map(text);
   let content;
   if (ok) {
     const others = named.length + images.length + contentItems.length;
     content = [...named, ...(output !== '' || others === 0 ? [text(output)] : []), ...images, ...contentItems.map(contentItem)];
   } else {
-    content = [text(error), ...named, ...(output !== '' ? [text(output)] : [])];
+    content = [text(error), ...(documentsDeferred ? [text(DEFERRED_DOCUMENTS_SENTENCE)] : []), ...named, ...(output !== '' ? [text(output)] : [])];
   }
   const meta = {...(responseMeta ?? {}), ...(typeof durationMs === 'number' ? {[DURATION_META_KEY]: durationMs} : {})};
   return {content, isError: !ok, ...(Object.keys(meta).length ? {_meta: meta} : {})};

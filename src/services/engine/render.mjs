@@ -61,9 +61,27 @@ export const WINDOW_PLACEMENT = Object.freeze({
   }),
 });
 
+// cua's own words for an app running with no window (#659; the Skyshot's `window.placement` "noWindow", which the
+// engine's Windowless.swift sets when its pick finds no window, Finder's desktop never being one): the observation's
+// line, which names the app and the remedy the observation offers, its menu bar; and the reason the facade's
+// getScreenshot gives. The header names no window (`Window: none`). The engine's refusals of input on such an app name
+// the same remedy.
+export const NO_WINDOW = 'noWindow';
+export const noWindowLine = app => `[no open window: ${app} is running with no open window, so there is nothing to show or click in and no screenshot. Open one through its menu bar below (click File by its element, then its New … item), then observe again.]`;
+export const NO_WINDOW_SCREENSHOT = 'it has no open window. Open one through its menu bar (getAXState lists it), then observe again.';
+
 // The placement line of a Skyshot, or null for a window on screen (or a placement this renderer does not know).
 export function placementLine(skyshot) {
+  if (skyshot.window?.placement === NO_WINDOW) return noWindowLine(escapeLineBreaks(skyshot.app?.displayName ?? 'The app'));
   return Object.hasOwn(WINDOW_PLACEMENT, skyshot.window?.placement ?? '') ? WINDOW_PLACEMENT[skyshot.window.placement].line : null;
+}
+
+// Why a Skyshot has no screenshot, as the facade's getScreenshot error ends (`screenshotUnavailable`): a window off
+// screen (#367) or no window (#659); null otherwise (a minimized window's error ends with the vendor's full stop).
+export function screenshotUnavailable(skyshot) {
+  const placement = skyshot.window?.placement ?? '';
+  if (placement === NO_WINDOW) return NO_WINDOW_SCREENSHOT;
+  return Object.hasOwn(WINDOW_PLACEMENT, placement) ? WINDOW_PLACEMENT[placement].screenshot : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -101,7 +119,8 @@ export function render(skyshot, numbering) {
 
 // The numbered, rendered tree of one observation, shared with ./diff.mjs: `roots` are {index, depth, text, detailText,
 // children} (text compared by the diff, detailText never [B §9]), `lines` the element lines in preorder, `nodeCount`
-// their number (the diff's line budget [B §9]), `placement` the window's placement line or null, `markers` cua's lines
+// their number (the diff's line budget [B §9]), `window` the header's naming of the window, `placement` the window's
+// placement line or null, `markers` cua's lines
 // after the tree (the placement line, then the truncation markers), `trailer` the selection or focus trailer (with its
 // leading newline).
 export function layout(skyshot, numbering) {
@@ -125,8 +144,10 @@ export function layout(skyshot, numbering) {
   // The placement line (#367) comes first among cua's lines after the tree, and stands alone in a diff with no change.
   const placement = placementLine(skyshot);
   const title = escapeLineBreaks(presented.title), appName = escapeLineBreaks(presented.appName);
+  // The window as the header and the diff's sentence name it: its quoted title, or `none` for an app with no window (#659).
+  const window = skyshot.window?.placement === NO_WINDOW ? 'Window: none' : `Window: "${title}"`;
   return {
-    title, appName, header: `Window: "${title}", App: ${appName}.`,
+    title, appName, window, header: `${window}, App: ${appName}.`,
     roots, lines, nodeCount: lines.length, placement, markers: [...(placement ? [placement] : []), ...truncationMarkers(skyshot)],
     trailer: trailer(presented, lineOf),
   };

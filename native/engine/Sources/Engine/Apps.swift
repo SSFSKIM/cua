@@ -207,16 +207,21 @@ final class AppDirectory: @unchecked Sendable {
   func recordUse(_ app: ResolvedApp) { usage.record(app) }
 
   /// `list_apps`: every running regular app, then the apps this engine resolved before, in the facade's row shape
-  /// (`{id, displayName, isRunning, lastUsedDate?, useCount?}`, R/A-contract.md §1.4).
+  /// (`{id, displayName, isRunning, lastUsedDate?, useCount?}`, R/A-contract.md §1.4), and cua's own `windowsOnScreen` on
+  /// a running app's row (#659): how many windows the window server shows of it now (`onScreenWindowCounts`), so an app
+  /// running with no window can be told from one whose window information is missing.
   func list() -> [[String: Any]] {
     let used = usage.snapshot()
     var listed = Set<String>()
     var rows: [[String: Any]] = []
+    // A list the window server could not give counts nothing: the field is left out rather than reading 0.
+    let onScreen = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]).map(onScreenWindowCounts)
     for app in runningRegularApps() {
       let resolved = Self.resolved(app)
       let key = UsageStore.key(resolved.bundleIdentifier, resolved.appPath)
       listed.insert(key)
       var row: [String: Any] = ["id": resolved.bundleIdentifier ?? resolved.displayName, "displayName": resolved.displayName, "isRunning": true]
+      if let onScreen { row["windowsOnScreen"] = onScreen[app.processIdentifier] ?? 0 }
       if let entry = used[key] { row["lastUsedDate"] = entry.lastUsedDate; row["useCount"] = entry.useCount }
       rows.append(row)
     }
@@ -229,6 +234,7 @@ final class AppDirectory: @unchecked Sendable {
 
   /// Opens a resolved app without activating it and returns its process: a launch when it is not running, a reopen when
   /// it is (the vendor's open helper 0x1001648c4: `activates = false`, `allowsRunningApplicationSubstitution = false`).
+  /// The observation opens only an app that is not running (#659: a running app with no window is not reopened).
   /// An open that does not finish by `deadline` (Unix ms) is `timeoutReached`, as the vendor's.
   func launch(_ app: ResolvedApp, deadline: Int64) throws -> NSRunningApplication {
     try DesktopGate.check("NSWorkspace.openApplication")
@@ -329,4 +335,19 @@ final class UsageStore: @unchecked Sendable {
       _ = rename(temporary, path)
     }
   }
+}
+
+/// The windows the window server shows now, per owner pid (#659's `windowsOnScreen`), from one
+/// CGWindowListCopyWindowInfo(.optionOnScreenOnly) list: layer-0 windows only, so a menu-bar extra, a panel above the
+/// windows or the desktop's own windows do not count. What it does not count, by construction: a minimized window, a
+/// window on another Space, and an ordered-out window (Finder keeps several 1512×33 ones with no window open); an
+/// observation of the app names the first two. No Screen Recording is needed: owner, layer and number are readable
+/// without it.
+func onScreenWindowCounts(_ list: [[String: Any]]) -> [pid_t: Int] {
+  var counts: [pid_t: Int] = [:]
+  for info in list where (info[kCGWindowLayer as String] as? Int) == 0 && (info[kCGWindowIsOnscreen as String] as? Bool) != false {
+    guard let owner = info[kCGWindowOwnerPID as String] as? Int else { continue }
+    counts[pid_t(owner), default: 0] += 1
+  }
+  return counts
 }

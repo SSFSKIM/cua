@@ -423,7 +423,7 @@ until the next plugin update). Without the plugin, register the same script your
 ## Use
 
 Ask for the task in plain words: "open Notes and read my latest note", "in Preview, rotate this image and save".
-The first call returns the `cua` API document to the model, which then writes small JavaScript cells against that API.
+The first successful call returns the `cua` API document to the model, which then writes small JavaScript cells against that API.
 On cua's own host the document is a port of OpenAI's, with the recorded exclusions and, for a macOS computer session
 (cua's own engine), one paragraph of cua's on the agent cursor (Licences and sources; The agent cursor, below), and for
 a Linux computer session cua's own Linux document (Linux, cua's own engine). That first
@@ -1732,7 +1732,7 @@ own input, and leaves the window active. `CUA_DESKTOP_MODE=shared|dedicated` set
 - **Duplicate windows** of one application with one title and one size that the engine cannot tell apart answer
   `Window <id> matches several accessibility windows; close or retitle the duplicates`, never a one-node fallback tree.
 
-The model reads the same in cua's Linux document (`docs/cua-api/linux-engine.md`), which the first call returns after
+The model reads the same in cua's Linux document (`docs/cua-api/linux-engine.md`), which the first successful call returns after
 the API document on every Linux computer session, and in the `js` tool's rules.
 
 **Doctor.** The `engine` row reports the selected engine, its version and SHA-256 against the pin (or a local build

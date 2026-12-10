@@ -12,7 +12,8 @@ import {SCOPED, alive, descendants, launches, startHost, texts} from './supervis
 import {CUA_API_READ_PATHS, KERNEL, NO_SANDBOX_SENTENCE} from '../../src/repl-host/supervisor.mjs';
 import {toolsFor} from '../../src/repl-host/tools.mjs';
 import {REPL_HOST_META_KEY, REPL_HOST_NAME, REPL_HOST_VERSION} from '../../src/repl-host/identity.mjs';
-import {DEFERRED_DOCUMENTS_SENTENCE} from '../../src/repl-host/results.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE, DOCUMENTS_META} from '../../src/repl-host/results.mjs';
+import {documentDigest} from '../../src/cua-api/bootstrap-emitter.mjs';
 
 const {node, skip} = kernelNode();
 const own = {skip};
@@ -186,6 +187,16 @@ test('an error holds cua\'s API documents back for its kernel and the next succe
   assert.deepEqual(texts(await host.js(`${documents}throw new Error("held");`)), ['held', DEFERRED_DOCUMENTS_SENTENCE, 'S']);
   assert.equal((await host.js('await new Promise(()=>{});', {timeoutMs: 300})).isError, true);
   assert.deepEqual(texts(await host.js('nodeRepl.write(5);')), ['5'], 'so do a timed-out kernel\'s');
+});
+
+test('a successful result names the documents it carries by digest, held ones included; an error and a result without documents name none (#666)', own, async t => {
+  const host = await startHost(t, {node});
+  const failed = await host.js('nodeRepl.write("CORE","cua.core");throw new Error("boom");');
+  assert.equal(Object.hasOwn(failed._meta, DOCUMENTS_META), false, 'an error delivers nothing');
+  const carried = await host.js('nodeRepl.write("B1","cua.browser.b1");nodeRepl.write("S","cua.state");');
+  assert.deepEqual(texts(carried), ['CORE', 'B1', 'S']);
+  assert.deepEqual(carried._meta[DOCUMENTS_META], {'cua.core': documentDigest('CORE'), 'cua.browser.b1': documentDigest('B1')});
+  assert.equal(Object.hasOwn((await host.js('nodeRepl.write("S","cua.state");'))._meta, DOCUMENTS_META), false, 'no documents, no key');
 });
 
 test('js_reset stops the kernel and clears bindings, launched or not; a cancellation never stops a running cell', own, async t => {

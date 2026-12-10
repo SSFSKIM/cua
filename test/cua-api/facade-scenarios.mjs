@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {skyDouble, tabDouble} from './facade-harness.mjs';
+import {DELIVERED_DOCUMENTS_META as DELIVERED, documentDigest as digest} from '../../src/cua-api/bootstrap-emitter.mjs';
 
 const writes = record => record.log.filter(entry => 'write' in entry).map(entry => [entry.write, entry.text]);
 const calls = record => record.log.filter(entry => 'call' in entry).map(entry => entry.args === undefined ? [entry.call] : [entry.call, ...entry.args]);
@@ -469,6 +470,29 @@ export const scenarios = [
     assert.deepEqual(entries, ['nothing emitted yet', 'cua.core', 'cua.browser.b1', 'cua.state', 'same requestMeta', 'cua.core', 'cua.browser.b1', 'null requestMeta',
       'cua.core', 'cua.browser.b1', 'cua.core', 'cua.browser.b1']);
   }},
+  {name: 'emitter: a document the request names as delivered with the same text is withheld, still cached for rewriteDocumentation; another text is written',
+    differs: '#666: one delivery of cua\'s API documents per connection (the own host spec\'s Decision Log, 2026-12-10)',
+    requestMeta: {[DELIVERED]: {'cua.core': digest('CORE'), 'cua.browser.b1': digest('DOC:other-browser-apis\n\nDOC b1'), 'cua.browser.b2': digest('another text')}},
+    run: async (f, ctx) => {
+      const emitter = emitterFixture(ctx, f);
+      const b1 = {browserId: 'b1', documentation: async () => 'DOC b1'};
+      const b2 = {browserId: 'b2', documentation: async () => 'DOC b2'};
+      await emitter.emit();
+      ctx.log({mark: 'bootstrap'});
+      for (const browser of [b1, b2]) {
+        await emitter.load_browser_documentation(browser);
+        await emitter.emit('s', {browser});
+      }
+      ctx.log({mark: 'browsers'});
+      await emitter.rewrite_documentation();
+      ctx.log({mark: 'rewritten'});
+      await emitter.rewrite_documentation();
+    }, check(record, assert) {
+      const entries = record.log.filter(entry => 'write' in entry || 'mark' in entry).map(entry => entry.mark ?? entry.write);
+      assert.deepEqual(entries, ['bootstrap', 'cua.state', 'cua.browser.b2', 'cua.state', 'browsers', 'cua.core', 'cua.browser.b1', 'rewritten'],
+        'the core and b1 withheld, b2 (another text) written; a rewrite writes the withheld ones once for this request');
+      assert.deepEqual(writes(record).filter(([name]) => name === 'cua.core' || name === 'cua.browser.b1'), [['cua.core', 'CORE'], ['cua.browser.b1', 'DOC:other-browser-apis\n\nDOC b1']]);
+    }},
   {name: 'emitter: a failed browser documentation fetch is forgotten; without nodeRepl.write nothing is fetched or written', run: async (f, ctx) => {
     const emitter = emitterFixture(ctx, f);
     let attempts = 0;

@@ -10,6 +10,27 @@
 // serialized in call order. rewrite_documentation() writes the cached core and every emitted browser document again,
 // except a document already written for the executing cell's requestMeta object (the identity, not its contents).
 // Without nodeRepl.write nothing is written and browser documentation is never fetched.
+//
+// One addition of cua's own, not the vendor's (#666, docs/doperpowers/specs/2026-10-14-own-repl-host-design.md, Decision
+// Log 2026-12-10): a document the connection has already delivered from an earlier runtime is withheld. cua's proxy
+// (src/mcp/server.mjs) puts those documents in the request metadata (DELIVERED_DOCUMENTS_META: name -> documentDigest of
+// the text delivered) after its runtime restarted; a first-use document whose name and digest are there is cached as if
+// written but not written, so rewrite_documentation (`cua.rewriteDocumentation()`) still writes it on request. A
+// document whose text differs from the one delivered (another confirmations policy, a first browser without the
+// auxiliary document) is written as usual.
+import {createHash} from 'node:crypto';
+
+export const DELIVERED_DOCUMENTS_META = 'cua/deliveredDocuments';
+// The digest a delivered document is known by: SHA-256 of its UTF-8 text, hex.
+export const documentDigest = text => createHash('sha256').update(text, 'utf8').digest('hex');
+
+// Whether `requestMeta` names document `name` as delivered with exactly `text`.
+function delivered(requestMeta, name, text) {
+  const documents = requestMeta == null ? undefined : requestMeta[DELIVERED_DOCUMENTS_META];
+  if (typeof documents != 'object' || documents === null || !Object.hasOwn(documents, name)) return false;
+  return documents[name] === documentDigest(text);
+}
+
 export function create_bootstrap_emitter(documentation) {
   const browserDocumentation = new Map(); // browserId -> Promise<string>, fetched once
   let core;                               // the core text once emitted
@@ -57,15 +78,17 @@ export function create_bootstrap_emitter(documentation) {
         }
         let state = '';
         if ((options == null ? undefined : options.emit) !== false) state = typeof value == 'string' ? value : JSON.stringify(value);
-        if (coreText !== '') {
+        if (coreText !== '' && !delivered(requestMeta, 'cua.core', coreText)) {
           await write(coreText, 'cua.core');
           coreRequestMeta = requestMeta;
         }
         if (core == null) core = coreText;
         const browserDocument = [otherBrowserApis, browserText].filter(part => part !== '').join('\n\n');
         if (browser !== undefined && browserDocument !== '') {
-          await write(browserDocument, `cua.browser.${browser.browserId}`);
-          emittedBrowsers.set(browser.browserId, {text: browserDocument, request_meta: requestMeta});
+          const name = `cua.browser.${browser.browserId}`;
+          const withheld = delivered(requestMeta, name, browserDocument);
+          if (!withheld) await write(browserDocument, name);
+          emittedBrowsers.set(browser.browserId, {text: browserDocument, request_meta: withheld ? undefined : requestMeta});
         }
         if (browser !== undefined) otherBrowserApisEmitted = true;
         if (state !== '') await write(state, 'cua.state');

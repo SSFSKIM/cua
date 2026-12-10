@@ -82,7 +82,8 @@ test('settingsFrom names the in-app browser in the notes only when told a backen
 // #405 narrowed its length sentence to what the screen shows, on every platform (the macOS observation reads such a
 // field as `secure text`, with no length), and again when #171 M6b left Linux cua's engine's js rules alone (the vendor
 // engine's GTK 3 rule went with that engine; macOS's texts are byte for byte as before), and again when #657
-// rewrote the coordinate rule on macOS and Linux (screenshots sized under a model's image limit on cua's engine).
+// rewrote the coordinate rule on macOS and Linux (screenshots sized under a model's image limit on cua's engine), and again
+// when #659 made the host notes say the first successful js call returns the API docs.
 function noBackendTexts() {
   const texts = [];
   for (const platform of PLATFORMS) for (const surfaces of SURFACE_SETS) for (const devices of [false, true]) {
@@ -94,5 +95,5 @@ function noBackendTexts() {
   return texts;
 }
 test('without a MAWS backend every hint, js rule block and host note is byte for byte what it was before #368', () => {
-  assert.equal(createHash('sha256').update(JSON.stringify(noBackendTexts())).digest('hex'), '31ec39765a48be2266cb680b9468be5d08f2ef753358b073d9dcc33d17d604be');
+  assert.equal(createHash('sha256').update(JSON.stringify(noBackendTexts())).digest('hex'), 'e336494ba0af18a462fc53db13cb8758b0f187a150ef2b5cdf4f5102e1184151');
 });

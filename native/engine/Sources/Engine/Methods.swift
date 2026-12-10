@@ -341,12 +341,17 @@ final class Engine: @unchecked Sendable {
     let spanBefore = connection.menuSpan.serial
     // #683: an item press ends the menu interaction, and the after-action watch then keeps the app that was in front as
     // the press began there: an item that opens a window has its app take the front as the window shows.
+    // The watch starts only when the request posted the press (a refusal before it, nothing pressed, starts none), and
+    // the person's input since the press began ends it.
     let menuPressUser = step == .endAfter
       ? menuPressWatchedUser(step: step, desktop: connection.desktop, frontmost: frontmostPid(), target: target?.pid) : nil
+    let pressBegan = monotonicMilliseconds(), postedBefore = connection.inputsPosted
     defer {
       if step == .endAfter && connection.menuSpan.serial == spanBefore {
         connection.endMenuInteraction()
-        if let menuPressUser, let pid = target?.pid { connection.afterAction.watchAfterMenuPress(user: menuPressUser, pid: pid) }
+        if let menuPressUser, let pid = target?.pid, connection.inputsPosted != postedBefore {
+          connection.afterAction.watchAfterMenuPress(user: menuPressUser, pid: pid, pressBegan: pressBegan)
+        }
       }
     }
     let dispatched = monotonicMilliseconds()

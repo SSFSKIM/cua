@@ -28,7 +28,7 @@ final class MenuPressWatchTests: XCTestCase {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let watches = AfterActionWatches()
     let pressedAt = seam.clock
-    watches.watchAfterMenuPress(user: user, pid: target, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
     XCTAssertTrue(watches.watching)
     seam.advance(300)
     XCTAssertEqual(seam.reactivated, [], "nothing to repair while the user's app holds the front")
@@ -54,7 +54,7 @@ final class MenuPressWatchTests: XCTestCase {
     XCTAssertEqual(observingMethods, ["get_app_state", "list_apps", "resolve_app"])
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let watches = AfterActionWatches()
-    watches.watchAfterMenuPress(user: user, pid: target, system: seam.system)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
     seam.advance(5)
     watches.cancel(observing: true)  // get_app_state, sent as the press answered
     XCTAssertTrue(watches.watching)
@@ -84,7 +84,7 @@ final class MenuPressWatchTests: XCTestCase {
   func testTheWatchEndsOnItsOwnRules() {
     let cancelled = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let cancelledWatches = AfterActionWatches()
-    cancelledWatches.watchAfterMenuPress(user: user, pid: target, system: cancelled.system)
+    cancelledWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: cancelled.clock, system: cancelled.system)
     cancelledWatches.cancel()
     cancelled.frontmost = target
     cancelled.advance(deliveryRepairWindowMs)
@@ -92,7 +92,7 @@ final class MenuPressWatchTests: XCTestCase {
 
     let person = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let personWatches = AfterActionWatches()
-    personWatches.watchAfterMenuPress(user: user, pid: target, system: person.system)
+    personWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: person.clock, system: person.system)
     person.advance(100)
     person.secondsSinceInput = 0.05  // the person clicked the target's new window
     person.frontmost = target
@@ -102,7 +102,7 @@ final class MenuPressWatchTests: XCTestCase {
 
     let third = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let thirdWatches = AfterActionWatches()
-    thirdWatches.watchAfterMenuPress(user: user, pid: target, system: third.system)
+    thirdWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: third.clock, system: third.system)
     third.frontmost = other
     third.advance(20)
     third.frontmost = target
@@ -111,10 +111,52 @@ final class MenuPressWatchTests: XCTestCase {
 
     let refused = GuardSeam(frontmost: user, reactivates: false)
     let refusedWatches = AfterActionWatches()
-    refusedWatches.watchAfterMenuPress(user: user, pid: target, system: refused.system)
+    refusedWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: refused.clock, system: refused.system)
     refused.frontmost = target
     refused.advance(deliveryRepairWindowMs)
     XCTAssertEqual(refused.reactivated, [user], "one refused re-activation, then the watch ends")
     XCTAssertNil(refusedWatches.wire, "a refused re-activation is no repair")
+  }
+
+  /// The person's input while the press ran (their click on the target's window, say) is theirs: the watch, begun as
+  /// the press returned, reads input from the press's start and repairs nothing.
+  func testThePersonsInputWhileThePressRanEndsTheWatch() {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let watches = AfterActionWatches()
+    let pressBegan = seam.clock
+    seam.advance(40)  // the press's AX call
+    seam.secondsSinceInput = 0.02  // the person clicked 20 ms ago, inside the press
+    seam.frontmost = target
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, system: seam.system)
+    seam.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(seam.reactivated, [])
+    XCTAssertFalse(watches.watching)
+  }
+
+  /// A watch already live when the press returns is the press's own delivery's (a synthesized click's, which also checks
+  /// the window order): it is kept, not replaced by one with no window to check.
+  func testThePresssOwnDeliveryWatchIsKept() throws {
+    let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+    let watches = AfterActionWatches()
+    let activation = FakeActivation(pid: target, window: AXUIElementCreateApplication(target), windowFrame: CGRect(x: 80, y: 60, width: 610, height: 860),
+                                    windowID: 41, system: seam.system)
+    XCTAssertThrowsError(try activation.activate(refusalWatch: watches))
+    XCTAssertTrue(watches.watching)
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
+    watches.cancel(observing: true)
+    XCTAssertFalse(watches.watching, "still the delivery's watch, which an observation ends: none was begun in its place")
+  }
+
+  /// The watch starts only after a request that posted its own input: a post counts, a refusal before it does not, and
+  /// a preparation step's post (another effect) does not.
+  func testOnlyTheRequestsOwnInputPostsCount() {
+    let connection = ConnectionState(id: 1, fd: -1)
+    var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+    meta.posting { false }
+    XCTAssertEqual(connection.inputsPosted, 0, "nothing posted")
+    meta.posting(as: .scroll) { true }
+    XCTAssertEqual(connection.inputsPosted, 0, "a preparation step's post")
+    meta.posting { true }
+    XCTAssertEqual(connection.inputsPosted, 1)
   }
 }

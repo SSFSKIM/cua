@@ -1075,11 +1075,15 @@ final class AfterActionWatch: @unchecked Sendable {
   private let repairWindow: RepairWindow?
   /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`).
   fileprivate let outlivesObservations: Bool
+  /// The person's input from this time on (the system's clock) ends the watch: `posted`, but for a menu press's watch
+  /// the press's start, so a click the person made while the press ran is theirs too (#683's review).
+  private let inputSince: Double
   private weak var sink: AfterActionWatches?
 
   fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
-                   postedAt: Int64, repairWindow: RepairWindow?, outlivesObservations: Bool = false, sink: AfterActionWatches) {
+                   postedAt: Int64, repairWindow: RepairWindow?, outlivesObservations: Bool = false, inputSince: Double? = nil, sink: AfterActionWatches) {
     self.outlivesObservations = outlivesObservations
+    self.inputSince = inputSince ?? posted
     self.system = system
     self.user = user
     self.pid = pid
@@ -1119,7 +1123,7 @@ final class AfterActionWatch: @unchecked Sendable {
     } else {
       return true
     }
-    guard system.secondsSinceInput() * 1000 >= system.now() - posted else { return false }  // the person acted
+    guard system.secondsSinceInput() * 1000 >= system.now() - inputSince else { return false }  // the person acted
     if targetFront {
       guard system.reactivate(user.pid) else { return false }  // refused: no repair, and the watch ends
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
@@ -1181,10 +1185,14 @@ final class AfterActionWatches: @unchecked Sendable {
   /// the person's input, a third app in front, a refused re-activation, the next request's cancel unless it only
   /// observes), keeping `user` (the app frontmost as the press began) in front of `pid` by re-activation alone: no window
   /// of the user's is raised, since the menu's activation restores by activation only. Its repairs are keyed by the
-  /// press's end (Unix ms).
-  func watchAfterMenuPress(user: pid_t, pid: pid_t, system: ActivationSystem = ActivationSystem()) {
+  /// press's end (Unix ms); the person's input since `pressBegan` (the system's clock, the request's start) ends it.
+  /// A watch already live is the press's own delivery's (a synthesized click on the item, route 3's, whose watch also
+  /// checks the window order; the request's start ended every earlier one): it is kept, and none is begun.
+  func watchAfterMenuPress(user: pid_t, pid: pid_t, pressBegan: Double, system: ActivationSystem = ActivationSystem()) {
+    guard !watching else { return }
     begin(AfterActionWatch(system: system, user: GuardedUser(pid: user, window: nil), pid: pid, appPid: pid, window: nil, layerBefore: nil,
-                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, outlivesObservations: true, sink: self))
+                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, outlivesObservations: true,
+                           inputSince: pressBegan, sink: self))
   }
 
   fileprivate func begin(_ watch: AfterActionWatch) {

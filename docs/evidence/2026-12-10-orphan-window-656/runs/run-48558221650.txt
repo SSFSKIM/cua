@@ -1,0 +1,26 @@
+hosted-656: macOS 26.7.2 (25G332) arm64; node v24.22.3
+hosted-656: extension 0.4.0, plugin 0.33.12
+hosted-656: cua chrome register: done
+hosted-656: Google Chrome for Testing 158.0.8127.36 
+probe-656: NOTE [stale] host getInfo version 0.4.0; manifest on disk 0.4.0
+probe-656: PASS [stale] the running worker's windows.create ignores url (setup): async ({focused = false}) => ({id: (await chrome.windows.create({focused, type: 'normal'})).id})
+probe-656: PASS [stale] after background.js is replaced on disk, the running worker still ignores url
+probe-656: PASS [stale] createTab (sA) is refused with the reload: the cua extension's service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again
+probe-656: PASS [stale] no window left (sA): windows before 1309971002, 1.5 s after 1309971002; Chrome opened 1
+probe-656: PASS [stale] Chrome opened exactly the one window cua closed: 1
+probe-656: PASS [stale] createTab (sB) is refused with the reload: the cua extension's service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again
+probe-656: PASS [stale] no window left (sB): windows before 1309971002, 1.5 s after 1309971002; Chrome opened 0
+probe-656: PASS [stale] no window opened at all: 0
+probe-656: NOTE [restart] after a restart the worker runs the STALE script (manifest version unchanged)
+probe-656: PASS [restart] createTab (sC) is refused with the reload: the cua extension's service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again
+probe-656: PASS [restart] no window left (sC): windows before 1309971059, 1.5 s after 1309971059; Chrome opened 1
+probe-656: PASS [restart] Chrome opened exactly the one window cua closed: 1
+probe-656: FAIL [probe] ran to the end: a host after the reload: not after 60000 ms
+probe-656: 11 of 12 checks held
+hosted-656: probe exited 1
+hosted-656: host: hello instance=21f70717-d0d7-41bb-8786-8e8087e9950f version=0.4.0 protocol=1 socket=0eeda9c936df
+hosted-656: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)
+hosted-656: host: window 1309971063 opened without its first tab: closed; the extension's worker is stale, every later create is refused
+hosted-656: host: hello instance=21f70717-d0d7-41bb-8786-8e8087e9950f version=0.4.0 protocol=1 socket=0eeda9c936df
+hosted-656: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)
+hosted-656: host: window 1309971004 opened without its first tab: closed; the extension's worker is stale, every later create is refused

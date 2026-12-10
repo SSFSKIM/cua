@@ -68,7 +68,8 @@
 //   they put it. A window handed to the person is released first (windows.release): an activation of it already sent
 //   then selects nothing. Claimed tabs and the person's windows get no placement request. Linux keeps the placement below (a
 //   CDP press raises the window it lands in there, #622), as do an older extension and a MAWS peer, whose requests are
-//   dispatched as on main.
+//   dispatched as on main. A window that opens without its tab is a worker older than its manifest (#656): the host
+//   closes it and refuses that create and every later one, naming the reload (refuseStaleWorker).
 // Vendor references (@oai/browser-desktop 0.1.1 in ChatGPT 26.928.40906): the backend client browser-service.mjs
 // 67808-68110; the ChatGPT extension's session model (hehggadaopoacecdllhhajmbjkdcmajg 1.26.901.11451, background.js):
 // endTurnUnlocked, resumeHandoffIfPresent, executeCdp/mg (timeout), Os/Zf (attach, "Another debugger" as success).

@@ -18,7 +18,7 @@ import {createSkyService} from '../src/services/sky.mjs';
 import {bind_mac_app} from '../src/cua-api/bind-mac-app.mjs';
 import {createEngineClient} from '../src/services/engine/client.mjs';
 import {METHODS, createService, cursorParams} from '../src/services/engine/service.mjs';
-import {WINDOW_PLACEMENT} from '../src/services/engine/render.mjs';
+import {WINDOW_PLACEMENT, noWindowLine} from '../src/services/engine/render.mjs';
 import {infoPlist} from '../scripts/spike/engine/assemble.mjs';
 import {ENGINE_GRANTS, grantSteps} from '../src/runtime/engine.mjs';
 
@@ -74,7 +74,7 @@ async function session(t, {handlers = {}, answer = () => ({action: 'accept', con
       return app;
     },
     'execute:get_app_state': ({args}) => { during('get_app_state'); return trees.get(args.app); },
-    'execute:list_apps': () => { during('list_apps'); return [{id: 'com.apple.TextEdit', displayName: 'TextEdit', isRunning: true, extra: 1}, {id: 'io.example.old', displayName: 'Old', isRunning: false, lastUsedDate: 1.5, useCount: 2}]; },
+    'execute:list_apps': () => { during('list_apps'); return [{id: 'com.apple.TextEdit', displayName: 'TextEdit', isRunning: true, windowsOnScreen: 0, extra: 1}, {id: 'io.example.old', displayName: 'Old', isRunning: false, lastUsedDate: 1.5, useCount: 2}]; },
     'execute:click': () => { during('click'); return {meta: INPUT_META}; },
     'execute:press_key': () => ({meta: {...INPUT_META, inputRoute: "2'", activationGuardMs: undefined, activationClick: undefined, activationClickKind: undefined, activationJoin: undefined, pointUnconfirmed: undefined}}),
     'execute:type_text': () => ({meta: {...INPUT_META, inputRoute: "2'"}}),
@@ -890,6 +890,30 @@ test('#367: a window off screen or on another Space: the state says so in one li
   assert.equal(meta['cua/screenshotOmitted'], null);
 });
 
+// #659: an app running with no window, as the engine observes it (Windowless.swift): its menu bar alone, the header naming
+// no window and one line naming the remedy; getScreenshot fails naming the reason; the meta says why there is no image.
+test('#659: an app with no window: the state is its menu bar with the no-window line, getScreenshot names the reason, a window back is as before', async t => {
+  const {getApp, call, meta, trees} = await session(t);
+  const {app} = await getApp('TextEdit');
+  const tree = trees.get(APPS.TextEdit.appPath);
+  const shown = {...tree};
+  const before = await call(() => app.getAXState({emit: false, disableDiffing: true}));
+  Object.assign(tree, {nodes: [], menuBar: [node('mb', 0, 'AXMenuBar'), node('m1', 1, 'AXMenuBarItem', {title: 'File', actions: ['AXCancel', 'AXPress', 'AXPick']})],
+    screenshot: null, screenshotOmitted: 'noWindow', window: {title: null, frame: null, pid: shown.window.pid, placement: 'noWindow'}});
+  const state = await call(() => app.getAXState({emit: false, disableDiffing: true}));
+  assert.equal(state, `Window: none, App: TextEdit.\n3 menubar\n\t4 File\n${noWindowLine('TextEdit')}\n`);
+  assert.equal(meta['cua/screenshotOmitted'], 'noWindow');
+  await assert.rejects(call(() => app.getScreenshot({emit: false})),
+    {message: `Screenshot unavailable for ${APPS.TextEdit.appPath}: it has no open window. Open one through its menu bar (getAXState lists it), then observe again.`});
+  const both = await call(() => app.getAXStateAndScreenshot({emit: false}));
+  assert.equal(both.screenshot, undefined, 'the combined observation returns the state alone');
+  Object.assign(tree, {...shown, screenshotOmitted: undefined});
+  // A window again: as before, its elements under new indexes (the ones the window had were retired with it).
+  assert.equal(await call(() => app.getAXState({emit: false, disableDiffing: true})), before.replace('0 standard', '5 standard').replace('1 button', '6 button').replace('2 button', '7 button'));
+  assert.equal(meta['cua/screenshotOmitted'], null);
+  assert.deepEqual([...await call(() => app.getScreenshot({emit: false}))], [0xff, 0xd8, 0xff, 0xd9]);
+});
+
 test('a declined app fails "Computer Use was not approved to use <app>" with nothing observed; a forbidden one the vendor\'s sentence with nothing asked', async t => {
   const declined = await session(t, {answer: () => ({action: 'decline', content: null, _meta: null})});
   await assert.rejects(declined.getApp('TextEdit'), {message: 'Computer Use was not approved to use TextEdit: the client declined the approval request; it is not asked again on this connection.'});
@@ -1020,7 +1044,8 @@ test('a secret typed through the wrapper reaches the engine concealed; the engin
 
 test('list_apps: no policy, the tool surface naming no app, the vendor\'s row shape', async t => {
   const {sky, call, meta, record, engine} = await session(t);
-  assert.deepEqual(await call(() => sky.list_apps()), [{id: 'com.apple.TextEdit', displayName: 'TextEdit', isRunning: true}, {id: 'io.example.old', displayName: 'Old', isRunning: false, lastUsedDate: 1.5, useCount: 2}]);
+  // #659: cua's windowsOnScreen passes, 0 included; any other key the engine sends does not.
+  assert.deepEqual(await call(() => sky.list_apps()), [{id: 'com.apple.TextEdit', displayName: 'TextEdit', isRunning: true, windowsOnScreen: 0}, {id: 'io.example.old', displayName: 'Old', isRunning: false, lastUsedDate: 1.5, useCount: 2}]);
   assert.deepEqual(meta['codex/toolSurface'], {app: null, kind: 'computerUse'});
   assert.deepEqual(meta['cua/nativeEngine'], {engine: 'cua', version: '0.2.0', build: 'b1'});
   assert.equal(record.elicitations.length, 0);

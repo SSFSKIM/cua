@@ -36,7 +36,7 @@ export function diff(previous, current) {
   (function visit(nodes) { for (const node of nodes) { present.add(node.index); visit(node.children); } })(now.roots);
   const removedIds = [...new Set(removed)].filter(index => !present.has(index)).sort((a, b) => a - b);
 
-  const window = `Window: "${now.title}"`;
+  const window = now.window;
   // A window off screen keeps its placement line even when nothing changed (#367): every observation of it says why.
   if (!changes.length && !removedIds.length) return `There has been no change in the accessibility tree for ${window}.${now.placement ? `\n${now.placement}` : ''}${now.trailer}`;
 

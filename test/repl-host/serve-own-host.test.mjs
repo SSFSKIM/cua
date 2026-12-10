@@ -22,12 +22,15 @@ import {launches, sandboxDouble} from './supervisor-harness.mjs';
 import {REPL_HOST_META_KEY, REPL_HOST_NAME, REPL_HOST_VERSION} from '../../src/repl-host/identity.mjs';
 import {toolOverrides} from '../../src/repl-host/instructions.mjs';
 import {DEFERRED_DOCUMENTS_SENTENCE} from '../../src/repl-host/results.mjs';
+import {withheldNotice} from '../../src/mcp/server.mjs';
 import {helperFor, sha256Of, verifyHelper as verifyLinuxHelper} from '../../src/sandbox/linux.mjs';
 
 const {node, skip: noNode} = kernelNode();
 const skip = noNode || (!installedHomeSupported && 'no checked-in pin for this host') || NO_SCOPED_LAUNCH;
 
-test('an explicitly selected own host answers a real connection: handshake, cells, reset, end_task and an owned teardown', {skip}, async t => {
+// A real connection on cua's own host over a forged installed home, browser surface. `env` adds to the connection's
+// environment; `idleTimer` is createServer's clock for the idle stop; `diagnostics` gets the connection's lines.
+async function ownHostConnection(t, {env: extra = {}, idleTimer, diagnostics = () => {}} = {}) {
   const home = fakeInstalledHome(t);
   const records = join(home, 'double');
   const execDouble = sandboxDouble(home, {records, exec: true});
@@ -47,15 +50,21 @@ test('an explicitly selected own host answers a real connection: handshake, cell
   const prepareLaunch = launch => (launch.env.CUA_REPL_SANDBOX_EXEC ? {...launch, env: {...launch.env, CUA_REPL_SANDBOX_EXEC: execDouble}}
     : launch.env.CUA_REPL_SANDBOX_HELPER === helper?.path ? {...launch, env: {...launch.env, CUA_REPL_SANDBOX_HELPER_SHA256: helperSha}} : launch);
   const env = {PATH: '/usr/bin:/bin', HOME: scratchUserHome(t), TMPDIR: process.env.TMPDIR, CUA_REPL_HOST: 'cua', CUA_NODE: node,
-    CUA_SHIM_SURFACES: 'browser', CUA_SHIM_SECRETS: 'off', CUA_RUNTIME_IDLE_MS: '0'};
+    CUA_SHIM_SURFACES: 'browser', CUA_SHIM_SECRETS: 'off', CUA_RUNTIME_IDLE_MS: '0', ...extra};
   const input = new PassThrough(), output = new PassThrough();
   const pending = new Map();
   createInterface({input: output}).on('line', line => { const msg = JSON.parse(line); pending.get(msg.id)?.(msg); });
-  const connection = await openConnection({home, env, sessionId: randomUUID(), input, output, diagnostics: () => {}, chrome: {profiles: []}, listBackends: async () => ({backends: []}), prepareLaunch, ...(verifyHelper ? {verifyHelper} : {})});
+  const connection = await openConnection({home, env, sessionId: randomUUID(), input, output, diagnostics, chrome: {profiles: []}, listBackends: async () => ({backends: []}), prepareLaunch,
+    ...(verifyHelper ? {verifyHelper} : {}), ...(idleTimer ? {idleTimer} : {})});
   t.after(() => connection.close('test end'));
   let id = 0;
   const request = (method, params) => new Promise(resolve => { const n = ++id; pending.set(n, resolve); input.write(`${JSON.stringify({jsonrpc: '2.0', id: n, method, params})}\n`); });
   const call = async (name, args = {}) => (await request('tools/call', {name, arguments: args})).result;
+  return {home, records, input, connection, request, call};
+}
+
+test('an explicitly selected own host answers a real connection: handshake, cells, reset, end_task and an owned teardown', {skip}, async t => {
+  const {home, records, input, connection, request, call} = await ownHostConnection(t);
 
   const init = await request('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'own-host-test', version: '0'}});
   assert.deepEqual(init.result.serverInfo, {name: REPL_HOST_NAME, version: REPL_HOST_VERSION});
@@ -124,4 +133,38 @@ test('an explicitly selected own host answers a real connection: handshake, cell
   const closed = await connection.closed;
   assert.equal(closed.code, 0);
   assert.equal(closed.teardown.confirmed, true);
+});
+
+test('after an idle stop the restarted runtime withholds the API document the connection already has; the notice names the call that writes it, which works as the first cell (#666)', {skip}, async t => {
+  let fire = null;
+  const idleTimer = fn => { fire = fn; return () => { if (fire === fn) fire = null; }; };
+  const lines = [];
+  const {input, connection, request, call} = await ownHostConnection(t, {env: {CUA_RUNTIME_IDLE_MS: '60000'}, idleTimer, diagnostics: line => lines.push(line)});
+  const stopIdle = async () => {
+    const stops = lines.filter(line => line.startsWith('runtime stopped')).length;
+    assert.equal(typeof fire, 'function', 'the idle timer is armed');
+    fire();
+    for (let i = 0; i < 200 && lines.filter(line => line.startsWith('runtime stopped')).length === stops; i++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.equal(lines.filter(line => line.startsWith('runtime stopped')).length, stops + 1, `the idle stop: ${lines.join('; ')}`);
+  };
+  const texts = result => result.content.map(item => item.text);
+  const core = `${readFileSync(new URL('../../docs/cua-api/core.md', import.meta.url), 'utf8')}\n${readFileSync(new URL('../../docs/cua-api/confirmations.md', import.meta.url), 'utf8')}`;
+  await request('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'own-host-idle-test', version: '0'}});
+
+  assert.deepEqual(texts(await call('js', {code: 'let kept = 1; nodeRepl.write("one")'})), [core, 'one'], 'a connection\'s first delivery is the full document');
+  await stopIdle();
+  const restarted = await call('js', {code: 'nodeRepl.write(typeof kept + " " + typeof cua.rewriteDocumentation)'});
+  assert.equal(restarted.isError, false, JSON.stringify(restarted.content).slice(0, 400));
+  assert.deepEqual(texts(restarted), [withheldNotice(60_000, ['browser']), 'undefined function'], 'one line, and no document');
+  assert.match(restarted.content[0].text, /run: await cua\.rewriteDocumentation\(\)$/);
+
+  await stopIdle();
+  const asked = await call('js', {code: 'await cua.rewriteDocumentation()'});
+  assert.equal(asked.isError, false, JSON.stringify(asked.content).slice(0, 400));
+  assert.deepEqual(texts(asked).slice(1), [core], 'the call as the first cell after a restart, nothing bound, writes the document');
+  assert.match(asked.content[0].text, /^cua: the runtime was stopped after 1 min without a tool call/);
+  assert.deepEqual(texts(await call('js', {code: 'nodeRepl.write("two")'})), ['two'], 'and only on request');
+
+  input.end();
+  assert.equal((await connection.closed).code, 0);
 });

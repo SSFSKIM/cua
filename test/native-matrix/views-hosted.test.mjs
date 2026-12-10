@@ -22,7 +22,7 @@ test('the page: every row labelled author , text , time with its four actions, i
 function chatTree(rows) {
   const nodes = [node('w', 0, 'AXWindow', {roleDescription: 'standard window', title: 'chat', actions: ['AXRaise']}),
     node('web', 1, 'AXWebArea', {roleDescription: 'HTML content', title: 'chat'}), node('main', 2, 'AXGroup'),
-    node('list', 3, 'AXList', {roleDescription: 'list', description: LIST_LABEL})];
+    node('list', 3, 'AXList', {roleDescription: 'content list', description: LIST_LABEL})];
   for (let i = 0; i < rows; i++) {
     if (i % SECTION_ROWS === 0) nodes.push(node(`s${i}`, 4, 'AXGroup'));
     nodes.push(node(`r${i}`, 5, 'AXGroup', {description: row(i).label}), node(`r${i}t`, 6, 'AXStaticText', {roleDescription: 'text', value: row(i).text}),

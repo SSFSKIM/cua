@@ -61,7 +61,8 @@ export function indexOf(text, pattern) {
   }
   return null;
 }
-export const listPattern = new RegExp(`^list .*${escapeRe(LIST_LABEL)}`);
+// Chromium names a role=list "content list" (run 48653408564).
+export const listPattern = new RegExp(`^(content )?list ${escapeRe(LIST_LABEL)}( |$)`);
 export const rowPattern = i => new RegExp(`^container ${escapeRe(row(i).label)}( |$)`);
 export const buttonPattern = action => new RegExp(`^button ${escapeRe(action)}( |$)`);
 // The lines of a read that are elements, and those of them that are rows (a row's label).
@@ -96,7 +97,7 @@ export function judge(run, rows = ROWS) {
   const r = run.rows ?? {};
   const expected = r.rowsRead ?? rows;
   check('rows', [
-    ...(r.text?.split('\n')[1]?.startsWith(`${run.plainState?.listIndex} list `) ? [] : ['the view does not start at the list']),
+    ...(run.plainState?.listIndex != null && indexOf(r.text?.split('\n')[1], listPattern) === run.plainState.listIndex ? [] : ['the view does not start at the list']),
     ...((r.rowCount ?? 0) >= Math.floor(expected * 0.9) ? [] : [`${r.rowCount} row lines for ${expected} rows read`]),
     ...((r.text?.length ?? Infinity) < OUTLINE_CAP ? [] : [`${r.text?.length} characters`]),
     ...(elementLines(r.text).slice(1).every(line => line.length <= VIEW_LINE_CAP + 40) ? [] : ['a line past the cap']),

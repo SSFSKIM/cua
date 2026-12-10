@@ -824,6 +824,13 @@ test('a document delivered before an idle stop is offered to the next runtime as
   await until('launch 3', () => h.runtimes.length === 3);
   h.runtimes[2].text(await h.runtimes[2].nextCall('js_reset'), 'js kernel reset');
   assert.equal((await js6.response).result.content[0].text, notice);
+  await idleStop(h, h.runtimes[2], 3);
+
+  // A failing first cell that selected a new browser holds back only that browser's document: the one line still names the call.
+  const js7 = h.client.call('js', {code: 'select and fail'});
+  await until('launch 4', () => h.runtimes.length === 4);
+  h.runtimes[3].reply(await h.runtimes[3].nextCall('js'), {content: [{type: 'text', text: 'boom'}, {type: 'text', text: DEFERRED_DOCUMENTS_SENTENCE}], isError: true});
+  assert.deepEqual((await js7.response).result.content.map(c => c.text), [notice, 'boom', DEFERRED_DOCUMENTS_SENTENCE]);
   assert.match(withheldNotice(90_000, ['computer', 'browser']), /^cua: the runtime restarted after 90 s idle, .* with cua\.getApp\(\.\.\.\) or cua\.getTab\(\.\.\.\)\. /);
 });
 

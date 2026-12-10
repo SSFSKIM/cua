@@ -64,8 +64,8 @@
 //   runtimes' documents in its request metadata (`cua/deliveredDocuments`, which a client cannot set), and cua's facade
 //   withholds a document it would write again with the same text (src/cua-api/bootstrap-emitter.mjs);
 //   `cua.rewriteDocumentation()` still writes it. The restart notice then says so in one line and names that call.
-//   Within one runtime a kernel reset (js_reset, a cell's timeout, a kernel exit) delivers them again, as the vendor's
-//   host does, which the parity suites pin.
+//   A kernel reset (js_reset, a cell's timeout, a kernel exit) in the runtime that first delivered a document delivers
+//   it again, as the vendor's host does, which the parity suites pin; in a later runtime it stays withheld.
 // On EOF or a signal the connection becomes terminal (Closing), makes a bounded best-effort completion, then tears
 // down the owned runtime, if one was launched, within the teardown budget, and writes any local
 // reply still being computed (a profiles_list listing) before the MCP stream's final bounded flush. A failure
@@ -318,8 +318,10 @@ export function createServer({
         }
       }
       if (restarted) {
-        // The facade withheld the core when it was offered and the result neither carries it nor holds it back.
-        const withheld = Boolean(sent.withheld?.['cua.core']) && !documents?.['cua.core'] && !defersDocuments(result.content);
+        // The facade withheld the core when it was offered and the result does not carry it. An error's deferral line
+        // then stands for a browser's document only: the core it would defer is the one the facade writes, which happens
+        // only when its text changed (a rare case in which this line says "unchanged" of a core that is coming).
+        const withheld = Boolean(sent.withheld?.['cua.core']) && !documents?.['cua.core'];
         const notice = withheld ? withheldNotice(idleMs, surfaces) : restartNotice(idleMs, defersDocuments(result.content));
         result.content = [{type: 'text', text: notice}, ...(result.content ?? [])];
       }

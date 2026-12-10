@@ -544,8 +544,8 @@ app handles, tabs) is gone. On cua's own host a connection gets the API document
 connection already delivered it in a successful result, the fresh runtime does not repeat it (nor a browser's document
 already delivered), the line says so and names `await cua.rewriteDocumentation()`, which writes it again on request,
 as the first cell after a restart too; otherwise the document follows the line, as it does on the vendor's host. A
-`js_reset` or a cell's timeout within one runtime still returns the document with the next call, as the vendor's host
-does. A call that arrives while the runtime is being stopped waits for the fresh one. `secrets_list`, `devices_list`,
+`js_reset` or a cell's timeout in the runtime that first delivered the document returns it with the next call, as the
+vendor's host does; in a later runtime it stays withheld. A call that arrives while the runtime is being stopped waits for the fresh one. `secrets_list`, `devices_list`,
 `devices_use`, an `end_task` with no task open and the registry part of `profiles_list` never launch it (a bound
 profile's live check makes its own short launch, see Profiles), and a session that never used cua exits with nothing to
 tear down. The handshake answers come from the selected host itself: the first connection of an installed release

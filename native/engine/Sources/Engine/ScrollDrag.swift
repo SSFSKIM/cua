@@ -110,14 +110,13 @@ extension Engine {
         let placed: (point: CGPoint, window: AXUIElement, windowFrame: CGRect)
         if hasPoint {
           guard let x = numberArg(args["x"]), let y = numberArg(args["y"]) else { throw EngineError.invalidArguments("scroll needs both x and y") }
-          placed = try coordinatePoint(x, y, app: app, appPid: appPid, context: context)
+          placed = try coordinatePoint(x, y, app: app, appPid: appPid, context: context, what: "a scroll")
         } else {
           // #664: the window's centre on another Space reaches nothing here, as a coordinate's would not.
           let primary = primaryWindow(of: prepare(AXUIElementCreateApplication(appPid)))
           try refuseWindowOnAnotherSpace(primary, pid: appPid, app: app.displayName)
-          guard let window = primary, let windowFrame = frame(of: window) else {
-            throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable")
-          }
+          guard let window = primary else { throw noOpenWindow(app: app.displayName, what: "a scroll") }  // #659
+          guard let windowFrame = frame(of: window) else { throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable") }
           placed = (CGPoint(x: windowFrame.midX, y: windowFrame.midY), window, windowFrame)
         }
         window = placed.window  // a coordinate's was refused already when placed; the centre's is checked below
@@ -167,9 +166,9 @@ extension Engine {
     var meta = InputMeta(context)
     do {
       let (app, appPid, guarding) = try inputPrologue(args, context, meta: &meta)
-      let start = try coordinatePoint(fromX, fromY, app: app, appPid: appPid, context: context)
+      let start = try coordinatePoint(fromX, fromY, app: app, appPid: appPid, context: context, what: "a drag")
       // The start is placed first, so a start outside keeps #328's sentence; an end outside is #334's (the drop).
-      let end = try coordinatePoint(toX, toY, app: app, appPid: appPid, context: context, dragEnd: true)
+      let end = try coordinatePoint(toX, toY, app: app, appPid: appPid, context: context, what: "a drag", dragEnd: true)
       // Both points were refused in a minimized window as they were placed (coordinatePoint), before anything below.
       let hitOutcome = hitTestOutcome(window: start.window, pid: appPid, at: start.point, now: monotonicMilliseconds)
       let hit = hitOutcome.element

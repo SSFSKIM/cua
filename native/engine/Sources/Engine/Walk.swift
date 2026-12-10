@@ -592,7 +592,7 @@ final class TreeWalk {
   /// cannot be read gives no menu-bar nodes at all. The menu bar is read first and its nodes and bytes reserved, so a
   /// cut of the window's walk by the node or byte budget never drops it. The window is read by `select` (which elements,
   /// in what order) and numbered by `emitWindow` (in the document's order).
-  func run(window: AXUIElement, menuBar: AXUIElement?, menuItems: [AXUIElement]) {
+  func run(window: AXUIElement?, menuBar: AXUIElement?, menuItems: [AXUIElement]) {
     let menuElements = menuBarElements(bar: menuBar, items: menuItems)
     let menuInherited = previous.map { matchSiblings(old: $0.siblings(of: nil, menu: true), new: menuElements) } ?? Array(repeating: nil, count: menuElements.count)
     let menuPending = menuElements.enumerated().map { position, element in
@@ -619,9 +619,12 @@ final class TreeWalk {
     }
 
     // A recorded menu-bar item walked as the root (MenuRecord.swift) keeps the token it had as a menu-bar entry.
-    let rootInherited = previous.flatMap { matchSiblings(old: $0.siblings(of: nil, menu: false) + $0.siblings(of: nil, menu: true), new: [window]).first ?? nil }
-    select(window, nodeLimit: limits.nodes - menuReads.count, byteLimit: limits.bytes - reservedBytes)
-    emitWindow(window, inherited: rootInherited)
+    // An app with no window (#659, Windowless.swift) is walked by its menu bar alone.
+    if let window {
+      let rootInherited = previous.flatMap { matchSiblings(old: $0.siblings(of: nil, menu: false) + $0.siblings(of: nil, menu: true), new: [window]).first ?? nil }
+      select(window, nodeLimit: limits.nodes - menuReads.count, byteLimit: limits.bytes - reservedBytes)
+      emitWindow(window, inherited: rootInherited)
+    }
 
     for (read, inherited) in menuReads where seen[ElementKey(element: read.element)] == nil {
       emit(read, depth: read.wire["depth"] as? Int ?? 0, parent: nil, inherited: inherited, inMenu: true)

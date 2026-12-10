@@ -285,8 +285,8 @@ const callLabelOf = (ctx, code) => ctx.callLabel ?? (() => { const m = TAG.exec(
 // the deadline) (meta.slowCalls). The judge decides the finding, not this record (ruling 1290,
 // ../hosted-sittings/split.mjs atEngineDeadline): a call that lasted at least 90% of the 122 s request bound, by its
 // engine time or by its own duration here (meta.callTimes, which it reads too), a scene bind's only on the engine's
-// word; so a timeoutReached well inside it, such as the windowless getAXState's designed 5 s wait, is recorded and is
-// no finding.
+// word; so a timeoutReached well inside it, such as the vendor's windowless getAXState's designed 5 s wait, is recorded
+// and is no finding.
 export const NEAR_DEADLINE_MS = 0.9 * DEFAULT_DEADLINE_MS;
 function recordCall(ctx, label, r) {
   if (!Number.isFinite(r?.wallMs)) return;

@@ -860,9 +860,9 @@ extension Engine {
       // The forbidden list on the keys' process before anything is touched, which is driven from now on; read again
       // after the paste's activation.
       let keyboard = try earlyKeyTarget(application, pid: pid, app: app, context: context)
-      // A minimized window takes no ⌘V (Minimized.swift): refused before the pasteboard is snapshotted or written.
-      try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
-      try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)  // #664 (Placement.swift)
+      // A minimized window takes no ⌘V (Minimized.swift), nor one on another Space (#664) or an app with no window
+      // (#659): refused before the pasteboard is snapshotted or written.
+      try refuseKeyboardInput(application: application, pid: pid, app: app.displayName, what: "a paste")
       // Converted before the app or the pasteboard is touched, so a conversion that fails changes nothing.
       let representations = try pasteRepresentations(text, format: format)
       var entered = 0

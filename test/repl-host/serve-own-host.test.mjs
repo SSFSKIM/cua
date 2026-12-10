@@ -21,6 +21,7 @@ import {kernelNode} from './kernel-harness.mjs';
 import {launches, sandboxDouble} from './supervisor-harness.mjs';
 import {REPL_HOST_META_KEY, REPL_HOST_NAME, REPL_HOST_VERSION} from '../../src/repl-host/identity.mjs';
 import {toolOverrides} from '../../src/repl-host/instructions.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE} from '../../src/repl-host/results.mjs';
 import {helperFor, sha256Of, verifyHelper as verifyLinuxHelper} from '../../src/sandbox/linux.mjs';
 
 const {node, skip: noNode} = kernelNode();
@@ -105,6 +106,17 @@ test('an explicitly selected own host answers a real connection: handshake, cell
   assert.equal((await call('js_reset')).content[0].text, 'js kernel reset');
   assert.deepEqual((await call('js', {code: 'nodeRepl.write(typeof kept)'})).content.map(item => item.text), [`${doc('core.md')}\n${doc('confirmations.md')}`, 'undefined'],
     'bindings gone, and a fresh bootstrap writes the first-call document again');
+  // #659: a fresh kernel whose first cell fails holds the first-call document back: the error and one line, then the
+  // document leading the next successful call's result.
+  assert.equal((await call('js_reset')).content[0].text, 'js kernel reset');
+  const failed = await call('js', {code: 'throw new Error("no such app")'});
+  assert.equal(failed.isError, true);
+  assert.equal(failed.content.length, 2, JSON.stringify(failed.content).slice(0, 400));
+  assert.match(failed.content[0].text, /no such app/);
+  assert.equal(failed.content[1].text, DEFERRED_DOCUMENTS_SENTENCE);
+  assert.deepEqual((await call('js', {code: 'nodeRepl.write("after")'})).content.map(item => item.text), [`${doc('core.md')}\n${doc('confirmations.md')}`, 'after'],
+    'the next successful call carries the document first');
+  assert.deepEqual((await call('js', {code: 'nodeRepl.write("again")'})).content.map(item => item.text), ['again'], 'once');
   const ended = (await call('end_task')).structuredContent;
   assert.deepEqual([ended.status, ended.ended], ['ended', true]);
 

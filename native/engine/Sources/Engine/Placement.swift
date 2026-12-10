@@ -238,11 +238,9 @@ func refuseElementOnAnotherSpace(_ element: AXUIElement, role: String?, appPid: 
   }
 }
 
-/// #664: keys, typed text and pastes refused when the app's key window (picked as `refuseMinimizedKeyboardInput` picks
-/// it) is on another Space, or, with no window to read, when the app's windows are.
-func refuseKeysOnAnotherSpace(application: AXUIElement, pid: pid_t, app: String, ax: AXOps) throws {
-  let window = ax.element(application, kAXFocusedWindowAttribute) ?? ax.element(application, kAXMainWindowAttribute)
-    ?? elementList(ax.read(application, kAXWindowsAttribute)).last
+/// #664: keys, typed text and pastes refused when the app's key window (`window`, picked by `refuseKeyboardInput`) is on
+/// another Space, or, with no window to read, when the app's windows are.
+func refuseKeysOnAnotherSpace(window: AXUIElement?, pid: pid_t, app: String) throws {
   if let refusal = spaceRefusal(liveTargetWindowRead(window), appOnAnotherSpace: { appWindowsOnAnotherSpace(pid: pid) }, app: app) {
     throw refusal
   }

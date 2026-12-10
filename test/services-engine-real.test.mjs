@@ -85,7 +85,7 @@ test('the real engine through the facade: list_apps in the vendor\'s row shape, 
   for (const row of rows) {
     assert.equal(typeof row.id, 'string');
     assert.equal(typeof row.isRunning, 'boolean');
-    for (const key of Object.keys(row)) assert.ok(['id', 'displayName', 'isRunning', 'lastUsedDate', 'useCount'].includes(key), key);
+    for (const key of Object.keys(row)) assert.ok(['id', 'displayName', 'isRunning', 'lastUsedDate', 'useCount', 'windowsOnScreen'].includes(key), key);
   }
 });
 

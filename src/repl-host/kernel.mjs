@@ -8,7 +8,8 @@
 // names (CUA_REPL_JS_BANNER, CUA_REPL_UNTRUSTED_ENV_ALLOWLIST, CUA_REPL_NODE_MODULE_DIRS, CUA_REPL_TRUSTED_RPC_ENABLED),
 // never the vendor's NODE_REPL_ ones; no `exec_redacted_source` diagnostics (NR:diagnostics.js feeds only the vendor's
 // telemetry), no `add_node_module_dir` (the hidden js_add_node_module_dir tool is not a cua surface) and no audio; cua's
-// lifeline watcher (./lifeline.mjs) is added, so a kernel never outlives its supervisor. Every
+// lifeline watcher (./lifeline.mjs) is added, so a kernel never outlives its supervisor; an exec_result also names its
+// named outputs (`named_output_names`, parallel to `named_outputs`), so the host can tell cua's documents apart. Every
 // sentence a cell can observe, and the internal binding names, are the vendor's. #120's clean-room rewrite replaces
 // this port before distribution.
 //
@@ -1549,7 +1550,7 @@ function renderOutputEvents(outputEvents) {
   if (lastDefaultKind === "line" && output.endsWith("\n")) {
     output = output.slice(0, -1);
   }
-  return { output, named_outputs: [...named.values()] };
+  return { output, named_outputs: [...named.values()], named_output_names: [...named.keys()] };
 }
 
 function withCapturedConsole(ctx, fn) {

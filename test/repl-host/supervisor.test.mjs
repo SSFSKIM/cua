@@ -12,6 +12,7 @@ import {SCOPED, alive, descendants, launches, startHost, texts} from './supervis
 import {CUA_API_READ_PATHS, KERNEL, NO_SANDBOX_SENTENCE} from '../../src/repl-host/supervisor.mjs';
 import {toolsFor} from '../../src/repl-host/tools.mjs';
 import {REPL_HOST_META_KEY, REPL_HOST_NAME, REPL_HOST_VERSION} from '../../src/repl-host/identity.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE} from '../../src/repl-host/results.mjs';
 
 const {node, skip} = kernelNode();
 const own = {skip};
@@ -166,6 +167,25 @@ test('a timeout answers once, kills the kernel and its launcher, fences its late
   const busy = await host.js('while(true){}', {timeoutMs: 200});
   assert.equal(busy.isError, true, 'a kernel spinning in synchronous code is killed too');
   assert.deepEqual(texts(await host.js('nodeRepl.write("usable")')), ['usable']);
+});
+
+test('an error holds cua\'s API documents back for its kernel and the next success carries them first; a reset or a timeout drops them (#659)', own, async t => {
+  const host = await startHost(t, {node});
+  const documents = 'nodeRepl.write("CORE","cua.core");nodeRepl.write("B1","cua.browser.b1");nodeRepl.write("S","cua.state");';
+  const failed = await host.js(`${documents}throw new Error("boom");`);
+  assert.equal(failed.isError, true);
+  assert.deepEqual(texts(failed), ['boom', DEFERRED_DOCUMENTS_SENTENCE, 'S'], 'the line in the documents\' place; other named outputs stay');
+  assert.deepEqual(texts(await host.js('throw new Error("again");')), ['again', DEFERRED_DOCUMENTS_SENTENCE], 'a second error keeps them held');
+  assert.deepEqual(texts(await host.js('nodeRepl.write("mine","own");nodeRepl.write(1);')), ['CORE', 'B1', 'mine', '1'], 'the next success carries them first');
+  assert.deepEqual(texts(await host.js('nodeRepl.write(2);')), ['2'], 'once');
+  assert.deepEqual(texts(await host.js(`${documents}nodeRepl.write(3);`)), ['CORE', 'B1', 'S', '3'], 'a success with nothing held is the vendor\'s');
+
+  assert.deepEqual(texts(await host.js(`${documents}throw new Error("held");`)), ['held', DEFERRED_DOCUMENTS_SENTENCE, 'S']);
+  assert.deepEqual(texts(await host.call('js_reset', {})), ['js kernel reset']);
+  assert.deepEqual(texts(await host.js('nodeRepl.write(4);')), ['4'], 'a reset kernel\'s held documents end with it');
+  assert.deepEqual(texts(await host.js(`${documents}throw new Error("held");`)), ['held', DEFERRED_DOCUMENTS_SENTENCE, 'S']);
+  assert.equal((await host.js('await new Promise(()=>{});', {timeoutMs: 300})).isError, true);
+  assert.deepEqual(texts(await host.js('nodeRepl.write(5);')), ['5'], 'so do a timed-out kernel\'s');
 });
 
 test('js_reset stops the kernel and clears bindings, launched or not; a cancellation never stops a running cell', own, async t => {

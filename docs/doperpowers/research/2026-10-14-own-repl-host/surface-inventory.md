@@ -1288,3 +1288,18 @@ paragraph and `macos/action-answers` now begin:
 set_value whose field the app removed or replaced, say so. In `macos/action-answers`, after #664's checkbox sentence:
 
 > From cua Engine 0.4.9, a `clickUnconfirmed` whose control was gone from the page just after it was pressed, or a `valueUnconfirmed` whose field was then removed or replaced, says so, and its meta's `cua/targetGone` reads `removed` or `replaced`: that is often the action's own effect, as a close button closes its tab or a dialog takes a field's place, so observe what happened instead of retrying.
+
+### Table 3 amendment (2026-12-09, #659)
+
+#659 (the own native engine spec's Decision Log, the #659 entry) binds an app running with no open window by its menu
+bar and refuses every input aimed at a window there; `list_apps` counts each running app's windows on screen. In
+`agent-cursor.md`, the error paragraph's refusals add `noWindowsAvailable`, and a paragraph follows it:
+
+> From cua Engine 0.4.10, an app running with no open window binds anyway, by its menu bar: its tree reads `Window: none` with a `[no open window: …]` line, it has no screenshot, and any input aimed at a window fails with `noWindowsAvailable`. Open a window through the menu bar (click File by its element, call `getAXState()`, then click the item that opens a window) and observe again. `cua.listApps()` gives each running app's `windowsOnScreen`, the windows it shows on the current Space; a minimized window or one on another Space is not counted.
+
+In `macos/accessibility-tree`, after the windowOnAnotherSpace sentence:
+
+> From cua Engine 0.4.10, an app running with no open window, such as Finder with every window closed, is observed by its menu bar alone: the tree's first line reads `Window: none`, a `[no open window: …]` line follows the menu bar, and `getScreenshot()` fails naming the reason. Any input aimed at a window there (a click, scroll or drag at coordinates, a key, typed text or a paste) fails with `noWindowsAvailable`, with nothing sent. Open a window through the menu bar: click a menu's title (File) by its element, call `getAXState()` to see its items, click the one that opens a window, then observe again.
+
+and its pointer in `agent-cursor.md` adds, after the Space clause: "a `[no open window: …]` line means opening a window
+through the menu bar;".

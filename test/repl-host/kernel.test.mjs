@@ -105,10 +105,10 @@ kernelTest('a cell\'s messages are its submitted-code completion, then its resul
   assert.deepEqual(messages.map(m => m.type), ['submitted_code_complete', 'exec_result']);
   assert.equal(messages[0].exec_id, 'cell-a');
   assert.equal(typeof messages[0].execution_duration_ms, 'number');
-  assert.deepEqual(result, {type: 'exec_result', content_items: [], id: 'cell-a', ok: true, output: 'x', named_outputs: [], error: null});
+  assert.deepEqual(result, {type: 'exec_result', content_items: [], id: 'cell-a', ok: true, output: 'x', named_outputs: [], named_output_names: [], error: null});
   const failure = await kernel.exec('throw new Error("e");', {id: 'cell-b'});
   assert.deepEqual(failure.messages.map(m => m.type), ['submitted_code_complete', 'exec_result']);
-  assert.deepEqual(failure.result, {type: 'exec_result', content_items: [], id: 'cell-b', ok: false, output: '', named_outputs: [], error: 'e'});
+  assert.deepEqual(failure.result, {type: 'exec_result', content_items: [], id: 'cell-b', ok: false, output: '', named_outputs: [], named_output_names: [], error: 'e'});
 });
 
 kernelTest('cells sent back to back run one at a time, in order', async (t, kernel) => {

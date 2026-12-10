@@ -43,7 +43,8 @@
 //   engine did not take, with the reason ("windowMinimized": a minimized window is observed in place with no screenshot,
 //   and the facade's getScreenshot then fails "Screenshot unavailable"; "windowOffScreen", "windowOnAnotherSpace": a
 //   window off every display or on another Space, #367, whose observation's text carries a line saying so and whose
-//   get_app_state result carries `screenshotUnavailable`, the reason and remedy the facade's error appends); on input results and input errors the engine's meta as
+//   get_app_state result carries `screenshotUnavailable`, the reason and remedy the facade's error appends; "noWindow":
+//   an app running with no window, #659, observed by its menu bar alone, the same way); on input results and input errors the engine's meta as
 //   cua/inputRoute, cua/actionInterval {startedAt, endedAt}, cua/receivedAt, cua/hidIdleMs, and when the engine sends
 //   them cua/activationGuardMs, cua/activationClick (what the inert-point rule decided at the window's activation
 //   point: "posted" there, or why not), cua/activationClickKind (the click that consumed the activation's arm and
@@ -119,7 +120,7 @@ import {createEngineClient} from './client.mjs';
 import {createObservations} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
-import {WINDOW_PLACEMENT} from './render.mjs';
+import {screenshotUnavailable} from './render.mjs';
 
 export const METHODS = ['list_apps', 'get_app_state', 'click', 'drag', 'paste', 'perform_secondary_action', 'press_key', 'scroll', 'select_text', 'set_value', 'type_text'];
 const APP_SCOPED = new Set(METHODS.filter(method => method !== 'list_apps'));
@@ -335,9 +336,9 @@ export function createService({nodeRepl, client = null}) {
     if (skyshot.afterActionRepairs) setMeta({'cua/afterActionRepairs': skyshot.afterActionRepairs});
     setMeta({'cua/observation': {...observationDiagnostics(skyshot.timings), ...observations.focus(target.appPath)}});
     const screenshot = skyshot.screenshot?.url ? {url: skyshot.screenshot.url} : null;
-    // A window off screen (#367): the facade's getScreenshot names the reason and the remedy.
-    const placement = Object.hasOwn(WINDOW_PLACEMENT, skyshot.window?.placement ?? '') ? WINDOW_PLACEMENT[skyshot.window.placement] : null;
-    return {app: target.appPath, screenshot, text, ...(screenshot === null && placement ? {screenshotUnavailable: placement.screenshot} : {})};
+    // A window off screen (#367) or no window (#659): the facade's getScreenshot names the reason and the remedy.
+    const unavailable = screenshot === null ? screenshotUnavailable(skyshot) : null;
+    return {app: target.appPath, screenshot, text, ...(unavailable ? {screenshotUnavailable: unavailable} : {})};
   }
 
   // Every other app-scoped method: forwarded in the facade's shape (the vendor's fields only) with the resolved path, the
@@ -392,7 +393,8 @@ export function createService({nodeRepl, client = null}) {
     setMeta(PER_CALL);
     setMeta(toolSurface(null));
     const rows = await call('list_apps', {}, {suspend: false});
-    return rows.map(row => Object.fromEntries(Object.entries({id: row.id, displayName: row.displayName, isRunning: row.isRunning, lastUsedDate: row.lastUsedDate, useCount: row.useCount})
+    return rows.map(row => Object.fromEntries(Object.entries({id: row.id, displayName: row.displayName, isRunning: row.isRunning, lastUsedDate: row.lastUsedDate, useCount: row.useCount,
+      windowsOnScreen: row.windowsOnScreen})
       .filter(([, value]) => value !== undefined)));
   }
 

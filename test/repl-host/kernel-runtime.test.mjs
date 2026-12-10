@@ -70,6 +70,7 @@ test('write and console output render as the vendor groups them', {skip}, async 
   const named = (await kernel.exec('nodeRepl.write("A","same");nodeRepl.write("B","other");nodeRepl.write("C","same");')).result;
   ok(named, '');
   assert.deepEqual(named.named_outputs, ['AC', 'B']);
+  assert.deepEqual(named.named_output_names, ['same', 'other'], 'each named output\'s name, in the same order');
   failed((await kernel.exec('nodeRepl.write("x", "");')).result, 'nodeRepl.write expected a nonempty string content item ID');
 });
 

@@ -25,6 +25,7 @@ import {chromeFacts, chromeUserData, CUA_EXTENSION_ID} from '../src/profiles/chr
 import {createFakeMawsExtension} from './helpers/fake-maws-peer.mjs';
 import {writeCuaRecord, writeVendorRecord} from './fixtures/route-records.mjs';
 import {hostIdentity, REPL_HOST_VERSION} from '../src/repl-host/identity.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE} from '../src/repl-host/results.mjs';
 import {BROWSER_SERVICE_IMPL_DIR} from '../src/runtime/launch.mjs';
 import {openConnection} from '../src/mcp/connection.mjs';
 import {verifiedLinuxEngineVersion} from '../src/runtime/linux-engine.mjs';
@@ -732,6 +733,32 @@ test('the idle timer arms only when no call is running and the next call clears 
   await profiles.response;
   assert.equal(h.clock.pending().length, 1);
   assert.equal(h.runtimes.length, 1);
+});
+
+test('the restart notice points to the API document below, or, when the result defers it (cua\'s host, an error), to the next successful call\'s result', async t => {
+  const h = idleHarness();
+  t.after(async () => { h.client.eof(); await h.server.closed; });
+  await h.client.request('initialize', INIT).response;
+  // A js call on runtime `index` (1-based, launched for it) that `reply` answers, then the idle stop of that runtime.
+  const callThenIdle = async (index, reply) => {
+    const js = h.client.call('js', {code: `call ${index}`});
+    await until(`launch ${index}`, () => h.runtimes.length === index);
+    const runtime = h.runtimes[index - 1];
+    reply(runtime, await runtime.nextCall('js'));
+    const response = await js.response;
+    h.clock.fire();
+    runtime.text(await runtime.nextCall('turn_ended'), '{}');
+    await until(`idle stop ${index}`, () => h.diagnostics.length === index);
+    runtime.exit({code: 0, signal: null});
+    return response;
+  };
+  const notice = 'cua: the runtime was stopped after 1 min without a tool call and has restarted for this call. Its REPL state is gone '
+    + '(variables, app handles, browser tabs and anything bound to them): rebind what you need from the API document ';
+  await callThenIdle(1, (runtime, call) => runtime.text(call, 'first'));
+  const failed = await callThenIdle(2, (runtime, call) => runtime.reply(call, {content: [{type: 'text', text: 'boom'}, {type: 'text', text: DEFERRED_DOCUMENTS_SENTENCE}], isError: true}));
+  assert.deepEqual(failed.result.content.map(c => c.text), [`${notice}that comes with your next successful call's result.`, 'boom', DEFERRED_DOCUMENTS_SENTENCE]);
+  const succeeded = await callThenIdle(3, (runtime, call) => runtime.text(call, 'docs'));
+  assert.deepEqual(succeeded.result.content.map(c => c.text), [`${notice}below.`, 'docs']);
 });
 
 test('a call that races the idle stop, during its completion or its teardown, waits and runs on a fresh runtime; the dying one is never heard from', async t => {

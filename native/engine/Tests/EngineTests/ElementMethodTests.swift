@@ -1192,7 +1192,7 @@ final class MinimizedKeyboardInputTests: XCTestCase {
   }
 
   private func refusal(_ ax: FakeAX, method: String) -> EngineError? {
-    do { try refuseMinimizedKeyboardInput(application: el(0), app: "TextEdit", ax: ax.ops); return nil } catch { return error as? EngineError }
+    do { try refuseMinimizedKeyboardInput(window: primaryWindow(of: el(0), ax: ax.ops), app: "TextEdit", ax: ax.ops); return nil } catch { return error as? EngineError }
   }
 
   func testPressKeyTypeTextAndPasteIntoAMinimizedPrimaryWindowAreRefusedNamingSetValue() {
@@ -1208,7 +1208,7 @@ final class MinimizedKeyboardInputTests: XCTestCase {
   /// windowMinimized, never answered as a success that landed nowhere.
   func testAWindowMinimizedDuringTheSettleRefusesTheKey() {
     let ax = app(minimized: false)
-    XCTAssertNoThrow(try refuseMinimizedKeyboardInput(application: el(0), app: "TextEdit", ax: ax.ops), "before the wait: on screen")
+    XCTAssertNoThrow(try refuseMinimizedKeyboardInput(window: primaryWindow(of: el(0), ax: ax.ops), app: "TextEdit", ax: ax.ops), "before the wait: on screen")
     var clock = 0.0
     let reads = FocusReads<Int>(state: { _ in
       ax.values[1] = [kAXMinimizedAttribute: kCFBooleanTrue]  // the ⌘M lands while the settle reads
@@ -1216,7 +1216,7 @@ final class MinimizedKeyboardInputTests: XCTestCase {
     }, same: { $0 == $1 }, now: { clock }, sleep: { clock += $0 })
     let record = settleFocus(after: FocusMove(at: 0, before: .none), reads: reads)
     XCTAssertThrowsError(try keyGuardsAfterSettle(record) {
-      try refuseMinimizedKeyboardInput(application: el(0), app: "TextEdit", ax: ax.ops)
+      try refuseMinimizedKeyboardInput(window: primaryWindow(of: el(0), ax: ax.ops), app: "TextEdit", ax: ax.ops)
     }) { XCTAssertEqual(($0 as? EngineError)?.errorName, "windowMinimized") }
     XCTAssertNoThrow(try keyGuardsAfterSettle(nil) { throw EngineError(name: "x", "no settle, no second check") })
   }
@@ -1237,7 +1237,90 @@ final class MinimizedKeyboardInputTests: XCTestCase {
   }
 
   func testAnAppWithNoWindowIsNotTheRulesCase() {
-    let ax = FakeAX()  // a menu key equivalent with no window at all is the app's to answer
+    let ax = FakeAX()  // no window at all is #659's rule (WindowlessKeyboardInputTests), not this one
     XCTAssertNil(refusal(ax, method: "press_key"))
+  }
+}
+
+// MARK: Keyboard input into an app with no window (#659, Windowless.swift)
+
+final class WindowlessKeyboardInputTests: XCTestCase {
+  /// An application (0) listing Finder's desktop (1) as its focused window and in AXWindows, and, when `window`, a real
+  /// window (2) listed before it.
+  private func finder(window: Bool, minimized: Bool = false) -> FakeAX {
+    let ax = FakeAX()
+    ax.roles = [1: kAXScrollAreaRole, 2: kAXWindowRole]
+    ax.subroles = [2: kAXStandardWindowSubrole]  // the desktop's subrole reads none on the hosted runner
+    ax.values = [0: [kAXFocusedWindowAttribute: el(1), kAXWindowsAttribute: (window ? [el(2), el(1)] : [el(1)]) as CFArray],
+                 2: [kAXMinimizedAttribute: minimized ? kCFBooleanTrue : kCFBooleanFalse]]
+    return ax
+  }
+
+  private func refusal(_ ax: FakeAX, what: String, spaces: [AXUIElement?]? = nil) -> EngineError? {
+    var checked: [AXUIElement?] = []
+    defer { if spaces != nil { XCTAssertEqual(checked.count, 1, "the another-Space check runs once, on the picked window") } }
+    do {
+      try refuseKeyboardInput(application: el(0), pid: 60_000, app: "Finder", what: what, ax: ax.ops, spaceCheck: { checked.append($0) })
+      return nil
+    } catch { return error as? EngineError }
+  }
+
+  func testKeysTypedTextAndPastesIntoAnAppWithNoWindowAreRefusedNamingTheMenuBar() {
+    for what in ["keys", "typed text", "a paste"] {
+      let error = refusal(finder(window: false), what: what, spaces: [])
+      XCTAssertEqual(error?.errorName, "noWindowsAvailable", what)
+      XCTAssertEqual(error?.code, -10005)
+      XCTAssertEqual(error?.message, "Finder has no open window, so there is nowhere for \(what) to go; nothing was sent. Open a window through its menu bar (getAXState lists it), then observe again.")
+    }
+  }
+
+  func testAWindowBesideTheDesktopKeepsItsOwnRulesAndTheDesktopsFocusIsRefused() {
+    // Keys go to the focused element's process: with the desktop focused they would act on its icons, whatever window
+    // the pick found beside it.
+    let focusedDesktop = refusal(finder(window: true), what: "keys", spaces: [])
+    XCTAssertEqual(focusedDesktop?.errorName, "noWindowsAvailable")
+    XCTAssertEqual(focusedDesktop?.message, "Finder's desktop has the keyboard focus, so keys would act on the desktop's icons; nothing was sent. Open a window through its menu bar (getAXState lists it), or ask the user to click in one, then observe again.")
+    let focusedWindow = finder(window: true)
+    focusedWindow.values[0]?[kAXFocusedWindowAttribute] = el(2)
+    XCTAssertNil(refusal(focusedWindow, what: "keys", spaces: []), "the window focused takes keys")
+    XCTAssertEqual(refusal(finder(window: true, minimized: true), what: "keys")?.errorName, "windowMinimized", "the pick passes the desktop to the minimized window")
+  }
+
+  func testAnotherSpacesRefusalComesBeforeTheWindowlessOne() {
+    let error: EngineError? = {
+      do {
+        try refuseKeyboardInput(application: el(0), pid: 60_000, app: "Finder", what: "keys", ax: finder(window: false).ops,
+                                spaceCheck: { _ in throw windowOnAnotherSpace(app: "Finder") })
+        return nil
+      } catch { return error as? EngineError }
+    }()
+    XCTAssertEqual(error?.errorName, "windowOnAnotherSpace", "an app whose windows are all on another Space is told so, not that it has none")
+  }
+
+  func testThePrimaryWindowPickSkipsTheDesktopAtEveryStep() {
+    XCTAssertNil(primaryWindow(of: el(0), ax: finder(window: false).ops), "focused and listed: only the desktop")
+    XCTAssertEqual(primaryWindow(of: el(0), ax: finder(window: true).ops).map(FakeAX.id), 2)
+    let main = finder(window: false)
+    main.values[0]?[kAXMainWindowAttribute] = el(1)
+    XCTAssertNil(primaryWindow(of: el(0), ax: main.ops), "named main too: still no window")
+  }
+
+  func testWindowlessWire() {
+    let wire = windowlessWire(pid: 42)
+    XCTAssertTrue(wire["title"] is NSNull)
+    XCTAssertTrue(wire["frame"] is NSNull)
+    XCTAssertEqual(wire["pid"] as? Int, 42)
+    XCTAssertEqual(wire["placement"] as? String, "noWindow")
+  }
+
+  // #659: list_apps' windowsOnScreen counts the layer-0 windows the window server shows, per owner.
+  func testOnScreenWindowCountsCountLayerZeroWindowsShownNow() {
+    let row = { (pid: Int, layer: Int, onScreen: Bool?) -> [String: Any] in
+      var info: [String: Any] = [kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer]
+      if let onScreen { info[kCGWindowIsOnscreen as String] = onScreen }
+      return info
+    }
+    let counts = onScreenWindowCounts([row(7, 0, true), row(7, 0, true), row(7, 25, true), row(8, -2147483603, true), row(9, 0, false), row(10, 3, true)])
+    XCTAssertEqual(counts, [7: 2], "two windows of 7; a status-level window, the desktop's, an unshown one and a floating one do not count")
   }
 }

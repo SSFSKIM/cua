@@ -265,7 +265,9 @@ test('list_apps lists running regular apps in the facade\'s row shape; resolve_a
   assert.equal(finderRow.isRunning, true);
   assert.equal(typeof finderRow.displayName, 'string');
   assert.equal(finderRow.useCount, undefined, 'never resolved by this engine yet');
-  for (const row of listed) assert.deepEqual(Object.keys(row).filter(key => !['id', 'displayName', 'isRunning', 'lastUsedDate', 'useCount'].includes(key)), []);
+  for (const row of listed) assert.deepEqual(Object.keys(row).filter(key => !['id', 'displayName', 'isRunning', 'lastUsedDate', 'useCount', 'windowsOnScreen'].includes(key)), []);
+  // #659: a running app's row counts the windows the window server shows of it now.
+  for (const row of listed) assert.equal(Number.isInteger(row.windowsOnScreen) && row.windowsOnScreen >= 0, row.isRunning, row.id);
 
   const byId = (await wire.execute('resolve_app', {app: 'com.apple.finder'})).result;
   assert.equal(byId.bundleIdentifier, 'com.apple.finder');

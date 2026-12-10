@@ -70,6 +70,8 @@ export const REFUSALS = Object.freeze({
   // The whole message, bare or in the server error's envelope: the sentence quoted inside another error is not it.
   textNotFound: wholeRefusal('Could not find the requested text to select in the element'),
   invalidIndex: `${INVALID_INDEX} is an invalid element ID`,
+  // The vendor's answer to binding an app with no window (its reopen, then the 5 s wait: ruling 1290); cua's engine binds
+  // it windowless since #659 (the windowless case below records which a lane gave).
   noWindow: '(noWindowsAvailable|timeoutReached)',
 });
 // #354: cua's keyed typeText reads the focused field back, and a list's type-select has no text field to read, so cua
@@ -743,16 +745,24 @@ return {ok: moved, outcome: {moved}};`},
   pointerdownCase,
 ];
 
-// ---- The windowless app (the "app with no window" refusal) ------------------------------------------------------------
+// ---- The windowless app (the "app with no window" bind) ---------------------------------------------------------------
 
-// The run launched it in the background with no window (./matrix-device.mjs windowless up); binding it must be refused
-// with the vendor's sentence and bind nothing, and (judged by the oracle) without activating it.
+// The run launched it in the background with no window (./matrix-device.mjs windowless up). #659 (the Decision Log's
+// #659 entry, amending ruling 1290): binding it gives a handle on its menu bar alone, at once, with no reopen and no
+// screenshot: the state names no window (`Window: none`) and carries the no-window line, and getScreenshot fails naming
+// the reason; all (judged by the oracle) without activating it. The vendor reopens it, waits 5 s and refuses
+// (`REFUSALS.noWindow`, recorded as `vendorRefusal`), so its sample fails the check and cua's reads better than it.
+// What every other method does on the handle is #659's hosted gate's (./windowless-hosted.mjs).
 const windowless = [
-  {method: 'getAXState', case: 'noWindow', expect: 'refusal', refusal: REFUSALS.noWindow,
+  {method: 'getAXState', case: 'noWindow', expect: 'outcome',
     prepare: 'return {ready: true};',
     act: `__m.bound = await cua.getApp(${j(WINDOWLESS_BUNDLE_ID)});`,
-    check: `const unbound = __m.bound === undefined;
-return {ok: refusedAs(${j(REFUSALS.noWindow)}) && unbound, outcome: {refused: __m.threw !== null, expected: refusedAs(${j(REFUSALS.noWindow)}), unbound, errorName: __m.errorName, message: __m.threw}};`},
+    check: `if (__m.bound === undefined) return {ok: false, outcome: {bound: false, vendorRefusal: refusedAs(${j(REFUSALS.noWindow)}), errorName: __m.errorName, message: __m.threw}};
+const state = await __m.bound.getAXState({emit: false, disableDiffing: true});
+let screenshot = null;
+try { await __m.bound.getScreenshot({emit: false}); screenshot = "taken"; } catch (e) { screenshot = String(e?.message ?? e).slice(0, 200); }
+const header = state.startsWith("Window: none, App: "), line = state.includes("[no open window: "), refusedScreenshot = /it has no open window/.test(screenshot);
+return {ok: header && line && refusedScreenshot, outcome: {header, line, refusedScreenshot, menuBar: /menu ?bar/.test(state)}};`},
 ];
 
 export const CASES = Object.freeze({textedit, finder, chrome, electron, openPanel, savePanel, windowless});
@@ -816,7 +826,7 @@ export const NOT_APPLICABLE = Object.freeze({
   savePanel: Object.fromEntries(METHODS.filter(m => !['pressKey', 'typeText', 'setValue'].includes(m))
     .map(method => [method, 'the Save sheet\'s cells are its Escape, its name field\'s typing (ruling 1196) and its name field\'s setValue (ruling 1204); it is never saved'])),
   windowless: Object.fromEntries(METHODS.filter(m => m !== 'getAXState')
-    .map(method => [method, 'an app with no window refuses its observation, so no element exists for any other method'])),
+    .map(method => [method, 'the applet\'s menu bar opens no window, and the other methods\' refusals on a windowless handle are #659\'s hosted gate\'s (./windowless-hosted.mjs)'])),
 });
 
 // What the matrix does not run on a shared Mac, offered to the owner as an option: never missing proof and never a

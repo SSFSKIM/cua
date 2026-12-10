@@ -4,7 +4,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {advanceNumbering, indexState, render, formatNumber, shortenUrl, NOTE, WINDOW_PLACEMENT, ANOTHER_SPACE_REMEDY, placementLine, escapeLineBreaks} from '../src/services/engine/render.mjs';
+import {advanceNumbering, indexState, render, formatNumber, shortenUrl, NOTE, WINDOW_PLACEMENT, ANOTHER_SPACE_REMEDY, placementLine, escapeLineBreaks,
+  noWindowLine, screenshotUnavailable, NO_WINDOW_SCREENSHOT} from '../src/services/engine/render.mjs';
+import {diff} from '../src/services/engine/diff.mjs';
 import {escapeLineBreaks as linuxEscapeLineBreaks} from '../src/cua-api/line-breaks.mjs';
 import {node, skyshot} from './native-goldens/builder.mjs';
 
@@ -310,6 +312,36 @@ test('#367: a window on another Space says so in one line', () => {
   assert.equal(WINDOW_PLACEMENT.anotherSpace.line, placementLine(shot));
   assert.equal(WINDOW_PLACEMENT.offScreen.screenshot, 'the window is off screen, outside every display. Ask the user to move it onto a display.');
   assert.equal(WINDOW_PLACEMENT.anotherSpace.screenshot, 'the window is on another Space. Ask the user to bring it here or switch to its Space.');
+});
+
+// #659: an app running with no window (the engine's Windowless.swift): no window in the header, the menu bar alone, and
+// one line naming the remedy; the diff keeps the line; getScreenshot's reason.
+test('#659: an app with no window renders its menu bar under `Window: none` with the no-window line, in a full render and a diff', () => {
+  const item = (token, title) => node(token, 1, 'AXMenuBarItem', {roleDescription: 'menu bar item', title, actions: ['AXCancel', 'AXPress', 'AXPick']});
+  const windowless = (fields = {}) => skyshot([], {app: {displayName: 'Finder', bundleIdentifier: 'com.apple.finder'},
+    window: {title: null, frame: null, pid: 1, placement: 'noWindow'}, screenshotOmitted: 'noWindow',
+    menuBar: [node('mb', 0, 'AXMenuBar', {roleDescription: null}), item('m1', 'Finder'), item('m2', 'File')], ...fields});
+  const shot = windowless();
+  const line = '[no open window: Finder is running with no open window, so there is nothing to show or click in and no screenshot. Open one through its menu bar below (click File by its element, then its New … item), then observe again.]';
+  assert.equal(noWindowLine('Finder'), line);
+  assert.equal(placementLine(shot), line);
+  const numbering = advanceNumbering(null, shot);
+  assert.equal(render(shot, numbering), `Window: none, App: Finder.\n0 menu bar\n\t1 Finder\n\t2 File\n${line}\n`);
+  const again = windowless({revision: 2});
+  assert.equal(diff({skyshot: shot, numbering}, {skyshot: again, numbering: advanceNumbering(numbering, again)}),
+    `There has been no change in the accessibility tree for Window: none.\n${line}`, 'an unchanged diff keeps the line');
+  assert.equal(screenshotUnavailable(shot), NO_WINDOW_SCREENSHOT);
+  assert.equal(NO_WINDOW_SCREENSHOT, 'it has no open window. Open one through its menu bar (getAXState lists it), then observe again.');
+  assert.equal(screenshotUnavailable(placed('anotherSpace')), WINDOW_PLACEMENT.anotherSpace.screenshot);
+  assert.equal(screenshotUnavailable(placed(undefined)), null, 'a window on screen (or minimized) gives no reason');
+});
+
+// #659: the engine's refusal of input on an app with no window names the line's remedy, the menu bar.
+test('#659: the engine\'s refusal of input on an app with no window names the menu bar, as the line does', () => {
+  const source = readFileSync(new URL('../native/engine/Sources/Engine/Windowless.swift', import.meta.url), 'utf8');
+  const sentence = source.match(/EngineError\(name: "noWindowsAvailable", "\\\(app\) has no open window, so there is nowhere for \\\(what\) to go; nothing was sent\. (Open a window through its menu bar \(getAXState lists it\), then observe again\.)"\)/);
+  assert.ok(sentence, 'Windowless.swift builds the refusal');
+  assert.ok(NO_WINDOW_SCREENSHOT.endsWith(sentence[1].replace('Open a window', 'Open one')));
 });
 
 // Ruling 1ea561bc:782: the engine's windowOnAnotherSpace refusal (an app with no accessible window there, or a Raise

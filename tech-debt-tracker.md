@@ -746,3 +746,16 @@
   7fb7b9a39..16e94e46b, #665): a field of the same role added under the gone field's parent after the observation reads as
   its replacement; the answer stays valueUnconfirmed and only its label is off, and a sibling read before every write would
   slow every set_value.
+
+- **A failed role read lets Finder's desktop pass for a window** (2026-12-09, the high review of 2d79f758b..231910599,
+  #659): the pick treats an unread role as a window, so a transient AX failure on the desktop's role read (right after its
+  window list answered) lets keys through as before #659; refusing on every unread role would refuse keys to any app that
+  answers a role read late, and the desktop's role read was never seen to fail.
+- **"The first successful js call returns the API docs" on the vendor host** (2026-12-09, the high review of
+  2d79f758b..231910599, #659): there a failing first call still carries the docs, so the note is early by one call; the
+  host notes are shared by both hosts and the agent has the docs in front of it either way.
+- **A menu item that opens a window takes the front from the person's app** (2026-12-09, #659's gate, run 48493400971):
+  File > New Finder Window pressed by its element under the menu's held activation answers success, and about 0.3 s
+  later, as the window shows, Finder is frontmost and stays so, on a windowless and a windowed Finder alike; nothing
+  restores the person's app after a menu press (no delivery guard or after-action watch runs on route 1). Not #659's to
+  change: the windowed path is the same; the fix (an after-action watch on a menu press that ends the span) is its own.

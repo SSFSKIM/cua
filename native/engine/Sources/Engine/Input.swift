@@ -875,7 +875,7 @@ extension Engine {
         // Each step a timing interval of its own (Signposts.swift), so a sitting can place what moves in a click.
         let given = CGPoint(x: numberArg(args["x"])!, y: numberArg(args["y"])!)
         let placed = try signposted("click.coordinatePoint") {
-          try coordinatePlacement(given.x, given.y, app: app, appPid: appPid, context: context)
+          try coordinatePlacement(given.x, given.y, app: app, appPid: appPid, context: context, what: "a click at a point")
         }
         let (hitOutcome, owner) = signposted("click.hitTest") { () -> (WindowHit<AXUIElement>, pid_t) in
           let outcome = hitTestOutcome(window: placed.window, pid: appPid, at: placed.point, now: monotonicMilliseconds)
@@ -1157,10 +1157,11 @@ extension Engine {
       let application = prepare(AXUIElementCreateApplication(pid))
       // The forbidden list on the keys' process before anything is touched; read again after any activation (below).
       try signposted("pressKey.keyboardTarget") { try earlyKeyTarget(application, pid: pid, app: app, context: context) }
-      try signposted("pressKey.minimizedCheck") {  // keys land nowhere (Minimized.swift)
-        try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
+      // Keys land nowhere in a minimized window (Minimized.swift) or one on another Space (#664, Placement.swift), and
+      // reach whatever holds the focus of an app with no window (#659, Windowless.swift).
+      try signposted("pressKey.minimizedCheck") {
+        try refuseKeyboardInput(application: application, pid: pid, app: app.displayName, what: "keys")
       }
-      try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)  // #664 (Placement.swift)
       meta.inputRoute = pressKeyRoute(forced: forced, presses: presses, believesFocus: ActivationSystem().believesItHasFocus(pid),
                                       engine: webAccessibility.pageEngine(app.appPath))
       if forced == nil, meta.inputRoute == .activation {
@@ -1176,9 +1177,8 @@ extension Engine {
       signposted("pressKey.focusSettle") {
         settleFocusBeforeKeys(pid: pid, reads: focusReads, opensWithEditingChord: editingFirst, meta: &meta)
       }
-      try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized or moved (a ⌘M)
-        try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
-        try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)
+      try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized, moved (a ⌘M) or closed
+        try refuseKeyboardInput(application: application, pid: pid, app: app.displayName, what: "keys")
       }
       let focusBefore = presses.contains(where: movesFocusByItself) ? focusReads.state(focusReadTimeoutMs) : nil
       defer { if let focusBefore, meta.startedAt != nil { recentFocusMoves.record(pid: pid, before: focusBefore) } }
@@ -1228,18 +1228,17 @@ extension Engine {
       // The forbidden list on the process the keys would reach comes before anything else is decided.
       let application = prepare(AXUIElementCreateApplication(pid))
       let early = try earlyKeyTarget(application, pid: pid, app: app, context: context)
-      // Neither route reaches a minimized window (Minimized.swift); a concealed request is refused the same way.
-      try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
-      try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)  // #664 (Placement.swift)
+      // Neither route reaches a minimized window (Minimized.swift), one on another Space (#664) or an app with no window
+      // (#659); a concealed request is refused the same way.
+      try refuseKeyboardInput(application: application, pid: pid, app: app.displayName, what: "typed text")
 
       // #359: select_text's range, taken whichever route types, so a later type_text never expects it again.
       let selection = clickOrdering.takeSelection(pid: pid)
       // #663 (FocusSettle.swift): the focus settled after a focus-moving key on the app, before the input source that
       // chooses the route is read, so the keyed route checks the source that chose it.
       settleFocusBeforeKeys(pid: pid, reads: FocusReads.live(pid: pid), meta: &meta)
-      try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized or moved (a ⌘M)
-        try refuseMinimizedKeyboardInput(application: application, app: app.displayName, ax: .live)
-        try refuseKeysOnAnotherSpace(application: application, pid: pid, app: app.displayName, ax: .live)
+      try keyGuardsAfterSettle(meta.focusSettle) {  // the wait can end with the window minimized, moved (a ⌘M) or closed
+        try refuseKeyboardInput(application: application, pid: pid, app: app.displayName, what: "typed text")
       }
       let source = currentInputSource()
       // macOS may hold a source per app; the session's reading then says nothing about a background app.

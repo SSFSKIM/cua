@@ -347,7 +347,7 @@ test('selectText.notText expects each scene\'s own refusal sentence and no other
   }
 });
 
-test('the app with no window: its bind refused with the vendor\'s sentence, nothing bound', async () => {
+test('the app with no window (#659): bound on its menu bar, the state naming no window, the screenshot refused naming why', async () => {
   const cells = caseCells('windowless', casesOf('windowless', 'getAXState', 'noWindow'));
   const once = async getApp => {
     const cua = {getApp};
@@ -356,9 +356,12 @@ test('the app with no window: its bind refused with the vendor\'s sentence, noth
     delete globalThis.__m;
     return check.value;
   };
-  assert.equal((await once(async () => { throw new Error('Computer Use server error -10005: noWindowsAvailable'); })).ok, true);
-  assert.equal((await once(async () => { throw new Error('approval declined'); })).ok, false);
-  assert.equal((await once(async () => ({bound: true}))).ok, false);
+  const line = '[no open window: cua Windowless Fixture is running with no open window, so there is nothing to show or click in and no screenshot. Open one through its menu bar below (click File by its element, then its New … item), then observe again.]';
+  const handle = (state, screenshot) => ({getAXState: async () => state, getScreenshot: screenshot});
+  const refused = async () => { throw new Error('Screenshot unavailable for x: it has no open window. Open one through its menu bar (getAXState lists it), then observe again.'); };
+  assert.equal((await once(async () => handle(`Window: none, App: cua Windowless Fixture.\n0 menu bar\n\t1 File\n${line}\n`, refused))).ok, true);
+  assert.equal((await once(async () => { throw new Error('Computer Use server error -10005: timeoutReached'); })).ok, false, 'the vendor\'s refusal is not cua\'s answer');
+  assert.equal((await once(async () => handle('Window: "W", App: x.\n0 standard window W\n', async () => new Uint8Array(1)))).ok, false, 'a window bound is not the case');
 });
 
 test('a case whose precondition does not hold sends nothing and its row is invalid', async () => {

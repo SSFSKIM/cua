@@ -249,6 +249,7 @@ struct InputMeta {
     let begun = unixMilliseconds()
     guard post() else { return false }
     effects.note(effect)
+    if effect == .input { context.connection.inputsPosted += 1 }
     if startedAt == nil { startedAt = begun }
     endedAt = unixMilliseconds()
     return true

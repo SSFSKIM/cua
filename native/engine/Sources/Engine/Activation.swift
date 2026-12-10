@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import os
 
 // Route 3, fake activation (the spec's Design, "Input" route 3; R/F-helper-logic.md §5.4–5.5, R/sky-behaviour.md §12):
 // the app is made to believe it is active while the user's app stays frontmost. To the target pid: an AppKit-defined
@@ -116,6 +117,27 @@ let deliveryGuardMinimumMs: Double = 60
 /// hold that began 42 ms before it, and 21 ms after a guard that had settled at 14 ms).
 let deliveryGuardSampleMs: Double = 2
 let deliveryRepairWindowMs: Double = 1_000
+/// The input types that count as the person's hands on the machine for a menu press's watch (#683): a key or mouse button
+/// going down or up, a modifier changing (a Command released ends a Command-Tab), a scroll wheel, and the trackpad's
+/// gestures and Mission Control's swipes (AppKit's rotate 18, begin and end gesture 19 and 20, gesture 29, magnify and
+/// the Dock's control 30, swipe 31). Not type 32 (AppKit's smart magnify, a zoom that switches nothing): the HID state's
+/// 32 fired on an untouched runner as Finder took the front, ending 2 of 11 watches (run 48546435397). A mouse move is
+/// read by the cursor's position instead (`menuPressMoveTolerance`): a bare HID event ended a watch on an untouched
+/// runner (run 48521873306).
+let menuPressInputTypes: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+                                          .otherMouseDown, .otherMouseUp, .scrollWheel]
+  + [18, 19, 20, 29, 30, 31].compactMap { CGEventType(rawValue: $0) }
+/// The seconds since the latest of `menuPressInputTypes`, each read by `read` (the HID system state's, in the engine).
+func secondsSinceMenuPressInput(_ read: (CGEventType) -> Double) -> Double {
+  menuPressInputTypes.map(read).min() ?? .infinity
+}
+/// How far the cursor must be from where it was at the press for a menu press's watch to count the person's move as
+/// theirs (points): a real move goes further, an event that moves nothing (what fired on the runner) does not.
+let menuPressMoveTolerance: CGFloat = 4
+/// A menu press's watch runs longer (#683): Finder's New Finder Window took the front 345 to 872 ms after the press on
+/// GitHub's hosted runners, and a slower app or machine shows its window later still; the watch costs the press
+/// nothing, and the person's own switch, a key or button press, ends it.
+let menuPressRepairWindowMs: Double = 3_000
 
 /// SkyLight's update hold (F §11, salts 16 and 17) and the connection it takes.
 private enum SkyLight {
@@ -215,6 +237,14 @@ struct ActivationSystem {
   /// The same reading split in two, for route 4's reading after its restore (#654): seconds since the last key down, and
   /// since the last mouse button down, machine-wide on the HID system state.
   var secondsSinceKeyPress: () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) }
+  /// Seconds since the person's last hands-on input but a move, machine-wide on the HID system state
+  /// (`menuPressInputTypes`): what ends a menu press's watch (#683), which never undoes a switch the person made.
+  var secondsSinceSwitchInput: () -> Double = {
+    secondsSinceMenuPressInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
+  }
+  /// Where the cursor is now (global, top-left origin); nil when no event can be made: a menu press's watch compares it
+  /// with the cursor at the press (#683, `menuPressMoveTolerance`).
+  var cursorLocation: () -> CGPoint? = { CGEvent(source: nil)?.location }
   var secondsSinceButtonPress: () -> Double = {
     [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown]
       .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
@@ -1073,10 +1103,29 @@ final class AfterActionWatch: @unchecked Sendable {
   private let posted: Double
   private let postedAt: Int64
   private let repairWindow: RepairWindow?
+  /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`), and neither
+  /// does a sample that reads no app in front or a re-activation refused (both possible while the app's own activation
+  /// is still landing): it samples on to its window's end. The person's input that ends it is any hands-on input
+  /// (`menuPressInputTypes`) and a move of the cursor from where it was at the press (`menuPressMoveTolerance`), not any
+  /// HID event: one (moving nothing) ended a watch in run 48521873306 just as Finder took the front, on a runner where
+  /// no one touches the machine.
+  fileprivate let afterMenuPress: Bool
+  /// The re-activations this watch had refused (a menu press's, which samples on after one).
+  private var refusals = 0
+  /// The person's input from this time on (the system's clock) ends the watch: `posted`, but for a menu press's watch
+  /// the press's start, so a click the person made while the press ran is theirs too (#683's review).
+  private let inputSince: Double
+  /// A menu press's: the cursor as the press began; the cursor found more than `menuPressMoveTolerance` from it is the
+  /// person's move, which ends the watch. Nil when it could not be read (no move is then counted).
+  private let cursorAtPress: CGPoint?
   private weak var sink: AfterActionWatches?
 
   fileprivate init(system: ActivationSystem, user: GuardedUser, pid: pid_t, appPid: pid_t, window: CGWindowID?, layerBefore: Int?, posted: Double,
-                   postedAt: Int64, repairWindow: RepairWindow?, sink: AfterActionWatches) {
+                   postedAt: Int64, repairWindow: RepairWindow?, afterMenuPress: Bool = false, inputSince: Double? = nil,
+                   cursorAtPress: CGPoint? = nil, sink: AfterActionWatches) {
+    self.cursorAtPress = cursorAtPress
+    self.afterMenuPress = afterMenuPress
+    self.inputSince = inputSince ?? posted
     self.system = system
     self.user = user
     self.pid = pid
@@ -1097,18 +1146,30 @@ final class AfterActionWatch: @unchecked Sendable {
   /// The next sample, or, once the watch has ended, its release by the connection.
   private func next() {
     system.schedule(activationGuardSampleMs) { [self] in
-      if lock.withLock({ !cancelled && sample() }) { next() } else { sink?.ended(self) }
+      if lock.withLock({ if cancelled { endReason = "cancelled" }; return !cancelled && sample() }) { next() } else { endedLog(); sink?.ended(self) }
     }
+  }
+
+  /// Why the watch ended, for a menu press's (#683): a debug line on the engine's log, read by the hosted gate.
+  private var endReason = "cancelled"
+  private func endedLog() {
+    guard afterMenuPress else { return }
+    let reason = endReason, elapsed = system.now() - posted, user = user.pid, pid = pid, refusals = refusals
+    watchLog.debug("menu press watch ended: \(reason, privacy: .public) after \(elapsed, format: .fixed(precision: 1)) ms (user \(user), target \(pid), \(refusals) refused)")
   }
 
   /// One sample and its repair; false when the watch ends.
   private func sample() -> Bool {
     let system = system
     let now = system.now()
-    guard repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < deliveryRepairWindowMs) else { return false }
+    endReason = "window"
+    guard repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < (afterMenuPress ? menuPressRepairWindowMs : deliveryRepairWindowMs))
+    else { return false }
     let front = signposted("route3.afterAction.frontmost") { system.frontmost() }
     let targetFront: Bool
     if front != user.pid {
+      endReason = "thirdApp \(front.map(String.init) ?? "none")"
+      if front == nil && afterMenuPress { return true }  // no app in front for a moment: sampled again
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
     } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id, layerBefore) }) {
@@ -1116,9 +1177,27 @@ final class AfterActionWatch: @unchecked Sendable {
     } else {
       return true
     }
-    guard system.secondsSinceInput() * 1000 >= system.now() - posted else { return false }  // the person acted
+    endReason = "personActed"
+    let sinceInput = afterMenuPress ? system.secondsSinceSwitchInput() : system.secondsSinceInput()
+    guard sinceInput * 1000 >= system.now() - inputSince else {  // the person acted
+      if afterMenuPress, watchLog.isEnabled(type: .debug) {  // which kinds, for the hosted gate's reading
+        let since = system.now() - inputSince
+        let kinds = menuPressInputTypes.filter { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) * 1000 < since }
+        endReason = "personActed \(kinds.map { String($0.rawValue) }.joined(separator: ","))"
+      }
+      return false
+    }
+    if afterMenuPress, let from = cursorAtPress, let at = system.cursorLocation(),
+       hypot(at.x - from.x, at.y - from.y) > menuPressMoveTolerance {
+      endReason = "personMoved"
+      return false  // the person moved the mouse
+    }
     if targetFront {
-      guard system.reactivate(user.pid) else { return false }  // refused: no repair, and the watch ends
+      endReason = "refused"
+      guard system.reactivate(user.pid) else {  // refused: no repair; the watch ends, a menu press's samples on
+        refusals += 1
+        return afterMenuPress
+      }
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
       return true
     }
@@ -1127,6 +1206,8 @@ final class AfterActionWatch: @unchecked Sendable {
     return true
   }
 }
+
+private let watchLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 
 /// A connection's after-action watches (#200): the one live watch (a connection runs one request at a time, and each
 /// action's watch replaces the last), and the repairs they made, which every later input result's meta and observation
@@ -1147,8 +1228,15 @@ final class AfterActionWatches: @unchecked Sendable {
   /// Ends the live watch, waiting out its sample in progress: no repair starts once this returns. Every request that
   /// acts or observes on the connection calls it first (Methods.swift `execute`), as does every pointer action; a closed
   /// connection's watch is ended by the next such request on any connection (`ClosedConnectionWatches`, #237).
-  func cancel() {
+  func cancel() { cancel(observing: false) }
+
+  /// `cancel()`, but for a request that only observes (`observing`: get_app_state, list_apps, resolve_app), which leaves a
+  /// menu press's watch running (#683): the observation an agent commonly sends at once after the press settles for
+  /// 250 ms or more, past the moment the item's window shows and its app takes the front, and it posts nothing a watch
+  /// could misread. Any other watch ends as before.
+  func cancel(observing: Bool) {
     let (watch, done) = lock.withLock { () -> (AfterActionWatch?, (() -> Void)?) in
+      if observing, live?.afterMenuPress == true { return (nil, nil) }
       defer { live = nil; whenEnded = nil }
       return (live, whenEnded)
     }
@@ -1163,6 +1251,23 @@ final class AfterActionWatches: @unchecked Sendable {
       whenEnded = done
       return true
     }
+  }
+
+  /// #683: the watch after a press on an item of the recorded menu, which ends the menu interaction (MenuSpan.swift): an
+  /// item that opens a window (File > New) has its app take the front as the window shows, about 0.3 s after the press,
+  /// and nothing else is watching by then. The watch runs from the press's end under its own rules (`menuPressRepairWindowMs`,
+  /// the person's input, a third app in front, the next request's cancel unless it only
+  /// observes), keeping `user` (the app frontmost as the press began) in front of `pid` by re-activation alone: no window
+  /// of the user's is raised, since the menu's activation restores by activation only. Its repairs are keyed by the
+  /// press's end (Unix ms); the person's input since `pressBegan` (the system's clock, the request's start) ends it.
+  /// A watch already live is the press's own delivery's (a synthesized click on the item, route 3's, whose watch also
+  /// checks the window order; the request's start ended every earlier one): it is kept, and none is begun.
+  /// `cursorAtPress`: the cursor as the press began, from which a move ends the watch.
+  func watchAfterMenuPress(user: pid_t, pid: pid_t, pressBegan: Double, cursorAtPress: CGPoint?, system: ActivationSystem = ActivationSystem()) {
+    guard !watching else { return }
+    begin(AfterActionWatch(system: system, user: GuardedUser(pid: user, window: nil), pid: pid, appPid: pid, window: nil, layerBefore: nil,
+                           posted: system.now(), postedAt: system.unixNow(), repairWindow: nil, afterMenuPress: true,
+                           inputSince: pressBegan, cursorAtPress: cursorAtPress, sink: self))
   }
 
   fileprivate func begin(_ watch: AfterActionWatch) {

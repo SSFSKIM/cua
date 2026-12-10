@@ -456,6 +456,14 @@ func menuSpanStep(method: String, app: String?, heldApp: String?, inRecordedMenu
   }
 }
 
+/// #683: whom the after-action watch keeps in front after an item press (`MenuSpanStep.endAfter`): in shared mode, the
+/// app frontmost as the press began, when that is not the target's own; nil, no watch, in dedicated mode (nobody is at
+/// the desktop), with no app frontmost, or with the target already in front (the person's own choice, or nothing to keep).
+func menuPressWatchedUser(step: MenuSpanStep, desktop: DesktopMode, frontmost: pid_t?, target: pid_t?) -> pid_t? {
+  guard step == .endAfter, desktop == .shared, let frontmost, let target, frontmost != target else { return nil }
+  return frontmost
+}
+
 /// The menu-bar record with its held activation: the app's held activation acquired, the in-flight intervention check
 /// run under the registry's lock first (run by the first span to hold it, its guard time into the meta, a failed guard's
 /// too), then the record holding the span, then `announce` (the agent cursor's hook). A user event refuses the record

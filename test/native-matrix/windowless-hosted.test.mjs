@@ -58,7 +58,10 @@ test('the cells\' verdict: every row read; another Space\'s missing Space report
   assert.equal(cellsVerdict(steps).result, 'FAIL', 'an app with its window on another Space is never windowless');
   steps.anotherSpace = {answer: {ok: false, errorName: 'windowOnAnotherSpace'}};
   steps.menu.front = {kept: false, fronts: [7, 8]};
-  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'FAIL', problems: ['fronts [7,8]']});
+  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'FAIL', problems: ['fronts [7,8] where the windowed control\'s were undefined'], frontKept: false},
+    'the windowless Finder lost the front where the windowed one kept it');
+  steps.menuControl.front = {kept: false, fronts: [7, 8]};
+  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'PASS', frontKept: false}, 'both lost it: Finder\'s own, reported');
 });
 
 test('timing summaries: the median and the 90th percentile', () => {

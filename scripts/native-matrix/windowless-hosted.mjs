@@ -149,11 +149,15 @@ export function cellsVerdict(steps) {
     ...(!s.menu.record?.ok ? [`File: ${s.menu.record?.errorName} ${s.menu.record?.message ?? ''}`] : []),
     ...(!s.menu.press?.ok ? [`New Finder Window: ${s.menu.press?.errorName} ${s.menu.press?.message ?? ''}`] : []),
     ...(s.menu.opened !== true ? ['no Finder window opened'] : []),
-    ...(s.menu.front?.kept !== true ? [`fronts ${JSON.stringify(s.menu.front?.fronts)}`] : [])]) : noVerdict(s.menu?.problem ?? 'not run');
+    // The front judged against the control: a windowless Finder must keep the person's app in front exactly as a
+    // windowed one does. Run 48493400971 found both losing it once the new window shows (Finder brings itself forward
+    // for a window its menu opens, ~0.3 s after the press), a menu press's behaviour on any Finder, reported apart.
+    ...(s.menuControl?.front && s.menu.front?.kept !== s.menuControl.front.kept ? [`fronts ${JSON.stringify(s.menu.front?.fronts)} where the windowed control's were ${JSON.stringify(s.menuControl.front.fronts)}`] : []),
+    ...(!s.menuControl?.front && s.menu.front?.kept !== true ? [`fronts ${JSON.stringify(s.menu.front?.fronts)}`] : [])],
+    {frontKept: s.menu.front?.kept ?? null}) : noVerdict(s.menu?.problem ?? 'not run');
   rows.menuControl = s.menuControl?.press ? row([
     ...(!s.menuControl.record?.ok || !s.menuControl.press?.ok ? ['the menu press failed'] : []),
-    ...(s.menuControl.opened !== true ? ['no Finder window opened'] : []),
-    ...(s.menuControl.front?.kept !== true ? [`fronts ${JSON.stringify(s.menuControl.front?.fronts)}`] : [])]) : noVerdict(s.menuControl?.problem ?? 'not run');
+    ...(s.menuControl.opened !== true ? ['no Finder window opened'] : [])], {frontKept: s.menuControl.front?.kept ?? null}) : noVerdict(s.menuControl?.problem ?? 'not run');
   rows.rebind = s.rebind?.answer ? row([
     ...(!s.rebind.answer.ok ? [`observation ${s.rebind.answer.errorName}`] : []),
     ...(s.rebind.answer.result?.window?.placement ? [`placement ${s.rebind.answer.result.window.placement}`] : []),
@@ -193,7 +197,7 @@ export function render(report) {
   const lines = [`# windowless (#659): ${report.result}`, ''];
   if (report.engine) lines.push(`- engine ${report.engine.engineVersion} build ${String(report.engine.build ?? '?').slice(0, 12)}`);
   if (report.problem) lines.push(`- problem: ${report.problem}`);
-  for (const [name, r] of Object.entries(report.verdict?.rows ?? {})) lines.push(`- ${name}: ${r.result}${r.why ? ` (${r.why})` : ''}${r.problems ? `: ${r.problems.join('; ')}` : ''}${r.answered ? ` (${r.answered})` : ''}`);
+  for (const [name, r] of Object.entries(report.verdict?.rows ?? {})) lines.push(`- ${name}: ${r.result}${r.why ? ` (${r.why})` : ''}${r.problems ? `: ${r.problems.join('; ')}` : ''}${r.answered ? ` (${r.answered})` : ''}${typeof r.frontKept === 'boolean' ? ` (the person's app ${r.frontKept ? 'kept' : 'lost'} the front)` : ''}`);
   const menu = report.steps?.menu;
   if (menu?.press) lines.push('', `- menu: File ${menu.record?.ok ? 'ok' : menu.record?.errorName} ${JSON.stringify(menu.record?.meta ?? {})}; New Finder Window ${menu.press?.ok ? 'ok' : menu.press?.errorName} ${JSON.stringify(menu.press?.meta ?? {})}; fronts ${JSON.stringify(menu.front?.fronts)}`);
   if (report.steps?.background?.text) lines.push('', '```', report.steps.background.text.slice(0, 1200), '```');

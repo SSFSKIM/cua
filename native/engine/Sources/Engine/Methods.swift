@@ -346,9 +346,9 @@ final class Engine: @unchecked Sendable {
     // the press began there: an item that opens a window has its app take the front as the window shows.
     // The watch starts only when the request posted the press (a refusal before it, nothing pressed, starts none), and
     // the person's input since the press began ends it.
+    let pressBegan = monotonicMilliseconds(), postedBefore = connection.inputsPosted  // before the front's read
     let menuPressUser = step == .endAfter
       ? menuPressWatchedUser(step: step, desktop: connection.desktop, frontmost: frontmostPid(), target: target?.pid) : nil
-    let pressBegan = monotonicMilliseconds(), postedBefore = connection.inputsPosted
     defer {
       if step == .endAfter && connection.menuSpan.serial == spanBefore {
         connection.endMenuInteraction()

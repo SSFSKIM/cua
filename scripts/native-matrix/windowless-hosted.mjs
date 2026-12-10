@@ -182,7 +182,7 @@ export function cellsVerdict(steps) {
     ...(!m.press?.ok ? [`${what}: ${m.press?.errorName} ${m.press?.message ?? ''}`] : []),
     ...(m.observe && !m.observe.ok ? [`the observation after the press: ${m.observe.errorName}`] : []),
     ...(m.opens && m.opened !== true ? ['no window opened'] : []),
-    ...('selected' in m && !(m.selected > 0) ? [`nothing selected (${m.selected})`] : []),
+    ...(!m.opens && !(m.selected > 0) ? [`nothing selected (${m.selected})`] : []),
     ...(m.opens && m.end?.kept !== true ? [`at the end the front was ${m.end?.front} and the top window's owner ${m.end?.top}, not the person's ${m.person}`] : []),
     ...(!m.opens && m.front?.kept !== true ? [`fronts ${JSON.stringify(m.front?.fronts)}`] : [])],
   {frontKept: m.opens ? m.end?.kept ?? null : m.front?.kept ?? null, ...(m.opens ? {awayMs: m.end?.awayMs ?? null} : {})}) : noVerdict(m?.problem ?? 'not run'));
@@ -407,10 +407,18 @@ async function cells({out}) {
     // The windowed press again, MENU_REPEATS times: Finder takes the front at a different moment each time (#683).
     for (let i = 1; i <= MENU_REPEATS; i++) await behindTextEdit(`menuRepeat${i}`);
     await behindTextEdit('menuObserve', {observeAfter: true});
-    try { finderHomeUnselected(); } catch {}
+    // The press acted: nothing selected before it (read back), the home folder's items after; unread is no verdict.
+    let selectedBefore = null;
+    try { finderHomeUnselected(); selectedBefore = finderSelected(); } catch {}
     await behindTextEdit('menuOrdinary', {bar: 'Edit', item: 'Select All', count: null});
-    // The press acted: the home folder's items selected.
-    try { if (steps.menuOrdinary.press) steps.menuOrdinary.selected = finderSelected(); } catch {}
+    if (steps.menuOrdinary.press) {
+      steps.menuOrdinary.selectedBefore = selectedBefore;
+      try { steps.menuOrdinary.selected = finderSelected(); } catch { steps.menuOrdinary.selected = null; }
+      if (selectedBefore !== 0 || steps.menuOrdinary.selected === null) {
+        steps.menuOrdinary.problem = `the selection could not be read as cleared before and read after the press (${selectedBefore}, ${steps.menuOrdinary.selected})`;
+        delete steps.menuOrdinary.press;
+      }
+    }
     try { closeFinderWindows(); await personInFront(document); } catch {}
 
     // menuTextEdit: TextEdit's File > New behind the person's Finder (a window of its own in front). TextEdit's windows
@@ -563,6 +571,7 @@ async function timing({out, label}) {
     let frontKeptAfter = 0, selectedAfter = 0;
     for (let i = 0; i < SAMPLES; i++) {
       osa('tell application "Finder" to set selection to {}');
+      if (finderSelected() !== 0) throw new Error('Finder\'s selection did not clear before an ordinary press');
       const shot = await shown();
       const edit = shot.menuBar.find(n => n.role === 'AXMenuBarItem' && n.title === 'Edit');
       await client.execute('click', {app: FINDER, element: edit.token}, {lineage: shot.lineage});
@@ -605,6 +614,11 @@ function judge({out}) {
     report.problem = `the timing is not whole: main ${JSON.stringify(t.main?.listApps ?? null)}, branch ${JSON.stringify(t.branch?.listApps ?? null)}`;
   }
   // #683: this engine's ordinary menu presses keep the person's app in front, every one.
+  // Main's presses must have acted too, or the comparison is between presses and no-ops.
+  if (report.result === 'PASS' && t.main?.menuSelected !== SAMPLES) {
+    report.result = 'NO VERDICT';
+    report.problem = `main's Select All selected after ${t.main?.menuSelected} of ${SAMPLES} presses: the menu timing compares nothing`;
+  }
   if (report.result === 'PASS' && (t.branch?.menuFrontKept !== SAMPLES || t.branch?.menuSelected !== SAMPLES)) {
     report.result = 'FAIL';
     report.problem = `of ${SAMPLES} ordinary menu presses the person's app was in front after ${t.branch?.menuFrontKept} and Select All selected after ${t.branch?.menuSelected} (main: ${t.main?.menuFrontKept} and ${t.main?.menuSelected})`;

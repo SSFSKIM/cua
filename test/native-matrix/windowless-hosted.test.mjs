@@ -54,7 +54,7 @@ test('the cells\' verdict: every row read; another Space\'s missing Space report
     menu: opening(),
     menuControl: opening(),
     menuObserve: {...opening(), observe: {ok: true}},
-    menuOrdinary: {person: 7, opens: false, record: {ok: true}, press: {ok: true}, front: {kept: true}},
+    menuOrdinary: {person: 7, opens: false, record: {ok: true}, press: {ok: true}, front: {kept: true}, selected: 9},
     menuTextEdit: {...opening(), person: 8},
     rebind: {answer: {ok: true, result: {window: {title: 'Recents'}, screenshot: {url: 'file:///x'}, nodes: [{}]}}, windowsOnScreen: 1},
     frontmost: {answer: windowless(), key: refusal('keys'), selectionBefore: 'p', selectionAfter: 'p'},
@@ -77,6 +77,9 @@ test('the cells\' verdict: every row read; another Space\'s missing Space report
     '#683: the app left in front of the person\'s fails');
   steps.menuOrdinary.front = {kept: false, fronts: [7, 8]};
   assert.deepEqual(cellsVerdict(steps).rows.menuOrdinary.problems, ['fronts [7,8]'], 'a press that opens no window keeps the front throughout');
+  steps.menuOrdinary.front = {kept: true, fronts: [7]};
+  delete steps.menuOrdinary.selected;
+  assert.deepEqual(cellsVerdict(steps).rows.menuOrdinary.problems, ['nothing selected (undefined)'], 'an unread effect never passes');
   steps.menuObserve.observe = {ok: false, errorName: 'timeoutReached'};
   assert.equal(cellsVerdict(steps).rows.menuObserve.result, 'FAIL');
 });

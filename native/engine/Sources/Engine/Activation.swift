@@ -1110,7 +1110,7 @@ final class AfterActionWatch: @unchecked Sendable {
   /// The next sample, or, once the watch has ended, its release by the connection.
   private func next() {
     system.schedule(activationGuardSampleMs) { [self] in
-      if lock.withLock({ !cancelled && sample() }) { next() } else { endedLog(); sink?.ended(self) }
+      if lock.withLock({ if cancelled { endReason = "cancelled" }; return !cancelled && sample() }) { next() } else { endedLog(); sink?.ended(self) }
     }
   }
 

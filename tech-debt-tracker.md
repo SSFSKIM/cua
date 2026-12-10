@@ -740,3 +740,7 @@
   coordinate click carried by #453's overlay press or #458/#463's pop-up press returns before `deliverClick`, so a
   successful control click there arms no settle; a gap in D1's promise, not a regression (main's path, unobserved harm).
 
+- **set_value's `targetGone: "replaced"` reads the observation's siblings, not the write's** (2026-12-09, the medium review of
+  7fb7b9a39..16e94e46b, #665): a field of the same role added under the gone field's parent after the observation reads as
+  its replacement; the answer stays valueUnconfirmed and only its label is off, and a sibling read before every write would
+  slow every set_value.

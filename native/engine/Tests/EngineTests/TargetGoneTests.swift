@@ -98,6 +98,22 @@ final class TargetGoneTests: XCTestCase {
     XCTAssertTrue(first.parent === parent)
   }
 
+  /// A parent rebuilt with many new children: at most `targetGoneRoleReads` roles are read, then `removed`.
+  func testTheSearchForAReplacementIsBounded() {
+    let parent = GoneNode("AXGroup")
+    let field = GoneNode("AXTextField", in: parent)
+    let former = place(field)
+    field.invalid = true
+    field.leave()
+    for _ in 0..<40 { _ = GoneNode("AXStaticText", in: parent) }
+    _ = GoneNode("AXTextField", in: parent)
+    var roleReads = 0
+    var counted = reads
+    counted.role = { roleReads += 1; return $0.role }
+    XCTAssertEqual(targetGone(field, former: former, reads: counted), .removed, "a replacement past the bound is not looked for")
+    XCTAssertEqual(roleReads, targetGoneRoleReads)
+  }
+
   // MARK: The answers that ask it
 
   private func press(role: String, values: [String?], goneIsSuccess: Bool = false, gone: TargetGone?) -> (error: EngineError?, asked: Int) {

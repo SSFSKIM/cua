@@ -1822,6 +1822,20 @@ final class TypeReadbackTests: XCTestCase {
     secretWrong.transform = { $0 == "o" ? "0" : $0 }
     XCTAssertEqual(type("hello", into: FakeApp(secretWrong), concealed: true).0?.errorName, "typeUnconfirmed")
 
+    // The review of 7fb7b9a39..16e94e46b: the typed text alone also reads for text whose ending Return was dropped in a
+    // field with a placeholder line, so the caret must read right after the whole text.
+    let short = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    short.emptyLineGoes = true
+    short.caretAfterTyping = NSRange(location: 3, length: 0)
+    let (shortError, shortMeta) = type("hello", into: FakeApp(short))
+    XCTAssertEqual(shortError?.errorName, "typeUnconfirmed", "the caret short of the text")
+    XCTAssertEqual(record(shortMeta)["reason"] as? String, "unchanged")
+    XCTAssertNil(record(shortMeta)["emptyLine"])
+    let unread = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
+    unread.emptyLineGoes = true
+    unread.caretUnreadableAfterTyping = true
+    XCTAssertEqual(type("hello", into: FakeApp(unread)).0?.errorName, "typeUnconfirmed", "no caret, no confirmation")
+
     let line = FakeField(value: "\n", range: NSRange(location: 0, length: 0))
     line.role = "AXTextField"
     line.emptyLineGoes = true

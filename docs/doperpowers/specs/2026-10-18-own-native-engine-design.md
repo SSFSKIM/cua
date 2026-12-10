@@ -9994,8 +9994,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     (`goneIsSuccess`) still answer a gone control as success, as since #664; nothing that confirms on main is asked.
   - The empty line (`readbackEmptyLineExpected`): an AXTextArea whose value read exactly "\n" before typing, with a
     caret (no selection) at either end of it, may read the typed text alone afterwards, accepted beside the expected
-    value, never in its place; literal (recorded `emptyLine: true`) and concealed (held to the caret right after the
-    text, as every concealed candidate is). Typed text that is empty or only that newline takes no such candidate. A
+    value, never in its place, and only with the caret read right after the text, then a value read after that caret
+    read (literal, recorded `emptyLine: true`, and concealed alike: a field with a placeholder line of its own reads the
+    typed text alone for text whose ending Return was dropped, the medium review's finding 1). Typed text that is empty
+    or only that newline takes no such candidate. A
     textarea that truly holds one newline and loses it as text is typed would read as confirmed: no app was seen to do
     that, and the role alone cannot tell a textarea from a contenteditable.
   - Hosted proof, the dispatch-only gate `confirmation` (scripts/native-matrix/confirmation-hosted.mjs): the frameless
@@ -10008,6 +10010,10 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     a plain button, a counting div (the page press), a plain field, an empty contenteditable with no line (it reads
     ""), one holding text, a textarea. Unit tests: TargetGoneTests, TypeReadbackTests (the empty line and its
     non-cases), test/services-engine-service.test.mjs, test/native-matrix/confirmation.test.mjs.
+  - The medium review of 7fb7b9a39..16e94e46b: the literal empty line confirmed without the caret (fixed, above); the
+    search for a replacement read every new child's role (fixed: at most `targetGoneRoleReads`, 16, then "removed");
+    "replaced" judged against the observation's siblings rather than the write's (deferred, tech-debt-tracker.md: only
+    the label can be off, and a read before every write would slow set_value).
   Date/Author: 2026-12-09, cursor235's builder for #665.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch

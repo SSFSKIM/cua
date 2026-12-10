@@ -61,11 +61,14 @@ func targetGone<Element>(_ element: Element, former: FormerPlace<Element>? = nil
   }
   guard gone else { return nil }
   guard let former, let before = former.siblings, let now = reads.children(former.parent) else { return .removed }
-  let newcomer = now.contains { child in
-    !reads.same(child, element) && !before.contains { reads.same($0, child) } && reads.role(child) == former.role
-  }
-  return newcomer ? .replaced : .removed
+  // At most `targetGoneRoleReads` newcomers' roles are read (the review of 7fb7b9a39..16e94e46b: a parent rebuilt with
+  // many children must not hold the answer up); none of its role among them is `removed`.
+  let newcomers = now.lazy.filter { child in !reads.same(child, element) && !before.contains { reads.same($0, child) } }
+  return newcomers.prefix(targetGoneRoleReads).contains { reads.role($0) == former.role } ? .replaced : .removed
 }
+
+/// How many new children of a gone target's former parent `targetGone` reads the role of before it answers `removed`.
+let targetGoneRoleReads = 16
 
 /// #665: `clickUnconfirmed` for a press whose control was gone from the page just after it (`pressConfirmingValue`'s
 /// value check, the page press's watch). The press went; a control's own handler often removes it (a tab's close

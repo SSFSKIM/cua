@@ -1281,3 +1281,10 @@ so the screenshot the model is shown is the one the engine maps coordinates in. 
 paragraph and `macos/action-answers` now begin:
 
 > From cua Engine 0.4.8, a window larger than about 2000 pixels a side, or 3.6 million pixels, comes back smaller, at a size a model reads whole, so coordinates are the pixels of the screenshot as you were given it. If your model reads images below 2000 pixels (a model before Claude 4.7), set `"screenshotLimit": "standard"` in `~/.config/cua/engine.json`, and the next screenshot comes at its size.
+
+### Table 3 amendment (2026-12-09, #665)
+
+#665 (the own native engine spec's Decision Log, the #665 entry) has a click whose control left the page, and a
+set_value whose field the app removed or replaced, say so. In `macos/action-answers`, after #664's checkbox sentence:
+
+> From cua Engine 0.4.9, a `clickUnconfirmed` whose control was gone from the page just after it was pressed, or a `valueUnconfirmed` whose field was then removed or replaced, says so, and its meta's `cua/targetGone` reads `removed` or `replaced`: that is often the action's own effect, as a close button closes its tab or a dialog takes a field's place, so observe what happened instead of retrying.

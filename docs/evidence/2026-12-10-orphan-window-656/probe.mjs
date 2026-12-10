@@ -195,9 +195,13 @@ try {
     .then(xs => JSON.stringify(xs.filter(x => x.id === '${EXTENSION_ID}').map(x => ({state: x.state, version: x.version, location: x.location,
       disableReasons: x.disableReasons, manifestErrors: x.manifestErrors?.map(e => e.message), runtimeErrors: x.runtimeErrors?.map(e => e.message)}))))`);
   await until('developerPrivate', () => extensionsPage.evaluate(`typeof chrome.developerPrivate?.reload === 'function'`), 15_000);
+  // A person who loaded the extension unpacked has developer mode on; the harness's fresh profile does not (it was
+  // loaded by --load-extension), and with it off Chrome does not load the reloaded extension again (runs 48559731270,
+  // 48560468697).
+  note('reload', `developer mode: ${await extensionsPage.evaluate(`chrome.developerPrivate.getProfileConfiguration().then(c => c.inDeveloperMode)`)}; turned on: ${await extensionsPage.evaluate(`chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode: true}).then(() => chrome.developerPrivate.getProfileConfiguration()).then(c => c.inDeveloperMode)`)}`);
   note('reload', `before: ${await info()}`);
-  const reloaded = await extensionsPage.evaluate(`chrome.developerPrivate.reload('${EXTENSION_ID}', {failQuietly: false, populateErrorForUnpacked: true})
-    .then(r => 'reloaded ' + JSON.stringify(r ?? null), e => 'refused: ' + e.message)`);
+  const reloaded = await Promise.race([extensionsPage.evaluate(`chrome.developerPrivate.reload('${EXTENSION_ID}', {failQuietly: false})
+    .then(r => 'reloaded ' + JSON.stringify(r ?? null), e => 'refused: ' + e.message)`), sleep(20_000).then(() => 'unanswered after 20 s')]);
   note('reload', `chrome://extensions reload: ${reloaded}`);
   await sleep(3000);
   note('reload', `3 s after: ${await info()}`);

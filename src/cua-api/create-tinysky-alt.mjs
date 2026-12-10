@@ -8,10 +8,12 @@
 // returning. Its members: getState and rewriteDocumentation always; the browser members with the browser surface; with
 // the computer surface `computer`, listApps and, by Sky's target, getApp (macOS: an app name, path or bundle id; Linux:
 // {windowId} of an open window, never launching) and on Linux listWindows. getApp emits the app's full initial state
-// before returning the App. Dropped, per the spec's Table 2: the Windows target (an unknown target is an
+// before returning the App. cua's addition (#658): getApp(target, options) takes getAXState's view options `root` and
+// `depth` and `emit`: a view prints its scope (macOS sends no disableDiff then), `emit: false` writes no state, and a
+// plain state past the cap is written as its outline (src/services/engine/view.mjs). Dropped, per the spec's Table 2: the Windows target (an unknown target is an
 // UnreachableCaseError, as the vendor's default branch).
-import {bind_linux_app} from './bind-linux-app.mjs';
-import {bind_mac_app} from './bind-mac-app.mjs';
+import {bind_linux_app, read_linux_state} from './bind-linux-app.mjs';
+import {appStateRequest, bind_mac_app} from './bind-mac-app.mjs';
 import {create_bootstrap_emitter} from './bootstrap-emitter.mjs';
 import {create_browser_api, setup_browser} from './browser-api.mjs';
 import {create_documentation, read_documentation, serve_lookups} from './documentation.mjs';
@@ -57,23 +59,23 @@ export async function create_tinysky_alt(options = {}) {
       switch (target) {
         case 'mac':
           return {
-            async getApp(app) {
+            async getApp(app, options) {
               if (typeof app != 'string') throw new Error('macOS getApp requires an app name, path, or bundle ID.');
-              const appState = await computer.get_app_state({app, disableDiff: true});
+              const appState = await computer.get_app_state(appRequest(app, options));
               const bound = bind_mac_app(computer, appState.app);
-              await emitter.emit(appState.text);
+              await emitter.emit(appState.outline ?? appState.text, {emit: options?.emit});
               return bound;
             },
           };
         case 'linux':
           return {
-            async getApp(reference) {
+            async getApp(reference, options) {
               const windowId = requireWindowId(reference, 'linux');
               const window = (await computer.list_windows()).find(candidate => candidate.id === windowId);
               if (window === undefined) throw new Error(`Window ${windowId} is unavailable.`);
               const bound = bind_linux_app(computer, window);
-              const state = await bound.getAXState({disableDiffing: true, emit: false});
-              await emitter.emit(state);
+              const {shown} = await read_linux_state(bound, options);
+              await emitter.emit(shown, {emit: options?.emit});
               return bound;
             },
             async listWindows(observation) {
@@ -89,6 +91,14 @@ export async function create_tinysky_alt(options = {}) {
     Object.assign(cua, platform);
   }
   return cua;
+}
+
+// macOS getApp's request: the vendor's fresh full state (disableDiff), or with cua's view options (#658) a view, which
+// never sends disableDiff (src/services/engine/view.mjs).
+function appRequest(app, options) {
+  const request = appStateRequest(app, options);
+  delete request.disableDiff;
+  return request.root !== undefined || request.depth !== undefined ? request : {...request, disableDiff: true};
 }
 
 function requireWindowId(reference, platform) {

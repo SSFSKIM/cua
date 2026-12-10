@@ -1199,3 +1199,24 @@ test('end_task\'s hook waits at most endTask\'s bound: a hide and an endTask the
   assert.ok(waited < 1_500, `the hook returned within endTask's 1 s bound (${Math.round(waited)} ms), under its own 2 s`);
   await until(() => engine.sockets.size === 0);
 });
+
+test('a view (#658): root and depth stay in the service and never send disableDiff, so its indexes are the lineage\'s and a click by one hits that element; past the cap the answer carries the outline', async t => {
+  const {getApp, call, engine, trees, sky} = await session(t);
+  const {app} = await getApp('TextEdit');
+  assert.equal(await call(() => app.getAXState({depth: 0, disableDiffing: true, emit: false})),
+    'Window: "Untitled", App: TextEdit.\n0 standard window Untitled, Secondary Actions: Raise (+2)\n');
+  assert.equal(await call(() => app.getAXState({root: 2, emit: false})), 'Window: "Untitled", App: TextEdit.\n2 button Cancel\n');
+  for (const observe of appStates(engine).slice(1)) assert.deepEqual(Object.keys(observe.args).sort(), ['app', 'includeScreenshot', 'outputDirectory'], 'neither disableDiff nor the view options reach the engine');
+  await call(() => app.click(2));
+  const click = engine.executes().at(-1);
+  assert.deepEqual([click.args.element, click.lineage], ['t2', 'L-TextEdit']);
+  await assert.rejects(call(() => app.getAXState({root: 7})), {message: /7 is an invalid element ID/});
+  const asked = appStates(engine).length;
+  await assert.rejects(call(() => app.getAXState({depth: -1})), {message: 'depth must be a non-negative integer'});
+  assert.equal(appStates(engine).length, asked, 'a malformed option is refused before the engine observes');
+  const tree = trees.get(APPS.TextEdit.appPath);
+  tree.nodes = [win('Untitled'), ...Array.from({length: 600}, (_, i) => button(`b${i}`, `A button whose title says a great deal about item ${i}`))];
+  const answer = await call(() => sky.get_app_state({app: APPS.TextEdit.appPath}));
+  assert.ok(answer.text.length > 30_000 && !answer.text.includes('[outline:'), `${answer.text.length}`);
+  assert.match(answer.outline, /^Window: "Untitled", App: TextEdit\.\n\d+ standard window Untitled, Secondary Actions: Raise \(\+600\)\n\[outline: this observation is \d+ characters, past the 30000 one read prints, so the tree is shown to depth 0,/);
+});

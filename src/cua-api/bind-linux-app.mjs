@@ -37,8 +37,18 @@
 // state with that reason's sentence, after the tree and its truncation line, in getAXState and the combined observation
 // alike, emitted or not. The sentence names the window's app, by a name the app itself sets, so its line breaks print
 // escaped and it stays one line. A state without the field, or with a reason cua does not know, renders as before.
+//
+// And its fifth (#658; ./view.mjs, the same views as macOS's engine service): getAXState and getAXStateAndScreenshot
+// take `root` (an element id the tree printed) and `depth` (levels below it or the window), and print that view of the
+// tree in its place, its source line, notice, truncation line and tree_unavailable sentence kept; `disableDiffing` does
+// nothing on Linux, in a view as before. A `root` the window's tree no longer holds is refused, printing nothing. A
+// plain read whose state is longer than OUTLINE_CAP writes the tree's outline and its hint line instead, and still
+// returns the whole state. getApp (./create-tinysky-alt.mjs) reads through `read_linux_state`, which gives what was read
+// and what is shown.
 import {image, one_screenshot, positive_pixels, require_plain_text, text} from './display.mjs';
 import {escapeLineBreaks} from './line-breaks.mjs';
+import {view_forest} from './linux-accessibility-tree.mjs';
+import {OUTLINE_CAP, outline, outlineHint, viewLines, viewOptions} from './view.mjs';
 
 // The causes of `truncated`, in the order the line names them.
 const TRUNCATION_CAUSES = [['nodes', 'over the element limit'], ['depth', 'below the depth limit'], ['failed', 'unreadable']];
@@ -70,17 +80,52 @@ function unavailable(state) {
 // breaks print escaped as the tree's do (#558, ruling 1178; ./line-breaks.mjs), and it stays one line.
 const pending = notice => (typeof notice === 'string' && notice !== '' ? `${escapeLineBreaks(notice)}\n` : '');
 
+// Each bound app's reader, for read_linux_state.
+const readers = new WeakMap();
+
+// What `app` (a bind_linux_app result) reads with `options` (getAXState's): {state, shown}, the state getAXState returns
+// and the text it writes. Nothing is written here.
+export function read_linux_state(app, options) {
+  return readers.get(app)(options);
+}
+
+// A state's text, the tree given as its lines (or as one string).
+function stateText(state, tree) {
+  return `${pending(state.notice)}Accessibility source: ${state.ax_tree_source}\n${tree}${truncation(state.truncated)}${unavailable(state)}`;
+}
+
+// The state read with `options`: a view of the tree when they name `root` or `depth`, else the whole tree, shown as its
+// outline past OUTLINE_CAP. -> {state, shown}.
+function present(observed, options) {
+  const {root, depth, view} = viewOptions(options);
+  if (view) {
+    const lines = viewLines(view_forest(observed.ax_tree), {root, depth});
+    if (lines === null) throw new Error(`Unknown element ID ${root} for this window; observe it again with getAXState() for its current IDs.`);
+    const state = stateText(observed, lines.join('\n'));
+    return {state, shown: state};
+  }
+  const state = stateText(observed, observed.ax_tree.to_string());
+  if (state.length <= OUTLINE_CAP) return {state, shown: state};
+  const forest = view_forest(observed.ax_tree);
+  const around = stateText(observed, `\n${outlineHint({length: state.length, depth: 99, complete: false})}`).length;
+  const shown = outline(forest, around);
+  return {state, shown: stateText(observed, [...shown.lines, outlineHint({length: state.length, ...shown})].join('\n'))};
+}
+
 export function bind_linux_app(sky, window) {
   async function windowState({include_screenshot, tree_wanted}) {
     const state = await sky.get_window_state({window, include_screenshot, ...(tree_wanted === false ? {tree_wanted} : {})});
     window = state.window;
     return state;
   }
-  const describe = state => `${pending(state.notice)}Accessibility source: ${state.ax_tree_source}\n${state.ax_tree.to_string()}${truncation(state.truncated)}${unavailable(state)}`;
-  return {
+  const read = async options => {
+    viewOptions(options);
+    return present(await windowState({include_screenshot: false}), options);
+  };
+  const app = {
     async getAXState(options) {
-      const state = describe(await windowState({include_screenshot: false}));
-      await text(state, options);
+      const {state, shown} = await read(options);
+      await text(shown, options);
       return state;
     },
     async getScreenshot(options) {
@@ -92,9 +137,10 @@ export function bind_linux_app(sky, window) {
       return bytes;
     },
     async getAXStateAndScreenshot(options) {
+      viewOptions(options);
       const observed = await windowState({include_screenshot: true});
-      const state = describe(observed);
-      await text(state, options);
+      const {state, shown} = present(observed, options);
+      await text(shown, options);
       const shot = one_screenshot(observed.screenshots, window.id);
       if (shot === undefined) return {state};
       const bytes = shot.bytes;
@@ -146,4 +192,6 @@ export function bind_linux_app(sky, window) {
       return sky.perform_secondary_action({window, element_id: elementId, action});
     },
   };
+  readers.set(app, read);
+  return app;
 }

@@ -6,6 +6,11 @@
 //   {type: 'execute', method, args: [input]} -> what the vendor's method returns: list_apps its rows, get_app_state
 //                                               {app, screenshot: {url} | null, text}, every input method undefined
 //
+// get_app_state takes cua's two view options beside the vendor's disableDiff (#658): `root` (an element index) and
+// `depth` (levels below it or the window), which ./observations.mjs `read` renders over the observation's own
+// numbering, with no disableDiff sent; and its answer carries `outline` when a plain observation's text is past
+// OUTLINE_CAP (./view.mjs): what the facade shows the model in its place, while `text` stays the whole.
+//
 // by forwarding to cua's engine (./client.mjs) at the bundle CUA_ENGINE_APP names. Every method but list_apps runs under
 // the policy (./policy.mjs): the app resolved, refused when forbidden, approved by an elicitation on every call (the
 // host remembers the answer per connection), and the action run on the resolved path. The service adds, around a request
@@ -121,6 +126,7 @@ import {createObservations} from './observations.mjs';
 import {createPolicy, toolSurface} from './policy.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
 import {screenshotUnavailable} from './render.mjs';
+import {viewOptions} from './view.mjs';
 
 export const METHODS = ['list_apps', 'get_app_state', 'click', 'drag', 'paste', 'perform_secondary_action', 'press_key', 'scroll', 'select_text', 'set_value', 'type_text'];
 const APP_SCOPED = new Set(METHODS.filter(method => method !== 'list_apps'));
@@ -323,14 +329,17 @@ export function createService({nodeRepl, client = null}) {
   }
 
   async function getAppState(given, input, target, outputDirectory) {
-    const args = {app: target.appPath, includeScreenshot: true, outputDirectory, ...(input.disableDiff !== undefined ? {disableDiff: input.disableDiff} : {})};
+    // A view (#658: `root` or `depth`) never sends disableDiff, which would start a new lineage and renumber from 0: it
+    // prints its full scope on the observation's own numbering, so disableDiff has nothing left to do there.
+    const {root, depth, view} = viewOptions(input);
+    const args = {app: target.appPath, includeScreenshot: true, outputDirectory, ...(!view && input.disableDiff !== undefined ? {disableDiff: input.disableDiff} : {})};
     const skyshot = await call('get_app_state', args);
     const seen = skyshot.app ?? {};
     if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null) || (seen.pid ?? null) !== (target.pid ?? null)) {
       forget(given, identities.get(given));
       if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null)) throw new IdentityChanged();
     }
-    const text = observations.observe(target.appPath, skyshot, {disableDiff: input.disableDiff === true});
+    const {text, outline} = observations.read(target.appPath, skyshot, view ? {root, depth} : {disableDiff: input.disableDiff === true});
     if (skyshot.settle) setMeta({'cua/settle': skyshot.settle});
     if (skyshot.screenshotOmitted) setMeta({'cua/screenshotOmitted': skyshot.screenshotOmitted});
     if (skyshot.afterActionRepairs) setMeta({'cua/afterActionRepairs': skyshot.afterActionRepairs});
@@ -338,7 +347,7 @@ export function createService({nodeRepl, client = null}) {
     const screenshot = skyshot.screenshot?.url ? {url: skyshot.screenshot.url} : null;
     // A window off screen (#367) or no window (#659): the facade's getScreenshot names the reason and the remedy.
     const unavailable = screenshot === null ? screenshotUnavailable(skyshot) : null;
-    return {app: target.appPath, screenshot, text, ...(unavailable ? {screenshotUnavailable: unavailable} : {})};
+    return {app: target.appPath, screenshot, text, ...(outline ? {outline} : {}), ...(unavailable ? {screenshotUnavailable: unavailable} : {})};
   }
 
   // Every other app-scoped method: forwarded in the facade's shape (the vendor's fields only) with the resolved path, the

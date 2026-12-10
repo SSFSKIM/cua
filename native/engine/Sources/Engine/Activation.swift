@@ -1177,7 +1177,14 @@ final class AfterActionWatch: @unchecked Sendable {
     }
     endReason = "personActed"
     let sinceInput = afterMenuPress ? system.secondsSinceSwitchInput() : system.secondsSinceInput()
-    guard sinceInput * 1000 >= system.now() - inputSince else { return false }  // the person acted
+    guard sinceInput * 1000 >= system.now() - inputSince else {  // the person acted
+      if afterMenuPress, watchLog.isEnabled(type: .debug) {  // which kinds, for the hosted gate's reading
+        let since = system.now() - inputSince
+        let kinds = menuPressInputTypes.filter { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) * 1000 < since }
+        endReason = "personActed \(kinds.map { String($0.rawValue) }.joined(separator: ","))"
+      }
+      return false
+    }
     if afterMenuPress, let from = cursorAtPress, let at = system.cursorLocation(),
        hypot(at.x - from.x, at.y - from.y) > menuPressMoveTolerance {
       endReason = "personMoved"

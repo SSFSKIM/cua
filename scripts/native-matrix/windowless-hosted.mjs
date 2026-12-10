@@ -73,9 +73,13 @@ export const REFUSED = Object.freeze([
 const osa = (...lines) => execFileSync('/usr/bin/osascript', lines.flatMap(line => ['-e', line]), {encoding: 'utf8', timeout: 20_000}).trim();
 const finderWindows = () => Number(osa('tell application "Finder" to count Finder windows'));
 const closeFinderWindows = () => osa('tell application "Finder" to close every Finder window');
-const textEditDocuments = () => Number(osa('tell application "TextEdit" to count documents'));
-// TextEdit's documents that were never saved (what File > New opened), closed unsaved.
-const closeUntitled = () => osa('tell application "TextEdit" to close (every document whose path is missing value) saving no');
+// #683's ordinary press: Finder's front window on the home folder (never empty), its selection cleared, and counted.
+const finderHomeUnselected = () => {
+  if (finderWindows() === 0) osa('tell application "Finder" to make new Finder window to home');
+  else osa('tell application "Finder" to set target of Finder window 1 to home');
+  osa('tell application "Finder" to set selection to {}');
+};
+const finderSelected = () => Number(osa('tell application "Finder" to count (get selection)'));
 // The names Finder's selection holds (with no window, the desktop's), one per line; "" when it holds none.
 const desktopSelection = () => osa('tell application "Finder"', 'set out to ""', 'repeat with i in (get selection)', 'set out to out & (name of i) & linefeed',
   'end repeat', 'return out', 'end tell');
@@ -176,6 +180,7 @@ export function cellsVerdict(steps) {
     ...(!m.press?.ok ? [`${what}: ${m.press?.errorName} ${m.press?.message ?? ''}`] : []),
     ...(m.observe && !m.observe.ok ? [`the observation after the press: ${m.observe.errorName}`] : []),
     ...(m.opens && m.opened !== true ? ['no window opened'] : []),
+    ...('selected' in m && !(m.selected > 0) ? [`nothing selected (${m.selected})`] : []),
     ...(m.opens && m.end?.kept !== true ? [`at the end the front was ${m.end?.front} and the top window's owner ${m.end?.top}, not the person's ${m.person}`] : []),
     ...(!m.opens && m.front?.kept !== true ? [`fronts ${JSON.stringify(m.front?.fronts)}`] : [])],
   {frontKept: m.opens ? m.end?.kept ?? null : m.front?.kept ?? null, ...(m.opens ? {awayMs: m.end?.awayMs ?? null} : {})}) : noVerdict(m?.problem ?? 'not run'));
@@ -226,10 +231,10 @@ export function render(report) {
   for (const [name, r] of Object.entries(report.verdict?.rows ?? {})) lines.push(`- ${name}: ${r.result}${r.why ? ` (${r.why})` : ''}${r.problems ? `: ${r.problems.join('; ')}` : ''}${r.answered ? ` (${r.answered})` : ''}${typeof r.frontKept === 'boolean' ? ` (the person's app ${r.frontKept ? 'kept' : 'lost'} the front)` : ''}${typeof r.awayMs === 'number' ? ` (away ${Math.round(r.awayMs)} ms)` : ''}`);
   for (const name of ['menu', 'menuControl', 'menuObserve', 'menuOrdinary', 'menuTextEdit']) {
     const m = report.steps?.[name];
-    if (m?.press) lines.push(`- ${name}: record ${m.record?.ok ? 'ok' : m.record?.errorName} ${JSON.stringify(m.record?.meta ?? {})}; press ${m.press?.ok ? 'ok' : m.press?.errorName} ${JSON.stringify(m.press?.meta ?? {})}; fronts ${JSON.stringify(m.front?.fronts)}; end ${JSON.stringify(m.end ?? null)}`);
+    if (m?.press) lines.push(`- ${name}: repairs ${JSON.stringify(m.repairs ?? null)}; record ${m.record?.ok ? 'ok' : m.record?.errorName} ${JSON.stringify(m.record?.meta ?? {})}; press ${m.press?.ok ? 'ok' : m.press?.errorName} ${JSON.stringify(m.press?.meta ?? {})}; fronts ${JSON.stringify(m.front?.fronts)}; end ${JSON.stringify(m.end ?? null)}`);
   }
   if (report.steps?.background?.text) lines.push('', '```', report.steps.background.text.slice(0, 1200), '```');
-  for (const [label, t] of Object.entries(report.timing ?? {})) lines.push(`- timing ${label}: list_apps ${JSON.stringify(t.listApps)} ms; TextEdit get_app_state ${JSON.stringify(t.getAppState)} ms; Finder Edit > Select All ${JSON.stringify(t.menuPress)} ms (engineMs), the person's app in front after ${t.menuFrontKept} of them`);
+  for (const [label, t] of Object.entries(report.timing ?? {})) lines.push(`- timing ${label}: list_apps ${JSON.stringify(t.listApps)} ms; TextEdit get_app_state ${JSON.stringify(t.getAppState)} ms; Finder Edit > Select All ${JSON.stringify(t.menuPress)} ms (engineMs), the person's app in front after ${t.menuFrontKept} of them, Finder's items selected after ${t.menuSelected}`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -364,6 +369,9 @@ async function cells({out}) {
       }
       await sleep(1_200);
       const to = Date.now();
+      // What the after-action watch repaired on the connection (#683), read by an observation after the window.
+      const after = await observe(app, false);
+      m.repairs = after.ok ? after.result.afterActionRepairs ?? null : after.errorName;
       m.front = frontKept(watch.lines, {from, to, person: front});
       m.end = frontAtEnd(watch.lines, {from, to, person: front});
       m.timeline = watch.lines.filter(l => l.t >= from - 200 && l.t <= to).map(l => ({t: l.t, front: l.front, cps: l.cps, top: l.top}));
@@ -394,19 +402,24 @@ async function cells({out}) {
     };
     await behindTextEdit('menuControl');
     await behindTextEdit('menuObserve', {observeAfter: true});
+    try { finderHomeUnselected(); } catch {}
     await behindTextEdit('menuOrdinary', {bar: 'Edit', item: 'Select All', count: null});
+    // The press acted: the home folder's items selected.
+    try { if (steps.menuOrdinary.press) steps.menuOrdinary.selected = finderSelected(); } catch {}
     try { closeFinderWindows(); await personInFront(document); } catch {}
 
-    // menuTextEdit: TextEdit's File > New behind the person's Finder (a window of its own in front).
+    // menuTextEdit: TextEdit's File > New behind the person's Finder (a window of its own in front). TextEdit's windows
+    // are read and closed through the window tool: AppleScript to TextEdit waits on an Automation consent on the runner.
+    const textEditWindows = () => (tool.call(['info', String(person)]).windows ?? []).length;
     const mt = steps.menuTextEdit = {};
     try {
       osa('tell application "Finder" to make new Finder window');
       osa('tell application "Finder" to activate');
       await waitFor(() => frontmostProcess()?.pid === finderPid, 'Finder did not come to the front');
       await sleep(500);
-      Object.assign(mt, await menuPress({app: TEXTEDIT_BUNDLE_ID, bar: 'File', item: 'New', person: finderPid, count: textEditDocuments}));
+      Object.assign(mt, await menuPress({app: TEXTEDIT_BUNDLE_ID, bar: 'File', item: 'New', person: finderPid, count: textEditWindows}));
     } catch (error) { mt.problem = `the menuTextEdit step stopped: ${bounded(error)}`; }
-    try { closeUntitled(); closeFinderWindows(); await personInFront(document); } catch {}
+    try { tool.call(['close', String(person)]); closeFinderWindows(); await personInFront(document); } catch {}
 
     // frontmost: Finder activated with no window.
     const f = steps.frontmost = {};
@@ -537,13 +550,14 @@ async function timing({out, label}) {
     }
     const rows = (await client.execute('list_apps', {})).result;
     // #683: ordinary menu presses (no window opens), Finder's Edit > Select All behind TextEdit, each after its record.
-    if (finderWindows() === 0) osa('tell application "Finder" to make new Finder window');
+    finderHomeUnselected();
     const person = await personInFront(document);
     await sleep(500);
     const shown = async () => (await client.execute('get_app_state', {app: FINDER, includeScreenshot: false})).result;
     const menuPress = [];
-    let frontKeptAfter = 0;
+    let frontKeptAfter = 0, selectedAfter = 0;
     for (let i = 0; i < SAMPLES; i++) {
+      osa('tell application "Finder" to set selection to {}');
       const shot = await shown();
       const edit = shot.menuBar.find(n => n.role === 'AXMenuBarItem' && n.title === 'Edit');
       await client.execute('click', {app: FINDER, element: edit.token}, {lineage: shot.lineage});
@@ -551,8 +565,9 @@ async function timing({out, label}) {
       const item = menu.nodes.find(n => n.role === 'AXMenuItem' && n.title === 'Select All');
       menuPress.push((await client.execute('click', {app: FINDER, element: item.token}, {lineage: menu.lineage})).engineMs);
       if (frontmostProcess()?.pid === person) frontKeptAfter += 1;
+      if (await until(() => finderSelected() > 0, 2_000)) selectedAfter += 1;  // the press acted, read outside its time
     }
-    report.timing = {[label]: {listApps: summary(listApps), getAppState: summary(getAppState), menuPress: summary(menuPress), menuFrontKept: frontKeptAfter,
+    report.timing = {[label]: {listApps: summary(listApps), getAppState: summary(getAppState), menuPress: summary(menuPress), menuFrontKept: frontKeptAfter, menuSelected: selectedAfter,
       samples: {listApps, getAppState, menuPress}, windowsOnScreen: Object.fromEntries(rows.filter(r => r.isRunning).map(r => [r.id, r.windowsOnScreen ?? null]))}};
     report.verdict = {rows: {}, result: 'PASS'};
     return finish(0, render);
@@ -585,9 +600,9 @@ function judge({out}) {
     report.problem = `the timing is not whole: main ${JSON.stringify(t.main?.listApps ?? null)}, branch ${JSON.stringify(t.branch?.listApps ?? null)}`;
   }
   // #683: this engine's ordinary menu presses keep the person's app in front, every one.
-  if (report.result === 'PASS' && t.branch?.menuFrontKept !== SAMPLES) {
+  if (report.result === 'PASS' && (t.branch?.menuFrontKept !== SAMPLES || t.branch?.menuSelected !== SAMPLES)) {
     report.result = 'FAIL';
-    report.problem = `the person's app was in front after ${t.branch?.menuFrontKept} of ${SAMPLES} ordinary menu presses (main: ${t.main?.menuFrontKept})`;
+    report.problem = `of ${SAMPLES} ordinary menu presses the person's app was in front after ${t.branch?.menuFrontKept} and Select All selected after ${t.branch?.menuSelected} (main: ${t.main?.menuFrontKept} and ${t.main?.menuSelected})`;
   }
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
   const text = `${render(report)}${report.timingDelta ? `- p50 delta branch - main: list_apps ${report.timingDelta.listAppsP50.toFixed(3)} ms, get_app_state ${report.timingDelta.getAppStateP50.toFixed(3)} ms, menu press ${report.timingDelta.menuPressP50?.toFixed(3)} ms (p90 ${report.timingDelta.menuPressP90?.toFixed(3)})\n` : ''}`;

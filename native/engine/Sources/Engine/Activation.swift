@@ -1075,9 +1075,10 @@ final class AfterActionWatch: @unchecked Sendable {
   private let postedAt: Int64
   private let repairWindow: RepairWindow?
   /// A menu press's watch (#683): an observation does not end it (`AfterActionWatches.cancel(observing:)`), and neither
-  /// does a sample that reads no app in front or a re-activation refused (both seen while the app's own activation is
-  /// still landing): it samples on to its window's end. Run 48511831316 lost the front once, with no repair, to one of
-  /// those or another end its records could not name.
+  /// does a sample that reads no app in front or a re-activation refused (both possible while the app's own activation
+  /// is still landing): it samples on to its window's end. The person's input that ends it is a key or button press
+  /// (`secondsSincePress`), the only input that can be their own switch of app: any HID event (a move) ended it in run
+  /// 48521873306 just as Finder took the front, on a runner where no one moves the mouse.
   fileprivate let afterMenuPress: Bool
   /// The re-activations this watch had refused (a menu press's, which samples on after one).
   private var refusals = 0
@@ -1141,7 +1142,8 @@ final class AfterActionWatch: @unchecked Sendable {
       return true
     }
     endReason = "personActed"
-    guard system.secondsSinceInput() * 1000 >= system.now() - inputSince else { return false }  // the person acted
+    let sinceInput = afterMenuPress ? system.secondsSincePress() : system.secondsSinceInput()
+    guard sinceInput * 1000 >= system.now() - inputSince else { return false }  // the person acted
     if targetFront {
       endReason = "refused"
       guard system.reactivate(user.pid) else {  // refused: no repair; the watch ends, a menu press's samples on

@@ -94,7 +94,7 @@ final class MenuPressWatchTests: XCTestCase {
     let personWatches = AfterActionWatches()
     personWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: person.clock, system: person.system)
     person.advance(100)
-    person.secondsSinceInput = 0.05  // the person clicked the target's new window
+    person.secondsSincePress = 0.05  // the person clicked the target's new window
     person.frontmost = target
     person.advance(deliveryRepairWindowMs)
     XCTAssertEqual(person.reactivated, [], "the person's input since the press is theirs")
@@ -109,6 +109,19 @@ final class MenuPressWatchTests: XCTestCase {
     third.advance(deliveryRepairWindowMs)
     XCTAssertEqual(third.reactivated, [], "a third app in front is the person's")
 
+  }
+
+  /// A move (any HID event but a key or button press) is no switch of app: the menu press's watch still repairs.
+  func testAMoveDoesNotEndTheMenuPressWatch() {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let watches = AfterActionWatches()
+    watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, system: seam.system)
+    seam.advance(300)
+    seam.secondsSinceInput = 0.001  // a mouse move, as the app takes the front
+    seam.frontmost = target
+    seam.advance(10)
+    XCTAssertEqual(seam.reactivated, [user])
+    XCTAssertEqual(seam.frontmost, user)
   }
 
   /// Unlike route 3's other watches, a menu press's samples on after a refused re-activation and after a sample that
@@ -149,7 +162,7 @@ final class MenuPressWatchTests: XCTestCase {
     let watches = AfterActionWatches()
     let pressBegan = seam.clock
     seam.advance(40)  // the press's AX call
-    seam.secondsSinceInput = 0.02  // the person clicked 20 ms ago, inside the press
+    seam.secondsSincePress = 0.02  // the person clicked 20 ms ago, inside the press
     seam.frontmost = target
     watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, system: seam.system)
     seam.advance(deliveryRepairWindowMs)

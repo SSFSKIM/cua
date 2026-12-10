@@ -2,6 +2,9 @@ import AppKit
 import ApplicationServices
 import Foundation
 import ScreenCaptureKit
+import os
+
+private let methodsLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 
 // The protocol's methods (Interfaces, EngineProtocol): ping, status, approve, shutdown, execute with the facade's
 // method vocabulary plus resolve_app, and cursor (the agent cursor's per-session identity, switch and hide, #235; additive
@@ -29,6 +32,9 @@ struct Outcome {
 private let keyboardOnlyMethods: Set<String> = ["press_key", "type_text", "paste"]
 
 private let inputMethods: Set<String> = ["click", "press_key", "type_text", "paste", "drag", "perform_secondary_action", "scroll", "select_text", "set_value"]
+
+/// The methods that only observe, which leave a menu press's after-action watch running (#683).
+let observingMethods: Set<String> = ["get_app_state", "list_apps", "resolve_app"]
 
 final class Engine: @unchecked Sendable {
   let paths: ServerPaths
@@ -244,8 +250,9 @@ final class Engine: @unchecked Sendable {
                               dispatch: MethodDispatch) throws -> Any {
     // Before anything else, the connection's after-action watch ends (#200, Activation.swift): no repair of an earlier
     // action is made once this request, which may act or observe, has begun; its own guard takes over. So does every
-    // closed connection's watch still running (#237): another client's request is never answered by it either.
-    connection.afterAction.cancel()
+    // closed connection's watch still running (#237): another client's request is never answered by it either. A request
+    // that only observes leaves a menu press's watch running (#683, `AfterActionWatches.cancel(observing:)`).
+    connection.afterAction.cancel(observing: (params["method"] as? String).map(observingMethods.contains) ?? false)
     closedWatches.cancelAll()
     // The deadline first, before anything is dispatched (the vendor's order, F §8.9); a settle or a launch wait still
     // running when it passes is cancelled as timeoutReached (cua's addition, Skyshot.swift).
@@ -335,7 +342,25 @@ final class Engine: @unchecked Sendable {
       }
     }
     let spanBefore = connection.menuSpan.serial
-    defer { if step == .endAfter && connection.menuSpan.serial == spanBefore { connection.endMenuInteraction() } }
+    // #683: an item press ends the menu interaction, and the after-action watch then keeps the app that was in front as
+    // the press began there: an item that opens a window has its app take the front as the window shows.
+    // The watch starts only when the request posted the press (a refusal before it, nothing pressed, starts none), and
+    // the person's input since the press began ends it.
+    let pressBegan = monotonicMilliseconds(), postedBefore = connection.inputsPosted  // before the front's read
+    let cursorAtPress = step == .endAfter ? ActivationSystem().cursorLocation() : nil
+    let menuPressUser = step == .endAfter
+      ? menuPressWatchedUser(step: step, desktop: connection.desktop, frontmost: frontmostPid(), target: target?.pid) : nil
+    defer {
+      if step == .endAfter && connection.menuSpan.serial == spanBefore {
+        connection.endMenuInteraction()
+        if let menuPressUser, let pid = target?.pid, connection.inputsPosted != postedBefore {
+          connection.afterAction.watchAfterMenuPress(user: menuPressUser, pid: pid, pressBegan: pressBegan, cursorAtPress: cursorAtPress)
+        } else {
+          let posted = connection.inputsPosted != postedBefore
+          methodsLog.debug("menu press watch not begun: user \(menuPressUser ?? -1), posted \(posted)")
+        }
+      }
+    }
     let dispatched = monotonicMilliseconds()
     let answer = try dispatch(method, args, context, target)
     // #663: a click, set_value or select_text that answered retargets on purpose: the app's settle pending from before

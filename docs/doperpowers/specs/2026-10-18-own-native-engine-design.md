@@ -10093,6 +10093,85 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     refusing on every unread role would refuse slow apps), the host notes' "first successful" on the vendor host (P3).
   Date/Author: 2026-12-09, cursor235's builder for #659.
 
+- Decision (#683, 2026-12-10; the coordinator's brief on issue #683): **in shared mode, a press on an item of the
+  recorded menu runs route 3's after-action watch for the app that was in front as the press began, and an observation
+  does not end that watch.** Engine 0.4.11, plugin 0.33.13. `MenuSpan.swift` `menuPressWatchedUser`, `Methods.swift`
+  (the `.endAfter` step), `Activation.swift` `AfterActionWatches.watchAfterMenuPress`.
+  - The mechanism is Finder's own activation, not a leak of the menu's held activation. The spike (branch
+    `probe/683-menu-front`, run 48508113418, cut short after 29 rows by the harness, its rows in the job log) pressed
+    Finder's File > New Finder Window behind TextEdit in four ways: by Accessibility alone with no activation of any
+    kind, inside a bare subtype 1/subtype 2 pair released as the press returned, inside one held 2 s past the window,
+    and through the engine. Finder took the front in 24 of 24 rows, every mode alike, 392 to 637 ms after the press,
+    just before its window showed (442 to 914 ms). TextEdit's File > New behind Finder never took it (0 of 5 rows; its
+    window at 275 to 511 ms). So no change to the menu's activation could help, and the fix is the watch.
+  - The change: an item press (`MenuSpanStep.endAfter`) whose request posted its action reads the front as it begins;
+    when that is another app than the target's, in shared mode, the span is ended and the watch begun as the request
+    returns. It is #200's watch under its own rules (a repair window from the press's end, the person's input since the
+    press began, a third app in front, the next request's cancel), the person's app put back by re-activation alone (no
+    window raised; the menu's activation restores by activation only), its repairs keyed by the press's end. Five
+    differences from the other watches, each the menu's: its window is `menuPressRepairWindowMs`, 3 s, not 1 s, since
+    the steals measured came up to 872 ms after the press (run 48524142951) and a slower app or machine shows its
+    window later, while the watch costs the press nothing; the person's hands on the machine end it, so it never
+    undoes a switch they made (the coordinator's ruling on PR #685): a key, mouse button or modifier going down or up
+    (a Command released ends a Command-Tab), a scroll wheel, and the trackpad's gestures and Mission Control's swipes
+    (`menuPressInputTypes`: AppKit's types 18 to 20 and 29 to 31, the Dock's control among them; not 32, smart magnify,
+    a zoom that switches nothing, whose HID type fired on an untouched runner as Finder took the front and ended 2 of 11
+    watches, run 48546435397, while no other counted type fired there), and a mouse move, read
+    not by its event but by the cursor found more than 4 pt (`menuPressMoveTolerance`) from where it was at the press.
+    Not any HID event: one ended a watch just as Finder took the front on a runner where no one touched the machine
+    (run 48521873306, 768 ms after the press), and a move's event cannot be told from it by its type, nor cheaply by
+    its source (the HID state's per-type timer keeps no source); the cursor's position can, since an event that moved
+    nothing leaves it where it was. Whether the HID state times every gesture type is not read live (no runner has a
+    trackpad); a type it does not time counts nothing, as before; a request that only observes
+    (`observingMethods`: get_app_state, list_apps, resolve_app) leaves it running, since an agent's observation at once
+    after the press settles for 250 ms or more, past the steal; a refused re-activation and a sample that reads no app
+    in front do not end it; and a watch already live when the press returns (a synthesized item click's own) is kept.
+    Dedicated mode starts none. Debug lines on the engine's log (category `menu`) say why each menu watch ended.
+  - Not taken: holding the menu's activation past the press (the spike's held mode stole all the same); a watch that
+    runs until the target's window list changes (the window's showing and the steal are each the app's, and 3 s
+    covered every steal seen; an app slower than that is logged in tech-debt-tracker.md).
+  - Hosted proof, the dispatch-only gate `windowless` (#659's, extended; scripts/native-matrix/windowless-hosted.mjs):
+    main's engine (bd9f2db6f) timed first, then this one's cells and timing. Run 48514093029 on 15838b859: PASS on
+    every row. New Finder Window on a windowless Finder, a windowed one (seven times) and one observed at once: the
+    person's TextEdit frontmost with its window on top at the end every time, each steal repaired 513 to 571 ms after
+    the press with Finder's time in front under the 2 ms sampler's resolution; TextEdit's File > New behind Finder:
+    no steal, Finder kept; Edit > Select All (no window): TextEdit in front throughout and the items selected. Run
+    48511831316 on 23066b53f lost the front once in four (the windowed control, Finder in front from +647 ms, no repair
+    recorded, the end unnamed by its records), which the debug lines and the refused/no-front rule above answer. With
+    them, runs 48516319298 on 600e2d900 and 48518047154 on 41a2e7557 passed every row again: 18 steals repaired 380 to
+    631 ms after the press, every menu watch ending at its window with no refusal. Run 48521873306 on 3200e8be2 lost
+    the front once more, the watch ending on `personActed` as Finder took it (no one at the runner's mouse): hence the
+    key-or-button rule. Runs 48524142951 and 48524144105 on 328d8027f, with it: every row passed, 18 steals repaired
+    345 to 872 ms after the press, every watch ending at its window; hence the 3 s window, proved by runs 48527478073
+    and 48527514416 on 24fa806e5 (18 steals repaired, 504 to 869 ms). Runs 48530187820 and 48530219665 on 438b1b8d6:
+    every row passed in both, 18 steals repaired 368 to 741 ms after the press, every watch ending at
+    its 3 s window with no refusal; ordinary menu presses p50 5.83 → 6.36 ms (p90 13.67 → 12.49) and 6.65 → 5.93 (18.48 →
+    11.02), main then branch, the items selected and TextEdit in front after 30 of 30 on both. The person's hands-on
+    input widened (scrolls, gestures, a moved cursor; above): run 48537893976 lost two rows to watches ended on input,
+    which run 48546435397's debug lines named as type 32 alone; without it, runs 48548618149 and 48548618167 on
+    e485c3076, the final engine, passed every row in both, 18 steals repaired 369 to 738 ms after the press and every
+    watch ending at its window, none on the person's input or a move; ordinary presses p50 8.16 → 6.48 ms and 6.10 →
+    7.95, main then branch. Ordinary menu
+    presses (Finder's Edit > Select All on its home folder after its record, 30 each, engineMs p50, main then branch):
+    7.70 → 10.13 ms (p90 18.06 → 12.73), 10.84 → 6.60 (29.94 → 14.66), 6.93 → 5.90 (12.81 → 10.36), 7.78 → 4.50 (23.03 →
+    8.41) and 6.18 → 6.52 (23.72 → 10.53) over runs 48509685133, 48511831316, 48514093029, 48516319298 and 48518047154:
+    no slowdown beyond the runner's noise (#192); the person's app was in front after 30 of 30 on both engines in each,
+    and in the last three the items were read selected after all 30 on both. The press's own cost is one front read
+    and a scheduled sample.
+  - The vendor: not measured live (no harness lane drives the vendor engine through a menu press; the native matrix's
+    sitting C has a vendor lane but no menu cell). From the static reading (`R/F-helper-logic.md` §17 items 4 and 5) it
+    would leave Finder in front too: its window observer raises the frontmost app's focused window only when another
+    app's window orders in, and `SystemFocusStealPreventer` hands back key focus, never the front.
+  - Unit tests: `MenuPressWatchTests` (the decision, the repair, the rules, the observation, the refused and no-front
+    samples, the person's input during the press, a live delivery watch kept, the posted count). The medium review of
+    bd9f2db6f..83fd928dd: four findings, all fixed (the input cutoff, no watch without a press, the delivery watch kept,
+    the gate's Select All checked to act); its second round on bd9f2db6f..600e2d900: five, all fixed (the cutoff taken
+    before the front's read, a cancel logged as such, the ordinary cell's selection read back or no verdict, main's
+    presses required to act, this entry's runs named); its third on bd9f2db6f..24fa806e5: four, three fixed (a modifier's
+    or key's release counts as the person's, the gate's cells wait out each watch, a repair past 1 s tested) and one
+    logged (another connection's route 4 click on the same app inside the 3 s, tech-debt-tracker.md).
+  Date/Author: 2026-12-10, cursor235's builder for #683.
+
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background
   Chromium or Electron page whose target carries its own click handler is pressed by Chromium's own AXPress on that

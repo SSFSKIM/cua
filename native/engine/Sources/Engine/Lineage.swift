@@ -58,6 +58,9 @@ final class ConnectionState: @unchecked Sendable {
   /// Route 3's after-action watch and the repairs it made (#200, Activation.swift); the one member another thread (the
   /// watch's) touches, under its own lock.
   let afterAction = AfterActionWatches()
+  /// How many of its own input posts the connection's requests have made (`InputMeta.posting`): a menu item press's
+  /// after-action watch starts only after a request that made one (#683).
+  var inputsPosted = 0
   /// The device mode this connection's session runs in, as its ping named it (#282; Routes.swift): shared until one says
   /// otherwise. Per connection, never the engine's: one engine serves sessions of either mode.
   var desktop: DesktopMode = .shared

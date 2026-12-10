@@ -676,3 +676,10 @@ gates:
     timeout: 60
     run: sh scripts/native-matrix/windowless-gate.sh
     artifacts: ["windowless-out/**"]
+  # #683's spike (probe branch only): scripts/native-matrix/menu-front-spike.mjs. Dispatch only.
+  - name: menu-front-spike
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 45
+    run: sh scripts/native-matrix/menu-front-spike.sh
+    artifacts: ["menu-front-out/**"]

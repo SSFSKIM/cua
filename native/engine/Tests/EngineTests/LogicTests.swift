@@ -263,6 +263,23 @@ final class PreparationTests: XCTestCase {
     XCTAssertEqual(error, .cannotComplete)
   }
 
+  // #659: Finder's desktop (AXScrollArea, subrole AXDesktop) is never the primary window, at any of the three steps.
+  func testFindersDesktopIsSkippedAtEveryStep() {
+    let desktop = AXUIElementCreateApplication(pid_t(61_510)), window = AXUIElementCreateApplication(pid_t(61_511))
+    let subrole: (AXUIElement) -> String? = { CFEqual($0, desktop) ? desktopSubrole : "AXStandardWindow" }
+    let picked: (WindowRead) -> AXUIElement? = { if case .window(let found) = $0 { return found }; return nil }
+    // The desktop alone, named focused, main and listed: no window.
+    guard case .absent = readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success), kAXMainWindowAttribute: (desktop, .success),
+                                                  kAXWindowsAttribute: ([desktop] as CFArray, .success)]), subrole: subrole) else { return XCTFail("the desktop is no window") }
+    // Focused on the desktop, a real main window: the main window.
+    XCTAssertTrue(picked(readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success), kAXMainWindowAttribute: (window, .success)]),
+                                           subrole: subrole)).map { CFEqual($0, window) } ?? false)
+    // Neither focused nor main, the desktop listed last after a real window (the hosted matrix's frame pin): the window.
+    XCTAssertTrue(picked(readPrimaryWindow(reads([kAXWindowsAttribute: ([window, desktop] as CFArray, .success)]), subrole: subrole)).map { CFEqual($0, window) } ?? false)
+    // An unread subrole is not the desktop.
+    XCTAssertNotNil(picked(readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success)]), subrole: { _ in nil })))
+  }
+
   func testAWindowInAXWindowsWinsOverAFailedFocusedRead() {
     guard case .window = readPrimaryWindow(reads([kAXFocusedWindowAttribute: (nil, .cannotComplete), kAXWindowsAttribute: (windowList, .success)])) else { return XCTFail() }
   }
@@ -295,11 +312,17 @@ final class PreparationTests: XCTestCase {
     XCTAssertEqual(clock.now, 1_010, "one read, no wait")
   }
 
-  func testAnAbsentWindowNotOnAnotherSpaceIsReopenedAsBefore() throws {
-    let outcome = run(pid: 7, deadline: 2_000, reads: [.absent])
-    XCTAssertEqual(try outcome.result.get().opened, true, "an app merely slow to open its window still gets the reopen and the wait")
-    XCTAssertEqual(outcome.opens, [2_000])
-    XCTAssertEqual(outcome.refusalChecks, [7])
+  // #659: a running app with no window, not on another Space, is observed as it is: no reopen, no wait.
+  func testAnAbsentWindowNotOnAnotherSpaceIsObservedWindowlessWithNoReopen() throws {
+    let clock = Clock()
+    let outcome = run(pid: 7, deadline: 99_000, reads: [.absent], clock: clock)
+    let target = try outcome.result.get()
+    XCTAssertEqual(target.opened, false)
+    XCTAssertNil(target.running)
+    XCTAssertEqual(target.pid, 7, "the running process is the one observed")
+    XCTAssertEqual(outcome.opens, [], "nothing is reopened")
+    XCTAssertEqual(outcome.refusalChecks, [7], "the another-Space check still runs first")
+    XCTAssertEqual(clock.now, 1_010, "one read, no wait")
   }
 
   func testTheAbsenceCheckRunsOnlyOnAnAbsence() throws {
@@ -334,14 +357,8 @@ final class PreparationTests: XCTestCase {
     XCTAssertEqual(outcome.opens, [])
   }
 
-  func testARunningAppWithNoWindowIsReopenedWithinTheDeadline() throws {
-    let outcome = run(pid: 7, deadline: 2_000, reads: [.absent])
-    XCTAssertEqual(try outcome.result.get().opened, true)
-    XCTAssertEqual(outcome.opens, [2_000])  // min(deadline, now + 5 s)
-  }
-
-  func testTheReopensOwnProcessIsTheOneObserved() throws {
-    XCTAssertEqual(try run(pid: 7, reads: [.absent], openedPid: 8).result.get().pid, 8)
+  func testTheLaunchsOwnProcessIsTheOneObserved() throws {
+    XCTAssertEqual(try run(pid: nil, deadline: 99_000, reads: [.absent], openedPid: 8).result.get().pid, 8)
   }
 
   func testAFailedReadIsRetriedAndNeverOpensWhenAWindowAnswers() throws {
@@ -395,19 +412,19 @@ final class PreparationTests: XCTestCase {
   // A pid with no process: no window ever appears.
   private let windowless = AXUIElementCreateApplication(pid_t(Int32.max - 7))
 
-  func testAnOpenedAppWithNoWindowByTheDeadlineIsTimeoutReached() {
+  // #659: a launched app that shows no window by the wait's end is observed windowless (nil here), not timeoutReached;
+  // the caller throws timeoutReached only when the request's own deadline has passed.
+  func testALaunchedAppWithNoWindowByTheWaitsEndIsNil() {
     let started = unixMilliseconds()
-    XCTAssertThrowsError(try awaitPrimaryWindow(of: windowless, until: started + 150, opened: true)) { error in
-      XCTAssertEqual((error as? EngineError)?.errorName, "timeoutReached")
-    }
+    XCTAssertNil(awaitPrimaryWindow(of: windowless, until: started + 150))
     let elapsed = unixMilliseconds() - started
     XCTAssertGreaterThanOrEqual(elapsed, 150)
     XCTAssertLessThan(elapsed, 600)
   }
 
-  func testAnAppTheObservationDidNotOpenIsNotWaitedFor() throws {
+  func testAnAppTheObservationDidNotOpenIsNotWaitedFor() {
     let started = unixMilliseconds()
-    XCTAssertNil(try awaitPrimaryWindow(of: windowless, until: started, opened: false))
+    XCTAssertNil(awaitPrimaryWindow(of: windowless, until: started))
     XCTAssertLessThan(unixMilliseconds() - started, 100)
   }
 }

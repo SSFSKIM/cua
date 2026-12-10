@@ -2,15 +2,17 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-// Observation (the spec's Design, "Observation (skyshot)"): get_app_state settles first when the engine just launched or
-// reopened the app or the app was acted on since its last observation (Settle.swift), enables a web-shaped app's
+// Observation (the spec's Design, "Observation (skyshot)"): get_app_state settles first when the engine just launched the
+// app or the app was acted on since its last observation (Settle.swift), enables a web-shaped app's
 // accessibility (Enablement.swift), observes a minimized primary window in place with no screenshot (Minimized.swift),
-// and one off every display or on another Space with no screenshot and its placement named (Placement.swift), then walks the app's primary window (AXFocusedWindow, else AXMainWindow, else the last of AXWindows) plus the menu bar's top-level
+// one off every display or on another Space with no screenshot and its placement named (Placement.swift), and an app
+// with no window by its menu bar alone (#659, Windowless.swift), then walks the app's primary window (AXFocusedWindow,
+// else AXMainWindow, else the last of AXWindows; Finder's desktop is never one) plus the menu bar's top-level
 // items (Walk.swift) and returns a `Skyshot` JSON tree; rendering to the model's text is the service's. `timings`
 // carries the per-phase durations and counts the M0 spike measures; the request's switches choose what it prices.
 
-/// How long an app the observation opened (launched, or reopened with no primary window) is waited for: the vendor's
-/// `waitUntilHasPrimaryWindow` 0x1006fbdf0, 5.0 s at 0x100164ae8, polled every 50 ms.
+/// How long an app the observation launched is waited for: the vendor's `waitUntilHasPrimaryWindow` 0x1006fbdf0, 5.0 s
+/// at 0x100164ae8, polled every 50 ms.
 let launchWindowWaitMs: Int64 = 5_000
 
 /// What reading an app's primary window found (F §1.7's three steps): the window; a confirmed absence, every step
@@ -20,16 +22,29 @@ enum WindowRead { case window(AXUIElement), absent, failed(AXError) }
 /// The errors that confirm an attribute has no window rather than that the app could not be read.
 private let absentErrors: Set<AXError> = [.noValue, .attributeUnsupported]
 
-/// The primary window read through `read` (one attribute's value and error).
-func readPrimaryWindow(_ read: (String) -> (value: CFTypeRef?, error: AXError)) -> WindowRead {
+/// Finder's desktop (#659): Finder lists it in AXWindows, and names it its focused or main window when the desktop has
+/// focus, but it is no window: role AXScrollArea, subrole AXDesktop, a frame over the whole display, no window number,
+/// nothing a screenshot or a key could be aimed at. Every pick of a primary window skips it, at each of its three steps,
+/// so a Finder with no window reads as having none, as any other app does.
+let desktopSubrole = "AXDesktop"
+
+/// The element's subrole as the pick reads it (one attribute read; nil when unread, which is not the desktop).
+func liveSubrole(_ element: AXUIElement) -> String? { stringAttribute(element, kAXSubroleAttribute) }
+
+/// The primary window read through `read` (one attribute's value and error), Finder's desktop skipped (`subrole`): an
+/// attribute that names only the desktop answers as one that names no window.
+func readPrimaryWindow(_ read: (String) -> (value: CFTypeRef?, error: AXError), subrole: (AXUIElement) -> String? = liveSubrole) -> WindowRead {
   var failure: AXError?
   for name in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
     let (value, error) = read(name)
-    if error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() { return .window(prepare(value as! AXUIElement)) }
+    if error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() {
+      let window = prepare(value as! AXUIElement)
+      if subrole(window) != desktopSubrole { return .window(window) }
+    }
     if error != .success, !absentErrors.contains(error) { failure = failure ?? error }
   }
   let (windows, error) = read(kAXWindowsAttribute)
-  if error == .success, let last = elementList(windows).last { return .window(prepare(last)) }
+  if error == .success, let last = elementList(windows).last(where: { subrole($0) != desktopSubrole }) { return .window(prepare(last)) }
   if error != .success, !absentErrors.contains(error) { failure = failure ?? error }
   return failure.map { .failed($0) } ?? .absent
 }
@@ -47,16 +62,17 @@ func deadlineBounded(deadline: Int64, now: @escaping () -> Int64, setTimeout: @e
 }
 
 /// The observation's preparation, the vendor's (0x10014c494 → 0x10014c4f0, its open helper 0x100164860 →
-/// 0x1001648c4): an app that is not running is launched; a running app whose primary window reads as absent gets a
-/// non-activating open (a reopen), which some apps (TextEdit, Finder) answer by opening a window. Two declared
-/// differences (Decision Log, M1b.5): an app whose read failed is never opened (its read is retried until the deadline,
-/// then `timeoutReached`), where the vendor's failed read reads as no window; and a minimized primary window is never
-/// reopened, since the reopen would un-minimize the owner's window. The reads are charged to the request's deadline: no
-/// open is sent once it has passed. The open's own process is the one observed after it, so an app replaced
-/// meanwhile is followed. A third (ruling 1ea561bc:782, Placement.swift): a running app read as having no window is
-/// asked `absentRefusal` first, and one whose windows are on another Space, where accessibility lists none (Electron),
-/// is refused at once rather than reopened and waited for; the check runs only on an absence, so an app with a window
-/// pays nothing for it. -> {opened, the open's process (nil when nothing was opened), the pid to observe}.
+/// 0x1001648c4): an app that is not running is launched. The vendor also reopens a running app whose primary window
+/// reads as absent (a non-activating open, which some apps, TextEdit and Finder, answer by opening a window); cua does
+/// not (#659, its fourth declared difference here, Windowless.swift): such an app is observed as it is, with no window.
+/// The other three (Decision Log, M1b.5; ruling 1ea561bc:782): an app whose read failed is never taken for windowless
+/// (its read is retried until the deadline, then `timeoutReached`), where the vendor's failed read reads as no window;
+/// a minimized primary window is a window, observed in place, never reopened; and a running app read as having no
+/// window is asked `absentRefusal` first, so one whose windows are on another Space, where accessibility lists none
+/// (Electron), is refused rather than observed as windowless; the check runs only on an absence, so an app with a
+/// window pays nothing for it. The reads are charged to the request's deadline: no launch is sent once it has passed.
+/// The launch's own process is the one observed after it, so an app replaced meanwhile is followed. -> {opened, the
+/// launch's process (nil when nothing was launched), the pid to observe}.
 func prepareTarget<Running>(pid: pid_t?, deadline: Int64, now: () -> Int64, sleep: () -> Void,
                             read: (pid_t) -> WindowRead, absentRefusal: (pid_t) -> EngineError?,
                             open: (_ deadline: Int64) throws -> (running: Running, pid: pid_t)) throws -> (opened: Bool, running: Running?, pid: pid_t) {
@@ -75,7 +91,7 @@ func prepareTarget<Running>(pid: pid_t?, deadline: Int64, now: () -> Int64, slee
     case .window: return (false, nil, pid)
     case .absent:
       if let refusal = absentRefusal(pid) { throw refusal }
-      return try openNow()
+      return (false, nil, pid)
     case .failed:
       sleep()
       guard now() < deadline else { throw timeout }
@@ -143,11 +159,13 @@ final class PendingCapture<Value>: @unchecked Sendable {
   }
 }
 
-/// The primary window (F §1.7): AXFocusedWindow, else AXMainWindow, else the last of AXWindows.
-func primaryWindow(of application: AXUIElement) -> AXUIElement? {
-  elementAttribute(application, kAXFocusedWindowAttribute)
-    ?? elementAttribute(application, kAXMainWindowAttribute)
-    ?? elementList(attribute(application, kAXWindowsAttribute)).last.map(prepare)
+/// The primary window (F §1.7): AXFocusedWindow, else AXMainWindow, else the last of AXWindows, Finder's desktop skipped
+/// at every step (#659, `desktopSubrole`). Every pick of the app's window goes through here: the observation's, the
+/// input methods', the key window the keyboard refusals read.
+func primaryWindow(of application: AXUIElement, ax: AXOps = .live) -> AXUIElement? {
+  let window = { (name: String) in ax.element(application, name).flatMap { ax.subrole($0) == desktopSubrole ? nil : $0 } }
+  return window(kAXFocusedWindowAttribute) ?? window(kAXMainWindowAttribute)
+    ?? elementList(ax.read(application, kAXWindowsAttribute)).last(where: { ax.subrole($0) != desktopSubrole }).map(prepare)
 }
 
 extension Engine {
@@ -192,14 +210,16 @@ extension Engine {
     let webShaped = webAccessibility.isWebShaped(app.appPath)
     timings.set("webShaped", webShaped)
 
-    // After its own launch or reopen the engine waits for the window (5 s, polled every 50 ms; timeoutReached, the
-    // vendor's 0x1006fbf70) and then settles once before the observation; the settle an earlier action armed (or the
-    // request forces) runs next. Nothing else settles (observationSettles). A settle cut by the request's deadline is
-    // timeoutReached, an action's staying armed; a capped one is reported on the observation.
+    // After its own launch the engine waits for the window (5 s, polled every 50 ms) and then settles once before the
+    // observation; the settle an earlier action armed (or the request forces) runs next. Nothing else settles
+    // (observationSettles). A wait or a settle cut by the request's deadline is timeoutReached (the vendor's wait throws
+    // it at its own end too, 0x1006fbf70, where cua observes the app windowless, #659), an action's staying armed; a
+    // capped settle is reported on the observation.
     if opened {
-      _ = try timings.time("window") {
-        try awaitPrimaryWindow(of: application, until: min(context.deadline, unixMilliseconds() + launchWindowWaitMs), opened: true)
+      _ = timings.time("window") {
+        awaitPrimaryWindow(of: application, until: min(context.deadline, unixMilliseconds() + launchWindowWaitMs))
       }
+      if unixMilliseconds() >= context.deadline { throw EngineError(name: "timeoutReached", "timeoutReached") }
     }
     var settleMarker: Any?
     var settled: Settled?
@@ -266,26 +286,28 @@ extension Engine {
     let readyAt = chromiumReadyAt(engine: webAccessibility.pageEngine(app.appPath),
                                   lastWrite: webAccessibility.lastEnablementWrite(pid: appPid, launched: generation))
 
-    // The window is there by now when the engine opened the app (waited above); otherwise it is read once.
-    guard let window = try timings.time("window", { try awaitPrimaryWindow(of: application, until: unixMilliseconds(), opened: false) }) else {
-      throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable")
-    }
+    // The window is there by now when the engine launched the app and it opened one (waited above); otherwise it is read
+    // once. None is #659's windowless observation (Windowless.swift): the menu bar alone, no screenshot.
+    let window = timings.time("window") { awaitPrimaryWindow(of: application, until: unixMilliseconds()) }
+    if window == nil { timings.set("windowless", true) }
     // A minimized primary window is observed in place with no screenshot, or refused when it exposes no tree (unless a
     // recorded menu-bar item roots the walk instead of the window).
-    let minimized = isMinimized(window)
+    let minimized = window.map(isMinimized) ?? false
     if minimized { timings.set("minimized", true) }
-    let exposesTree = !minimized || connection.menuRoot(app: app.key) != nil || !elementList(attribute(window, kAXChildrenAttribute)).isEmpty
-    let minimizedPlan = try minimizedObservation(minimized: minimized, exposesTree: exposesTree, includeScreenshot: includeScreenshot, app: app.displayName)
+    let exposesTree = !minimized || connection.menuRoot(app: app.key) != nil || !elementList(window.flatMap { attribute($0, kAXChildrenAttribute) }).isEmpty
+    let minimizedPlan = window == nil
+      ? (capture: false, screenshotOmitted: includeScreenshot ? noWindowReason : nil)
+      : try minimizedObservation(minimized: minimized, exposesTree: exposesTree, includeScreenshot: includeScreenshot, app: app.displayName)
     // The wait follows any enabling (the named bundles' too) and every Chromium window.
     var waited = false
     var chromium = false
-    if webShaped {
+    if webShaped, let window {
       chromium = timings.time("chromiumCheck") { isChromiumWindow(window) }
       timings.set("chromium", chromium)
     }
     let seenBefore = webAccessibility.hasSeenWebArea(pid: appPid, launched: generation)
     if seenBefore { timings.set("webAreaSeen", true) }
-    if webAreaWaitNeeded(switchOn: webAreaWaitEnabled, enabledNow: enabledNow, chromium: chromium, seen: seenBefore) {
+    if let window, webAreaWaitNeeded(switchOn: webAreaWaitEnabled, enabledNow: enabledNow, chromium: chromium, seen: seenBefore) {
       let found = timings.time("webAreaWait") { waitForWebArea(under: window) }
       timings.set("webAreaFound", found)
       if found { webAccessibility.noteWebArea(pid: appPid, launched: generation) }
@@ -308,30 +330,32 @@ extension Engine {
     if menuRoot != nil { timings.set("menuRoot", true) }
     let menuBarElement = menuRoot != nil ? nil : timings.time("menuBar") { elementAttribute(application, kAXMenuBarAttribute) }
     let menuItems = timings.time("menuBar") { menuBarElement.map { elementList(attribute($0, kAXChildrenAttribute)) } ?? [] }
-    let windowFrame = frame(of: window)
+    let windowFrame = window.flatMap(frame(of:))
     // A window off every display or on another Space (Placement.swift, #367) is observed with no screenshot and its
     // placement named; a minimized window is the minimized rule's.
-    let placement = minimized ? nil : livePlacement(of: window, application: application, frame: windowFrame)
+    let placement = minimized ? nil : window.flatMap { livePlacement(of: $0, application: application, frame: windowFrame) }
     if let placement { timings.set("placement", placement.rawValue) }
     let plan = placementObservation(placement, plan: minimizedPlan, includeScreenshot: includeScreenshot)
     // The window capture runs beside the tree walk (in-sitting tuning iteration 1): it needs only the window and its
     // frame, and the walk does not depend on it, so the observation costs the longer of the two, not their sum.
     // Its file is named with the revision this observation commits, which the Skyshot reports.
-    let captureRevision = lineage.nextRevision, capturePid = pid(of: window), displayName = app.displayName
-    // Sound though the SDK does not mark AXUIElement Sendable: the element is an immutable reference (its process and
-    // element token never change), and the capture thread only passes it to AX calls, which any thread may make, as
-    // the walk's own reads of the same window on this thread do.
-    nonisolated(unsafe) let captureWindow = window
-    let pendingCapture: PendingCapture<CapturedScreenshot>? = plan.capture && menuRoot == nil
-      ? PendingCapture { [self] timings in
-          try capture(window: captureWindow, pid: capturePid, frame: windowFrame, into: outputDirectory!, name: displayName,
-                      revision: captureRevision, timings: &timings)
-        }
-      : nil
+    let captureRevision = lineage.nextRevision, displayName = app.displayName
+    var pendingCapture: PendingCapture<CapturedScreenshot>?
+    if plan.capture, menuRoot == nil, let window {
+      // Sound though the SDK does not mark AXUIElement Sendable: the element is an immutable reference (its process and
+      // element token never change), and the capture thread only passes it to AX calls, which any thread may make, as
+      // the walk's own reads of the same window on this thread do.
+      nonisolated(unsafe) let captureWindow = window
+      let capturePid = pid(of: window)
+      pendingCapture = PendingCapture { [self] timings in
+        try capture(window: captureWindow, pid: capturePid, frame: windowFrame, into: outputDirectory!, name: displayName,
+                    revision: captureRevision, timings: &timings)
+      }
+    }
     // The settle's reads stand for the tree only when nothing changed it since (adoptsSettledTree).
     let source: ElementSource
     if let settled, let reused = settled.source, let busyWindow = settled.window, !(readyAt.map { settlesFrom < $0 } ?? false),
-       adoptsSettledTree(sameWindow: CFEqual(busyWindow, window), enablementsBefore: enablementsBefore, enablementsAfter: enablementsAfter,
+       adoptsSettledTree(sameWindow: window.map { CFEqual(busyWindow, $0) } ?? false, enablementsBefore: enablementsBefore, enablementsAfter: enablementsAfter,
                          waited: waited, loadedWebArea: settled.loadedWebArea) {
       source = reused
       timings.set("settleTreeReused", true)
@@ -404,6 +428,7 @@ extension Engine {
       let joined = timings.time("screenshotJoin") { pendingCapture.wait() }
       timings.merge(joined.timings)
       let image = try joined.result.get()
+      guard let window else { return NSNull() }  // a capture runs only for a window
       // What this window's coordinate clicks divide by, and the tree they are checked against (#296), every element of it
       // with whether its children all were recorded (#330).
       let record = timings.time("stalePointRecord") {
@@ -434,7 +459,8 @@ extension Engine {
     appWire["catalyst"] = bool(attribute(application, "_AXExhibitsMacCatalystBehavior")) ?? false
     var skyshot: [String: Any] = [
       "app": appWire,
-      "window": windowWire(title: windowTitle(window, pid: pid(of: window), frame: windowFrame), frame: windowFrame, pid: pid(of: window), placement: placement),
+      "window": window.map { windowWire(title: windowTitle($0, pid: pid(of: $0), frame: windowFrame), frame: windowFrame, pid: pid(of: $0), placement: placement) }
+        ?? windowlessWire(pid: appPid),
       "lineage": lineage.id,
       "revision": lineage.revision,
       "nodes": walk.nodes,
@@ -475,15 +501,12 @@ func focusedSelectedText(request: ([String]) -> AttributeRead?) -> String? {
   return text.isEmpty ? nil : bounded(text)
 }
 
-/// The primary window, polled every 50 ms until `deadline` (Unix ms); past it, `timeoutReached` for an app the
-/// observation opened (the vendor's wait throws it, 0x1006fbf70), else nil (`noWindowsAvailable` at the caller).
-func awaitPrimaryWindow(of application: AXUIElement, until deadline: Int64, opened: Bool) throws -> AXUIElement? {
+/// The primary window, polled every 50 ms until `deadline` (Unix ms); nil past it (#659's windowless observation at the
+/// caller, where the vendor's wait throws `timeoutReached`, 0x1006fbf70).
+func awaitPrimaryWindow(of application: AXUIElement, until deadline: Int64) -> AXUIElement? {
   while true {
     if let window = primaryWindow(of: application) { return window }
-    if unixMilliseconds() >= deadline {
-      if opened { throw EngineError(name: "timeoutReached", "timeoutReached") }
-      return nil
-    }
+    if unixMilliseconds() >= deadline { return nil }
     usleep(50_000)
   }
 }

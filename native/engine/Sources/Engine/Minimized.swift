@@ -80,14 +80,12 @@ func focusFallbackClick(_ element: AXUIElement, ax: AXOps, _ click: () throws ->
   try click()
 }
 
-/// Refuses keyboard input (press_key, type_text by either route, paste) into an app whose primary window, picked as the
-/// observation picks it (AXFocusedWindow, else AXMainWindow, else the last of AXWindows), reads minimized: keys posted
-/// to it land nowhere. An app with no window is not the rule's case. Called after the intervention guard and the
+/// Refuses keyboard input (press_key, type_text by either route, paste) into an app whose primary window (`window`,
+/// picked as the observation picks it: `refuseKeyboardInput`) reads minimized: keys posted to it land nowhere. An app
+/// with no window is not this rule's case but #659's (Windowless.swift). Called after the intervention guard and the
 /// forbidden check, before anything is posted, the pasteboard included, so the refusal carries the meta with a null
 /// interval and names nothing of the request's text.
-func refuseMinimizedKeyboardInput(application: AXUIElement, app: String, ax: AXOps) throws {
-  let window = ax.element(application, kAXFocusedWindowAttribute) ?? ax.element(application, kAXMainWindowAttribute)
-    ?? elementList(ax.read(application, kAXWindowsAttribute)).last
+func refuseMinimizedKeyboardInput(window: AXUIElement?, app: String, ax: AXOps) throws {
   guard let window, bool(ax.read(window, kAXMinimizedAttribute)) == true else { return }
   throw EngineError(name: windowMinimizedReason, "The \(app) window is minimized, so keys, typed text and pastes do not reach it. Ask the user to restore the window, or use setValue, which acts without it.")
 }

@@ -141,7 +141,7 @@ test('real Chrome: a page drawn below one device pixel per CSS pixel (captured, 
   const chrome = await realChrome(t, pages);
   await chrome.load('/grid');
   await chrome.cdp.call(1, 'Emulation.setDeviceMetricsOverride', {width: 2560, height: 1000, deviceScaleFactor: 0.8, mobile: false});
-  assert.equal(await chrome.evaluate('devicePixelRatio'), 0.8);
+  assert.ok(Math.abs(await chrome.evaluate('devicePixelRatio') - 0.8) < 1e-6);
   const {viewport, image} = await shootAndAct(chrome, DEFAULT_LIMIT, {expectCapped: true});
   t.diagnostic(`viewport ${viewport.width}×${viewport.height} CSS px, image ${image.width}×${image.height}`);
   assert.ok(chrome.cdp.sent.length > 0);

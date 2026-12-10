@@ -120,11 +120,13 @@ let deliveryRepairWindowMs: Double = 1_000
 /// The input types that count as the person's hands on the machine for a menu press's watch (#683): a key or mouse button
 /// going down or up, a modifier changing (a Command released ends a Command-Tab), a scroll wheel, and the trackpad's
 /// gestures and Mission Control's swipes (AppKit's rotate 18, begin and end gesture 19 and 20, gesture 29, magnify and
-/// the Dock's control 30, swipe 31, smart magnify 32). A mouse move is read by the cursor's position instead
-/// (`menuPressMoveTolerance`): a bare HID event ended a watch on an untouched runner (run 48521873306).
+/// the Dock's control 30, swipe 31). Not type 32 (AppKit's smart magnify, a zoom that switches nothing): the HID state's
+/// 32 fired on an untouched runner as Finder took the front, ending 2 of 11 watches (run 48546435397). A mouse move is
+/// read by the cursor's position instead (`menuPressMoveTolerance`): a bare HID event ended a watch on an untouched
+/// runner (run 48521873306).
 let menuPressInputTypes: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
                                           .otherMouseDown, .otherMouseUp, .scrollWheel]
-  + [18, 19, 20, 29, 30, 31, 32].compactMap { CGEventType(rawValue: $0) }
+  + [18, 19, 20, 29, 30, 31].compactMap { CGEventType(rawValue: $0) }
 /// The seconds since the latest of `menuPressInputTypes`, each read by `read` (the HID system state's, in the engine).
 func secondsSinceMenuPressInput(_ read: (CGEventType) -> Double) -> Double {
   menuPressInputTypes.map(read).min() ?? .infinity

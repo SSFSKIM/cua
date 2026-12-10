@@ -10114,7 +10114,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     window later, while the watch costs the press nothing; the person's hands on the machine end it, so it never
     undoes a switch they made (the coordinator's ruling on PR #685): a key, mouse button or modifier going down or up
     (a Command released ends a Command-Tab), a scroll wheel, and the trackpad's gestures and Mission Control's swipes
-    (`menuPressInputTypes`: AppKit's types 18 to 20 and 29 to 32, the Dock's control among them), and a mouse move, read
+    (`menuPressInputTypes`: AppKit's types 18 to 20 and 29 to 31, the Dock's control among them; not 32, smart magnify,
+    a zoom that switches nothing, whose HID type fired on an untouched runner as Finder took the front and ended 2 of 11
+    watches, run 48546435397, while no other counted type fired there), and a mouse move, read
     not by its event but by the cursor found more than 4 pt (`menuPressMoveTolerance`) from where it was at the press.
     Not any HID event: one ended a watch just as Finder took the front on a runner where no one touched the machine
     (run 48521873306, 768 ms after the press), and a move's event cannot be told from it by its type, nor cheaply by

@@ -210,12 +210,13 @@ final class MenuPressWatchTests: XCTestCase {
                                      ("button up", CGEventType.leftMouseUp.rawValue), ("right button", CGEventType.rightMouseDown.rawValue),
                                      ("other button", CGEventType.otherMouseUp.rawValue), ("scroll wheel", CGEventType.scrollWheel.rawValue),
                                      ("rotate", 18), ("begin gesture", 19), ("end gesture", 20), ("gesture (Dock swipe)", 29),
-                                     ("magnify (Dock control)", 30), ("swipe", 31), ("smart magnify", 32)]
+                                     ("magnify (Dock control)", 30), ("swipe", 31)]
     for (name, raw) in kinds {
       let since = secondsSinceMenuPressInput { $0.rawValue == raw ? 0.01 : 1_000 }
       XCTAssertEqual(since, 0.01, "\(name) counts as the person's")
     }
     XCTAssertEqual(secondsSinceMenuPressInput { $0 == .mouseMoved || $0 == .leftMouseDragged ? 0.01 : 1_000 }, 1_000, "a move is not read by type")
+    XCTAssertEqual(secondsSinceMenuPressInput { $0.rawValue == 32 ? 0.01 : 1_000 }, 1_000, "type 32 fires with no one at the machine")
   }
 
   /// A scroll or gesture (any of the hands-on kinds) while the watch runs ends it as a key does.

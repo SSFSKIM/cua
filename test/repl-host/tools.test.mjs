@@ -7,7 +7,14 @@ import {InvalidParams, PROTOCOL_VERSIONS, SERVER_INSTRUCTIONS, initializeResult,
 import {REPL_HOST_NAME, REPL_HOST_VERSION} from '../../src/repl-host/identity.mjs';
 import {jsRulesFor, modelTools} from '../../src/mcp/surface.mjs';
 
-const recorded = JSON.parse(readFileSync(new URL('../../docs/evidence/2026-10-14-own-repl-host-parity/m0/vendor-1/tools.json', import.meta.url), 'utf8')).tools;
+// The recording as cua's rules read since: #679 added to the Chrome pointer that tab coordinates are the given
+// screenshot's pixels (the vendor's base text below cua's rules is unchanged).
+const RULE_CHANGES = [[
+  '(DOM-only tabs, per-phase budgets up to 120 s,',
+  '(DOM-only tabs, coordinates in the given screenshot\'s pixels, per-phase budgets up to 120 s,',
+]];
+const recorded = JSON.parse(readFileSync(new URL('../../docs/evidence/2026-10-14-own-repl-host-parity/m0/vendor-1/tools.json', import.meta.url), 'utf8')).tools
+  .map(tool => (tool.name === 'js' ? {...tool, description: RULE_CHANGES.reduce((text, [from, to]) => text.replace(from, to), tool.description)} : tool));
 
 test('through cua\'s proxy the own host\'s tools are exactly the effective contract M0 recorded from the vendor host', () => {
   const shown = modelTools(toolsFor({sandboxed: true}), {surfaces: ['browser'], platform: 'darwin'});

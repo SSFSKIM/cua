@@ -2,7 +2,8 @@
 //
 // The API manifest the REPL client builds its `agent.browsers` surface from (setup answers it as apiManifest), data
 // only: every interface member with its declarations and the backend types that do not support it by default. It stays
-// member-for-member equal to the vendor's (test/browser-parity/inventory.test.mjs compares the two).
+// member-for-member equal to the vendor's (test/browser-parity/inventory.test.mjs compares the two). Changed in the
+// vendor's text: the CUA API's pointer members say their points are in the latest screenshot's pixels (#679).
 export const API_MANIFEST = {
   "interfaces": {
     "Agent": {
@@ -723,7 +724,7 @@ export const API_MANIFEST = {
       "click": {
         "declarations": [
           {
-            "text": "click(options: ClickOptions): Promise<void>; // Click at a coordinate in the current viewport.",
+            "text": "click(options: ClickOptions): Promise<void>; // Click at a point in the latest screenshot's pixels (CSS pixels unless that screenshot came back smaller).",
             "references": [
               "ClickOptions"
             ]
@@ -736,7 +737,7 @@ export const API_MANIFEST = {
       "double_click": {
         "declarations": [
           {
-            "text": "double_click(options: DoubleClickOptions): Promise<void>; // Double click at a coordinate in the current viewport.",
+            "text": "double_click(options: DoubleClickOptions): Promise<void>; // Double click at a point in the latest screenshot's pixels (CSS pixels unless that screenshot came back smaller).",
             "references": [
               "DoubleClickOptions"
             ]
@@ -764,7 +765,7 @@ export const API_MANIFEST = {
       "drag": {
         "declarations": [
           {
-            "text": "drag(options: DragOptions): Promise<void>; // Drag from a point to a point by the provided path.",
+            "text": "drag(options: DragOptions): Promise<void>; // Drag from a point to a point by the provided path, its points in the latest screenshot's pixels (CSS pixels unless that screenshot came back smaller).",
             "references": [
               "DragOptions"
             ]
@@ -790,7 +791,7 @@ export const API_MANIFEST = {
       "move": {
         "declarations": [
           {
-            "text": "move(options: MoveOptions): Promise<void>; // Move the mouse to a point by the provided x and y coordinates.",
+            "text": "move(options: MoveOptions): Promise<void>; // Move the mouse to a point by the provided x and y coordinates, in the latest screenshot's pixels (CSS pixels unless that screenshot came back smaller).",
             "references": [
               "MoveOptions"
             ]
@@ -803,7 +804,7 @@ export const API_MANIFEST = {
       "scroll": {
         "declarations": [
           {
-            "text": "scroll(options: ScrollOptions): Promise<void>; // Scroll by a delta from a specific viewport coordinate.",
+            "text": "scroll(options: ScrollOptions): Promise<void>; // Scroll by a delta in CSS pixels from a point in the latest screenshot's pixels (CSS pixels unless that screenshot came back smaller).",
             "references": [
               "ScrollOptions"
             ]

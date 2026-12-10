@@ -107,7 +107,7 @@ const jpeg = (w, h) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...u16be(16), ...Buf
 // A tab whose viewport is `viewport` CSS px at device pixel ratio `dpr`. The screencast answers with a frame of
 // the size it was bounded to (`frameSize` can say otherwise), unless `screencast` is false; the capture with a JPEG of
 // its clip's size at its scale times the ratio.
-async function tabOn(t, {viewport: [width, height], dpr = 1, screencast = true, frameSize}) {
+async function tabOn(t, {viewport: [width, height], dpr = 1, screencast = true, frameSize, zoomBlind = false}) {
   const pages = scriptedPages();
   let ext;
   const view = {pageX: 0, pageY: 0, clientWidth: width, clientHeight: height};
@@ -130,7 +130,9 @@ async function tabOn(t, {viewport: [width, height], dpr = 1, screencast = true, 
     if (method === 'Page.captureScreenshot') {
       pages.sent.push({tabId, method, params});
       const {clip} = params;
-      return {data: jpeg(Math.round(clip.width * clip.scale * dpr), Math.round(clip.height * clip.scale * dpr))};
+      // zoomBlind: as if Chrome took the clip's CSS size for its own pixels, so a zoomed-out page comes back larger.
+      const ratio = zoomBlind ? 1 : dpr;
+      return {data: jpeg(Math.round(clip.width * clip.scale * ratio), Math.round(clip.height * clip.scale * ratio))};
     }
     return pages.cdp(request);
   };
@@ -188,6 +190,23 @@ test('without a screencast frame the capped viewport is captured at the fitted s
   mouse();
   await run('cua_click', {x: 1000, y: 390.5});
   assert.deepEqual(mouse()[1], ['mousePressed', 1280, 500]);
+});
+
+test('a zoomed-out capture that still comes back over the limit is taken once more at the scale that fits it', async t => {
+  setting(null);
+  const {shoot, sent, run, mouse} = await tabOn(t, {viewport: [2400, 1350], dpr: 0.8, zoomBlind: true});
+  assert.deepEqual(sizeOf((await shoot()).data), [2000, 1125]);
+  assert.deepEqual(sent('Page.captureScreenshot').map(p => p.clip.scale.toFixed(6)), [(1.25 * 2000 / 2400).toFixed(6), (1.25 * 0.8 * 2000 / 2400).toFixed(6)]);
+  mouse();
+  await run('cua_click', {x: 1000, y: 562.5});
+  assert.deepEqual(mouse()[1], ['mousePressed', 1200, 675]);
+  // Within the limit even so: one capture, as before, and no scaling.
+  const small = await tabOn(t, {viewport: [1000, 800], dpr: 0.8, zoomBlind: true});
+  assert.deepEqual(sizeOf((await small.shoot()).data), [1250, 1000]);
+  assert.equal(small.sent('Page.captureScreenshot').length, 1);
+  small.mouse();
+  await small.run('cua_click', {x: 5, y: 7});
+  assert.deepEqual(small.mouse()[1], ['mousePressed', 5, 7]);
 });
 
 test('a viewport within the limit is sent exactly what it was before, and a capped tab\'s next uncapped screenshot ends the scaling', async t => {

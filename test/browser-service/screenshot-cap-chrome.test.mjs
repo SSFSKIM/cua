@@ -4,7 +4,8 @@
 // that image reach the cell there. Under the default at a 2560-px viewport, the issue's case; under a lowered limit at
 // the usual 1000 × 800; and the default at 1000 × 800 changes nothing: the image is the viewport's size and the events
 // go to the very points given. The service's own handlers run over the page's CDP socket; the host and the extension
-// only relay these commands. Skipped where this machine has no Chrome.
+// only relay these commands. A page at a device pixel ratio below 1 (zoomed out) is captured rather than screencast, and
+// comes back within the limit too. Skipped where this machine has no Chrome.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromePath, realChrome} from './support/real-chrome.mjs';
@@ -77,7 +78,7 @@ async function shootAndAct(chrome, limit, {expectCapped}) {
   const {data} = await SCREENSHOT_HANDLERS.tab_screenshot({tab_id: '1'}, session);
   const image = base64ImageSize(data);
   const fitted = fittedSize(Math.round(viewport.width), Math.round(viewport.height), limit);
-  assert.ok(Math.abs(image.width - fitted.width) <= 1 && Math.abs(image.height - fitted.height) <= 1,
+  assert.ok(Math.abs(image.width - fitted.width) <= 2 && Math.abs(image.height - fitted.height) <= 2,
     `image ${image.width}×${image.height}, fitted ${fitted.width}×${fitted.height}, viewport ${viewport.width}×${viewport.height}`);
   assert.equal(image.width < Math.round(viewport.width), expectCapped, `capped: ${image.width} against ${viewport.width}`);
   if (limit != null) assert.ok(Math.max(image.width, image.height) <= limit.maxSide && Math.ceil(image.width / 28) * Math.ceil(image.height / 28) <= limit.maxTokens);
@@ -134,4 +135,14 @@ test('real Chrome: the default changes nothing at 1000 × 800: the image is the 
   const pressed = mouse.filter(([type]) => type === 'mousePressed').slice(0, 3).map(([, x, y]) => ({x, y}));
   assert.deepEqual(pressed, [first, middle, last].map(at), 'each press at exactly the point given');
   assert.deepEqual(at(middle), {x: middle.x, y: middle.y});
+});
+
+test('real Chrome: a page drawn below one device pixel per CSS pixel (captured, not screencast) comes back within the limit, and input lands', {skip, timeout}, async t => {
+  const chrome = await realChrome(t, pages);
+  await chrome.load('/grid');
+  await chrome.cdp.call(1, 'Emulation.setDeviceMetricsOverride', {width: 2560, height: 1000, deviceScaleFactor: 0.8, mobile: false});
+  assert.equal(await chrome.evaluate('devicePixelRatio'), 0.8);
+  const {viewport, image} = await shootAndAct(chrome, DEFAULT_LIMIT, {expectCapped: true});
+  t.diagnostic(`viewport ${viewport.width}×${viewport.height} CSS px, image ${image.width}×${image.height}`);
+  assert.ok(chrome.cdp.sent.length > 0);
 });

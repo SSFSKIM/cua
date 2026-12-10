@@ -184,7 +184,7 @@ test('a registry that cannot be read is a value-free error, not an empty list', 
 // the description of the tool they govern (profiles_list for Chrome, js for the computer, devices_use for devices),
 // ahead of anything Claude Code's 2,048-character cap on a description would cut.
 const GENERAL_RULES = {
-  'use it when the GUI is the only way; the first js call returns the API docs': /the first js call returns the API docs/,
+  'use it when the GUI is the only way; the first successful js call returns the API docs': /the first successful js call returns the API docs/,
   'call end_task when the task is done': /Call end_task as soon as the task is done, before your final reply/,
   'an end_task error spends the connection': /An error spends the connection: report it/,
   'one serial controller': /One controller per task, one js call at a time\./,

@@ -35,7 +35,8 @@
 // - running + submitted_code_complete: the submitted code and its tracked background work have drained; the budget
 //   ends there, and the after-code hooks run under their own per-hook deadlines (the worker's), on success and error.
 // - running + exec_result: the result is assembled once, with the response meta trusted code set, merged across the
-//   execution's service requests and hooks.
+//   execution's service requests and hooks. An error holds back cua's API documents for its kernel and its next
+//   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel.
 // - running + cancellation: nothing is stopped; the eventual result still settles (the vendor's behaviour).
 // - running + timeout: the kernel's generation ends first (its later messages are dropped), then it is killed; the
 //   timeout sentence answers the call once and the next execution starts a fresh kernel, bindings gone.
@@ -90,7 +91,7 @@ import {delimiter, dirname, isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {REPL_HOST_META_KEY, REPL_HOST_VERSION} from './identity.mjs';
 import {InvalidParams, initializeResult, jsArguments, parseToolOverrides, resetArguments, toolsFor, turnEndedArguments} from './tools.mjs';
-import {assembleResult, imageFromDataUrl, sentenceResult} from './results.mjs';
+import {assembleResult, deferDocuments, imageFromDataUrl, sentenceResult} from './results.mjs';
 import {ownedGroupReaper, servesAsShim, startKernelChild} from './kernel-child.mjs';
 import {executionBudget, timer} from './budget.mjs';
 import {DEFAULT_CONNECT_TIMEOUT_MS, nativePipeRelay} from './native-pipe.mjs';
@@ -246,7 +247,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
   // Each child's tree is protected from the reaper while it lives (`own`), so a reap after another child's end never
   // takes it; a child releases its own protection only in its own cleanup, then reaps what it left.
   function launchKernel(launch) {
-    const self = {key: launch.key, release: () => {}, ready: false};
+    const self = {key: launch.key, release: () => {}, ready: false, pendingDocuments: []};
     self.readied = new Promise(resolve => { self.markReady = resolve; });
     self.child = startKernel(launch, {reap: () => { self.release(); return reap(); },
       onMessage: message => {
@@ -301,12 +302,20 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
         }
         return;
       case 'exec_result':
-        if (execution?.kernel === self && message.id === execution.id) settle(execution, assembleResult({
-          ok: message.ok === true, error: typeof message.error === 'string' ? message.error : String(message.error),
-          output: typeof message.output === 'string' ? message.output : '', namedOutputs: Array.isArray(message.named_outputs) ? message.named_outputs.map(String) : [],
-          images: execution.images, contentItems: Array.isArray(message.content_items) ? message.content_items : [], durationMs: execution.durationMs,
-          responseMeta: execution.responseMeta,
-        }));
+        if (execution?.kernel === self && message.id === execution.id) {
+          // cua's documents an error holds back are this kernel's (self.pendingDocuments), so they end with it (#659).
+          const ok = message.ok === true;
+          const names = Array.isArray(message.named_output_names) ? message.named_output_names : [];
+          const named = (Array.isArray(message.named_outputs) ? message.named_outputs : []).map((value, i) => [typeof names[i] === 'string' ? names[i] : null, String(value)]);
+          const held = deferDocuments({ok, named, pending: self.pendingDocuments});
+          self.pendingDocuments = held.pending;
+          settle(execution, assembleResult({
+            ok, error: typeof message.error === 'string' ? message.error : String(message.error),
+            output: typeof message.output === 'string' ? message.output : '', namedOutputs: held.namedOutputs, documentsDeferred: held.deferred,
+            images: execution.images, contentItems: Array.isArray(message.content_items) ? message.content_items : [], durationMs: execution.durationMs,
+            responseMeta: execution.responseMeta,
+          }));
+        }
         return;
       case 'emit_image':
         return self.child.send(emitImage(current, message));

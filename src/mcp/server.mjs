@@ -80,6 +80,7 @@ import {configuredBackends, startClientBackends} from '../chrome/client-mode.mjs
 import {realHome} from '../runtime/layout.mjs';
 import {approvalConnectionId, approvalMemory} from './approval-memory.mjs';
 import {jsonLine, lines} from '../repl-host/jsonl.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE} from '../repl-host/results.mjs';
 
 // The request metadata that carries profiles_list's keys to the browser service, and the keys whose browser the
 // running runtime cannot reach (src/browser-service/browsers.mjs; not imported, so this process loads none of the
@@ -102,8 +103,12 @@ const NOT_CONFIGURED = {unavailable: {code: 'secrets_not_configured', message: '
 const LIST_CODES = new Set(['unreadable']);
 const NO_PROFILES = {list: () => []};
 const idleText = ms => (ms % 60_000 === 0 ? `${ms / 60_000} min` : `${ms / 1000} s`);
-const restartNotice = ms => `cua: the runtime was stopped after ${idleText(ms)} without a tool call and has restarted for this call. `
-  + 'Its REPL state is gone (variables, app handles, browser tabs and anything bound to them): rebind what you need from the API document below.';
+// `deferred`: the result stands in for cua's API document (an error of cua's own host, which carries it with the next
+// successful call's result, #659); the vendor's node_repl never defers, so the line itself is the test.
+const restartNotice = (ms, deferred) => `cua: the runtime was stopped after ${idleText(ms)} without a tool call and has restarted for this call. `
+  + 'Its REPL state is gone (variables, app handles, browser tabs and anything bound to them): rebind what you need from the API document '
+  + (deferred ? 'that comes with your next successful call\'s result.' : 'below.');
+const defersDocuments = content => (content ?? []).some(item => item?.type === 'text' && item.text === DEFERRED_DOCUMENTS_SENTENCE);
 // One timer on the real clock: returns its cancel. It never holds the process open.
 const realTimer = (fn, ms) => {
   const timer = setTimeout(fn, ms);
@@ -275,7 +280,7 @@ export function createServer({
       if (queuedWork.get(key) === ticket) queuedWork.delete(key);
       if (reply.error) return write({jsonrpc: '2.0', id: msg.id, error: reply.error});
       const result = redactTokens(correctImages(reply.result ?? {}));
-      if (restarted) result.content = [{type: 'text', text: restartNotice(idleMs)}, ...(result.content ?? [])];
+      if (restarted) result.content = [{type: 'text', text: restartNotice(idleMs, defersDocuments(result.content))}, ...(result.content ?? [])];
       restarted = false;
       // The engine attestation (#117): the launch's, unless the service set its own (cua's engine, from its ping).
       const engine = nativeEngine && !Object.hasOwn(result._meta ?? {}, 'cua/nativeEngine') ? {'cua/nativeEngine': nativeEngine} : {};

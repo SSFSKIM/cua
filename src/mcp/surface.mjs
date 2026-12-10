@@ -183,9 +183,9 @@ export const DEVICE_TOOLS = new Set([DEVICES_LIST_TOOL.name, DEVICES_USE_TOOL.na
 
 // The server instructions' notes: the rules for every call on every surface.
 const TITLE = 'Host notes:';
-const COMPUTER_HEAD = '- Use when a macOS app\'s GUI is the only way; the first js call returns the API docs.';
-const LINUX_COMPUTER_HEAD = '- Use when a Linux app\'s GUI is the only way; the first js call returns the API docs.';
-const BROWSER_HEAD = '- Use for the user\'s existing Chrome profiles when no API or skill fits; the first js call returns the API docs.';
+const COMPUTER_HEAD = '- Use when a macOS app\'s GUI is the only way; the first successful js call returns the API docs.';
+const LINUX_COMPUTER_HEAD = '- Use when a Linux app\'s GUI is the only way; the first successful js call returns the API docs.';
+const BROWSER_HEAD = '- Use for the user\'s existing Chrome profiles when no API or skill fits; the first successful js call returns the API docs.';
 // The store is a plain directory. Under scoped and default cua's sandbox denies it to the cells' kernel (a read fails
 // with EPERM or EACCES) while the trusted worker, which substitutes from it, still reads it (#115); under disabled any
 // cell can read it. The rule keeps the agent on the reference either way. It names the store's root, so it covers the

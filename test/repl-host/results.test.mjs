@@ -2,7 +2,7 @@
 // kernel output (M0's vendor control and the M1 probes of 2026-10-14).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {assembleResult, imageFromDataUrl, sentenceResult} from '../../src/repl-host/results.mjs';
+import {DEFERRED_DOCUMENTS_SENTENCE, assembleResult, deferDocuments, imageFromDataUrl, sentenceResult} from '../../src/repl-host/results.mjs';
 
 const text = t => ({type: 'text', text: t});
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -24,6 +24,25 @@ test('error: the error sentence first, then named and non-empty unnamed output; 
   assert.deepEqual(assembleResult({ok: false, error: 'boom', output: 'out'}), {content: [text('boom'), text('out')], isError: true});
   assert.deepEqual(assembleResult({ok: false, error: 'boom', output: '', namedOutputs: ['a']}).content, [text('boom'), text('a')]);
   assert.deepEqual(assembleResult({ok: false, error: 'img-boom', output: '', images: [image()]}).content, [text('img-boom')]);
+});
+
+test('a deferred error carries cua\'s line in place of its documents, right after the error sentence (#659)', () => {
+  assert.equal(DEFERRED_DOCUMENTS_SENTENCE, '(cua\'s API document comes with your next successful call\'s result.)');
+  assert.deepEqual(assembleResult({ok: false, error: 'boom', output: 'out', namedOutputs: ['state'], documentsDeferred: true}).content,
+    [text('boom'), text(DEFERRED_DOCUMENTS_SENTENCE), text('state'), text('out')]);
+});
+
+test('deferDocuments: an error holds cua.core and cua.browser.* back for the kernel; its next success carries them first', () => {
+  const failed = deferDocuments({ok: false, named: [['cua.core', 'CORE'], ['cua.browser.b1', 'B1'], ['cua.state', 'S'], [null, 'unnamed-name']]});
+  assert.deepEqual(failed, {namedOutputs: ['S', 'unnamed-name'], pending: [['cua.core', 'CORE'], ['cua.browser.b1', 'B1']], deferred: true});
+  const again = deferDocuments({ok: false, named: [['cua.browser.b2', 'B2'], ['mine', 'M']], pending: failed.pending});
+  assert.deepEqual(again, {namedOutputs: ['M'], pending: [['cua.core', 'CORE'], ['cua.browser.b1', 'B1'], ['cua.browser.b2', 'B2']], deferred: true},
+    'a second error keeps them, adds its own, and stands in for them again');
+  assert.deepEqual(deferDocuments({ok: true, named: [['cua.state', 'S2']], pending: again.pending}), {namedOutputs: ['CORE', 'B1', 'B2', 'S2'], pending: [], deferred: false});
+  assert.deepEqual(deferDocuments({ok: true, named: [['cua.core', 'FRESH'], ['cua.state', 'S']], pending: [['cua.core', 'CORE'], ['cua.browser.b1', 'B1']]}).namedOutputs,
+    ['B1', 'FRESH', 'S'], 'a document the success writes afresh is not carried twice');
+  assert.deepEqual(deferDocuments({ok: true, named: [['a', 'A'], [null, 'B']]}), {namedOutputs: ['A', 'B'], pending: [], deferred: false}, 'nothing held: unchanged');
+  assert.deepEqual(deferDocuments({ok: false, named: [['cua.state', 'S']]}), {namedOutputs: ['S'], pending: [], deferred: false}, 'an error without documents is unchanged');
 });
 
 test('the submitted code\'s duration is the result\'s meta only when the kernel reported one', () => {

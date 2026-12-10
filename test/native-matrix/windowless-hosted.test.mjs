@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {advanceNumbering, render, screenshotUnavailable} from '../../src/services/engine/render.mjs';
-import {REFUSAL, REFUSED, cellsVerdict, frontKept, refusalProblems, summary, windowlessProblems} from '../../scripts/native-matrix/windowless-hosted.mjs';
+import {REFUSAL, REFUSED, cellsVerdict, frontAtEnd, frontKept, refusalProblems, summary, windowlessProblems} from '../../scripts/native-matrix/windowless-hosted.mjs';
 
 const menuBar = [{token: 'mb', depth: 0, role: 'AXMenuBar', children: 2}, {token: 'm1', depth: 1, role: 'AXMenuBarItem', title: 'Finder'},
   {token: 'm2', depth: 1, role: 'AXMenuBarItem', title: 'File'}];
@@ -35,13 +35,27 @@ test('the front: every sample from before the window to its end the person\'s ap
   assert.deepEqual(frontKept(lines, {from: 2, to: 6, person: 7}), {fronts: [7, 9], kept: false});
 });
 
+test('#683: the front at the end, with the top window, and how long another app held it', () => {
+  const lines = [{t: 1, front: 7, cps: 7, top: 7}, {t: 300, front: 9, cps: 9, top: 9}, {t: 312, front: 7, cps: 7, top: 7}];
+  assert.deepEqual(frontAtEnd(lines, {from: 2, to: 1000, person: 7}), {front: 7, top: 7, kept: true, awayMs: 12});
+  assert.deepEqual(frontAtEnd(lines.slice(0, 2), {from: 2, to: 1000, person: 7}), {front: 9, top: 9, kept: false, awayMs: 700});
+  const covered = [{t: 1, front: 7, cps: 7, top: 7}, {t: 300, front: 7, cps: 7, top: 9}];
+  assert.equal(frontAtEnd(covered, {from: 2, to: 1000, person: 7}).kept, false, 'frontmost, but under the new window');
+});
+
+const opening = () => ({person: 7, opens: true, record: {ok: true}, press: {ok: true}, opened: true, front: {kept: false, fronts: [7, 8]},
+  end: {front: 7, top: 7, kept: true, awayMs: 12}});
+
 test('the cells\' verdict: every row read; another Space\'s missing Space reported, not the run\'s', () => {
   const steps = {
     background: {answer: windowless(), finderWindowsAfter: 0, windowsOnScreen: 0, frontAfter: 'person'},
     refusals: {answers: REFUSED.map(c => ({name: c.name, what: c.what, answer: refusal(c.what)})), probeOnDesktop: true, selectionBefore: 'p', selectionAfter: 'p',
       pasteboardKept: true, finderWindowsAfter: 0, front: {kept: true}},
-    menu: {record: {ok: true}, press: {ok: true}, opened: true, front: {kept: true}},
-    menuControl: {record: {ok: true}, press: {ok: true}, opened: true, front: {kept: true}},
+    menu: opening(),
+    menuControl: opening(),
+    menuObserve: {...opening(), observe: {ok: true}},
+    menuOrdinary: {person: 7, opens: false, record: {ok: true}, press: {ok: true}, front: {kept: true}},
+    menuTextEdit: {...opening(), person: 8},
     rebind: {answer: {ok: true, result: {window: {title: 'Recents'}, screenshot: {url: 'file:///x'}, nodes: [{}]}}, windowsOnScreen: 1},
     frontmost: {answer: windowless(), key: refusal('keys'), selectionBefore: 'p', selectionAfter: 'p'},
     minimized: {answer: {ok: true, result: {window: {title: 'Recents'}, screenshotOmitted: 'windowMinimized'}}, key: {ok: false, errorName: 'windowMinimized'}},
@@ -57,11 +71,14 @@ test('the cells\' verdict: every row read; another Space\'s missing Space report
   steps.anotherSpace = {answer: windowless()};
   assert.equal(cellsVerdict(steps).result, 'FAIL', 'an app with its window on another Space is never windowless');
   steps.anotherSpace = {answer: {ok: false, errorName: 'windowOnAnotherSpace'}};
-  steps.menu.front = {kept: false, fronts: [7, 8]};
-  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'FAIL', problems: ['fronts [7,8] where the windowed control\'s were undefined'], frontKept: false},
-    'the windowless Finder lost the front where the windowed one kept it');
-  steps.menuControl.front = {kept: false, fronts: [7, 8]};
-  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'PASS', frontKept: false}, 'both lost it: Finder\'s own, reported');
+  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'PASS', frontKept: true, awayMs: 12}, 'a flash put back passes, reported');
+  steps.menu.end = {front: 8, top: 8, kept: false, awayMs: 900};
+  assert.deepEqual(cellsVerdict(steps).rows.menu, {result: 'FAIL', problems: ['at the end the front was 8 and the top window\'s owner 8, not the person\'s 7'], frontKept: false, awayMs: 900},
+    '#683: the app left in front of the person\'s fails');
+  steps.menuOrdinary.front = {kept: false, fronts: [7, 8]};
+  assert.deepEqual(cellsVerdict(steps).rows.menuOrdinary.problems, ['fronts [7,8]'], 'a press that opens no window keeps the front throughout');
+  steps.menuObserve.observe = {ok: false, errorName: 'timeoutReached'};
+  assert.equal(cellsVerdict(steps).rows.menuObserve.result, 'FAIL');
 });
 
 test('timing summaries: the median and the 90th percentile', () => {

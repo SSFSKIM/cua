@@ -1,12 +1,12 @@
 #!/bin/sh
-# The windowless gate (#659; ./windowless-hosted.mjs): on a GitHub-hosted runner, main's engine first, timed alone, then
+# The windowless gate (#659, and #683's menu cells; ./windowless-hosted.mjs): on a GitHub-hosted runner, main's engine first, timed alone, then
 # this checkout's, its cells and the same timing, then the two compared. Main's engine is built by main's own checkout (a
 # worktree at BASE, the commit this fix branched from) and approved in a home of its own; the timing runs with this
 # checkout's harness against it. The engines share one bundle id, so the second approval takes over the TCC rows: they
 # run one after the other, never side by side.
 #   sh scripts/native-matrix/windowless-gate.sh
 set -eu
-BASE=2d79f758b24463edb2f23867171d7e203b540235
+BASE=bd9f2db6ff428d4a50c8d3a29f3aeaf4c61aa390  # #683's base (main with #659)
 OUT="$PWD/windowless-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
 while IFS= read -r line; do

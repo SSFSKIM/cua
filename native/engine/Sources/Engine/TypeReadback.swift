@@ -13,7 +13,9 @@ import Foundation
 //   equality only: the expected value is built and compared in buffers the read-back owns, zeroed after each use, and a
 //   mismatch says only that the field does not match what was typed, with no excerpt, values or lengths (a length
 //   tells the secret's). A secure field's value is never read, concealed or not (#414 confirms it by its length).
-// - The expected value is the snapshot's with the selected range replaced by the typed text.
+// - The expected value is the snapshot's with the selected range replaced by the typed text. A text area whose value
+//   was a lone "\n" (an empty contenteditable's empty line, which typing replaces) may read the typed text alone
+//   instead (#665, `readbackEmptyLineExpected`).
 // - After the last event, the same field is polled until its value equals the expected one, at most
 //   `typeReadbackBudgetMs`, its role and subrole read again before every value read: a field that turns secure or
 //   unreadable is read no further. Equal, and the field still the app's focused element (one that Safari's text-marker
@@ -162,6 +164,19 @@ func readbackExpected(before: String, range: NSRange, typed: String) -> String? 
   let value = before as NSString
   guard range.location >= 0, range.length >= 0, range.location <= value.length, range.length <= value.length - range.location else { return nil }
   return value.replacingCharacters(in: range, with: typed)
+}
+
+/// #665: what a text area that read as a lone "\n" before typing may read once typed into: the typed text alone. That
+/// lone newline is an empty contenteditable's value (its empty line; MAWS's composer in the dogfood run of 2026-12-06),
+/// which the first character replaces, so the expected value's extra "\n" never reads back. Only for an AXTextArea
+/// whose value was exactly "\n", with a caret (no selection) at either end of it and text typed that is neither empty
+/// nor that newline; nil otherwise, so every other comparison stands and a read of anything else still differs. A
+/// caller accepts it beside the expected value, never in its place (a field that keeps the newline still reads the
+/// expected value), and only with the caret read right after the text.
+func readbackEmptyLineExpected(role: String, before: [UInt16], range: NSRange, typed: [UInt16]) -> [UInt16]? {
+  guard role == kAXTextAreaRole, before == [0x0A], range.length == 0, range.location == 0 || range.location == 1,
+        !typed.isEmpty, typed != before else { return nil }
+  return typed
 }
 
 /// Whether a value read may be cut at Chromium's cap: its length sits at the cap, counted in UTF-8 bytes (Blink cuts a
@@ -790,10 +805,12 @@ enum ReadbackRead: Equatable {
 }
 
 /// The value an equal read matched, which the caret evidence is tied to: the expected value, or it and an ending
-/// Return's placeholder line (`readbackPlaceholderLine`).
+/// Return's placeholder line (`readbackPlaceholderLine`), or (#665) the typed text alone where the field's empty value
+/// was a lone "\n" (`readbackEmptyLineExpected`).
 enum ReadbackCandidate: Equatable {
   case expected
   case placeholderLine
+  case emptyLine
 }
 
 /// One poll of the snapshotted field: role and subrole re-read before every value read, a field that is no longer the
@@ -878,6 +895,9 @@ struct TypeReadbackRecord: Equatable {
   /// Confirmed with an ending Return's placeholder line (`readbackPlaceholderLine`), and whether the caret that told it
   /// from a doubled Return could not be read (accepted all the same, the ruling's residual). A plain request's only.
   var placeholderLine = false
+  /// #665: confirmed by the typed text alone, the field's empty value (a lone "\n") gone with the typing
+  /// (`readbackEmptyLineExpected`). A plain request's only.
+  var emptyLine = false
   var placeholderCaretUnread = false
   /// The settle before the snapshot (`readbackSettle`), when a recent key asked for one: its reads after the first, and
   /// whether its cap ended it. A plain request's only; a concealed one's time shows in `snapshotMs`.
@@ -935,6 +955,7 @@ struct TypeReadbackRecord: Equatable {
     if let actualLength { wire["actualLength"] = actualLength }
     if stoppedBeforeKey { wire["stoppedBeforeKey"] = true }
     if placeholderLine { wire["placeholderLine"] = true }
+    if emptyLine { wire["emptyLine"] = true }
     if placeholderCaretUnread { wire["placeholderCaretUnread"] = true }
     if settleReads > 0 { wire["settleReads"] = settleReads }
     if settleCapped { wire["settleCapped"] = true }
@@ -1375,12 +1396,13 @@ final class TypeReadback<Element> {
     // with its expected value confirmed the placeholder line a doubled Return read as after it). Each read takes the
     // evidence (`seenWith`), and only a read of that same value keeps it or confirms with it; any other read drops it, so
     // a value that matches next has its caret read again.
-    let range16 = range, readRange = reads.range
+    let readRange = reads.range
     var caretSeenWith: ReadbackCandidate?
+    // `caret`: where the caret sits right after the text, in the candidate's value.
     func equalAfterCaret(_ element: Element, _ candidate: ReadbackCandidate, seenWith: ReadbackCandidate?, unchanged: Bool,
-                         inserted: Int) -> ReadbackRead {
+                         caret: Int) -> ReadbackRead {
       guard unchanged, seenWith != candidate else { return .equal }
-      if readRange(element) == NSRange(location: range16.location + inserted, length: 0) { caretSeenWith = candidate }
+      if readRange(element) == NSRange(location: caret, length: 0) { caretSeenWith = candidate }
       return .equalUnconsumed
     }
     if concealed {
@@ -1400,6 +1422,14 @@ final class TypeReadback<Element> {
       // value read after it are always required, never only when the secret equals the text it replaced, so the reads
       // and waits do not tell whether a secret matches a selection the caller chose.
       let inserted = expected.count - (value.count - range.length)
+      // #665: the secret alone where the field's empty value was a lone "\n", its caret right after it; held to the same
+      // caret evidence as every concealed candidate.
+      var typedAlone: [UInt16] = []
+      for unit in typedUnits { typedAlone += unit.text == [0x0D] ? [0x0A] : unit.text }
+      var emptyLine = readbackEmptyLineExpected(role: identity.role, before: value, range: range, typed: typedAlone) ?? []
+      let emptyLineCaret = typedAlone.count
+      readbackZero(&typedAlone)
+      defer { readbackZero(&emptyLine) }
       let valueUnits = reads.valueUnits
       poll = readbackPoll(field, identity: identity, reads: reads, budgetMs: budgetMs(), retry: retry) { element in
         let seenWith = caretSeenWith
@@ -1408,10 +1438,12 @@ final class TypeReadback<Element> {
         defer { readbackZero(&read) }
         if readbackMayBeTruncated(units: read) { return .differs(cut: true, actual: nil) }  // a cut read never counts as equal
         let candidate: ReadbackCandidate
-        if read == expected { candidate = .expected } else if placeholder, read == expectedPlaceholder { candidate = .placeholderLine } else {
+        if read == expected { candidate = .expected } else if placeholder, read == expectedPlaceholder { candidate = .placeholderLine }
+        else if !emptyLine.isEmpty, read == emptyLine { candidate = .emptyLine } else {
           return .differs(cut: false, actual: nil)
         }
-        return equalAfterCaret(element, candidate, seenWith: seenWith, unchanged: true, inserted: inserted)
+        return equalAfterCaret(element, candidate, seenWith: seenWith, unchanged: true,
+                               caret: candidate == .emptyLine ? emptyLineCaret : range.location + inserted)
       }
     } else {
       let typed = typedUnits.map(readbackInsertion).joined()
@@ -1419,6 +1451,10 @@ final class TypeReadback<Element> {
       if readbackMayBeTruncated(expected) { throw unconfirmed(.possiblyTruncated, beforeKey) }
       let unchanged = expected.utf16.elementsEqual(before.utf16)
       let inserted = (expected as NSString).length - ((before as NSString).length - range.length)
+      // #665: the typed text alone, where the field's empty value was a lone "\n" the typing replaced. Held to the caret
+      // right after the text, then a value read after that caret read (`equalAfterCaret`): a field with a placeholder
+      // line of its own reads the same for text whose ending Return was dropped (the review of 7fb7b9a39..16e94e46b).
+      let emptyLine = readbackEmptyLineExpected(role: identity.role, before: Array(before.utf16), range: range, typed: Array(typed.utf16))
       let value = reads.value
       // The placeholder line (`readbackPlaceholderLine`): the read must be the expected value and one "\n", the caret at
       // the expected value's length, then a fresh read after that caret read; a caret one further on is a doubled
@@ -1439,9 +1475,14 @@ final class TypeReadback<Element> {
         if readbackMayBeTruncated(read) { return .differs(cut: true, actual: read) }  // a cut read never counts as equal
         // Code units, never Swift's ==, which takes canonically equivalent strings of different lengths for equal.
         if read.utf16.elementsEqual(expected.utf16) {
-          return equalAfterCaret(element, .expected, seenWith: seenWith, unchanged: unchanged, inserted: inserted)
+          return equalAfterCaret(element, .expected, seenWith: seenWith, unchanged: unchanged, caret: range.location + inserted)
         }
         if placeholder, read.utf16.elementsEqual(withPlaceholder.utf16) { return placeholderAfterCaret(element, read, seenWith: seenWith) }
+        if let emptyLine, read.utf16.elementsEqual(emptyLine) {
+          let judged = equalAfterCaret(element, .emptyLine, seenWith: seenWith, unchanged: true, caret: emptyLine.count)
+          if judged == .equal { record.emptyLine = true }
+          return judged
+        }
         return .differs(cut: false, actual: read)
       }
       if case .differs(_, let actual?) = poll.last { excerpt = { readbackExcerpt(expected: expected, actual: actual) } }

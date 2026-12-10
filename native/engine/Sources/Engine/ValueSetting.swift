@@ -127,12 +127,13 @@ func setValueClosed(concealed: Bool, role: () -> String?, subrole: () -> Subrole
 /// set_value's re-check after an accepted write (`refetch`): a re-fetch that fails, whatever its refusal (the element
 /// gone, or its metadata changed since it was read; since #398 a placeholder changed on the same handle, as a Chromium
 /// field's when the complete mode arrives, no longer fails it), is `valueUnconfirmed` (ruling 772), never a refusal: the
-/// value was sent.
-func confirmingWrittenValue(app: String, _ refetch: () throws -> Void) throws {
+/// value was sent. #665: `gone`, asked only then, tells a field the app removed or replaced (TargetGone.swift), which the
+/// answer then says, still valueUnconfirmed.
+func confirmingWrittenValue(app: String, gone: () -> TargetGone? = { nil }, _ refetch: () throws -> Void) throws {
   do {
     try refetch()
   } catch is EngineError {
-    throw valueUnconfirmed(app: app)
+    throw valueUnconfirmed(app: app, gone: gone())
   }
 }
 
@@ -147,8 +148,16 @@ func writtenValueFieldClosed(role: String?, subrole: SubroleRead) -> Bool {
 /// The answer of a set_value whose value was written and accepted but whose field could not be found again to confirm
 /// it (ruling 772), of the family that says "sent, effect not seen" (`clickUnconfirmed`, `scrollUnconfirmed`,
 /// `menuUnconfirmed`); with `drift`, one whose field moved off what was written just after, within the window of a
-/// posted click (#359, ruling 785). No sentence carries the value.
-func valueUnconfirmed(app: String, drift: WrittenValueDrift? = nil) -> EngineError {
+/// posted click (#359, ruling 785); with `gone` (#665), one whose field was then removed or replaced, which is often the
+/// app's own response to the value, carried as `targetGone`. No sentence carries the value.
+func valueUnconfirmed(app: String, drift: WrittenValueDrift? = nil, gone: TargetGone? = nil) -> EngineError {
+  if let gone {
+    let became = gone == .replaced ? "replaced by another element" : "removed"
+    var error = EngineError(name: "valueUnconfirmed",
+      "The value was sent to \(app) and accepted, but the field was then \(became), so it could not be read again to confirm the value. That is often the app's own response to the value, as a dialog or a new view takes the field's place. Observe the app (take a screenshot or call getAXState()) to see what happened before any retry, and never retry blindly.")
+    error.targetGone = gone
+    return error
+  }
   let why: String
   switch drift {
   case nil: why = "the field could not be found again to confirm it"
@@ -249,7 +258,11 @@ extension Engine {
       // The vendor's re-check after the write: a re-fetch matching without the value, whose result replaces the stored
       // handle and identity. A failed one is valueUnconfirmed (ruling 772): the write went, accepted, but the field could
       // not be found again to confirm it (the interval says it was made).
-      try confirmingWrittenValue(app: app.displayName) {
+      // #665: a field that is gone, by its handle or its observed parent, says so; replaced, when a new element of its
+      // role stands among that parent's children.
+      try confirmingWrittenValue(app: app.displayName, gone: {
+        targetGone(element, former: context.connection.formerPlace(token, app: app, lineage: context.lineage ?? ""), reads: .live)
+      }) {
         _ = try context.connection.element(token, app: app, lineage: context.lineage ?? "", refetch: .ignoringValue) {
           ElementResolver.live($0, pid: appPid, readsValue: false)
         }

@@ -615,7 +615,11 @@ extension Engine {
       actionTargets(owner, app: app, connection: context.connection)
       meta.elementClick = ElementClickRecord(plan: .action(action), reason: .webArea, hit: nil, pressedRole: role, pressedAncestor: resolved.ancestor,
                                              walk: walk)
-      try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(role), role: role,
+      // #665: a value-checked control's parent, read before the press, against which it is found gone after.
+      let checksValue = webAreaValueCheckedRoles.contains(role)
+      let parent = checksValue ? elementAttribute(control, kAXParentAttribute) : nil
+      try pressConfirmingValue(app: app.displayName, checksValue: checksValue, role: role,
+                               gone: { targetGone(control, former: parent.map { FormerPlace(parent: $0, siblings: nil, role: role) }, reads: .live) },
                                readValue: { attribute(control, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
                                sleep: { usleep(UInt32($0 * 1000)) }) {
         try elementActionClick(control, owner: owner, action: action, route: actionRoute(owner: owner, app: app, connection: context.connection),
@@ -700,7 +704,10 @@ extension Engine {
         guard pagePressSameTarget(target.element, again: decided, same: same) else { throw pagePressTargetChanged(app.displayName) }
       }
       let sleep: (Double) -> Void = { usleep(UInt32(max(0, $0) * 1000)) }
-      try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(target.role), role: target.role,
+      // #665: the pressed node's parent, read before the press, against which it is found gone after.
+      let parent = elementAttribute(target.element, kAXParentAttribute)
+      let gone = { targetGone(target.element, former: parent.map { FormerPlace(parent: $0, siblings: nil, role: target.role) }, reads: .live) }
+      try pressConfirmingValue(app: app.displayName, checksValue: webAreaValueCheckedRoles.contains(target.role), role: target.role, gone: gone,
                                readValue: { attribute(target.element, kAXValueAttribute).map { "\($0)" } }, now: monotonicMilliseconds,
                                sleep: sleep) {
         // Ruling 1647: the element and its document watched after the press; either replaced answers clickUnconfirmed.
@@ -708,7 +715,8 @@ extension Engine {
           try elementActionClick(target.element, owner: owner, action: kAXPressAction,
                                  route: actionRoute(owner: owner, app: app, connection: context.connection), point: point, windowID: windowID,
                                  app: app, appPid: appPid, guarding: guarding, context: context, finalCheck: finalCheck, meta: &meta)
-        }, held: { pagePressHeld(target, reads: .live, now: monotonicMilliseconds, sleep: sleep) })
+        }, held: { pagePressHeld(target, reads: .live, now: monotonicMilliseconds, sleep: sleep) },
+           gone: { pagePressDocumentHolds(target, reads: .live) ? gone() : nil })
       }
     }
   }

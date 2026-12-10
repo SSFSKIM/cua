@@ -56,6 +56,8 @@ const ORDER_WATCH = fileURLToPath(new URL('./order-watch.swift', import.meta.url
 const PROBE_FILE = 'cua-659-probe.txt';
 const PASTEBOARD = 'cua-659 pasteboard marker';
 export const SAMPLES = 30;
+// #683: how many more times the windowed Finder's New Finder Window runs after its control.
+export const MENU_REPEATS = 6;
 export const NO_WINDOW_LINE = /\n\[no open window: \S.* is running with no open window, so there is nothing to show or click in and no screenshot\. Open one through its menu bar below/;
 export const REFUSAL = what => `has no open window, so there is nowhere for ${what} to go; nothing was sent. Open a window through its menu bar (getAXState lists it), then observe again.`;
 // The inputs refused on a windowless handle, each with what its refusal names.
@@ -189,6 +191,7 @@ export function cellsVerdict(steps) {
   rows.menuObserve = menuRow(s.menuObserve, 'New Finder Window');
   rows.menuOrdinary = menuRow(s.menuOrdinary, 'Select All');
   rows.menuTextEdit = menuRow(s.menuTextEdit, 'New');
+  for (let i = 1; i <= MENU_REPEATS; i++) if (`menuRepeat${i}` in s) rows[`menuRepeat${i}`] = menuRow(s[`menuRepeat${i}`], 'New Finder Window');
   rows.rebind = s.rebind?.answer ? row([
     ...(!s.rebind.answer.ok ? [`observation ${s.rebind.answer.errorName}`] : []),
     ...(s.rebind.answer.result?.window?.placement ? [`placement ${s.rebind.answer.result.window.placement}`] : []),
@@ -229,7 +232,7 @@ export function render(report) {
   if (report.engine) lines.push(`- engine ${report.engine.engineVersion} build ${String(report.engine.build ?? '?').slice(0, 12)}`);
   if (report.problem) lines.push(`- problem: ${report.problem}`);
   for (const [name, r] of Object.entries(report.verdict?.rows ?? {})) lines.push(`- ${name}: ${r.result}${r.why ? ` (${r.why})` : ''}${r.problems ? `: ${r.problems.join('; ')}` : ''}${r.answered ? ` (${r.answered})` : ''}${typeof r.frontKept === 'boolean' ? ` (the person's app ${r.frontKept ? 'kept' : 'lost'} the front)` : ''}${typeof r.awayMs === 'number' ? ` (away ${Math.round(r.awayMs)} ms)` : ''}`);
-  for (const name of ['menu', 'menuControl', 'menuObserve', 'menuOrdinary', 'menuTextEdit']) {
+  for (const name of ['menu', 'menuControl', 'menuObserve', 'menuOrdinary', 'menuTextEdit', ...Array.from({length: MENU_REPEATS}, (_, i) => `menuRepeat${i + 1}`)]) {
     const m = report.steps?.[name];
     if (m?.press) lines.push(`- ${name}: repairs ${JSON.stringify(m.repairs ?? null)}; record ${m.record?.ok ? 'ok' : m.record?.errorName} ${JSON.stringify(m.record?.meta ?? {})}; press ${m.press?.ok ? 'ok' : m.press?.errorName} ${JSON.stringify(m.press?.meta ?? {})}; fronts ${JSON.stringify(m.front?.fronts)}; end ${JSON.stringify(m.end ?? null)}`);
   }
@@ -401,6 +404,8 @@ async function cells({out}) {
       } catch (error) { step.problem = `the ${name} step stopped: ${bounded(error)}`; }
     };
     await behindTextEdit('menuControl');
+    // The windowed press again, MENU_REPEATS times: Finder takes the front at a different moment each time (#683).
+    for (let i = 1; i <= MENU_REPEATS; i++) await behindTextEdit(`menuRepeat${i}`);
     await behindTextEdit('menuObserve', {observeAfter: true});
     try { finderHomeUnselected(); } catch {}
     await behindTextEdit('menuOrdinary', {bar: 'Edit', item: 'Select All', count: null});

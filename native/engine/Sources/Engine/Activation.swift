@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import os
 
 // Route 3, fake activation (the spec's Design, "Input" route 3; R/F-helper-logic.md §5.4–5.5, R/sky-behaviour.md §12):
 // the app is made to believe it is active while the user's app stays frontmost. To the target pid: an AppKit-defined
@@ -1104,18 +1105,28 @@ final class AfterActionWatch: @unchecked Sendable {
   /// The next sample, or, once the watch has ended, its release by the connection.
   private func next() {
     system.schedule(activationGuardSampleMs) { [self] in
-      if lock.withLock({ !cancelled && sample() }) { next() } else { sink?.ended(self) }
+      if lock.withLock({ !cancelled && sample() }) { next() } else { endedLog(); sink?.ended(self) }
     }
+  }
+
+  /// Why the watch ended, for a menu press's (#683): a debug line on the engine's log, read by the hosted gate.
+  private var endReason = "cancelled"
+  private func endedLog() {
+    guard outlivesObservations else { return }
+    let reason = endReason, elapsed = system.now() - posted, user = user.pid, pid = pid
+    watchLog.debug("menu press watch ended: \(reason, privacy: .public) after \(elapsed, format: .fixed(precision: 1)) ms (user \(user), target \(pid))")
   }
 
   /// One sample and its repair; false when the watch ends.
   private func sample() -> Bool {
     let system = system
     let now = system.now()
+    endReason = "window"
     guard repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < deliveryRepairWindowMs) else { return false }
     let front = signposted("route3.afterAction.frontmost") { system.frontmost() }
     let targetFront: Bool
     if front != user.pid {
+      endReason = "thirdApp \(front.map(String.init) ?? "none")"
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
     } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id, layerBefore) }) {
@@ -1123,8 +1134,10 @@ final class AfterActionWatch: @unchecked Sendable {
     } else {
       return true
     }
+    endReason = "personActed"
     guard system.secondsSinceInput() * 1000 >= system.now() - inputSince else { return false }  // the person acted
     if targetFront {
+      endReason = "refused"
       guard system.reactivate(user.pid) else { return false }  // refused: no repair, and the watch ends
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
       return true
@@ -1134,6 +1147,8 @@ final class AfterActionWatch: @unchecked Sendable {
     return true
   }
 }
+
+private let watchLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "afterAction")
 
 /// A connection's after-action watches (#200): the one live watch (a connection runs one request at a time, and each
 /// action's watch replaces the last), and the repairs they made, which every later input result's meta and observation

@@ -32,6 +32,11 @@ engine() {
 HM=$(engine "$MAIN" main)
 HOME="$HM" node scripts/native-matrix/windowless-hosted.mjs timing --label main --out "$OUT/timing-main" || true
 HB=$(engine "$PWD" branch)
+# #683: the engine's after-action debug lines (why each menu press's watch ended) kept and collected with the cells.
+sudo log config --subsystem io.github.ssfskim.cua.engine --mode "level:debug,persist:debug" || true
+CELLS_FROM=$(date '+%Y-%m-%d %H:%M:%S')
 HOME="$HB" node scripts/native-matrix/windowless-hosted.mjs cells --out "$OUT/cells" || true
+log show --debug --style compact --start "$CELLS_FROM" --predicate 'subsystem == "io.github.ssfskim.cua.engine" AND category == "afterAction"' > "$OUT/cells/after-action.log" 2>&1 || true
+cat "$OUT/cells/after-action.log" | tail -40 || true
 HOME="$HB" node scripts/native-matrix/windowless-hosted.mjs timing --label branch --out "$OUT/timing-branch" || true
 node scripts/native-matrix/windowless-hosted.mjs judge --out "$OUT"

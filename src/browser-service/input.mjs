@@ -13,6 +13,10 @@
 // out-of-process frame gets its events in that frame's own target, at its point there. Dropped from Bf: the in-app
 // browser's rounding and closed-shadow-root guard.
 //
+// `tab.cua.*`'s points are the pixels of the tab's latest screenshot (#679): a capped screenshot's are scaled to the
+// viewport's CSS pixels before the cursor or any event is sent (screenshot-limit.mjs ScreenshotSpaces); with none
+// capped they pass unchanged. Scroll distances are not points and are never scaled.
+//
 // A click's cursor and events are Chrome's time, apart from the page's (#623): CLICK_EVENTS_MS, or the caller's budget
 // when larger; a load the click starts is then waited for within the click's own budget. A press or release that was
 // sent and timed out says the click may have landed and was not sent again (errors.mjs sentOnce).
@@ -41,6 +45,9 @@ const CUA_CLICK_MS = clamp(10000, 3000);
 function requireFinitePoint(command, point) {                                                                         // jt
   if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) throw new Error(`${command} requires finite x and y coordinates`);
 }
+
+// A `tab.cua` point {x, y}, read off the tab's latest screenshot, in the viewport's CSS pixels (#679).
+const viewportPoint = (session, tabId, point) => session.screenshotSpaces.toViewport(tabId, point);
 
 function cuaButton(button) {                                                                                          // CC
   switch (button) {
@@ -339,14 +346,15 @@ export const INPUT_HANDLERS = {
     const tabId = tabIdOf(params.tab_id);
     requireFinitePoint('cua_click', params);
     await session.input.clickPoint({button: cuaButton(params.button), clickCount: 1, modifiers: modifierMask(params.keys, session.platform),
-      point: {x: params.x, y: params.y}, tabId, timeoutMs: CUA_CLICK_MS});
+      point: viewportPoint(session, tabId, {x: params.x, y: params.y}), tabId, timeoutMs: CUA_CLICK_MS});
     return {};
   },
 
   async cua_double_click(params, session) {
     const tabId = tabIdOf(params.tab_id);
     requireFinitePoint('cua_double_click', params);
-    await session.input.clickPoint({clickCount: 2, modifiers: modifierMask(params.keys, session.platform), point: {x: params.x, y: params.y}, tabId, timeoutMs: CUA_CLICK_MS});
+    await session.input.clickPoint({clickCount: 2, modifiers: modifierMask(params.keys, session.platform),
+      point: viewportPoint(session, tabId, {x: params.x, y: params.y}), tabId, timeoutMs: CUA_CLICK_MS});
     return {};
   },
 
@@ -355,7 +363,7 @@ export const INPUT_HANDLERS = {
     const modifiers = modifierMask(params.keys, session.platform);
     if (!Array.isArray(params.path) || params.path.length === 0) throw new Error('cua_drag requires a non-empty path');
     for (const point of params.path) requireFinitePoint('cua_drag', point);
-    await session.input.dragPath({modifiers, path: params.path, tabId});
+    await session.input.dragPath({modifiers, path: params.path.map(point => viewportPoint(session, tabId, point)), tabId});
     return {};
   },
 
@@ -365,14 +373,14 @@ export const INPUT_HANDLERS = {
   async cua_move(params, session) {
     const tabId = tabIdOf(params.tab_id);
     requireFinitePoint('cua_move', params);
-    await session.input.dispatchMouseMove(tabId, {x: params.x, y: params.y}, modifierMask(params.keys, session.platform));
+    await session.input.dispatchMouseMove(tabId, viewportPoint(session, tabId, {x: params.x, y: params.y}), modifierMask(params.keys, session.platform));
     return {};
   },
 
   async cua_scroll(params, session) {
     const tabId = tabIdOf(params.tab_id);
     requireFinitePoint('cua_scroll', params);
-    await session.input.scrollPoint({modifiers: modifierMask(params.keys, session.platform), point: {x: params.x, y: params.y},
+    await session.input.scrollPoint({modifiers: modifierMask(params.keys, session.platform), point: viewportPoint(session, tabId, {x: params.x, y: params.y}),
       scrollX: params.scroll_x, scrollY: params.scroll_y, tabId});
     return {};
   },

@@ -8,7 +8,8 @@
 // page sides an earlier removal left, `strandedClipboards`, are removed as the controller attaches their tabs), the
 // pointer and key input the actions dispatch through (input.mjs), on this machine's platform (keys: ControlOrMeta,
 // the macOS editing commands), each tab's console log (devlogs.mjs), the page asset inventories (assets.mjs), each
-// tab's WebMCP tools (webmcp.mjs), and the filesystem the files a command returns are written to (filesystem.mjs);
+// tab's WebMCP tools (webmcp.mjs), the filesystem the files a command returns are written to (filesystem.mjs), and the
+// screenshot limit with each tab's latest capped screenshot, which its pointer input follows (screenshot-limit.mjs, #679);
 // `requestMeta()` is the current call's request metadata from the node_repl runtime. `capabilities` are the ones the
 // backend announced, less those the launch disabled (manifest.mjs browserCapabilities). It hooks the turn's end into the
 // backend API (the page clipboard bridges removed, then the turn's tabs detached before the host hears turnEnded) and
@@ -28,6 +29,7 @@ import {LOCAL_FILESYSTEM} from './filesystem.mjs';
 import {InjectedScripts} from './injected.mjs';
 import {CuaInput} from './input.mjs';
 import {PLATFORM} from './keyboard.mjs';
+import {ScreenshotSpaces, currentScreenshotLimit} from './screenshot-limit.mjs';
 import {SelectorEngine} from './selectors.mjs';
 import {TabRegistry} from './tabs.mjs';
 import {VisibleDom} from './visible-dom.mjs';
@@ -35,7 +37,7 @@ import {WebMcp} from './webmcp.mjs';
 
 export class BrowserSession {
   // `api` the backend's BackendApi, `browserId` the id the service lists it under, `clientInfo` its getInfo answer.
-  constructor(api, browserId, clientInfo, {preferredWindowId, platform = PLATFORM, capabilities = clientInfo.capabilities, filesystem = LOCAL_FILESYSTEM, requestMeta = () => undefined, strandedClipboards} = {}) {
+  constructor(api, browserId, clientInfo, {preferredWindowId, platform = PLATFORM, capabilities = clientInfo.capabilities, filesystem = LOCAL_FILESYSTEM, requestMeta = () => undefined, strandedClipboards, screenshotLimit = currentScreenshotLimit} = {}) {
     this.api = api;
     this.browserId = browserId;
     this.clientInfo = clientInfo;
@@ -55,6 +57,8 @@ export class BrowserSession {
     this.cursor = new Cursor(api);
     this.clipboard = new Clipboard({stranded: strandedClipboards});
     this.removeStrandedRestore = strandedClipboards?.restoreOn(this.cdp) ?? (() => {});
+    this.screenshotLimit = screenshotLimit;
+    this.screenshotSpaces = new ScreenshotSpaces();
     this.input = new CuaInput(this.cdp, this.cursor, this.visibleDom, {platform});
     this.pageAssets = new PageAssets(this.cdp, filesystem);
     this.webmcp = new WebMcp(this);
@@ -86,6 +90,8 @@ export class BrowserSession {
   platform;
   cursor;
   clipboard;
+  screenshotLimit;
+  screenshotSpaces;
   input;
   pageAssets;
   webmcp;

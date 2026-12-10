@@ -6,6 +6,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Cursor} from '../../src/browser-service/cursor.mjs';
 import {CuaInput, INPUT_HANDLERS} from '../../src/browser-service/input.mjs';
+import {ScreenshotSpaces} from '../../src/browser-service/screenshot-limit.mjs';
 import {scrollUnconfirmed, scrollUnprobed, wheelScroll} from '../../src/browser-service/wheel-scroll.mjs';
 
 const rejection = async promise => { try { await promise; } catch (error) { return error; } assert.fail('expected a rejection'); };
@@ -85,7 +86,7 @@ test('with no room, or a point that cannot be observed, the wheel is sent and th
 test('cua_scroll aims the cursor, moves to the point, then scrolls there by the wheel', async () => {
   const {cdp, methods} = page({facts: {observable: true, room: false}});
   const cursor = new Cursor({async moveMouse() { return {}; }});
-  const session = {cdp, cursor, platform: 'linux', input: new CuaInput(cdp, cursor, {}, {platform: 'linux'})};
+  const session = {cdp, cursor, platform: 'linux', input: new CuaInput(cdp, cursor, {}, {platform: 'linux'}), screenshotSpaces: new ScreenshotSpaces()};
   cdp.callTarget = (target, method, params, options) => cdp.call(target.tabId, method, params, options);
   assert.deepEqual(await INPUT_HANDLERS.cua_scroll({browser_id: 'b', tab_id: '4', x: 280, y: 200, scroll_x: 0, scroll_y: 400}, session), {});
   assert.deepEqual(methods(), ['Input.dispatchMouseEvent', 'DOM.getNodeForLocation', 'DOM.resolveNode', 'Runtime.callFunctionOn', 'Runtime.callFunctionOn', 'Input.dispatchMouseEvent', 'Runtime.releaseObjectGroup']);

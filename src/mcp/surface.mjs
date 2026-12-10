@@ -110,8 +110,10 @@ const LINUX_SECRETS_LIST_BROWSER_TOOL = withoutSetValue(SECRETS_LIST_BROWSER_TOO
 // The Chrome rules. A failed selection sends the agent back to profiles_list: the REPL client's own error for an id
 // that is not live ("The Chrome instance is unavailable.") is raised inside the REPL, where cua cannot see it, while
 // profiles_list names a stale binding. Which profile is meant stays the user's call (the dogfood agent bound one
-// itself from tab contents). The budget and evaluate lines are cua's browser service's
-// (docs/doperpowers/specs/2026-10-13-own-browser-service-design.md): it takes a caller's timeoutMs up to 120 s for each
+// itself from tab contents). A tab's screenshot comes no larger than a model is shown it and tab.cua's points are its
+// pixels (#679, src/browser-service/screenshot-limit.mjs), as on cua's macOS engine. The budget and evaluate lines are
+// cua's browser service's (docs/doperpowers/specs/2026-10-13-own-browser-service-design.md): it takes a caller's
+// timeoutMs up to 120 s for each
 // phase of a call (finding the element, then acting and the load it starts: src/browser-service/actions.mjs) and runs
 // evaluate in the page's main world, sent once. A cell timeout resets the kernel, losing the tab handle.
 const SERVICE_RULES = [
@@ -121,7 +123,7 @@ const SERVICE_RULES = [
 const SELECT_RULE = '- Give cua.getBrowser({extensionInstanceId}) only an id profiles_list returned for the profile the user means; if that fails, call profiles_list again. Never pick or bind a profile for the user.';
 const BROWSER_RULES = [
   SELECT_RULE,
-  '- Chrome tabs are DOM-only: tab.playwright locators, not native input; press keys on a focusable element, never a frame body; tab.cua.type pastes.',
+  '- Chrome tabs are DOM-only: tab.playwright locators, not native input; press keys on a focusable element, never a frame body; tab.cua.type pastes; tab.cua coordinates are the given screenshot\'s pixels.',
   ...SERVICE_RULES,
   '- createBrowserTab can take 60 s (js timeout_ms of at least 60000); after a timeout a tab may still have opened: tell the user, don\'t retry. In a one-window profile, closing your tab or end_task unloads it; mark a tab handoff to keep it.',
 ];
@@ -299,7 +301,7 @@ const LINUX_COMPUTER_RULES = [
   `- Prefer accessibility element indexes; ${FULL_SIZE_COORDINATES}.`,
   '- Approval is per app: a window\'s app as listWindows() names it, launch_app\'s id, and the whole desktop for input without a window.',
 ];
-const BROWSER_POINTER = '- Chrome: follow the rules in profiles_list\'s description (DOM-only tabs, per-phase budgets up to 120 s, evaluate in the page, slow createBrowserTab).';
+const BROWSER_POINTER = '- Chrome: follow the rules in profiles_list\'s description (DOM-only tabs, coordinates in the given screenshot\'s pixels, per-phase budgets up to 120 s, evaluate in the page, slow createBrowserTab).';
 
 // `engine`: the native engine the connection selected (launch.mjs nativeEngineFor's `engine`), which decides the
 // engine's rules above on macOS; any other value, or none, keeps the vendor's there. Linux has cua's alone.

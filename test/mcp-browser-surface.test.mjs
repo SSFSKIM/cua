@@ -204,6 +204,7 @@ const BROWSER_RULES = {
   'never pick or bind a profile': /Never pick or bind a profile for the user/,
   'DOM-only tabs': /Chrome tabs are DOM-only: tab\.playwright locators, not native input/,
   'keys go to a focusable element, not a frame body, and cua.type pastes': /never a frame body; tab\.cua\.type pastes/,
+  'tab coordinates are the given screenshot\'s pixels (#679)': /tab\.cua coordinates are the given screenshot's pixels\./,
   'per-phase budgets up to 120 s and a js timeout covering them': /Locator actions, waits and evaluate take timeoutMs per phase \(finding the element, then acting\): 3 s by default, at most 120 s, 0 is one attempt; give the js call a timeout_ms covering every call it awaits\./,
   'evaluate in the page, sent once': /evaluate runs in the page like its own scripts \(DOM, fetch, cookies, navigation\) and is sent once: after a timeout or navigation it may have run, so check the page before running it again\./,
   'createBrowserTab limit': /createBrowserTab can take 60 s \(js timeout_ms of at least 60000\)/,
@@ -293,7 +294,7 @@ test('each surface\'s rules are in the description of its tool, ahead of the 2,0
     assert.equal(Boolean(tools.profiles_list), browser, label);
     if (browser) {
       for (const [rule, pattern] of Object.entries(BROWSER_RULES)) assert.match(seen('profiles_list'), pattern, `${label}: profiles_list ${rule}`);
-      assert.match(seen('js'), /DOM-only tabs, per-phase budgets up to 120 s, evaluate in the page, slow createBrowserTab/, `${label}: js points to cua's service's rules`);
+      assert.match(seen('js'), /DOM-only tabs, coordinates in the given screenshot's pixels, per-phase budgets up to 120 s, evaluate in the page, slow createBrowserTab/, `${label}: js points to cua's service's rules`);
       assert.ok(tools.profiles_list.description.length <= DESCRIPTION_CAP, `${label}: profiles_list ${tools.profiles_list.description.length}`);
     }
 

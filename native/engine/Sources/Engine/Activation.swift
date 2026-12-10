@@ -117,6 +117,10 @@ let deliveryGuardMinimumMs: Double = 60
 /// hold that began 42 ms before it, and 21 ms after a guard that had settled at 14 ms).
 let deliveryGuardSampleMs: Double = 2
 let deliveryRepairWindowMs: Double = 1_000
+/// A menu press's watch runs longer (#683): Finder's New Finder Window took the front 345 to 872 ms after the press on
+/// GitHub's hosted runners, and a slower app or machine shows its window later still; the watch costs the press
+/// nothing, and the person's own switch, a key or button press, ends it.
+let menuPressRepairWindowMs: Double = 3_000
 
 /// SkyLight's update hold (F §11, salts 16 and 17) and the connection it takes.
 private enum SkyLight {
@@ -1128,7 +1132,8 @@ final class AfterActionWatch: @unchecked Sendable {
     let system = system
     let now = system.now()
     endReason = "window"
-    guard repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < deliveryRepairWindowMs) else { return false }
+    guard repairWindow?.contains(now, firstEvent: posted) ?? (now - posted < (afterMenuPress ? menuPressRepairWindowMs : deliveryRepairWindowMs))
+    else { return false }
     let front = signposted("route3.afterAction.frontmost") { system.frontmost() }
     let targetFront: Bool
     if front != user.pid {
@@ -1207,7 +1212,7 @@ final class AfterActionWatches: @unchecked Sendable {
 
   /// #683: the watch after a press on an item of the recorded menu, which ends the menu interaction (MenuSpan.swift): an
   /// item that opens a window (File > New) has its app take the front as the window shows, about 0.3 s after the press,
-  /// and nothing else is watching by then. The watch runs from the press's end under its own rules (the repair window,
+  /// and nothing else is watching by then. The watch runs from the press's end under its own rules (`menuPressRepairWindowMs`,
   /// the person's input, a third app in front, the next request's cancel unless it only
   /// observes), keeping `user` (the app frontmost as the press began) in front of `pid` by re-activation alone: no window
   /// of the user's is raised, since the menu's activation restores by activation only. Its repairs are keyed by the

@@ -40,10 +40,12 @@ final class MenuPressWatchTests: XCTestCase {
     let actions = try XCTUnwrap(watches.wire?["actions"] as? [[String: Any]])
     XCTAssertEqual(actions.first?["postedAt"] as? Int, Int(GuardSeam.unixEpoch) + Int(pressedAt))
     XCTAssertEqual(actions.first?["latencyMs"] as? Double, 310, "the first sample after the steal")
-    seam.advance(deliveryRepairWindowMs)
-    XCTAssertFalse(watches.watching, "ended at the repair window")
+    seam.advance(menuPressRepairWindowMs - 400)
+    XCTAssertTrue(watches.watching, "past route 3's 1 s, still watching")
+    seam.advance(400)
+    XCTAssertFalse(watches.watching, "ended at the menu press's window")
     seam.frontmost = target
-    seam.advance(deliveryRepairWindowMs)
+    seam.advance(menuPressRepairWindowMs)
     XCTAssertEqual(seam.reactivated, [user], "nothing after the window")
   }
 
@@ -65,7 +67,7 @@ final class MenuPressWatchTests: XCTestCase {
     watches.cancel(observing: false)  // the next action
     XCTAssertFalse(watches.watching)
     seam.frontmost = target
-    seam.advance(deliveryRepairWindowMs)
+    seam.advance(menuPressRepairWindowMs)
     XCTAssertEqual(seam.reactivated, [user], "an action ends it")
 
     // Route 3's refusal watch (#671), one of the other watches.
@@ -87,7 +89,7 @@ final class MenuPressWatchTests: XCTestCase {
     cancelledWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: cancelled.clock, system: cancelled.system)
     cancelledWatches.cancel()
     cancelled.frontmost = target
-    cancelled.advance(deliveryRepairWindowMs)
+    cancelled.advance(menuPressRepairWindowMs)
     XCTAssertEqual(cancelled.reactivated, [], "the next request ends it")
 
     let person = GuardSeam(frontmost: user, reactivationTakesFront: true)
@@ -96,7 +98,7 @@ final class MenuPressWatchTests: XCTestCase {
     person.advance(100)
     person.secondsSincePress = 0.05  // the person clicked the target's new window
     person.frontmost = target
-    person.advance(deliveryRepairWindowMs)
+    person.advance(menuPressRepairWindowMs)
     XCTAssertEqual(person.reactivated, [], "the person's input since the press is theirs")
     XCTAssertFalse(personWatches.watching)
 
@@ -106,7 +108,7 @@ final class MenuPressWatchTests: XCTestCase {
     third.frontmost = other
     third.advance(20)
     third.frontmost = target
-    third.advance(deliveryRepairWindowMs)
+    third.advance(menuPressRepairWindowMs)
     XCTAssertEqual(third.reactivated, [], "a third app in front is the person's")
 
   }
@@ -140,7 +142,7 @@ final class MenuPressWatchTests: XCTestCase {
     refused.advance(10)
     XCTAssertEqual(refused.frontmost, user)
     XCTAssertEqual(refusedWatches.wire?["repairs"] as? Int, 1)
-    refused.advance(deliveryRepairWindowMs)
+    refused.advance(menuPressRepairWindowMs)
     XCTAssertFalse(refusedWatches.watching, "still ended at its window")
 
     let none = GuardSeam(frontmost: user, reactivationTakesFront: true)
@@ -165,7 +167,7 @@ final class MenuPressWatchTests: XCTestCase {
     seam.secondsSincePress = 0.02  // the person clicked 20 ms ago, inside the press
     seam.frontmost = target
     watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, system: seam.system)
-    seam.advance(deliveryRepairWindowMs)
+    seam.advance(menuPressRepairWindowMs)
     XCTAssertEqual(seam.reactivated, [])
     XCTAssertFalse(watches.watching)
   }

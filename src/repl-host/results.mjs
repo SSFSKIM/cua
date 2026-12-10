@@ -8,12 +8,16 @@
 //   error:   the error sentence, then the named outputs and the non-empty unnamed output; images are dropped.
 // One declared difference from the vendor (#659, deferDocuments below): an error never carries cua's API documents
 // (`cua.core`, `cua.browser.<id>`); DEFERRED_DOCUMENTS_SENTENCE stands after the error sentence in their place, and the
-// kernel's next successful result carries them first.
+// kernel's next successful result carries them first. A successful result that carries documents names them in
+// `_meta[DOCUMENTS_META]` (name -> documentDigest), for cua's proxy, which strips the key and withholds those documents
+// from a later runtime of the connection (#666, ../cua-api/bootstrap-emitter.mjs).
 // `_meta['codex/nodeReplExecutionDurationMs']` is the submitted code's duration when the kernel reported one; the
 // response meta trusted code set (`nodeRepl.setResponseMeta`, already merged across calls by the worker) is the rest of
 // `_meta`, on success and error alike, the host's own duration key taking precedence.
 export const DURATION_META_KEY = 'codex/nodeReplExecutionDurationMs';
 export const IMAGE_DETAIL_META = {'codex/imageDetail': 'original'};
+
+import {documentDigest} from '../cua-api/bootstrap-emitter.mjs';
 
 const text = value => ({type: 'text', text: value});
 // A content item trusted code added (`nodeRepl.emitContentItem(text)`, NR:privileged-node-repl.js:574-584, a string)
@@ -21,6 +25,7 @@ const text = value => ({type: 'text', text: value});
 const contentItem = item => (typeof item === 'string' ? text(item) : item);
 
 export const DEFERRED_DOCUMENTS_SENTENCE = '(cua\'s API document comes with your next successful call\'s result.)';
+export const DOCUMENTS_META = 'cua/documents';
 const isDocument = name => name === 'cua.core' || (typeof name === 'string' && name.startsWith('cua.browser.'));
 
 // The documents a kernel's result holds back (#659). A first cell's banner writes cua's API documents (about 15k
@@ -28,17 +33,19 @@ const isDocument = name => name === 'cua.core' || (typeof name === 'string' && n
 // they are held for that kernel instead and lead its next successful result. `named`: the result's named outputs as
 // [name, text] pairs in order (a name not known is null); `pending`: the pairs this kernel still holds. -> {namedOutputs:
 // the texts the result carries, pending: what the kernel holds afterwards, deferred: whether the result stands in for
-// held documents}. An error adds its documents to the held ones (by name, in order of first appearance, the latest text
+// held documents, documents: on success, the documents it carries as name -> documentDigest, or null for none}. An error adds its documents to the held ones (by name, in order of first appearance, the latest text
 // kept) and keeps them held however many errors follow; a success carries the held documents before its own named
 // outputs, except one the success writes afresh itself (a rewrite), and holds nothing afterwards.
 export function deferDocuments({ok, named, pending = []}) {
   if (ok) {
     const fresh = new Set(named.map(([name]) => name));
-    return {namedOutputs: [...pending.filter(([name]) => !fresh.has(name)), ...named].map(([, value]) => value), pending: [], deferred: false};
+    const carried = [...pending.filter(([name]) => !fresh.has(name)), ...named];
+    const documents = carried.filter(([name]) => isDocument(name)).map(([name, value]) => [name, documentDigest(value)]);
+    return {namedOutputs: carried.map(([, value]) => value), pending: [], deferred: false, documents: documents.length ? Object.fromEntries(documents) : null};
   }
   const held = new Map(pending);
   for (const [name, value] of named) if (isDocument(name)) held.set(name, value);
-  return {namedOutputs: named.filter(([name]) => !isDocument(name)).map(([, value]) => value), pending: [...held], deferred: held.size > 0};
+  return {namedOutputs: named.filter(([name]) => !isDocument(name)).map(([, value]) => value), pending: [...held], deferred: held.size > 0, documents: null};
 }
 
 // `execution`: {ok, error, output, namedOutputs, images, contentItems, durationMs, responseMeta, documentsDeferred};

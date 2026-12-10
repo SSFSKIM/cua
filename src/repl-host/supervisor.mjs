@@ -36,7 +36,8 @@
 //   ends there, and the after-code hooks run under their own per-hook deadlines (the worker's), on success and error.
 // - running + exec_result: the result is assembled once, with the response meta trusted code set, merged across the
 //   execution's service requests and hooks. An error holds back cua's API documents for its kernel and its next
-//   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel.
+//   successful result carries them (./results.mjs deferDocuments, #659); they end with the kernel. A successful result
+//   names the documents it carries, by digest, in `_meta['cua/documents']`, for the proxy (#666).
 // - running + cancellation: nothing is stopped; the eventual result still settles (the vendor's behaviour).
 // - running + timeout: the kernel's generation ends first (its later messages are dropped), then it is killed; the
 //   timeout sentence answers the call once and the next execution starts a fresh kernel, bindings gone.
@@ -91,7 +92,7 @@ import {delimiter, dirname, isAbsolute, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {REPL_HOST_META_KEY, REPL_HOST_VERSION} from './identity.mjs';
 import {InvalidParams, initializeResult, jsArguments, parseToolOverrides, resetArguments, toolsFor, turnEndedArguments} from './tools.mjs';
-import {assembleResult, deferDocuments, imageFromDataUrl, sentenceResult} from './results.mjs';
+import {assembleResult, deferDocuments, DOCUMENTS_META, imageFromDataUrl, sentenceResult} from './results.mjs';
 import {ownedGroupReaper, servesAsShim, startKernelChild} from './kernel-child.mjs';
 import {executionBudget, timer} from './budget.mjs';
 import {DEFAULT_CONNECT_TIMEOUT_MS, nativePipeRelay} from './native-pipe.mjs';
@@ -313,7 +314,7 @@ export function createSupervisor({input, output, env, cwd = process.cwd(), start
             ok, error: typeof message.error === 'string' ? message.error : String(message.error),
             output: typeof message.output === 'string' ? message.output : '', namedOutputs: held.namedOutputs, documentsDeferred: held.deferred,
             images: execution.images, contentItems: Array.isArray(message.content_items) ? message.content_items : [], durationMs: execution.durationMs,
-            responseMeta: execution.responseMeta,
+            responseMeta: held.documents ? {...(execution.responseMeta ?? {}), [DOCUMENTS_META]: held.documents} : execution.responseMeta,
           }));
         }
         return;

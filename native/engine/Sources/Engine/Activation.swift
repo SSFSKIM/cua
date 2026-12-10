@@ -1157,7 +1157,7 @@ final class AfterActionWatch: @unchecked Sendable {
   }
 }
 
-private let watchLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "afterAction")
+private let watchLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 
 /// A connection's after-action watches (#200): the one live watch (a connection runs one request at a time, and each
 /// action's watch replaces the last), and the repairs they made, which every later input result's meta and observation

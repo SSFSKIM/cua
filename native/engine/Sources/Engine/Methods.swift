@@ -4,7 +4,7 @@ import Foundation
 import ScreenCaptureKit
 import os
 
-private let methodsLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "afterAction")
+private let methodsLog = Logger(subsystem: "io.github.ssfskim.cua.engine", category: "menu")
 
 // The protocol's methods (Interfaces, EngineProtocol): ping, status, approve, shutdown, execute with the facade's
 // method vocabulary plus resolve_app, and cursor (the agent cursor's per-session identity, switch and hide, #235; additive

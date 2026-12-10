@@ -10113,7 +10113,7 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     (`observingMethods`: get_app_state, list_apps, resolve_app) leaves it running, since an agent's observation at once
     after the press settles for 250 ms or more, past the steal; a refused re-activation and a sample that reads no app
     in front do not end it; and a watch already live when the press returns (a synthesized item click's own) is kept.
-    Dedicated mode starts none. Debug lines on the engine's log (`afterAction`) say why each menu watch ended.
+    Dedicated mode starts none. Debug lines on the engine's log (category `menu`) say why each menu watch ended.
   - Not taken: holding the menu's activation past the press (the spike's held mode stole all the same); a longer
     window (every steal measured came within 650 ms of the press; an app slower than 1 s is a known limit, below).
   - Hosted proof, the dispatch-only gate `windowless` (#659's, extended; scripts/native-matrix/windowless-hosted.mjs):

@@ -433,7 +433,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
     if (staleWorker) refuse(staleWorker);
     // Chrome's own placement and size (bounds asked for do not decide where it lands, #626's hosted probe 46410016977)
     const opened = await extension.request('windows.create', {focused: false, url, group, guard: true});
-    if (!Number.isInteger(opened?.tabId)) await refuseStaleWorker(opened?.id);
+    if (!Number.isInteger(opened?.tabId)) await refuseStaleWorker(s, opened?.id);
     if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);   // only the current window is cua's
     cuaWindows.set(opened.id, s);
     s.window = {id: opened.id, pending: null};  // `pending`: an activation in flight
@@ -443,25 +443,33 @@ export function createHost({extension: port, hello, home = null, now = () => new
   // A windows.create with a url answered without its tab (#656) is a worker that predates its manifest: before 0.4.0's
   // final handler, windows.create ignored `url` and answered {id} alone, and Chrome keeps running the script it
   // registered while the manifest's version is unchanged (an unpacked checkout that moved without a reload, or a
-  // restart). The window just opened is cua's own and holds only Chrome's New Tab page, which no session can claim or
-  // close, so it is closed here by its tabs (tabs.query and tabs.remove, which every version offers). Nothing falls back
-  // to the placement in the person's window: there a created tab's renderer is starved on Chrome 158 (the header's
-  // rule), and the reload the refusal names fixes the worker for good. Every later create is refused before it opens a
-  // window; a reload restarts the host with the worker.
-  async function refuseStaleWorker(windowId) {
-    let closedIt = false;
-    if (Number.isInteger(windowId)) {
-      try {
-        const tabs = (await extension.request('tabs.query', {})).filter(t => t.windowId === windowId);
-        for (const t of tabs) await extension.request('tabs.remove', {tabId: t.id});
-        closedIt = true;
-      } catch (error) { log(`window ${windowId}: closing it failed: ${error?.message ?? error}`); }
-    }
+  // restart). The refusal is set first, so no create of another session opens a window meanwhile. The window just
+  // opened holds Chrome's New Tab page, which no session can claim or close, so the host closes it as a window of cua's
+  // (closeTab: the profile's last window is kept, #148) while it holds that one tab alone; a tab the person put there
+  // first makes it theirs, left open. Nothing falls back to the placement in the person's window: there a created tab's
+  // renderer is starved on Chrome 158 (the header's rule), and the reload the refusal names fixes the worker for good.
+  // A reload restarts the host with the worker.
+  async function refuseStaleWorker(s, windowId) {
     staleWorker = `the cua extension's service worker is older than its manifest (${hello.version}): it opened a window without the tab cua asked for. `
       + 'Reload the cua extension at chrome://extensions (its reload button), then try again';
     changed();
-    log(`window ${windowId} opened without its first tab: ${closedIt ? 'closed' : 'not closed'}; the extension's worker is stale, every later create is refused`);
-    refuse(closedIt || !Number.isInteger(windowId) ? staleWorker : `${staleWorker}. cua could not close window ${windowId}: close it yourself`);
+    let closedIt = !Number.isInteger(windowId);
+    if (!closedIt) {
+      try {
+        const tabs = (await extension.request('tabs.query', {})).filter(t => t.windowId === windowId);
+        if (tabs.length === 1) {
+          cuaWindows.set(windowId, s);
+          await closeTab(tabs[0].id);
+        }
+        closedIt = !(await extension.request('windows.query', {})).some(w => w.id === windowId);
+      } catch (error) {
+        log(`window ${windowId}: closing it failed: ${error?.message ?? error}`);
+      } finally {
+        if (cuaWindows.get(windowId) === s) cuaWindows.delete(windowId);
+      }
+    }
+    log(`window ${windowId} opened without its first tab: ${closedIt ? 'closed' : 'left open'}; the extension's worker is stale, every later create is refused`);
+    refuse(closedIt ? staleWorker : `${staleWorker}. cua did not close window ${windowId}: close it yourself`);
   }
   // The session's window stops being cua's: its session has gone (any close it made has run).
   async function giveUpWindow(s) {

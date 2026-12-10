@@ -99,7 +99,7 @@ async function inWorker(expression) {
 // The running worker's windows.create handler, and whether it passes `url` on (0.4.0's final handler does).
 const handler = () => inWorker(`String(primitives['windows.create'])`);
 const passesUrl = source => /url/.test(source);
-const windows = () => inWorker(`chrome.windows.getAll({populate: true}).then(ws => ws.map(w => ({id: w.id, tabs: w.tabs.map(t => t.url || t.pendingUrl)})))`);
+const windows = () => inWorker(`chrome.windows.getAll({populate: true}).then(ws => ws.map(w => ({id: w.id, tabs: w.tabs.map(t => ({id: t.id, url: t.url || t.pendingUrl}))})))`);
 const countCreated = () => inWorker(`globalThis.__656 ??= (chrome.windows.onCreated.addListener(() => globalThis.__656.n++), {n: 0}), globalThis.__656.n`);
 const created = () => inWorker('globalThis.__656.n');
 const ids = ws => ws.map(w => w.id).sort((a, b) => a - b).join(',');
@@ -212,7 +212,7 @@ try {
     const internals = await page('chrome://serviceworker-internals/?devtools');
     await sleep(2000);
     const text = await internals.evaluate(`document.body.innerText`).catch(e => `unread: ${e.message}`);
-    const mine = String(text).split(/\n(?=Scope:)/).filter(block => block.includes('${EXTENSION_ID}')).join('\n---\n');
+    const mine = String(text).split(/\n(?=Scope:)/).filter(block => block.includes(EXTENSION_ID)).join('\n---\n');
     note('reload', `serviceworker-internals for the extension: ${JSON.stringify(mine.slice(0, 1500))}`);
     const pop = await page(`chrome-extension://${EXTENSION_ID}/popup.html`);
     const regs = await pop.evaluate(`navigator.serviceWorker.getRegistrations().then(rs => rs.map(r => ({scope: r.scope, active: r.active?.state ?? null, installing: r.installing?.state ?? null, waiting: r.waiting?.state ?? null})))`).catch(e => `error: ${e.message}`);
@@ -231,7 +231,7 @@ try {
   check('reload', 'createTab answers the session\'s tab', Number.isInteger(t?.id), JSON.stringify(t));
   const during = await windows();
   const own = during.find(w => !before.some(b => b.id === w.id));
-  check('reload', 'cua\'s window opened on that tab alone', own && own.tabs.length === 1 && Number.isInteger(t?.id), JSON.stringify(own));
+  check('reload', 'cua\'s window opened on that tab alone', own?.tabs.length === 1 && own.tabs[0].id === t?.id, JSON.stringify(own));
   await host.session('sD').end();
   await sleep(1500);
   const after = await windows();

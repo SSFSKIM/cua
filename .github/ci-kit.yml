@@ -679,3 +679,30 @@ gates:
     timeout: 60
     run: sh scripts/native-matrix/windowless-gate.sh
     artifacts: ["windowless-out/**"]
+  # #658: scoped observation views, live (scripts/native-matrix/views-hosted.mjs): the run's own engine built and approved in
+  # a disposable home, the Electron fixture on a busy chat page (scripts/native-matrix/fixtures/chat-page.mjs: 240 rows
+  # labelled author , text , time, each with its action buttons) behind the person's TextEdit, read through cua's facade
+  # and service on the engine's own client in shared mode. A plain read writes its outline and returns the whole tree;
+  # {depth: 4}; {root: <list>, depth: 1}, a line per row; a click by an index from a view, and by one from the whole tree
+  # after the views, lands on that row's button; getApp(target, {emit: false}) writes nothing; Finder's {depth: 0}. Every
+  # read's characters are reported. Dispatch only: `ci-gate <sha> --gates views`.
+  - name: views
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "views: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-vw.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/views-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/views-hosted.mjs --out views-out
+    artifacts: ["views-out/**"]

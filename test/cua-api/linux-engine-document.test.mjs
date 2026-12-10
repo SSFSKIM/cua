@@ -63,6 +63,10 @@ const QUOTED = [
   ['clipboard update timed out', [README], 'native/linux-engine/src/copy.rs', 'CopyRoute::Text => "clipboard update timed out",'],
   ['cua-engine <found> is older than 0.4.7, which this cua needs; run `node <this cua>/bin/cua.mjs install --engine`', [README], 'src/services/engine/linux/client.mjs',
     'cua-engine ${found} is older than ${MIN_ENGINE_VERSION}, which this cua needs; ${REMEDY}'],
+  // #658's views: the refusal of a root the window no longer holds, and the outline's hint line.
+  ['Unknown element ID <n> for this window; observe it again with getAXState() for its current IDs.', [LINUX_DOCUMENT], 'src/cua-api/bind-linux-app.mjs',
+    'Unknown element ID ${root} for this window; observe it again with getAXState() for its current IDs.'],
+  ['[outline:', [LINUX_DOCUMENT], 'src/cua-api/view.mjs', '`[outline: this observation is ${length} characters, past the ${OUTLINE_CAP} one read prints, so`'],
 ];
 
 test('every answer the Linux documents quote is the text that answers it', () => {

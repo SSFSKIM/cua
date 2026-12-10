@@ -303,3 +303,16 @@ test('macOS getApp takes the options: a view sends no disableDiff, emit false wr
   assert.deepEqual(requests, [{app: 'A', disableDiff: true}, {app: 'A', disableDiff: true}, {app: 'A', depth: 4}, {app: 'A', root: 12, depth: 1}]);
   assert.deepEqual(writes, [{name: 'cua.state', text: 'OUTLINE'}, {name: 'cua.state', text: 'OUTLINE'}]);
 });
+
+test('the documents name the cap, the outline\'s budget and the line cap the views use', () => {
+  const flat = path => readFileSync(new URL(`../docs/cua-api/${path}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const grouped = n => n.toLocaleString('en-US');
+  for (const path of ['macos/accessibility-tree.md', 'linux-engine.md']) {
+    const text = flat(path);
+    assert.ok(text.includes(`longer than ${grouped(OUTLINE_CAP)} characters`), path);
+    assert.ok(text.includes(`fits about ${grouped(OUTLINE_BUDGET)} characters`), path);
+    assert.ok(text.includes(`at ${VIEW_LINE_CAP} characters`), path);
+  }
+  assert.ok(flat('core.md').includes(`A tree past ${grouped(OUTLINE_CAP)} characters is shown as such an outline`));
+  assert.ok(flat('agent-cursor.md').includes(`a tree past ${grouped(OUTLINE_CAP)} characters is shown as an outline`));
+});

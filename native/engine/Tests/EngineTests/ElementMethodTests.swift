@@ -1250,7 +1250,7 @@ final class WindowlessKeyboardInputTests: XCTestCase {
   private func finder(window: Bool, minimized: Bool = false) -> FakeAX {
     let ax = FakeAX()
     ax.roles = [1: kAXScrollAreaRole, 2: kAXWindowRole]
-    ax.subroles = [1: desktopSubrole, 2: kAXStandardWindowSubrole]
+    ax.subroles = [2: kAXStandardWindowSubrole]  // the desktop's subrole reads none on the hosted runner
     ax.values = [0: [kAXFocusedWindowAttribute: el(1), kAXWindowsAttribute: (window ? [el(2), el(1)] : [el(1)]) as CFArray],
                  2: [kAXMinimizedAttribute: minimized ? kCFBooleanTrue : kCFBooleanFalse]]
     return ax
@@ -1274,9 +1274,16 @@ final class WindowlessKeyboardInputTests: XCTestCase {
     }
   }
 
-  func testAWindowBesideTheDesktopTakesKeysAndAMinimizedOneKeepsItsOwnRule() {
-    XCTAssertNil(refusal(finder(window: true), what: "keys", spaces: []), "the real window is picked past the focused desktop")
-    XCTAssertEqual(refusal(finder(window: true, minimized: true), what: "keys")?.errorName, "windowMinimized")
+  func testAWindowBesideTheDesktopKeepsItsOwnRulesAndTheDesktopsFocusIsRefused() {
+    // Keys go to the focused element's process: with the desktop focused they would act on its icons, whatever window
+    // the pick found beside it.
+    let focusedDesktop = refusal(finder(window: true), what: "keys", spaces: [])
+    XCTAssertEqual(focusedDesktop?.errorName, "noWindowsAvailable")
+    XCTAssertEqual(focusedDesktop?.message, "Finder's desktop has the keyboard focus, so keys would act on the desktop's icons; nothing was sent. Open a window through its menu bar (getAXState lists it), or ask the user to click in one, then observe again.")
+    let focusedWindow = finder(window: true)
+    focusedWindow.values[0]?[kAXFocusedWindowAttribute] = el(2)
+    XCTAssertNil(refusal(focusedWindow, what: "keys", spaces: []), "the window focused takes keys")
+    XCTAssertEqual(refusal(finder(window: true, minimized: true), what: "keys")?.errorName, "windowMinimized", "the pick passes the desktop to the minimized window")
   }
 
   func testAnotherSpacesRefusalComesBeforeTheWindowlessOne() {

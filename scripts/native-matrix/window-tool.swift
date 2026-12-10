@@ -3,6 +3,7 @@
 // outside the engine. Hosted runners only, on the pids the cell launched. Each command prints one JSON object; `watch`
 // prints one per change, then a summary. Ported from #367's kit (probe/367-live, scripts/probe-367/oracle.swift).
 //
+//   close <pid>                      every AXWindow's close button pressed (#659)
 //   roles <pid>                      the focused and main window and AXWindows by role, subrole and number (#659)
 //   info <pid> [--window=<n>]        AX windows (number, frame, minimized, fullScreen), the pinned window's CG
 //                                    membership (its Spaces, whether in the on-screen list; still read when AXWindows
@@ -93,6 +94,16 @@ func roles(_ pid: pid_t) -> [String: Any] {
           "windows": axWindows(pid).map { describe($0) }]
 }
 
+// #659: every AXWindow of the app closed by its close button (a harness step, never the engine's): the person's TextEdit
+// left with no document, with no AppleEvent to TextEdit, which a hosted runner's automation consent can hang.
+func close(_ pid: pid_t) -> [String: Any] {
+  let results: [Int] = axWindows(pid).filter { attr($0, kAXRoleAttribute) as? String == kAXWindowRole }.map { w in
+    guard let value = attr(w, kAXCloseButtonAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return -1 }
+    return Int(AXUIElementPerformAction(value as! AXUIElement, kAXPressAction as CFString).rawValue)
+  }
+  return ["at": now(), "pressed": results]
+}
+
 func set(_ pid: pid_t, _ key: String, _ value: Bool) -> [String: Any] {
   guard let w = selected(pid) else { return ["error": "no such AX window"] }
   return ["axResult": Int(AXUIElementSetAttributeValue(w, key as CFString, value ? kCFBooleanTrue : kCFBooleanFalse).rawValue), "at": now()]
@@ -145,10 +156,11 @@ func watch(_ pid: pid_t, intervalMs: Double, durationMs: Double) {
 
 let command = args.first ?? ""
 if command == "switch-left" || command == "switch-right" { emit(switchSpace(command == "switch-left")); exit(0) }
-guard args.count >= 2, let pid = pid_t(args[1]) else { emit(["error": "usage: info|roles|minimize|fullscreen|watch <pid> …, or switch-left|switch-right"]); exit(64) }
+guard args.count >= 2, let pid = pid_t(args[1]) else { emit(["error": "usage: info|roles|close|minimize|fullscreen|watch <pid> …, or switch-left|switch-right"]); exit(64) }
 switch command {
 case "info": emit(info(pid))
 case "roles": emit(roles(pid))
+case "close": emit(close(pid))
 case "minimize" where args.count == 3: emit(set(pid, kAXMinimizedAttribute, args[2] == "true"))
 case "fullscreen" where args.count == 3: emit(set(pid, "AXFullScreen", args[2] == "true"))
 case "watch" where args.count == 4: watch(pid, intervalMs: Double(args[2]) ?? 5, durationMs: Double(args[3]) ?? 3_000)

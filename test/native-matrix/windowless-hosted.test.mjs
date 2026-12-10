@@ -41,6 +41,7 @@ test('the cells\' verdict: every row read; another Space\'s missing Space report
     refusals: {answers: REFUSED.map(c => ({name: c.name, what: c.what, answer: refusal(c.what)})), probeOnDesktop: true, selectionBefore: 'p', selectionAfter: 'p',
       pasteboardKept: true, finderWindowsAfter: 0, front: {kept: true}},
     menu: {record: {ok: true}, press: {ok: true}, opened: true, front: {kept: true}},
+    menuControl: {record: {ok: true}, press: {ok: true}, opened: true, front: {kept: true}},
     rebind: {answer: {ok: true, result: {window: {title: 'Recents'}, screenshot: {url: 'file:///x'}, nodes: [{}]}}, windowsOnScreen: 1},
     frontmost: {answer: windowless(), key: refusal('keys'), selectionBefore: 'p', selectionAfter: 'p'},
     minimized: {answer: {ok: true, result: {window: {title: 'Recents'}, screenshotOmitted: 'windowMinimized'}}, key: {ok: false, errorName: 'windowMinimized'}},

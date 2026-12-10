@@ -150,9 +150,14 @@ extension Engine {
         }
       },
       ready: {
-        // An app with no window (#659) has no tree to be busy: quiet is settled, rather than waited out to the cap as an
-        // unread walk would be.
-        guard let window = primaryWindow(of: application) else { return true }
+        // An app confirmed to have no window (#659) has no tree to be busy: quiet is settled, rather than waited out to the
+        // cap as an unread walk is; a failed read stays unread.
+        let window: AXUIElement
+        switch readPrimaryWindow({ copyAttribute(application, $0) }) {
+        case .window(let found): window = found
+        case .absent: return true
+        case .failed: return nil
+        }
         // Each busy walk reads afresh; the last one's reads are what the observation reuses.
         let source = ElementSource()
         let reading = costs.time("settleBusyWalk") { busyWalk(window, source: source, visibleFrame: frame(of: window), deadline: deadline) }

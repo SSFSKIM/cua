@@ -214,13 +214,14 @@ final class AppDirectory: @unchecked Sendable {
     let used = usage.snapshot()
     var listed = Set<String>()
     var rows: [[String: Any]] = []
-    let onScreen = onScreenWindowCounts(CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [])
+    // A list the window server could not give counts nothing: the field is left out rather than reading 0.
+    let onScreen = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]).map(onScreenWindowCounts)
     for app in runningRegularApps() {
       let resolved = Self.resolved(app)
       let key = UsageStore.key(resolved.bundleIdentifier, resolved.appPath)
       listed.insert(key)
-      var row: [String: Any] = ["id": resolved.bundleIdentifier ?? resolved.displayName, "displayName": resolved.displayName, "isRunning": true,
-                                "windowsOnScreen": onScreen[app.processIdentifier] ?? 0]
+      var row: [String: Any] = ["id": resolved.bundleIdentifier ?? resolved.displayName, "displayName": resolved.displayName, "isRunning": true]
+      if let onScreen { row["windowsOnScreen"] = onScreen[app.processIdentifier] ?? 0 }
       if let entry = used[key] { row["lastUsedDate"] = entry.lastUsedDate; row["useCount"] = entry.useCount }
       rows.append(row)
     }

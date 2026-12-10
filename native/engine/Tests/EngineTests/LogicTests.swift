@@ -263,21 +263,21 @@ final class PreparationTests: XCTestCase {
     XCTAssertEqual(error, .cannotComplete)
   }
 
-  // #659: Finder's desktop (AXScrollArea, subrole AXDesktop) is never the primary window, at any of the three steps.
+  // #659: Finder's desktop (role AXScrollArea) is never the primary window, at any of the three steps.
   func testFindersDesktopIsSkippedAtEveryStep() {
     let desktop = AXUIElementCreateApplication(pid_t(61_510)), window = AXUIElementCreateApplication(pid_t(61_511))
-    let subrole: (AXUIElement) -> String? = { CFEqual($0, desktop) ? desktopSubrole : "AXStandardWindow" }
+    let subrole: (AXUIElement) -> String? = { CFEqual($0, desktop) ? kAXScrollAreaRole : kAXWindowRole }
     let picked: (WindowRead) -> AXUIElement? = { if case .window(let found) = $0 { return found }; return nil }
     // The desktop alone, named focused, main and listed: no window.
     guard case .absent = readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success), kAXMainWindowAttribute: (desktop, .success),
-                                                  kAXWindowsAttribute: ([desktop] as CFArray, .success)]), subrole: subrole) else { return XCTFail("the desktop is no window") }
+                                                  kAXWindowsAttribute: ([desktop] as CFArray, .success)]), role: subrole) else { return XCTFail("the desktop is no window") }
     // Focused on the desktop, a real main window: the main window.
     XCTAssertTrue(picked(readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success), kAXMainWindowAttribute: (window, .success)]),
-                                           subrole: subrole)).map { CFEqual($0, window) } ?? false)
+                                           role: subrole)).map { CFEqual($0, window) } ?? false)
     // Neither focused nor main, the desktop listed last after a real window (the hosted matrix's frame pin): the window.
-    XCTAssertTrue(picked(readPrimaryWindow(reads([kAXWindowsAttribute: ([window, desktop] as CFArray, .success)]), subrole: subrole)).map { CFEqual($0, window) } ?? false)
-    // An unread subrole is not the desktop.
-    XCTAssertNotNil(picked(readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success)]), subrole: { _ in nil })))
+    XCTAssertTrue(picked(readPrimaryWindow(reads([kAXWindowsAttribute: ([window, desktop] as CFArray, .success)]), role: subrole)).map { CFEqual($0, window) } ?? false)
+    // An unread role is not the desktop.
+    XCTAssertNotNil(picked(readPrimaryWindow(reads([kAXFocusedWindowAttribute: (desktop, .success)]), role: { _ in nil })))
   }
 
   func testAWindowInAXWindowsWinsOverAFailedFocusedRead() {
@@ -411,6 +411,22 @@ final class PreparationTests: XCTestCase {
 
   // A pid with no process: no window ever appears.
   private let windowless = AXUIElementCreateApplication(pid_t(Int32.max - 7))
+
+  // #659: the observation commits to its last read: a window; a confirmed absence, after the another-Space check, as
+  // windowless (nil); a failed read as noWindowsAvailable, never a windowless claim.
+  func testTheCommittedReadKeepsAFailedReadApartFromAnAbsence() throws {
+    let window = AXUIElementCreateApplication(pid_t(61_520))
+    XCTAssertNotNil(try committedWindow(.window(window), absentRefusal: { XCTFail("no check with a window"); return nil }))
+    var checks = 0
+    XCTAssertNil(try committedWindow(.absent, absentRefusal: { checks += 1; return nil }))
+    XCTAssertEqual(checks, 1)
+    XCTAssertThrowsError(try committedWindow(.absent, absentRefusal: { windowOnAnotherSpace(app: "Finder") })) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "windowOnAnotherSpace")
+    }
+    XCTAssertThrowsError(try committedWindow(.failed(.cannotComplete), absentRefusal: { nil })) {
+      XCTAssertEqual(($0 as? EngineError)?.errorName, "noWindowsAvailable")
+    }
+  }
 
   // #659: a launched app that shows no window by the wait's end is observed windowless (nil here), not timeoutReached;
   // the caller throws timeoutReached only when the request's own deadline has passed.

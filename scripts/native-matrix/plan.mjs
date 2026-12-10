@@ -758,7 +758,7 @@ const windowless = [
     prepare: 'return {ready: true};',
     act: `__m.bound = await cua.getApp(${j(WINDOWLESS_BUNDLE_ID)});`,
     check: `if (__m.bound === undefined) return {ok: false, outcome: {bound: false, vendorRefusal: refusedAs(${j(REFUSALS.noWindow)}), errorName: __m.errorName, message: __m.threw}};
-const state = await __m.bound.getAXState({emit: false});
+const state = await __m.bound.getAXState({emit: false, disableDiffing: true});
 let screenshot = null;
 try { await __m.bound.getScreenshot({emit: false}); screenshot = "taken"; } catch (e) { screenshot = String(e?.message ?? e).slice(0, 200); }
 const header = state.startsWith("Window: none, App: "), line = state.includes("[no open window: "), refusedScreenshot = /it has no open window/.test(screenshot);

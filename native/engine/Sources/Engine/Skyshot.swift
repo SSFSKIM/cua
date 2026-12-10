@@ -22,31 +22,45 @@ enum WindowRead { case window(AXUIElement), absent, failed(AXError) }
 /// The errors that confirm an attribute has no window rather than that the app could not be read.
 private let absentErrors: Set<AXError> = [.noValue, .attributeUnsupported]
 
-/// Finder's desktop (#659): Finder lists it in AXWindows, and names it its focused or main window when the desktop has
-/// focus, but it is no window: role AXScrollArea, subrole AXDesktop, a frame over the whole display, no window number,
-/// nothing a screenshot or a key could be aimed at. Every pick of a primary window skips it, at each of its three steps,
-/// so a Finder with no window reads as having none, as any other app does.
-let desktopSubrole = "AXDesktop"
+/// Finder's desktop (#659): Finder lists it in AXWindows, and names it its focused and main window when the desktop has
+/// focus, but it is no window: a frame over the whole display, no window number, nothing a screenshot or a key could be
+/// aimed at. Its role is AXScrollArea, which no window has; its subrole is AXDesktop on the owner's macOS 27 and none
+/// on the hosted runner's (run 48491490027), so the role is what names it. Every pick of a primary window skips it, at
+/// each of its three steps, so a Finder with no window reads as having none, as any other app does.
+func isDesktop(role: String?) -> Bool { role == kAXScrollAreaRole }
 
-/// The element's subrole as the pick reads it (one attribute read; nil when unread, which is not the desktop).
-func liveSubrole(_ element: AXUIElement) -> String? { stringAttribute(element, kAXSubroleAttribute) }
+/// The element's role as the pick reads it (one attribute read; nil when unread, which is not the desktop).
+func liveRole(_ element: AXUIElement) -> String? { stringAttribute(element, kAXRoleAttribute) }
 
-/// The primary window read through `read` (one attribute's value and error), Finder's desktop skipped (`subrole`): an
-/// attribute that names only the desktop answers as one that names no window.
-func readPrimaryWindow(_ read: (String) -> (value: CFTypeRef?, error: AXError), subrole: (AXUIElement) -> String? = liveSubrole) -> WindowRead {
+/// The primary window read through `read` (one attribute's value and error), Finder's desktop skipped (`role`, each
+/// candidate prepared first, so its read carries the element's timeout): an attribute that names only the desktop
+/// answers as one that names no window.
+func readPrimaryWindow(_ read: (String) -> (value: CFTypeRef?, error: AXError), role: (AXUIElement) -> String? = liveRole) -> WindowRead {
   var failure: AXError?
   for name in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
     let (value, error) = read(name)
     if error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() {
       let window = prepare(value as! AXUIElement)
-      if subrole(window) != desktopSubrole { return .window(window) }
+      if !isDesktop(role: role(window)) { return .window(window) }
     }
     if error != .success, !absentErrors.contains(error) { failure = failure ?? error }
   }
   let (windows, error) = read(kAXWindowsAttribute)
-  if error == .success, let last = elementList(windows).last(where: { subrole($0) != desktopSubrole }) { return .window(prepare(last)) }
+  if error == .success, let last = elementList(windows).reversed().lazy.map(prepare).first(where: { !isDesktop(role: role($0)) }) { return .window(last) }
   if error != .success, !absentErrors.contains(error) { failure = failure ?? error }
   return failure.map { .failed($0) } ?? .absent
+}
+
+/// `readPrimaryWindow` on the live application, each read (the application's attributes and the candidates' roles)
+/// bounded by the request's deadline as `deadlineBounded` bounds them.
+func livePrimaryWindowRead(_ application: AXUIElement, deadline: Int64) -> WindowRead {
+  readPrimaryWindow(deadlineBounded(deadline: deadline, now: unixMilliseconds, setTimeout: { AXUIElementSetMessagingTimeout(application, $0) },
+                                    copy: { copyAttribute(application, $0) }),
+                    role: { element in
+                      guard let timeout = boundedMessagingTimeout(leftMs: Double(deadline - unixMilliseconds())) else { return nil }
+                      AXUIElementSetMessagingTimeout(element, timeout)
+                      return liveRole(element)
+                    })
 }
 
 /// One attribute read bounded by the request's deadline: each read gets the time left (at most the usual 1 s, at least
@@ -160,12 +174,12 @@ final class PendingCapture<Value>: @unchecked Sendable {
 }
 
 /// The primary window (F §1.7): AXFocusedWindow, else AXMainWindow, else the last of AXWindows, Finder's desktop skipped
-/// at every step (#659, `desktopSubrole`). Every pick of the app's window goes through here: the observation's, the
-/// input methods', the key window the keyboard refusals read.
+/// at every step (#659, `isDesktop`). Every pick of the app's window goes through here: the input methods', the key
+/// window the keyboard refusals read; the observation's through `readPrimaryWindow`, which keeps a failed read apart.
 func primaryWindow(of application: AXUIElement, ax: AXOps = .live) -> AXUIElement? {
-  let window = { (name: String) in ax.element(application, name).flatMap { ax.subrole($0) == desktopSubrole ? nil : $0 } }
+  let window = { (name: String) in ax.element(application, name).flatMap { isDesktop(role: ax.role($0)) ? nil : $0 } }
   return window(kAXFocusedWindowAttribute) ?? window(kAXMainWindowAttribute)
-    ?? elementList(ax.read(application, kAXWindowsAttribute)).last(where: { ax.subrole($0) != desktopSubrole }).map(prepare)
+    ?? elementList(ax.read(application, kAXWindowsAttribute)).reversed().lazy.map(prepare).first(where: { !isDesktop(role: ax.role($0)) })
 }
 
 extension Engine {
@@ -188,12 +202,7 @@ extension Engine {
     var app = try timings.time("resolve") { try resolveApp(args) }
     let target = try timings.time("prepare") {
       try prepareTarget(pid: app.pid, deadline: context.deadline, now: unixMilliseconds, sleep: { usleep(50_000) },
-                        read: { pid in
-                          let element = AXUIElementCreateApplication(pid)
-                          return readPrimaryWindow(deadlineBounded(deadline: context.deadline, now: unixMilliseconds,
-                                                                   setTimeout: { AXUIElementSetMessagingTimeout(element, $0) },
-                                                                   copy: { copyAttribute(element, $0) }))
-                        },
+                        read: { pid in livePrimaryWindowRead(AXUIElementCreateApplication(pid), deadline: context.deadline) },
                         absentRefusal: { pid in absentWindowRefusal(pid: pid, app: app.displayName) },
                         open: { deadline in let running = try apps.launch(app, deadline: deadline); return (running, running.processIdentifier) })
     }
@@ -287,8 +296,11 @@ extension Engine {
                                   lastWrite: webAccessibility.lastEnablementWrite(pid: appPid, launched: generation))
 
     // The window is there by now when the engine launched the app and it opened one (waited above); otherwise it is read
-    // once. None is #659's windowless observation (Windowless.swift): the menu bar alone, no screenshot.
-    let window = timings.time("window") { awaitPrimaryWindow(of: application, until: unixMilliseconds()) }
+    // once more, keeping a failed read apart (`committedWindow`): a confirmed absence is #659's windowless observation
+    // (Windowless.swift), the menu bar alone, no screenshot.
+    let window = try timings.time("window") {
+      try committedWindow(livePrimaryWindowRead(application, deadline: context.deadline), absentRefusal: { absentWindowRefusal(pid: appPid, app: app.displayName) })
+    }
     if window == nil { timings.set("windowless", true) }
     // A minimized primary window is observed in place with no screenshot, or refused when it exposes no tree (unless a
     // recorded menu-bar item roots the walk instead of the window).

@@ -62,10 +62,12 @@ export const REFUSED = Object.freeze([
   {name: 'paste', method: 'paste', args: {text: 'cua-659 pasted'}, what: 'a paste'},
 ]);
 
-const osa = script => execFileSync('/usr/bin/osascript', ['-e', script], {encoding: 'utf8', timeout: 20_000}).trim();
+const osa = (...lines) => execFileSync('/usr/bin/osascript', lines.flatMap(line => ['-e', line]), {encoding: 'utf8', timeout: 20_000}).trim();
 const finderWindows = () => Number(osa('tell application "Finder" to count Finder windows'));
 const closeFinderWindows = () => osa('tell application "Finder" to close every Finder window');
-const desktopSelection = () => osa('tell application "Finder" to get name of every item of (get selection)');
+// The names Finder's selection holds (with no window, the desktop's), one per line; "" when it holds none.
+const desktopSelection = () => osa('tell application "Finder"', 'set out to ""', 'repeat with i in (get selection)', 'set out to out & (name of i) & linefeed',
+  'end repeat', 'return out', 'end tell');
 const pasteboard = () => execFileSync('/usr/bin/pbpaste', {encoding: 'utf8', timeout: 10_000});
 const bounded = error => String(error?.message ?? error).slice(0, 400);
 
@@ -148,6 +150,10 @@ export function cellsVerdict(steps) {
     ...(!s.menu.press?.ok ? [`New Finder Window: ${s.menu.press?.errorName} ${s.menu.press?.message ?? ''}`] : []),
     ...(s.menu.opened !== true ? ['no Finder window opened'] : []),
     ...(s.menu.front?.kept !== true ? [`fronts ${JSON.stringify(s.menu.front?.fronts)}`] : [])]) : noVerdict(s.menu?.problem ?? 'not run');
+  rows.menuControl = s.menuControl?.press ? row([
+    ...(!s.menuControl.record?.ok || !s.menuControl.press?.ok ? ['the menu press failed'] : []),
+    ...(s.menuControl.opened !== true ? ['no Finder window opened'] : []),
+    ...(s.menuControl.front?.kept !== true ? [`fronts ${JSON.stringify(s.menuControl.front?.fronts)}`] : [])]) : noVerdict(s.menuControl?.problem ?? 'not run');
   rows.rebind = s.rebind?.answer ? row([
     ...(!s.rebind.answer.ok ? [`observation ${s.rebind.answer.errorName}`] : []),
     ...(s.rebind.answer.result?.window?.placement ? [`placement ${s.rebind.answer.result.window.placement}`] : []),
@@ -263,6 +269,7 @@ async function cells({out}) {
       b.finderWindowsBefore = finderWindows();
       b.roles = tool.call(['roles', String(finderPid)]);
       b.selection = desktopSelection();
+      b.probeSelected = b.selection.split('\n').includes(PROBE_FILE);
       const answer = await observe(FINDER);
       b.text = answer.text;
       b.finderWindowsAfter = finderWindows();
@@ -292,26 +299,37 @@ async function cells({out}) {
       r.finderWindowsAfter = finderWindows();
     } catch (error) { r.problem = `the refusals step stopped: ${bounded(error)}`; }
 
-    // menu: File, then New Finder Window, by their elements.
-    const m = steps.menu = {};
-    try {
+    // The menu interaction: File, then New Finder Window, by their elements, with when each step ran and what the front
+    // sampler saw around them. -> the step's record.
+    const menuOpen = async () => {
+      const m = {};
       const shot = await observe(FINDER, false);
       if (!shot.ok) throw new Error(`observation ${shot.errorName}`);
       const file = shot.result.menuBar.find(n => n.role === 'AXMenuBarItem' && n.title === 'File');
       if (!file) throw new Error('the menu bar lists no File');
       const from = Date.now();
+      m.at = {from};
       m.record = await answerOf(() => client.execute('click', {app: FINDER, element: file.token}, {lineage: shot.result.lineage}));
+      m.at.recorded = Date.now();
       const menu = await observe(FINDER, false);
       m.menuObserved = menu.ok ? {nodes: menu.result.nodes.length, titles: menu.result.nodes.map(n => n.title).filter(Boolean).slice(0, 30)} : menu.errorName;
       const item = menu.ok ? menu.result.nodes.find(n => n.role === 'AXMenuItem' && n.title === 'New Finder Window') : null;
       if (!item) throw new Error(`the File menu lists no New Finder Window: ${JSON.stringify(m.menuObserved)}`);
+      const windowsBefore = finderWindows();
+      m.at.press = Date.now();
       m.press = await answerOf(() => client.execute('click', {app: FINDER, element: item.token}, {lineage: menu.result.lineage}));
-      m.opened = await until(() => finderWindows() >= 1, 5_000);
+      m.at.pressed = Date.now();
+      m.opened = await until(() => finderWindows() > windowsBefore, 5_000);
+      m.at.opened = Date.now();
       await sleep(800);
       m.front = frontKept(watch.lines, {from, to: Date.now(), person});
+      m.timeline = watch.lines.filter(l => l.t >= from - 200 && l.t <= Date.now()).map(l => ({t: l.t, front: l.front, cps: l.cps, top: l.top}));
       delete m.record.result;
       delete m.press.result;
-    } catch (error) { m.problem = `the menu step stopped: ${bounded(error)}`; }
+      return m;
+    };
+    let m = steps.menu = {};
+    try { m = steps.menu = await menuOpen(); } catch (error) { m.problem = `the menu step stopped: ${bounded(error)}`; }
 
     // rebind: the window the menu opened, observed normally.
     const rb = steps.rebind = {};
@@ -321,12 +339,23 @@ async function cells({out}) {
       rb.windowsOnScreen = await finderRow();
     } catch (error) { rb.problem = `the rebind step stopped: ${bounded(error)}`; }
 
+    // The control: the same menu interaction on Finder with a window, the person's TextEdit in front.
+    const mc = steps.menuControl = {};
+    try {
+      if (!m.opened) throw new Error('no window from the menu step');
+      await personInFront(document);
+      await sleep(500);
+      Object.assign(mc, await menuOpen());
+    } catch (error) { mc.problem = `the menu control stopped: ${bounded(error)}`; }
+    try { closeFinderWindows(); await personInFront(document); } catch {}
+
     // frontmost: Finder activated with no window.
     const f = steps.frontmost = {};
     try {
       closeFinderWindows();
       osa('tell application "Finder" to activate');
       f.finderFront = await until(() => frontmostProcess()?.pid === finderPid, 5_000);
+      if (!f.finderFront) throw new Error('Finder did not come to the front');
       await sleep(500);
       f.roles = tool.call(['roles', String(finderPid)]);
       f.selectionBefore = desktopSelection();
@@ -404,8 +433,9 @@ async function cells({out}) {
     // textedit: every document closed (last: the person's app loses its window).
     const te = steps.textedit = {};
     try {
-      osa('tell application "TextEdit" to close every document saving no');
-      await sleep(1_000);
+      te.close = tool.call(['close', String(person)]);
+      te.closed = await until(() => (tool.call(['info', String(person)]).windows ?? []).length === 0, 5_000);
+      if (!te.closed) throw new Error('TextEdit kept a window');
       te.answer = await observe(TEXTEDIT_BUNDLE_ID);
     } catch (error) { te.problem = `the TextEdit step stopped: ${bounded(error)}`; }
 
@@ -469,7 +499,13 @@ function judge({out}) {
     timing: {...(main?.timing ?? {}), ...(branch?.timing ?? {})}, problem: cellsReport?.problem ?? null};
   const t = report.timing;
   if (t.main && t.branch) report.timingDelta = {listAppsP50: t.branch.listApps.p50 - t.main.listApps.p50, getAppStateP50: t.branch.getAppState.p50 - t.main.getAppState.p50};
+  // The comparison needs both timings whole: without them the run proves the cells but not #192's re-measure.
+  const whole = label => t[label]?.listApps?.n === SAMPLES && t[label]?.getAppState?.n === SAMPLES;
   report.result = cellsReport?.result ?? 'SETUP FAILED';
+  if (report.result === 'PASS' && !(whole('main') && whole('branch'))) {
+    report.result = 'NO VERDICT';
+    report.problem = `the timing is not whole: main ${JSON.stringify(t.main?.listApps ?? null)}, branch ${JSON.stringify(t.branch?.listApps ?? null)}`;
+  }
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
   const text = `${render(report)}${report.timingDelta ? `- p50 delta branch - main: list_apps ${report.timingDelta.listAppsP50.toFixed(3)} ms, get_app_state ${report.timingDelta.getAppStateP50.toFixed(3)} ms\n` : ''}`;
   fs.writeFileSync(join(out, 'report.md'), text);

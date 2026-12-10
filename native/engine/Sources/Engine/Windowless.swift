@@ -30,7 +30,8 @@ func noOpenWindow(app: String, what: String) -> EngineError {
 /// Keys, typed text and pastes (`what`) checked against the app's primary window, picked once as the observation picks
 /// it: refused when it reads minimized (Minimized.swift), when it is on another Space or, with none to read, when the
 /// app's windows are (#664, Placement.swift), and when the app has no window at all (#659). Called after the intervention
-/// guard and the forbidden check, before anything is posted, the pasteboard included.
+/// guard and the forbidden check, before anything is posted, the pasteboard included. An app with a window whose focus
+/// is on Finder's desktop is refused too (`refuseKeysToTheDesktop`).
 /// `spaceCheck` stands in for the live another-Space check (a test's).
 func refuseKeyboardInput(application: AXUIElement, pid: pid_t, app: String, what: String, ax: AXOps = .live,
                          spaceCheck: ((AXUIElement?) throws -> Void)? = nil) throws {
@@ -38,6 +39,27 @@ func refuseKeyboardInput(application: AXUIElement, pid: pid_t, app: String, what
   try refuseMinimizedKeyboardInput(window: window, app: app, ax: ax)
   try (spaceCheck ?? { try refuseKeysOnAnotherSpace(window: $0, pid: pid, app: app) })(window)
   if window == nil { throw noOpenWindow(app: app, what: what) }
+  try refuseKeysToTheDesktop(application: application, app: app, what: what, ax: ax)
+}
+
+/// The observation's last window read, which it commits to: a window; a confirmed absence, asked `absentRefusal` first
+/// (an app whose windows moved to another Space since the preparation is refused, not reported windowless) and then
+/// nil, the windowless observation; a read that failed, `noWindowsAvailable` as before #659, never a windowless claim.
+func committedWindow(_ read: WindowRead, absentRefusal: () -> EngineError?) throws -> AXUIElement? {
+  switch read {
+  case .window(let window): return window
+  case .absent:
+    if let refusal = absentRefusal() { throw refusal }
+    return nil
+  case .failed: throw EngineError(name: "noWindowsAvailable", "noWindowsAvailable")
+  }
+}
+
+/// Keys go to the focused element's process, so when Finder's desktop holds the app's focus (its focused window is the
+/// desktop) they act on the desktop's icons whatever other window the app has: refused, naming the remedy.
+func refuseKeysToTheDesktop(application: AXUIElement, app: String, what: String, ax: AXOps) throws {
+  guard let focused = ax.element(application, kAXFocusedWindowAttribute), isDesktop(role: ax.role(focused)) else { return }
+  throw EngineError(name: "noWindowsAvailable", "\(app)'s desktop has the keyboard focus, so \(what) would act on the desktop's icons; nothing was sent. Open a window through its menu bar (getAXState lists it), or ask the user to click in one, then observe again.")
 }
 
 /// The Skyshot's `window` for an app with no window: no title, no frame, the app's pid, and the placement "noWindow".

@@ -152,6 +152,8 @@ export function createHost({extension: port, hello, home = null, now = () => new
   // The tabs sessions create open in windows of cua's own (the header's macOS rule); the ids of those windows.
   const ownWindows = platform === 'darwin' && !cursorPeer && versionAtLeast(hello.version, ACTIVATE_VERSION);
   const cuaWindows = new Map();         // windowId -> the session it is cua's window for, while that session lives
+  // Set once a windows.create with a url came back without its first tab (#656), the refusal every later create gets.
+  let staleWorker = null;
   let closed = false;
   // The extension's primitives, every refusal logged (the log is how a refused attach is diagnosed after the fact).
   const extension = {request: (method, params) => port.request(method, params).catch(error => {
@@ -163,6 +165,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
   function status() {
     return {
       instanceId: hello.extensionInstanceId, extensionVersion: hello.version, protocolVersion: hello.protocolVersion, pid, peerCheck,
+      ...(staleWorker ? {staleWorker} : {}),
       sessions: [...sessions.values()].map(s => ({session_id: s.id, turn_id: s.turn,
         tabs: [...s.tabs.values()].map(t => ({tabId: t.tabId, origin: t.origin, mark: t.mark, attached: t.attached}))})),
       updatedAt: now().toISOString(),
@@ -426,14 +429,38 @@ export function createHost({extension: port, hello, home = null, now = () => new
         return created;
       }
     }
+    if (staleWorker) refuse(staleWorker);
     // Chrome's own placement and size (bounds asked for do not decide where it lands, #626's hosted probe 46410016977)
     const opened = await extension.request('windows.create', {focused: false, url, group, guard: true});
-    if (!Number.isInteger(opened?.tabId)) refuse(`the extension opened window ${opened?.id} without answering its first tab`);
+    if (!Number.isInteger(opened?.tabId)) await refuseStaleWorker(opened?.id);
     if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);   // only the current window is cua's
     cuaWindows.set(opened.id, s);
     s.window = {id: opened.id, pending: null};  // `pending`: an activation in flight
     log(`session ${s.id} opened window ${opened.id} for its tabs`);
     return {id: opened.tabId, windowId: opened.id};
+  }
+  // A windows.create with a url answered without its tab (#656) is a worker that predates its manifest: before 0.4.0's
+  // final handler, windows.create ignored `url` and answered {id} alone, and Chrome keeps running the script it
+  // registered while the manifest's version is unchanged (an unpacked checkout that moved without a reload, or a
+  // restart). The window just opened is cua's own and holds only Chrome's New Tab page, which no session can claim or
+  // close, so it is closed here by its tabs (tabs.query and tabs.remove, which every version offers). Nothing falls back
+  // to the placement in the person's window: there a created tab's renderer is starved on Chrome 158 (the header's
+  // rule), and the reload the refusal names fixes the worker for good. Every later create is refused before it opens a
+  // window; a reload restarts the host with the worker.
+  async function refuseStaleWorker(windowId) {
+    let closedIt = false;
+    if (Number.isInteger(windowId)) {
+      try {
+        const tabs = (await extension.request('tabs.query', {})).filter(t => t.windowId === windowId);
+        for (const t of tabs) await extension.request('tabs.remove', {tabId: t.id});
+        closedIt = true;
+      } catch (error) { log(`window ${windowId}: closing it failed: ${error?.message ?? error}`); }
+    }
+    staleWorker = `the cua extension's service worker is older than its manifest (${hello.version}): it opened a window without the tab cua asked for. `
+      + 'Reload the cua extension at chrome://extensions (its reload button), then try again';
+    changed();
+    log(`window ${windowId} opened without its first tab: ${closedIt ? 'closed' : 'not closed'}; the extension's worker is stale, every later create is refused`);
+    refuse(closedIt || !Number.isInteger(windowId) ? staleWorker : `${staleWorker}. cua could not close window ${windowId}: close it yourself`);
   }
   // The session's window stops being cua's: its session has gone (any close it made has run).
   async function giveUpWindow(s) {

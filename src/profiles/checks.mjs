@@ -14,7 +14,8 @@
 //                            node and host.mjs the launcher execs are still there (a plugin update moves the checkout)
 //   chrome.hosts.live        the sockets in $CUA_HOME/chrome/b that accept a connection within 500 ms: the one Chrome
 //                            row that connects (to cua's own hosts only). A socket refused with ECONNREFUSED is a dead
-//                            host's and is removed; one that does not answer in time is reported and kept.
+//                            host's and is removed; one that does not answer in time is reported and kept. Warn when
+//                            a live host's status says its extension's worker is older than its manifest (#656).
 // And the MAWS row (docs/doperpowers/specs/2026-10-08-maws-in-app-browser-design.md):
 //   maws.hosts               the client-mode hosts cua processes run for MAWS backends (src/chrome/client-mode.mjs),
 //                            from their status files in chrome/b (instance maws:…) and sockets in chrome/m: pass with
@@ -154,6 +155,10 @@ async function liveCuaHosts(home, probeMs) {
     try { if (statSync(p.path).ino === p.ino) { rmSync(p.path); removed++; } } catch {}
   }
   const live = probed.filter(p => p.state === 'live').length;
+  // A live host whose extension's worker it found older than its manifest (#656: host.mjs refuseStaleWorker).
+  const stale = probed.filter(p => p.state === 'live').map(p => {
+    try { return JSON.parse(readFileSync(p.path.replace(/\.sock$/, '.json'), 'utf8')).staleWorker; } catch { return undefined; }
+  }).filter(reason => typeof reason === 'string');
   const slow = probed.filter(p => p.state === 'timeout').length;
   const failed = probed.filter(p => p.state === 'error');
   const notes = [
@@ -161,6 +166,7 @@ async function liveCuaHosts(home, probeMs) {
     ...(failed.length ? [`${failed.length} socket(s) could not be probed (${[...new Set(failed.map(p => p.code))].join(', ')})`] : []),
     ...(removed ? [`removed ${removed} stale socket(s) of hosts that are gone`] : []),
   ].map(note => `; ${note}`).join('');
+  if (stale.length) return result('chrome.hosts.live', 'warn', `${live} cua host(s) serving in ${dir}; ${stale.length} of them found ${stale[0]}${notes}`);
   return live
     ? result('chrome.hosts.live', 'pass', `${live} cua host(s) serving in ${dir}${notes}`)
     : result('chrome.hosts.live', 'blocked', `no cua host is serving in ${dir}: open Chrome with the cua extension enabled in a profile${notes}`);

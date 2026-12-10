@@ -12,7 +12,7 @@ import {CONNECT_TIMEOUT_SENTENCE, NOT_ABSOLUTE_SENTENCE, NOT_CONNECTED_SENTENCE,
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 // A system error as Node raises it: libuv's message, the code, the negative errno and the failing syscall.
-const ERRNO = {EAGAIN: 11, ECONNRESET: 104, ECONNREFUSED: 111, ENOENT: 2, EPIPE: 32, EIO: 5, ECANCELED: 125};
+const ERRNO = {EAGAIN: 11, ECONNRESET: 104, ECONNREFUSED: 111, ENOENT: 2, EPIPE: 32, EIO: 5, ECANCELED: 125, ENOTCONN: 107};
 const systemError = (syscall, code, detail = '') => Object.assign(new Error(`${syscall} ${code}${detail}`), {code, errno: -ERRNO[code], syscall});
 const socketStat = {isSocket: () => true};
 
@@ -178,24 +178,24 @@ test('a connected socket relays data and a write; a transport error that is not 
   ]);
 });
 
-test('the peer leaving by EOF, or a write into the pipe it left, is close-only as the vendor host reports it, and the write\'s failure surfaces after the close', async () => {
-  for (const leave of ['eof', 'write']) {
+test('the peer leaving by EOF, or a write into the pipe it left (EPIPE, or macOS\'s ENOTCONN while the peer\'s close is torn down, #649), is close-only as the vendor host reports it, and the write\'s failure surfaces after the close', async () => {
+  for (const [leave, code] of [['eof', 'EPIPE'], ['write', 'EPIPE'], ['write', 'ENOTCONN']]) {
     const {relay, sent, sockets} = relayWith();
     relay.handle({id: 'c', op: 'connect', path: '/tmp/s.sock'});
     sockets[0].emit('connect');
     const id = sent[0].result.connection_id;
     if (leave === 'eof') sockets[0].emit('end');
-    sockets[0].writeError = systemError('write', 'EPIPE');
+    sockets[0].writeError = systemError('write', code);
     relay.handle({id: 'w', op: 'write', connection_id: id, data_base64: 'AA=='});
     await delay(5);
-    sockets[0].emit('error', systemError('write', 'EPIPE'));
+    sockets[0].emit('error', systemError('write', code));
     sockets[0].destroy();
     await delay(5);
     const after = sent.slice(1);
-    assert.deepEqual(after.filter(m => m.type === 'native_pipe_closed'), [{type: 'native_pipe_closed', connection_id: id, error: null}], `${leave}: one close, no error`);
+    assert.deepEqual(after.filter(m => m.type === 'native_pipe_closed'), [{type: 'native_pipe_closed', connection_id: id, error: null}], `${leave} ${code}: one close, no error`);
     const closedAt = after.findIndex(m => m.type === 'native_pipe_closed');
     const writeAt = after.findIndex(m => m.id === 'w');
-    assert.ok(closedAt < writeAt, `${leave}: the close reaches the worker before the write's failure, which the bridge then ignores`);
+    assert.ok(closedAt < writeAt, `${leave} ${code}: the close reaches the worker before the write's failure, which the bridge then ignores`);
     assert.equal(after[writeAt].ok, false);
   }
 });

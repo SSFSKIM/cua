@@ -1308,15 +1308,16 @@ through the menu bar;".
 
 #658 (the own native engine spec's Decision Log, the #658 entry) adds scoped observation views and an outline past a
 cap, on cua's macOS engine and on Linux under either engine; the macOS vendor-engine rollback runs the vendor's facade
-and documents and gets neither. In `core.md`, the vendor's `StateOptions` line (:16) becomes three:
+and documents and gets neither. In `core.md`, after the vendor's `StateOptions` line (:16):
 
 ```typescript
 /** For an app (not a tab): `root` shows only that element ID and what it holds, `depth` the levels shown below it or the window, an element cut there ending `(+k)` for the k elements under it; element IDs stay valid. An app's tree past 30,000 characters is shown as such an outline, with a line saying so, and getAXState still returns it whole. */
-type ViewOptions = ObservationOptions & { root?: number; depth?: number };
-type StateOptions = ViewOptions & { disableDiffing?: boolean };
+type ViewOptions = StateOptions & { root?: number; depth?: number };
 ```
 
-and `getApp` (:132) takes `options?: ViewOptions` as its second argument. `macos/accessibility-tree` now ends:
+`interface App` (:53, a tab's `getAXState` takes no view) opens with `getAXState(options?: ViewOptions)` and
+`getAXStateAndScreenshot(options?: ViewOptions)`, and `getApp` (:132) takes `options?: ViewOptions` as its second
+argument. `macos/accessibility-tree` now ends:
 
 > To read less of a busy window, `getAXState({root: <ID>, depth: <n>})` shows a view: `root` the element with that ID and what it holds, `depth` the levels shown below it or the window (`{depth: 0}` shows the window's line and the menu bar's alone). A view leaves out unnamed containers, which count for no level, ends a line cut at the depth with `(+k)` for the k elements under it, cuts every line but the root's at 300 characters, and prints its full text, never a diff; its element IDs are the whole tree's, so click by them without reading the tree again. When a plain observation would be longer than 30,000 characters, it is shown as an outline in its place, the view to the deepest depth that fits about 12,000 characters, with a line beginning `[outline:` that says how to read the rest; `getAXState()` still returns the whole text, so code can search it. `cua.getApp(app, options)` takes the same `root` and `depth`, and `{emit: false}` to show nothing.
 

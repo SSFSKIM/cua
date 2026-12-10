@@ -21,8 +21,8 @@ and `codexSessionId` (:66, :68), the `"windows"` target (:128), the MCP App tabs
 clauses and sentences at :160, :162, :164, :170, :198, :204, :205 and :206, and the Orbit new-tab page clause (:175);
 and one exception of cua's own at :138 (#493): `createBrowserTab`'s `visible` on a browser without the visibility
 capability is ignored and noted in the result, where the vendor's throws; and cua's own view options at :16 and :132
-(#658, the surface inventory's "Table 3 amendment (2026-12-10, #658)"): `ViewOptions` with its comment, `root` and
-`depth` on `StateOptions` and as `getApp`'s second argument.
+(#658, the surface inventory's "Table 3 amendment (2026-12-10, #658)"): `ViewOptions` with its comment after `StateOptions`,
+`interface App`'s own `getAXState` and `getAXStateAndScreenshot` taking it (:53), and `getApp`'s second argument.
 After those deletions, the surface inventory's "Table 3 amendment (2026-10-15, owner ruling)" repairs the grammar of the
 two sentences they broke: "Linux always return" becomes "Linux always returns" (:170), and "Linux app `paste` support
 only `text` and use" becomes "supports … uses" (:204). Product names appear in the vendor's prose only inside the

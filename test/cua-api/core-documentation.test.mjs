@@ -31,7 +31,8 @@ const PINNED = {
 const CORE_EDITS = [
   // :16 cua's own view options (#658, the surface inventory's "Table 3 amendment (2026-12-10, #658)"): getAXState's and
   // getApp's `root` and `depth`, and the outline past the cap (src/services/engine/view.mjs).
-  ['type StateOptions = ObservationOptions & { disableDiffing?: boolean };\n', '/** For an app (not a tab): `root` shows only that element ID and what it holds, `depth` the levels shown below it or the window, an element cut there ending `(+k)` for the k elements under it; element IDs stay valid. An app\'s tree past 30,000 characters is shown as such an outline, with a line saying so, and getAXState still returns it whole. */\ntype ViewOptions = ObservationOptions & { root?: number; depth?: number };\ntype StateOptions = ViewOptions & { disableDiffing?: boolean };\n'],
+  ['type StateOptions = ObservationOptions & { disableDiffing?: boolean };\n', 'type StateOptions = ObservationOptions & { disableDiffing?: boolean };\n/** For an app (not a tab): `root` shows only that element ID and what it holds, `depth` the levels shown below it or the window, an element cut there ending `(+k)` for the k elements under it; element IDs stay valid. An app\'s tree past 30,000 characters is shown as such an outline, with a line saying so, and getAXState still returns it whole. */\ntype ViewOptions = StateOptions & { root?: number; depth?: number };\n'],
+  ['interface App extends Target {\n', 'interface App extends Target {\n  getAXState(options?: ViewOptions): Promise<string>;\n  getAXStateAndScreenshot(options?: ViewOptions): Promise<StateAndScreenshot>;\n'],
   // :62-69 "API BrowserInfo provider type and desktop metadata": only the literals "iab" and "mcpapps" and codexSessionId.
   ['  type?: "iab" | "extension" | "cdp" | "mcpapps";\n', '  type?: "extension" | "cdp";\n'],
   ['  metadata?: { extensionInstanceId?: string; codexSessionId?: string };\n', '  metadata?: { extensionInstanceId?: string };\n'],

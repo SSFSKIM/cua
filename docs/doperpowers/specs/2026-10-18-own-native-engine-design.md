@@ -10173,6 +10173,89 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     logged (another connection's route 4 click on the same app inside the 3 s, tech-debt-tracker.md).
   Date/Author: 2026-12-10, cursor235's builder for #683.
 
+- Decision (#658, 2026-12-10; the owner's approval of the design groundwork on issue #658, comment 7594810777, and its
+  decisions 1 to 6): **an observation can be scoped to one element or to a depth, and a plain observation past
+  30,000 characters is shown as an outline.** Plugin 0.33.17, REPL host 0.5.7 (the owned API and its first-call type
+  lines changed); no Swift change and no engine version: the engine still walks the whole window, and a view saves
+  context, not time. `src/services/engine/view.mjs` (copied byte for byte as `src/cua-api/view.mjs` for the Linux
+  facade, which the kernel reads; `test/services-engine-view.test.mjs` keeps them equal), `render.mjs` `renderView` and
+  `renderOutline`, `observations.mjs` `read`, `service.mjs` `getAppState`, the macOS binder and `getApp`, the Linux binder
+  and `linux-accessibility-tree.mjs` `view_forest`.
+  - The options: `getAXState`, `getAXStateAndScreenshot` and `cua.getApp(target, options)` take `root` (an element
+    index) and `depth` (levels printed below the root, or below the window's top level: `{depth: 0}` prints the window's
+    line and the menu bar's); `getApp` honours `emit: false` (it took one argument, the vendor's signature). Each is a
+    non-negative integer, refused before the engine is asked otherwise. A read with either is a **view**: the full text
+    of its scope under the usual header, cua's markers and the trailer, never a diff and never outlined; an unnamed
+    container (a group, by its role, whose line is the bare role word `container`) prints no line and counts for no
+    level; an element at the cut ends ` (+k)`, k the elements a deeper view prints under it; every line but the root's,
+    its `(showing …)` included, is cut at 300 characters with `…(+n chars)`, at the last whitespace before the cap, so a
+    word, a URL or a token is printed whole or not at all: the tool result's secrets guard recognizes a stored value
+    only whole, and a cut through one would print a prefix it cannot see. `disableDiffing` does nothing in a view.
+  - The outline (decision 1, chosen over "always full"): when the text a plain observation would show (the whole tree
+    or a diff) is longer than `OUTLINE_CAP` (30,000), the facade writes the view of the whole current tree at the
+    deepest depth whose text fits `OUTLINE_BUDGET` (12,000; never less than the top level), then one line of cua's after
+    cua's markers: `[outline: this observation is <n> characters, past the 30000 one read prints, so the tree is shown to
+    depth <d>, unnamed containers left out and long lines cut; a line ending (+k) holds k more elements. Read under one
+    with getAXState({root: <index>, depth: 1}), or deeper with getAXState({depth: <d + 1>}).]` (when every level fits
+    and only lines were cut: `… so its long lines are cut and unnamed containers left out. Read one element whole with
+    getAXState({root: <index>}).]`). A trailer over 4,000 characters (many selected rows, a long selected text) gives
+    way in the outline to a line saying how long it is. The value returned to code is the whole text, as before, so scripts that filter it
+    keep working. `get_app_state`'s answer carries it as `outline` beside `text` (an additive change to the facade's
+    contract with the service, Design "The contract kept").
+  - **Parity departure.** Below the cap and without the options every observation is the vendor's, byte for byte (the
+    goldens are unchanged). Past the cap, what a plain observation shows differs from the vendor's, which shows the
+    whole text (and Claude Code then saves a result over about 50,000 characters to a file the model does not read);
+    the returned string is the vendor's. The options are additive; the vendor's facade has none.
+  - **Binding invariant 1: a view never sends `disableDiff` to the engine.** That flag clears the lineage
+    (`native/engine/Sources/Engine/Skyshot.swift`, the `disableDiff` branch of the observation) and the service then
+    numbers from 0, so an index read before would name whatever holds that number now. A view goes out with neither
+    `disableDiff` nor its options (`getApp` sends `disableDiff: true` only without them), and is rendered over the
+    numbering `advanceNumbering` made of the whole presented tree before anything was chosen: an index a view or an
+    outline prints is the whole tree's, an element it hides keeps its index, and a click by an index taken from a view
+    hits that element. A `root` of another lineage than the previous observation's, or of an app not observed, answers
+    "The element ID is no longer valid…", one never issued "<n> is an invalid element ID", checked against the latest
+    observation before the engine is asked. One whose element vanished during the read is refused after the engine
+    observed (its screenshot and lineage moved on): the service's baseline stays the last observation shown, so the next
+    diffs against it, and every input to the app is refused (`observationRequired`, nothing sent) until an observation
+    succeeds, so no click is checked against a screenshot the caller never received. Tested: `test/services-engine-view.test.mjs`
+    (every golden Skyshot, every root and depth: each printed index carries the whole tree's own line; a full read's
+    index, the outline's and a view's resolve to the same token after views), `test/services-engine-service.test.mjs`
+    (the engine receives no `disableDiff` from a view, even with `disableDiffing: true`; a click by a view's index sends
+    that token on the same lineage).
+  - **Binding invariant 2: a view never merges pressable elements into one line without printing each one's index.**
+    Today a view merges nothing: every printed element is its own line with its own index (the same test checks one
+    line per index). Any later compaction (the groundwork's alternative 2) is bound by this.
+  - Surfaces: cua's macOS engine and Linux under either engine (the facade's renderer, over the service's numbering,
+    which numbers every node before the facade prunes). A Linux `root` the window's tree no longer holds answers
+    `Unknown element ID <n> for this window; observe it again with getAXState() for its current IDs.` The macOS vendor
+    engine (the rollback) runs the vendor's host and facade and gets nothing; `docs/cua-api/` is cua's host's, so its
+    documents describe what that host serves.
+  - Discoverability: the js tool's description has no room. The hint line, `core.md`'s `ViewOptions` type and comment
+    and `getApp`'s second argument (the surface inventory's "Table 3 amendment (2026-12-10, #658)"), a paragraph in
+    `macos/accessibility-tree` with its pointer in `agent-cursor.md`, and one in `linux-engine.md`.
+  - Hosted proof: gate `views` (`scripts/native-matrix/views-hosted.mjs`, dispatch only), the Electron fixture on a chat
+    page of 240 rows (`fixtures/chat-page.mjs`, served from loopback so the fixture's source stays) behind the person's
+    TextEdit, read through cua's facade and service on the engine's own client in shared mode; run 48655169181 PASS:
+    the plain read wrote an 847-character outline (depth 3, the list line `61 content list Messages in #general (+1920)`)
+    of a 93,262-character tree (2,233 lines) and returned the whole; `{depth: 4}` 27,420 (311 lines; the rows sit at
+    depth 4 in Chromium's tree, so it is not the groundwork's 1,700-character outline of Discord, and `{depth: 3}` is
+    545); `{root: <list>, depth: 1}` 23,626 characters, 243 lines, every one of the 240 rows; a view of the last row
+    (342 characters) gave its Reply, clicked by that index with no full read between (AXPress, the page saw row 239's
+    Reply and nothing else); after the views the list kept index 61 and the More of row 238, its index read from the
+    whole tree before the views, pressed row 238's More; `getApp(target, {emit: false})` wrote nothing; Finder's
+    `getApp("Finder", {depth: 0})` wrote 310 characters, 5 lines, of a 3,371-character tree.
+  - The high review of 859dcd75e..5f58b4dcf (reviewer-high), all fixed: input after a refused view (P1, the
+    `observationRequired` rule above, and the pre-engine root check); a cut printing part of a stored secret (P2, the cut
+    at a word's edge); the outline's trailer unbounded (P2, the 4,000 bound); `(showing …)` outside the line cap (P2);
+    transparency judged by the text, so a menu item titled `container` vanished (P3, the renderer marks groups by role);
+    `Tab` inheriting the view options in `core.md` (P3: `ViewOptions` extends the vendor's untouched `StateOptions`,
+    and `interface App` takes it); this entry missing at that head (P3).
+  - Decisions within the brief: the outline budget is 12,000 (the brief's "much smaller budget"; the deepest depth that
+    fits, where the brief's wording said "shallowest"); `(+k)` counts the elements a deeper view prints, unnamed
+    containers left out; the trailer stays in a view; `disableDiffing` with a view is ignored rather than refused; a
+    refused `root` leaves the baseline where it was.
+  Date/Author: 2026-12-10, cursor235's builder for #658.
+
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background
   Chromium or Electron page whose target carries its own click handler is pressed by Chromium's own AXPress on that

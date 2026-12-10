@@ -596,3 +596,79 @@ test('an activation already on its way when the session leaves selects nothing i
   assert.equal(stub.state.tabs.get(t1.id).active, false);
   assert.deepEqual(stub.callsOf('tabs.highlight'), [], 'nothing selected in the person\'s window');
 });
+
+// #656: a worker older than its manifest (pre-0.4.0's windows.create ignored `url` and answered {id} alone) opens a
+// window on Chrome's New Tab page and answers no tab. The host closes that window and refuses with the fix.
+const staleCreate = request => async (method, params) => {
+  if (method !== 'windows.create') return request(method, params);
+  const {id} = await request(method, {focused: params.focused});
+  return {id};
+};
+const RELOAD = /service worker is older than its manifest \(0\.4\.0\).*Reload the cua extension at chrome:\/\/extensions/;
+
+test('a window opened without its first tab is closed, and the refusal names the reload; later creates open nothing (#656)', async () => {
+  const {ext, host, client, session, sent, logs} = setup({...personal(), wrap: staleCreate});
+  const before = [...ext.state.windows.keys()];
+  const mine = [...ext.state.tabs.values()].map(t => ({...t}));
+  const a = session(client(), 'sA');
+  await assert.rejects(a.call('createTab', {}), RELOAD);
+  assert.equal(sent('windows.create').length, 1);
+  assert.deepEqual([...ext.state.windows.keys()], before, 'the window it opened is gone; the person\'s stays');
+  assert.deepEqual([...ext.state.tabs.values()], mine, 'the person\'s tabs untouched');
+  assert.equal(sent('tabs.remove').length, 1, 'only the New Tab page of the window it opened');
+  assert.match(host.status().staleWorker, RELOAD);
+  assert.ok(logs.some(l => /opened without its first tab: closed/.test(l)));
+
+  const b = session(client(), 'sB');
+  await assert.rejects(b.call('createTab', {}), RELOAD);
+  await assert.rejects(a.call('createTab', {}), RELOAD);
+  assert.equal(sent('windows.create').length, 1, 'no further window opened');
+  assert.deepEqual([...ext.state.windows.keys()], before);
+});
+
+// The stale create, then `after(windowId)` before the host looks at the window.
+const staleThen = after => request => {
+  const stale = staleCreate(request);
+  return async (method, params) => {
+    const result = await stale(method, params);
+    if (method === 'windows.create') await after(result.id);
+    return result;
+  };
+};
+async function refusedCreate({wrap, ...options}) {
+  let ext;
+  const made = setup({...personal(), ...options, wrap: request => wrap(request, () => ext)});
+  ext = made.ext;
+  const before = new Set(ext.state.windows.keys());
+  const refusal = await made.session(made.client(), 'sA').call('createTab', {}).then(() => null, error => error.message);
+  const [opened] = [...ext.state.windows.keys()].filter(id => !before.has(id));
+  return {...made, refusal, opened};
+}
+
+test('a window the host could not close is named in the refusal (#656)', async () => {
+  const {refusal, opened} = await refusedCreate({wrap: request => {
+    const stale = staleCreate(request);
+    return async (method, params) => {
+      if (method === 'tabs.remove') throw new Error('Tabs cannot be edited right now (user may be dragging a tab).');
+      return stale(method, params);
+    };
+  }});
+  assert.match(refusal, new RegExp(`${RELOAD.source}.*cua did not close window ${opened}: close it yourself`));
+});
+
+test('a tab of the person\'s in the window before the host looks makes it theirs: nothing in it is closed (#656)', async () => {
+  let mine;
+  const {ext, sent, refusal, opened} = await refusedCreate({wrap: (request, ext) => staleThen(windowId => { mine = ext().addTab({windowId}).id; })(request)});
+  assert.match(refusal, new RegExp(`${RELOAD.source}.*cua did not close window ${opened}: close it yourself`));
+  assert.deepEqual(sent('tabs.remove'), []);
+  assert.equal(ext.state.tabs.get(mine).windowId, opened);
+});
+
+test('when the window is the profile\'s last, it is kept with a New Tab page, as #148 keeps cua\'s (#656)', async () => {
+  const {ext, refusal, opened} = await refusedCreate({wrap: (request, ext) => staleThen(() => {
+    for (const t of [...ext().state.tabs.values()].filter(x => x.windowId === 1)) ext().userCloseTab(t.id);   // the person closed theirs
+  })(request)});
+  assert.equal(ext.state.windows.has(1), false);
+  assert.deepEqual([...ext.state.windows.keys()], [opened], 'the profile keeps a window');
+  assert.match(refusal, new RegExp(`${RELOAD.source}.*cua did not close window ${opened}: close it yourself`));
+});

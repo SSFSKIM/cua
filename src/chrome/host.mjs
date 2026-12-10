@@ -68,7 +68,8 @@
 //   they put it. A window handed to the person is released first (windows.release): an activation of it already sent
 //   then selects nothing. Claimed tabs and the person's windows get no placement request. Linux keeps the placement below (a
 //   CDP press raises the window it lands in there, #622), as do an older extension and a MAWS peer, whose requests are
-//   dispatched as on main.
+//   dispatched as on main. A window that opens without its tab is a worker older than its manifest (#656): the host
+//   closes it and refuses that create and every later one, naming the reload (refuseStaleWorker).
 // Vendor references (@oai/browser-desktop 0.1.1 in ChatGPT 26.928.40906): the backend client browser-service.mjs
 // 67808-68110; the ChatGPT extension's session model (hehggadaopoacecdllhhajmbjkdcmajg 1.26.901.11451, background.js):
 // endTurnUnlocked, resumeHandoffIfPresent, executeCdp/mg (timeout), Os/Zf (attach, "Another debugger" as success).
@@ -152,6 +153,8 @@ export function createHost({extension: port, hello, home = null, now = () => new
   // The tabs sessions create open in windows of cua's own (the header's macOS rule); the ids of those windows.
   const ownWindows = platform === 'darwin' && !cursorPeer && versionAtLeast(hello.version, ACTIVATE_VERSION);
   const cuaWindows = new Map();         // windowId -> the session it is cua's window for, while that session lives
+  // Set once a windows.create with a url came back without its first tab (#656), the refusal every later create gets.
+  let staleWorker = null;
   let closed = false;
   // The extension's primitives, every refusal logged (the log is how a refused attach is diagnosed after the fact).
   const extension = {request: (method, params) => port.request(method, params).catch(error => {
@@ -163,6 +166,7 @@ export function createHost({extension: port, hello, home = null, now = () => new
   function status() {
     return {
       instanceId: hello.extensionInstanceId, extensionVersion: hello.version, protocolVersion: hello.protocolVersion, pid, peerCheck,
+      ...(staleWorker ? {staleWorker} : {}),
       sessions: [...sessions.values()].map(s => ({session_id: s.id, turn_id: s.turn,
         tabs: [...s.tabs.values()].map(t => ({tabId: t.tabId, origin: t.origin, mark: t.mark, attached: t.attached}))})),
       updatedAt: now().toISOString(),
@@ -426,14 +430,46 @@ export function createHost({extension: port, hello, home = null, now = () => new
         return created;
       }
     }
+    if (staleWorker) refuse(staleWorker);
     // Chrome's own placement and size (bounds asked for do not decide where it lands, #626's hosted probe 46410016977)
     const opened = await extension.request('windows.create', {focused: false, url, group, guard: true});
-    if (!Number.isInteger(opened?.tabId)) refuse(`the extension opened window ${opened?.id} without answering its first tab`);
+    if (!Number.isInteger(opened?.tabId)) await refuseStaleWorker(s, opened?.id);
     if (s.window && cuaWindows.get(s.window.id) === s) cuaWindows.delete(s.window.id);   // only the current window is cua's
     cuaWindows.set(opened.id, s);
     s.window = {id: opened.id, pending: null};  // `pending`: an activation in flight
     log(`session ${s.id} opened window ${opened.id} for its tabs`);
     return {id: opened.tabId, windowId: opened.id};
+  }
+  // A windows.create with a url answered without its tab (#656) is a worker that predates its manifest: before 0.4.0's
+  // final handler, windows.create ignored `url` and answered {id} alone, and Chrome keeps running the script it
+  // registered while the manifest's version is unchanged (an unpacked checkout that moved without a reload, or a
+  // restart). The refusal is set first, so no create of another session opens a window meanwhile. The window just
+  // opened holds Chrome's New Tab page, which no session can claim or close, so the host closes it as a window of cua's
+  // (closeTab: the profile's last window is kept, #148) while it holds that one tab alone; a tab the person put there
+  // first makes it theirs, left open. Nothing falls back to the placement in the person's window: there a created tab's
+  // renderer is starved on Chrome 158 (the header's rule), and the reload the refusal names fixes the worker for good.
+  // A reload restarts the host with the worker.
+  async function refuseStaleWorker(s, windowId) {
+    staleWorker = `the cua extension's service worker is older than its manifest (${hello.version}): it opened a window without the tab cua asked for. `
+      + 'Reload the cua extension at chrome://extensions (its reload button), then try again';
+    changed();
+    let closedIt = !Number.isInteger(windowId);
+    if (!closedIt) {
+      try {
+        const tabs = (await extension.request('tabs.query', {})).filter(t => t.windowId === windowId);
+        if (tabs.length === 1) {
+          cuaWindows.set(windowId, s);
+          await closeTab(tabs[0].id);
+        }
+        closedIt = !(await extension.request('windows.query', {})).some(w => w.id === windowId);
+      } catch (error) {
+        log(`window ${windowId}: closing it failed: ${error?.message ?? error}`);
+      } finally {
+        if (cuaWindows.get(windowId) === s) cuaWindows.delete(windowId);
+      }
+    }
+    log(`window ${windowId} opened without its first tab: ${closedIt ? 'closed' : 'left open'}; the extension's worker is stale, every later create is refused`);
+    refuse(closedIt ? staleWorker : `${staleWorker}. cua did not close window ${windowId}: close it yourself`);
   }
   // The session's window stops being cua's: its session has gone (any close it made has run).
   async function giveUpWindow(s) {

@@ -19,6 +19,8 @@ strings become handles that restore to their exact bytes on write); it is vendor
 is loaded, so one guard decides every handle.
 
 Working rules:
+- A change to `extension/background.js`'s behaviour raises `extension/manifest.json`'s version in the same commit, on a
+  branch too: Chrome keeps running the worker script it registered until the version changes, restarts included (#656).
 - On macOS the vendor runtime is unmodified and version-pinned; cua wraps it and never patches it. Verify runtime
   claims against a live probe or the readable vendor source (`--readable-source`), not against the spec alone.
 - Never read or print `auth.json`, `PLAYWRIGHT_MCP_EXTENSION_TOKEN`, the extension's private key

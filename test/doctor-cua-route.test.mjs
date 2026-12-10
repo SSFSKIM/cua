@@ -101,6 +101,13 @@ test('chrome.hosts.live counts the sockets that accept a connection, removes a r
   assert.match(row.detail, /removed 1 stale socket/);
   assert.equal(existsSync(stale), false, 'the refused socket file is removed');
   assert.equal(existsSync(live), true);
+
+  // #656: a live host that found its extension's worker older than its manifest says so, with the reload
+  const reason = 'the cua extension\'s service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again';
+  writeFileSync(join(backendDir(m.home), 'aaaaaaaaaaaa.json'), JSON.stringify({extensionVersion: '0.4.0', staleWorker: reason}));
+  row = byName(await m.checks())['chrome.hosts.live'];
+  assert.equal(row.status, 'warn', row.detail);
+  assert.match(row.detail, /^1 cua host\(s\) serving .*; 1 of them found the cua extension's service worker is older than its manifest \(0\.4\.0\).*Reload the cua extension at chrome:\/\/extensions/);
 });
 
 // ---- chrome.route (route.mjs chromeMigration; test/chrome-migration.test.mjs covers its messages) -----------------

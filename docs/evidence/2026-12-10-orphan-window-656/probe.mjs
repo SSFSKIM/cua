@@ -191,10 +191,16 @@ try {
     return {targetId, evaluate};
   };
   const extensionsPage = await page('chrome://extensions');
-  const reloaded = await until('developerPrivate', () => extensionsPage.evaluate(`typeof chrome.developerPrivate?.reload === 'function'
-    ? chrome.developerPrivate.reload('${EXTENSION_ID}', {failQuietly: false}).then(() => 'reloaded', e => 'refused: ' + e.message) : null`), 15_000);
+  const info = () => extensionsPage.evaluate(`chrome.developerPrivate.getExtensionsInfo({includeDisabled: true, includeTerminated: true})
+    .then(xs => JSON.stringify(xs.filter(x => x.id === '${EXTENSION_ID}').map(x => ({state: x.state, version: x.version, location: x.location,
+      disableReasons: x.disableReasons, manifestErrors: x.manifestErrors?.map(e => e.message), runtimeErrors: x.runtimeErrors?.map(e => e.message)}))))`);
+  await until('developerPrivate', () => extensionsPage.evaluate(`typeof chrome.developerPrivate?.reload === 'function'`), 15_000);
+  note('reload', `before: ${await info()}`);
+  const reloaded = await extensionsPage.evaluate(`chrome.developerPrivate.reload('${EXTENSION_ID}', {failQuietly: false, populateErrorForUnpacked: true})
+    .then(r => 'reloaded ' + JSON.stringify(r ?? null), e => 'refused: ' + e.message)`);
   note('reload', `chrome://extensions reload: ${reloaded}`);
-  await dt('Target.closeTarget', {targetId: extensionsPage.targetId}).catch(() => {});
+  await sleep(3000);
+  note('reload', `3 s after: ${await info()}`);
   const extTargets = async () => (await dt('Target.getTargets')).targetInfos.filter(t => t.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)).map(t => `${t.type} ${t.url}`);
   host = await hostPeer(30_000).catch(() => null);
   if (!host) {
@@ -210,8 +216,10 @@ try {
     note('reload', `registrations ${JSON.stringify(regs)}; worker status ${status}`);
     host = await hostPeer(20_000).catch(() => null);
     note('reload', `after the popup: host ${host ? 'up' : 'still none'}; targets ${JSON.stringify(await extTargets())}`);
+    note('reload', `at the end: ${await info()}`);
     if (!host) throw new Error('no host after the reload');
   }
+  await dt('Target.closeTarget', {targetId: extensionsPage.targetId}).catch(() => {});
   await countCreated();
   check('reload', 'after the reload the worker runs this checkout\'s script', passesUrl(await handler()));
   const before = await windows();

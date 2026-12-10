@@ -8,6 +8,16 @@
 //       the engine starts on a new lineage), else the diff against the previous observation of the app (the full tree
 //       when there is none, it was of another lineage, or the diff would be longer). Every observation advances the
 //       baseline, including one whose text the caller discards (a screenshot's).
+//   read(app, skyshot, {disableDiff, root, depth}) -> {text, outline}: what observe answers, and the outline the model is
+//       shown in its place when that text is longer than OUTLINE_CAP (#658; ./view.mjs), else outline null. With `root`
+//       or `depth` it is a view (render.mjs renderView): the full text of its scope, never a diff and never outlined, on
+//       the observation's own numbering. `root` is an index the model read before: one of another lineage than the
+//       previous observation's, or of an app not observed, answers the "no longer valid" sentence, and one the new
+//       numbering does not hold answers as element() does; a refused view advances nothing, so the next observation
+//       still answers against the last one the model was shown. The engine has observed by then (its screenshot and
+//       lineage moved on), so until an observation of the app succeeds every input to it is refused (`ready`).
+//   checkRoot(app, root): the refusal a view's `root` meets against the latest observation, before the engine is asked.
+//   ready(app): throws observationRequired while a refused view stands for the app.
 //   element(app, index) -> {token, lineage}: the token the latest observation numbered `index`, and the lineage it
 //       belongs to, which the action carries. An index never issued in the lineage answers the vendor's `<n> is an
 //       invalid element ID`; one issued and retired since, or any index for an app this connection has not observed,
@@ -20,25 +30,60 @@
 // The refusals are the engine's sentences under its error form (-10005 with the vendor's envelope), so the model reads
 // one form whichever side refuses.
 import {diff} from './diff.mjs';
-import {advanceNumbering, indexState, render} from './render.mjs';
+import {advanceNumbering, indexState, render, renderOutline, renderView} from './render.mjs';
+import {OUTLINE_CAP} from './view.mjs';
 import {SkyComputerUseError} from './protocol.mjs';
 
 const NO_LONGER_VALID = 'The element ID is no longer valid. Try to get the on-screen content again and see if that resolves the issue.';
+const OBSERVE_FIRST = 'The app was observed for a view that was then refused, so nothing is sent until it is observed again: call getAXState() first.';
 const refused = (errorName, reason) => new SkyComputerUseError({code: -10005, reason, errorName});
 
 export function createObservations() {
   const latest = new Map();   // app -> {skyshot, numbering}
+  const stale = new Set();    // apps whose last observation was a refused view
+
+  function rootRefusal(numbering, root) {
+    const named = indexState(numbering, root);
+    if (named.state === 'invalid') return refused('invalidElementID', `${root} is an invalid element ID`);
+    if (named.state === 'retired') return refused('elementNoLongerValid', NO_LONGER_VALID);
+    return null;
+  }
+
+  function read(app, skyshot, {disableDiff = false, root, depth} = {}) {
+    const previous = latest.get(app) ?? null;
+    const current = {skyshot, numbering: advanceNumbering(previous?.numbering ?? null, skyshot)};
+    if (root !== undefined || depth !== undefined) {
+      if (root !== undefined) {
+        const refusal = previous?.numbering.lineage !== skyshot.lineage ? refused('elementNoLongerValid', NO_LONGER_VALID) : rootRefusal(current.numbering, root);
+        if (refusal) { stale.add(app); throw refusal; }
+      }
+      latest.set(app, current);
+      stale.delete(app);
+      return {text: renderView(skyshot, current.numbering, {root, depth}), outline: null};
+    }
+    latest.set(app, current);
+    stale.delete(app);
+    const text = disableDiff ? render(skyshot, current.numbering) : diff(previous, current);
+    return {text, outline: text.length > OUTLINE_CAP ? renderOutline(skyshot, current.numbering, text.length) : null};
+  }
 
   return {
-    observe(app, skyshot, {disableDiff = false} = {}) {
-      const previous = latest.get(app) ?? null;
-      const current = {skyshot, numbering: advanceNumbering(previous?.numbering ?? null, skyshot)};
-      latest.set(app, current);
-      return disableDiff ? render(skyshot, current.numbering) : diff(previous, current);
+    observe: (app, skyshot, options) => read(app, skyshot, options).text,
+    read,
+
+    checkRoot(app, root) {
+      const numbering = latest.get(app)?.numbering;
+      const refusal = numbering ? rootRefusal(numbering, root) : refused('elementNoLongerValid', NO_LONGER_VALID);
+      if (refusal) throw refusal;
+    },
+
+    ready(app) {
+      if (stale.has(app)) throw refused('observationRequired', OBSERVE_FIRST);
     },
 
     element(app, index) {
       if (!Number.isInteger(index)) throw new TypeError('elementIndex must be an integer');
+      if (stale.has(app)) throw refused('observationRequired', OBSERVE_FIRST);
       const numbering = latest.get(app)?.numbering;
       if (!numbering) throw refused('elementNoLongerValid', NO_LONGER_VALID);
       const named = indexState(numbering, index);

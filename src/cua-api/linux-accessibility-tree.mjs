@@ -37,6 +37,15 @@ function render() {
   return lines.join('\n');
 }
 
+// The rendered tree as cua's views take it (#658, ./view.mjs): the pruned tree's nodes as {index, text, detailText,
+// children}, its root alone at the top, or no node when nothing is worth showing. The lines a view prints of it are
+// to_string's, but for those the view leaves out or cuts.
+export function view_forest(tree) {
+  const root = prune(tree);
+  const node = kept => ({index: kept.id, text: describe(kept), detailText: null, unnamed: isContainer(kept) && describe(kept) === 'container', children: kept.children.map(node)});
+  return root == null ? [] : [node(root)];
+}
+
 function describe(node) {
   let role = node.role;
   if (isContainer(node)) role = 'container';

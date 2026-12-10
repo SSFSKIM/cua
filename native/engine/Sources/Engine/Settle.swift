@@ -150,7 +150,9 @@ extension Engine {
         }
       },
       ready: {
-        guard let window = primaryWindow(of: application) else { return nil }
+        // An app with no window (#659) has no tree to be busy: quiet is settled, rather than waited out to the cap as an
+        // unread walk would be.
+        guard let window = primaryWindow(of: application) else { return true }
         // Each busy walk reads afresh; the last one's reads are what the observation reuses.
         let source = ElementSource()
         let reading = costs.time("settleBusyWalk") { busyWalk(window, source: source, visibleFrame: frame(of: window), deadline: deadline) }

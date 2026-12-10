@@ -10020,6 +10020,78 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     "replaced" judged against the observation's siblings rather than the write's (deferred, tech-debt-tracker.md: only
     the label can be off, and a read before every write would slow set_value).
   Date/Author: 2026-12-09, cursor235's builder for #665.
+- Decision (#659, 2026-12-09; the owner's "menu-bar handle" on the issue's design groundwork, which amends ruling 1290
+  and M1b.5's item 1): **Finder's desktop is never a window, and a running app with no window binds by its menu bar,
+  with no reopen, no wait and no screenshot; every input aimed at a window there is refused before anything is sent.**
+  Engine 0.4.10, plugin 0.33.12, REPL host 0.5.4. `native/engine/Sources/Engine/Windowless.swift`.
+  - The root cause of the dogfood's `-10005: No capturable window found: Finder` (O1 sitting, 2026-12-05): Finder lists
+    its desktop (role AXScrollArea, a frame over the display, no window number) in AXWindows, and names it its focused
+    and main window while the desktop has focus; with no real window the three-step pick took it, no reopen was sent,
+    and the capture failed the bind. Every pick (`primaryWindow`, `readPrimaryWindow`, the keyboard refusals' key window)
+    now skips an element whose role is AXScrollArea at each of the three steps, one role read per candidate, prepared
+    and bounded by the request's deadline. The role, not the subrole: the owner's macOS 27 reads subrole AXDesktop, the
+    hosted runner's Finder none (run 48491490027, whose first filter by subrole passed the desktop and failed the bind
+    as before). A Finder whose only window is minimized now picks that window (the minimized rule), and one whose
+    windows are all on another Space is observed with its placement (or refused, ruling 782), never as windowless.
+  - The windowless observation (`prepareTarget`, `committedWindow`): an absence is still asked `absentRefusal` first;
+    then, where the vendor reopens the app and waits 5 s (ruling 1290 records that wait ending `timeoutReached` on the
+    matrix's applet), cua observes the app as it is: the menu bar's walk alone, no screenshot (`screenshotOmitted:
+    "noWindow"`), the Skyshot's `window` with no title or frame and the placement "noWindow", `timings.windowless`. The
+    observation's last read keeps a failed read apart (`noWindowsAvailable`, as before) and asks the another-Space
+    check again on an absence. The service prints `Window: none` as the header and a `[no open window: …]` line after
+    the menu bar naming the remedy (render.mjs `noWindowLine`); getScreenshot's error gives the reason. An app the
+    observation launches is still waited for; one that shows no window within the 5 s is observed windowless instead of
+    `timeoutReached` (a request deadline cut still answers it). The settle after an action treats a confirmed absence
+    as quiet (it waited out the 5 s cap before). Why the reopen goes: it changes what it observes, opening a window on
+    the person's screen (TextEdit's Open panel can list their documents, which M3's verify rule already avoids; the
+    vendor's reopen of the matrix applet also took the front from Finder, sitting C run 48491922927), and an agent
+    asked what an app shows should be told "nothing", then open a window itself. The cost: TextEdit launched in the
+    background binds windowless, and the agent runs File > New itself; A′ (reopen only an app the engine launched)
+    stays the answer if that flow matters.
+  - The handle: the menu bar acts as on any app (the menu record holds route 3's activation, which with no window plans
+    no activation-point click, `skipped(noWindowNumber)`, and its guard held: run 48493400971). A click, scroll or drag
+    at a point, keys, typed text and pastes are refused `noWindowsAvailable`, "<App> has no open window, so there is
+    nowhere for <what> to go; nothing was sent. Open a window through its menu bar (getAXState lists it), then observe
+    again." (`coordinatePlacement`, the scroll's centre, `refuseKeyboardInput`: one pick for the minimized,
+    another-Space and windowless checks). Keys matter most: posted to a windowless Finder they reached the desktop,
+    where type-select or ⌘⌫ act on the person's icons; so keys are refused too when Finder has a window but its
+    focused window is the desktop (`refuseKeysToTheDesktop`; the high review's P1), since keys go to the focused
+    element's process. Element methods need no rule: a windowless observation numbers only menu-bar elements. This
+    replaces the minimized rule's "an app with no window is the app's to answer" (a key equivalent sent to it).
+  - `list_apps` (Apps.swift `onScreenWindowCounts`): each running app's row carries `windowsOnScreen`, its layer-0
+    windows in one `CGWindowListCopyWindowInfo(.optionOnScreenOnly, .excludeDesktopElements)` per call, grouped by pid,
+    left out when the window server gives no list; no Screen Recording needed. Minimized, other-Space and ordered-out
+    windows (Finder's 1512 × 33 ones) are not counted, by construction. Under the vendor engine the field is absent.
+  - Declared differences from the vendor: its reopen of a running windowless app (the preparation's fourth, beside
+    M1b.5's three), its `timeoutReached` after the launch wait, and Finder's desktop (the vendor's pick takes it too;
+    what it then answers for a windowless Finder was not read live, the vendor lane being sitting C's, which has no
+    windowless-Finder cell). The native matrix's `windowless` case now expects the windowless bind (`expect:
+    'outcome'`), the vendor's refusal recorded as `vendorRefusal`, so cua's sample reads better than the vendor's.
+  - The API document on an error is held for the kernel's next successful result (cua's REPL host;
+    `own-repl-host-design.md`'s Decision Log of 2026-12-09): the dogfood's 15k-character dump after a one-line error.
+  - Hosted proof, the dispatch-only gate `windowless` (scripts/native-matrix/windowless-hosted.mjs, ./windowless-gate.sh):
+    Finder with every window closed behind the person's TextEdit, the engine's own client in shared mode. Run 48496673877 on 294ca55dd,
+    PASS on every row (earlier runs 48491490027 and 48493400971 found the subrole and the gate's own defects).
+    Background: bound at once (`Window: none`, the line, the menu bar, no screenshot, no reopen), `windowsOnScreen` 0.
+    Refusals: the eight inputs above each `noWindowsAvailable` with its sentence and no `startedAt`, the desktop's probe
+    file kept, the pasteboard unchanged, TextEdit in front. Menu: File then New Finder Window by their elements, both
+    ok, a window opened, the next observation bound it with a screenshot (`windowsOnScreen` 1). Frontmost (the desktop
+    focused, AXFocusedWindow the AXScrollArea): windowless, a key refused. Minimized-only: the minimized rule. Another
+    Space (a fullscreen Finder window, the run switched back): observed with placement anotherSpace. TextEdit with no
+    document and the matrix's stay-open applet: windowless. **Not kept: the front.** About 0.3 s after New Finder
+    Window, as its window shows, Finder becomes frontmost and stays so, on a windowless and a windowed Finder alike
+    (the gate's control row): Finder's own answer to a menu command that opens a window, which no guard repairs after a
+    route-1 menu press; not #659's (the windowed path is the same), logged in tech-debt-tracker.md. Timing, 30 samples
+    each, main's engine then this one in the same job (engineMs p50): run 48493400971 list_apps 0.54 → 1.01 ms, TextEdit
+    get_app_state 16.9 → 18.6 ms (p90 25.2 → 22.5); run 48491490027 1.52 → 2.28 ms and 42.3 → 42.6 ms. list_apps pays its
+    one window-list read, about 0.5 to 0.8 ms; get_app_state's role read is inside the runs' spread.
+    Run 48496673877: 1.65 → 1.42 ms and 42.9 → 29.2 ms, the runner's noise larger than either cost.
+  - The high review of 2d79f758b..231910599 (reviewer-high): fixed, the desktop's focus refusing keys (P1), the
+    deadline-bounded prepared role reads (P2), the error-aware committed read and settle (P2), the matrix case's full
+    tree (P2), `windowsOnScreen` left out on a failed list (P2), the gate needing both timings and Finder in front (P2),
+    the REPL host's version (P3). Logged: a failed role read letting the desktop pass (P1, transient and never seen;
+    refusing on every unread role would refuse slow apps), the host notes' "first successful" on the vendor host (P3).
+  Date/Author: 2026-12-09, cursor235's builder for #659.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background

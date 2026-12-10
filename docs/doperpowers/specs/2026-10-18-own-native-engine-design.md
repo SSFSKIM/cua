@@ -10123,12 +10123,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     the press with Finder's time in front under the 2 ms sampler's resolution; TextEdit's File > New behind Finder:
     no steal, Finder kept; Edit > Select All (no window): TextEdit in front throughout and the items selected. Run
     48511831316 on 23066b53f lost the front once in four (the windowed control, Finder in front from +647 ms, no repair
-    recorded, the end unnamed by its records), which the debug lines and the refused/no-front rule above answer; run
-    RUN_FINAL on HEAD_FINAL re-proved it with them. Ordinary menu presses (Finder's Edit > Select All after its record,
-    30 each, engineMs p50, main then branch): 7.70 → 10.13 ms (p90 18.06 → 12.73), 10.84 → 6.60 (29.94 → 14.66), 6.93 →
-    5.90 (12.81 → 10.36) over runs 48509685133, 48511831316 and 48514093029: no slowdown beyond the runner's noise
-    (#192); the person's app was in front after 30 of 30 on both engines in each. The press's own cost is one front
-    read and a scheduled sample.
+    recorded, the end unnamed by its records), which the debug lines and the refused/no-front rule above answer. With
+    them, runs 48516319298 on 600e2d900 and 48518047154 on 41a2e7557 (the final engine) passed every row again: 18
+    steals repaired 380 to 631 ms after the press, every menu watch ending at its window with no refusal. Ordinary menu
+    presses (Finder's Edit > Select All on its home folder after its record, 30 each, engineMs p50, main then branch):
+    7.70 → 10.13 ms (p90 18.06 → 12.73), 10.84 → 6.60 (29.94 → 14.66), 6.93 → 5.90 (12.81 → 10.36), 7.78 → 4.50 (23.03 →
+    8.41) and 6.18 → 6.52 (23.72 → 10.53) over runs 48509685133, 48511831316, 48514093029, 48516319298 and 48518047154:
+    no slowdown beyond the runner's noise (#192); the person's app was in front after 30 of 30 on both engines in each,
+    and in the last three the items were read selected after all 30 on both. The press's own cost is one front read
+    and a scheduled sample.
   - The vendor: not measured live (no harness lane drives the vendor engine through a menu press; the native matrix's
     sitting C has a vendor lane but no menu cell). From the static reading (`R/F-helper-logic.md` §17 items 4 and 5) it
     would leave Finder in front too: its window observer raises the frontmost app's focused window only when another
@@ -10136,7 +10139,9 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   - Unit tests: `MenuPressWatchTests` (the decision, the repair, the rules, the observation, the refused and no-front
     samples, the person's input during the press, a live delivery watch kept, the posted count). The medium review of
     bd9f2db6f..83fd928dd: four findings, all fixed (the input cutoff, no watch without a press, the delivery watch kept,
-    the gate's Select All checked to act).
+    the gate's Select All checked to act); its second round on bd9f2db6f..600e2d900: five, all fixed (the cutoff taken
+    before the front's read, a cancel logged as such, the ordinary cell's selection read back or no verdict, main's
+    presses required to act, this entry's runs named).
   Date/Author: 2026-12-10, cursor235's builder for #683.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch

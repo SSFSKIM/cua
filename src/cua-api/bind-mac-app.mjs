@@ -6,16 +6,18 @@
 // bind_mac_app(sky, app) -> App. Element indexes and [x, y] coordinates map to Sky's snake_case payloads; scroll takes a
 // page count (an object distance is refused before any input); paste defaults to text; screenshots are read from Sky's
 // data: or file: URL and returned as bytes, a missing one an error (the combined observation returns the state alone).
-// cua's one addition: the error ends with the reason when the service gives one (`screenshotUnavailable`, cua's own
-// engine for a window off screen, #367), else with the vendor's full stop.
+// cua's additions: the error ends with the reason when the service gives one (`screenshotUnavailable`, cua's own
+// engine for a window off screen, #367), else with the vendor's full stop; and getAXState and getAXStateAndScreenshot
+// pass cua's view options `root` and `depth` (#658; src/services/engine/view.mjs), and write the service's `outline`
+// in place of the text when it gives one (a plain observation past its cap), still returning the whole text.
 import {image, screenshot_bytes, text} from './display.mjs';
 
 export function bind_mac_app(sky, app) {
   return {
     async getAXState(options) {
-      const state = (await sky.get_app_state(appStateRequest(app, options))).text;
-      await text(state, options);
-      return state;
+      const appState = await sky.get_app_state(appStateRequest(app, options));
+      await text(appState.outline ?? appState.text, options);
+      return appState.text;
     },
     async getScreenshot(options) {
       const appState = await sky.get_app_state({app});
@@ -27,7 +29,7 @@ export function bind_mac_app(sky, app) {
     async getAXStateAndScreenshot(options) {
       const appState = await sky.get_app_state(appStateRequest(app, options));
       const state = appState.text;
-      await text(state, options);
+      await text(appState.outline ?? state, options);
       if (appState.screenshot === null) return {state};
       const bytes = await screenshot_bytes(appState.screenshot.url);
       await image({bytes, options});
@@ -80,8 +82,10 @@ export function bind_mac_app(sky, app) {
   };
 }
 
-function appStateRequest(app, options) {
+export function appStateRequest(app, options) {
   const request = {app};
   if ((options == null ? undefined : options.disableDiffing) !== undefined) request.disableDiff = options.disableDiffing;
+  if (options?.root !== undefined) request.root = options.root;
+  if (options?.depth !== undefined) request.depth = options.depth;
   return request;
 }

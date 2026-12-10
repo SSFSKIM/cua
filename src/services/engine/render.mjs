@@ -36,9 +36,15 @@
 //   const text = state && !disableDiff ? diff(state, {skyshot, numbering}) : render(skyshot, numbering);
 //   state = {skyshot, numbering};   // every observation advances the baseline [B §9]
 //
+// A view (#658; `renderView`, over ./view.mjs) prints the same numbering's lines for one element's subtree or to a
+// depth, and an outline (`renderOutline`) is the view a plain observation prints past OUTLINE_CAP: neither changes the
+// numbering, which advanceNumbering made over the whole presented tree before anything was chosen for printing.
+//
 // The menu bar: the Skyshot's `menuBar` carries the engine's AXMenuBar node and, under it, the top-level items the
 // vendor keeps (the engine leaves out the Apple menu and any titled `Debug`); the vendor prints that element after the
 // window's tree, numbered like any other, with its items' actions cleared (`addMenuBarWithImmediateItems` 0x1007569b8).
+
+import {outline, outlineHint, viewLines} from './view.mjs';
 
 // The vendor's selection note [E §5.1], the first of its two variants (they print identically).
 export const NOTE = 'Note: Pay special attention to the content selected by the user. If the user asks a question or refers to the content they are looking at on-screen, they might be referring to the selected content (but they might be referring to something else that\'s visible, too).';
@@ -122,7 +128,7 @@ export function render(skyshot, numbering) {
 // their number (the diff's line budget [B §9]), `window` the header's naming of the window, `placement` the window's
 // placement line or null, `markers` cua's lines
 // after the tree (the placement line, then the truncation markers), `trailer` the selection or focus trailer (with its
-// leading newline).
+// leading newline), `loose` the trailer's elements the tree does not print, as root-less nodes.
 export function layout(skyshot, numbering) {
   const presented = present(skyshot);
   const urls = urlConfiguration(presented);
@@ -131,8 +137,9 @@ export function layout(skyshot, numbering) {
     if (index === undefined) throw new Error(`the numbering has no index for token ${token}; advance it over this Skyshot first`);
     return index;
   };
+  // `unnamed` (#658, ./view.mjs): a group by its role whose line is the bare role word, which a view leaves out.
   const number = (node, depth) => ({
-    index: indexOf(node.token), depth, text: lineText(node, urls), detailText: detailText(node),
+    index: indexOf(node.token), depth, text: lineText(node, urls), detailText: detailText(node), unnamed: unnamedGroup(node, urls),
     children: node.children.map(child => number(child, depth + 1)),
   });
   const roots = presented.roots.map(root => number(root, 0));
@@ -141,6 +148,12 @@ export function layout(skyshot, numbering) {
   // A trailer line is the element's own line without the width rule's `(showing …)`, which only the tree's layout gives
   // [golden: Finder, the vendor's focused list view].
   const lineOf = node => elementLine({index: indexOf(node.token), depth: 0, text: lineText(node, urls)});
+  // The trailer's elements the tree does not print, as nodes a view can take for its root (#658).
+  const printed = new Set();
+  (function visit(nodes) { for (const node of nodes) { printed.add(node.index); visit(node.children); } })(roots);
+  const loose = [...presented.selected, ...(presented.focused ? [presented.focused] : [])]
+    .map(node => ({index: indexOf(node.token), depth: 0, text: lineText(node, urls), detailText: null, children: []}))
+    .filter(node => !printed.has(node.index));
   // The placement line (#367) comes first among cua's lines after the tree, and stands alone in a diff with no change.
   const placement = placementLine(skyshot);
   const title = escapeLineBreaks(presented.title), appName = escapeLineBreaks(presented.appName);
@@ -148,10 +161,36 @@ export function layout(skyshot, numbering) {
   const window = skyshot.window?.placement === NO_WINDOW ? 'Window: none' : `Window: "${title}"`;
   return {
     title, appName, window, header: `${window}, App: ${appName}.`,
-    roots, lines, nodeCount: lines.length, placement, markers: [...(placement ? [placement] : []), ...truncationMarkers(skyshot)],
+    roots, loose, lines, nodeCount: lines.length, placement, markers: [...(placement ? [placement] : []), ...truncationMarkers(skyshot)],
     trailer: trailer(presented, lineOf),
   };
 }
+
+// cua's scoped view (#658; ./view.mjs): the header, the view's lines of the whole tree or of the element `root` names,
+// down to `depth` levels, then cua's markers and the trailer, as render places them. null when `root` names nothing the
+// observation numbered (the caller resolves the index against the numbering first).
+export function renderView(skyshot, numbering, {root, depth} = {}) {
+  const view = layout(skyshot, numbering);
+  const lines = viewLines(root === undefined ? view.roots : [...view.roots, ...view.loose], {root, depth});
+  return lines && `${view.header}\n${[...lines, ...view.markers].join('\n')}\n${view.trailer}`;
+}
+
+// The outline a plain observation prints in place of a text of `length` characters past OUTLINE_CAP (#658, ./view.mjs):
+// the view of the whole tree at the deepest depth that fits OUTLINE_BUDGET, cua's markers, the hint line, the trailer.
+// A trailer longer than OUTLINE_TRAILER (many selected rows, a long selected text) gives way to a line saying so, so
+// the outline stays within its budget; the observation's returned text keeps it whole.
+export const OUTLINE_TRAILER = 4_000;
+export function renderOutline(skyshot, numbering, length) {
+  const view = layout(skyshot, numbering);
+  const trailer = view.trailer.length <= OUTLINE_TRAILER ? view.trailer
+    : `\n[the selection or focus is ${view.trailer.length} characters, left out of the outline; getAXState() returns it whole]`;
+  const around = hint => `${view.header}\n${[...view.markers, hint].join('\n')}\n${trailer}`;
+  const shown = outline(view.roots, around(outlineHint({length, depth: 99, complete: false})).length + 1);
+  return `${view.header}\n${[...shown.lines, ...view.markers, outlineHint({length, ...shown})].join('\n')}\n${trailer}`;
+}
+
+// A group whose line is the bare role word `container`: an unnamed container, which a view leaves out (#658).
+const unnamedGroup = (node, urls) => node.role === 'AXGroup' && lineText(node, urls) === 'container' && detailText(node) === null;
 
 // `<tabs><index> <text>[ <detailText>]` [F §2.4, §4.5].
 export function elementLine({index, depth, text, detailText}) {

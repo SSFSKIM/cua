@@ -14,6 +14,8 @@ Control native apps and browsers on the user’s computer by reading or operatin
 type Vec2 = [x: number, y: number];
 type ObservationOptions = { emit?: boolean };
 type StateOptions = ObservationOptions & { disableDiffing?: boolean };
+/** For an app (not a tab): `root` shows only that element ID and what it holds, `depth` the levels shown below it or the window, an element cut there ending `(+k)` for the k elements under it; element IDs stay valid. An app's tree past 30,000 characters is shown as such an outline, with a line saying so, and getAXState still returns it whole. */
+type ViewOptions = StateOptions & { root?: number; depth?: number };
 type StateAndScreenshot = { state: string; screenshot?: Uint8Array };
 type PasteOptions = { format?: "text" | "md" | "html" };
 type ClickOptions = { mouseButton?: MouseButton; clickCount?: number };
@@ -49,6 +51,8 @@ type AppInfo = {
 type WindowInfo = { id: number; app: string; title?: string };
 
 interface App extends Target {
+  getAXState(options?: ViewOptions): Promise<string>;
+  getAXStateAndScreenshot(options?: ViewOptions): Promise<StateAndScreenshot>;
   scroll(
     target: number | Vec2,
     direction: Direction,
@@ -129,7 +133,7 @@ declare const cua: {
     launch_app?(input: { app: string }): Promise<void>;
   };
 
-  getApp(target: string | { windowId: number }): Promise<App>;
+  getApp(target: string | { windowId: number }, options?: ViewOptions): Promise<App>;
   listApps(options?: ObservationOptions): Promise<AppInfo[]>;
   listWindows?(options?: ObservationOptions): Promise<WindowInfo[]>;
 

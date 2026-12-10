@@ -69,7 +69,10 @@ export const NOT_CONNECTED_SENTENCE = 'native pipe connection is closed';
 // an abort mid-write, an SO_LINGER=0 abort and SHUT_RD). What the reader itself sees is the vendor's verdict: on Linux
 // a peer that closes with unread data resets the reader, and the vendor reports that close with the reset's sentence
 // (cua-linux, 2026-10-15: `Connection reset by peer (os error 104)`), so a read error closes with its sentence.
-const PEER_GONE = new Set(['EPIPE', 'ECONNRESET', 'ECONNABORTED']);
+// ENOTCONN is the peer leaving too: macOS sometimes fails such a write with it rather than EPIPE while the peer's
+// close is still tearing the connection down (#649: 5 of 300 hosted iterations of the abort mid-write). The socket
+// was connected, since only a connected socket is written, so nothing else can disconnect it.
+const PEER_GONE = new Set(['EPIPE', 'ECONNRESET', 'ECONNABORTED', 'ENOTCONN']);
 const peerGoneOnWrite = error => error.syscall !== 'read' && PEER_GONE.has(error.code);
 
 // strerror for every errno the relay's syscalls (realpath, stat, connect, read, write, close of a Unix socket) can reach, as the

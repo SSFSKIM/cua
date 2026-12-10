@@ -1,0 +1,36 @@
+hosted-656: macOS 26.7.2 (25G332) arm64; node v24.22.3
+hosted-656: extension 0.4.0, plugin 0.33.14
+hosted-656: cua chrome register: done
+hosted-656: Google Chrome for Testing 158.0.8127.36 
+probe-656: NOTE [stale] host getInfo version 0.4.0; manifest on disk 0.4.0
+probe-656: PASS [stale] the running worker's windows.create ignores url (setup): async ({focused = false}) => ({id: (await chrome.windows.create({focused, type: 'normal'})).id})
+probe-656: PASS [stale] after background.js is replaced on disk, the running worker still ignores url
+probe-656: PASS [stale] createTab (sA) is refused with the reload: the cua extension's service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again
+probe-656: PASS [stale] no window left (sA): windows before 266684071, 1.5 s after 266684071; Chrome opened 1
+probe-656: PASS [stale] Chrome opened exactly the one window cua closed: 1
+probe-656: PASS [stale] createTab (sB) is refused with the reload: the cua extension's service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again
+probe-656: PASS [stale] no window left (sB): windows before 266684071, 1.5 s after 266684071; Chrome opened 0
+probe-656: PASS [stale] no window opened at all: 0
+probe-656: NOTE [restart] after a restart the worker runs the STALE script (manifest version unchanged)
+probe-656: PASS [restart] createTab (sC) is refused with the reload: the cua extension's service worker is older than its manifest (0.4.0): it opened a window without the tab cua asked for. Reload the cua extension at chrome://extensions (its reload button), then try again
+probe-656: PASS [restart] no window left (sC): windows before 266684128, 1.5 s after 266684128; Chrome opened 1
+probe-656: PASS [restart] Chrome opened exactly the one window cua closed: 1
+probe-656: NOTE [reload] developer mode: false; turned on: true
+probe-656: NOTE [reload] before: [{"state":"ENABLED","version":"0.4.0","location":"UNPACKED","disableReasons":{"blockedByPolicy":false,"corruptInstall":false,"custodianApprovalRequired":false,"disabledByAnotherExtension":false,"parentDisabledPermissions":false,"publishedInStoreRequired":false,"reloading":false,"suspiciousInstall":false,"unsupportedDeveloperExtension":false,"unsupportedManifestVersion":false,"updateRequired":false},"manifestErrors":[],"runtimeErrors":[]}]
+probe-656: NOTE [reload] chrome://extensions reload: reloaded null
+probe-656: NOTE [reload] 3 s after: [{"state":"ENABLED","version":"0.4.0","location":"UNPACKED","disableReasons":{"blockedByPolicy":false,"corruptInstall":false,"custodianApprovalRequired":false,"disabledByAnotherExtension":false,"parentDisabledPermissions":false,"publishedInStoreRequired":false,"reloading":false,"suspiciousInstall":false,"unsupportedDeveloperExtension":false,"unsupportedManifestVersion":false,"updateRequired":false},"manifestErrors":[],"runtimeErrors":[]}]
+probe-656: PASS [reload] after the reload the worker runs this checkout's script
+probe-656: PASS [reload] createTab answers the session's tab: {"id":266684137,"title":"","url":"about:blank","active":true}
+probe-656: PASS [reload] cua's window opened on that tab alone: {"id":266684136,"tabs":[{"id":266684137,"url":"about:blank"}]}
+probe-656: PASS [reload] the turn's end closes cua's window: before 266684128, after 266684128
+probe-656: PASS [reload] Chrome answers windows.create {focused: false, url} with its tab, 5 of 5: [{"tabs":1,"focused":false},{"tabs":1,"focused":false},{"tabs":1,"focused":false},{"tabs":1,"focused":false},{"tabs":1,"focused":false}]
+probe-656: 16 of 16 checks held
+hosted-656: probe exited 0
+hosted-656: host: hello instance=eff96a5d-998f-4946-ae8d-5ce965a6ee96 version=0.4.0 protocol=1 socket=3f4ade971c86
+hosted-656: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)
+hosted-656: host: session sD opened window 266684136 for its tabs
+hosted-656: host: window 266684136 of cua's closes with its last tab 266684137
+hosted-656: host: hello instance=eff96a5d-998f-4946-ae8d-5ce965a6ee96 version=0.4.0 protocol=1 socket=3f4ade971c86
+hosted-656: host: the tabs sessions create open in windows of cua's own (macOS, extension 0.4.0)
+hosted-656: host: window 266684132 of cua's closes with its last tab 266684133
+hosted-656: host: window 266684132 opened without its first tab: closed; the extension's worker is stale, every later create is refused

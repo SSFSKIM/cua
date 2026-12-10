@@ -32,6 +32,8 @@ real host registered by `cua chrome register`, and a scratch copy of `extension/
 | 48559046291, 48559731270, 48560468697 | diagnosing that: in the harness's fresh profile (extension loaded by `--load-extension`, developer mode off) the reloaded extension was not loaded again (no worker; its popup page had no `chrome.runtime`), and `developerPrivate.reload` with `populateErrorForUnpacked` never answered. Turning developer mode on first is what changed before the next run, beside dropping that option; that developer mode is the cause is likely, not isolated |
 | [48562836663](https://github.com/SSFSKIM/cua/actions/runs/48562836663) | **16 of 16** with developer mode on (as a person who loaded the extension unpacked has it) and the reload made as chrome://extensions' button makes it (`developerPrivate.reload`) |
 
+| [48593910860](https://github.com/SSFSKIM/cua/actions/runs/48593910860) | **16 of 16** on the review's fixes (the refusal set before the cleanup; the window closed through `closeTab` while it holds its one tab; the reload check compares the window's tab with the one answered) |
+
 `runs/run-<id>.txt` is each run's public output.
 
 What 48562836663 shows:

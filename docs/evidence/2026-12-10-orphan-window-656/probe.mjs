@@ -105,18 +105,19 @@ const created = () => inWorker('globalThis.__656.n');
 const ids = ws => ws.map(w => w.id).sort((a, b) => a - b).join(',');
 
 // --- the host socket: the backend protocol, as the browser service speaks it ----------------------------------------
-async function hostPeer() {
+async function hostPeer(ms = 90_000) {
   const sock = await until('the host socket', async () => {
-    const name = readdirSync(sockDir).find(f => f.endsWith('.sock'));
-    if (!name) return null;
-    const s = connect(join(sockDir, name));
-    await new Promise((resolve, reject) => { s.once('connect', resolve); s.once('error', reject); });
-    return s;
-  });
+    for (const name of readdirSync(sockDir).filter(f => f.endsWith('.sock'))) {
+      const s = connect(join(sockDir, name));
+      const ok = await new Promise(resolve => { s.once('connect', () => resolve(true)); s.once('error', () => resolve(false)); });
+      if (ok) return s;
+    }
+    return null;
+  }, ms);
   const decode = frameDecoder();
   const peer = createPeer({send: bytes => sock.write(bytes), handlers: {ping: () => 'pong', onCDPEvent: () => {}, onCDPDetach: () => {}, onDownloadChange: () => {}}});
   sock.on('data', chunk => { for (const m of decode(chunk)) peer.receive(m); });
-  const info = await peer.request('getInfo', {});
+  const info = await Promise.race([peer.request('getInfo', {}), sleep(5000).then(() => { throw new Error('getInfo unanswered'); })]);
   return {sock, info, session: (session_id, turn_id = 't1') => ({
     call: (method, params = {}) => peer.request(method, {session_id, turn_id, session_context: 'live', ...params}),
     end: () => peer.request('turnEnded', {session_id, turn_id}),
@@ -177,7 +178,16 @@ try {
   await inWorker('setTimeout(() => chrome.runtime.reload(), 100), true');
   workerSession = null;
   await sleep(1500);
-  host = await until('a host after the reload', () => hostPeer(), 60_000);
+  const workers = async () => (await dt('Target.getTargets')).targetInfos.filter(t => t.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)).map(t => `${t.type} ${t.url}`);
+  host = await hostPeer(20_000).catch(() => null);
+  if (!host) {
+    note('reload', `no host 20 s after the reload; the extension's targets: ${JSON.stringify(await workers())}; sockets: ${JSON.stringify(readdirSync(sockDir))}`);
+    // what the person's next look does: the popup asks the worker for its status, which starts a worker that is not running
+    await dt('Target.createTarget', {url: `chrome-extension://${EXTENSION_ID}/popup.html`, newWindow: false, background: true});
+    host = await hostPeer(30_000).catch(() => null);
+    note('reload', `after opening the popup page: host ${host ? 'up' : 'still none'}; targets: ${JSON.stringify(await workers())}`);
+    if (!host) throw new Error('no host after the reload');
+  }
   await countCreated();
   check('reload', 'after the reload the worker runs this checkout\'s script', passesUrl(await handler()));
   const before = await windows();

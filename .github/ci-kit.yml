@@ -616,3 +616,29 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/screenshot-cap-hosted.mjs --out screenshot-cap-out
     artifacts: ["screenshot-cap-out/**"]
+  # #665: confirmations that read an action's own effect as failure, live (scripts/native-matrix/confirmation-hosted.mjs):
+  # the run's own engine built and approved in a disposable home, the frameless Electron fixture on a loopback page behind
+  # TextEdit, driven in shared mode. A tab and a div that remove themselves on click answer clickUnconfirmed with
+  # targetGone "removed"; set_value into a field the page replaces answers valueUnconfirmed with targetGone "replaced";
+  # type_text into an empty contenteditable (read "\n") confirms; a plain tab, button, div, field, contenteditable and
+  # textarea confirm. Dispatch only: `ci-gate <sha> --gates confirmation`.
+  - name: confirmation
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 30
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "confirmation: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-cf.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/confirmation-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/confirmation-hosted.mjs --out confirmation-out
+    artifacts: ["confirmation-out/**"]

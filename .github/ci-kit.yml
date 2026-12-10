@@ -642,3 +642,16 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/confirmation-hosted.mjs --out confirmation-out
     artifacts: ["confirmation-out/**"]
+  # #659: an app running with no window, live (scripts/native-matrix/windowless-hosted.mjs, ./windowless-gate.sh): Finder
+  # with every window closed behind the person's TextEdit, driven by the engine's own client in shared mode. getApp binds
+  # it at once by its menu bar (`Window: none`, the no-window line, no screenshot); every input aimed at a window is
+  # refused with nothing posted, the desktop's selected file kept; File > New Finder Window by its elements opens a window
+  # with TextEdit in front throughout, and the next observation binds it; Finder frontmost, minimized-only and on another
+  # Space, TextEdit with no document and the matrix's stay-open applet. Then list_apps and get_app_state timed, 30
+  # samples on main's engine and on this one. Dispatch only: `ci-gate <sha> --gates windowless`.
+  - name: windowless
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/native-matrix/windowless-gate.sh
+    artifacts: ["windowless-out/**"]

@@ -616,6 +616,27 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/screenshot-cap-hosted.mjs --out screenshot-cap-out
     artifacts: ["screenshot-cap-out/**"]
+  # #679: a browser tab's viewport screenshot fitted under the same limit, and tab.cua's points read off it scaled to the
+  # page, live on the harness Chrome for Testing parity-browser pins (scripts/repl-parity/hosted/chrome-for-testing.json):
+  # test/browser-service/screenshot-cap-chrome.test.mjs (a 2560-px viewport under the default, 1000 × 800 under 800 and
+  # under the default, each image's cells decoded by Chrome at the points a click, double click, drag and move then
+  # reach) beside the service-level suite. The test gates run the same file on the image's Chrome; here it must run, not
+  # skip. Dispatch only: `ci-gate <sha> --gates tab-screenshot-cap`.
+  - name: tab-screenshot-cap
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 20
+    run: |
+      set -eu
+      node scripts/native-matrix/fixtures/chrome-for-testing.mjs --pin scripts/repl-parity/hosted/chrome-for-testing.json --cache "$RUNNER_TEMP/cft" > "$RUNNER_TEMP/cft.json"
+      app=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).appPath' "$RUNNER_TEMP/cft.json")
+      export CUA_TEST_CHROME="$app/Contents/MacOS/Google Chrome for Testing"
+      echo "tab-screenshot-cap: $("$CUA_TEST_CHROME" --version)"
+      status=0
+      node --test --test-reporter=tap test/browser-service/screenshot-cap-chrome.test.mjs test/browser-service/screenshot-cap.test.mjs > "$RUNNER_TEMP/tab-cap.tap" || status=$?
+      grep -E '^(ok|not ok) |^# (tests|pass|fail|skipped)' "$RUNNER_TEMP/tab-cap.tap"
+      [ "$status" = 0 ] || { cat "$RUNNER_TEMP/tab-cap.tap"; exit "$status"; }
+      grep -q '^# skipped 0$' "$RUNNER_TEMP/tab-cap.tap" || { echo "tab-screenshot-cap: a test was skipped" >&2; exit 1; }
   # #665: confirmations that read an action's own effect as failure, live (scripts/native-matrix/confirmation-hosted.mjs):
   # the run's own engine built and approved in a disposable home, the frameless Electron fixture on a loopback page behind
   # TextEdit, driven in shared mode. A tab and a div that remove themselves on click answer clickUnconfirmed with

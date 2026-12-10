@@ -17,7 +17,8 @@
 //   raise-hold                 keeps raising itself for 1.5 s: one delivery and an honest answer; its order is recorded, not
 //                              judged (a raise outlasting the 1 s repair window, tech-debt-tracker.md with #485)
 //   rise                       moves up to the floating layer on activation: caught, refused as activationFailed with
-//                              nothing delivered, TextEdit front throughout
+//                              nothing delivered inside it; or, when the level change lands after the guard's read,
+//                              delivered as clickUnconfirmed with the window not left above. TextEdit front throughout
 //
 //   node scripts/native-matrix/guard-layer-hosted.mjs --out <dir> [--reps <n>]
 // Writes <dir>/report.json and report.md. Exit 0 PASS, 1 FAIL, 2 refused or a setup step failed.
@@ -52,9 +53,15 @@ export function judge(mode, row) {
   if (saw.viewDown > 1 || saw.procDownInside > 1) return fail(`delivered more than once (control ${saw.viewDown}, process inside ${saw.procDownInside})`);
   if (!windows.personFrontThroughout) return fail(`TextEdit lost the front (${windows.fronts.join('/')})`);
   if (mode === 'rise') {
-    // The proof: the fixture's window did move up a layer, and nothing reached inside it (the cleanup's inert click
-    // outside the frame is expected).
+    // The proof: the fixture's window did move up a layer. Two outcomes are right (ruling 1656, #673): the guard's read
+    // caught it and refused as activationFailed with nothing delivered inside the window (the cleanup's inert click
+    // outside the frame is expected), or the level change landed after the guard's read and the click was delivered
+    // honestly as clickUnconfirmed with the person's app in front (checked above) and the window not left above.
     if (!saw.rose) return fail('the window never moved up a layer');
+    if (!answer.ok && answer.errorName === 'clickUnconfirmed') {
+      if (windows.aboveAtEnd) return fail('left above the person\'s window');
+      return {result: 'PASS'};
+    }
     if (saw.procDownInside !== 0) return fail(`${saw.procDownInside} mouse downs inside the window`);
     if (answer.ok || answer.errorName !== 'activationFailed') return fail(`a window moved up a layer was not caught (${answer.ok ? 'ok' : answer.errorName})`);
     return {result: 'PASS'};

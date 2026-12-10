@@ -10143,10 +10143,15 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     the front once more, the watch ending on `personActed` as Finder took it (no one at the runner's mouse): hence the
     key-or-button rule. Runs 48524142951 and 48524144105 on 328d8027f, with it: every row passed, 18 steals repaired
     345 to 872 ms after the press, every watch ending at its window; hence the 3 s window, proved by runs 48527478073
-    and 48527514416 on 24fa806e5 (18 steals repaired, 504 to 869 ms). Runs 48530187820 and 48530219665 on 438b1b8d6,
-    the final engine: every row passed in both, 18 steals repaired 368 to 741 ms after the press, every watch ending at
+    and 48527514416 on 24fa806e5 (18 steals repaired, 504 to 869 ms). Runs 48530187820 and 48530219665 on 438b1b8d6:
+    every row passed in both, 18 steals repaired 368 to 741 ms after the press, every watch ending at
     its 3 s window with no refusal; ordinary menu presses p50 5.83 → 6.36 ms (p90 13.67 → 12.49) and 6.65 → 5.93 (18.48 →
-    11.02), main then branch, the items selected and TextEdit in front after 30 of 30 on both. Ordinary menu
+    11.02), main then branch, the items selected and TextEdit in front after 30 of 30 on both. The person's hands-on
+    input widened (scrolls, gestures, a moved cursor; above): run 48537893976 lost two rows to watches ended on input,
+    which run 48546435397's debug lines named as type 32 alone; without it, runs 48548618149 and 48548618167 on
+    e485c3076, the final engine, passed every row in both, 18 steals repaired 369 to 738 ms after the press and every
+    watch ending at its window, none on the person's input or a move; ordinary presses p50 8.16 → 6.48 ms and 6.10 →
+    7.95, main then branch. Ordinary menu
     presses (Finder's Edit > Select All on its home folder after its record, 30 each, engineMs p50, main then branch):
     7.70 → 10.13 ms (p90 18.06 → 12.73), 10.84 → 6.60 (29.94 → 14.66), 6.93 → 5.90 (12.81 → 10.36), 7.78 → 4.50 (23.03 →
     8.41) and 6.18 → 6.52 (23.72 → 10.53) over runs 48509685133, 48511831316, 48514093029, 48516319298 and 48518047154:

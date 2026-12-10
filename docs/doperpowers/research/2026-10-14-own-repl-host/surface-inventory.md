@@ -1311,7 +1311,7 @@ cap, on cua's macOS engine and on Linux under either engine; the macOS vendor-en
 and documents and gets neither. In `core.md`, the vendor's `StateOptions` line (:16) becomes three:
 
 ```typescript
-/** A view: `root` shows only that element ID and what it holds, `depth` the levels shown below it or the window, an element cut there ending `(+k)` for the k elements under it; element IDs stay valid. A tree past 30,000 characters is shown as such an outline, with a line saying so, and getAXState still returns it whole. */
+/** For an app (not a tab): `root` shows only that element ID and what it holds, `depth` the levels shown below it or the window, an element cut there ending `(+k)` for the k elements under it; element IDs stay valid. An app's tree past 30,000 characters is shown as such an outline, with a line saying so, and getAXState still returns it whole. */
 type ViewOptions = ObservationOptions & { root?: number; depth?: number };
 type StateOptions = ViewOptions & { disableDiffing?: boolean };
 ```

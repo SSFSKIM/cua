@@ -313,6 +313,6 @@ test('the documents name the cap, the outline\'s budget and the line cap the vie
     assert.ok(text.includes(`fits about ${grouped(OUTLINE_BUDGET)} characters`), path);
     assert.ok(text.includes(`at ${VIEW_LINE_CAP} characters`), path);
   }
-  assert.ok(flat('core.md').includes(`A tree past ${grouped(OUTLINE_CAP)} characters is shown as such an outline`));
+  assert.ok(flat('core.md').includes(`An app's tree past ${grouped(OUTLINE_CAP)} characters is shown as such an outline`));
   assert.ok(flat('agent-cursor.md').includes(`a tree past ${grouped(OUTLINE_CAP)} characters is shown as an outline`));
 });

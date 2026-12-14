@@ -791,12 +791,40 @@ extension Engine {
         }
         let target = try positionedTarget(resolved, token: token, app: app, appPid: appPid, context: context, guarding: guarding, effects: meta.effects)
         let pointing = ElementPointing(target.element, owner: target.owner, ax: ax)
+        let engine = webAccessibility.pageEngine(app.appPath)
+        // #470: an element of one of the app's overlay windows (Chrome's omnibox popup, a permission prompt) is carried by
+        // #453's overlay route, AXPress confirmed by the overlay closing, or refused; never route 3 or 4. Decided from what
+        // the click already read and the lineage in memory (OverlayElement.swift).
+        if forced == nil, button == .left, count == 1,
+           try overlayElementClick(target, token: token, pointing: pointing, app: app, appPid: appPid, chromium: engine == .chromium,
+                                   guarding: guarding, context: context, meta: &meta) {
+          context.connection.clearMenuRecord(app: app.key)
+          return ["meta": meta.wire]
+        }
+        // #470: a Chromium view's own button that opens a menu or a bubble (site information, tab search), which brings
+        // the app to the front to show it: refused in shared mode with the app behind, as the coordinate click on it is
+        // (#463); elsewhere main's route, whose answer says when the app came to the front (PopUpPoint.swift).
+        var selfActivation: (() -> Bool)?
+        let role = target.entry.identity.role
+        let shared = context.connection.desktop == .shared
+        if forced == nil, button == .left, count == 1, role == kAXPopUpButtonRole || (role == kAXButtonRole && shared),
+           webAccessibility.isChromiumFamily(app.appPath) {
+          let inside = context.lineage.flatMap { context.connection.recordedPath(token, app: app, lineage: $0) }
+            .map { path in path.contains { $0.identity.role == "AXWebArea" } }
+          let pids: Set<pid_t> = [appPid, target.owner]
+          let frontmost = { frontmostPid().map(pids.contains) == true }
+          let decision = browserPopUpElement(target.element, role: role, insideRecordedWebArea: inside, shared: shared, reads: .live,
+                                             frontmost: frontmost)
+          if try applyBrowserPopUpElement(decision, role: role, app: app.displayName, meta: &meta) {
+            selfActivation = PopUpPersonSignals.live.activated(since: monotonicMilliseconds(), pids: pids, now: monotonicMilliseconds)
+          }
+        }
         // #258 (ruling 1170): in the frontmost app, a web page's text field whose point hits the field itself is synthesized
         // there, as the vendor's click is; behind another app it keeps main's route. The field's web-area ancestry is read
         // at most once for the gate and #313's route together.
         let routes = try elementClickRoutes(
           forced: forced, button: button, count: count, role: target.entry.identity.role, actions: target.entry.actions,
-          synthesized: synthesizedClickRoute(forced: nil, foreground: foreground), engine: webAccessibility.pageEngine(app.appPath),
+          synthesized: synthesizedClickRoute(forced: nil, foreground: foreground), engine: engine,
           frontmost: { frontmostIsTarget(frontmostPid(), pid: target.owner, appPid: appPid) },
           insideWebArea: {
             elementInsideWebArea(target.element, role: { attribute($0, kAXRoleAttribute) as? String }, parent: { elementAttribute($0, kAXParentAttribute) })
@@ -872,6 +900,9 @@ extension Engine {
               try carryAction(fallback, &meta)
             }
           }
+        }
+        if let selfActivation {
+          noteSelfActivation(selfActivation, app: app.displayName, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) }, meta: &meta)
         }
         recordClickFocusArm(focusArm, pid: appPid, meta: meta)
         context.connection.clearMenuRecord(app: app.key)
@@ -1094,6 +1125,11 @@ extension Engine {
         // #663 D1 (FocusSettle.swift): on the hit the click finally resolved, a control's click reads the app's focus
         // before its events, to arm the settle.
         let focusArm = clickFocusArm(hit: pointerHit, button: button, count: count, pid: appPid)
+        // #470: main's posted click on a Chromium view's own pop-up button with the app not frontmost (`popUpClick.kept:
+        // browserView`, dedicated mode): the answer says when the app brought itself to the front, as the element click's.
+        let activationPids: Set<pid_t> = [appPid, owner]
+        let selfActivation = browserViewWatchApplies(meta.popUpClick, frontmost: { frontmostPid().map(activationPids.contains) == true })
+          ? PopUpPersonSignals.live.activated(since: monotonicMilliseconds(), pids: activationPids, now: monotonicMilliseconds) : nil
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
@@ -1122,6 +1158,9 @@ extension Engine {
                              pointerPosted: { clickOrdering.pointerPosted(pids: [owner, appPid]) },
                              post: gatedPost, meta: &meta) }
           }
+        }
+        if let selfActivation {
+          noteSelfActivation(selfActivation, app: app.displayName, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) }, meta: &meta)
         }
         recordClickFocusArm(focusArm, pid: appPid, meta: meta)
       }

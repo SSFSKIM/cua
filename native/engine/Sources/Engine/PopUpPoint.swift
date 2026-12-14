@@ -442,6 +442,93 @@ func browserButtonPoint<Element>(_ hit: Element, reads: PopUpReads<Element>, sha
   return .refuse(.browserView, role: kAXButtonRole)
 }
 
+/// #470 (the coordinator's brief and ruling (a) of 2026-12-14): an element click on a Chromium view's own button that opens
+/// a menu or a bubble, the class #463's coordinate click decides (`popUpPoint`'s `.native` place, `browserButtonPoint`).
+/// Chromium brings itself to the front to show the bubble (`[NSApp activateIgnoringOtherApps:]` in
+/// `native_widget_ns_window_bridge.mm`), whatever delivers the press (the spike's run 49238486868: every element,
+/// coordinate and bare AXPress delivery, 26/26 in dedicated mode, 6/6 in shared mode left Chrome in front).
+enum BrowserPopUpElement: Equatable {
+  /// Not such a button, or a read that does not tell: main's route, unrecorded.
+  case notBrowserView
+  /// Shared mode with the app not frontmost: refused with nothing sent (`browserPopUpRefused`, `popUpClick.refused`), as
+  /// the coordinate click on it is.
+  case refuse
+  /// Main's route, recorded `popUpClick.kept: browserView` as the coordinate click's is; `watch` when the app was not
+  /// frontmost, so the answer says whether the press brought it to the front (`noteSelfActivation`).
+  case kept(watch: Bool)
+}
+
+/// The element route's reads of the class, mirroring the coordinate click's: an AXPopUpButton outside every web page
+/// (`webAreaWalk` outside) whose AXDOMClassList reads (`viewClass` answered: a Chromium view, never AppKit's); in shared
+/// mode with the app not frontmost, also an AXButton whose AXHasPopup reads true (Chrome's profile button,
+/// `browserButtonPoint`), which the coordinate click decides only then. `insideRecordedWebArea` answers from the lineage in
+/// memory (nil when it does not tell): a button the observation recorded inside a page reads nothing more. Elsewhere the
+/// pop-up button keeps main's route, recorded; the app frontmost needs no watch.
+func browserPopUpElement<Element>(_ element: Element, role: String, insideRecordedWebArea: Bool?, shared: Bool, reads: PopUpReads<Element>,
+                                  frontmost: () -> Bool) -> BrowserPopUpElement {
+  guard insideRecordedWebArea != true else { return .notBrowserView }
+  switch role {
+  case kAXPopUpButtonRole:
+    guard reads.viewClass(element) == .answered, webAreaWalk(element, role: reads.role, parent: reads.parent) == .outside else {
+      return .notBrowserView
+    }
+    if frontmost() { return .kept(watch: false) }
+    return shared ? .refuse : .kept(watch: true)
+  case kAXButtonRole:
+    guard shared, insideRecordedWebArea == false, !frontmost(), reads.hasPopup(element) == true, reads.viewClass(element) == .answered,
+          webAreaWalk(element, role: reads.role, parent: reads.parent) == .outside else { return .notBrowserView }
+    return .refuse
+  default:
+    return .notBrowserView
+  }
+}
+
+/// #470: `browserPopUpElement`'s decision applied to the element click's meta, before anything is sent: a refusal recorded
+/// (`popUpClick.refused: browserView`) and thrown as the coordinate click's (`browserPopUpRefused`); main's route kept and
+/// recorded as the coordinate click's (`popUpClick.kept: browserView`). Answers whether the click is watched after its
+/// delivery (`noteSelfActivation`).
+func applyBrowserPopUpElement(_ decision: BrowserPopUpElement, role: String, app: String, meta: inout InputMeta) throws -> Bool {
+  switch decision {
+  case .notBrowserView: return false
+  case .refuse:
+    meta.popUpClick = PopUpClickRecord(role: role, refused: .browserView)
+    throw PopUpRefusal.browserView.error(app: app)
+  case .kept(let watch):
+    meta.popUpClick = PopUpClickRecord(role: role, kept: .browserView)
+    return watch
+  }
+}
+
+/// How long after main's delivery of a click on a Chromium view's own pop-up button the app is watched for bringing
+/// itself to the front: the spike saw it 30–330 ms after the click's start (`lsappinfo front`, run 49238486868).
+let browserViewActivationWatchMs: Double = 500
+
+/// #470 (ruling (a), and ruling 1070: a raise in dedicated mode is recorded, never silent): after main's route delivered a
+/// click on a Chromium view's own pop-up button with the app not frontmost, whether the app brought itself to the front
+/// (`activated`, `PopUpPersonSignals.activated`), read at once and every `popUpOpenSampleMs` for up to
+/// `browserViewActivationWatchMs`. Seen, the meta's `popUpClick.activated` and the answer's note
+/// (`browserViewActivatedNote`), the shape #463's carried press already reports; not seen, nothing is said.
+func noteSelfActivation(_ activated: () -> Bool, app: String, now: () -> Double, sleep: (Double) -> Void, meta: inout InputMeta) {
+  let started = now()
+  while true {
+    if activated() {
+      meta.popUpClick?.activated = true
+      meta.note = browserViewActivatedNote(app: app)
+      return
+    }
+    let ms = now() - started
+    if ms >= browserViewActivationWatchMs { return }
+    sleep(min(popUpOpenSampleMs, browserViewActivationWatchMs - ms))
+  }
+}
+
+/// #470: the coordinate click's counterpart of `browserPopUpElement`'s watch: main's path kept for a Chromium view's own
+/// pop-up button (`popUpClick.kept: browserView` on an AXPopUpButton) with the app not frontmost now.
+func browserViewWatchApplies(_ record: PopUpClickRecord?, frontmost: () -> Bool) -> Bool {
+  guard let record, record.kept == .browserView, record.role == kAXPopUpButtonRole else { return false }
+  return !frontmost()
+}
+
 /// #463: a page's `<input list>` (Chrome: an AXComboBox in the page whose AXPopupValue reads `listbox` and
 /// AXAutocompleteValue `list`, 4/4; nothing else is read unless both hold), hit on itself and recorded there, with the app
 /// not frontmost: carried by the element click's route (its focus hold when the app does not believe it has focus, then
@@ -974,10 +1061,15 @@ func popUpUnconfirmed(app: String, kind: PopUpControl = .popUpButton, activated:
 }
 
 /// The note of a confirmed open whose action brought the app to the front itself (the review of 1a1956b2..5364c10b, item
-/// 1): the open stands, and the person's window is now under the app's, which cua does not undo.
-func popUpActivatedNote(app: String, kind: PopUpControl) -> String {
-  "\(app)'s \(popUpOpenedNoun(kind)) is open, but opening it brought \(app) to the front over the person's window, and cua does not take the front back from an app. Tell the person if that is in their way."
+/// 1): the open stands, and the person's window is now under the app's, which cua does not undo. #470: the same note
+/// for a Chromium view's own pop-up button that brought its app to the front (`browserViewActivatedNote`).
+func popUpActivatedNote(app: String, kind: PopUpControl, noun: String? = nil) -> String {
+  "\(app)'s \(noun ?? popUpOpenedNoun(kind)) is open, but opening it brought \(app) to the front over the person's window, and cua does not take the front back from an app. Tell the person if that is in their way."
 }
+
+/// #470: `popUpActivatedNote` for a Chromium view's own pop-up button (site information, tab search), whose press opens
+/// a menu or a bubble.
+func browserViewActivatedNote(app: String) -> String { popUpActivatedNote(app: app, kind: .popUpButton, noun: "menu or panel") }
 
 /// What a kind's control opens, for the notes.
 func popUpOpenedNoun(_ kind: PopUpControl) -> String {

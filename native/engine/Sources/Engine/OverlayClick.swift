@@ -127,6 +127,9 @@ struct OverlayTarget<Element> {
   let row: ScreenshotNode<Element>
   /// The observed window's move since the screenshot, which the identity's frame is read against.
   var shift: CGVector = .zero
+  /// #470: the identity check an element click's row is read again by just before the press, against what the token
+  /// recorded (`overlayElementIdentityRefusal`); nil reads #453's on the recorded node (`overlayIdentityRefusal`).
+  var identity: ((OverlayReads<Element>) -> OverlayRefusal?)? = nil
 }
 
 /// #453's decision at a coordinate click's point.
@@ -187,14 +190,27 @@ func overlayChain<Element>(from answered: Element, by: AppWindowSignal, reads: S
   return nil
 }
 
+/// A recorded node as the overlay's kind reads it: its role, title and subrole as the observation recorded them.
+struct OverlayPathNode: Equatable {
+  let role: String
+  let title: String?
+  let subrole: String?
+}
+
 /// The overlay's kind from the recorded path from the overlay's root down to the row (`path`: role, title, subrole as the
 /// observation recorded them), the app's page engine and the two windows' layers; nil for any other overlay.
 func overlayKind<Element>(_ path: [ScreenshotNode<Element>], by: AppWindowSignal, chromium: Bool, overLayer: Int?,
                           observedLayer: Int?) -> OverlayKind? {
+  overlayKind(path.map { OverlayPathNode(role: $0.role, title: $0.title, subrole: $0.subrole) }, by: by, chromium: chromium,
+              overLayer: overLayer, observedLayer: observedLayer)
+}
+
+/// `overlayKind` over the path's roles, titles and subroles alone (#470's element route reads them from the lineage).
+func overlayKind(_ path: [OverlayPathNode], by: AppWindowSignal, chromium: Bool, overLayer: Int?, observedLayer: Int?) -> OverlayKind? {
   switch by {
   case .popover:
     return chromium ? nil : .appKitPopover
-  case .axHit:
+  case .axHit, .element:
     guard chromium, let overLayer, let observedLayer else { return nil }
     let pages = path.filter { $0.role == "AXWebArea" }
     if !pages.isEmpty {
@@ -207,8 +223,8 @@ func overlayKind<Element>(_ path: [ScreenshotNode<Element>], by: AppWindowSignal
 }
 
 /// The label parts #453 compares, each on its own: the title, the description, and an AXStaticText's value (the record
-/// keeps no other role's value).
-private func overlayLabelParts(_ role: String) -> [StalePointLabelPart] {
+/// keeps no other role's value). #470's element route compares the same parts.
+func overlayLabelParts(_ role: String) -> [StalePointLabelPart] {
   role == "AXStaticText" ? [.title, .description, .value] : [.title, .description]
 }
 
@@ -453,7 +469,7 @@ func overlayClick<Element>(_ decision: OverlayPoint<Element>, app: String, reads
     try prepare(row)
     // The identity once more, after the owner's preparation and just before the press: a row relabelled, moved or
     // disabled meanwhile is not pressed, and #452's refusal stands.
-    if let why = overlayIdentityRefusal(target.row, shift: target.shift, reads: reads) {
+    if let why = target.identity.map({ $0(reads) }) ?? overlayIdentityRefusal(target.row, shift: target.shift, reads: reads) {
       record.refused = why
       record.note.refusedBy = (target.row.role, why.rawValue)
       return false

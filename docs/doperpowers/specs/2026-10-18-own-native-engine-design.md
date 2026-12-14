@@ -10587,6 +10587,71 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     that carry one.
   Date/Author: 2026-12-14, cursor235's builder for #695.
 
+- Decision (#697, 2026-12-14; the coordinator's brief on issue #697, from #695's medium review item 2, and the owner's
+  ruling of the same day on the typing exception): **route 3's delivery guard makes no repair that could undo a switch
+  the person made since the click's events, inside its screen-update hold as well as past its cap: it never makes the
+  person's app frontmost again after any of their input, and never raises their window back past the cap after any of
+  it nor, inside the hold, after any but typing (key down and up). It ends there, leaves the order as it is and releases
+  the hold.** Engine 0.4.15, plugin 0.33.21. `Activation.swift` (`FakeActivation.deliver`; `personTypingTypes`,
+  `secondsSinceLatestPersonInputBesidesTyping`, `ActivationSystem.secondsSincePersonInputBesidesTyping`,
+  `PersonInput.actedBesidesTyping`).
+  - The bug, measured by the dispatch-only gate `input-clock-inhold` (scripts/native-matrix/input-clock-hosted.mjs
+    `inhold`, ./input-clock-gate.sh `inhold`): main's engine and this one, the person's TextEdit in front and the AppKit
+    fixture behind it, the kit's HID click landing a set time after route 3's click's events (aimed by the events' lead
+    over the request in the cell's rows so far, recorded as it landed), each row read for 3 s by the window-order
+    sampler. Up to #695 the guard read the person's input only once the hold had released, so inside it a click into the
+    app the engine was clicking met a re-activation of the person's old app, and a click into another of their own
+    windows met an AXRaise of the one the guard keeps. Main's engine (0.4.13), run 49382413025: the person's click into
+    the fixture's window under #321's hold (`switch-app`, released about 150 ms after the events) undone 7/8, 5/7, 2/8
+    at 20, 50 and 100 ms, 0/8 at 200 and 300; into their second TextEdit window while the fixture keeps raising its own
+    (`switch-window`) 6/6, 6/7, 5/7, then 0/8 and 0/8 (7/7, 5/8, 4/8 and 7/7, 4/4, 2/7 in run 49364816943; 8/8, 5/8,
+    2/8 and 8/8, 6/7, 4/8 in 49370498778). Under main's 100 ms cap
+    (`switch-app-short`, the guard ending about 62 ms after the events) the fixture's front came 60 to 170 ms after the
+    person's click, past the guard, and nothing was undone there. The first measurement (run 49354860058) had the side
+    tool's posts 60 to 100 ms behind their aim (asyncAfter in a process with no UI): its clicks landed 70 to 400 ms
+    after the events, and the switches undone were 6 of 33 inside the hold on main and 4 of 31 on 0.4.14, none after it.
+    The side tool's posts for this pass now go by strict timers and each cell corrects its aim by the lateness seen.
+  - The change. Before each repair the guard reads `PersonInput` from its events: a re-activation (the target or the
+    bound app in front, or a menu's held activation's restore, which re-activates, `restoresByActivationOnly`) and any
+    repair past the cap wait on none of the person's input; a raise of their window inside the hold waits on none but
+    typing (`personTypingTypes`). The cap is read again after the reading, since its timer may release the hold while
+    it is taken. With nothing to repair nothing more is read. On the person's input the guard ends with `personInput`
+    and `raiseLeft`, releases the hold, and hands no after-action watch over, as past the cap before. With no input of
+    the person's every repair is as before.
+  - The typing exception (the owner's ruling, on this builder's recommendation): the brief asked for any input to stop
+    every repair inside the hold. Measured on that first cut (run 49364816943), the person's key into TextEdit 5 and 15
+    ms after the events left the click's own raise of the fixture's window over TextEdit's in 6/8 and 2/8 rows (main
+    0/8): the person who types while the agent clicks would see the agent app's window left over theirs. Typing
+    reorders no window, so inside the hold the raise is still put back unseen after it; a switch made from the keyboard
+    still counts (⌘-Tab and ⌘` bring a modifier, and any switch to the target brings it to the front, which waits on any
+    input). Past the cap, typing still stops a raise's repair, as before (logged).
+  - Hosted proof, `input-clock-inhold` on 40a165d3f (run 49382413025, engine as 0.4.15's final cut): no switch undone in
+    any cell or offset: `switch-app` kept 8/8 at 50, 100, 200 and 300 ms; `switch-window` 8/8 at every offset;
+    `switch-app-short` 8/8 and 8/8. At 20 ms in `switch-app`, 5 kept and 3 took no front at all: the person's click
+    landed 1 to 10 ms after the events, reached the fixture (its log shows the mouse down), the guard stood down on it at
+    once and re-activated nothing, and the fixture never came to the front, its window over TextEdit's with TextEdit
+    still frontmost (1 of 8 in run 49370498778, at 15 ms; 0 of 8 in 49364816943, whose clicks landed 17 ms and later).
+    Not a repair of the engine's; logged. The person typing (`type-key`, keys 1 to 44 ms after the events, the fixture
+    raising its window inside the hold after them): every row repaired after the key, none left over TextEdit (main the
+    same). No person's input (`no-person`): the hold's repairs leave nothing over TextEdit on both engines. Gates on
+    effc9e701 (the same engine, run 49370498778): engine-swift, guard-layer and input-clock-watches (#695's cells) pass;
+    #192, the plain click with nothing to repair (no new reading on that path): p50 main 95 | this 99 ms over the timing
+    turns, 91 | 95 in the cell; 96 | 94 and 92 | 96 on the first cut's run, so run-to-run noise.
+  - Unit tests (`ClickDeliveryTests`): the switch to the target inside main's hold and inside #321's, never re-activated,
+    the hold released as the guard ends, no watch handed over; a raise after the person's click inside the hold not made,
+    a repair before it standing, input before the events stopping nothing; typing inside the hold stopping no raise but
+    a re-activation, and every repair past the cap; a menu's activation-only restore waiting on typing; a raise whose
+    reading crossed the cap waiting on it too. `PersonInputTests`: the reading besides typing leaves out key down and up
+    alone. The gate's judge in test/native-matrix/input-clock-hosted.test.mjs.
+  - Review: doperpowers:review-code at medium (reviewer-medium) on 42e0538cb..02861c8c5, verdict incorrect, three
+    harness findings, all fixed (f9f6721c8): a pass needs each cell's hold (`activationClickKind`) and its early clicks
+    landing inside the hold; raise-hold rows void without a raise; the strict timer kept to this pass, since #695's
+    `popup-activate-post` was timed on the old one (its rows all went void on the first cut's run). Its re-review of the
+    typing exception (02861c8c5..742057355), four findings, all fixed (effc9e701, 40a165d3f): the menu's
+    activation-only restore, the cap read again after the reading, the short hold's click kind (`action`: the shared
+    click's own mouse down consumes the arm), and the typing cell needing repairs after the key, read from the sampler.
+  Date/Author: 2026-12-14, cursor235's builder for #697.
+
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background
   Chromium or Electron page whose target carries its own click handler is pressed by Chromium's own AXPress on that

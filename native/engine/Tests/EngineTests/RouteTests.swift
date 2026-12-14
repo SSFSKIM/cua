@@ -944,6 +944,45 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(delivery.guardMs, deliveryGuardMinimumMs)
   }
 
+  /// #697, the owner's ruling: the person typing into their own app inside the hold (their key 5 ms after the click's
+  /// events, the click's own raise of the target's window after it) reorders no window, so the hold's repair of that
+  /// raise is made as with no input; their app is still never made frontmost again after it, and past the cap their
+  /// typing stops every repair as before.
+  func testTypingInsideTheHoldStopsNoRaiseOnlyAReactivationAndEveryRepairPastTheCap() throws {
+    let typed = GuardSeam(frontmost: user)
+    typed.targetAbove = false
+    typed.personInputAt = 15
+    typed.personTyped = true
+    typed.onFrontmostRead = { if typed.clock == 20 { typed.targetAbove = true } }
+    var meta = meta()
+    try click(typed, meta: &meta)
+    var delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(typed.raises, 1, "the raise put back behind the person's window, unseen")
+    XCTAssertFalse(delivery.personInput)
+    XCTAssertFalse(delivery.raiseLeft)
+    XCTAssertEqual(delivery.guardMs, deliveryGuardMinimumMs)
+
+    let front = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    front.personInputAt = 15
+    front.personTyped = true
+    front.onFrontmostRead = { if front.clock == 20 { front.frontmost = self.target } }
+    meta = self.meta()
+    try click(front, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(front.reactivated, [], "a switch to the target may come from the keyboard: never undone")
+    XCTAssertTrue(delivery.personInput)
+
+    // 40 ms samples: the events at 40, the cap at 100, the raise found at 120 after the person's key at 60.
+    let late = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
+    late.personInputAt = 60
+    late.personTyped = true
+    meta = self.meta()
+    try click(late, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertTrue(delivery.personInput, "past the cap the raise is on the display: their typing stops the repair as before")
+    XCTAssertEqual(late.repairsOutsideHold, 0)
+  }
+
   /// A restore that blocks past the cap (an AXRaise waiting out its timeout): the guard ends there, on what the order
   /// is after the restore, and repairs nothing more.
   func testARestoreThatBlocksPastTheCapEndsOnTheOrderItLeft() throws {
@@ -2098,6 +2137,8 @@ final class GuardSeam {
   /// When the person's input came, on the fake clock (#697: a switch at a moment inside the hold); when set, the reading
   /// is the time since it once the clock has reached it, else none.
   var personInputAt: Double?
+  /// The person's input is typing alone (`personTypingTypes`): the reading without it answers none.
+  var personTyped = false
   /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
   var secondsSincePress: Double = 1_000
   /// Where the cursor is (every watch's move, `PersonInput`); none by default.
@@ -2214,10 +2255,12 @@ final class GuardSeam {
       return self.frontmost
     }
     system.keyFocus = { self.keyFocus }
-    system.secondsSincePersonInput = {
+    let personInput = {
       guard let at = self.personInputAt else { return self.secondsSincePersonInput }
       return self.clock >= at ? (self.clock - at) / 1000 : 1_000
     }
+    system.secondsSincePersonInput = personInput
+    system.secondsSincePersonInputBesidesTyping = { self.personTyped ? 1_000 : personInput() }
     system.secondsSincePress = { self.secondsSincePress }
     system.cursorLocation = { self.cursorLocation }
     system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }

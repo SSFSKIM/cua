@@ -178,7 +178,8 @@ function inholdRows({spoil} = {}) {
     for (let rep = 1; rep <= cell.offsets.length * cell.perOffset; rep++) {
       const offset = cell.offsets[(rep - 1) % cell.offsets.length];
       const row = {cell: name, rep, offset, answer: {ok: true, delivery: {postedAt: rep, releasedAt: rep + 150, personInput: Boolean(cell.person) && offset < 150}}};
-      if (cell.person) Object.assign(row, {offsetMs: offset + 3, inHold: offset < 150, switch: {switched: true, kept: true, undone: false}});
+      if (cell.person) Object.assign(row, {offsetMs: offset + 3, inHold: offset < 150});
+      if (cell.person && cell.person !== 'key') row.switch = {switched: true, kept: true, undone: false};
       else row.end = {front: 1, fixtureAbove: false};
       rows.push(spoil?.(row) ?? row);
     }
@@ -195,9 +196,8 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('main switch-app @50 ms: undone 8/8'));
   const typed = summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, switch: undefined, end: {front: 1, fixtureAbove: r.rep <= 3}} : r)}));
-  const cost = judgeInhold({}, typed);
-  assert.equal(cost.result, 'PASS', 'the typing cell is reported, never judged');
-  assert.ok(cost.why.includes('type-key @5 ms (cost, not judged): the click\'s raise left over TextEdit in main -/-, branch 1/8'));
+  assert.equal(judgeInhold({}, typed).why[0], 'type-key @5 ms: the fixture left over TextEdit in 1 of 8 rows',
+    'the person typing: the click\'s raise is still put behind their window inside the hold');
   const undone = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-window' && r.rep === 2 ? {...r, switch: {switched: true, kept: false, undone: true}} : r)}));
   assert.equal(judgeInhold({}, undone).why[0], 'switch-window @50 ms: the person\'s switch undone in 1 of 8 rows');
   const left = summarizeInhold(inholdRows({spoil: r => (r.cell === 'no-person' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));

@@ -749,15 +749,15 @@ export const fixtureClick = frame => ({x: frame.x + frame.width - 40, y: frame.y
 /// an observation completes after its 5 s debounce). `hold`: the activation's click each row must have made (its kind in
 /// the meta), so the cell runs the hold it names; `inHoldAt`: the offsets whose clicks must land inside the hold (the
 /// hold's release, from the events) in enough rows for a verdict, so a pass exercises the guard inside its hold and not
-/// only the after-action watch after it. `type-key` (`cost`, reported and never judged): the person typing,
-/// a key into TextEdit just after the events, before the click's own raise of the fixture's window is repaired: whether
-/// that raise is left over TextEdit's window.
+/// only the after-action watch after it. `type-key` (the owner's ruling on #697): the person typing, a key into TextEdit
+/// just after the events, while the click's own raises of the fixture's window go on inside the hold: typing reorders
+/// no window, so the hold still puts them behind TextEdit's and none is left over it.
 export const INHOLD_CELLS = Object.freeze({
   'switch-app': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'fixture', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 8_000},
   'switch-app-short': {fixture: ['plain', {}], hold: 'inertOutside', person: 'fixture', offsets: [20, 50], inHoldAt: [20], perOffset: 8, quietMs: 8_000},
   'no-person': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: null, offsets: [null], perOffset: 8, quietMs: 3_000},
   'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: 'second', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 3_000},
-  'type-key': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30], perOffset: 8, quietMs: 3_000, cost: true},
+  'type-key': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30], inHoldAt: [5, 15, 30], perOffset: 8, quietMs: 3_000},
 });
 const INHOLD_WATCH_MS = 3_000;
 /// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it, as they
@@ -814,7 +814,7 @@ export function summarizeInhold(rows, ends = []) {
   for (const row of rows) {
     const key = row.offset == null ? 'none' : String(row.offset);
     const c = (cells[row.cell] ??= {})[key] ??= {rows: 0, voided: 0, errors: 0, kept: 0, undone: 0, reverted: 0, notSwitched: 0, inHold: 0,
-      guardPersonInput: 0, leftAbove: 0, watchEnds: {}, offsets: [], releases: [], firstRepairs: [], voids: {}};
+      guardPersonInput: 0, leftAbove: 0, repairAfterInput: 0, watchEnds: {}, offsets: [], releases: [], firstRepairs: [], voids: {}};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
     c.rows++;
@@ -823,6 +823,7 @@ export function summarizeInhold(rows, ends = []) {
     if (row.offsetMs != null) c.offsets.push(row.offsetMs);
     if (d.releasedAt && d.postedAt) c.releases.push(d.releasedAt - d.postedAt);
     if (d.restoreLatencyMs != null) c.firstRepairs.push(d.restoreLatencyMs);
+    if (row.offsetMs != null && d.restoreLatencyMs != null && d.restoreLatencyMs > row.offsetMs) c.repairAfterInput++;
     if (row.inHold) c.inHold++;
     if (row.switch) {
       if (row.switch.kept) c.kept++; else c.undone++;
@@ -853,17 +854,14 @@ export function judgeInhold(main, branch) {
       const key = offset == null ? 'none' : String(offset);
       const b = branch?.[name]?.[key];
       const need = cell.person ? INHOLD_MIN_ROWS : Math.ceil(cell.perOffset * 3 / 4);
-      if (cell.cost) {
-        notes.push(`${name} @${key} ms (cost, not judged): the click's raise left over TextEdit in main ${main?.[name]?.[key]?.leftAbove ?? '-'}/${main?.[name]?.[key]?.rows ?? '-'}, branch ${b?.leftAbove ?? '-'}/${b?.rows ?? '-'}`);
-        continue;
-      }
       if (!b || b.rows < need) { unsure.push(`${name} @${key}: ${b?.rows ?? 0} rows carried a decision (${need} needed; ${b?.voided ?? 0} void, ${b?.errors ?? 0} errors)`); continue; }
       if (cell.inHoldAt?.includes(offset) && b.inHold < need) unsure.push(`${name} @${key}: the person's click landed inside the hold in ${b.inHold} of ${b.rows} rows (${need} needed)`);
-      if (cell.person && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
-      if (!cell.person && b.leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
+      if (cell.person && cell.person !== 'key' && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
+      if ((!cell.person || cell.person === 'key') && b.leftAbove) fails.push(`${name}${offset == null ? '' : ` @${key} ms`}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
       if (!cell.person && b.guardPersonInput) fails.push(`${name}: the engine's own click read as the person's in ${b.guardPersonInput} of ${b.rows} rows`);
       const m = main?.[name]?.[key];
-      if (m && cell.person) notes.push(`main ${name} @${key} ms: undone ${m.undone}/${m.rows}`);
+      if (m && cell.person === 'key') notes.push(`main ${name} @${key} ms: left over TextEdit ${m.leftAbove}/${m.rows}`);
+      else if (m && cell.person) notes.push(`main ${name} @${key} ms: undone ${m.undone}/${m.rows}`);
     }
   }
   if (fails.length) return {result: 'FAIL', why: [...fails, ...unsure, ...notes]};
@@ -995,15 +993,15 @@ function judgeInholdAll({out, logFile}) {
     `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
     `- the branch's after-action watch ends read from the engine's log: ${ends.length}`, '',
     'Offsets: the person\'s click (or key) from the click\'s events (ms, min / median / max); release: the hold\'s release from the events; first repair: the guard\'s first repair inside the hold, from the events.', '',
-    '| cell | offset | engine | rows | void/errors | kept | undone | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+    '| cell | offset | engine | rows | void/errors | kept | undone | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair | first repair after the input |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
     for (const offset of cell.offsets) {
       const key = offset == null ? 'none' : String(offset);
       for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
         const c = cells[name]?.[key];
         if (!c) continue;
-        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} | ${c.firstRepairs?.join(' / ') ?? '-'} |`);
+        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} | ${c.firstRepairs?.join(' / ') ?? '-'} | ${c.repairAfterInput} |`);
       }
     }
   }

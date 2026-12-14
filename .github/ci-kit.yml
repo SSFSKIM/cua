@@ -771,8 +771,9 @@ gates:
   # window under #321's hold (held until the order reads back) and under main's 100 ms cap (20 and 50 ms), and into the
   # person's second TextEdit window while the fixture keeps raising its own; the person's choice stands at the end of a
   # 3 s watch every time. With no person's input the hold's repair of the fixture's raise leaves nothing over TextEdit.
-  # The cost of standing down, reported and not judged: the person's key into TextEdit 5 to 30 ms after the events, and
-  # whether the click's own raise is then left over their window. Dispatch only: `ci-gate <sha> --gates input-clock-inhold`.
+  # The person typing, a key into TextEdit 5 to 30 ms after the events: the click's own raises are still put behind
+  # their window inside the hold (the owner's ruling), none left over it. Dispatch only:
+  # `ci-gate <sha> --gates input-clock-inhold`.
   - name: input-clock-inhold
     on: [dispatch]
     lane: hosted-macos

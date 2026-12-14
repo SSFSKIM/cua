@@ -538,9 +538,10 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     user's, from that sample to the one that read the order back after the last (to the guard's end when none did), and
     whether the order had not read back by the hold's release;
     past the hold's cap the guard repairs on until 1 s after the events (repairedAfterRelease); inside the hold or past
-    it, it makes no repair once the person gave input since the events and ends there (#697; personInput), so a switch
-    they make is never undone (`PersonInput` since #695: an event of a type their devices produce, or the cursor more
-    than 4 pt from where it was; never the HID state's any-type reading); holdStartedAt, releasedAt and postedAt are Unix ms on one clock, the hold's start
+    it, once the person gave input since the events it never makes their app frontmost again, nor raises their window
+    back past the cap or, inside the hold, after any input but typing (key down and up), and ends there (#697;
+    personInput), so a switch they make is never undone (`PersonInput` since #695: an event of a type their devices
+    produce, or the cursor more than 4 pt from where it was; never the HID state's any-type reading); holdStartedAt, releasedAt and postedAt are Unix ms on one clock, the hold's start
     (the activation's when the action ran it, else the guard's own) read as releasedAt less the hold's monotonic span, so
     a sitting can tell a raise before the hold (on the display) from one inside it, and postedAt the events' post;
     afterActionRepairs: on every input result and every observation of a connection once its after-action watch has

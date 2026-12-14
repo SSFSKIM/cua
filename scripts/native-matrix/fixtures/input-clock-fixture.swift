@@ -3,7 +3,8 @@
 // after the action, so route 3's delivery guard, the after-action watch and #458/#463's pop-up restore have something
 // to repair or report.
 //
-//   input-clock-fixture --log <file> --mode <mode> [--x <n> --y <n>] [--menu-close-ms <n>]
+//   input-clock-fixture --log <file> --mode <mode> [--x <n> --y <n>] [--menu-close-ms <n>] [--raise-from-ms <n>]
+//                       [--raise-ms <n>] [--raise-every-ms <n>] [--raise-after-ms <n>]
 //
 // The window holds a target view that accepts first mouse (route 3's coordinate click; its AXActivationPoint is its
 // centre, so route 3 posts its inert click outside the frame, as the guard-layer fixture's), an NSButton "Press" (the
@@ -11,10 +12,14 @@
 // "Choice" (#458's pop-up click). Its menu closes itself `--menu-close-ms` after it opens (900 by default).
 //
 //   plain           nothing more
-//   raise-hold      ordered to the front every 20 ms for 1.5 s once the app becomes active while another app is in front
-//                   (a raise outlasting the delivery guard's hold, which the guard and then the after-action watch repair)
-//   popup-raise     the window ordered to the front once, 60 ms after the pop-up's menu opens (the restore's case)
-//   popup-activate  the app activated (NSApp.activate) 60 ms after the pop-up's menu opens (#463's `activated` case)
+//   raise-hold      once the app becomes active while another app is in front, ordered to the front every `--raise-every-ms`
+//                   (20) from `--raise-from-ms` (0) for `--raise-ms` (1500) after it: from 0, a raise outlasting the
+//                   delivery guard's hold, which the guard repairs; from later, raises after the guard has settled, which
+//                   the after-action watch repairs
+//   popup-raise     the window ordered to the front once, `--raise-after-ms` (60) after the pop-up's menu opens (the
+//                   restore's case)
+//   popup-activate  the app activated (NSApp.activate) `--raise-after-ms` after the pop-up's menu opens (#463's
+//                   `activated` case)
 //
 // Log lines (JSON; `t` Unix ms): ready {pid, frame, target, button, field, popup} in global top-left coordinates; view
 // {kind: down|up}; press; menu {state: open|close}; raised; activateCall; active {state: become|resign, front}.
@@ -32,6 +37,10 @@ do {
 }
 let mode = options["mode"] ?? "plain"
 let menuCloseMs = Double(options["menu-close-ms"] ?? "") ?? 900
+let raiseFromMs = Double(options["raise-from-ms"] ?? "") ?? 0
+let raiseMs = Double(options["raise-ms"] ?? "") ?? 1_500
+let raiseEveryMs = Double(options["raise-every-ms"] ?? "") ?? 20
+let raiseAfterMs = Double(options["raise-after-ms"] ?? "") ?? 60
 let logPath = options["log"] ?? "/tmp/input-clock-fixture.jsonl"
 FileManager.default.createFile(atPath: logPath, contents: nil)
 let logHandle = FileHandle(forWritingAtPath: logPath)!
@@ -74,7 +83,7 @@ final class Actions: NSObject, NSMenuDelegate {
     RunLoop.main.add(close, forMode: .common)
     closeTimer = close
     guard mode == "popup-raise" || mode == "popup-activate" else { return }
-    let act = Timer(timeInterval: 0.06, repeats: false) { [weak self] _ in
+    let act = Timer(timeInterval: raiseAfterMs / 1000, repeats: false) { [weak self] _ in
       if mode == "popup-raise" {
         self?.window?.orderFrontRegardless()
         log(["event": "raised"])
@@ -125,13 +134,18 @@ center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: n
   let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
   log(["event": "active", "state": "become", "front": front.map { Int($0) } ?? -1])
   guard front != getpid(), mode == "raise-hold" else { return }
-  let until = Date().addingTimeInterval(1.5)
+  let from = Date().addingTimeInterval(raiseFromMs / 1000), until = from.addingTimeInterval(raiseMs / 1000)
   raiseTimer?.invalidate()
-  raiseTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { timer in
-    if Date() > until { timer.invalidate(); return }
+  var raises = 0
+  let timer = Timer(timeInterval: raiseEveryMs / 1000, repeats: true) { timer in
+    let now = Date()
+    if now > until { timer.invalidate(); log(["event": "raised", "count": raises]); return }
+    guard now >= from else { return }
     window.orderFrontRegardless()
+    raises += 1
   }
-  log(["event": "raised"])
+  RunLoop.main.add(timer, forMode: .common)
+  raiseTimer = timer
 }
 center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
   log(["event": "active", "state": "resign"])

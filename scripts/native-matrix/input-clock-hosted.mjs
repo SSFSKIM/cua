@@ -60,8 +60,12 @@ const CHROME_KEEP_RUNNING = Object.freeze(['--disable-background-timer-throttlin
 export const REPS = 10, PERSON_REPS = 5;
 // Quiet before each action (route 4's idle check needs a second with no press), and the window read after its answer.
 const QUIET_MS = 1_200, SETTLE_MS = 1_300;
-export const ACTIONS = Object.freeze(['idle', 'person-key', 'person-click', 'person-move', 'r3-shared', 'r3-dedicated', 'r3-raise', 'type-text',
-  'press-key', 'ax-press', 'popup', 'popup-raise', 'route4']);
+export const ACTIONS = Object.freeze(['idle', 'person-key', 'person-key-hold', 'person-key-fast', 'person-click', 'person-move',
+  'make-hidSource', 'make-sessionSource', 'make-privateSource', 'make-nilEvent', 'make-nsAppKit', 'make-nsMouse', 'gaps-hidSource',
+  'observe', 'r3-shared', 'r3-dedicated', 'r3-raise', 'gaps-click', 'type-text', 'gaps-type-text', 'press-key', 'ax-press', 'popup', 'popup-raise', 'route4']);
+/// The gaps rows' moments (ms from the row's start): which gap since the last one lets the next post its null event.
+export const GAP_OFFSETS = Object.freeze([0, 500, 1_500, 3_500, 6_500, 10_500, 15_500]);
+const GAPS_WINDOW_MS = 16_500;
 const FIXTURE_MODE = Object.freeze({'r3-raise': 'raise-hold', 'popup-raise': 'popup-raise'});
 /// The input types #683's menu-press watch reads (native/engine Activation.swift `menuPressInputTypes`).
 export const MENU_PRESS_TYPES = Object.freeze([10, 11, 12, 1, 2, 3, 4, 25, 26, 22, 18, 19, 20, 29, 30, 31]);
@@ -158,121 +162,162 @@ export function answerOf(result, error) {
   };
 }
 
+// The stage both passes share: the fixture app and the side tool built into the run's scratch, the person's TextEdit in front
+// at PERSON_FRAME, the engine's clients by desktop mode, the fixture launched by mode, and Chrome for Testing on demand.
+async function stageApps({scratch, home, report}) {
+  const st = {fixture: null, server: null, chromePid: null, chrome: null, clients: {}, tool: null};
+  st.engine = engineFor(home);
+  report.engine = {build: st.engine.installed.build, engineVersion: st.engine.installed.engineVersion};
+  report.os = execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim();
+  st.app = buildApp({scratch, source: FIXTURE, name: 'InputClock', bundleId: BUNDLE_ID, executable: 'input-clock-fixture'});
+  const toolPath = join(scratch, 'input-clock-tool');
+  execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', toolPath, TOOL], {stdio: 'inherit', timeout: 300_000});
+  st.tool = startTool(toolPath);
+  typingAidsOff();
+  const document = join(scratch, 'person.txt');
+  fs.writeFileSync(document, '');
+  execFileSync('/usr/bin/open', ['-a', 'TextEdit', document], {stdio: 'ignore', timeout: 15_000});
+  st.person = await waitFor(() => { const f = frontmostProcess(); return f?.bundleId === TEXTEDIT_BUNDLE_ID && f.pid; }, 'TextEdit did not come to the front');
+  await sleep(1_000);
+  report.personPlaced = await st.tool.ask({op: 'place', pid: st.person, frame: PERSON_FRAME});
+  st.personFront = () => frontmostProcess()?.pid === st.person;
+  st.bringPerson = async () => {
+    execFileSync('/usr/bin/open', ['-a', 'TextEdit'], {stdio: 'ignore', timeout: 15_000});
+    await waitFor(st.personFront, 'TextEdit did not come back to the front', 10_000);
+  };
+  const open = appPath => execFileSync('/usr/bin/open', st.engine.underHome(['-a', appPath]), {stdio: 'ignore', timeout: 15_000});
+  st.client = desktop => (st.clients[desktop] ??= desktop === 'shared' ? st.engine.newClient()
+    : createEngineClient({nodeRepl: engineNodeRepl({open}), appPath: st.engine.installed.bundlePath, desktop}));
+  st.resetClients = () => { for (const k of Object.keys(st.clients)) { try { st.clients[k].close(); } catch {} delete st.clients[k]; } };
+  const screenshots = join(scratch, 'screenshots');
+  fs.mkdirSync(screenshots, {recursive: true});
+  st.observe = async (desktop, target) => {
+    const {result} = await st.client(desktop).execute('get_app_state', {app: target, includeScreenshot: true, outputDirectory: screenshots});
+    const url = result?.screenshot?.url;
+    if (typeof url === 'string' && url.startsWith('file:')) fs.rmSync(fileURLToPath(url), {force: true});
+    return result;
+  };
+  st.call = async (desktop, method, args, lineage) => {
+    try { return {result: (await st.client(desktop).execute(method, args, {lineage})).result}; } catch (error) { return {error}; }
+  };
+  st.launchFixture = async (mode, extra = {}) => {
+    if (st.fixture) { try { process.kill(st.fixture.pid); } catch {} await sleep(800); }
+    const key = `${mode}${Object.entries(extra).map(([k, v]) => `-${k}${v}`).join('')}`;
+    const log = join(scratch, `fixture-${key}.jsonl`);
+    execFileSync('/usr/bin/open', ['-n', '-g', '-a', st.app, '--args', '--log', log, '--mode', mode, '--x', String(FIXTURE_AT.x), '--y', String(FIXTURE_AT.y),
+      ...Object.entries(extra).flatMap(([k, v]) => [`--${k}`, String(v)])], {stdio: 'ignore', timeout: 15_000});
+    const ready = await waitFor(() => readLines(log).find(r => r.event === 'ready'), `the ${mode} fixture did not start`);
+    st.fixture = {mode, key, log, pid: ready.pid, ready};
+    await sleep(500);
+    if (!st.personFront()) await st.bringPerson();
+    return st.fixture;
+  };
+  st.fixtureLog = () => (st.fixture ? readLines(st.fixture.log) : []);
+  st.menuOpen = () => st.fixtureLog().filter(r => r.event === 'menu').at(-1)?.state === 'open';
+  st.chromeStage = async () => {
+    if (st.chrome) return st.chrome;
+    const placed = await placeChromeForTesting();
+    report.chrome = placed.version;
+    st.server = await pageServer();
+    const userDataDir = join(scratch, 'chrome-user-data');
+    fs.mkdirSync(join(userDataDir, 'Default'), {recursive: true, mode: 0o700});
+    fs.writeFileSync(join(userDataDir, 'Default', 'Preferences'), JSON.stringify(chromePreferences()), {mode: 0o600});
+    const args = chromeArgs({userDataDir, url: st.server.url, placement: CHROME_FRAME});
+    args.splice(-1, 0, ...CHROME_KEEP_RUNNING);
+    execFileSync('/usr/bin/open', ['-n', '-g', '-a', placed.appPath, '--args', ...args], {stdio: 'ignore', timeout: 30_000});
+    await waitFor(() => st.server.events.some(e => e.type === 'load'), 'the page did not report its load in Chrome for Testing', 180_000);
+    st.chromePid = await waitFor(() => runningApps(CHROME_FOR_TESTING_BUNDLE_ID)[0]?.pid, 'Chrome for Testing did not register');
+    await sleep(1_000);
+    if (!st.personFront()) await st.bringPerson();
+    st.chrome = {app: placed.appPath};
+    return st.chrome;
+  };
+  st.cleanup = async () => {
+    for (const c of Object.values(st.clients)) { try { c.close(); } catch {} }
+    if (st.fixture) { try { process.kill(st.fixture.pid); } catch {} }
+    if (st.chromePid) { try { process.kill(st.chromePid); } catch {} }
+    st.tool?.stop();
+    await st.server?.close();
+    stopEngine();
+  };
+  return st;
+}
+
+const imagePoint = (shot, p) => {
+  const win = shot?.window?.frame, image = shot?.screenshot;
+  if (!win || !image) throw new Error('no observation frame or screenshot');
+  return {x: Math.floor((p.x - win.x) * image.width / win.width), y: Math.floor((p.y - win.y) * image.height / win.height)};
+};
+const centre = r => ({x: r.x + r.width / 2, y: r.y + r.height / 2});
+
 async function diagnose({out, only}) {
   assertGithubHosted(process.env, process.platform, 'the input-clock diagnosis');
   const {scratch, home, report, finish} = stage({name: 'input-clock-diagnose', issue: 695, out});
   Object.assign(report, {rows: []});
-  let engine = null, tool = null, fixture = null, server = null, chromePid = null;
-  const clients = {};
+  let st = null;
   try {
-    engine = engineFor(home);
-    report.engine = {build: engine.installed.build, engineVersion: engine.installed.engineVersion};
-    report.os = execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim();
-    const app = buildApp({scratch, source: FIXTURE, name: 'InputClock', bundleId: BUNDLE_ID, executable: 'input-clock-fixture'});
-    const toolPath = join(scratch, 'input-clock-tool');
-    execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', toolPath, TOOL], {stdio: 'inherit', timeout: 300_000});
-    tool = startTool(toolPath);
-    typingAidsOff();
-    const document = join(scratch, 'person.txt');
-    fs.writeFileSync(document, '');
-    execFileSync('/usr/bin/open', ['-a', 'TextEdit', document], {stdio: 'ignore', timeout: 15_000});
-    const person = await waitFor(() => { const f = frontmostProcess(); return f?.bundleId === TEXTEDIT_BUNDLE_ID && f.pid; }, 'TextEdit did not come to the front');
-    await sleep(1_000);
-    report.personPlaced = await tool.ask({op: 'place', pid: person, frame: PERSON_FRAME});
-    const personFront = () => frontmostProcess()?.pid === person;
-    const bringPerson = async () => {
-      execFileSync('/usr/bin/open', ['-a', 'TextEdit'], {stdio: 'ignore', timeout: 15_000});
-      await waitFor(personFront, 'TextEdit did not come back to the front', 10_000);
-    };
-    const open = appPath => execFileSync('/usr/bin/open', engine.underHome(['-a', appPath]), {stdio: 'ignore', timeout: 15_000});
-    const client = desktop => (clients[desktop] ??= desktop === 'shared' ? engine.newClient()
-      : createEngineClient({nodeRepl: engineNodeRepl({open}), appPath: engine.installed.bundlePath, desktop}));
-    const resetClients = () => { for (const k of Object.keys(clients)) { try { clients[k].close(); } catch {} delete clients[k]; } };
-    const screenshots = join(scratch, 'screenshots');
-    fs.mkdirSync(screenshots, {recursive: true});
-    const observe = async (desktop, target) => {
-      const {result} = await client(desktop).execute('get_app_state', {app: target, includeScreenshot: true, outputDirectory: screenshots});
-      return result;
-    };
-    const imagePoint = (shot, p) => {
-      const win = shot?.window?.frame, image = shot?.screenshot;
-      if (!win || !image) throw new Error('no observation frame or screenshot');
-      return {x: Math.floor((p.x - win.x) * image.width / win.width), y: Math.floor((p.y - win.y) * image.height / win.height)};
-    };
-    const centre = r => ({x: r.x + r.width / 2, y: r.y + r.height / 2});
-
-    const launchFixture = async mode => {
-      if (fixture) { try { process.kill(fixture.pid); } catch {} await sleep(800); }
-      const log = join(scratch, `fixture-${mode}.jsonl`);
-      execFileSync('/usr/bin/open', ['-n', '-g', '-a', app, '--args', '--log', log, '--mode', mode, '--x', String(FIXTURE_AT.x), '--y', String(FIXTURE_AT.y)],
-        {stdio: 'ignore', timeout: 15_000});
-      const ready = await waitFor(() => readLines(log).find(r => r.event === 'ready'), `the ${mode} fixture did not start`);
-      fixture = {mode, log, pid: ready.pid, ready};
-      await sleep(500);
-      if (!personFront()) await bringPerson();
-      return fixture;
-    };
-    const menuOpen = () => { const menus = readLines(fixture.log).filter(r => r.event === 'menu'); return menus.at(-1)?.state === 'open'; };
-
-    let chrome = null;
-    const chromeStage = async () => {
-      if (chrome) return chrome;
-      const placed = await placeChromeForTesting();
-      report.chrome = placed.version;
-      server = await pageServer();
-      const userDataDir = join(scratch, 'chrome-user-data');
-      fs.mkdirSync(join(userDataDir, 'Default'), {recursive: true, mode: 0o700});
-      fs.writeFileSync(join(userDataDir, 'Default', 'Preferences'), JSON.stringify(chromePreferences()), {mode: 0o600});
-      const args = chromeArgs({userDataDir, url: server.url, placement: CHROME_FRAME});
-      args.splice(-1, 0, ...CHROME_KEEP_RUNNING);
-      execFileSync('/usr/bin/open', ['-n', '-g', '-a', placed.appPath, '--args', ...args], {stdio: 'ignore', timeout: 30_000});
-      await waitFor(() => server.events.some(e => e.type === 'load'), 'the page did not report its load in Chrome for Testing', 180_000);
-      chromePid = await waitFor(() => runningApps(CHROME_FOR_TESTING_BUNDLE_ID)[0]?.pid, 'Chrome for Testing did not register');
-      await sleep(1_000);
-      if (!personFront()) await bringPerson();
-      chrome = {app: placed.appPath};
-      return chrome;
-    };
-
-    // One action: its observation first (outside the window), then the request; -> {result, error}.
+    st = await stageApps({scratch, home, report});
+    const {tool, app} = st;
+    // One action: its observation first (outside the window), then the request; -> {run: () => {result, error}}.
     const act = async action => {
-      const call = async (desktop, method, args, lineage) => {
-        try { return {result: (await client(desktop).execute(method, args, {lineage})).result}; } catch (error) { return {error}; }
-      };
-      const f = fixture?.ready;
+      const f = st.fixture?.ready;
       switch (action) {
-        case 'idle': return {pre: null, run: async () => ({result: null})};
-        case 'person-key': return {pre: null, run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0}); await sleep(120); return {result: null}; }};
-        case 'person-click': return {pre: null, run: async () => { await tool.ask({op: 'post', kind: 'click', afterMs: 0, ...PERSON_CLICK}); await sleep(150); return {result: null}; }};
-        case 'person-move': return {pre: null, run: async () => {
+        case 'idle': return {run: async () => ({result: null})};
+        case 'person-key': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0}); await sleep(120); return {result: null}; }};
+        case 'person-click': return {run: async () => { await tool.ask({op: 'post', kind: 'click', afterMs: 0, ...PERSON_CLICK}); await sleep(150); return {result: null}; }};
+        case 'person-key-hold': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0, holdMs: 150}); await sleep(250); return {result: null}; }};
+        case 'person-key-fast': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0, holdMs: 0.25}); await sleep(100); return {result: null}; }};
+        case 'make-hidSource': case 'make-sessionSource': case 'make-privateSource': case 'make-nilEvent': case 'make-nsAppKit': case 'make-nsMouse':
+          return {run: async () => { await tool.ask({op: 'make', what: action.slice(5)}); return {result: null}; }};
+        case 'gaps-hidSource': return {window: GAPS_WINDOW_MS, run: async () => {
+          const t0 = Date.now();
+          for (const at of GAP_OFFSETS) { await sleep(Math.max(0, t0 + at - Date.now())); await tool.ask({op: 'make', what: 'hidSource'}); }
+          return {result: null};
+        }};
+        case 'observe': return {run: async () => { try { await st.observe('shared', app); return {result: null}; } catch (error) { return {error}; } }};
+        case 'gaps-click': case 'gaps-type-text': {
+          const shot = await st.observe('shared', app);
+          const point = imagePoint(shot, centre(f.target));
+          return {window: GAPS_WINDOW_MS, run: async () => {
+            const t0 = Date.now(), answers = [];
+            for (const at of GAP_OFFSETS) {
+              await sleep(Math.max(0, t0 + at - Date.now()));
+              const sent = Date.now() - t0;
+              const r = action === 'gaps-click' ? await st.call('shared', 'click', {app, ...point}, shot.lineage) : await st.call('shared', 'type_text', {app, text: 'a'}, shot.lineage);
+              answers.push({sent, ok: !r.error, errorName: r.error?.errorName ?? null});
+            }
+            return {result: null, answers};
+          }};
+        }
+        case 'person-move': return {run: async () => {
           const c = await tool.ask({op: 'cursor'});
           await tool.ask({op: 'post', kind: 'move', afterMs: 0, x: c.x ?? 300, y: c.y ?? 300}); await sleep(120); return {result: null};
         }};
         case 'r3-shared': case 'r3-raise': case 'r3-dedicated': case 'popup': case 'popup-raise': {
           const desktop = action === 'r3-dedicated' ? 'dedicated' : 'shared';
-          const shot = await observe(desktop, app);
+          const shot = await st.observe(desktop, app);
           const point = imagePoint(shot, centre(action.startsWith('popup') ? f.popup : f.target));
-          return {pre: shot, run: () => call(desktop, 'click', {app, ...point}, shot.lineage)};
+          return {run: () => st.call(desktop, 'click', {app, ...point}, shot.lineage)};
         }
         case 'ax-press': {
-          const shot = await observe('shared', app);
+          const shot = await st.observe('shared', app);
           const node = (shot.nodes ?? []).find(n => n?.role === 'AXButton' && /Press/.test(`${n.title ?? ''} ${n.label ?? ''} ${n.description ?? ''}`));
           if (!node?.token) throw new Error('no Press button in the observation');
-          return {pre: shot, run: () => call('shared', 'click', {app, element: node.token}, shot.lineage)};
+          return {run: () => st.call('shared', 'click', {app, element: node.token}, shot.lineage)};
         }
         case 'type-text': {
-          const shot = await observe('shared', app);
-          return {pre: shot, run: () => call('shared', 'type_text', {app, text: 'abc'}, shot.lineage)};
+          const shot = await st.observe('shared', app);
+          return {run: () => st.call('shared', 'type_text', {app, text: 'abc'}, shot.lineage)};
         }
         case 'press-key': {
-          const shot = await observe('shared', app);
-          return {pre: shot, run: () => call('shared', 'press_key', {app, key: 'Right'}, shot.lineage)};
+          const shot = await st.observe('shared', app);
+          return {run: () => st.call('shared', 'press_key', {app, key: 'Right'}, shot.lineage)};
         }
         case 'route4': {
-          const shot = await observe('shared', chrome.app);
+          const shot = await st.observe('shared', st.chrome.app);
           const target = pageTarget(shot);
           if (!target) throw new Error('the page was not found in Chrome for Testing\'s observation');
-          return {pre: shot, run: () => call('shared', 'click', {app: chrome.app, ...target}, shot.lineage)};
+          return {run: () => st.call('shared', 'click', {app: st.chrome.app, ...target}, shot.lineage)};
         }
         default: throw new Error(`no action ${action}`);
       }
@@ -280,28 +325,33 @@ async function diagnose({out, only}) {
 
     const actions = only ? ACTIONS.filter(a => only.includes(a)) : ACTIONS;
     for (const action of actions) {
-      resetClients();
-      if (action === 'route4') await chromeStage();
-      else if (!fixture || fixture.mode !== (FIXTURE_MODE[action] ?? 'plain')) await launchFixture(FIXTURE_MODE[action] ?? 'plain');
-      const reps = action.startsWith('person-') ? PERSON_REPS : REPS;
+      st.resetClients();
+      if (action === 'route4') await st.chromeStage();
+      else if (!st.fixture || st.fixture.mode !== (FIXTURE_MODE[action] ?? 'plain')) await st.launchFixture(FIXTURE_MODE[action] ?? 'plain');
+      const reps = action.startsWith('gaps-') ? 2 : action.startsWith('person-') || action.startsWith('make-') ? PERSON_REPS : REPS;
       for (let rep = 0; rep <= reps; rep++) {  // rep 0 warms up and is not counted
         const row = {action, rep, ...(rep === 0 ? {warmup: true} : {})};
         try {
-          if (fixture && menuOpen()) await waitFor(() => !menuOpen(), 'the fixture\'s menu did not close', 5_000);
-          if (!personFront()) { await bringPerson(); row.personBroughtBack = true; }
+          if (st.fixture && st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
+          if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
           const step = await act(action);
           await sleep(QUIET_MS);
-          row.frontBefore = personFront();
+          row.frontBefore = st.personFront();
           const startedAt = Date.now();
-          const {result, error} = await step.run();
+          const {result, error, answers} = await step.run();
           const answeredAt = Date.now();
-          await sleep(SETTLE_MS);
+          await sleep(step.window ? Math.max(0, startedAt + step.window - Date.now()) : SETTLE_MS);
           row.ms = answeredAt - startedAt;
           if (result !== null || error) row.answer = answerOf(result, error);
-          const {events} = await tool.ask({op: 'events', from: startedAt, to: answeredAt + SETTLE_MS - 20});
+          if (answers) row.answers = answers;
+          const to = step.window ? startedAt + step.window : answeredAt + SETTLE_MS - 20;
+          const {events} = await tool.ask({op: 'events', from: startedAt, to});
           row.moved = movementsOf(events ?? [], startedAt);
+          // The person's rows: every movement the sampler saw in the window, whatever time its clock gives the event.
+          if (action.startsWith('person-')) row.seen = ((await tool.ask({op: 'events', from: startedAt - 50, to, bySeen: true})).events ?? [])
+            .map(e => ({clock: typeName(e.state, e.type), at: r1(e.at - startedAt), previousAt: r1(e.previousAt - startedAt), seenAfterMs: e.seenAfterMs}));
           if (row.answer?.delivery?.postedAt) row.postedAtMs = row.answer.delivery.postedAt - startedAt;
-          row.frontAfter = personFront();
+          row.frontAfter = st.personFront();
         } catch (error) {
           row.error = String(error?.message ?? error).slice(0, 300);
         }
@@ -317,20 +367,256 @@ async function diagnose({out, only}) {
     report.summary = summarize(report.rows);
     return finish(2, render);
   } finally {
-    for (const c of Object.values(clients)) { try { c.close(); } catch {} }
-    if (fixture) { try { process.kill(fixture.pid); } catch {} }
-    if (chromePid) { try { process.kill(chromePid); } catch {} }
-    tool?.stop();
-    await server?.close();
-    stopEngine();
+    await st?.cleanup();
   }
+}
+
+// ---- The watches pass: each watch's decision on the engine's own action, with and without the person's input ----------
+
+const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift', import.meta.url));
+const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
+const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
+/// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
+/// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), and
+/// its counted rows.
+export const WATCH_CELLS = Object.freeze({
+  guard: {fixture: RAISE_GUARD, action: 'click', reps: 12},
+  'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, reps: 8},
+  'guard-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, reps: 8},
+  'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, reps: 8},
+  'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, reps: 8},
+  watch: {fixture: RAISE_LATE, action: 'click', reps: 12},
+  'watch-key': {fixture: RAISE_LATE, action: 'click', person: {kind: 'key', afterMs: 200}, reps: 8},
+  popup: {fixture: ['popup-raise', {}], action: 'popup', reps: 12},
+  'popup-key': {fixture: ['popup-raise', {}], action: 'popup', person: {kind: 'key', afterMs: 0, count: 30, everyMs: 20}, reps: 8},
+  'popup-activate': {fixture: ['popup-activate', {}], action: 'popup', reps: 12},
+  timing: {fixture: ['plain', {}], action: 'click', reps: 16},
+});
+const WATCH_SETTLE_MS = 1_500;
+
+/// The engine's debug line for an after-action watch's end (native/engine Activation.swift `AfterActionWatch`), as
+/// `log show --style ndjson` writes it: -> {reason, postedAt} | null.
+export function watchEnd(line) {
+  let message = line;
+  try { message = JSON.parse(line).eventMessage ?? line; } catch {}
+  const m = /after-action watch ended: (\S+).*\(posted (\d+)/.exec(message ?? '');
+  return m ? {reason: m[1], postedAt: Number(m[2])} : null;
+}
+
+/// One row's watch decisions: whether a watch took the engine's action or the person's for the person's input
+/// (`personActed`: the delivery guard's `personInput`, the after-action watch's end on it, or the pop-up restore stopped
+/// by it or never run after it), whether the repair was left undone (`leftAbove`: the fixture's window over TextEdit's at
+/// the row's end), and whether the person's switch to the fixture stood (`switchKept`).
+export function rowDecisions(row, ends = []) {
+  const a = row.answer ?? {};
+  const watchEnded = a.delivery?.postedAt ? ends.find(e => e.postedAt === a.delivery.postedAt) ?? null : null;
+  const restoreStopped = a.popUp?.restored?.stopped ?? null;
+  const personActed = Boolean(a.delivery?.personInput) || watchEnded?.reason === 'personActed' || restoreStopped === 'personInput';
+  return {personActed, watchEnd: watchEnded?.reason ?? null, guardPersonInput: Boolean(a.delivery?.personInput), restoreStopped,
+    restored: a.popUp?.restored ?? null, activated: a.popUp?.activated ?? null, leftAbove: row.end?.fixtureAbove ?? null,
+    switchKept: row.end ? row.end.front === row.fixturePid : null};
+}
+
+/// One engine's cells summarized.
+export function summarizeWatches(rows, ends = []) {
+  const cells = {};
+  for (const row of rows) {
+    const c = cells[row.cell] ??= {rows: 0, errors: 0, voided: 0, personActed: 0, guardPersonInput: 0, watchPersonActed: 0, watchEnds: {}, leftAbove: 0,
+      restoreStopped: {}, restored: 0, restoredComplete: 0, activated: 0, switchKept: 0, clickMs: []};
+    if (row.error) { c.errors++; continue; }
+    if (row.void) { c.voided++; continue; }
+    c.rows++;
+    const d = rowDecisions(row, ends);
+    if (d.personActed) c.personActed++;
+    if (d.guardPersonInput) c.guardPersonInput++;
+    if (d.watchEnd) { c.watchEnds[d.watchEnd] = (c.watchEnds[d.watchEnd] ?? 0) + 1; if (d.watchEnd === 'personActed') c.watchPersonActed++; }
+    if (d.leftAbove) c.leftAbove++;
+    if (d.restoreStopped) c.restoreStopped[d.restoreStopped] = (c.restoreStopped[d.restoreStopped] ?? 0) + 1;
+    if (d.restored) { c.restored++; if (d.restored.complete) c.restoredComplete++; }
+    if (d.activated) c.activated++;
+    if (d.switchKept) c.switchKept++;
+    if (Number.isFinite(row.ms)) c.clickMs.push(row.ms);
+  }
+  for (const c of Object.values(cells)) {
+    const v = [...c.clickMs].sort((x, y) => x - y);
+    c.clickMs = {n: v.length, p50: v.length ? v[Math.floor(v.length / 2)] : null, p90: v.length ? v[Math.min(v.length - 1, Math.floor(0.9 * v.length))] : null};
+  }
+  return cells;
+}
+
+/// The branch's verdict, main's cells beside it. -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
+export function judgeWatches(main, branch) {
+  const fails = [], unsure = [], notes = [];
+  for (const name of Object.keys(WATCH_CELLS)) {
+    const b = branch[name];
+    if (!b || b.rows === 0) { unsure.push(`branch has no rows for ${name}`); continue; }
+    if (b.errors + b.voided > b.rows / 4) unsure.push(`branch ${name}: ${b.errors} rows failed in the harness and ${b.voided} were void`);
+  }
+  if (unsure.length) return {result: 'NO VERDICT', why: unsure};
+  const own = ['guard', 'watch', 'popup', 'popup-activate', 'timing'];
+  for (const name of own) {
+    const b = branch[name];
+    if (b.personActed) fails.push(`${name}: the engine's own action read as the person's input in ${b.personActed} of ${b.rows} rows`);
+  }
+  for (const name of ['guard', 'watch']) if (branch[name].leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${branch[name].leftAbove} of ${branch[name].rows} rows`);
+  if (branch.popup.restored === 0) unsure.push('popup: no row ran the restore (the fixture never crossed TextEdit\'s window)');
+  else if (branch.popup.restoredComplete !== branch.popup.restored) fails.push(`popup: the restore completed in ${branch.popup.restoredComplete} of ${branch.popup.restored} rows`);
+  if (branch['popup-activate'].activated !== branch['popup-activate'].rows) fails.push(`popup-activate: the app's own activation attributed to the click in ${branch['popup-activate'].activated} of ${branch['popup-activate'].rows} rows`);
+  for (const name of ['guard-key', 'guard-click', 'guard-move', 'guard-switch', 'watch-key', 'popup-key']) {
+    const b = branch[name];
+    const ended = name === 'popup-key' ? b.rows - b.restored + (b.restoreStopped.personInput ?? 0) : b.personActed;
+    if (ended !== b.rows) fails.push(`${name}: the person's input ended the watch in ${ended} of ${b.rows} rows`);
+  }
+  if (branch['guard-switch'].switchKept !== branch['guard-switch'].rows) fails.push(`guard-switch: the person's switch to the fixture stood in ${branch['guard-switch'].switchKept} of ${branch['guard-switch'].rows} rows`);
+  const t = branch.timing.clickMs, m = main?.timing?.clickMs;
+  if (m?.p50 != null && t.p50 != null) notes.push(`timing (#192): click p50 ${t.p50} ms, main ${m.p50} ms`);
+  for (const name of own.filter(n => n !== 'timing')) {
+    if (main?.[name]) notes.push(`main ${name}: person acted ${main[name].personActed}/${main[name].rows}, left above ${main[name].leftAbove}, restored ${main[name].restoredComplete}/${main[name].restored}, activated ${main[name].activated}`);
+  }
+  if (fails.length) return {result: 'FAIL', why: [...fails, ...notes]};
+  if (unsure.length) return {result: 'NO VERDICT', why: [...unsure, ...notes]};
+  return {result: 'PASS', why: notes};
+}
+
+function orderSampler(path, pids) {
+  const child = spawn(path, ['2', pids.join(',')], {stdio: ['pipe', 'pipe', 'inherit']});
+  const lines = [];
+  let buffer = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', chunk => {
+    buffer += chunk;
+    for (let i; (i = buffer.indexOf('\n')) >= 0;) {
+      const line = buffer.slice(0, i); buffer = buffer.slice(i + 1);
+      try { const row = JSON.parse(line); if (!row.done) lines.push(row); } catch {}
+    }
+  });
+  let exited = false;
+  const closed = new Promise(resolve => child.once('close', () => { exited = true; resolve(); }));
+  const stop = () => { child.stdin.end(); setTimeout(() => child.kill('SIGKILL'), 3_000).unref(); return closed; };
+  return {lines, stop, alive: () => !exited};
+}
+
+/// The front and whether the fixture's window is over the person's, as the sampler last read them by `at` (Unix ms).
+export function orderAt(lines, at, {fixture, person}) {
+  const last = lines.filter(l => l.t <= at).at(-1);
+  if (!last) return null;
+  const idx = pid => last.order.findIndex(e => e.startsWith(`${pid}:`) && e.endsWith(':0'));
+  const f = idx(fixture), p = idx(person);
+  return {front: last.cps > 0 ? last.cps : last.front, fixtureAbove: f >= 0 && (p < 0 || f < p)};
+}
+
+async function watches({out, label, only, timingOnly}) {
+  assertGithubHosted(process.env, process.platform, 'the input-clock watches');
+  const {scratch, home, report, finish} = stage({name: `input-clock-${timingOnly ? 'timing' : 'watches'}-${label}`, issue: 695, out});
+  Object.assign(report, {label, rows: []});
+  let st = null, sampler = null;
+  try {
+    st = await stageApps({scratch, home, report});
+    const {tool, app} = st;
+    const watcher = join(scratch, 'window-order-watch');
+    execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', watcher, ORDER_WATCH], {stdio: 'inherit', timeout: 300_000});
+    const names = timingOnly ? ['timing'] : Object.keys(WATCH_CELLS).filter(n => !only || only.includes(n));
+    for (const name of names) {
+      const cell = WATCH_CELLS[name];
+      st.resetClients();
+      const [mode, extra] = cell.fixture;
+      const fixture = await st.launchFixture(mode, extra);
+      await sampler?.stop();
+      sampler = orderSampler(watcher, [st.person, fixture.pid]);
+      await sleep(300);
+      for (let rep = 0; rep <= cell.reps; rep++) {  // rep 0 warms up and is not counted
+        const row = {cell: name, rep, fixturePid: fixture.pid, ...(rep === 0 ? {warmup: true} : {})};
+        try {
+          if (st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
+          if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
+          const shot = await st.observe('shared', app);
+          const point = imagePoint(shot, centre(cell.action === 'popup' ? fixture.ready.popup : fixture.ready.target));
+          await sleep(QUIET_MS);
+          const logFrom = st.fixtureLog().length;
+          const p = cell.person;
+          let personAt = null;
+          if (p) {
+            const at = p.at === 'fixture' ? {x: fixture.ready.frame.x + fixture.ready.frame.width - 40, y: fixture.ready.frame.y + 70}
+              : p.at === 'person' ? PERSON_CLICK : await tool.ask({op: 'cursor'});
+            personAt = {x: at.x, y: at.y};
+          }
+          const startedAt = Date.now();
+          if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0});
+          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
+          const answeredAt = Date.now();
+          await sleep(WATCH_SETTLE_MS);
+          row.ms = answeredAt - startedAt;
+          row.answer = answerOf(result, error);
+          row.end = orderAt(sampler.lines, Date.now(), {fixture: fixture.pid, person: st.person});
+          const seen = st.fixtureLog().slice(logFrom);
+          row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), menu: seen.filter(r => r.event === 'menu').map(r => r.state),
+            activateCall: seen.some(r => r.event === 'activateCall'), view: seen.filter(r => r.event === 'view').length};
+          if (p) row.posted = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).map(x => Math.round(x.at - startedAt));
+          // A row whose fixture did nothing to repair has no watch decision to read: its raise or its menu never came.
+          if (mode === 'raise-hold' && !row.fixtureSaw.raised.some(n => n > 0)) row.void = 'the fixture did not raise';
+          if (mode.startsWith('popup') && !row.fixtureSaw.menu.includes('open')) row.void = 'the menu did not open';
+          if (!sampler.alive()) throw new Error('the order sampler exited');
+        } catch (error) {
+          row.error = String(error?.message ?? error).slice(0, 300);
+        }
+        if (!row.warmup) report.rows.push(row);
+        console.log(`ROW ${JSON.stringify(row)}`);
+      }
+    }
+    report.cells = summarizeWatches(report.rows);
+    return finish(0, r => `# input-clock (#695) ${timingOnly ? 'timing' : 'watches'}, ${label} engine ${r.engine?.engineVersion}: ${r.result}\n${r.problem ? `problem: ${r.problem}\n` : ''}`
+      + `${Object.entries(r.cells ?? {}).map(([k, v]) => `- ${k}: ${JSON.stringify(v)}`).join('\n')}\n`);
+  } catch (error) {
+    report.problem = String(error?.stack ?? error).slice(0, 800);
+    report.cells = summarizeWatches(report.rows);
+    return finish(2, r => `# input-clock (#695) watches, ${label}: ${r.result}\nproblem: ${r.problem}\n`);
+  } finally {
+    await sampler?.stop();
+    await st?.cleanup();
+  }
+}
+
+/// main's and the branch's watches passes (and their timing turns) judged, the branch's watch ends read from the engine's
+/// log (`--log`, `log show --style ndjson`).
+function judgeAll({out, logFile}) {
+  const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
+  const ends = (() => { try { return fs.readFileSync(logFile, 'utf8').split('\n').map(watchEnd).filter(Boolean); } catch { return []; } })();
+  const main = read('watches-main'), branch = read('watches-branch');
+  const problems = [['main', main], ['branch', branch]].filter(([, r]) => !r || r.result !== 'PASS').map(([l, r]) => `${l}: ${r?.result ?? 'no report'}${r?.problem ? ` (${r.problem.split('\n')[0]})` : ''}`);
+  const mainCells = main ? summarizeWatches(main.rows) : {}, branchCells = branch ? summarizeWatches(branch.rows, ends) : {};
+  // #192: every timing turn's click p50, main's and the branch's in the order they ran.
+  const turns = fs.readdirSync(out).filter(d => /^timing-/.test(d)).sort().map(d => ({turn: d, p50: summarizeWatches(read(d)?.rows ?? []).timing?.clickMs?.p50 ?? null}));
+  const verdict = problems.length ? {result: 'NO VERDICT', why: problems} : judgeWatches(mainCells, branchCells);
+  const lines = [`# input-clock (#695) watches: ${verdict.result}`, '', ...verdict.why.map(w => `- ${w}`), '',
+    `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
+    `- the branch's after-action watch ends read from the engine's log: ${ends.length}`,
+    `- timing turns (#192, click p50 ms): ${turns.map(t => `${t.turn} ${t.p50}`).join(', ')}`, '',
+    '| cell | engine | rows | void/errors | person acted | guard personInput | watch ends | left above | restored (complete) | restore stopped | activated | switch kept | click p50 / p90 |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+  for (const name of Object.keys(WATCH_CELLS)) {
+    for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
+      const c = cells[name];
+      if (!c) continue;
+      lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.personActed} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.restored} (${c.restoredComplete}) | ${JSON.stringify(c.restoreStopped)} | ${c.activated} | ${c.switchKept} | ${c.clickMs.p50} / ${c.clickMs.p90} |`);
+    }
+  }
+  const text = `${lines.join('\n')}\n`;
+  fs.writeFileSync(join(out, 'verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, turns}, null, 2)}\n`);
+  fs.writeFileSync(join(out, 'verdict.md'), text);
+  process.stdout.write(text);
+  return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];
 }
 
 export async function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
-  const {values} = parseArgs({args: rest, options: {out: {type: 'string'}, only: {type: 'string'}}});
-  if (command !== 'diagnose' || !values.out) { console.error('usage: input-clock-hosted.mjs diagnose --out <dir> [--only <action,action>]'); return 2; }
-  return diagnose({out: values.out, only: values.only?.split(',')});
+  const {values} = parseArgs({args: rest, options: {out: {type: 'string'}, only: {type: 'string'}, label: {type: 'string'}, log: {type: 'string'}}});
+  const usage = () => { console.error('usage: input-clock-hosted.mjs diagnose|watches|timing|judge --out <dir> [--label main|branch] [--only <name,name>] [--log <file>]'); return 2; };
+  if (!values.out) return usage();
+  const only = values.only?.split(',');
+  if (command === 'diagnose') return diagnose({out: values.out, only});
+  if ((command === 'watches' || command === 'timing') && values.label) return watches({out: values.out, label: values.label, only, timingOnly: command === 'timing'});
+  if (command === 'judge') return judgeAll({out: values.out, logFile: values.log});
+  return usage();
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

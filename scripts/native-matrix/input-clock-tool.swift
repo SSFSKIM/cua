@@ -10,10 +10,14 @@
 //
 //   {"op":"events","from":<unix ms>,"to":<unix ms>}  the movements with an event time inside [from, to]
 //   {"op":"stats"}                                    the sampler's samples and its read cost per sample (ms)
-//   {"op":"post","kind":"key|click|move","afterMs":n,"x":n,"y":n}  the person's input stood in for: posted at the HID event
-//       tap `afterMs` from now on a thread of its own (a key: "x" down and up; a click: a left down and up at x,y, which
-//       moves the cursor there; a move: the cursor moved 40 pt right of x,y by a mouse-moved event); answers at once
+//   {"op":"post","kind":"key|click|move","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n}  the person's input stood in
+//       for:
+//       posted at the HID event tap `afterMs` from now on a thread of its own, `count` times (1) `everyMs` apart (a key:
+//       "x" down and up; a click: a left down and up at x,y, which moves the cursor there; a move: the cursor moved 40 pt
+//       right of x,y by mouse-moved events); answers at once
 //   {"op":"posted"}                                   the posts made so far, each with its Unix ms
+//   {"op":"make","what":"hidSource|sessionSource|privateSource|nilEvent|nsAppKit|nsMouse"}  the object made and dropped,
+//       nothing posted: which of the engine's own calls posts the HID state's null event (#695's diagnosis)
 //   {"op":"cursor"}                                   the cursor's location
 //   {"op":"window","pid":n}                           the pid's largest on-screen layer-0 window's bounds and number
 //   {"op":"place","pid":n,"frame":[x,y,w,h]}          the pid's focused window moved and sized through accessibility
@@ -84,7 +88,9 @@ sampler.start()
 
 func events(_ q: [String: Any]) -> [String: Any] {
   let from = (q["from"] as? NSNumber)?.doubleValue ?? 0, to = (q["to"] as? NSNumber)?.doubleValue ?? .infinity
-  let list = lock.withLock { movements }.filter { $0.at + unixOffset >= from && $0.at + unixOffset <= to }
+  // `bySeen`: by when the sampler saw the movement, whatever time the clock gives the event.
+  let bySeen = (q["bySeen"] as? Bool) ?? false
+  let list = lock.withLock { movements }.filter { let t = (bySeen ? $0.seen : $0.at) + unixOffset; return t >= from && t <= to }
   return ["events": list.map { m -> [String: Any] in
     ["state": m.state, "type": m.type, "at": r1(m.at + unixOffset), "seenAfterMs": r1(m.seen - m.at), "previousAt": r1(m.previous + unixOffset)]
   }]
@@ -103,20 +109,23 @@ func post(_ q: [String: Any]) -> [String: Any] {
   guard let kind = q["kind"] as? String, ["key", "click", "move"].contains(kind) else { return ["error": "args"] }
   let after = (q["afterMs"] as? NSNumber)?.doubleValue ?? 0
   let x = (q["x"] as? NSNumber)?.doubleValue ?? 0, y = (q["y"] as? NSNumber)?.doubleValue ?? 0
-  postQueue.asyncAfter(deadline: .now() + .microseconds(Int(max(0, after) * 1000))) {
+  let count = max(1, (q["count"] as? NSNumber)?.intValue ?? 1), every = (q["everyMs"] as? NSNumber)?.doubleValue ?? 0
+  let hold = (q["holdMs"] as? NSNumber)?.doubleValue
+  for i in 0..<count {
+  postQueue.asyncAfter(deadline: .now() + .microseconds(Int(max(0, after + Double(i) * every) * 1000))) {
     let source = CGEventSource(stateID: .hidSystemState)
     let at = Date().timeIntervalSince1970 * 1000
     switch kind {
     case "key":
       for down in [true, false] {
         CGEvent(keyboardEventSource: source, virtualKey: 7, keyDown: down)?.post(tap: .cghidEventTap)  // kVK_ANSI_X
-        usleep(30_000)
+        usleep(UInt32((hold ?? 30) * 1000))
       }
     case "click":
       let point = CGPoint(x: x, y: y)
       for type in [CGEventType.leftMouseDown, .leftMouseUp] {
         CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
-        usleep(40_000)
+        usleep(UInt32((hold ?? 40) * 1000))
       }
     default:
       for dx in [20.0, 40.0] {
@@ -126,7 +135,27 @@ func post(_ q: [String: Any]) -> [String: Any] {
     }
     postLock.withLock { posts.append(["kind": kind, "at": r1(at)]) }
   }
-  return ["scheduled": kind, "afterMs": after]
+  }
+  return ["scheduled": kind, "afterMs": after, "count": count]
+}
+
+func make(_ q: [String: Any]) -> [String: Any] {
+  let at = Date().timeIntervalSince1970 * 1000
+  var made = false
+  switch q["what"] as? String {
+  case "hidSource": made = CGEventSource(stateID: .hidSystemState) != nil
+  case "sessionSource": made = CGEventSource(stateID: .combinedSessionState) != nil
+  case "privateSource": made = CGEventSource(stateID: .privateState) != nil
+  case "nilEvent": made = CGEvent(source: nil) != nil
+  case "nsAppKit":
+    made = NSEvent.otherEvent(with: .appKitDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: 0xC0000), timestamp: 0,
+                              windowNumber: 0, context: nil, subtype: 1, data1: 0, data2: 0)?.cgEvent != nil
+  case "nsMouse":
+    made = NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 500, y: 500), modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                              eventNumber: 1, clickCount: 1, pressure: 1)?.cgEvent != nil
+  default: return ["error": "args"]
+  }
+  return ["made": made, "at": r1(at)]
 }
 
 func cursor() -> [String: Any] {
@@ -168,6 +197,7 @@ while let line = readLine() {
   case "stats": emit(stats())
   case "post": emit(post(q))
   case "posted": emit(["posts": postLock.withLock { posts }])
+  case "make": emit(make(q))
   case "cursor": emit(cursor())
   case "window": emit(windowOf(q))
   case "place": emit(place(q))

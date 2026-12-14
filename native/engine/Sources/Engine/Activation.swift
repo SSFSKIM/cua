@@ -956,7 +956,12 @@ final class FakeActivation {
         outcome.capped = outcome.capped || stable < deliveryGuardStableSamples
         if system.now() - posted >= deliveryRepairWindowMs { break }
       }
-      if targetFront || targetAbove, (targetFront || released) ? personActed() : personActedBesidesTyping() {
+      // A raise inside the hold waits on none of the person's input but typing; a re-activation, a menu's held
+      // activation's restore (a re-activation too, `restoresByActivationOnly`) and anything past the cap wait on none of
+      // it. The cap read again after the reading: its timer may have released the hold while it was taken.
+      let stands = { (targetFront || released || self.restoresByActivationOnly) ? personActed()
+        : personActedBesidesTyping() || (capPassed() && personActed()) }
+      if targetFront || targetAbove, stands() {
         outcome.personInput = true
         break
       }

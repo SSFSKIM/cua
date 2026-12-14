@@ -747,17 +747,21 @@ export const fixtureClick = frame => ({x: frame.x + frame.width - 40, y: frame.y
 /// click lands (`fixture`, `second`, or none), the moments after the events it is aimed at (each `perOffset` rows,
 /// cycled) and the quiet before each row (the person's click into the driven app makes the engine refuse requests until
 /// an observation completes after its 5 s debounce). `hold`: the activation's click each row must have made (its kind in
-/// the meta), so the cell runs the hold it names; `inHoldAt`: the offsets whose clicks must land inside the hold (the
+/// the meta: `action` where the shared click's own mouse down consumed the arm, its inert click deferred), so the cell
+/// runs the hold it names; `inHoldAt`: the offsets whose clicks must land inside the hold (the
 /// hold's release, from the events) in enough rows for a verdict, so a pass exercises the guard inside its hold and not
 /// only the after-action watch after it. `type-key` (the owner's ruling on #697): the person typing, a key into TextEdit
-/// just after the events, while the click's own raises of the fixture's window go on inside the hold: typing reorders
-/// no window, so the hold still puts them behind TextEdit's and none is left over it.
+/// just after the events, and the fixture raising its window inside the hold after it (every 20 ms from 80 ms after
+/// the activation, about 30 to 100 ms after the events): typing reorders no window, so the hold still puts each raise
+/// behind TextEdit's and none is left over it. `repairAfterInput`: enough rows must show the guard's first repair after
+/// the key, so the rule is tested where it bites (a guard that stops on any key repairs none of them and leaves them).
 export const INHOLD_CELLS = Object.freeze({
   'switch-app': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'fixture', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 8_000},
-  'switch-app-short': {fixture: ['plain', {}], hold: 'inertOutside', person: 'fixture', offsets: [20, 50], inHoldAt: [20], perOffset: 8, quietMs: 8_000},
+  'switch-app-short': {fixture: ['plain', {}], hold: 'action', person: 'fixture', offsets: [20, 50], inHoldAt: [20], perOffset: 8, quietMs: 8_000},
   'no-person': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: null, offsets: [null], perOffset: 8, quietMs: 3_000},
   'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: 'second', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 3_000},
-  'type-key': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30], inHoldAt: [5, 15, 30], perOffset: 8, quietMs: 3_000},
+  'type-key': {fixture: ['raise-hold', {'raise-from-ms': 80, 'raise-ms': 60, ...INERT_POINT}], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30],
+    inHoldAt: [5, 15, 30], repairAfterInput: true, perOffset: 8, quietMs: 3_000},
 });
 const INHOLD_WATCH_MS = 3_000;
 /// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it, as they
@@ -799,7 +803,8 @@ export function inholdVoid(row, cell) {
   if (cell.hold && row.answer.activationClickKind !== cell.hold) return `the activation's click was ${row.answer.activationClickKind ?? 'not recorded'}, not ${cell.hold}`;
   // A raise-hold fixture's raises are what the guard repairs: a row in which it never raised tests nothing.
   if (cell.fixture[0] === 'raise-hold' && !(row.fixtureSaw?.raised ?? []).some(n => n > 0)) return 'the fixture did not raise';
-  if (!cell.person) return row.end ? null : 'no window order read at the end';
+  if (!cell.person || cell.person === 'key') { if (!row.end) return 'no window order read at the end'; }
+  if (!cell.person) return null;
   if (row.offsetMs == null) return 'the person\'s click was not posted';
   if (row.offsetMs < 0) return 'the person\'s click landed before the click\'s events';
   if (cell.person === 'fixture' && !row.switch?.switched && !row.personClickSeen) return 'the person\'s click never reached the fixture';
@@ -856,6 +861,7 @@ export function judgeInhold(main, branch) {
       const need = cell.person ? INHOLD_MIN_ROWS : Math.ceil(cell.perOffset * 3 / 4);
       if (!b || b.rows < need) { unsure.push(`${name} @${key}: ${b?.rows ?? 0} rows carried a decision (${need} needed; ${b?.voided ?? 0} void, ${b?.errors ?? 0} errors)`); continue; }
       if (cell.inHoldAt?.includes(offset) && b.inHold < need) unsure.push(`${name} @${key}: the person's click landed inside the hold in ${b.inHold} of ${b.rows} rows (${need} needed)`);
+      if (cell.repairAfterInput && b.repairAfterInput < need && !b.leftAbove) unsure.push(`${name} @${key}: the guard's first repair came after the person's input in ${b.repairAfterInput} of ${b.rows} rows (${need} needed)`);
       if (cell.person && cell.person !== 'key' && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
       if ((!cell.person || cell.person === 'key') && b.leftAbove) fails.push(`${name}${offset == null ? '' : ` @${key} ms`}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
       if (!cell.person && b.guardPersonInput) fails.push(`${name}: the engine's own click read as the person's in ${b.guardPersonInput} of ${b.rows} rows`);

@@ -166,8 +166,12 @@ test('an in-hold row is void with no delivery, a click before the events, or a s
   assert.equal(inholdVoid(none, INHOLD_CELLS['no-person']), null);
   assert.equal(inholdVoid({...none, fixtureSaw: {raised: []}}, INHOLD_CELLS['no-person']), 'the fixture did not raise');
   assert.equal(inholdVoid({...none, end: null}, INHOLD_CELLS['no-person']), 'no window order read at the end');
-  const typed = {answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: true}}, activationClickKind: 'activationPoint'}, offsetMs: 6};
+  const typed = {answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: true}}, activationClickKind: 'activationPoint'}, offsetMs: 6,
+    fixtureSaw: raised, end: {front: 1, fixtureAbove: false}};
   assert.equal(inholdVoid(typed, INHOLD_CELLS['type-key']), null);
+  assert.equal(inholdVoid({...typed, end: null}, INHOLD_CELLS['type-key']), 'no window order read at the end');
+  const short = {answer: {ok: true, delivery: {postedAt: 5}, activationClickKind: 'action'}, offsetMs: 22, switch: {switched: true}};
+  assert.equal(inholdVoid(short, INHOLD_CELLS['switch-app-short']), null, 'a shared left click\'s own mouse down consumes the arm: its inert click deferred');
   assert.equal(inholdVoid({...typed, answer: {...typed.answer, delivery: {postedAt: 5, transientRaise: {seen: false}}}}, INHOLD_CELLS['type-key']), 'the click raised nothing');
 });
 
@@ -179,6 +183,7 @@ function inholdRows({spoil} = {}) {
       const offset = cell.offsets[(rep - 1) % cell.offsets.length];
       const row = {cell: name, rep, offset, answer: {ok: true, delivery: {postedAt: rep, releasedAt: rep + 150, personInput: Boolean(cell.person) && offset < 150}}};
       if (cell.person) Object.assign(row, {offsetMs: offset + 3, inHold: offset < 150});
+      if (cell.person === 'key') row.answer.delivery.restoreLatencyMs = offset + 40;
       if (cell.person && cell.person !== 'key') row.switch = {switched: true, kept: true, undone: false};
       else row.end = {front: 1, fixtureAbove: false};
       rows.push(spoil?.(row) ?? row);
@@ -198,6 +203,9 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   const typed = summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, switch: undefined, end: {front: 1, fixtureAbove: r.rep <= 3}} : r)}));
   assert.equal(judgeInhold({}, typed).why[0], 'type-key @5 ms: the fixture left over TextEdit in 1 of 8 rows',
     'the person typing: the click\'s raise is still put behind their window inside the hold');
+  const before = judgeInhold({}, summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, answer: {...r.answer, delivery: {...r.answer.delivery, restoreLatencyMs: 2}}} : r)})));
+  assert.equal(before.result, 'NO VERDICT', 'every raise repaired before the key: the typing rule untested');
+  assert.match(before.why[0], /type-key @5: the guard's first repair came after the person's input in 0 of 8 rows/);
   const undone = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-window' && r.rep === 2 ? {...r, switch: {switched: true, kept: false, undone: true}} : r)}));
   assert.equal(judgeInhold({}, undone).why[0], 'switch-window @50 ms: the person\'s switch undone in 1 of 8 rows');
   const left = summarizeInhold(inholdRows({spoil: r => (r.cell === 'no-person' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));

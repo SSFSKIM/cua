@@ -983,6 +983,53 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(late.repairsOutsideHold, 0)
   }
 
+  /// #697's re-review: a menu's held activation restores the person's window by re-activating their app
+  /// (`restoresByActivationOnly`), so inside the hold their typing stops that restore as any input stops a
+  /// re-activation; and a raise inside the hold whose reading crossed the cap (the hold released while it was read)
+  /// waits on the person's typing as every repair past the cap does.
+  func testTypingStopsAnActivationOnlyRestoreAndARaiseWhoseReadingCrossedTheCap() throws {
+    for typed in [true, false] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      if typed { seam.personInputAt = 15; seam.personTyped = true }
+      seam.onFrontmostRead = { if seam.clock == 20 { seam.targetAbove = true } }
+      let menu = FakeActivation(pid: target, window: AXUIElementCreateApplication(target), windowFrame: frame, windowID: 41,
+                                restoresByActivationOnly: true, system: seam.system)
+      var meta = meta()
+      try click(seam, activation: menu, meta: &meta)
+      let delivery = try XCTUnwrap(meta.delivery)
+      if typed {
+        XCTAssertEqual(seam.reactivated, [], "no re-activation after the person's keys")
+      } else {
+        XCTAssertFalse(seam.reactivated.isEmpty, "restored as before")
+      }
+      XCTAssertEqual(delivery.personInput, typed)
+    }
+
+    // #321's hold (the events at 10, its cap at 210): the click's raises repaired inside it while the person types, then
+    // a raise read at 200 whose reading takes 15 ms, past the cap.
+    var raises: [Double: Int] = [:]
+    for readMs in [15.0, 0] {
+      let seam = GuardSeam(frontmost: user)
+      reordering(seam, until: 190)
+      seam.personInputAt = 15
+      seam.personTyped = true
+      let reorder = seam.onFrontmostRead
+      seam.onFrontmostRead = {
+        reorder?()
+        if seam.clock == 200 { seam.targetAbove = true; seam.besidesTypingReadMs = readMs }
+      }
+      var meta = meta()
+      try click(seam, activation: activation(seam, at: insidePoint), meta: &meta)
+      let delivery = try XCTUnwrap(meta.delivery)
+      raises[readMs] = seam.raises
+      XCTAssertGreaterThan(seam.raises, 0, "the raises before it repaired inside the hold, typing or not")
+      XCTAssertEqual(delivery.personInput, readMs > 0, "the hold released during the reading: on the display, typing stops the repair")
+      XCTAssertEqual(seam.repairsOutsideHold, 0)
+    }
+    XCTAssertEqual(raises[15], raises[0].map { $0 - 1 }, "only the raise read across the cap is left")
+  }
+
   /// A restore that blocks past the cap (an AXRaise waiting out its timeout): the guard ends there, on what the order
   /// is after the restore, and repairs nothing more.
   func testARestoreThatBlocksPastTheCapEndsOnTheOrderItLeft() throws {
@@ -2139,6 +2186,8 @@ final class GuardSeam {
   var personInputAt: Double?
   /// The person's input is typing alone (`personTypingTypes`): the reading without it answers none.
   var personTyped = false
+  /// How long the reading without typing takes on the fake clock (#697's review: the cap may pass while it is read).
+  var besidesTypingReadMs: Double = 0
   /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
   var secondsSincePress: Double = 1_000
   /// Where the cursor is (every watch's move, `PersonInput`); none by default.
@@ -2260,7 +2309,10 @@ final class GuardSeam {
       return self.clock >= at ? (self.clock - at) / 1000 : 1_000
     }
     system.secondsSincePersonInput = personInput
-    system.secondsSincePersonInputBesidesTyping = { self.personTyped ? 1_000 : personInput() }
+    system.secondsSincePersonInputBesidesTyping = {
+      if self.besidesTypingReadMs > 0 { self.advance(self.besidesTypingReadMs) }
+      return self.personTyped ? 1_000 : personInput()
+    }
     system.secondsSincePress = { self.secondsSincePress }
     system.cursorLocation = { self.cursorLocation }
     system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }

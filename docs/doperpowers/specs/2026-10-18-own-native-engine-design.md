@@ -10321,8 +10321,19 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     `nonbmp-keys-gate.sh`): CfT and the Electron fixture in its default and MAWS's window (`--cua-fixture-maws`), five
     fields, the spike's seven texts and a Hangul and a CJK run, behind TextEdit; a secret holding emoji typed concealed
     into each password field with the pasteboard's change count read around it; Safari and TextEdit the controls; the
-    ascii text timed against main's engine on the same runner (#192). Firefox has no hosted lane and is not
-    Chromium-family. RUNS
+    ascii text timed against main's engine on the same runner, main and this engine in turn twice (#192). Firefox has
+    no hosted lane and is not Chromium-family. A Chromium row passes only exact, confirmed by the read-back, keyed by
+    route 2′, and typed with TextEdit in front and the page reporting no focus at any of its key or input events.
+    - Run 49222768540 on ace2f454f, PASS: Chromium 408 of 408 rows (136 per lane), the emoji text 20 of 20 on the plain
+      and password fields of each lane, the Hangul and CJK runs 10 of 10 per lane; the secret 30 of 30 keyed exactly,
+      the pasteboard's change count unchanged around every one and around every lane; Safari 90 of 90 and TextEdit 18
+      of 18 exact. The ascii text's pooled medians (30 samples an engine): Chrome 161 ms on main, 153 here; Electron
+      156 and 148; TextEdit 94 and 93.
+    - Run 49219660896 on e5c26bc68 (before the review's harness fixes): 407 of 408, the one miss the Electron model
+      editor's long text, typed exactly and answered `typeUnconfirmed` (`fieldChanged`, after 3 reads in 64 ms), a
+      false refusal and never a wrong success (tech-debt-tracker). Its timing ran main first and this engine second
+      and read this one 24 to 27 ms slower in Chrome and Electron; the turns above put that to the runner's drift, the
+      posting of keyable text being unchanged.
   Date/Author: 2026-12-13, cursor235's builder for #420.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch

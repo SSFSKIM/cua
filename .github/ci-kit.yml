@@ -706,3 +706,17 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/views-hosted.mjs --out views-out
     artifacts: ["views-out/**"]
+  # #420: text a Latin layout cannot key, typed into background Chromium-family apps one press per UTF-16 unit, live
+  # (scripts/native-matrix/nonbmp-keys-hosted.mjs, ./nonbmp-keys-gate.sh): this checkout's engine and main's built and
+  # approved in disposable homes, one after the other. A loopback page's plain input, password field, contenteditable,
+  # React 18 controlled input and model editor in Chrome for Testing and the Electron fixture (its default window and
+  # MAWS's), each behind the person's TextEdit: the spike's seven texts and a Hangul and a CJK run, exact and confirmed,
+  # keyed, the emoji text 20 of 20 on the plain and password fields; a secret holding emoji typed concealed into each
+  # password field, keyed exactly, the pasteboard's change count unchanged around it. Safari and TextEdit are the
+  # controls. The ascii text is timed on both engines for #192, reported. Dispatch only: `ci-gate <sha> --gates nonbmp-keys`.
+  - name: nonbmp-keys
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: sh scripts/native-matrix/nonbmp-keys-gate.sh
+    artifacts: ["nonbmp-keys-out/**"]

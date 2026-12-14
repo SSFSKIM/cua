@@ -13,6 +13,8 @@
 //   --cua-fixture-page=keylog       the page loaded with ?page=keylog, under which the renderer adds ./keylog.js's fields,
 //                                   palette and tabs, and the key log and its control file below are kept (#663, #664's
 //                                   hosted cells alone pass it)
+//   --cua-fixture-maws              MAWS's window chrome (its src/main/window.ts: the title bar hidden inset, the traffic
+//                                   lights placed), the nonbmp-keys gate's MAWS-parity lane (#420)
 //
 // The side-effect counters (./counters.js) live in the user-data directory as cua-fixture-counters.json: the app's
 // activation events and the window's focus events counted here, the page's and the text field's reported by the
@@ -102,6 +104,7 @@ app.whenReady().then(() => {
   const window = new BrowserWindow({
     // --cua-fixture-frameless (#654 phase 2(b)'s page-press gate): a window with no title bar, as Discord draws its own.
     ...bounds(), title: 'cua Electron fixture', show: false, ...(process.argv.includes('--cua-fixture-frameless') ? {frame: false} : {}),
+    ...(process.argv.includes('--cua-fixture-maws') ? {titleBarStyle: 'hiddenInset', trafficLightPosition: {x: 16, y: 15}} : {}),
     webPreferences: {contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.js')},
   });
   window.on('focus', () => counters.bump('windowFocus'));

@@ -572,6 +572,20 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/guard-layer-hosted.mjs --out guard-layer-out
     artifacts: ["guard-layer-out/**"]
+  # #470 (scripts/native-matrix/overlay-element-hosted.mjs, ./overlay-element-gate.sh): this checkout's engine and main's
+  # built and approved in disposable homes, one after the other; stable Google Chrome behind the person's TextEdit. The
+  # element click on the omnibox popup's history row and the permission prompt's button, shared-behind and
+  # dedicated-behind, 10 counted rows each, taken by #453's overlay route with nothing raised and the frontmost app
+  # unchanged (the coordinate click's route beside it, 6 each); site information and tab search by element and by
+  # coordinate, refused in shared mode and in dedicated mode delivered with the answer saying Chrome came to the front, 6
+  # each; an ordinary element click unchanged from main's, its clickMs timed on both engines in turn for #192, reported.
+  # Dispatch only: `ci-gate <sha> --gates overlay-element`.
+  - name: overlay-element
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 120
+    run: sh scripts/native-matrix/overlay-element-gate.sh
+    artifacts: ["overlay-element-out/**"]
   # #671: route 3's guard refusal because the app came to the front runs the after-action watch
   # (scripts/native-matrix/refusal-watch-hosted.mjs, ./refusal-watch-gate.sh): the engine's shared-mode click on an AppKit
   # fixture behind TextEdit, main's engine and then this checkout's in the same job. `steal`: on an app that activates

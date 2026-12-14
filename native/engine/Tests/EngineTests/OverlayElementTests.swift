@@ -4,7 +4,7 @@ import Foundation
 import XCTest
 @testable import Engine
 
-// #470 (OverlayElement.swift; PopUpPoint.swift's `browserPopUpElement` and `noteSelfActivation`): an element click by token
+// #470 (OverlayElement.swift; PopUpPoint.swift's `browserPopUpElement` and `browserViewOutcome`): an element click by token
 // on a row of Chrome's omnibox popup or a button of its permission prompt is carried by #453's overlay route or refused,
 // never left to route 3 or 4; every other element click is decided by comparisons of data in memory, reading nothing.
 // And an element click on a Chromium view's own pop-up button (site information, tab search) is refused in shared mode
@@ -489,8 +489,22 @@ final class OverlayElementTests: XCTestCase {
     XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, ["role": kAXPopUpButtonRole, "kept": "browserView"] as NSDictionary)
   }
 
-  /// Dedicated mode, Chrome behind: the element click is delivered by main's route, and once Chrome brings itself to the
-  /// front its answer says so: `popUpClick.activated` and the note #463's carried press already gives.
+  /// The watch after main's delivery on a fake clock: Chrome comes to the front at `frontAt` ms (never when nil), and the
+  /// bubble's window (layer 0, Chrome's) is listed from `openAt` ms (never when nil); the list before the click holds the
+  /// browser window and the person's. `before: false` is a list that did not read when the watch was armed.
+  private func outcome(frontAt: Double?, openAt: Double?, before: Bool = true, meta: inout InputMeta) -> (EngineError?, Double) {
+    let bubble = ListedWindow(number: 352, owner: app, layer: 0, bounds: CGRect(x: 521, y: 111, width: 320, height: 280))
+    var clock = 0.0
+    let watch = BrowserViewWatch(activated: { frontAt.map { clock >= $0 } ?? false }, before: before ? [cover, browserListed] : nil, pids: [app])
+    let error = browserViewOutcome(watch, app: "Google Chrome",
+                                   windows: { (openAt.map { clock >= $0 } ?? false) ? [bubble, cover, browserListed] : [cover, browserListed] },
+                                   now: { clock }, sleep: { clock += $0 }, meta: &meta)
+    return (error, clock)
+  }
+
+  /// Dedicated mode, Chrome behind: the element click is delivered by main's route, and once Chrome has brought itself to
+  /// the front and its bubble's window is listed, the answer says so: `popUpClick.activated` and the note #463's carried
+  /// press already gives, the bubble's window recorded as #463's `menuWindow`.
   func testDedicatedModeDeliversAndTheAnswerSaysChromeCameToTheFront() throws {
     let bar = toolbar()
     for node in [bar.siteInfo, bar.tabSearch] {
@@ -498,25 +512,49 @@ final class OverlayElementTests: XCTestCase {
       XCTAssertEqual(decision, .kept(watch: true))
       var meta = freshMeta()
       XCTAssertTrue(try applyBrowserPopUpElement(decision, role: node.role, app: "Google Chrome", meta: &meta))
-      var clock = 0.0
-      noteSelfActivation({ clock >= 120 }, app: "Google Chrome", now: { clock }, sleep: { clock += $0 }, meta: &meta)
+      let (error, clock) = outcome(frontAt: 120, openAt: 160, meta: &meta)
+      XCTAssertNil(error)
       XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary,
-                     ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true] as NSDictionary)
+                     ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true, "menuWindow": 352] as NSDictionary)
       XCTAssertEqual(meta.note, browserViewActivatedNote(app: "Google Chrome"))
       XCTAssertEqual(meta.note, popUpActivatedNote(app: "Google Chrome", kind: .popUpButton, noun: "menu or panel"))
-      XCTAssertLessThan(clock, browserViewActivationWatchMs)
+      XCTAssertEqual(clock, 160, "the watch ends once both are seen")
     }
   }
 
-  /// Chrome not seen coming to the front within the watch: nothing is said, and the watch ends at its bound.
+  /// Chrome came to the front and no window of its opened (the coordinate click on site information, 6/6 in run
+  /// 49255340996): `clickUnconfirmed` saying Chrome came to the front, never a success; the same with no list to compare
+  /// against. The front change is recorded either way.
+  func testAFrontChangeWithNothingOpenedIsUnconfirmed() {
+    for before in [true, false] {
+      var meta = freshMeta()
+      meta.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+      let (error, clock) = outcome(frontAt: 100, openAt: before ? nil : 140, before: before, meta: &meta)
+      XCTAssertEqual(error?.errorName, "clickUnconfirmed")
+      XCTAssertEqual(error?.message, browserViewUnconfirmed(app: "Google Chrome").message)
+      XCTAssertTrue(error?.message.contains("brought Google Chrome to the front over the person's window") == true)
+      XCTAssertNil(meta.note)
+      var want: [String: Any] = ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true]
+      if !before { want["baselineUnread"] = true }
+      XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, want as NSDictionary)
+      XCTAssertEqual(clock, browserViewActivationWatchMs)
+    }
+  }
+
+  /// Chrome not seen coming to the front within the watch: nothing is said, as main, whether or not something opened, and
+  /// the watch ends at its bound.
   func testNoFrontChangeSaysNothing() {
-    var meta = freshMeta()
-    meta.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
-    var clock = 0.0
-    noteSelfActivation({ false }, app: "Google Chrome", now: { clock }, sleep: { clock += $0 }, meta: &meta)
-    XCTAssertNil(meta.note)
-    XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, ["role": kAXPopUpButtonRole, "kept": "browserView"] as NSDictionary)
-    XCTAssertEqual(clock, browserViewActivationWatchMs)
+    for openAt in [nil, 80.0] {
+      var meta = freshMeta()
+      meta.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+      let (error, clock) = outcome(frontAt: nil, openAt: openAt, meta: &meta)
+      XCTAssertNil(error)
+      XCTAssertNil(meta.note)
+      var want: [String: Any] = ["role": kAXPopUpButtonRole, "kept": "browserView"]
+      if openAt != nil { want["menuWindow"] = 352 }
+      XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, want as NSDictionary)
+      XCTAssertEqual(clock, browserViewActivationWatchMs)
+    }
   }
 
   /// The coordinate click on the same buttons in dedicated mode reports identically: its decision keeps main's posted
@@ -538,17 +576,21 @@ final class OverlayElementTests: XCTestCase {
     XCTAssertFalse(browserViewWatchApplies(PopUpClickRecord(role: kAXPopUpButtonRole, kept: .notRecorded), frontmost: { false }))
     var element = freshMeta()
     XCTAssertTrue(try applyBrowserPopUpElement(self.element(bar.siteInfo, shared: false), role: kAXPopUpButtonRole, app: "Google Chrome", meta: &element))
-    func watch(_ meta: inout InputMeta) {
-      var clock = 0.0
-      noteSelfActivation({ clock >= 60 }, app: "Google Chrome", now: { clock }, sleep: { clock += $0 }, meta: &meta)
-    }
-    watch(&coordinate)
-    watch(&element)
+    XCTAssertNil(outcome(frontAt: 60, openAt: 80, meta: &coordinate).0)
+    XCTAssertNil(outcome(frontAt: 60, openAt: 80, meta: &element).0)
     XCTAssertEqual(coordinate.wire["popUpClick"] as? NSDictionary, element.wire["popUpClick"] as? NSDictionary)
     XCTAssertEqual(coordinate.wire["popUpClick"] as? NSDictionary,
-                   ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true] as NSDictionary)
+                   ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true, "menuWindow": 352] as NSDictionary)
     XCTAssertEqual(coordinate.note, element.note)
     XCTAssertEqual(coordinate.note, browserViewActivatedNote(app: "Google Chrome"))
+    // Nothing opened: both unconfirmed alike.
+    var coordinateNothing = freshMeta(), elementNothing = freshMeta()
+    coordinateNothing.popUpClick = coordinate.popUpClick.map { PopUpClickRecord(role: $0.role, kept: $0.kept) }
+    elementNothing.popUpClick = element.popUpClick.map { PopUpClickRecord(role: $0.role, kept: $0.kept) }
+    let a = outcome(frontAt: 60, openAt: nil, meta: &coordinateNothing).0, b = outcome(frontAt: 60, openAt: nil, meta: &elementNothing).0
+    XCTAssertEqual(a?.errorName, "clickUnconfirmed")
+    XCTAssertEqual(a?.message, b?.message)
+    XCTAssertEqual(coordinateNothing.wire["popUpClick"] as? NSDictionary, elementNothing.wire["popUpClick"] as? NSDictionary)
   }
 
   private func deliver(_ decision: OverlayPoint<Node>) -> OverlayTarget<Node>? {

@@ -804,7 +804,7 @@ extension Engine {
         // #470: a Chromium view's own button that opens a menu or a bubble (site information, tab search), which brings
         // the app to the front to show it: refused in shared mode with the app behind, as the coordinate click on it is
         // (#463); elsewhere main's route, whose answer says when the app came to the front (PopUpPoint.swift).
-        var selfActivation: (() -> Bool)?
+        var browserViewWatch: BrowserViewWatch?
         let role = target.entry.identity.role
         let shared = context.connection.desktop == .shared
         if forced == nil, button == .left, count == 1, role == kAXPopUpButtonRole || (role == kAXButtonRole && shared),
@@ -816,7 +816,7 @@ extension Engine {
           let decision = browserPopUpElement(target.element, role: role, insideRecordedWebArea: inside, shared: shared, reads: .live,
                                              frontmost: frontmost)
           if try applyBrowserPopUpElement(decision, role: role, app: app.displayName, meta: &meta) {
-            selfActivation = PopUpPersonSignals.live.activated(since: monotonicMilliseconds(), pids: pids, now: monotonicMilliseconds)
+            browserViewWatch = armBrowserViewWatch(pids: pids, now: monotonicMilliseconds, windows: onScreenWindowListRead)
           }
         }
         // #258 (ruling 1170): in the frontmost app, a web page's text field whose point hits the field itself is synthesized
@@ -901,11 +901,13 @@ extension Engine {
             }
           }
         }
-        if let selfActivation {
-          noteSelfActivation(selfActivation, app: app.displayName, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) }, meta: &meta)
+        let unconfirmed = browserViewWatch.flatMap {
+          browserViewOutcome($0, app: app.displayName, windows: onScreenWindowListRead, now: monotonicMilliseconds,
+                             sleep: { usleep(UInt32(max(0, $0) * 1000)) }, meta: &meta)
         }
         recordClickFocusArm(focusArm, pid: appPid, meta: meta)
         context.connection.clearMenuRecord(app: app.key)
+        if let unconfirmed { throw unconfirmed }
       } else {
         // Each step a timing interval of its own (Signposts.swift), so a sitting can place what moves in a click.
         let given = CGPoint(x: numberArg(args["x"])!, y: numberArg(args["y"])!)
@@ -1128,8 +1130,8 @@ extension Engine {
         // #470: main's posted click on a Chromium view's own pop-up button with the app not frontmost (`popUpClick.kept:
         // browserView`, dedicated mode): the answer says when the app brought itself to the front, as the element click's.
         let activationPids: Set<pid_t> = [appPid, owner]
-        let selfActivation = browserViewWatchApplies(meta.popUpClick, frontmost: { frontmostPid().map(activationPids.contains) == true })
-          ? PopUpPersonSignals.live.activated(since: monotonicMilliseconds(), pids: activationPids, now: monotonicMilliseconds) : nil
+        let browserViewWatch = browserViewWatchApplies(meta.popUpClick, frontmost: { frontmostPid().map(activationPids.contains) == true })
+          ? armBrowserViewWatch(pids: activationPids, now: monotonicMilliseconds, windows: onScreenWindowListRead) : nil
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,
@@ -1159,10 +1161,12 @@ extension Engine {
                              post: gatedPost, meta: &meta) }
           }
         }
-        if let selfActivation {
-          noteSelfActivation(selfActivation, app: app.displayName, now: monotonicMilliseconds, sleep: { usleep(UInt32(max(0, $0) * 1000)) }, meta: &meta)
+        let unconfirmed = browserViewWatch.flatMap {
+          browserViewOutcome($0, app: app.displayName, windows: onScreenWindowListRead, now: monotonicMilliseconds,
+                             sleep: { usleep(UInt32(max(0, $0) * 1000)) }, meta: &meta)
         }
         recordClickFocusArm(focusArm, pid: appPid, meta: meta)
+        if let unconfirmed { throw unconfirmed }
       }
       var result: [String: Any] = ["meta": meta.wire]
       if let note = meta.note { result["note"] = note }

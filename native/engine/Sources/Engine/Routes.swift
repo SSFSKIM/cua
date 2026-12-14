@@ -162,7 +162,9 @@ struct ElementClickRecord: Equatable {
   /// `focusField` and `focusedNotPlaced` (#283): a plain left click into a web area's text field, carried by
   /// AXFocused (#341: by the caret's AXSelectedTextRange write, AXFocused its fallback), with the caret placed at the
   /// point or not (`caret` says why not).
-  enum Reason: String { case advertised, descendant, webTextEntry, webTextEntryFrontmostLost, noAction, notPlainLeft, forced, webArea, focusField, focusedNotPlaced }
+  /// `overlay` (#470): an element of one of the app's overlay windows (its omnibox popup, a permission prompt), carried by #453's
+  /// overlay route (`overlayClick`, `by: "element"`).
+  enum Reason: String { case advertised, descendant, webTextEntry, webTextEntryFrontmostLost, noAction, notPlainLeft, forced, webArea, focusField, focusedNotPlaced, overlay }
   let plan: ElementClickPlan
   let reason: Reason
   var hit: HitRelation?

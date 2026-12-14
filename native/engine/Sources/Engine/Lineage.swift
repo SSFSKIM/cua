@@ -611,6 +611,13 @@ extension ConnectionState {
     return try lineage.resolve(token, resolver: resolver(lineage), refetch: refetch, readiness: readiness)
   }
 
+  /// #470: the recorded path from the observed window's root down to `token`'s element in the app's current lineage, which
+  /// must be `wanted` (`Revision.recordedPath`); nil when either is unknown.
+  func recordedPath(_ token: String, app: ResolvedApp, lineage wanted: String) -> [LineageEntry]? {
+    guard let lineage = lineages[app.key], wanted == lineage.id, let number = tokenNumber(token) else { return nil }
+    return lineage.current?.recordedPath(to: number)
+  }
+
   /// #665: where `token`'s element stood in the app's current lineage, which must be `wanted` (TargetGone.swift): its
   /// parent's handle, the parent's children's handles when the observation kept every one, and its role. Nil for an
   /// unknown token, the window's root, or a menu-bar entry.
@@ -621,6 +628,24 @@ extension ConnectionState {
 }
 
 extension Revision {
+  /// #470: the recorded entries from the observed window's root down to `number`, root first, from the tree in memory (no
+  /// read); nil for a number the tree does not hold under its root (a menu-bar entry, an unknown number).
+  func recordedPath(to number: Int) -> [LineageEntry]? {
+    guard entries[number] != nil, let root else { return nil }
+    var parentOf: [Int: Int] = [:]
+    parentOf.reserveCapacity(entries.count)
+    for (parent, below) in children { for child in below { parentOf[child] = parent } }
+    var path = [number]
+    var current = number
+    while current != root {
+      guard let parent = parentOf[current], path.count <= entries.count else { return nil }
+      path.append(parent)
+      current = parent
+    }
+    let found = path.reversed().compactMap { entries[$0] }
+    return found.count == path.count ? found : nil
+  }
+
   /// #665: `number`'s parent's handle, its siblings' handles when the observation kept all the parent's children
   /// (`listed`), and its role; nil when it has no parent here.
   func formerPlace(of number: Int) -> FormerPlace<AXUIElement>? {

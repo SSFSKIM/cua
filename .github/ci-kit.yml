@@ -720,3 +720,16 @@ gates:
     timeout: 90
     run: sh scripts/native-matrix/nonbmp-keys-gate.sh
     artifacts: ["nonbmp-keys-out/**"]
+  # #695: which of the engine's own actions move the HID system state's any-event clock, the person-input clock route 3's
+  # delivery guard, the after-action watch and #463's pop-up signals read (scripts/native-matrix/input-clock-hosted.mjs,
+  # ./input-clock-gate.sh): this checkout's engine built and approved in a disposable home, the person's TextEdit in front
+  # and an AppKit fixture and Chrome for Testing behind it; route 3's click (shared, dedicated, on a self-raising window),
+  # keyed type_text, press_key, an AXPress element click, #458's pop-up click and route 4's automatic click, 10 rows each,
+  # every event type's clock (0-40 and any) sampled every 2 ms on the HID and session states. A diagnosis: it reports, and
+  # fails only when the stage does. Dispatch only: `ci-gate <sha> --gates input-clock-diagnose`.
+  - name: input-clock-diagnose
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: sh scripts/native-matrix/input-clock-gate.sh diagnose
+    artifacts: ["input-clock-out/**"]

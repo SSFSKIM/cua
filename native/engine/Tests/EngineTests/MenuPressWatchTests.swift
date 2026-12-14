@@ -98,7 +98,7 @@ final class MenuPressWatchTests: XCTestCase {
     let personWatches = AfterActionWatches()
     personWatches.watchAfterMenuPress(user: user, pid: target, pressBegan: person.clock, cursorAtPress: nil, system: person.system)
     person.advance(100)
-    person.secondsSinceSwitchInput = 0.05  // the person clicked the target's new window
+    person.secondsSincePersonInput = 0.05  // the person clicked the target's new window
     person.frontmost = target
     person.advance(menuPressRepairWindowMs)
     XCTAssertEqual(person.reactivated, [], "the person's input since the press is theirs")
@@ -115,13 +115,14 @@ final class MenuPressWatchTests: XCTestCase {
 
   }
 
-  /// A move (any HID event but a key or button press) is no switch of app: the menu press's watch still repairs.
-  func testAMoveDoesNotEndTheMenuPressWatch() {
+  /// An HID event that is none of the person's hands-on kinds (the null event the system posts as the engine's own
+  /// requests begin, #695) is no switch of app: the menu press's watch still repairs.
+  func testAnEventOfNoHandsOnKindDoesNotEndTheMenuPressWatch() {
     let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
     let watches = AfterActionWatches()
     watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
     seam.advance(300)
-    seam.secondsSinceInput = 0.001  // a mouse move, as the app takes the front
+    seam.secondsSincePersonInput = secondsSinceLatestPersonInput { $0.rawValue == 0 ? 0.001 : 1_000 }  // the null event, as the app takes the front
     seam.frontmost = target
     seam.advance(10)
     XCTAssertEqual(seam.reactivated, [user])
@@ -166,7 +167,7 @@ final class MenuPressWatchTests: XCTestCase {
     let watches = AfterActionWatches()
     let pressBegan = seam.clock
     seam.advance(40)  // the press's AX call
-    seam.secondsSinceSwitchInput = 0.02  // the person clicked 20 ms ago, inside the press
+    seam.secondsSincePersonInput = 0.02  // the person clicked 20 ms ago, inside the press
     seam.frontmost = target
     watches.watchAfterMenuPress(user: user, pid: target, pressBegan: pressBegan, cursorAtPress: nil, system: seam.system)
     seam.advance(menuPressRepairWindowMs)
@@ -202,21 +203,28 @@ final class MenuPressWatchTests: XCTestCase {
   }
 
   /// Each of the person's hands-on inputs ends the menu press's watch, read at the decision point
-  /// (`secondsSinceMenuPressInput`): a key, a mouse button, a modifier, a scroll, and each trackpad gesture and
-  /// Mission Control swipe; a move reads nothing there (it is the cursor's position's to say).
-  func testEachHandsOnInputKindCountsAndAMoveIsNotOneOfThem() {
+  /// (`secondsSinceLatestPersonInput`): a key, a mouse button, a modifier, a scroll, a move or drag (since #695: a move
+  /// away and back leaves the cursor where it was), a media or power key, a tablet's events, and each trackpad gesture and
+  /// Mission Control swipe.
+  func testEachHandsOnInputKindCounts() {
     let kinds: [(String, UInt32)] = [("key down", CGEventType.keyDown.rawValue), ("key up", CGEventType.keyUp.rawValue),
                                      ("modifier", CGEventType.flagsChanged.rawValue), ("button down", CGEventType.leftMouseDown.rawValue),
                                      ("button up", CGEventType.leftMouseUp.rawValue), ("right button", CGEventType.rightMouseDown.rawValue),
                                      ("other button", CGEventType.otherMouseUp.rawValue), ("scroll wheel", CGEventType.scrollWheel.rawValue),
                                      ("rotate", 18), ("begin gesture", 19), ("end gesture", 20), ("gesture (Dock swipe)", 29),
-                                     ("magnify (Dock control)", 30), ("swipe", 31)]
+                                     ("magnify (Dock control)", 30), ("swipe", 31), ("move", CGEventType.mouseMoved.rawValue),
+                                     ("drag", CGEventType.leftMouseDragged.rawValue), ("right drag", CGEventType.rightMouseDragged.rawValue),
+                                     ("other drag", CGEventType.otherMouseDragged.rawValue), ("media or power key", 14),
+                                     ("tablet point", 23), ("tablet proximity", 24)]
     for (name, raw) in kinds {
-      let since = secondsSinceMenuPressInput { $0.rawValue == raw ? 0.01 : 1_000 }
+      let since = secondsSinceLatestPersonInput { $0.rawValue == raw ? 0.01 : 1_000 }
       XCTAssertEqual(since, 0.01, "\(name) counts as the person's")
     }
-    XCTAssertEqual(secondsSinceMenuPressInput { $0 == .mouseMoved || $0 == .leftMouseDragged ? 0.01 : 1_000 }, 1_000, "a move is not read by type")
-    XCTAssertEqual(secondsSinceMenuPressInput { $0.rawValue == 32 ? 0.01 : 1_000 }, 1_000, "type 32 fires with no one at the machine")
+    // #695: the null event (type 0) is the system's at the engine's own requests, and a reading of any type from 32 up is
+    // the any-type one again (run 49299478551): none of them is the person's.
+    for raw: UInt32 in [0, 32, 33, 40, ~0] {
+      XCTAssertEqual(secondsSinceLatestPersonInput { $0.rawValue == raw ? 0.01 : 1_000 }, 1_000, "type \(raw) is not read")
+    }
   }
 
   /// A scroll or gesture (any of the hands-on kinds) while the watch runs ends it as a key does.
@@ -225,13 +233,13 @@ final class MenuPressWatchTests: XCTestCase {
     let watches = AfterActionWatches()
     watches.watchAfterMenuPress(user: user, pid: target, pressBegan: seam.clock, cursorAtPress: nil, system: seam.system)
     seam.advance(200)
-    seam.secondsSinceSwitchInput = secondsSinceMenuPressInput { $0.rawValue == 31 ? 0.05 : 1_000 }  // a swipe to the app's Space
+    seam.secondsSincePersonInput = secondsSinceLatestPersonInput { $0.rawValue == 31 ? 0.05 : 1_000 }  // a swipe to the app's Space
     seam.frontmost = target
     seam.advance(menuPressRepairWindowMs)
     XCTAssertEqual(seam.reactivated, [], "the person's swipe is theirs")
   }
 
-  /// A real move (the cursor more than `menuPressMoveTolerance` from where it was at the press) is the person's; an
+  /// A real move (the cursor more than `personMoveTolerance` from where it was at the press) is the person's; an
   /// event that moves nothing, or a cursor that cannot be read, is not.
   func testACursorMovedFromThePressEndsTheWatchAndAnUnmovedOneDoesNot() {
     let at = CGPoint(x: 500, y: 400)

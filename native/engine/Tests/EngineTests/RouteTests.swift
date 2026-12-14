@@ -499,6 +499,38 @@ final class ActivationGuardTests: XCTestCase {
     }
   }
 
+  /// #701: the person's input since the guard read the user's front makes the target's front theirs, so the refusal
+  /// re-activates nothing and starts no watch, and says so; typing counts, as before every re-activation. Input before
+  /// the guard began, or none, leaves the refusal and its restore as before.
+  func testThePersonsInputSinceTheGuardBeganLeavesTheTargetInFrontWithNoWatch() throws {
+    let cases: [(String, (GuardSeam) -> Void, Bool)] = [
+      ("a click since the guard began", { $0.personInputAt = 2 }, true),
+      ("typing since the guard began", { $0.personInputAt = 2; $0.personTyped = true }, true),
+      ("a move since the guard began", { seam in
+        seam.cursorLocation = CGPoint(x: 500, y: 400)
+        var reads = 0  // the focus check's read and the guard's own of the user's front come first
+        seam.onFrontmostRead = { reads += 1; if reads > 2 { seam.cursorLocation = CGPoint(x: 540, y: 400) } }
+      }, true),
+      ("input before the guard began", { $0.secondsSincePersonInput = 0.5 }, false),
+      ("no input", { _ in }, false),
+    ]
+    for (label, scene, stands) in cases {
+      let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+      scene(seam)
+      let watches = AfterActionWatches()
+      XCTAssertThrowsError(try activation(seam).activate(refusalWatch: watches), label) { error in
+        XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed", label)
+        let message = (error as? EngineError)?.message ?? ""
+        XCTAssertEqual(message.contains("after the person's own input, and was left in front"), stands, label)
+        XCTAssertEqual(message.contains("the frontmost app was restored"), !stands, label)
+      }
+      XCTAssertEqual(seam.reactivated, stands ? [] : [user], label)
+      XCTAssertEqual(watches.watching, !stands, label)
+      XCTAssertEqual(seam.releases, 1, label)
+      XCTAssertEqual(seam.posts.map(\.kind).filter { $0 == .mouse(.leftMouseDown) }.count, 1, "\(label): the activation's click alone, nothing of the action's")
+    }
+  }
+
   /// The watch after a refusal is the after-action watch, so the next request's cancel ends it before it repairs.
   func testTheNextRequestCancelsTheRefusalsWatch() {
     let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
@@ -913,8 +945,9 @@ final class ClickDeliveryTests: XCTestCase {
 
   /// #697: the person's click into another of their own windows inside the hold, with the target's window still above
   /// the one the guard keeps: that window is not raised back over the person's choice. A repair made before their input
-  /// stands; none is made after it; and input before the click's events never stops the hold's repair.
-  func testNoRepairInsideTheHoldAfterThePersonsInputAndInputBeforeTheEventsStopsNothing() throws {
+  /// stands; none is made after it; and input before the activation's guard began never stops the hold's repair. #701:
+  /// input after the guard began and before the click's events stops it as input after the events does.
+  func testNoRepairInsideTheHoldAfterThePersonsInputAndInputBeforeTheGuardStopsNothing() throws {
     // The click's own raise at its mouse down (events at 10), repaired at 20; the person's click at 45; the target's
     // window above the user's again at 50.
     let after = GuardSeam(frontmost: user)
@@ -930,10 +963,11 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertTrue(delivery.raiseLeft)
     XCTAssertEqual(after.releasedAt, 50)
 
-    // The person's key 5 ms before the events: the click's raise is repaired inside the hold as on main.
+    // The person's click half a second before the activation's guard began: the click's raise is repaired inside the
+    // hold as on main.
     let before = GuardSeam(frontmost: user)
     before.targetAbove = false
-    before.personInputAt = 5
+    before.secondsSincePersonInput = 0.5
     before.onMouseDown = { if before.clock > 0 { before.targetAbove = true } }
     meta = self.meta()
     try click(before, meta: &meta)
@@ -942,13 +976,57 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertFalse(delivery.personInput)
     XCTAssertFalse(delivery.raiseLeft)
     XCTAssertEqual(delivery.guardMs, deliveryGuardMinimumMs)
+
+    // Their click at 5, after the activation's guard began at 0 and before the events at 10: theirs, as after the events.
+    let during = GuardSeam(frontmost: user)
+    during.targetAbove = false
+    during.personInputAt = 5
+    during.onMouseDown = { if during.clock > 0 { during.targetAbove = true } }
+    meta = self.meta()
+    try click(during, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(during.raises, 0)
+    XCTAssertTrue(delivery.personInput)
+    XCTAssertTrue(delivery.raiseLeft)
+  }
+
+  /// #701: the person's switch to the target made while the activation was guarded, its front landing only after the
+  /// click's events (a ⌘-Tab's or a click's front comes tens of ms after their input), is never undone by the delivery
+  /// guard or the after-action watch of the action that ran the activation; a delivery inside an activation another
+  /// action ran reads from its own events, as before.
+  func testASwitchMadeWhileTheActivationWasGuardedIsKeptAfterTheEvents() throws {
+    for lands in [20.0, 200.0] {  // inside the delivery guard, then in the after-action watch
+      let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+      seam.personInputAt = 5  // the guard began at 0, the events at 10
+      seam.personTyped = true  // ⌘-Tab's Tab: typing too, which no re-activation passes over
+      seam.onFrontmostRead = { if seam.clock >= lands { seam.frontmost = self.target } }
+      let connection = ConnectionState(id: 7, fd: -1)
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+      try click(seam, meta: &meta)
+      seam.advance(deliveryRepairWindowMs)
+      XCTAssertEqual(seam.reactivated, [], "lands at \(lands): the person's switch stands")
+      XCTAssertEqual(seam.frontmost, target)
+      if lands < deliveryGuardMinimumMs { XCTAssertEqual(meta.delivery?.personInput, true) }
+    }
+    // A held activation another action ran: this delivery's own reading begins at its events.
+    let held = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    let standing = freshActivation(held)
+    try standing.activate()
+    held.personInputAt = held.clock + 1
+    held.advance(5)
+    var stole = false
+    let outcome = try standing.deliver(window: 41, pointer: true, ranBy: nil) {
+      held.onFrontmostRead = { if !stole { stole = true; held.frontmost = self.target } }
+    }
+    XCTAssertEqual(held.reactivated, [user], "input before its own events: the engine's front, put back")
+    XCTAssertEqual(outcome?.personInput, false)
   }
 
   /// #697, the owner's ruling: the person typing into their own app inside the hold (their key 5 ms after the click's
   /// events, the click's own raise of the target's window after it) reorders no window, so the hold's repair of that
-  /// raise is made as with no input; their app is still never made frontmost again after it, and past the cap their
-  /// typing stops every repair as before.
-  func testTypingInsideTheHoldStopsNoRaiseOnlyAReactivationAndEveryRepairPastTheCap() throws {
+  /// raise is made as with no input; their app is still never made frontmost again after it. #701: past the cap the
+  /// same, the raise repaired on the display while they type, and their click there still stops it.
+  func testTypingStopsNoRaiseInsideTheHoldOrPastItsCapOnlyAReactivation() throws {
     let typed = GuardSeam(frontmost: user)
     typed.targetAbove = false
     typed.personInputAt = 15
@@ -972,22 +1050,32 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(front.reactivated, [], "a switch to the target may come from the keyboard: never undone")
     XCTAssertTrue(delivery.personInput)
 
-    // 40 ms samples: the events at 40, the cap at 100, the raise found at 120 after the person's key at 60.
-    let late = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
-    late.personInputAt = 60
-    late.personTyped = true
-    meta = self.meta()
-    try click(late, meta: &meta)
-    delivery = try XCTUnwrap(meta.delivery)
-    XCTAssertTrue(delivery.personInput, "past the cap the raise is on the display: their typing stops the repair as before")
-    XCTAssertEqual(late.repairsOutsideHold, 0)
+    // 40 ms samples: the events at 40, the cap at 100, the raise found at 120 after the person's key at 60, and found
+    // again on every sample after it.
+    for typing in [true, false] {
+      let late = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
+      late.personInputAt = 60
+      late.personTyped = typing
+      meta = self.meta()
+      try click(late, meta: &meta)
+      delivery = try XCTUnwrap(meta.delivery)
+      if typing {
+        XCTAssertFalse(delivery.personInput, "past the cap their typing stops no raise's repair")
+        XCTAssertTrue(delivery.repairedAfterRelease)
+        XCTAssertGreaterThan(late.repairsOutsideHold, 1, "repaired on every sample that found it, to the repair window")
+      } else {
+        XCTAssertTrue(delivery.personInput, "their click past the cap: the raise is left")
+        XCTAssertTrue(delivery.raiseLeft)
+        XCTAssertEqual(late.repairsOutsideHold, 0)
+      }
+    }
   }
 
   /// #697's re-review: a menu's held activation restores the person's window by re-activating their app
   /// (`restoresByActivationOnly`), so inside the hold their typing stops that restore as any input stops a
-  /// re-activation; and a raise inside the hold whose reading crossed the cap (the hold released while it was read)
-  /// waits on the person's typing as every repair past the cap does.
-  func testTypingStopsAnActivationOnlyRestoreAndARaiseWhoseReadingCrossedTheCap() throws {
+  /// re-activation. #701: a raise whose reading crossed the cap (the hold released while it was read) is repaired while
+  /// the person types as every raise is, inside the hold or past it, so the cap no longer changes the answer.
+  func testTypingStopsAnActivationOnlyRestoreAndNoRaiseWhoseReadingCrossedTheCap() throws {
     for typed in [true, false] {
       let seam = GuardSeam(frontmost: user)
       seam.targetAbove = false
@@ -1023,11 +1111,11 @@ final class ClickDeliveryTests: XCTestCase {
       try click(seam, activation: activation(seam, at: insidePoint), meta: &meta)
       let delivery = try XCTUnwrap(meta.delivery)
       raises[readMs] = seam.raises
-      XCTAssertGreaterThan(seam.raises, 0, "the raises before it repaired inside the hold, typing or not")
-      XCTAssertEqual(delivery.personInput, readMs > 0, "the hold released during the reading: on the display, typing stops the repair")
-      XCTAssertEqual(seam.repairsOutsideHold, 0)
+      XCTAssertGreaterThan(seam.raises, 0, "the raises before it repaired inside the hold")
+      XCTAssertFalse(delivery.personInput, "typing stops no raise, whichever side of the cap it is read on")
+      XCTAssertFalse(delivery.raiseLeft)
     }
-    XCTAssertEqual(raises[15], raises[0].map { $0 - 1 }, "only the raise read across the cap is left")
+    XCTAssertEqual(raises[15], raises[0], "the raise read across the cap is repaired too")
   }
 
   /// A restore that blocks past the cap (an AXRaise waiting out its timeout): the guard ends there, on what the order
@@ -1701,6 +1789,71 @@ final class ClickDeliveryTests: XCTestCase {
     third.advance(deliveryRepairWindowMs)
     XCTAssertEqual(third.reactivated, [])
     XCTAssertNil(thirdConnection.afterAction.wire)
+  }
+
+  /// #701: the watch reads the person's input as the delivery guard does (`PersonInput.stops`). Their typing since the
+  /// click leaves it repairing the target's raises, each one; the target in front after it is left (a re-activation
+  /// waits on any input) and ends it; their click, or a modifier (⌘-Tab, ⌘`), ends it before a raise.
+  func testTypingLeavesTheWatchRepairingRaisesButNoReactivation() throws {
+    let typed = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    typed.targetAbove = false
+    let connection = ConnectionState(id: 7, fd: -1)
+    let meta = try click(typed, on: connection)
+    let posted = try XCTUnwrap(meta.delivery).guardMs
+    typed.personInputAt = typed.clock + 5
+    typed.personTyped = true
+    typed.advance(15)
+    typed.targetAbove = true  // the app raises its window after the person's key
+    typed.advance(15)
+    XCTAssertEqual(typed.raises, 1, "the raise repaired while they type")
+    XCTAssertEqual(typed.targetAbove, false)
+    typed.targetAbove = true  // and again
+    typed.advance(15)
+    XCTAssertEqual(typed.raises, 2)
+    XCTAssertEqual(connection.afterAction.wire?["repairs"] as? Int, 2)
+    XCTAssertTrue(connection.afterAction.watching)
+    typed.frontmost = target  // the target in front: a switch may come from the keyboard
+    typed.advance(15)
+    XCTAssertEqual(typed.reactivated, [], "never made frontmost again after their input")
+    XCTAssertFalse(connection.afterAction.watching, "the watch ended there")
+    XCTAssertLessThan(typed.clock - posted, deliveryRepairWindowMs)
+
+    for chord in ["click", "modifier"] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      let other = ConnectionState(id: 8, fd: -1)
+      _ = try click(seam, on: other)
+      seam.personInputAt = seam.clock + 5  // a click, or ⌘-Tab's ⌘: no typing
+      seam.advance(15)
+      seam.targetAbove = true
+      seam.advance(deliveryRepairWindowMs)
+      XCTAssertEqual(seam.raises, 0, chord)
+      XCTAssertNil(other.afterAction.wire, chord)
+    }
+  }
+
+  /// #701: a menu's held activation puts the person's window back by re-activating their app (`restoresByActivationOnly`),
+  /// so its watch's restore waits on any input, typing included, as every re-activation does.
+  func testTheWatchsActivationOnlyRestoreWaitsOnTyping() throws {
+    for typing in [true, false] {
+      let seam = GuardSeam(frontmost: user)
+      seam.targetAbove = false
+      let connection = ConnectionState(id: 7, fd: -1)
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+      let menu = FakeActivation(pid: target, window: AXUIElementCreateApplication(target), windowFrame: frame, windowID: 41,
+                                restoresByActivationOnly: true, system: seam.system)
+      try click(seam, activation: menu, meta: &meta)
+      let before = seam.reactivated.count
+      if typing { seam.personInputAt = seam.clock + 5; seam.personTyped = true }
+      seam.advance(15)
+      seam.targetAbove = true
+      seam.advance(15)
+      if typing {
+        XCTAssertEqual(seam.reactivated.count, before, "no re-activation after their keys")
+      } else {
+        XCTAssertGreaterThan(seam.reactivated.count, before, "restored as before")
+      }
+    }
   }
 
   /// #695: the person's move since the click ends the watch as their input does (`PersonInput`, the cursor read as the

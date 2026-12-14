@@ -47,6 +47,32 @@ final class PersonInputTests: XCTestCase {
     XCTAssertEqual(secondsSinceLatestPersonInputBesidesTyping { $0.rawValue == 0 ? 0.001 : 1_000 }, 1_000, "never the null event")
   }
 
+  /// #701: the one rule every repair of route 3's reads (`PersonInput.stops`): typing stops a re-activation and no raise;
+  /// a modifier (⌘-Tab, ⌘`), a click and a move stop both; nothing since the moment stops neither.
+  func testTypingStopsAReactivationAndNoRaiseAndAnythingElseStopsBoth() {
+    let person = PersonInput(at: 1_000, cursor: at)
+    func system(typing: Bool, besides: Bool, cursor: CGPoint? = nil) -> ActivationSystem {
+      var system = ActivationSystem()
+      system.now = { 1_050 }
+      system.secondsSincePersonInput = { typing || besides ? 0.01 : 1_000 }
+      system.secondsSincePersonInputBesidesTyping = { besides ? 0.01 : 1_000 }
+      system.cursorLocation = { cursor ?? self.at }
+      return system
+    }
+    let typed = system(typing: true, besides: false)
+    XCTAssertEqual(person.stops(.reactivation, typed), .input, "a re-activation waits on any input")
+    XCTAssertNil(person.stops(.raise, typed), "a raise is repaired while the person types")
+    let chord = system(typing: true, besides: true)  // ⌘-Tab: its modifier is no typing
+    XCTAssertEqual(person.stops(.reactivation, chord), .input)
+    XCTAssertEqual(person.stops(.raise, chord), .input)
+    let moved = system(typing: false, besides: false, cursor: CGPoint(x: 540, y: 400))
+    XCTAssertEqual(person.stops(.reactivation, moved), .moved)
+    XCTAssertEqual(person.stops(.raise, moved), .moved)
+    let none = system(typing: false, besides: false)
+    XCTAssertNil(person.stops(.reactivation, none))
+    XCTAssertNil(person.stops(.raise, none))
+  }
+
   /// The reading over the HID state's types: the person's kinds count, and the null event, AppKit's own (13, the kind
   /// an activation's events are), the any-type reading and the types from 32 up (the any-type reading again) never do.
   func testTheReadingNeverCountsTheNullEventOrTheAnyTypeReading() {

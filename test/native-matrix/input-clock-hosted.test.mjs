@@ -287,8 +287,7 @@ function tabRows({spoil} = {}) {
     for (let rep = 1; rep <= cell.offsets.length * cell.perOffset; rep++) {
       const offset = cell.offsets[(rep - 1) % cell.offsets.length];
       // The ⌘-Tab at 1000 for 12 ms; the click's events at 1030 after a guard begun at 985 (tab-before), its front at 1120.
-      const answer = name === 'tab-guard' ? {ok: false, errorName: 'activationFailed', message: LEFT, activationGuardMs: 300}
-        : {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985, personInput: true}};
+      const answer = {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985, personInput: true}};
       const row = {cell: name, rep, offset, fixturePid: 2, previousFront: 2, tabFront: 2, fromSendMs: 60, fromGuardMs: 15, personAt: 1_000, tabEndAt: 1_012, answer,
         switch: {switched: true, kept: true, undone: false, switchedAfterMs: 120}};
       rows.push(spoil?.(row) ?? row);
@@ -310,7 +309,7 @@ test('#701: a ⌘-Tab\'s answer and what undid it', () => {
 
 test('#701: a ⌘-Tab row is void when the fixture was not the app to go back to, or another app came to the front', () => {
   const cell = INHOLD_CELLS['tab-before'];
-  const row = tabRows()[INHOLD_CELLS['tab-guard'].offsets.length * INHOLD_CELLS['tab-guard'].perOffset];
+  const row = tabRows()[0];
   assert.equal(row.cell, 'tab-before');
   assert.equal(inholdVoid(row, cell), null);
   assert.equal(inholdVoid({...row, previousFront: 7}, cell), 'the fixture was not the app ⌘-Tab goes back to');
@@ -318,28 +317,26 @@ test('#701: a ⌘-Tab row is void when the fixture was not the app to go back to
   assert.equal(inholdVoid({...row, fromSendMs: undefined}, cell), 'the person\'s ⌘-Tab was not posted');
 });
 
-test('#701: the ⌘-Tab cells PASS on every switch after the guard began kept, FAIL on one undone, judge none before the guard', () => {
-  const asMain = r => ({...r, answer: r.cell === 'tab-guard' ? {...r.answer, message: RESTORED} : {...r.answer, delivery: {...r.answer.delivery, frontmostRestored: true}},
-    switch: {switched: true, kept: false, undone: true}});
+test('#701: the ⌘-Tab cell PASSes on every switch that tested the rule kept, FAILs on one undone, judges none that did not', () => {
+  const asMain = r => ({...r, answer: {...r.answer, delivery: {...r.answer.delivery, frontmostRestored: true}}, switch: {switched: true, kept: false, undone: true}});
   const verdict = tabVerdict(tabRows({spoil: asMain}), tabRows());
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
-  assert.ok(verdict.why.includes('main tab-guard: the ⌘-Tab undone in 18 of 18 rows (refused with the person\'s app restored 18)'));
-  const undone = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep === 1 ? asMain(r) : r)}));
+  assert.ok(verdict.why.includes('main tab-before: the ⌘-Tab undone in 24 of 24 rows (refused with the person\'s app restored 0)'));
+  const undone = tabVerdict([], tabRows({spoil: r => (r.rep === 1 ? asMain(r) : r)}));
   assert.equal(undone.result, 'FAIL');
-  assert.equal(undone.why[0], 'tab-before: the person\'s ⌘-Tab undone in 1 of 18 rows');
-  const early = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep <= 8 ? {...asMain(r), fromGuardMs: -5} : r)}));
+  assert.equal(undone.why[0], 'tab-before: the person\'s ⌘-Tab undone in 1 of 24 rows');
+  const early = tabVerdict([], tabRows({spoil: r => (r.rep <= 13 ? {...asMain(r), fromGuardMs: -5} : r)}));
   assert.equal(early.result, 'NO VERDICT', 'a ⌘-Tab before the guard began is not read as the person\'s: too few judged');
-  assert.equal(early.why[0], `tab-before: 10 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"begun before the guard":{"rows":8,"undone":8}})`);
+  assert.equal(early.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"begun before the guard":{"rows":13,"undone":13}})`);
   // Main's reading from the events sees a ⌘-Tab still going on as they go: such a row tests nothing.
-  const late = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep <= 7 ? {...r, tabEndAt: 1_031} : r)}));
-  assert.equal(late.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"not over before the events":{"rows":7,"undone":0}})`);
-  const frontFirst = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep <= 7 ? {...r, switch: {...r.switch, switchedAfterMs: 20}} : r)}));
+  const late = tabVerdict([], tabRows({spoil: r => (r.rep <= 13 ? {...r, tabEndAt: 1_031} : r)}));
+  assert.equal(late.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"not over before the events":{"rows":13,"undone":0}})`);
+  const frontFirst = tabVerdict([], tabRows({spoil: r => (r.rep <= 13 ? {...r, switch: {...r.switch, switchedAfterMs: 20}} : r)}));
   assert.match(frontFirst.why[0], /untested \{"its front before the events"/);
+  const refused = tabVerdict([], tabRows({spoil: r => (r.rep <= 13 ? {...r, answer: {ok: false, errorName: 'activationFailed', message: LEFT, activationGuardMs: 20}} : r)}));
+  assert.match(refused.why[0], /untested \{"not delivered"/, 'a refusal has no events to be before');
   // A switch undone and won back is undone.
-  const transient = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' && r.rep === 1 ? {...r, switch: {switched: true, kept: true, undone: true, switchedAfterMs: 120}} : r)}));
+  const transient = tabVerdict([], tabRows({spoil: r => (r.rep === 1 ? {...r, switch: {switched: true, kept: true, undone: true, switchedAfterMs: 120}} : r)}));
   assert.equal(transient.result, 'FAIL');
-  assert.equal(transient.why[0], 'tab-guard: the person\'s ⌘-Tab undone in 1 of 18 rows');
-  const delivered = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' ? {...r, answer: {ok: true, delivery: {postedAt: 1, holdStartedAt: 0}}} : r)}));
-  assert.equal(delivered.result, 'NO VERDICT', 'every front landing past the activation guard: its refusal untested');
-  assert.match(delivered.why[0], /tab-guard: 0 rows refused with the app left in front/);
+  assert.equal(transient.why[0], 'tab-before: the person\'s ⌘-Tab undone in 1 of 24 rows');
 });

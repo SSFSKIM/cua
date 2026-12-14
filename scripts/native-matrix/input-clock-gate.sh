@@ -9,7 +9,7 @@
 #             share one bundle id, so each approval takes over the TCC rows: they run one after the other, and each turn
 #             approves its engine again. This checkout's engine's debug lines (why each after-action watch ended) are kept.
 #   inhold    (#697) main's engine and this checkout's, each running the in-hold cells (the person's switch at set moments
-#             after route 3's events; #701: their ⌘-Tab to the fixture while the activation is guarded) with this
+#             after route 3's events; #701: their ⌘-Tab to the fixture once the activation is guarded) with this
 #             checkout's harness, then the two judged; this checkout's watch ends kept
 #   sh scripts/native-matrix/input-clock-gate.sh diagnose|watches|inhold
 set -eu

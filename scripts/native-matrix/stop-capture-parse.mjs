@@ -25,7 +25,7 @@ import {MID_SWITCH, UNICODE_STRINGS} from './unicode-plan.mjs';
 export const STACK_FRAMES = 12;
 export const ENGINE_SUBSYSTEM = 'io.github.ssfskim.cua.engine';
 // The engine's log categories, as its source declares them (native/engine/Sources: `category: "…"`).
-export const ENGINE_LOG_CATEGORIES = Object.freeze(['enablement', 'lifecycle', 'menu', 'timing']);
+export const ENGINE_LOG_CATEGORIES = Object.freeze(['enablement', 'lifecycle', 'menu', 'timing', 'watch']);
 const LOG_LEVELS = Object.freeze(['Default', 'Info', 'Debug', 'Error', 'Fault']);
 // The strings the matrix types, pastes or opens: never published, wherever they would appear. Read at the first gate,
 // not at load: the plans' modules import the run's, which may import this one before they are evaluated.

@@ -15,11 +15,12 @@
 //       late on the hosted runner):
 //       posted at the HID event tap `afterMs` from now on a thread of its own, `count` times (1) `everyMs` apart (a key:
 //       "x" down and up; a chord (#701): Command down, the virtual key `key` (50, the grave accent: ⌘`) down and up with
-//       Command's flag, Command up; a click: a left down and up at x,y, which moves the cursor there; a move: the cursor
+//       Command's flag, Command up, `holdMs` apart (20, 30, 30 by default); a click: a left down and up at x,y, which moves the cursor there; a move: the cursor
 //       moved 40 pt right of x,y by mouse-moved events); answers at once. `pid`: no person's input, but another process's post, an
 //       application-defined event posted to `pid` as `make postToPid` does, which brings the HID state's null event as
 //       another session's request does, at a time the tool keeps
-//   {"op":"posted"}                                   the posts made so far, each with its Unix ms
+//   {"op":"posted"}                                   the posts made so far, each with its Unix ms (`at`, as it began; `end`, once
+//       its last event went)
 //   {"op":"make","what":"hidSource|sessionSource|privateSource|nilEvent|nsAppKit|nsMouse|postToPid","pid":n}  the object
 //       made and dropped, nothing posted (`postToPid`: an application-defined event, which no app acts on, posted to `pid`
 //       as the engine posts route 3's events): which of the engine's own calls brings the HID state's null event
@@ -161,7 +162,7 @@ func post(_ q: [String: Any]) -> [String: Any] {
       command?.type = .flagsChanged
       command?.flags = .maskCommand
       command?.post(tap: .cghidEventTap)
-      usleep(20_000)
+      usleep(UInt32((hold ?? 20) * 1000))
       for down in [true, false] {
         let key = CGEvent(keyboardEventSource: source, virtualKey: chordKey, keyDown: down)
         key?.flags = .maskCommand
@@ -187,7 +188,9 @@ func post(_ q: [String: Any]) -> [String: Any] {
         usleep(20_000)
       }
     }
-    postLock.withLock { posts.append(["kind": kind, "at": r1(at)]) }
+    // `end`: once its last event went (#701: a ⌘-Tab judged before the click's events must be over by then).
+    let end = Date().timeIntervalSince1970 * 1000
+    postLock.withLock { posts.append(["kind": kind, "at": r1(at), "end": r1(end)]) }
   }
   }
   return ["scheduled": kind, "afterMs": after, "count": count]

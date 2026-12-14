@@ -49,6 +49,7 @@ test('the order at a moment: the fixture over the person by the last sample befo
 // One engine's rows for every cell, each as the branch should answer it.
 function branchRows({spoil} = {}) {
   const rows = [];
+  let posted = 0;
   for (const [name, cell] of Object.entries(WATCH_CELLS)) {
     for (let rep = 1; rep <= cell.reps; rep++) {
       const person = Boolean(cell.person) && !cell.typing;  // #701: the person's typing stops no raise's repair
@@ -57,55 +58,74 @@ function branchRows({spoil} = {}) {
       if (cell.action === 'popup') {
         row.answer = {popUp: name.startsWith('popup-activate') ? {activated: true} : {restored: person ? {complete: false, stopped: 'personInput'} : {complete: true}}};
       } else {
-        row.answer = {delivery: {postedAt: rep, personInput: person}};
+        // #701's phases: a stop after the guard is the watch's (its end in the engine's log), past the cap the guard's.
+        const byWatch = person && cell.phase === 'watch';
+        row.answer = {delivery: {postedAt: ++posted, personInput: person && !byWatch}};
+        if (byWatch) row.watchEnd = 'personActed';
+        if (cell.phase) {
+          row.inputPhase = cell.phase;
+          if (cell.typing) row[cell.phase === 'cap' ? 'repairsByGuard' : 'repairsByWatch'] = 2;
+        }
       }
       rows.push(spoil?.(row) ?? row);
     }
   }
   return rows;
 }
+// The engine's log of the watches' ends, from the rows that model one.
+const watchesOf = rows => summarizeWatches(rows, rows.filter(r => r.watchEnd).map(r => ({reason: r.watchEnd, postedAt: r.answer.delivery.postedAt})));
 
 test('the watches pass: the branch PASSes when its own action is never the person\'s and the person\'s input always ends the watch', () => {
-  const branch = summarizeWatches(branchRows());
-  const main = summarizeWatches(branchRows({spoil: r => (r.cell === 'guard' ? {...r, answer: {delivery: {postedAt: 1, personInput: true}}, end: {front: 1, fixtureAbove: true}} : r)}));
+  const branch = watchesOf(branchRows());
+  const main = watchesOf(branchRows({spoil: r => (r.cell === 'guard' ? {...r, answer: {delivery: {postedAt: 1, personInput: true}}, end: {front: 1, fixtureAbove: true}} : r)}));
   const verdict = judgeWatches(main, branch);
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.some(w => /main guard: person acted 12\/12, left above 12/.test(w)));
 });
 
 test('the watches pass FAILs on the engine\'s action read as the person\'s, a repair left undone, or the person\'s input missed', () => {
-  const own = summarizeWatches(branchRows({spoil: r => (r.cell === 'watch' && r.rep === 1 ? {...r, answer: {delivery: {postedAt: 1, personInput: true}}} : r)}));
+  const own = watchesOf(branchRows({spoil: r => (r.cell === 'watch' && r.rep === 1 ? {...r, answer: {delivery: {postedAt: 1, personInput: true}}} : r)}));
   assert.equal(judgeWatches({}, own).result, 'FAIL');
-  const left = summarizeWatches(branchRows({spoil: r => (r.cell === 'guard' && r.rep === 2 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));
+  const left = watchesOf(branchRows({spoil: r => (r.cell === 'guard' && r.rep === 2 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));
   assert.match(judgeWatches({}, left).why[0], /guard: the fixture left over TextEdit in 1 of 12/);
-  const missed = summarizeWatches(branchRows({spoil: r => (r.cell === 'guard-move' && r.rep === 3 ? {...r, answer: {delivery: {postedAt: 3, personInput: false}}} : r)}));
+  const missed = watchesOf(branchRows({spoil: r => (r.cell === 'guard-move' && r.rep === 3 ? {...r, answer: {delivery: {postedAt: 3, personInput: false}}} : r)}));
   assert.match(judgeWatches({}, missed).why[0], /guard-move: the person's input ended the watch in 7 of 8/);
-  const undone = summarizeWatches(branchRows({spoil: r => (r.cell === 'guard-switch' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: false}} : r)}));
+  const undone = watchesOf(branchRows({spoil: r => (r.cell === 'guard-switch' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: false}} : r)}));
   assert.ok(judgeWatches({}, undone).why.some(w => /guard-switch: the person's switch to the fixture stood in 7 of 8/.test(w)));
-  const unattributed = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup-activate' && r.rep === 1 ? {...r, answer: {popUp: {activated: false}}} : r)}));
+  const unattributed = watchesOf(branchRows({spoil: r => (r.cell === 'popup-activate' && r.rep === 1 ? {...r, answer: {popUp: {activated: false}}} : r)}));
   assert.equal(judgeWatches({}, unattributed).result, 'FAIL');
 });
 
 test('#701: the person\'s typing past the cap and in the watch stops no raise\'s repair; a click or a chord still does', () => {
-  const asMain = r => (WATCH_CELLS[r.cell].typing ? {...r, answer: {delivery: {postedAt: r.rep, personInput: true}}, end: {front: 1, fixtureAbove: true}, repairsAfterInput: 0} : r);
-  const verdict = judgeWatches(summarizeWatches(branchRows({spoil: asMain})), summarizeWatches(branchRows()));
+  const asMain = r => (WATCH_CELLS[r.cell].typing ? {...r, answer: {delivery: {postedAt: r.answer.delivery.postedAt, personInput: true}}, end: {front: 1, fixtureAbove: true},
+    repairsAfterInput: 0, repairsByGuard: 0, repairsByWatch: 0} : r);
+  const verdict = judgeWatches(watchesOf(branchRows({spoil: asMain})), watchesOf(branchRows()));
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('main guard-key: the person\'s typing stopped the repair in 8 of 8, left over TextEdit 8, repaired after the key 0'));
-  const stopped = judgeWatches({}, summarizeWatches(branchRows({spoil: r => (r.cell === 'watch-key' && r.rep === 1 ? asMain(r) : r)})));
+  const stopped = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-key' && r.rep === 1 ? asMain(r) : r)})));
   assert.equal(stopped.result, 'FAIL');
   assert.ok(stopped.why.includes('watch-key: the person\'s typing stopped a raise\'s repair in 1 of 8 rows'));
   assert.ok(stopped.why.includes('watch-key: the fixture left over TextEdit in 1 of 8 rows'));
-  const untested = judgeWatches({}, summarizeWatches(branchRows({spoil: r => (r.cell === 'guard-key' && r.rep <= 3 ? {...r, repairsAfterInput: 0} : r)})));
+  const untested = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'guard-key' && r.rep <= 3 ? {...r, repairsAfterInput: 0} : r)})));
   assert.equal(untested.result, 'NO VERDICT', 'nothing repaired after the key: the rule was not where it bites');
   assert.match(untested.why[0], /guard-key: a repair after the person's key in 5 of 8 rows \(6 needed\)/);
-  const chord = judgeWatches({}, summarizeWatches(branchRows({spoil: r => (r.cell === 'watch-chord' && r.rep === 2 ? {...r, answer: {delivery: {postedAt: 2, personInput: false}}} : r)})));
+  const chord = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-chord' && r.rep === 2 ? {...r, watchEnd: 'window'} : r)})));
   assert.ok(chord.why.includes('watch-chord: the person\'s input ended the watch in 7 of 8 rows'), 'a modifier is no typing');
+  // The phase each cell names: a key that landed in the hold (the guard settled late) or every repair after it made by
+  // the watch tests nothing past the cap.
+  const early = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'cap-key' && r.rep <= 3 ? {...r, inputPhase: 'hold'} : r)})));
+  assert.equal(early.result, 'NO VERDICT');
+  assert.ok(early.why.some(w => /cap-key: the input landed and was answered past the cap by the delivery guard in 5 of 8 rows \(6 needed; phases \{"hold":3,"cap":5\}\)/.test(w)));
+  const byWatch = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'cap-key' && r.rep <= 3 ? {...r, repairsByGuard: 0, repairsByWatch: 2} : r)})));
+  assert.equal(byWatch.result, 'NO VERDICT', 'the guard settled before the raises after the key: the watch repaired them');
+  const settled = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-chord' && r.rep <= 3 ? {...r, watchEnd: undefined, answer: {delivery: {...r.answer.delivery, personInput: true}}} : r)})));
+  assert.equal(settled.result, 'NO VERDICT', 'a chord the guard took is not the watch\'s');
 });
 
 test('the watches pass has NO VERDICT on void or failed rows, or when no restore ran', () => {
-  const voided = summarizeWatches(branchRows({spoil: r => (r.cell === 'guard' && r.rep <= 4 ? {...r, void: 'the fixture did not raise'} : r)}));
+  const voided = watchesOf(branchRows({spoil: r => (r.cell === 'guard' && r.rep <= 4 ? {...r, void: 'the fixture did not raise'} : r)}));
   assert.equal(judgeWatches({}, voided).result, 'NO VERDICT');
-  const noRestore = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup' ? {...r, answer: {popUp: {restored: null}}} : r)}));
+  const noRestore = watchesOf(branchRows({spoil: r => (r.cell === 'popup' ? {...r, answer: {popUp: {restored: null}}} : r)}));
   assert.equal(judgeWatches({}, noRestore).result, 'NO VERDICT');
 });
 
@@ -132,11 +152,11 @@ test('a row is void when no watch ran, its fixture did nothing, or another sessi
 });
 
 test('popup-key FAILs only on a restore that ran past the person\'s keys, and notes how many stopped on them', () => {
-  const none = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup-key' && r.rep <= 3 ? {...r, answer: {popUp: {restored: null}}} : r)}));
+  const none = watchesOf(branchRows({spoil: r => (r.cell === 'popup-key' && r.rep <= 3 ? {...r, answer: {popUp: {restored: null}}} : r)}));
   const verdict = judgeWatches({}, none);
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('popup-key: 5 of 8 restores stopped on the person\'s keys, 3 never ran'));
-  const past = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup-key' && r.rep === 2 ? {...r, answer: {popUp: {restored: {complete: true}}}} : r)}));
+  const past = watchesOf(branchRows({spoil: r => (r.cell === 'popup-key' && r.rep === 2 ? {...r, answer: {popUp: {restored: {complete: true}}}} : r)}));
   assert.ok(judgeWatches({}, past).why.includes('popup-key: a restore ran past the person\'s keys in 1 of 8 rows'));
 });
 
@@ -266,9 +286,10 @@ function tabRows({spoil} = {}) {
     if (cell.person !== 'tab') continue;
     for (let rep = 1; rep <= cell.offsets.length * cell.perOffset; rep++) {
       const offset = cell.offsets[(rep - 1) % cell.offsets.length];
+      // The ⌘-Tab at 1000 for 12 ms; the click's events at 1030 after a guard begun at 985 (tab-before), its front at 1120.
       const answer = name === 'tab-guard' ? {ok: false, errorName: 'activationFailed', message: LEFT, activationGuardMs: 300}
-        : {ok: true, delivery: {postedAt: rep, holdStartedAt: rep - 45, personInput: true}};
-      const row = {cell: name, rep, offset, fixturePid: 2, previousFront: 2, tabFront: 2, fromSendMs: 60, fromGuardMs: 30, answer,
+        : {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985, personInput: true}};
+      const row = {cell: name, rep, offset, fixturePid: 2, previousFront: 2, tabFront: 2, fromSendMs: 60, fromGuardMs: 15, personAt: 1_000, tabEndAt: 1_012, answer,
         switch: {switched: true, kept: true, undone: false, switchedAfterMs: 120}};
       rows.push(spoil?.(row) ?? row);
     }
@@ -308,8 +329,16 @@ test('#701: the ⌘-Tab cells PASS on every switch after the guard began kept, F
   assert.equal(undone.why[0], 'tab-before: the person\'s ⌘-Tab undone in 1 of 18 rows');
   const early = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep <= 8 ? {...asMain(r), fromGuardMs: -5} : r)}));
   assert.equal(early.result, 'NO VERDICT', 'a ⌘-Tab before the guard began is not read as the person\'s: too few judged');
-  assert.match(early.why[0], new RegExp(`tab-before: 10 rows with the ⌘-Tab after the activation's guard began took the front \\(${TAB_MIN_ROWS} needed; 0 took none, 8 came before the guard\\)`));
-  assert.ok(early.why.some(w => /tab-before: the ⌘-Tab before the activation's guard began, not judged: undone 8 of 8/.test(w)));
+  assert.equal(early.why[0], `tab-before: 10 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"begun before the guard":{"rows":8,"undone":8}})`);
+  // Main's reading from the events sees a ⌘-Tab still going on as they go: such a row tests nothing.
+  const late = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep <= 7 ? {...r, tabEndAt: 1_031} : r)}));
+  assert.equal(late.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"not over before the events":{"rows":7,"undone":0}})`);
+  const frontFirst = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-before' && r.rep <= 7 ? {...r, switch: {...r.switch, switchedAfterMs: 20}} : r)}));
+  assert.match(frontFirst.why[0], /untested \{"its front before the events"/);
+  // A switch undone and won back is undone.
+  const transient = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' && r.rep === 1 ? {...r, switch: {switched: true, kept: true, undone: true, switchedAfterMs: 120}} : r)}));
+  assert.equal(transient.result, 'FAIL');
+  assert.equal(transient.why[0], 'tab-guard: the person\'s ⌘-Tab undone in 1 of 18 rows');
   const delivered = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' ? {...r, answer: {ok: true, delivery: {postedAt: 1, holdStartedAt: 0}}} : r)}));
   assert.equal(delivered.result, 'NO VERDICT', 'every front landing past the activation guard: its refusal untested');
   assert.match(delivered.why[0], /tab-guard: 0 rows refused with the app left in front/);

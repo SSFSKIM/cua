@@ -489,15 +489,20 @@ final class OverlayElementTests: XCTestCase {
     XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, ["role": kAXPopUpButtonRole, "kept": "browserView"] as NSDictionary)
   }
 
-  /// The watch after main's delivery on a fake clock: Chrome comes to the front at `frontAt` ms (never when nil), and the
-  /// bubble's window (layer 0, Chrome's) is listed from `openAt` ms (never when nil); the list before the click holds the
-  /// browser window and the person's. `before: false` is a list that did not read when the watch was armed.
-  private func outcome(frontAt: Double?, openAt: Double?, before: Bool = true, meta: inout InputMeta) -> (EngineError?, Double) {
-    let bubble = ListedWindow(number: 352, owner: app, layer: 0, bounds: CGRect(x: 521, y: 111, width: 320, height: 280))
+  /// The watch after main's delivery on a fake clock: Chrome comes to the front at `frontAt` ms (never when nil), and a
+  /// window of Chrome's (`bounds`: site information's bubble by default) is listed from `openAt` ms until `closeAt` ms
+  /// (never when `openAt` is nil); the list before the click holds the browser window and the person's. The watch is
+  /// anchored at site information's button (`near`, nil for no frame); `before: false` is a list that did not read when
+  /// it was armed.
+  private func outcome(frontAt: Double?, openAt: Double?, closeAt: Double? = nil,
+                       bounds: CGRect = CGRect(x: 521, y: 111, width: 320, height: 280), before: Bool = true,
+                       near: CGRect? = CGRect(x: 526, y: 82, width: 24, height: 24), meta: inout InputMeta) -> (EngineError?, Double) {
+    let bubble = ListedWindow(number: 352, owner: app, layer: 0, bounds: bounds)
     var clock = 0.0
-    let watch = BrowserViewWatch(activated: { frontAt.map { clock >= $0 } ?? false }, before: before ? [cover, browserListed] : nil, pids: [app])
-    let error = browserViewOutcome(watch, app: "Google Chrome",
-                                   windows: { (openAt.map { clock >= $0 } ?? false) ? [bubble, cover, browserListed] : [cover, browserListed] },
+    let watch = BrowserViewWatch(activated: { frontAt.map { clock >= $0 } ?? false }, before: before ? [cover, browserListed] : nil, pids: [app],
+                                 near: near?.insetBy(dx: -popUpMenuMargin, dy: -popUpMenuMargin))
+    let showing = { (openAt.map { clock >= $0 } ?? false) && (closeAt.map { clock < $0 } ?? true) }
+    let error = browserViewOutcome(watch, app: "Google Chrome", windows: { showing() ? [bubble, cover, browserListed] : [cover, browserListed] },
                                    now: { clock }, sleep: { clock += $0 }, meta: &meta)
     return (error, clock)
   }
@@ -539,6 +544,32 @@ final class OverlayElementTests: XCTestCase {
       XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, want as NSDictionary)
       XCTAssertEqual(clock, browserViewActivationWatchMs)
     }
+  }
+
+  /// A window that is not what the click opened is not taken for it, and the front change with it is unconfirmed: one
+  /// that closed again before Chrome came forward, one of Chrome's far from the button (a prompt over another window),
+  /// and any window when the button's frame did not read.
+  func testOnlyAWindowShowingAtTheButtonConfirmsTheOpen() {
+    let cases: [(String, (inout InputMeta) -> (EngineError?, Double))] = [
+      ("closed before the front change", { self.outcome(frontAt: 120, openAt: 40, closeAt: 80, meta: &$0) }),
+      ("far from the button", { self.outcome(frontAt: 100, openAt: 100, bounds: CGRect(x: 1200, y: 400, width: 320, height: 180), meta: &$0) }),
+      ("no frame for the button", { self.outcome(frontAt: 100, openAt: 100, near: nil, meta: &$0) }),
+    ]
+    for (name, run) in cases {
+      var meta = freshMeta()
+      meta.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+      let (error, clock) = run(&meta)
+      XCTAssertEqual(error?.errorName, "clickUnconfirmed", name)
+      XCTAssertNil(meta.note, name)
+      XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true] as NSDictionary, name)
+      XCTAssertEqual(clock, browserViewActivationWatchMs, name)
+    }
+    // Tab search's bubble, touching its button's lower edge, is at the button.
+    var meta = freshMeta()
+    meta.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+    XCTAssertNil(outcome(frontAt: 100, openAt: 120, bounds: CGRect(x: 492, y: 65, width: 320, height: 173),
+                         near: CGRect(x: 492, y: 37, width: 28, height: 28), meta: &meta).0)
+    XCTAssertEqual(meta.note, browserViewActivatedNote(app: "Google Chrome"))
   }
 
   /// Chrome not seen coming to the front within the watch: nothing is said, as main, whether or not something opened, and

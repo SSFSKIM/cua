@@ -140,7 +140,7 @@ final class PopUpPointTests: XCTestCase {
   /// `restore` is recorded (`restores`), answering `restoreAnswer`.
   private func click(_ decision: PopUpPoint<Node>, route: InputRoute = .activation, meta: inout InputMeta,
                      deadlinePassed: @escaping () -> Bool = { false }, held: @escaping () -> Void = {},
-                     person: PopUpPersonSignals = PopUpPersonSignals(secondsSinceInput: { .infinity }, frontmost: { nil }),
+                     person: PopUpPersonSignals = PopUpPersonSignals(secondsSincePersonInput: { .infinity }, frontmost: { nil }),
                      onPress: @escaping (Node, String) -> AXError) throws -> Bool {
     var clock = 0.0
     return try popUpClick(decision, app: "TextEdit", route: route, appWindow: observed, pids: [app], ownPid: 999, reads: reads,
@@ -828,7 +828,7 @@ final class PopUpPointTests: XCTestCase {
     var input = 10.0  // seconds since the last input
     var front: pid_t? = finder
     var clock = 1_000.0
-    let signals = PopUpPersonSignals(secondsSinceInput: { input }, frontmost: { front })
+    let signals = PopUpPersonSignals(secondsSincePersonInput: { input }, frontmost: { front })
     let intervened = signals.since(clock, now: { clock })
     XCTAssertFalse(intervened())
     clock += 50
@@ -858,7 +858,7 @@ final class PopUpPointTests: XCTestCase {
       reads += 1
       return reads < 2 ? self.list : reads < 4 ? [self.fontMenu, self.person, self.appWindow] : [self.fontMenu, self.appWindow, self.person]
     }, now: { watchClock }, sleep: { watchClock += $0 },
-       person: PopUpPersonSignals(secondsSinceInput: { reads >= 2 ? 0 : 10 }, frontmost: { self.finder }),
+       person: PopUpPersonSignals(secondsSincePersonInput: { reads >= 2 ? 0 : 10 }, frontmost: { self.finder }),
        hold: { _, _ in }, checkInFlight: {}, perform: { _, _ in .success },
        restore: { persons, _, _ in self.restores.append(persons.map(\.number)); return self.restoreAnswer }, meta: &watched))
     XCTAssertEqual(restores, [], "the person's input during the watch: their order is theirs")
@@ -1410,7 +1410,7 @@ final class PopUpPointTests: XCTestCase {
     let scene = appKit("AXMenuButton", frame: listStyleFrame, actions: ["AXShowMenu", "AXPress"])
     var pressed = false
     var inputAt = Double.infinity
-    let person = PopUpPersonSignals(secondsSinceInput: { inputAt }, frontmost: { pressed ? self.app : self.finder })
+    let person = PopUpPersonSignals(secondsSincePersonInput: { inputAt }, frontmost: { pressed ? self.app : self.finder })
     var meta = freshMeta()
     XCTAssertTrue(try click(decide463(hit: scene.node, scene.verdict, at: scene.point), meta: &meta, person: person) { _, _ in
       pressed = true

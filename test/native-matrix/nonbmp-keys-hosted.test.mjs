@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import {CHROMIUM_LANES, EMOJI_REPS, KEYED_ROUTE, LANES, REPS, SECRET, SECRET_REPS, TEXTS, median, planRows, rowProblems, shapeOf, verdict}
   from '../../scripts/native-matrix/nonbmp-keys-hosted.mjs';
 
-const ok = {ok: true, meta: {inputRoute: KEYED_ROUTE, entered: 6}};
-const rowOf = (planned, over = {}) => ({...planned, shape: 'exact', answer: planned.secret ? {ok: true, meta: {inputRoute: KEYED_ROUTE}} : ok,
+const read = {confirmed: true};
+const ok = {ok: true, meta: {inputRoute: KEYED_ROUTE, entered: 6, typeReadback: read}};
+const rowOf = (planned, over = {}) => ({...planned, shape: 'exact', front: 'person', pageFocus: false,
+  answer: planned.secret ? {ok: true, meta: {inputRoute: KEYED_ROUTE, typeReadback: {...read, secure: true, confirmation: 'length'}}} : ok,
   ...(planned.secret ? {pasteboardWrites: 0} : {}), ...over});
 const passing = () => {
   const rows = LANES.flatMap(lane => planRows(lane).map(p => rowOf(p)));
@@ -39,8 +41,14 @@ test('a Chromium row passes exact, confirmed and keyed; anything else is named',
   assert.deepEqual(rowProblems(rowOf(planned)), []);
   assert.deepEqual(rowProblems(rowOf(planned, {shape: 'missing', answer: {ok: false, errorName: 'typeUnconfirmed', meta: {inputRoute: KEYED_ROUTE}}})),
     ['not exact: missing', 'answered typeUnconfirmed']);
-  assert.deepEqual(rowProblems(rowOf(planned, {answer: {ok: true, meta: {inputRoute: 'paste'}}})), ['route "paste"'], 'the paste route is gone');
+  assert.deepEqual(rowProblems(rowOf(planned, {answer: {ok: true, meta: {inputRoute: 'paste', typeReadback: read}}})), ['route "paste"'], 'the paste route is gone');
   assert.deepEqual(rowProblems(rowOf(planned, {shape: 'other'})), ['wrong success: other', 'not exact: other']);
+  assert.deepEqual(rowProblems(rowOf(planned, {answer: {ok: true, meta: {inputRoute: KEYED_ROUTE, typeReadback: {confirmed: false}}}})),
+    ['success not confirmed by the read-back'], 'a success with no field read back (#587) is no confirmation');
+  // A page with focus takes even main's runs: such a row proves nothing about the background.
+  assert.deepEqual(rowProblems(rowOf(planned, {pageFocus: true})), ['the page had focus while it took input']);
+  assert.deepEqual(rowProblems(rowOf(planned, {pageFocus: undefined})), ['the page reported no focus state']);
+  assert.deepEqual(rowProblems(rowOf(planned, {front: 'other'})), ['the person\'s app was not in front after the call (other)']);
 });
 
 test('a secret row passes keyed with no pasteboard write and no count; a control row needs only its exact text', () => {
@@ -48,7 +56,7 @@ test('a secret row passes keyed with no pasteboard write and no count; a control
   assert.deepEqual(rowProblems(rowOf(secret)), []);
   assert.deepEqual(rowProblems(rowOf(secret, {pasteboardWrites: 2})), ['pasteboard writes 2']);
   assert.deepEqual(rowProblems(rowOf(secret, {pasteboardWrites: null})), ['pasteboard writes unread']);
-  assert.deepEqual(rowProblems(rowOf(secret, {answer: {ok: true, meta: {inputRoute: KEYED_ROUTE, entered: 11}}})), ['a concealed answer carried a count']);
+  assert.deepEqual(rowProblems(rowOf(secret, {answer: {ok: true, meta: {inputRoute: KEYED_ROUTE, entered: 11, typeReadback: read}}})), ['a concealed answer carried a count']);
   const control = {lane: 'safari', field: 'model', text: 'more', rep: 1};
   assert.deepEqual(rowProblems(rowOf(control, {answer: {ok: false, errorName: 'typeUnconfirmed'}})), []);
   assert.deepEqual(rowProblems(rowOf(control, {shape: 'missing', answer: {ok: false}})), ['not exact: missing']);
@@ -63,7 +71,7 @@ test('the verdict: every row clean, every lane whole, the emoji text 20 of 20 pe
   missingOne.rows[at] = {...missingOne.rows[at], shape: 'missing', answer: {ok: false, errorName: 'typeUnconfirmed', meta: {inputRoute: KEYED_ROUTE}}};
   const judged = verdict(missingOne);
   assert.equal(judged.pass, false);
-  assert.ok(judged.failures.includes(`electron/password: emoji text ${EMOJI_REPS - 1} of ${EMOJI_REPS} exact and confirmed (${EMOJI_REPS} rows)`), judged.failures.join('\n'));
+  assert.ok(judged.failures.includes(`electron/password: emoji text ${EMOJI_REPS - 1} of ${EMOJI_REPS} exact and confirmed (${EMOJI_REPS} required)`), judged.failures.join('\n'));
 
   const short = passing();
   short.rows = short.rows.filter(r => !(r.lane === 'textedit' && r.rep === 1));
@@ -76,6 +84,11 @@ test('the verdict: every row clean, every lane whole, the emoji text 20 of 20 pe
   const absent = passing();
   delete absent.lanes.safari;
   assert.ok(verdict(absent).failures.includes('safari: the lane did not run'));
+
+  // A shortened run never qualifies: with no reps the plan would hold only the emoji and secret rows.
+  const shortened = {...passing(), reps: 0};
+  shortened.rows = LANES.flatMap(lane => planRows(lane, {reps: 0}).map(p => rowOf(p)));
+  assert.ok(verdict(shortened).failures.includes(`reps 0: a qualification runs ${REPS} to ${EMOJI_REPS}`));
 });
 
 test('the median takes the lower middle of the finite numbers', () => {

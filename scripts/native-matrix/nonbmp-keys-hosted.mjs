@@ -101,9 +101,14 @@ export function planRows(lane, {reps = REPS} = {}) {
   return rows;
 }
 
-// What a row did wrong, judged by its lane: a Chromium row must be exact, answered success and keyed (route 2′, never
-// the paste route); a secret row also with no pasteboard write and no count on its answer; a control row exact. Any
-// success over text that is not exact is a wrong success, anywhere.
+// Whether the engine answered success with its read-back confirming the text (a success with no field read back, #587,
+// is no confirmation).
+export const confirmed = row => row.answer?.ok === true && row.answer?.meta?.typeReadback?.confirmed === true;
+
+// What a row did wrong, judged by its lane: a Chromium row must be exact, confirmed by the engine's read-back, keyed
+// (route 2′, never the paste route), and typed into a page without focus with the person's app in front throughout (a
+// page with focus takes even the runs main posted); a secret row also with no pasteboard write and no count on its
+// answer; a control row exact. Any success over text that is not exact is a wrong success, anywhere.
 export function rowProblems(row) {
   const problems = [];
   if (row.problem) problems.push(`harness: ${row.problem}`);
@@ -111,7 +116,10 @@ export function rowProblems(row) {
   if (row.shape !== 'exact') problems.push(`not exact: ${row.shape}`);
   if (CHROMIUM_LANES.includes(row.lane)) {
     if (!row.answer?.ok) problems.push(`answered ${row.answer?.errorName ?? 'nothing'}`);
+    else if (!confirmed(row)) problems.push('success not confirmed by the read-back');
     if (row.answer?.meta?.inputRoute !== KEYED_ROUTE) problems.push(`route ${JSON.stringify(row.answer?.meta?.inputRoute ?? null)}`);
+    if (row.front !== 'person') problems.push(`the person's app was not in front after the call (${row.front ?? 'unread'})`);
+    if (row.pageFocus !== false) problems.push(`the page ${row.pageFocus ? 'had focus while it took input' : 'reported no focus state'}`);
   }
   if (row.secret) {
     if (row.pasteboardWrites !== 0) problems.push(`pasteboard writes ${row.pasteboardWrites ?? 'unread'}`);
@@ -125,6 +133,8 @@ export function rowProblems(row) {
 export function verdict(report) {
   const rows = report.rows ?? [];
   const failures = [];
+  const reps = report.reps ?? REPS;
+  if (!Number.isInteger(reps) || reps < REPS || reps > EMOJI_REPS) failures.push(`reps ${reps}: a qualification runs ${REPS} to ${EMOJI_REPS}`);
   for (const row of rows) {
     const problems = rowProblems(row);
     if (problems.length) failures.push(`${row.lane}/${row.field} ${row.text} rep ${row.rep}: ${problems.join('; ')}`);
@@ -133,14 +143,14 @@ export function verdict(report) {
     const record = report.lanes?.[lane];
     if (!record) { failures.push(`${lane}: the lane did not run`); continue; }
     if (record.problem) failures.push(`${lane}: ${record.problem}`);
-    const planned = planRows(lane, {reps: report.reps ?? REPS}).length, ran = rows.filter(r => r.lane === lane).length;
+    const planned = planRows(lane, {reps}).length, ran = rows.filter(r => r.lane === lane).length;
     if (ran !== planned) failures.push(`${lane}: ${ran} of ${planned} rows ran`);
     if (CHROMIUM_LANES.includes(lane)) {
       if (record.pasteboardWrites !== 0) failures.push(`${lane}: the pasteboard was written ${record.pasteboardWrites ?? 'unread'} times`);
       for (const field of ['input', 'password']) {
         const emoji = rows.filter(r => r.lane === lane && r.field === field && r.text === 'emoji');
-        const good = emoji.filter(r => r.shape === 'exact' && r.answer?.ok).length;
-        if (good !== EMOJI_REPS) failures.push(`${lane}/${field}: emoji text ${good} of ${EMOJI_REPS} exact and confirmed (${emoji.length} rows)`);
+        const good = emoji.filter(r => r.shape === 'exact' && confirmed(r)).length;
+        if (good < EMOJI_REPS || good !== emoji.length) failures.push(`${lane}/${field}: emoji text ${good} of ${emoji.length} exact and confirmed (${EMOJI_REPS} required)`);
       }
     }
   }
@@ -185,12 +195,14 @@ if (window.React && window.ReactDOM) {
 }
 const fields = {input: document.getElementById('input'), editor: document.getElementById('editor'), password: document.getElementById('password'),
   get react() { return document.getElementById('react'); }, model: modelEl};
+// Whether the page had focus when any key or input event of the row reached it (reset per row).
+let focusedInput = false;
 const valueOf = el => !el ? null : el === modelEl ? model : el.isContentEditable ? el.textContent : el.value;
 const name = el => el ? (el.id || el.tagName.toLowerCase()) : null;
 for (const type of ['keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend', 'textInput'])
-  document.addEventListener(type, e => { const el = e.target; if (!el || !el.id) return; send('/event', {f: el.id, type, key: units(e.key ?? null), keyCode: e.keyCode ?? null,
-    inputType: e.inputType ?? null, data: units(e.data ?? null), at: Date.now()}); }, true);
-const state = () => ({active: name(document.activeElement), hasFocus: document.hasFocus(), react: !!fields.react,
+  document.addEventListener(type, e => { const el = e.target; if (!el || !el.id) return; const focus = document.hasFocus(); if (focus) focusedInput = true;
+    send('/event', {f: el.id, type, key: units(e.key ?? null), keyCode: e.keyCode ?? null, inputType: e.inputType ?? null, data: units(e.data ?? null), focus, at: Date.now()}); }, true);
+const state = () => ({active: name(document.activeElement), hasFocus: document.hasFocus(), focusedInput, react: !!fields.react,
   values: Object.fromEntries(['input', 'editor', 'password', 'react', 'model'].map(k => [k, units(valueOf(fields[k]))]))});
 const commands = new EventSource('/commands?app=' + encodeURIComponent(app));
 commands.onmessage = m => {
@@ -199,6 +211,7 @@ commands.onmessage = m => {
     for (const k of ['input', 'editor', 'password']) { const el = fields[k]; if (el.isContentEditable) el.textContent = ''; else el.value = ''; }
     model = ''; modelEl.textContent = '';
     if (setReact) ReactDOM.flushSync(() => setReact(''));
+    focusedInput = false;
     const to = fields[c.focus];
     if (to) { to.focus(); if (to.isContentEditable) { const r = document.createRange(); r.selectNodeContents(to); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }
   }
@@ -308,13 +321,20 @@ async function setStage(home, report) {
   const engine = engineFor(home);
   report.engine = {build: engine.installed.build, engineVersion: engine.installed.engineVersion};
   const server = await pageServer();
-  typingAidsOff();
-  const cache = name => join(process.env.RUNNER_TEMP ?? home, name);  // shared by the phases, whose homes differ
-  const placed = await placeChromeForTesting({cacheRoot: cache('nonbmp-cft-cache')});
-  report.versions.chromeForTesting = placed.version;
-  const built = buildElectronFixture({cacheRoot: cache('nonbmp-electron-cache')});
-  report.versions.electron = built.electronVersion;
-  return {engine, client: engine.client, server, chromePath: placed.appPath, electronPath: built.appPath};
+  try {
+    typingAidsOff();
+    const cache = name => join(process.env.RUNNER_TEMP ?? home, name);  // shared by the phases, whose homes differ
+    const placed = await placeChromeForTesting({cacheRoot: cache('nonbmp-cft-cache')});
+    report.versions.chromeForTesting = placed.version;
+    const built = buildElectronFixture({cacheRoot: cache('nonbmp-electron-cache')});
+    report.versions.electron = built.electronVersion;
+    return {engine, client: engine.client, server, chromePath: placed.appPath, electronPath: built.appPath};
+  } catch (error) {
+    // The listener would keep the process alive past its failure, and the gate's next phase waiting on it.
+    try { engine.client.close(); } catch {}
+    await server.close();
+    throw error;
+  }
 }
 
 const activate = path => execFileSync('/usr/bin/open', ['-a', path], {stdio: 'ignore', timeout: 15_000});
@@ -420,6 +440,7 @@ async function typeRow(s, lane, person, row, {concealed = false} = {}) {
     if (lane.web) {
       const read = await s.server.control(lane.label, 'state');
       value = fromUnits(read.state.values[row.field]);
+      row.pageFocus = read.state.focusedInput === true || read.state.hasFocus === true;
       row.events = s.server.events.slice(from).filter(e => e.app === lane.label).slice(0, 60).map(compactEvent);
     } else {
       value = (await textArea(s.client)).node?.value ?? null;

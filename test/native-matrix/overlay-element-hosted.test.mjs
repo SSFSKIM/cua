@@ -71,6 +71,8 @@ test('a dedicated toolbar row passes delivered with Chrome\'s coming to the fron
   assert.deepEqual(rowFailures(unconfirmed, 'frontStated'), []);
   assert.deepEqual(rowFailures({...stated, effect: 'nothing'}, 'frontStated'), ['answered ok r3, effect nothing']);
   assert.deepEqual(rowFailures({...unconfirmed, effect: 'taken'}, 'frontStated').slice(0, 1), ['answered clickUnconfirmed r3, the bubble open']);
+  // A bubble the watcher saw open and gone by the end is neither pairing.
+  assert.deepEqual(rowFailures({...unconfirmed, effect: 'openedClosed'}, 'frontStated'), ['effect openedClosed']);
 });
 
 test('main\'s control runs only the dedicated toolbar clicks, reported under no bar', () => {

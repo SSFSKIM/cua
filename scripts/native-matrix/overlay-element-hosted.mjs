@@ -263,7 +263,8 @@ export function rowFailures(row, bar, mainRoutes = null) {
       // The answer true to what happened: the bubble taken, a success; nothing open, `clickUnconfirmed`, never a success.
       // Either way Chrome's front change stated, in the note or in the unconfirmed sentence.
       if (row.effect === 'taken' && !a.ok) f.push(`answered ${answerKey(a)}, the bubble open`);
-      if (row.effect !== 'taken' && (a.ok || a.errorName !== 'clickUnconfirmed')) f.push(`answered ${answerKey(a)}, effect ${row.effect}`);
+      if (row.effect === 'nothing' && (a.ok || a.errorName !== 'clickUnconfirmed')) f.push(`answered ${answerKey(a)}, effect nothing`);
+      if (row.effect !== 'taken' && row.effect !== 'nothing') f.push(`effect ${row.effect}`);
       const stated = a.popUpClick?.kept === 'browserView' && a.popUpClick?.activated === true && FRONT_NOTE.test(a.ok ? (a.note ?? '') : (a.message ?? ''));
       if (chromeFront(row) && !stated) f.push(`Chrome came to the front, not stated (popUpClick ${JSON.stringify(a.popUpClick ?? null)}, note ${JSON.stringify(a.note ?? null)})`);
       if (!chromeFront(row) && stated) f.push('stated, Chrome not seen in front');
@@ -553,7 +554,11 @@ async function session({label, cellList, out, only}) {
           const fr = await fronting;
           row.after = {loads: ev.filter(e => (e.type === 'ready' && !e.prerendering) || e.type === 'activated').map(e => `${e.origin}${e.path}`),
             page: [...new Set(ev.filter(e => /^(click|pointerdown|mousedown)$/.test(e.type)).map(e => `${e.type}:${e.id}`))],
-            overlay: after.popup ? {n: after.popup.n, layer: after.popup.layer, bounds: after.popup.bounds} : null};
+            overlay: after.popup ? {n: after.popup.n, layer: after.popup.layer, bounds: after.popup.bounds} : null,
+            // With no window of Chrome's over the browser window, its other windows (one listed behind it while it shows).
+            others: after.popup ? undefined : (after.others ?? []).map(w => [w.n, w.layer, w.bounds])};
+          // No overlay is evidence of nothing open only where the browser window was read after the click.
+          if (!after.target) { row.problem = 'the observed window was not listed after the click'; continue; }
           row.front = {before: bundleOf(asn0), reads: fr.reads, off: fr.changes.filter(x => x[1] !== asn0).map(x => [x[0] - t0, bundleOf(x[1])]),
             end: bundleOf(fr.changes.at(-1)?.[1] ?? asn0)};
           row.front.transient = row.front.off.length > 0;

@@ -19,8 +19,8 @@
 // The stored value is read from the connection's secret store (src/secrets/store.mjs, the directory the launcher
 // names) and placed in a copy of the request handed to the vendor. On macOS that copy also carries `concealed: true`,
 // which tells cua's engine the text is a secret: it is never pasted, and is keyed only under an input source the engine
-// reads reliably and into an app that takes every character of it (ruling 1128), else refused before anything is entered
-// (concealedInputUnavailable, its cause in the meta's concealedRefusal); the vendor's service reads only
+// reads reliably, else refused before anything is entered (concealedInputUnavailable, its cause in the meta's
+// concealedRefusal); the vendor's service reads only
 // the fields it names and ignores the mark. sky_linux gets exactly its pinned shape. Everything else is delegated
 // untouched: other methods, other fields, text that merely contains a marker, and arbitrary JavaScript, which is never
 // scanned.
@@ -288,7 +288,7 @@ export function createSkyService({loadVendor, secrets, secretsUnavailable = null
     // it raises for the engine's failure (./engine/linux/client.mjs, #604), the only error there that has one.
     const unentered = cuaEngine && (platform === 'linux' || error?.name === 'SkyComputerUseError') && secretUnentered(error?.meta);
     // cua's engine refused the concealed request before entering anything: no keyed route it trusts, and no paste. Its
-    // meta names the cause (ruling 1128), a fixed word that only picks the sentence.
+    // meta names the cause, a fixed word that only picks the sentence.
     if (kind === 'concealedInputUnavailable' && unentered) return concealedInputUnavailable(method, reference.label, error.meta.concealedRefusal);
     // Which warning a failure that may have entered part of the secret carries (secretMayShow): a password field that
     // may now show it (#414), or text not confirmed where it went, which every other such failure gets too.

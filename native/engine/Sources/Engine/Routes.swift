@@ -1093,25 +1093,21 @@ enum TextRoute: Equatable {
 }
 
 /// Why a concealed type_text is refused, on the wire as the meta's `concealedRefusal`, so the wrapper renders the cause
-/// actually found (ruling 1128): the input source's reading cannot be trusted, or the app drops a character of it.
+/// actually found: the input source's reading cannot be trusted. (Ruling 1128's `droppedCharacter`, a secret holding a
+/// character above U+FFFF in a Chromium-family app, was lifted with #420's posting one press per UTF-16 unit, which
+/// keys it there; an older engine's cause the wrapper does not know names none.)
 enum ConcealedRefusal: String, Equatable {
   case inputSource
-  case droppedCharacter
 }
 
 /// Keyed only under a keyboard-layout source whose reading is reliable (the per-context preference off, or the driven
-/// app frontmost), and only when the keys would not drop part of the text in the app (`keysDropText`,
-/// `keyedTextDropsCharacters`); otherwise the paste route, which a concealed request never takes. A concealed text the
-/// keys would drop part of is refused for that cause, whatever the reading (ruling 1128: never typed partly, never
-/// pasted; no source would type it); one under a reading it cannot trust, for the source. The spike's `spikeKeyed`
-/// keys regardless, except a concealed request.
-func textRoute(keyboardLayout: Bool, perContextUnknown: Bool, concealed: Bool, spikeKeyed: Bool, keysDropText: Bool = false) -> TextRoute {
+/// app frontmost); otherwise the paste route, which a concealed request never takes: it is refused for the source.
+/// The spike's `spikeKeyed` keys regardless, except a concealed request. Every app takes the keyed form (#420: a
+/// Chromium-family app's characters the layout cannot key go one press per UTF-16 unit, `typedUnits`).
+func textRoute(keyboardLayout: Bool, perContextUnknown: Bool, concealed: Bool, spikeKeyed: Bool) -> TextRoute {
   let reliable = keyboardLayout && !perContextUnknown
-  if concealed {
-    if keysDropText { return .refusedConcealed(.droppedCharacter) }
-    return reliable ? .keyed : .refusedConcealed(.inputSource)
-  }
-  return (reliable && !keysDropText) || spikeKeyed ? .keyed : .paste
+  if concealed { return reliable ? .keyed : .refusedConcealed(.inputSource) }
+  return reliable || spikeKeyed ? .keyed : .paste
 }
 
 /// How a type_text that is not refused delivers its text.
@@ -1119,35 +1115,18 @@ enum TypedTextDelivery: Equatable { case keyed, paste }
 
 /// type_text's route for its text (the spec's Design, "Text"): keyed or pasted, or a concealed request refused before
 /// anything is posted or written to the pasteboard, its cause in the meta (`concealedRefusal`).
-func typedTextRoute(_ text: String, concealed: Bool, source: InputSourceInfo, perContextUnknown: Bool, chromiumFamily: Bool,
-                    spikeKeyed: Bool, meta: inout InputMeta) throws -> TypedTextDelivery {
-  // #420: Chromium and Electron drop a character outside the BMP from a key event; such a text is pasted there.
-  let keysDropText = keyedTextDropsCharacters(text, chromiumFamily: chromiumFamily)
+func typedTextRoute(_ text: String, concealed: Bool, source: InputSourceInfo, perContextUnknown: Bool, spikeKeyed: Bool,
+                    meta: inout InputMeta) throws -> TypedTextDelivery {
   switch textRoute(keyboardLayout: source.keyboardLayout, perContextUnknown: perContextUnknown, concealed: concealed,
-                   spikeKeyed: spikeKeyed, keysDropText: keysDropText) {
+                   spikeKeyed: spikeKeyed) {
   case .keyed: return .keyed
   case .paste: return .paste
   case .refusedConcealed(let cause):
     meta.concealedRefusal = cause
     switch cause {
     case .inputSource: throw concealedInputUnavailable(sourceID: source.id, perContext: source.keyboardLayout && perContextUnknown)
-    case .droppedCharacter: throw concealedCharacterDropped
     }
   }
-}
-
-/// Ruling 1128's refusal: the cause and the remedy, never a character, its position or the text's length.
-let concealedCharacterDropped = EngineError(name: "concealedInputUnavailable",
-  "Nothing was entered: the secret holds a character this app drops when typed, such as an emoji, and cua will not type it partly or paste it. Use set_value on a settable element instead.")
-
-/// Whether the keyed route would drop part of `text` in the app (#420): a Chromium or Electron app (`chromiumFamily`)
-/// dropped a character outside the Basic Multilingual Plane, an emoji's UTF-16 surrogate pair, from the Unicode-string
-/// event that carried it, with nothing in its place (#414's hosted qualification, password fields: Chrome for Testing
-/// 157 and Electron 44, 20 of 20 missing on each lane), where Safari and AppKit took it. Which Chromium fields drop it
-/// is not known before typing (hold 3's plain fields took it on the mini's older Chrome), so every text holding one is
-/// pasted there, the route #361 qualified exact in both.
-func keyedTextDropsCharacters(_ text: String, chromiumFamily: Bool) -> Bool {
-  chromiumFamily && text.unicodeScalars.contains { $0.value > 0xFFFF }
 }
 
 /// The refusal of concealed text that cannot be keyed reliably: it says nothing was entered and why, names the

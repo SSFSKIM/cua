@@ -129,8 +129,8 @@ struct InputMeta {
   /// whose count would tell a secret's length. On an `inputSourceChanged` stop (#616, rulings 1291 and 1299) it is 0
   /// before any key down went out and absent after (`enteredRange`).
   var entered: Int?
-  /// Why a concealed type_text was refused before anything was posted (`ConcealedRefusal`, ruling 1128), so the wrapper
-  /// names the cause found; a cause only, never a character, a position or a length.
+  /// Why a concealed type_text was refused before anything was posted (`ConcealedRefusal`), so the wrapper names the
+  /// cause found; a cause only, never a character, a position or a length.
   var concealedRefusal: ConcealedRefusal?
   /// #616 (rulings 1291, 1299): an `inputSourceChanged` stop after a key down went out: {0, the whole text}, no number
   /// cua could confirm. `entered` is then absent. Never for a concealed request.
@@ -602,13 +602,15 @@ func targetChangedInFront(_ app: String, element: Bool) -> EngineError {
 let autoForegroundTolerates: Set<InputEffect> = [.scroll, .activation, .activationRelease]
 
 /// Typed text keyed unit by unit (the spec's Design, "Text"): the input source checked before every event and after the
-/// last, the intervention guard between units (never between a key down and its key up), `pause` after every event. The
-/// meta's interval runs from the first event to the last one posted, and `entered` counts the UTF-16 units entered,
-/// stopped or not, unless the request is concealed. `beforeUnit` runs before each unit's guard (#354's checkpoint before
-/// a key, TypeReadback.swift), so a stop there leaves the unit unsent and the guard runs after its wait. Anything it
-/// throws before its first key event is posted (a checkpoint, the guard, the source check, a first event that could not
-/// be created) marks the meta `beforeInput` (#602): an intervention then is `userIntervened` as one between keys is, and
-/// only the mark tells the two apart.
+/// last, the intervention guard between units (never between a key down and its key up), `pause` after every event. A
+/// unit of several presses (`TypedUnit.presses`, #420: a character posted one press per UTF-16 unit, a surrogate pair's
+/// two halves among them) is one step: its source check runs before its first event only, so no stop falls between its
+/// presses and `entered` never counts part of it. The meta's interval runs from the first event to the last one posted,
+/// and `entered` counts the UTF-16 units entered, stopped or not, unless the request is concealed. `beforeUnit` runs
+/// before each unit's guard (#354's checkpoint before a key, TypeReadback.swift), so a stop there leaves the unit unsent
+/// and the guard runs after its wait. Anything it throws before its first key event is posted (a checkpoint, the guard,
+/// the source check, a first event that could not be created) marks the meta `beforeInput` (#602): an intervention then
+/// is `userIntervened` as one between keys is, and only the mark tells the two apart.
 ///
 /// #616 (rulings 1291, 1299): the source check stops the keys by throwing `InputSourceChange`, which this answers as
 /// `inputSourceChanged` (`inputSourceChanged(_:total:concealed:)`), reading nothing. Keys posted before the check that
@@ -637,8 +639,9 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
     for (index, unit) in units.enumerated() {
       try beforeUnit(index)
       try checkIntervention()
-      for spec in unit.events {
-        try checkSource(entered, total)
+      let single = unit.presses == 1
+      for (position, spec) in unit.events.enumerated() {
+        if single || position == 0 { try checkSource(entered, total) }
         guard meta.posting({ post(spec) }) else { throw EngineError(name: "eventCreationFailed", "A key event could not be created.") }
         keyed = true
         if spec.kind == .down { downPosted = true }
@@ -1244,9 +1247,9 @@ extension Engine {
       let source = currentInputSource()
       // macOS may hold a source per app; the session's reading then says nothing about a background app.
       let perContextUnknown = perContextInputEnabled() && frontmostPid() != pid
-      // A concealed request is refused here, before any event and any pasteboard write (ruling 1128 included).
+      // A concealed request is refused here, before any event and any pasteboard write.
       switch try typedTextRoute(text, concealed: concealed, source: source, perContextUnknown: perContextUnknown,
-                                chromiumFamily: webAccessibility.isChromiumFamily(app.appPath), spikeKeyed: spikeKeyed, meta: &meta) {
+                                spikeKeyed: spikeKeyed, meta: &meta) {
       case .paste:
         // #361: read back as the keyed route is, over the same live reads, its snapshot taken after the paste's activation.
         // The paste reads the keys' process again once its activation has run (`PasteTarget.reread`).
@@ -1279,9 +1282,11 @@ extension Engine {
       // settled first when press_key posted to the app within the window (ruling 1ea561bc:754); before that, #359's wait
       // for select_text's range or, within a posted click's window, a stable range (ruling 1ea561bc:785). In Safari, by
       // the bundle identifier of the process read, a field no focus attribute names is found by WebKit's text-marker
-      // route before the walk (#395, ruling 1ea561bc:824).
+      // route before the walk (#395, ruling 1ea561bc:824). In a Chromium-family app what the layout cannot key goes one
+      // press per UTF-16 unit (#420, `typedUnits`), which its page takes from the background, a secret's included.
       textBegun = true
-      try keyTextReadBack(typedUnits(text, press: layout.press(for:)), concealed: concealed,
+      try keyTextReadBack(typedUnits(text, press: layout.press(for:), pressPerUnit: webAccessibility.isChromiumFamily(app.appPath)),
+                          concealed: concealed,
                           settle: recentKeys.settles(pid: pid),
                           baseline: baselineWait(selection: selection, pointerPending: clickOrdering.pointerPending(pids: [pid, target])),
                           reads: .live(pid: pid, markerRoute: readbackMarkerRoute(

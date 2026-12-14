@@ -351,7 +351,8 @@ keeps the vendor's engine with a warning instead (Use, Native engine); a pending
 
 **Typing.** `typeText` keys its text under a Latin keyboard layout whose reading is reliable (macOS's "Automatically
 switch to a document's input source" off, or the app frontmost), sending characters the layout cannot key (emoji, CJK)
-as Unicode and a newline as Return. Under any other input source (Korean 2-Set, an input method, or the per-document
+as Unicode (in Chrome and Electron apps one UTF-16 unit per key event, which a page behind your app still takes) and a
+newline as Return. Under any other input source (Korean 2-Set, an input method, or the per-document
 setting with the app in the background) it pastes the text a line at a time with a Return between lines. Either way it
 reads the field back and fails `typeUnconfirmed` when the field does not hold the text. A `{{secret:…}}` is never
 pasted on this engine (Secrets).

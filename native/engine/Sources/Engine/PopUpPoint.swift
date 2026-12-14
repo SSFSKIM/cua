@@ -661,33 +661,46 @@ let popUpRestoreBoundMs: Double = 500
 /// land 30–150 ms late, so a read sooner catches them in flight.
 let popUpRestoreReadMs: Double = 300
 
-/// The person's input and the frontmost app, as route 3's delivery guard reads them (`ActivationSystem.secondsSinceInput`
-/// and `frontmost`): from the press's dispatch on, input of the person's or another app brought to the front stops the
-/// watch for the app's window's rise and any further raise (the review of 97344ee7..a094f620, item 1).
+/// The person's input and the frontmost app, as route 3's delivery guard reads them (`PersonInput` over
+/// `ActivationSystem.secondsSincePersonInput` and `cursorLocation`, #695; and `frontmost`): from the press's dispatch on,
+/// input of the person's or another app brought to the front stops the watch for the app's window's rise and any
+/// further raise (the review of 97344ee7..a094f620, item 1). Never the HID state's any-type reading, which the system's
+/// null event at the engine's own requests moves (#695): that read the engine's click as the person's, skipping the
+/// restore, and an activation the action made as the person's switch.
 struct PopUpPersonSignals {
-  var secondsSinceInput: () -> Double
+  var secondsSincePersonInput: () -> Double
+  /// The cursor, from which a move of the person's is read (nil: no move is counted).
+  var cursorLocation: () -> CGPoint? = { nil }
   var frontmost: () -> pid_t?
 
   static var live: PopUpPersonSignals {
     let system = ActivationSystem()
-    return PopUpPersonSignals(secondsSinceInput: system.secondsSinceInput, frontmost: system.frontmost)
+    return PopUpPersonSignals(secondsSincePersonInput: system.secondsSincePersonInput, cursorLocation: system.cursorLocation,
+                              frontmost: system.frontmost)
   }
+
+  /// The person's input from `at` on, the cursor read now.
+  private func person(_ at: Double) -> PersonInput { PersonInput(at: at, cursor: cursorLocation()) }
 
   /// From `at` on (`now`'s clock): whether the person has given input since, or the frontmost app is no longer the one
   /// read now.
   func since(_ at: Double, now: @escaping () -> Double) -> () -> Bool {
-    let front = frontmost()
-    return { self.secondsSinceInput() * 1000 < now() - at || self.frontmost() != front }
+    let front = frontmost(), person = person(at)
+    return {
+      person.acted(secondsSinceInput: self.secondsSincePersonInput(), now: now(), cursorNow: self.cursorLocation) != nil
+        || self.frontmost() != front
+    }
   }
 
   /// From `at` on (the review of 1a1956b2..5364c10b, item 1): whether the target app itself (`pids`) has become the
   /// frontmost app with no input of the person's since, so the action it was sent activated it (an app's own action may;
   /// Chrome's toolbar AXPress did, #463), as against the person switching apps, which `since` also reads.
   func activated(since at: Double, pids: Set<pid_t>, now: @escaping () -> Double) -> () -> Bool {
-    let front = frontmost()
+    let front = frontmost(), person = person(at)
     return {
       guard let current = self.frontmost(), current != front, pids.contains(current) else { return false }
-      return self.secondsSinceInput() * 1000 > now() - at  // input at the press itself counts as the person's
+      // Input at the press itself counts as the person's.
+      return person.acted(secondsSinceInput: self.secondsSincePersonInput(), now: now(), inclusive: true, cursorNow: self.cursorLocation) == nil
     }
   }
 }
@@ -1014,7 +1027,7 @@ func popUpAwaitOpen<Element>(_ target: PopUpTarget<Element>, before: [ListedWind
 func popUpClick<Element>(_ decision: PopUpPoint<Element>, app: String, route: InputRoute, appWindow: CGWindowID?, pids: Set<pid_t>,
                          ownPid: pid_t = getpid(), reads: PopUpReads<Element>, windows: () -> [ListedWindow]?,
                          now: @escaping () -> Double, sleep: (Double) -> Void, deadlinePassed: () -> Bool = { false },
-                         person: PopUpPersonSignals = PopUpPersonSignals(secondsSinceInput: { .infinity }, frontmost: { nil }),
+                         person: PopUpPersonSignals = PopUpPersonSignals(secondsSincePersonInput: { .infinity }, frontmost: { nil }),
                          hold: (Element, inout InputMeta) throws -> Void, checkInFlight: () throws -> Void, announce: () -> Void = {},
                          perform: (Element, String) -> AXError,
                          restore: (_ persons: [ListedWindow], _ appWindow: CGWindowID, _ intervened: () -> Bool) -> PopUpRestoreRecord,
@@ -1063,7 +1076,7 @@ func popUpClick<Element>(_ decision: PopUpPoint<Element>, app: String, route: In
 func popUpConfirmingRoute<Element>(_ target: PopUpTarget<Element>, app: String, appWindow: CGWindowID?, pids: Set<pid_t>,
                                    ownPid: pid_t = getpid(), reads: PopUpReads<Element>, windows: @escaping () -> [ListedWindow]?,
                                    now: @escaping () -> Double, sleep: (Double) -> Void, deadlinePassed: @escaping () -> Bool = { false },
-                                   person: PopUpPersonSignals = PopUpPersonSignals(secondsSinceInput: { .infinity }, frontmost: { nil }),
+                                   person: PopUpPersonSignals = PopUpPersonSignals(secondsSincePersonInput: { .infinity }, frontmost: { nil }),
                                    restore: (_ persons: [ListedWindow], _ appWindow: CGWindowID, _ intervened: () -> Bool) -> PopUpRestoreRecord,
                                    route: (_ beforePress: (Element, inout InputMeta) throws -> Void,
                                            _ tolerates: (AXError) -> Bool, _ meta: inout InputMeta) throws -> Void,

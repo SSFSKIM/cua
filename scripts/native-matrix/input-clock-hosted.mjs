@@ -1,0 +1,733 @@
+#!/usr/bin/env node
+// #695's cells on a GitHub-hosted macOS runner: ci-kit gate `input-clock-diagnose` (dispatch only, .github/ci-kit.yml,
+// through ./input-clock-gate.sh), after an engine is built and approved in a disposable home that is $HOME here.
+//
+// Route 3's delivery guard, the after-action watch and #458/#463's pop-up signals read the person's input from the HID
+// system state's any-event clock (`CGEventSource.secondsSinceLastEventType(.hidSystemState, ~0)`), and #470's gate saw
+// that clock move during the engine's own click. The diagnosis finds which of the engine's own actions move it, and by
+// which event type: the side tool (./input-clock-tool.swift) samples every type's clock, 0 to 40 and the any-type, on the
+// HID system state and the combined session state every 2 ms, and each row's movements are read back for the window from
+// the action's request to `SETTLE_MS` after its answer (the after-action watch's 1 s included).
+//
+// The stage: the person's TextEdit in front at the left of the screen, the AppKit fixture (./fixtures/input-clock-fixture.swift)
+// behind it to its right, and for route 4 the pinned Chrome for Testing on the loopback page route4-auto uses
+// (./route4-auto-hosted.mjs PAGE), behind TextEdit too. Actions, `REPS` each (`PERSON_REPS` for the kit's own posts):
+//   idle          nothing (the runner's own movements over the same window)
+//   person-key    the kit's "x" down and up at the HID event tap (into TextEdit), as the gates stand in for the person
+//   person-click  the kit's left click at the HID tap on TextEdit's window
+//   person-move   the kit's mouse move at the HID tap
+//   r3-shared     the engine's coordinate click on the fixture's target, shared mode (route 3, its fake activation)
+//   r3-dedicated  the same in dedicated mode
+//   r3-raise      the same, shared, on the fixture that keeps raising its window for 1.5 s (the guard's and the watch's
+//                 repairs: AXRaise of TextEdit's window, its re-activation)
+//   type-text     the engine's keyed type_text into the fixture's field
+//   press-key     the engine's press_key Right into the fixture's field
+//   ax-press      the engine's element click (AXPress) on the fixture's Press button
+//   popup         the engine's coordinate click on the fixture's pop-up button (#458's press, its signals and restore)
+//   popup-raise   the same on the fixture that raises its window once the menu is open (the restore runs)
+//   route4        the engine's coordinate click on Chrome for Testing's page, which route 3 refuses: route 4, automatic
+//
+//   node scripts/native-matrix/input-clock-hosted.mjs diagnose --out <dir> [--only <name,name>]
+// Writes <dir>/report.json and report.md; every row is one `ROW {json}` line in the log (a passing gate uploads no
+// artifact). Exit 0 when it ran (a diagnosis has no verdict), 2 when the stage failed.
+import {execFileSync, spawn} from 'node:child_process';
+import * as fs from 'node:fs';
+import {join} from 'node:path';
+import {createInterface} from 'node:readline';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import {createEngineClient} from '../../src/services/engine/client.mjs';
+import {assertGithubHosted} from '../hosted-sittings/runner.mjs';
+import {TEXTEDIT_BUNDLE_ID, chromeArgs, chromePreferences} from '../repl-parity/scenes-mac.mjs';
+import {frontmostProcess, runningApps} from '../repl-parity/scenes-mac-device.mjs';
+import {CHROME_FOR_TESTING_BUNDLE_ID, placeChromeForTesting} from './fixtures/chrome-for-testing.mjs';
+import {engineFor, sleep, stage, stopEngine, typingAidsOff, waitFor} from './focus-space-stage.mjs';
+import {engineNodeRepl} from './goldens-device.mjs';
+import {pageTarget} from './residue-checks.mjs';
+import {pageServer} from './route4-auto-hosted.mjs';
+
+const FIXTURE = fileURLToPath(new URL('./fixtures/input-clock-fixture.swift', import.meta.url));
+const TOOL = fileURLToPath(new URL('./input-clock-tool.swift', import.meta.url));
+export const BUNDLE_ID = 'dev.cua.input-clock-fixture';
+// The person's TextEdit window at the left; the fixture's window (x 220-800) to its right, its controls clear of it; the
+// kit's person click lands in TextEdit's part no other window covers. All inside x 0-822 (clear of replayd's alerts).
+export const PERSON_FRAME = Object.freeze([0, 40, 360, 360]);
+export const PERSON_CLICK = Object.freeze({x: 110, y: 220});
+const FIXTURE_AT = Object.freeze({x: 220, y: 120});
+const CHROME_FRAME = Object.freeze({x: 0, y: 60, width: 800, height: 600});
+const CHROME_KEEP_RUNNING = Object.freeze(['--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows', '--disable-search-engine-choice-screen']);
+export const REPS = 10, PERSON_REPS = 5;
+// Quiet before each action (route 4's idle check needs a second with no press), and the window read after its answer.
+const QUIET_MS = 1_200, SETTLE_MS = 1_300;
+export const ACTIONS = Object.freeze(['idle', 'person-key', 'person-key-hold', 'person-click', 'person-move',
+  'make-hidSource', 'make-nilEvent', 'make-nsAppKit', 'make-nsMouse', 'make-postToPid', 'observe', 'r3-shared', 'r3-dedicated', 'r3-raise',
+  'gaps-click', 'type-text', 'gaps-type-text', 'press-key', 'ax-press', 'popup', 'popup-raise', 'route4']);
+/// The null event comes at most once every 4 to 5 s (run 49302072326's gaps rows): each row but the person's and the
+/// idle ones waits this long first, so whether its action brings one is never hidden by the last.
+const NULL_QUIET_MS = 6_000;
+/// The gaps rows' moments (ms from the row's start): which gap since the last one lets the next post its null event.
+export const GAP_OFFSETS = Object.freeze([0, 500, 1_500, 3_500, 6_500, 10_500, 15_500]);
+const GAPS_WINDOW_MS = 16_500;
+const FIXTURE_MODE = Object.freeze({'r3-raise': 'raise-hold', 'popup-raise': 'popup-raise'});
+/// The input types #683's menu-press watch reads (native/engine Activation.swift `personInputTypes`, #683's
+/// `menuPressInputTypes`).
+export const MENU_PRESS_TYPES = Object.freeze([10, 11, 12, 1, 2, 3, 4, 25, 26, 22, 18, 19, 20, 29, 30, 31]);
+
+const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
+const readLines = file => { try { return fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
+export const typeName = (state, type) => `${state === 'hid' ? 'hid' : 'ses'}:${type < 0 ? 'any' : type}`;
+
+/// One row's movements reduced: per clock (`typeName`), the offsets (ms) of its events from the action's request.
+export function movementsOf(events, startedAt) {
+  const by = {};
+  for (const e of events) (by[typeName(e.state, e.type)] ??= []).push(r1(e.at - startedAt));
+  return by;
+}
+
+/// The diagnosis table: per action, how many rows moved each clock (the any-type's and each type's), and how many rows
+/// moved the HID any-type clock with no HID type 0-40 moving, or any of #683's typed list.
+export function summarize(rows) {
+  const actions = {};
+  for (const row of rows.filter(r => !r.error)) {
+    const a = actions[row.action] ??= {rows: 0, clocks: {}, anyOnly: 0, menuPressTypes: 0};
+    a.rows++;
+    const clocks = Object.keys(row.moved ?? {});
+    for (const clock of clocks) a.clocks[clock] = (a.clocks[clock] ?? 0) + 1;
+    const hidTyped = clocks.filter(c => c.startsWith('hid:') && c !== 'hid:any');
+    if (clocks.includes('hid:any') && hidTyped.length === 0) a.anyOnly++;
+    if (hidTyped.some(c => MENU_PRESS_TYPES.includes(Number(c.slice(4))))) a.menuPressTypes++;
+  }
+  return actions;
+}
+
+export function render(report) {
+  const lines = [`# input-clock (#695) diagnosis: ${report.result}`, '',
+    `- engine: ${report.engine?.engineVersion ?? '?'} build ${String(report.engine?.build ?? '?').slice(0, 12)}; macOS ${report.os ?? '?'}${report.chrome ? `; Chrome for Testing ${report.chrome}` : ''}`,
+    `- sampler: ${JSON.stringify(report.sampler ?? {})}`];
+  if (report.problem) lines.push(`- problem: ${report.problem}`);
+  const summary = report.summary ?? {};
+  const clocks = [...new Set(Object.values(summary).flatMap(a => Object.keys(a.clocks)))].sort((a, b) => {
+    const k = c => [c.startsWith('hid') ? 0 : 1, c.endsWith('any') ? -1 : Number(c.slice(4))];
+    const [x, y] = [k(a), k(b)];
+    return x[0] - y[0] || x[1] - y[1];
+  });
+  lines.push('', `Rows in which each clock moved (hid: the HID system state, ses: the combined session state; any: the any-type reading). anyOnly: the HID any-type moved with no HID type 0-40; menuPress: a type of #683's list moved.`, '',
+    `| action | rows | anyOnly | menuPress | ${clocks.join(' | ')} |`, `|---|---|---|---|${clocks.map(() => '---').join('|')}|`);
+  for (const [action, a] of Object.entries(summary)) {
+    lines.push(`| ${action} | ${a.rows} | ${a.anyOnly} | ${a.menuPressTypes} | ${clocks.map(c => a.clocks[c] ?? 0).join(' | ')} |`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/// The side tool as a child: `ask(op)` answers its one JSON line.
+function startTool(path) {
+  const child = spawn(path, [], {stdio: ['pipe', 'pipe', 'inherit']});
+  const waiting = [];
+  createInterface({input: child.stdout}).on('line', line => {
+    const next = waiting.shift();
+    if (next) { try { next(JSON.parse(line)); } catch { next({error: 'bad answer'}); } }
+  });
+  const ask = q => new Promise(resolve => { waiting.push(resolve); child.stdin.write(`${JSON.stringify(q)}\n`); });
+  return {ask, stop: () => { try { child.stdin.end(); child.kill(); } catch {} }};
+}
+
+function buildApp({scratch, source, name, bundleId, executable}) {
+  const app = join(scratch, `${name}.app`), macos = join(app, 'Contents/MacOS');
+  fs.mkdirSync(macos, {recursive: true});
+  execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', join(macos, executable), source], {stdio: 'inherit', timeout: 300_000});
+  fs.writeFileSync(join(app, 'Contents/Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>${bundleId}</string>
+<key>CFBundleName</key><string>${name}</string>
+<key>CFBundleExecutable</key><string>${executable}</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+</dict></plist>
+`);
+  execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', app], {stdio: 'inherit'});
+  return app;
+}
+
+/// What a row keeps of an answer: ok or its error, the route, and the watches' readings from the meta.
+export function answerOf(result, error) {
+  const meta = (error ? error.meta : result?.meta) ?? {};
+  const d = meta.delivery, p = meta.popUpClick;
+  return {
+    ok: !error, ...(error ? {errorName: error.errorName ?? null, message: String(error.message ?? error).slice(0, 160)} : {}),
+    route: meta.inputRoute ?? null,
+    ...(d ? {delivery: {postedAt: d.postedAt, holdStartedAt: d.holdStartedAt, releasedAt: d.releasedAt, personInput: d.personInput, restores: d.restores,
+      repairedAfterRelease: d.repairedAfterRelease, raiseLeft: d.raiseLeft, guardMs: d.guardMs, capped: d.capped}} : {}),
+    ...(p ? {popUp: {kind: p.kind ?? null, effect: p.effect ?? null, activated: p.activated ?? false, restored: p.restored ?? null, kept: p.kept ?? null}} : {}),
+    ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}),
+    ...(meta.afterActionRepairs ? {afterActionRepairs: meta.afterActionRepairs.repairs} : {}),
+  };
+}
+
+// The stage both passes share: the fixture app and the side tool built into the run's scratch, the person's TextEdit in front
+// at PERSON_FRAME, the engine's clients by desktop mode, the fixture launched by mode, and Chrome for Testing on demand.
+async function stageApps({scratch, home, report}) {
+  const st = {fixture: null, server: null, chromePid: null, chrome: null, clients: {}, tool: null};
+  st.engine = engineFor(home);
+  report.engine = {build: st.engine.installed.build, engineVersion: st.engine.installed.engineVersion};
+  report.os = execFileSync('/usr/bin/sw_vers', ['-productVersion'], {encoding: 'utf8'}).trim();
+  st.app = buildApp({scratch, source: FIXTURE, name: 'InputClock', bundleId: BUNDLE_ID, executable: 'input-clock-fixture'});
+  const toolPath = join(scratch, 'input-clock-tool');
+  execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', toolPath, TOOL], {stdio: 'inherit', timeout: 300_000});
+  st.tool = startTool(toolPath);
+  typingAidsOff();
+  const document = join(scratch, 'person.txt');
+  fs.writeFileSync(document, '');
+  execFileSync('/usr/bin/open', ['-a', 'TextEdit', document], {stdio: 'ignore', timeout: 15_000});
+  st.person = await waitFor(() => { const f = frontmostProcess(); return f?.bundleId === TEXTEDIT_BUNDLE_ID && f.pid; }, 'TextEdit did not come to the front');
+  await sleep(1_000);
+  report.personPlaced = await st.tool.ask({op: 'place', pid: st.person, frame: PERSON_FRAME});
+  st.personFront = () => frontmostProcess()?.pid === st.person;
+  st.bringPerson = async () => {
+    execFileSync('/usr/bin/open', ['-a', 'TextEdit'], {stdio: 'ignore', timeout: 15_000});
+    await waitFor(st.personFront, 'TextEdit did not come back to the front', 10_000);
+  };
+  const open = appPath => execFileSync('/usr/bin/open', st.engine.underHome(['-a', appPath]), {stdio: 'ignore', timeout: 15_000});
+  // By name: `shared` and `other` (a second session's connection, both in shared mode), `dedicated`.
+  st.client = name => (st.clients[name] ??= name === 'dedicated'
+    ? createEngineClient({nodeRepl: engineNodeRepl({open}), appPath: st.engine.installed.bundlePath, desktop: 'dedicated'}) : st.engine.newClient());
+  st.resetClients = () => { for (const k of Object.keys(st.clients)) { try { st.clients[k].close(); } catch {} delete st.clients[k]; } };
+  const screenshots = join(scratch, 'screenshots');
+  fs.mkdirSync(screenshots, {recursive: true});
+  st.observe = async (desktop, target) => {
+    const {result} = await st.client(desktop).execute('get_app_state', {app: target, includeScreenshot: true, outputDirectory: screenshots});
+    const url = result?.screenshot?.url;
+    if (typeof url === 'string' && url.startsWith('file:')) fs.rmSync(fileURLToPath(url), {force: true});
+    return result;
+  };
+  st.call = async (desktop, method, args, lineage) => {
+    try { return {result: (await st.client(desktop).execute(method, args, {lineage})).result}; } catch (error) { return {error}; }
+  };
+  // A fixture still registered when the next launches makes its path ambiguous to the engine (run 49305681752): each is
+  // killed and waited out of LaunchServices' list.
+  st.killFixture = async () => {
+    if (!st.fixture) return;
+    // Every registered fixture, not only the pid its log named: a log a launch reused handed the next cell the last
+    // launch's pid, and the live fixture outlived the kill (run 49311203763).
+    for (const pid of new Set([st.fixture.pid, ...runningApps(BUNDLE_ID).map(a => a.pid)])) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+    st.fixture = null;
+    await waitFor(() => runningApps(BUNDLE_ID).length === 0, 'the last fixture did not go', 15_000);
+  };
+  // Each launch logs to its own file, so a cell never reads the last launch's `ready` (and its pid) as its own.
+  let launches = 0;
+  st.launchFixture = async (mode, extra = {}) => {
+    await st.killFixture();
+    const key = `${mode}${Object.entries(extra).map(([k, v]) => `-${k}${v}`).join('')}`;
+    const log = join(scratch, `fixture-${++launches}-${key}.jsonl`);
+    fs.rmSync(log, {force: true});
+    execFileSync('/usr/bin/open', ['-n', '-g', '-a', st.app, '--args', '--log', log, '--mode', mode, '--x', String(FIXTURE_AT.x), '--y', String(FIXTURE_AT.y),
+      ...Object.entries(extra).flatMap(([k, v]) => [`--${k}`, String(v)])], {stdio: 'ignore', timeout: 15_000});
+    const ready = await waitFor(() => readLines(log).find(r => r.event === 'ready'), `the ${mode} fixture did not start`);
+    st.fixture = {mode, key, log, pid: ready.pid, ready};
+    await sleep(500);
+    if (!st.personFront()) await st.bringPerson();
+    return st.fixture;
+  };
+  st.fixtureLog = () => (st.fixture ? readLines(st.fixture.log) : []);
+  st.menuOpen = () => st.fixtureLog().filter(r => r.event === 'menu').at(-1)?.state === 'open';
+  st.chromeStage = async () => {
+    if (st.chrome) return st.chrome;
+    const placed = await placeChromeForTesting();
+    report.chrome = placed.version;
+    st.server = await pageServer();
+    const userDataDir = join(scratch, 'chrome-user-data');
+    fs.mkdirSync(join(userDataDir, 'Default'), {recursive: true, mode: 0o700});
+    fs.writeFileSync(join(userDataDir, 'Default', 'Preferences'), JSON.stringify(chromePreferences()), {mode: 0o600});
+    const args = chromeArgs({userDataDir, url: st.server.url, placement: CHROME_FRAME});
+    args.splice(-1, 0, ...CHROME_KEEP_RUNNING);
+    execFileSync('/usr/bin/open', ['-n', '-g', '-a', placed.appPath, '--args', ...args], {stdio: 'ignore', timeout: 30_000});
+    await waitFor(() => st.server.events.some(e => e.type === 'load'), 'the page did not report its load in Chrome for Testing', 180_000);
+    st.chromePid = await waitFor(() => runningApps(CHROME_FOR_TESTING_BUNDLE_ID)[0]?.pid, 'Chrome for Testing did not register');
+    await sleep(1_000);
+    if (!st.personFront()) await st.bringPerson();
+    st.chrome = {app: placed.appPath};
+    return st.chrome;
+  };
+  st.cleanup = async () => {
+    for (const c of Object.values(st.clients)) { try { c.close(); } catch {} }
+    if (st.fixture) { try { process.kill(st.fixture.pid, 'SIGKILL'); } catch {} }
+    if (st.chromePid) { try { process.kill(st.chromePid); } catch {} }
+    st.tool?.stop();
+    await st.server?.close();
+    stopEngine();
+  };
+  return st;
+}
+
+const imagePoint = (shot, p) => {
+  const win = shot?.window?.frame, image = shot?.screenshot;
+  if (!win || !image) throw new Error('no observation frame or screenshot');
+  return {x: Math.floor((p.x - win.x) * image.width / win.width), y: Math.floor((p.y - win.y) * image.height / win.height)};
+};
+const centre = r => ({x: r.x + r.width / 2, y: r.y + r.height / 2});
+
+async function diagnose({out, only}) {
+  assertGithubHosted(process.env, process.platform, 'the input-clock diagnosis');
+  const {scratch, home, report, finish} = stage({name: 'input-clock-diagnose', issue: 695, out});
+  Object.assign(report, {rows: []});
+  let st = null;
+  try {
+    st = await stageApps({scratch, home, report});
+    const {tool, app} = st;
+    // One action: its observation first (outside the window), then the request; -> {run: () => {result, error}}.
+    const act = async action => {
+      const f = st.fixture?.ready;
+      switch (action) {
+        case 'idle': return {run: async () => ({result: null})};
+        case 'person-key': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0}); await sleep(120); return {result: null}; }};
+        case 'person-click': return {run: async () => { await tool.ask({op: 'post', kind: 'click', afterMs: 0, ...PERSON_CLICK}); await sleep(150); return {result: null}; }};
+        case 'person-key-hold': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0, holdMs: 150}); await sleep(250); return {result: null}; }};
+        case 'make-hidSource': case 'make-nilEvent': case 'make-nsAppKit': case 'make-nsMouse': case 'make-postToPid':
+          return {run: async () => { await tool.ask({op: 'make', what: action.slice(5), pid: st.person}); return {result: null}; }};
+        case 'gaps-hidSource': return {window: GAPS_WINDOW_MS, run: async () => {
+          const t0 = Date.now();
+          for (const at of GAP_OFFSETS) { await sleep(Math.max(0, t0 + at - Date.now())); await tool.ask({op: 'make', what: 'hidSource'}); }
+          return {result: null};
+        }};
+        case 'observe': return {run: async () => { try { await st.observe('shared', app); return {result: null}; } catch (error) { return {error}; } }};
+        case 'gaps-click': case 'gaps-type-text': {
+          const shot = await st.observe('shared', app);
+          const point = imagePoint(shot, centre(f.target));
+          return {window: GAPS_WINDOW_MS, run: async () => {
+            const t0 = Date.now(), answers = [];
+            for (const at of GAP_OFFSETS) {
+              await sleep(Math.max(0, t0 + at - Date.now()));
+              const sent = Date.now() - t0;
+              const r = action === 'gaps-click' ? await st.call('shared', 'click', {app, ...point}, shot.lineage) : await st.call('shared', 'type_text', {app, text: 'a'}, shot.lineage);
+              answers.push({sent, ok: !r.error, errorName: r.error?.errorName ?? null});
+            }
+            return {result: null, answers};
+          }};
+        }
+        case 'person-move': return {run: async () => {
+          const c = await tool.ask({op: 'cursor'});
+          await tool.ask({op: 'post', kind: 'move', afterMs: 0, x: c.x ?? 300, y: c.y ?? 300}); await sleep(120); return {result: null};
+        }};
+        case 'r3-shared': case 'r3-raise': case 'r3-dedicated': case 'popup': case 'popup-raise': {
+          const desktop = action === 'r3-dedicated' ? 'dedicated' : 'shared';
+          const shot = await st.observe(desktop, app);
+          const point = imagePoint(shot, centre(action.startsWith('popup') ? f.popup : f.target));
+          return {run: () => st.call(desktop, 'click', {app, ...point}, shot.lineage)};
+        }
+        case 'ax-press': {
+          const shot = await st.observe('shared', app);
+          const node = (shot.nodes ?? []).find(n => n?.role === 'AXButton' && /Press/.test(`${n.title ?? ''} ${n.label ?? ''} ${n.description ?? ''}`));
+          if (!node?.token) throw new Error('no Press button in the observation');
+          return {run: () => st.call('shared', 'click', {app, element: node.token}, shot.lineage)};
+        }
+        case 'type-text': {
+          const shot = await st.observe('shared', app);
+          return {run: () => st.call('shared', 'type_text', {app, text: 'abc'}, shot.lineage)};
+        }
+        case 'press-key': {
+          const shot = await st.observe('shared', app);
+          return {run: () => st.call('shared', 'press_key', {app, key: 'Right'}, shot.lineage)};
+        }
+        case 'route4': {
+          const shot = await st.observe('shared', st.chrome.app);
+          const target = pageTarget(shot);
+          if (!target) throw new Error('the page was not found in Chrome for Testing\'s observation');
+          return {run: () => st.call('shared', 'click', {app: st.chrome.app, ...target}, shot.lineage)};
+        }
+        default: throw new Error(`no action ${action}`);
+      }
+    };
+
+    const actions = only ? ACTIONS.filter(a => only.includes(a)) : ACTIONS;
+    for (const action of actions) {
+      st.resetClients();
+      if (action === 'route4') await st.chromeStage();
+      else if (!st.fixture || st.fixture.mode !== (FIXTURE_MODE[action] ?? 'plain')) await st.launchFixture(FIXTURE_MODE[action] ?? 'plain');
+      const reps = action.startsWith('gaps-') ? 2 : action.startsWith('person-') || action.startsWith('make-') ? PERSON_REPS : REPS;
+      for (let rep = 0; rep <= reps; rep++) {  // rep 0 warms up and is not counted
+        const row = {action, rep, ...(rep === 0 ? {warmup: true} : {})};
+        try {
+          if (st.fixture && st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
+          if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
+          const step = await act(action);
+          await sleep(action === 'idle' || action.startsWith('person-') ? QUIET_MS : NULL_QUIET_MS);
+          row.frontBefore = st.personFront();
+          // The row's moments on the tool's own clock (`mark`), which the movements are answered on.
+          const startedAt = (await tool.ask({op: 'mark'})).at;
+          const wallStarted = Date.now();
+          const {result, error, answers} = await step.run();
+          const answeredMs = Date.now() - wallStarted;
+          await sleep(step.window ? Math.max(0, wallStarted + step.window - Date.now()) : SETTLE_MS);
+          row.ms = answeredMs;
+          if (result !== null || error) row.answer = answerOf(result, error);
+          if (answers) row.answers = answers;
+          const to = startedAt + (step.window ?? answeredMs + SETTLE_MS - 20);
+          // From a little before the request: a movement stamped as the request began.
+          const {events} = await tool.ask({op: 'events', from: startedAt - 20, to});
+          row.moved = movementsOf(events ?? [], startedAt);
+          if (row.answer?.delivery?.postedAt) row.postedAtMs = row.answer.delivery.postedAt - wallStarted;
+          row.frontAfter = st.personFront();
+        } catch (error) {
+          row.error = String(error?.message ?? error).slice(0, 300);
+        }
+        if (!row.warmup) report.rows.push(row);
+        console.log(`ROW ${JSON.stringify(row)}`);
+      }
+    }
+    report.sampler = await tool.ask({op: 'stats'});
+    report.summary = summarize(report.rows);
+    return finish(0, render);
+  } catch (error) {
+    report.problem = String(error?.stack ?? error).slice(0, 800);
+    report.summary = summarize(report.rows);
+    return finish(2, render);
+  } finally {
+    await st?.cleanup();
+  }
+}
+
+// ---- The watches pass: each watch's decision on the engine's own action, with and without the person's input ----------
+
+const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift', import.meta.url));
+const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
+const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
+const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
+// The pop-up's window raised 10 ms after its menu opens: inside the 60 ms #458's press waits for the crossing once it sees
+// the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
+const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
+const POPUP_ACTIVATE = Object.freeze(['popup-activate', {'raise-after-ms': 10}]);
+/// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
+/// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), another
+/// session's request during it (`other`: a second connection's type_text into TextEdit `afterMs` from the request, a list
+/// cycled by row, whose first event the system marks with its null event), or another process's post timed by the side
+/// tool (`post`: an application-defined event to TextEdit `afterMs` from the request, cycled likewise, which brings the
+/// null event as that request does, at a time the harness's event loop does not delay: the type_text went out 90 to 120
+/// ms late in run 49305681752). Both only after the pop-up's press, which posts nothing of its own, and with `quietMs`
+/// before the row, past the null event's 4-5 s rate limit, so that it comes. `reps` counts the rows; `minRows` the rows
+/// that must carry a decision (not void) for a verdict, when a cell sweeps a timing and expects some to miss.
+export const WATCH_CELLS = Object.freeze({
+  guard: {fixture: RAISE_GUARD, action: 'click', reps: 12},
+  'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, reps: 8},
+  'guard-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, reps: 8},
+  'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, reps: 8},
+  // The person's click on the fixture is input to the driven app: the engine refuses requests on it until an observation
+  // completes after its 5 s debounce (`userIntervened`), so these rows wait longer before observing.
+  'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, quietMs: 8_000, reps: 8},
+  watch: {fixture: RAISE_LATE, action: 'click', reps: 12},
+  'watch-key': {fixture: RAISE_LATE, action: 'click', person: {kind: 'key', afterMs: 200}, reps: 8},
+  popup: {fixture: POPUP_RAISE, action: 'popup', reps: 12},
+  // Keys while the restore runs (it takes about 300 ms from the menu's open): the menu takes them as the person's input
+  // to the driven app (`userIntervened`), so these rows wait longer before observing, as guard-switch's do.
+  'popup-key': {fixture: POPUP_RAISE, action: 'popup', person: {kind: 'key', afterMs: 100, count: 3, everyMs: 100}, quietMs: 8_000, reps: 8},
+  'popup-activate': {fixture: POPUP_ACTIVATE, action: 'popup', reps: 12},
+  'popup-other': {fixture: POPUP_RAISE, action: 'popup', other: {afterMs: [30, 60, 90, 120, 150]}, quietMs: 6_000, reps: 15, minRows: 6},
+  // The tool's post brings its null about 72 ms after it (run 49323331858: 72 to 77 ms for every offset) and these
+  // requests answer in 80 to 110 ms, so the post goes before the request (`leadMs`) for its null to land between the press
+  // and the activation's read.
+  'popup-activate-post': {fixture: POPUP_ACTIVATE, action: 'popup', post: {afterMs: [15, 25, 35, 45, 55, 65], leadMs: 60}, quietMs: 6_000, reps: 18, minRows: 6},
+  timing: {fixture: ['plain', {}], action: 'click', reps: 16},
+});
+const WATCH_SETTLE_MS = 1_500;
+/// How long after its send a pop-up click's press has surely gone: the engine's own null in such a request came 6 to 23
+/// ms after it, before its press (popup-activate, run 49323331858), and main read none of those as the person's.
+const PRESS_AFTER_MS = 25;
+
+/// The engine's debug line for an after-action watch's end (native/engine Activation.swift `AfterActionWatch`), as
+/// `log show --style ndjson` writes it: -> {reason, postedAt} | null.
+export function watchEnd(line) {
+  let message = line;
+  try { message = JSON.parse(line).eventMessage ?? line; } catch {}
+  const m = /after-action watch ended: (\S+).*\(posted (\d+)/.exec(message ?? '');
+  return m ? {reason: m[1], postedAt: Number(m[2])} : null;
+}
+
+/// Why a row carries no watch decision (null when it does): the engine's answer carries no record of the watch (a
+/// refusal such as `userIntervened`; a click the engine posted and could not confirm still carries its delivery, as every
+/// click on the fixture's bare view does), its fixture did nothing to repair (the raise or the menu never came, the app
+/// never called to activate itself), or, in a cell with another session's request or another process's post, that
+/// request failed or no null event landed between this request's press and its answer (`PRESS_AFTER_MS` from the click's
+/// send, `row.clickAt`, to `row.ms`): a null after the answer tests nothing (run 49305681752's popup-other rows answered
+/// in 65 to 128 ms and their nulls came at 122 to 251 ms), nor does the engine's own early one.
+export function voidReason(row, cell) {
+  const [mode] = cell.fixture, saw = row.fixtureSaw ?? {}, a = row.answer ?? {};
+  if (!(cell.action === 'popup' ? a.popUp : a.delivery)) return `no watch's record in the answer (${a.ok ? 'ok' : a.errorName ?? 'an error'})`;
+  if ((mode === 'raise-hold' || mode === 'popup-raise') && !(saw.raised ?? []).some(n => n > 0)) return 'the fixture did not raise';
+  if (mode.startsWith('popup') && !(saw.menu ?? []).includes('open')) return 'the menu did not open';
+  if (mode === 'popup-activate' && !saw.activateCall) return 'the fixture did not activate itself';
+  if (cell.other && !row.other?.ok) return `the other session's request failed (${row.other?.errorName ?? 'no answer'})`;
+  if ((cell.other || cell.post) && !(row.nulls ?? []).some(t => t >= (row.clickAt ?? 0) + PRESS_AFTER_MS && t < row.ms)) {
+    return 'no null event between the press and the answer';
+  }
+  return null;
+}
+
+/// One row's watch decisions: whether a watch took the engine's action or the person's for the person's input
+/// (`personActed`: the delivery guard's `personInput`, the after-action watch's end on it, or the pop-up restore stopped
+/// by it or never run after it), whether the repair was left undone (`leftAbove`: the fixture's window over TextEdit's at
+/// the row's end), and whether the person's switch to the fixture stood (`switchKept`).
+export function rowDecisions(row, ends = []) {
+  const a = row.answer ?? {};
+  const watchEnded = a.delivery?.postedAt ? ends.find(e => e.postedAt === a.delivery.postedAt) ?? null : null;
+  const restoreStopped = a.popUp?.restored?.stopped ?? null;
+  // A restore stopped once the app activated itself is stopped by the front change, not by the person (#463's `activated`).
+  const personActed = Boolean(a.delivery?.personInput) || ['personActed', 'personMoved'].includes(watchEnded?.reason)
+    || (restoreStopped === 'personInput' && !a.popUp?.activated);
+  return {personActed, watchEnd: watchEnded?.reason ?? null, guardPersonInput: Boolean(a.delivery?.personInput), restoreStopped,
+    restored: a.popUp?.restored ?? null, activated: a.popUp?.activated ?? null, leftAbove: row.end?.fixtureAbove ?? null,
+    switchKept: row.end ? row.end.front === row.fixturePid : null};
+}
+
+/// One engine's cells summarized.
+export function summarizeWatches(rows, ends = []) {
+  const cells = {};
+  for (const row of rows) {
+    const c = cells[row.cell] ??= {rows: 0, errors: 0, voided: 0, personActed: 0, guardPersonInput: 0, watchPersonActed: 0, watchEnds: {}, leftAbove: 0,
+      restoreStopped: {}, restored: 0, restoredComplete: 0, restoredUnstopped: 0, activated: 0, switchKept: 0, clickMs: []};
+    if (row.error) { c.errors++; continue; }
+    if (row.void) { c.voided++; continue; }
+    c.rows++;
+    const d = rowDecisions(row, ends);
+    if (d.personActed) c.personActed++;
+    if (d.guardPersonInput) c.guardPersonInput++;
+    if (d.watchEnd) { c.watchEnds[d.watchEnd] = (c.watchEnds[d.watchEnd] ?? 0) + 1; if (['personActed', 'personMoved'].includes(d.watchEnd)) c.watchPersonActed++; }
+    if (d.leftAbove) c.leftAbove++;
+    if (d.restoreStopped) c.restoreStopped[d.restoreStopped] = (c.restoreStopped[d.restoreStopped] ?? 0) + 1;
+    if (d.restored) { c.restored++; if (d.restored.complete) c.restoredComplete++; if (d.restored.stopped !== 'personInput') c.restoredUnstopped++; }
+    if (d.activated) c.activated++;
+    if (d.switchKept) c.switchKept++;
+    if (Number.isFinite(row.ms)) c.clickMs.push(row.ms - (row.clickAt ?? 0));  // from the click's send: a post's lead is not the click's
+  }
+  for (const c of Object.values(cells)) {
+    const v = [...c.clickMs].sort((x, y) => x - y);
+    c.clickMs = {n: v.length, p50: v.length ? v[Math.floor(v.length / 2)] : null, p90: v.length ? v[Math.min(v.length - 1, Math.floor(0.9 * v.length))] : null};
+  }
+  return cells;
+}
+
+/// The branch's verdict, main's cells beside it. -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
+export function judgeWatches(main, branch) {
+  const fails = [], unsure = [], notes = [];
+  for (const name of Object.keys(WATCH_CELLS)) {
+    const b = branch[name];
+    if (!b || b.rows === 0) { unsure.push(`branch has no rows for ${name}`); continue; }
+    const need = WATCH_CELLS[name].minRows ?? Math.ceil(WATCH_CELLS[name].reps * 3 / 4);
+    if (b.rows < need || b.errors > WATCH_CELLS[name].reps / 4) {
+      unsure.push(`branch ${name}: ${b.rows} rows carried a decision (${need} needed); ${b.errors} failed in the harness, ${b.voided} were void`);
+    }
+  }
+  if (unsure.length) return {result: 'NO VERDICT', why: unsure};
+  const own = ['guard', 'watch', 'popup', 'popup-activate', 'popup-other', 'popup-activate-post', 'timing'];
+  for (const name of own) {
+    const b = branch[name];
+    if (b.personActed) fails.push(`${name}: the engine's own action read as the person's input in ${b.personActed} of ${b.rows} rows`);
+  }
+  for (const name of ['guard', 'watch']) if (branch[name].leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${branch[name].leftAbove} of ${branch[name].rows} rows`);
+  for (const name of ['popup', 'popup-other']) {
+    const b = branch[name];
+    if (b.restored === 0) unsure.push(`${name}: no row ran the restore (the fixture never crossed TextEdit's window)`);
+    else if (b.restored !== b.rows) fails.push(`${name}: the restore ran in ${b.restored} of ${b.rows} rows`);
+  }
+  // Whether the restore's one raise held is #458's to judge: with another session's request into TextEdit during it, the
+  // order read back still showed the fixture's window on top in 2 of 15 rows (run 49323331858), stopped by nothing.
+  if (branch.popup.restoredComplete !== branch.popup.restored) fails.push(`popup: the restore completed in ${branch.popup.restoredComplete} of ${branch.popup.restored} rows`);
+  notes.push(`popup-other: the restore completed in ${branch['popup-other'].restoredComplete} of ${branch['popup-other'].restored} rows`);
+  for (const name of ['popup-activate', 'popup-activate-post']) {
+    const b = branch[name];
+    if (b.activated !== b.rows) fails.push(`${name}: the app's own activation attributed to the click in ${b.activated} of ${b.rows} rows`);
+  }
+  for (const name of ['guard-key', 'guard-click', 'guard-move', 'guard-switch', 'watch-key']) {
+    const b = branch[name];
+    if (b.personActed !== b.rows) fails.push(`${name}: the person's input ended the watch in ${b.personActed} of ${b.rows} rows`);
+  }
+  // The pop-up's restore waits for the crossing and stops on the person's input: with their keys from the request on, a
+  // restore either never runs (the wait stopped, or the crossing came after it) or stops on them. Only a restore that ran
+  // past them is wrong; how many stopped on them is noted, since a row with no restore cannot say which it was.
+  const pk = branch['popup-key'];
+  if (pk.restoredUnstopped) fails.push(`popup-key: a restore ran past the person's keys in ${pk.restoredUnstopped} of ${pk.rows} rows`);
+  notes.push(`popup-key: ${pk.restoreStopped.personInput ?? 0} of ${pk.rows} restores stopped on the person's keys, ${pk.rows - pk.restored} never ran`);
+  if (branch['guard-switch'].switchKept !== branch['guard-switch'].rows) fails.push(`guard-switch: the person's switch to the fixture stood in ${branch['guard-switch'].switchKept} of ${branch['guard-switch'].rows} rows`);
+  const t = branch.timing.clickMs, m = main?.timing?.clickMs;
+  if (m?.p50 != null && t.p50 != null) notes.push(`timing (#192): click p50 ${t.p50} ms, main ${m.p50} ms`);
+  for (const name of own.filter(n => n !== 'timing')) {
+    if (main?.[name]) notes.push(`main ${name}: person acted ${main[name].personActed}/${main[name].rows}, left above ${main[name].leftAbove}, restored ${main[name].restoredComplete}/${main[name].restored}, activated ${main[name].activated}`);
+  }
+  if (fails.length) return {result: 'FAIL', why: [...fails, ...notes]};
+  if (unsure.length) return {result: 'NO VERDICT', why: [...unsure, ...notes]};
+  return {result: 'PASS', why: notes};
+}
+
+function orderSampler(path, pids) {
+  const child = spawn(path, ['2', pids.join(',')], {stdio: ['pipe', 'pipe', 'inherit']});
+  const lines = [];
+  let buffer = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', chunk => {
+    buffer += chunk;
+    for (let i; (i = buffer.indexOf('\n')) >= 0;) {
+      const line = buffer.slice(0, i); buffer = buffer.slice(i + 1);
+      try { const row = JSON.parse(line); if (!row.done) lines.push(row); } catch {}
+    }
+  });
+  let exited = false;
+  const closed = new Promise(resolve => child.once('close', () => { exited = true; resolve(); }));
+  const stop = () => { child.stdin.end(); setTimeout(() => child.kill('SIGKILL'), 3_000).unref(); return closed; };
+  return {lines, stop, alive: () => !exited};
+}
+
+/// The front and whether the fixture's window is over the person's, as the sampler last read them by `at` (Unix ms).
+export function orderAt(lines, at, {fixture, person}) {
+  const last = lines.filter(l => l.t <= at).at(-1);
+  if (!last) return null;
+  const idx = pid => last.order.findIndex(e => e.startsWith(`${pid}:`) && e.endsWith(':0'));
+  const f = idx(fixture), p = idx(person);
+  return {front: last.cps > 0 ? last.cps : last.front, fixtureAbove: f >= 0 && (p < 0 || f < p)};
+}
+
+async function watches({out, label, only, timingOnly}) {
+  assertGithubHosted(process.env, process.platform, 'the input-clock watches');
+  const {scratch, home, report, finish} = stage({name: `input-clock-${timingOnly ? 'timing' : 'watches'}-${label}`, issue: 695, out});
+  Object.assign(report, {label, rows: []});
+  let st = null, sampler = null;
+  try {
+    st = await stageApps({scratch, home, report});
+    const {tool, app} = st;
+    const watcher = join(scratch, 'window-order-watch');
+    execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', watcher, ORDER_WATCH], {stdio: 'inherit', timeout: 300_000});
+    const names = timingOnly ? ['timing'] : Object.keys(WATCH_CELLS).filter(n => !only || only.includes(n));
+    for (const name of names) {
+      const cell = WATCH_CELLS[name];
+      st.resetClients();
+      const [mode, extra] = cell.fixture;
+      const fixture = await st.launchFixture(mode, extra);
+      await sampler?.stop();
+      sampler = orderSampler(watcher, [st.person, fixture.pid]);
+      await sleep(300);
+      for (let rep = 0; rep <= cell.reps; rep++) {  // rep 0 warms up and is not counted
+        const row = {cell: name, rep, fixturePid: fixture.pid, ...(rep === 0 ? {warmup: true} : {})};
+        try {
+          if (st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
+          if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
+          // The person's window over the fixture's, as every row begins: a repair the last row did not make (the person's
+          // input, or main's restore stopped on another session's null) left the fixture's on top, and the next row had
+          // nothing to restore (run 49314566721).
+          if (orderAt(sampler.lines, Date.now(), {fixture: fixture.pid, person: st.person})?.fixtureAbove) {
+            row.personRaised = (await tool.ask({op: 'raise', pid: st.person})).raised ?? null;
+            await sleep(200);
+          }
+          // The quiet before the observation: one completed once an intervention's debounce has expired clears the
+          // connection's re-query flag (Intervention.swift), so a row after the person's input to the driven app is not
+          // refused (every other guard-switch and popup-key row was, run 49314566721). It posts nothing, so the null
+          // event's rate limit has lapsed by the request all the same.
+          await sleep(Math.max(0, (cell.quietMs ?? QUIET_MS) - QUIET_MS));
+          const shot = await st.observe('shared', app);
+          const point = imagePoint(shot, centre(cell.action === 'popup' ? fixture.ready.popup : fixture.ready.target));
+          const otherShot = cell.other ? await st.observe('other', TEXTEDIT_APP) : null;
+          await sleep(QUIET_MS);
+          const logFrom = st.fixtureLog().length;
+          const p = cell.person;
+          let personAt = null;
+          if (p) {
+            const at = p.at === 'fixture' ? {x: fixture.ready.frame.x + fixture.ready.frame.width - 40, y: fixture.ready.frame.y + 70}
+              : p.at === 'person' ? PERSON_CLICK : await tool.ask({op: 'cursor'});
+            personAt = {x: at.x, y: at.y};
+          }
+          const startedAt = Date.now();
+          const marked = (await tool.ask({op: 'mark'})).at;
+          if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0});
+          const cycled = list => list[rep % list.length];
+          if (cell.post) {
+            row.postAfterMs = cycled(cell.post.afterMs);
+            await tool.ask({op: 'post', kind: 'pid', pid: st.person, afterMs: row.postAfterMs});
+            await sleep(cell.post.leadMs ?? 0);
+          }
+          // Another session's request during this one's watches, on a connection of its own.
+          const otherAfter = cell.other ? cycled(cell.other.afterMs) : 0;
+          const other = cell.other ? sleep(otherAfter).then(async () => {
+            const sent = Date.now() - startedAt;
+            const r = await st.call('other', 'type_text', {app: TEXTEDIT_APP, text: 'b'}, otherShot.lineage);
+            return {sent, ok: !r.error, errorName: r.error?.errorName ?? null};
+          }) : null;
+          row.clickAt = Date.now() - startedAt;
+          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
+          const answeredAt = Date.now();
+          await sleep(WATCH_SETTLE_MS);
+          row.ms = answeredAt - startedAt;
+          row.answer = answerOf(result, error);
+          if (other) row.other = await other;
+          // The HID state's null events from the request on (tool's clock, ms from the request): what main's reading took.
+          row.nulls = ((await tool.ask({op: 'events', from: marked - 20, to: marked + row.ms + WATCH_SETTLE_MS})).events ?? [])
+            .filter(e => e.state === 'hid' && e.type === 0).map(e => r1(e.at - marked));
+          row.end = orderAt(sampler.lines, Date.now(), {fixture: fixture.pid, person: st.person});
+          const seen = st.fixtureLog().slice(logFrom);
+          row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), menu: seen.filter(r => r.event === 'menu').map(r => r.state),
+            activateCall: seen.some(r => r.event === 'activateCall'), view: seen.filter(r => r.event === 'view').length};
+          if (p) row.posted = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).map(x => Math.round(x.at - startedAt));
+          const why = voidReason(row, cell);
+          if (why) row.void = why;
+          if (!sampler.alive()) throw new Error('the order sampler exited');
+        } catch (error) {
+          row.error = String(error?.message ?? error).slice(0, 300);
+        }
+        if (!row.warmup) report.rows.push(row);
+        console.log(`ROW ${JSON.stringify(row)}`);
+      }
+    }
+    report.cells = summarizeWatches(report.rows);
+    return finish(0, r => `# input-clock (#695) ${timingOnly ? 'timing' : 'watches'}, ${label} engine ${r.engine?.engineVersion}: ${r.result}\n${r.problem ? `problem: ${r.problem}\n` : ''}`
+      + `${Object.entries(r.cells ?? {}).map(([k, v]) => `- ${k}: ${JSON.stringify(v)}`).join('\n')}\n`);
+  } catch (error) {
+    report.problem = String(error?.stack ?? error).slice(0, 800);
+    report.cells = summarizeWatches(report.rows);
+    return finish(2, r => `# input-clock (#695) watches, ${label}: ${r.result}\nproblem: ${r.problem}\n`);
+  } finally {
+    await sampler?.stop();
+    await st?.cleanup();
+  }
+}
+
+/// main's and the branch's watches passes (and their timing turns) judged, the branch's watch ends read from the engine's
+/// log (`--log`, `log show --style ndjson`).
+function judgeAll({out, logFile}) {
+  const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
+  const ends = (() => { try { return fs.readFileSync(logFile, 'utf8').split('\n').map(watchEnd).filter(Boolean); } catch { return []; } })();
+  const main = read('watches-main'), branch = read('watches-branch');
+  const problems = [['main', main], ['branch', branch]].filter(([, r]) => !r || r.result !== 'PASS').map(([l, r]) => `${l}: ${r?.result ?? 'no report'}${r?.problem ? ` (${r.problem.split('\n')[0]})` : ''}`);
+  const mainCells = main ? summarizeWatches(main.rows) : {}, branchCells = branch ? summarizeWatches(branch.rows, ends) : {};
+  // #192: every timing turn's click p50, main's and the branch's in the order they ran.
+  const turns = fs.readdirSync(out).filter(d => /^timing-/.test(d)).sort().map(d => ({turn: d, p50: summarizeWatches(read(d)?.rows ?? []).timing?.clickMs?.p50 ?? null}));
+  const verdict = problems.length ? {result: 'NO VERDICT', why: problems} : judgeWatches(mainCells, branchCells);
+  const lines = [`# input-clock (#695) watches: ${verdict.result}`, '', ...verdict.why.map(w => `- ${w}`), '',
+    `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
+    `- the branch's after-action watch ends read from the engine's log: ${ends.length}`,
+    `- timing turns (#192, click p50 ms): ${turns.map(t => `${t.turn} ${t.p50}`).join(', ')}`, '',
+    '| cell | engine | rows | void/errors | person acted | guard personInput | watch ends | left above | restored (complete) | restore stopped | activated | switch kept | click p50 / p90 |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+  for (const name of Object.keys(WATCH_CELLS)) {
+    for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
+      const c = cells[name];
+      if (!c) continue;
+      lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.personActed} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.restored} (${c.restoredComplete}) | ${JSON.stringify(c.restoreStopped)} | ${c.activated} | ${c.switchKept} | ${c.clickMs.p50} / ${c.clickMs.p90} |`);
+    }
+  }
+  const text = `${lines.join('\n')}\n`;
+  fs.writeFileSync(join(out, 'verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, turns}, null, 2)}\n`);
+  fs.writeFileSync(join(out, 'verdict.md'), text);
+  process.stdout.write(text);
+  return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const [command, ...rest] = argv;
+  const {values} = parseArgs({args: rest, options: {out: {type: 'string'}, only: {type: 'string'}, label: {type: 'string'}, log: {type: 'string'}}});
+  const usage = () => { console.error('usage: input-clock-hosted.mjs diagnose|watches|timing|judge --out <dir> [--label main|branch] [--only <name,name>] [--log <file>]'); return 2; };
+  if (!values.out) return usage();
+  const only = values.only?.split(',');
+  if (command === 'diagnose') return diagnose({out: values.out, only});
+  if ((command === 'watches' || command === 'timing') && values.label) return watches({out: values.out, label: values.label, only, timingOnly: command === 'timing'});
+  if (command === 'judge') return judgeAll({out: values.out, logFile: values.log});
+  return usage();
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main();

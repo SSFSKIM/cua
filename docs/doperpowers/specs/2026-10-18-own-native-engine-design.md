@@ -538,7 +538,8 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     user's, from that sample to the one that read the order back after the last (to the guard's end when none did), and
     whether the order had not read back by the hold's release;
     past the hold's cap the guard repairs on until 1 s after the events unless the person gave input since them
-    (repairedAfterRelease, personInput); holdStartedAt, releasedAt and postedAt are Unix ms on one clock, the hold's start
+    (`PersonInput` since #695: an event of a type their devices produce, or the cursor more than 4 pt from where it was;
+    never the HID state's any-type reading; repairedAfterRelease, personInput); holdStartedAt, releasedAt and postedAt are Unix ms on one clock, the hold's start
     (the activation's when the action ran it, else the guard's own) read as releasedAt less the hold's monotonic span, so
     a sitting can tell a raise before the hold (on the display) from one inside it, and postedAt the events' post;
     afterActionRepairs: on every input result and every observation of a connection once its after-action watch has
@@ -10484,6 +10485,105 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     run 49283887853, every one in a stage that seeded no history (the timing turns and the control, main's engine as
     this one), with no mouse, key or scroll event among them.
   Date/Author: 2026-12-14, cursor235's builder for #470.
+- Decision (#695, 2026-12-14; the coordinator's brief on issue #695, after #470's HID readout): **every watch that stands
+  down once the person acts reads one thing, `PersonInput`: an event of a type a person's devices produce since the
+  watch began (`personInputTypes`, on the HID system state) or the cursor more than `personMoveTolerance` (4 pt) from
+  where it was then; never the HID state's any-type reading.** Engine 0.4.14, plugin 0.33.20. `Activation.swift`
+  (`personInputTypes`, `secondsSinceLatestPersonInput`, `personMoveTolerance`, `PersonInput`, `PersonAct`;
+  `ActivationSystem.secondsSincePersonInput`, which replaces `secondsSinceInput` and #683's `secondsSinceSwitchInput`;
+  `FakeActivation.deliver` and `activate`, `AfterActionWatch`), `PopUpPoint.swift` (`PopUpPersonSignals`).
+  - The cause, measured by the dispatch-only gate `input-clock-diagnose` (scripts/native-matrix/input-clock-hosted.mjs
+    `diagnose`; a side tool reading every event type's clock, 0 to 40 and the any-type, on the HID system and combined
+    session states every 2 ms; main's engine behind the person's TextEdit; runs 49299478551, 49302072326 and, with
+    each row 6 s after the last and the readings on the tool's own clock, 49305681752). When the engine posts an event
+    to a process (`CGEvent.postToPid`; the tool's own post of an application-defined event to TextEdit did it 5 of 5),
+    the system posts a null event (type 0) to the HID system state, for the engine's own posts at most once every 4 to
+    5 s (posts 3 and 4 s after the last brought none, 5 s after one did). The limit is not machine-wide: with the
+    engine's own null 6 to 23 ms into a pop-up request, the side tool's post to TextEdit brought its own about 72 ms
+    after it, in every row (run 49323331858); whether it is kept per posting process or per receiving app is not
+    pinned. The any-type reading counts it, and the readings of types 32 to 40 are
+    the any-type one again (they moved with every any-type movement, the person's included). It came with route 3's
+    click in shared and dedicated mode and on a self-raising window, keyed type_text, press_key and route 4's click
+    (10 of 10 each), and never with an AXPress element click, #458's pop-up press, an observation or on an idle runner
+    (0 of 10 each). No type of #683's list moved on any of the engine's own actions; the kit's key, click and move at the
+    HID tap moved key down and up, button down and up and mouse moved. So #683's "type 32 on an untouched runner as
+    Finder took the front" (run 48546435397) and the bare event that ended a watch there (run 48521873306) were this
+    null event, through the any-type reading.
+  - Where it lands: at a request's first post (route 3's click: at its activation's subtype 1, median 7 ms into the
+    request, before the click's events at about 22 ms; type_text 5 ms; route 4 27 ms), so on one session's own click it
+    comes before the delivery guard's reading begins, and main's guard and after-action watch read none of the
+    `input-clock-watches` gate's own clicks as the person's. It lands inside a watch when a post comes there once the
+    rate limit has lapsed: another session's request during the watch (`popup-other`, below), another process's post
+    (`popup-activate-post`), a long action's later posts, or an action whose watch begins before its first post (#470's watch armed before route 3's delivery, its 76
+    of 200 rows). Then main's watch stands down on the engine's own event: the raise over the person's window left, the
+    restore skipped, an activation the action made taken for the person's switch.
+  - The change. Route 3's delivery guard, the after-action watch and #463's pop-up signals read #683's reading, made
+    shared, in place of the any-type clock: the delivery guard
+    from its events (the cursor read once as they go), the after-action watch it hands over to from the same moment,
+    #671's watch from the refusal, a menu press's from the press's start as before, and #458/#463's signals from the
+    press's dispatch (`since` and `activated`). What counts as the person's input: #683's list (a key, mouse button or
+    modifier down or up, a scroll, a trackpad gesture or Mission Control swipe), and with it the types the any-type
+    reading counted for the person that #683's list left to the cursor's position or did not name: a mouse move or drag
+    (5, 6, 7, 27; a move away and back leaves the cursor where it was, the medium review's item 1), a media or power key
+    (14) and a tablet's events (23, 24). None of these moved on the engine's own actions in the diagnosis, so the
+    reading drops nothing of the person's the any-type reading caught. The cursor's position is read as well, as #683
+    did. This widens #683's menu press watch: a move by its type now ends it, where #683 read a move only by the cursor
+    because its "bare event" could not be told from a move's (it was the null event, which type 5's reading does not
+    count). Every after-action watch now logs why it ended (category `watch`, keyed by its delivery's `postedAt`; a menu
+    press's as before). `hidIdleMs` in the input meta still reads the any-type clock: it is reported, never decided on.
+  - Not taken: discounting the any-type clock's movements inside the engine's own posting window. The null event is
+    rate-limited, so whether a post brings one depends on the posts before it, and no window of one request's posts
+    can contain the null another session's request or another process brings; the typed clocks never moved on the
+    engine's own actions, so there is nothing to discount.
+  - Hosted proof, the dispatch-only gate `input-clock-watches` (./input-clock-gate.sh `watches`): main's engine
+    (97ac3d7f3, 0.4.13) and this one, each built and approved in its own home, the same cells with this checkout's
+    harness, the AppKit fixture (./fixtures/input-clock-fixture.swift) behind TextEdit, each row from TextEdit's window
+    on top and past the null's limit; the branch's watch ends read from the engine's log. PASS on this harness, run
+    49331494274 (earlier rounds 49314566721 and 49323331858 had no verdict or failed on the harness's own faults:
+    refused rows, a stale fixture log, and the restore's completion judged under another session's request). Rows
+    main | this engine:
+    - The engine's own action, no person's input: route 3's click on a window that raises itself for 700 ms (`guard`) or
+      300 to 800 ms after it (`watch`): 0/12 | 0/12 read as the person's, nothing left over TextEdit, every one of this
+      engine's watches ended at its window. The pop-up press with the window raised at its open (`popup`): 0/12 | 0/12,
+      the restore complete 12/12 | 12/12. The app activating itself at the open (`popup-activate`): credited to the
+      click 12/12 | 12/12.
+    - Another session's type_text into TextEdit during the pop-up's restore, its null 31 to 160 ms into the request
+      (`popup-other`, 15 rows): main stopped every restore on it (`stopped: "personInput"` 15/15, leaving the fixture's
+      window over TextEdit's in 5); this engine stopped none and ran the restore 15/15, its one raise holding in 14 (2
+      of 15 in run 49323331858; the others read the order back with the fixture's window still on top, stopped by
+      nothing; logged).
+    - Another process's post landing between the press and the answer (`popup-activate-post`, the post 60 ms before the
+      request so its null lands inside it): main took the app's own activation for the person's switch in 5 of 15, the
+      null 131 to 149 ms into requests of 176 to 220 ms (5 of 18 in run 49314566721); this engine credited the click
+      16/16. Rows whose only null came before the press or after the answer are void (3 | 2).
+    - The person's input, the kit's at the HID tap: a key, a click on TextEdit's window, a move 250 ms after the click
+      (`guard-key`, `-click`, `-move`), a click on the fixture's window (`guard-switch`), a key 200 ms after it
+      (`watch-key`), keys into the pop-up's open menu while its restore runs (`popup-key`): this engine stood down 8/8 in
+      every cell (by the guard or by the after-action watch: 0 + 8, 1 + 7, 1 + 7, 2 + 6, 0 + 8; the restore stopped on
+      the keys 8/8), the person's switch to the fixture kept 8/8. Main's watch ends are not logged, so its column counts
+      the guard's alone.
+    - #192: the click's p50 97 | 96 ms over the timing turns (16 rows each), 95 | 98 ms in the cells'. In
+      `popup-activate-post` it was 132 | 173 ms over 15 and 16 rows spread 95 to 202 | 125 to 242; the reading's cost
+      (23 HID clock reads and a cursor read) does not account for it, and main's wait for the window's crossing ends on
+      the null where this engine waits for the crossing, up to 60 ms (`deliveryGuardMinimumMs`), which may; the
+      ordinary press (`popup-activate`, 119 | 108 ms) is not slower.
+  - Unit tests: `PersonInputTests` (the reading, the baseline, input and moves since it, the pop-up signals' `since` and
+    `activated` with the null event and a move), `ClickDeliveryTests` (the guard stopped by a move since the events and
+    by nothing else: a move under the tolerance, before the events or the null event; the watch ended by a move, the
+    null event repaired through, a move away and back ending it by its type), `ActivationGuardTests` (#671's watch reads
+    the person from the refusal on), `MenuPressWatchTests` (every kind of the person's counted, moves, drags, media keys
+    and tablet events among them; the null event and the readings of types 0 and 32 up never); the gate's judge in
+    test/native-matrix/input-clock-hosted.test.mjs. Gates on 5e681f68f, run 49313707031: engine-swift, windowless
+    (#683's menu press watch, now ending on a move's type too), guard-layer, refusal-watch-steal and -ordinary (#671),
+    all passing.
+  - Review: doperpowers:review-code at medium (reviewer-medium) on 97ac3d7f3..7d080dcfa, four findings. (1) A move away
+    and back was lost to the cursor's position alone, where the any-type reading caught it: fixed, the move, drag,
+    media-key and tablet types read by type. (2) The delivery guard reads the person's input only once its hold has
+    released, so a switch inside the hold (100 to 300 ms) is undone: there before #695, logged. (3) A fixture log
+    reused across cells handed the next cell the last launch's pid: fixed, a log per launch. (4) The judge counted rows
+    that tested nothing (no restore, no null in the request): fixed, such rows void and a verdict needing enough rows
+    that carry one.
+  Date/Author: 2026-12-14, cursor235's builder for #695.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background

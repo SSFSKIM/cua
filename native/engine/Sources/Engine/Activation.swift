@@ -275,7 +275,7 @@ struct ActivationSystem {
   /// The same reading split in two, for route 4's reading after its restore (#654): seconds since the last key down, and
   /// since the last mouse button down, machine-wide on the HID system state.
   var secondsSinceKeyPress: () -> Double = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) }
-  /// Seconds since the person's last hands-on input but a move, machine-wide on the HID system state
+  /// Seconds since the person's last input of a type their devices produce, machine-wide on the HID system state
   /// (`personInputTypes`): what every watch that stands down for the person reads, with the cursor (`PersonInput`).
   var secondsSincePersonInput: () -> Double = {
     secondsSinceLatestPersonInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }

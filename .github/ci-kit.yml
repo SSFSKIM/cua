@@ -753,9 +753,11 @@ gates:
   # built and approved in a disposable home, the person's TextEdit in front and an AppKit fixture behind it that raises
   # its window for 700 ms (route 3's delivery guard), from 300 ms after the click (the after-action watch), or opens a
   # pop-up menu that raises the window or activates the app (#458/#463's restore and `activated`). The engine's own click
-  # with no person's input: no watch takes it for the person's and every raise is repaired; a key, a click or a move the
-  # kit posts at the HID tap during it: the watch ends on it every time, and a switch to the fixture stands. The ordinary
-  # click timed on both engines in turn for #192. Dispatch only: `ci-gate <sha> --gates input-clock-watches`.
+  # with no person's input, and with another session's request or another process's post bringing its null during the
+  # pop-up's watch: no watch takes it for the person's, every raise is repaired and the app's own activation credited;
+  # a key, a click or a move the kit posts at the HID tap during it: the watch ends on it every time, and a switch to the
+  # fixture stands. The ordinary click timed on both engines in turn for #192. Dispatch only:
+  # `ci-gate <sha> --gates input-clock-watches`.
   - name: input-clock-watches
     on: [dispatch]
     lane: hosted-macos

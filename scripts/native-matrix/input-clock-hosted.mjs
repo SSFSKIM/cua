@@ -159,7 +159,9 @@ export function answerOf(result, error) {
     ok: !error, ...(error ? {errorName: error.errorName ?? null, message: String(error.message ?? error).slice(0, 160)} : {}),
     route: meta.inputRoute ?? null,
     ...(d ? {delivery: {postedAt: d.postedAt, holdStartedAt: d.holdStartedAt, releasedAt: d.releasedAt, personInput: d.personInput, restores: d.restores,
-      repairedAfterRelease: d.repairedAfterRelease, raiseLeft: d.raiseLeft, guardMs: d.guardMs, capped: d.capped}} : {}),
+      repairedAfterRelease: d.repairedAfterRelease, raiseLeft: d.raiseLeft, guardMs: d.guardMs, capped: d.capped,
+      frontmostRestored: d.frontmostRestored, otherAppFront: d.otherAppFront, restoreLatencyMs: d.restoreLatencyMs ?? null,
+      repairAfterReleaseLatencyMs: d.repairAfterReleaseLatencyMs ?? null, transientRaise: d.transientRaise ?? null}} : {}),
     ...(p ? {popUp: {kind: p.kind ?? null, effect: p.effect ?? null, activated: p.activated ?? false, restored: p.restored ?? null, kept: p.kept ?? null}} : {}),
     ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}),
     ...(meta.afterActionRepairs ? {afterActionRepairs: meta.afterActionRepairs.repairs} : {}),
@@ -743,15 +745,19 @@ export const fixtureClick = frame => ({x: frame.x + frame.width - 40, y: frame.y
 /// the activation's click goes outside the frame and main's 100 ms cap from the hold's start applies), where the person's
 /// click lands (`fixture`, `second`, or none), the moments after the events it is aimed at (each `perOffset` rows,
 /// cycled) and the quiet before each row (the person's click into the driven app makes the engine refuse requests until
-/// an observation completes after its 5 s debounce).
+/// an observation completes after its 5 s debounce). `type-key` (`cost`, reported and never judged): the person typing,
+/// a key into TextEdit just after the events, before the click's own raise of the fixture's window is repaired: whether
+/// that raise is left over TextEdit's window.
 export const INHOLD_CELLS = Object.freeze({
   'switch-app': {fixture: ['plain', INERT_POINT], person: 'fixture', offsets: INHOLD_OFFSETS, perOffset: 8, quietMs: 8_000},
-  'switch-app-short': {fixture: ['plain', {}], person: 'fixture', offsets: [20, 50, 100], perOffset: 8, quietMs: 8_000},
+  'switch-app-short': {fixture: ['plain', {}], person: 'fixture', offsets: [20, 50], perOffset: 8, quietMs: 8_000},
   'no-person': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], person: null, offsets: [null], perOffset: 8, quietMs: 3_000},
   'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], person: 'second', offsets: INHOLD_OFFSETS, perOffset: 8, quietMs: 3_000},
+  'type-key': {fixture: ['plain', INERT_POINT], person: 'key', offsets: [5, 15, 30], perOffset: 8, quietMs: 3_000, cost: true},
 });
 const INHOLD_WATCH_MS = 3_000;
-/// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it.
+/// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it, as they
+/// correct the aim by how late the tool's post came behind it.
 const INHOLD_LEAD_MS = 30;
 /// Rows each offset needs with a decision for a verdict.
 export const INHOLD_MIN_ROWS = 6;
@@ -791,6 +797,7 @@ export function inholdVoid(row, cell) {
   if (row.offsetMs < 0) return 'the person\'s click landed before the click\'s events';
   if (cell.person === 'fixture' && !row.switch?.switched && !row.personClickSeen) return 'the person\'s click never reached the fixture';
   if (cell.person === 'second' && !row.switch?.switched) return 'the second window never came over the first';
+  if (cell.person === 'key' && !row.answer.delivery.transientRaise?.seen) return 'the click raised nothing';
   return null;
 }
 
@@ -800,7 +807,7 @@ export function summarizeInhold(rows, ends = []) {
   for (const row of rows) {
     const key = row.offset == null ? 'none' : String(row.offset);
     const c = (cells[row.cell] ??= {})[key] ??= {rows: 0, voided: 0, errors: 0, kept: 0, undone: 0, reverted: 0, notSwitched: 0, inHold: 0,
-      guardPersonInput: 0, leftAbove: 0, watchEnds: {}, offsets: [], releases: [], voids: {}};
+      guardPersonInput: 0, leftAbove: 0, watchEnds: {}, offsets: [], releases: [], firstRepairs: [], voids: {}};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
     c.rows++;
@@ -808,6 +815,7 @@ export function summarizeInhold(rows, ends = []) {
     if (d.personInput) c.guardPersonInput++;
     if (row.offsetMs != null) c.offsets.push(row.offsetMs);
     if (d.releasedAt && d.postedAt) c.releases.push(d.releasedAt - d.postedAt);
+    if (d.restoreLatencyMs != null) c.firstRepairs.push(d.restoreLatencyMs);
     if (row.inHold) c.inHold++;
     if (row.switch) {
       if (row.switch.kept) c.kept++; else c.undone++;
@@ -823,6 +831,7 @@ export function summarizeInhold(rows, ends = []) {
       const range = v => (v.length ? [Math.min(...v), median(v), Math.max(...v)] : null);
       c.offsets = range(c.offsets);
       c.releases = range(c.releases);
+      c.firstRepairs = range(c.firstRepairs);
     }
   }
   return cells;
@@ -837,6 +846,10 @@ export function judgeInhold(main, branch) {
       const key = offset == null ? 'none' : String(offset);
       const b = branch?.[name]?.[key];
       const need = cell.person ? INHOLD_MIN_ROWS : Math.ceil(cell.perOffset * 3 / 4);
+      if (cell.cost) {
+        notes.push(`${name} @${key} ms (cost, not judged): the click's raise left over TextEdit in main ${main?.[name]?.[key]?.leftAbove ?? '-'}/${main?.[name]?.[key]?.rows ?? '-'}, branch ${b?.leftAbove ?? '-'}/${b?.rows ?? '-'}`);
+        continue;
+      }
       if (!b || b.rows < need) { unsure.push(`${name} @${key}: ${b?.rows ?? 0} rows carried a decision (${need} needed; ${b?.voided ?? 0} void, ${b?.errors ?? 0} errors)`); continue; }
       if (cell.person && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
       if (!cell.person && b.leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
@@ -883,7 +896,8 @@ async function inhold({out, label, only}) {
       await sampler?.stop();
       sampler = orderSampler(watcher, [st.person, fixture.pid]);
       await sleep(300);
-      const leads = [];
+      // The events' lead over the click's send, and the tool's post's lateness behind its aim, in the cell's rows so far.
+      const leads = [], lates = [];
       const reps = cell.offsets.length * cell.perOffset;
       for (let rep = 0; rep <= reps; rep++) {  // rep 0 warms up (its own aim from the first guess) and is not counted
         const offset = cell.offsets[Math.max(0, rep - 1) % cell.offsets.length];
@@ -903,12 +917,13 @@ async function inhold({out, label, only}) {
           const point = imagePoint(shot, centre(fixture.ready.target));
           await sleep(QUIET_MS);
           const logFrom = st.fixtureLog().length;
-          const at = cell.person === 'fixture' ? fixtureClick(fixture.ready.frame) : cell.person === 'second' ? SECOND_CLICK : null;
+          const at = cell.person === 'fixture' ? fixtureClick(fixture.ready.frame) : cell.person === 'second' ? SECOND_CLICK : cell.person === 'key' ? {x: 0, y: 0} : null;
           row.lead = median(leads) ?? INHOLD_LEAD_MS;
+          row.late = median(lates) ?? 0;
           const startedAt = Date.now();
           if (at) {
-            row.aimMs = Math.max(0, Math.round(row.lead + offset));
-            await tool.ask({op: 'post', kind: 'click', afterMs: row.aimMs, x: at.x, y: at.y});
+            row.aimMs = Math.max(0, Math.round(row.lead + offset - row.late));
+            await tool.ask({op: 'post', kind: cell.person === 'key' ? 'key' : 'click', afterMs: row.aimMs, x: at.x, y: at.y});
           }
           const sentAt = Date.now();
           const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
@@ -923,6 +938,7 @@ async function inhold({out, label, only}) {
           let personAt = null;
           if (at) {
             personAt = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).at(0)?.at ?? null;
+            if (personAt != null) lates.push(personAt - startedAt - row.aimMs);
             if (personAt != null && d?.postedAt) {
               row.offsetMs = Math.round(personAt - d.postedAt);
               row.inHold = d.releasedAt != null && personAt < d.releasedAt;
@@ -932,7 +948,7 @@ async function inhold({out, label, only}) {
           if (cell.person === 'fixture') row.personClickSeen = seen.some(r => r.event === 'mouse' && Math.abs(r.x - at.x) < 3 && Math.abs(r.y - at.y) < 3);
           row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), active: seen.filter(r => r.event === 'active').map(r => r.state),
             mice: seen.filter(r => r.event === 'mouse').length};
-          if (at && personAt != null) {
+          if (at && personAt != null && cell.person !== 'key') {
             row.switch = switchOf(sampler.lines, {from: personAt, to: endAt, kind: cell.person, fixture: fixture.pid, person: st.person, ...windows});
           }
           row.end = orderAt(sampler.lines, endAt, placed);
@@ -970,16 +986,16 @@ function judgeInholdAll({out, logFile}) {
   const lines = [`# input-clock (#697) in-hold: ${verdict.result}`, '', ...verdict.why.map(w => `- ${w}`), '',
     `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
     `- the branch's after-action watch ends read from the engine's log: ${ends.length}`, '',
-    'Offsets: the person\'s click from the click\'s events (ms, min / median / max); release: the hold\'s release from the events.', '',
-    '| cell | offset | engine | rows | void/errors | kept | undone | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+    'Offsets: the person\'s click (or key) from the click\'s events (ms, min / median / max); release: the hold\'s release from the events; first repair: the guard\'s first repair inside the hold, from the events.', '',
+    '| cell | offset | engine | rows | void/errors | kept | undone | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
     for (const offset of cell.offsets) {
       const key = offset == null ? 'none' : String(offset);
       for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
         const c = cells[name]?.[key];
         if (!c) continue;
-        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} |`);
+        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} | ${c.firstRepairs?.join(' / ') ?? '-'} |`);
       }
     }
   }

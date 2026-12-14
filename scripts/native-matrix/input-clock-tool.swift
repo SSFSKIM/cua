@@ -114,6 +114,20 @@ func stats() -> [String: Any] {
 var posts: [[String: Any]] = []
 let postLock = NSLock()
 let postQueue = DispatchQueue(label: "post", qos: .userInteractive)
+/// Runs `work` `ms` from now by a strict one-shot dispatch timer with no leeway (#697): `asyncAfter` in this process,
+/// which has no UI, fired 60 to 100 ms late (run 49354860058), as the engine's hold timers did before #324 made them
+/// strict.
+var timers: [DispatchSourceTimer] = []
+func strictly(after ms: Double, _ work: @escaping () -> Void) {
+  let timer = DispatchSource.makeTimerSource(flags: .strict, queue: postQueue)
+  timer.schedule(deadline: .now() + .microseconds(Int(max(0, ms) * 1000)), repeating: .never, leeway: .nanoseconds(0))
+  timer.setEventHandler { [weak timer] in
+    timer?.cancel()
+    work()
+  }
+  postLock.withLock { timers.append(timer) }
+  timer.resume()
+}
 func post(_ q: [String: Any]) -> [String: Any] {
   guard let kind = q["kind"] as? String, ["key", "click", "move", "pid"].contains(kind) else { return ["error": "args"] }
   let target = (q["pid"] as? NSNumber)?.int32Value
@@ -123,7 +137,7 @@ func post(_ q: [String: Any]) -> [String: Any] {
   let count = max(1, (q["count"] as? NSNumber)?.intValue ?? 1), every = (q["everyMs"] as? NSNumber)?.doubleValue ?? 0
   let hold = (q["holdMs"] as? NSNumber)?.doubleValue
   for i in 0..<count {
-  postQueue.asyncAfter(deadline: .now() + .microseconds(Int(max(0, after + Double(i) * every) * 1000))) {
+  strictly(after: after + Double(i) * every) {
     let source = CGEventSource(stateID: .hidSystemState)
     let at = Date().timeIntervalSince1970 * 1000
     switch kind {

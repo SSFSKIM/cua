@@ -159,6 +159,9 @@ test('an in-hold row is void with no delivery, a click before the events, or a s
   assert.equal(inholdVoid({...ok, switch: {switched: false}, personClickSeen: false}, cell), 'the person\'s click never reached the fixture');
   assert.equal(inholdVoid({...ok, switch: {switched: false}}, INHOLD_CELLS['switch-window']), 'the second window never came over the first');
   assert.equal(inholdVoid({answer: {ok: true, delivery: {postedAt: 5}}}, INHOLD_CELLS['no-person']), null);
+  const typed = {answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: true}}}, offsetMs: 6};
+  assert.equal(inholdVoid(typed, INHOLD_CELLS['type-key']), null);
+  assert.equal(inholdVoid({...typed, answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: false}}}}, INHOLD_CELLS['type-key']), 'the click raised nothing');
 });
 
 // One engine's in-hold rows, each as the fix should answer it.
@@ -184,6 +187,10 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   const verdict = judgeInhold(main, branch);
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('main switch-app @50 ms: undone 8/8'));
+  const typed = summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, switch: undefined, end: {front: 1, fixtureAbove: r.rep <= 3}} : r)}));
+  const cost = judgeInhold({}, typed);
+  assert.equal(cost.result, 'PASS', 'the typing cell is reported, never judged');
+  assert.ok(cost.why.includes('type-key @5 ms (cost, not judged): the click\'s raise left over TextEdit in main -/-, branch 1/8'));
   const undone = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-window' && r.rep === 2 ? {...r, switch: {switched: true, kept: false, undone: true}} : r)}));
   assert.equal(judgeInhold({}, undone).why[0], 'switch-window @50 ms: the person\'s switch undone in 1 of 8 rows');
   const left = summarizeInhold(inholdRows({spoil: r => (r.cell === 'no-person' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));
@@ -193,5 +200,5 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   const thin = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-app-short' && r.offset === 20 && r.rep <= 10 ? {...r, void: 'the person\'s click landed before the click\'s events'} : r)}));
   const unsure = judgeInhold({}, thin);
   assert.equal(unsure.result, 'NO VERDICT');
-  assert.match(unsure.why[0], /switch-app-short @20: 4 rows carried a decision \(6 needed; 4 void/);
+  assert.match(unsure.why[0], /switch-app-short @20: 3 rows carried a decision \(6 needed; 5 void/);
 });

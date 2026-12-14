@@ -205,8 +205,16 @@ async function stageApps({scratch, home, report}) {
   st.call = async (desktop, method, args, lineage) => {
     try { return {result: (await st.client(desktop).execute(method, args, {lineage})).result}; } catch (error) { return {error}; }
   };
+  // A fixture still registered when the next launches makes its path ambiguous to the engine (run 49305681752): each is
+  // killed and waited out of LaunchServices' list.
+  st.killFixture = async () => {
+    if (!st.fixture) return;
+    try { process.kill(st.fixture.pid, 'SIGKILL'); } catch {}
+    st.fixture = null;
+    await waitFor(() => runningApps(BUNDLE_ID).length === 0, 'the last fixture did not go', 15_000);
+  };
   st.launchFixture = async (mode, extra = {}) => {
-    if (st.fixture) { try { process.kill(st.fixture.pid); } catch {} await sleep(800); }
+    await st.killFixture();
     const key = `${mode}${Object.entries(extra).map(([k, v]) => `-${k}${v}`).join('')}`;
     const log = join(scratch, `fixture-${key}.jsonl`);
     execFileSync('/usr/bin/open', ['-n', '-g', '-a', st.app, '--args', '--log', log, '--mode', mode, '--x', String(FIXTURE_AT.x), '--y', String(FIXTURE_AT.y),
@@ -239,7 +247,7 @@ async function stageApps({scratch, home, report}) {
   };
   st.cleanup = async () => {
     for (const c of Object.values(st.clients)) { try { c.close(); } catch {} }
-    if (st.fixture) { try { process.kill(st.fixture.pid); } catch {} }
+    if (st.fixture) { try { process.kill(st.fixture.pid, 'SIGKILL'); } catch {} }
     if (st.chromePid) { try { process.kill(st.chromePid); } catch {} }
     st.tool?.stop();
     await st.server?.close();
@@ -381,6 +389,10 @@ const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift',
 const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
 const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
 const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
+// The pop-up's window raised 10 ms after its menu opens: inside the 60 ms #458's press waits for the crossing once it sees
+// the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
+const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
+const POPUP_ACTIVATE = Object.freeze(['popup-activate', {'raise-after-ms': 10}]);
 /// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
 /// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), another
 /// session's request during it (`other`: a second connection's type_text into TextEdit `afterMs` from the request, a list
@@ -392,14 +404,17 @@ export const WATCH_CELLS = Object.freeze({
   'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, reps: 8},
   'guard-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, reps: 8},
   'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, reps: 8},
-  'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, reps: 8},
+  // The person's click on the fixture is input to the driven app: the engine refuses the next request on it for 5 s
+  // (`userIntervened`), so these rows wait longer.
+  'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, quietMs: 6_000, reps: 8},
   watch: {fixture: RAISE_LATE, action: 'click', reps: 12},
   'watch-key': {fixture: RAISE_LATE, action: 'click', person: {kind: 'key', afterMs: 200}, reps: 8},
-  popup: {fixture: ['popup-raise', {}], action: 'popup', reps: 12},
-  'popup-key': {fixture: ['popup-raise', {}], action: 'popup', person: {kind: 'key', afterMs: 0, count: 30, everyMs: 20}, reps: 8},
-  'popup-activate': {fixture: ['popup-activate', {}], action: 'popup', reps: 12},
-  'popup-other': {fixture: ['popup-raise', {}], action: 'popup', other: {afterMs: [120, 160, 200, 240]}, quietMs: 6_000, reps: 12},
-  'popup-activate-other': {fixture: ['popup-activate', {}], action: 'popup', other: {afterMs: [40, 70, 100, 130]}, quietMs: 6_000, reps: 12},
+  popup: {fixture: POPUP_RAISE, action: 'popup', reps: 12},
+  // Keys from the request on, a few of them while the menu is open, which takes them as the person's (`userIntervened`).
+  'popup-key': {fixture: POPUP_RAISE, action: 'popup', person: {kind: 'key', afterMs: 0, count: 12, everyMs: 40}, quietMs: 6_000, reps: 8},
+  'popup-activate': {fixture: POPUP_ACTIVATE, action: 'popup', reps: 12},
+  'popup-other': {fixture: POPUP_RAISE, action: 'popup', other: {afterMs: [30, 60, 90, 120, 150]}, quietMs: 6_000, reps: 12},
+  'popup-activate-other': {fixture: POPUP_ACTIVATE, action: 'popup', other: {afterMs: [10, 25, 40, 55]}, quietMs: 6_000, reps: 12},
   timing: {fixture: ['plain', {}], action: 'click', reps: 16},
 });
 const WATCH_SETTLE_MS = 1_500;
@@ -421,7 +436,9 @@ export function rowDecisions(row, ends = []) {
   const a = row.answer ?? {};
   const watchEnded = a.delivery?.postedAt ? ends.find(e => e.postedAt === a.delivery.postedAt) ?? null : null;
   const restoreStopped = a.popUp?.restored?.stopped ?? null;
-  const personActed = Boolean(a.delivery?.personInput) || ['personActed', 'personMoved'].includes(watchEnded?.reason) || restoreStopped === 'personInput';
+  // A restore stopped once the app activated itself is stopped by the front change, not by the person (#463's `activated`).
+  const personActed = Boolean(a.delivery?.personInput) || ['personActed', 'personMoved'].includes(watchEnded?.reason)
+    || (restoreStopped === 'personInput' && !a.popUp?.activated);
   return {personActed, watchEnd: watchEnded?.reason ?? null, guardPersonInput: Boolean(a.delivery?.personInput), restoreStopped,
     restored: a.popUp?.restored ?? null, activated: a.popUp?.activated ?? null, leftAbove: row.end?.fixtureAbove ?? null,
     switchKept: row.end ? row.end.front === row.fixturePid : null};

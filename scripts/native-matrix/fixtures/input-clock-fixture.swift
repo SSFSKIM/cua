@@ -4,12 +4,15 @@
 // to repair or report.
 //
 //   input-clock-fixture --log <file> --mode <mode> [--x <n> --y <n>] [--menu-close-ms <n>] [--raise-from-ms <n>]
-//                       [--raise-ms <n>] [--raise-every-ms <n>] [--raise-after-ms <n>]
+//                       [--raise-ms <n>] [--raise-every-ms <n>] [--raise-after-ms <n>] [--activation-point inert]
 //
 // The window holds a target view that accepts first mouse (route 3's coordinate click; its AXActivationPoint is its
 // centre, so route 3 posts its inert click outside the frame, as the guard-layer fixture's), an NSButton "Press" (the
 // element click's AXPress), an NSTextField "Field", first responder (type_text and press_key), and an NSPopUpButton
 // "Choice" (#458's pop-up click). Its menu closes itself `--menu-close-ms` after it opens (900 by default).
+// `--activation-point inert` (#697): the AXActivationPoint on the content's bare top-right part instead, which a hit-test
+// answers as the window, so route 3 clicks it and its shared-mode click holds until the order reads back (#321's hold,
+// capped 200 ms after the events under #324's 300 ms ceiling), as TextEdit's and Safari's do.
 //
 //   plain           nothing more
 //   raise-hold      once the app becomes active while another app is in front, ordered to the front every `--raise-every-ms`
@@ -21,8 +24,9 @@
 //   popup-activate  the app activated (NSApp.activate) `--raise-after-ms` after the pop-up's menu opens (#463's
 //                   `activated` case)
 //
-// Log lines (JSON; `t` Unix ms): ready {pid, frame, target, button, field, popup} in global top-left coordinates; view
-// {kind: down|up}; press; menu {state: open|close}; raised; activateCall; active {state: become|resign, front}.
+// Log lines (JSON; `t` Unix ms): ready {pid, frame, target, button, field, popup, activationPoint} in global top-left
+// coordinates; view {kind: down|up}; press; menu {state: open|close}; raised; activateCall; active {state: become|resign,
+// front}; mouse {x, y, active} for every left mouse down the app dispatches (the engine's and the person's alike).
 import AppKit
 import Foundation
 
@@ -41,6 +45,7 @@ let raiseFromMs = Double(options["raise-from-ms"] ?? "") ?? 0
 let raiseMs = Double(options["raise-ms"] ?? "") ?? 1_500
 let raiseEveryMs = Double(options["raise-every-ms"] ?? "") ?? 20
 let raiseAfterMs = Double(options["raise-after-ms"] ?? "") ?? 60
+let inertActivationPoint = options["activation-point"] == "inert"
 let logPath = options["log"] ?? "/tmp/input-clock-fixture.jsonl"
 FileManager.default.createFile(atPath: logPath, contents: nil)
 let logHandle = FileHandle(forWritingAtPath: logPath)!
@@ -67,6 +72,9 @@ final class TargetView: NSView {
 final class FixtureWindow: NSWindow {
   var target: TargetView?
   override func accessibilityActivationPoint() -> NSPoint {
+    // The content's top-right, clear of every control (they end at x 460) and of the person's window at the screen's
+    // left, where only the window answers a hit-test.
+    if inertActivationPoint, let content = contentView { return convertPoint(toScreen: NSPoint(x: content.bounds.maxX - 60, y: content.bounds.maxY - 60)) }
     guard let target else { return super.accessibilityActivationPoint() }
     return convertPoint(toScreen: target.convert(NSPoint(x: target.bounds.midX, y: target.bounds.midY), to: nil))
   }
@@ -150,11 +158,19 @@ center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: n
 center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
   log(["event": "active", "state": "resign"])
 }
+// Every left mouse down the app dispatches, at its global top-left point: which of them was the person's (#697).
+_ = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { event in
+  let p = event.cgEvent?.location ?? .zero  // global, top-left: the event's own point, the engine's posted ones included
+  log(["event": "mouse", "x": Double(p.x), "y": Double(p.y), "active": NSApp.isActive])
+  return event
+}
 window.orderFrontRegardless()
 window.makeFirstResponder(field)
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
   let screen = { (view: NSView) in topLeft(window.convertToScreen(view.convert(view.bounds, to: nil))) }
+  let point = window.accessibilityActivationPoint()
   log(["event": "ready", "pid": Int(getpid()), "mode": mode, "frame": topLeft(window.frame), "target": screen(target),
-       "button": screen(button), "field": screen(field), "popup": screen(popup)])
+       "button": screen(button), "field": screen(field), "popup": screen(popup),
+       "activationPoint": ["x": Double(point.x), "y": Double(primaryHeight() - point.y)]])
 }
 app.run()

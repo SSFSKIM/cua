@@ -718,15 +718,291 @@ function judgeAll({out, logFile}) {
   return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];
 }
 
+// ---- The in-hold pass (#697): the person's switch at set moments after route 3's events ---------------------------------
+//
+// Route 3's delivery guard repairs what the engine's click did (the target's window above the person's, the target's
+// process in front) for as long as it runs, and #695's guard reads the person's input only once the hold has released.
+// Here the kit's click at the HID tap stands in for the person's switch, aimed at a moment after the click's events
+// (`INHOLD_OFFSETS`, by the events' lead over the click's send in the cell's rows so far, and recorded as it landed): into
+// the fixture's window (a switch to the app the engine is clicking), or into the person's second TextEdit window while the
+// fixture keeps raising its own (the guard's AXRaise of the first). Each row is read for 3 s from the later of the answer
+// and the person's click: whether the switch took, whether the engine undid it (the front back to TextEdit, or TextEdit's
+// first window back over the second), and whether the person's choice stood at the end.
+
+/// The person's second TextEdit window (`switch-window`), below the first and clear of the fixture's, and where the
+/// person's click on it lands; the first window's centre, where the kit raises it back before each row.
+export const SECOND_FRAME = Object.freeze([0, 440, 360, 260]);
+export const SECOND_CLICK = Object.freeze({x: 110, y: 560});
+const FIRST_CENTRE = Object.freeze({x: PERSON_FRAME[0] + PERSON_FRAME[2] / 2, y: PERSON_FRAME[1] + PERSON_FRAME[3] / 2});
+const INERT_POINT = Object.freeze({'activation-point': 'inert'});
+export const INHOLD_OFFSETS = Object.freeze([20, 50, 100, 200, 300]);
+/// Where the person's click into the fixture's window lands: its bottom-right, clear of every control and of TextEdit's.
+export const fixtureClick = frame => ({x: frame.x + frame.width - 40, y: frame.y + frame.height - 60});
+/// The cells, in the order they run: the fixture (mode and options; `activation-point inert` gives #321's hold, held
+/// until the order reads back and capped 200 ms after the events, as TextEdit's and Safari's windows take it; without it
+/// the activation's click goes outside the frame and main's 100 ms cap from the hold's start applies), where the person's
+/// click lands (`fixture`, `second`, or none), the moments after the events it is aimed at (each `perOffset` rows,
+/// cycled) and the quiet before each row (the person's click into the driven app makes the engine refuse requests until
+/// an observation completes after its 5 s debounce).
+export const INHOLD_CELLS = Object.freeze({
+  'switch-app': {fixture: ['plain', INERT_POINT], person: 'fixture', offsets: INHOLD_OFFSETS, perOffset: 8, quietMs: 8_000},
+  'switch-app-short': {fixture: ['plain', {}], person: 'fixture', offsets: [20, 50, 100], perOffset: 8, quietMs: 8_000},
+  'no-person': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], person: null, offsets: [null], perOffset: 8, quietMs: 3_000},
+  'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], person: 'second', offsets: INHOLD_OFFSETS, perOffset: 8, quietMs: 3_000},
+});
+const INHOLD_WATCH_MS = 3_000;
+/// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it.
+const INHOLD_LEAD_MS = 30;
+/// Rows each offset needs with a decision for a verdict.
+export const INHOLD_MIN_ROWS = 6;
+
+const median = list => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : null);
+
+/// One row's switch read from the order sampler's lines (each a change: {t, front, cps, order front to back}) from the
+/// person's click (`from`, Unix ms) to the end of its watch (`to`). `kind` `fixture`: the switch is the fixture's app in
+/// front; undone when TextEdit takes the front again after it; kept when the fixture is in front at the end with its
+/// window over TextEdit's first (`first`, a window number). `second`: the switch is TextEdit's second window (`second`)
+/// over its first; undone when the first is over the second again after it; kept when TextEdit is in front at the end
+/// with the second over the first. -> {switched, switchedAfterMs, undone, undoneAfterMs, kept, end}.
+export function switchOf(lines, {from, to, kind, fixture, person, first, second}) {
+  const before = lines.filter(l => l.t <= from).at(-1);
+  const states = [...(before ? [before] : []), ...lines.filter(l => l.t > from && l.t <= to)]
+    .map(l => ({t: l.t, front: l.cps > 0 ? l.cps : l.front, order: l.order ?? []}));
+  const at = (order, pid, number) => order.findIndex(e => e.startsWith(number == null ? `${pid}:` : `${pid}:${number}:`) && (number != null || e.endsWith(':0')));
+  const over = (order, a, b) => { const i = at(order, ...a), j = at(order, ...b); return i >= 0 && (j < 0 || i < j); };
+  const chose = kind === 'fixture' ? s => s.front === fixture : s => s.front === person && over(s.order, [person, second], [person, first]);
+  const lost = kind === 'fixture' ? s => s.front === person : s => over(s.order, [person, first], [person, second]);
+  const switched = states.find(s => s.t >= from && chose(s)) ?? null;
+  const undone = switched ? states.find(s => s.t > switched.t && lost(s)) : null;
+  const end = states.at(-1) ?? null;
+  const kept = Boolean(end && (kind === 'fixture' ? end.front === fixture && over(end.order, [fixture], [person, first]) : chose(end)));
+  return {switched: Boolean(switched), switchedAfterMs: switched ? switched.t - from : null, undone: Boolean(undone),
+    undoneAfterMs: undone ? undone.t - from : null, kept, end: end ? {front: end.front} : null};
+}
+
+/// Why an in-hold row carries no decision (null when it does): no delivery record (a refusal), the person's click landed
+/// before the click's events, or it never took (the fixture never saw it and never came to the front; the second window
+/// never came over the first).
+export function inholdVoid(row, cell) {
+  const d = row.answer?.delivery;
+  if (!d) return `no delivery record in the answer (${row.answer?.ok ? 'ok' : row.answer?.errorName ?? 'an error'})`;
+  if (!cell.person) return null;
+  if (row.offsetMs == null) return 'the person\'s click was not posted';
+  if (row.offsetMs < 0) return 'the person\'s click landed before the click\'s events';
+  if (cell.person === 'fixture' && !row.switch?.switched && !row.personClickSeen) return 'the person\'s click never reached the fixture';
+  if (cell.person === 'second' && !row.switch?.switched) return 'the second window never came over the first';
+  return null;
+}
+
+/// One engine's in-hold rows summarized by cell and aimed offset.
+export function summarizeInhold(rows, ends = []) {
+  const cells = {};
+  for (const row of rows) {
+    const key = row.offset == null ? 'none' : String(row.offset);
+    const c = (cells[row.cell] ??= {})[key] ??= {rows: 0, voided: 0, errors: 0, kept: 0, undone: 0, reverted: 0, notSwitched: 0, inHold: 0,
+      guardPersonInput: 0, leftAbove: 0, watchEnds: {}, offsets: [], releases: [], voids: {}};
+    if (row.error) { c.errors++; continue; }
+    if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
+    c.rows++;
+    const d = row.answer.delivery;
+    if (d.personInput) c.guardPersonInput++;
+    if (row.offsetMs != null) c.offsets.push(row.offsetMs);
+    if (d.releasedAt && d.postedAt) c.releases.push(d.releasedAt - d.postedAt);
+    if (row.inHold) c.inHold++;
+    if (row.switch) {
+      if (row.switch.kept) c.kept++; else c.undone++;
+      if (row.switch.undone) c.reverted++;
+      if (!row.switch.switched) c.notSwitched++;
+    }
+    if (!row.switch && row.end?.fixtureAbove) c.leftAbove++;  // a switch to the fixture leaves it above by the person's choice
+    const ended = ends.find(e => e.postedAt === d.postedAt);
+    if (ended) c.watchEnds[ended.reason] = (c.watchEnds[ended.reason] ?? 0) + 1;
+  }
+  for (const byOffset of Object.values(cells)) {
+    for (const c of Object.values(byOffset)) {
+      const range = v => (v.length ? [Math.min(...v), median(v), Math.max(...v)] : null);
+      c.offsets = range(c.offsets);
+      c.releases = range(c.releases);
+    }
+  }
+  return cells;
+}
+
+/// The branch's verdict on its in-hold cells, main's beside it: every switch kept at every offset, and with no person's
+/// input nothing left over TextEdit and nothing read as theirs. -> {result, why}.
+export function judgeInhold(main, branch) {
+  const fails = [], unsure = [], notes = [];
+  for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
+    for (const offset of cell.offsets) {
+      const key = offset == null ? 'none' : String(offset);
+      const b = branch?.[name]?.[key];
+      const need = cell.person ? INHOLD_MIN_ROWS : Math.ceil(cell.perOffset * 3 / 4);
+      if (!b || b.rows < need) { unsure.push(`${name} @${key}: ${b?.rows ?? 0} rows carried a decision (${need} needed; ${b?.voided ?? 0} void, ${b?.errors ?? 0} errors)`); continue; }
+      if (cell.person && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
+      if (!cell.person && b.leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
+      if (!cell.person && b.guardPersonInput) fails.push(`${name}: the engine's own click read as the person's in ${b.guardPersonInput} of ${b.rows} rows`);
+      const m = main?.[name]?.[key];
+      if (m && cell.person) notes.push(`main ${name} @${key} ms: undone ${m.undone}/${m.rows}`);
+    }
+  }
+  if (fails.length) return {result: 'FAIL', why: [...fails, ...unsure, ...notes]};
+  if (unsure.length) return {result: 'NO VERDICT', why: [...unsure, ...notes]};
+  return {result: 'PASS', why: notes};
+}
+
+async function inhold({out, label, only}) {
+  assertGithubHosted(process.env, process.platform, 'the input-clock in-hold pass');
+  const {scratch, home, report, finish} = stage({name: `input-clock-inhold-${label}`, issue: 697, out});
+  Object.assign(report, {label, rows: []});
+  let st = null, sampler = null;
+  try {
+    st = await stageApps({scratch, home, report});
+    const {tool, app} = st;
+    const watcher = join(scratch, 'window-order-watch');
+    execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-o', watcher, ORDER_WATCH], {stdio: 'inherit', timeout: 300_000});
+    const near = (b, f) => Math.abs(b.x - f[0]) < 6 && Math.abs(b.y - f[1]) < 6;
+    const windowNumber = async frame => ((await tool.ask({op: 'windows', pid: st.person})).windows ?? []).find(w => near(w.bounds, frame))?.number ?? null;
+    const windows = {first: await windowNumber(PERSON_FRAME), second: null};
+    report.windows = windows;
+    const names = Object.keys(INHOLD_CELLS).filter(n => !only || only.includes(n));
+    for (const name of names) {
+      const cell = INHOLD_CELLS[name];
+      st.resetClients();
+      const [mode, extra] = cell.fixture;
+      const fixture = await st.launchFixture(mode, extra);
+      if (cell.person === 'second' && windows.second == null) {
+        // The person's second document, in a window of its own below the first, which is then raised back.
+        const document = join(scratch, 'second.txt');
+        fs.writeFileSync(document, '');
+        execFileSync('/usr/bin/open', ['-a', 'TextEdit', document], {stdio: 'ignore', timeout: 15_000});
+        await sleep(1_500);
+        report.secondPlaced = await tool.ask({op: 'place', pid: st.person, frame: SECOND_FRAME});
+        await sleep(500);
+        windows.second = await waitFor(() => windowNumber(SECOND_FRAME), 'the second TextEdit window did not show', 10_000);
+      }
+      await sampler?.stop();
+      sampler = orderSampler(watcher, [st.person, fixture.pid]);
+      await sleep(300);
+      const leads = [];
+      const reps = cell.offsets.length * cell.perOffset;
+      for (let rep = 0; rep <= reps; rep++) {  // rep 0 warms up (its own aim from the first guess) and is not counted
+        const offset = cell.offsets[Math.max(0, rep - 1) % cell.offsets.length];
+        const row = {cell: name, rep, offset, fixturePid: fixture.pid, ...(rep === 0 ? {warmup: true} : {})};
+        try {
+          if (st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
+          if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
+          // TextEdit's first window on top as each row begins: over its second (the person's last click), over the
+          // fixture's (a raise the last row left).
+          const placed = {fixture: fixture.pid, person: st.person};
+          if (cell.person === 'second' || orderAt(sampler.lines, Date.now(), placed)?.fixtureAbove) {
+            row.personRaised = (await tool.ask({op: 'raise', pid: st.person, at: FIRST_CENTRE})).raised ?? null;
+            await sleep(200);
+          }
+          await sleep(Math.max(0, cell.quietMs - QUIET_MS));
+          const shot = await st.observe('shared', app);
+          const point = imagePoint(shot, centre(fixture.ready.target));
+          await sleep(QUIET_MS);
+          const logFrom = st.fixtureLog().length;
+          const at = cell.person === 'fixture' ? fixtureClick(fixture.ready.frame) : cell.person === 'second' ? SECOND_CLICK : null;
+          row.lead = median(leads) ?? INHOLD_LEAD_MS;
+          const startedAt = Date.now();
+          if (at) {
+            row.aimMs = Math.max(0, Math.round(row.lead + offset));
+            await tool.ask({op: 'post', kind: 'click', afterMs: row.aimMs, x: at.x, y: at.y});
+          }
+          const sentAt = Date.now();
+          const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
+          const answeredAt = Date.now();
+          row.ms = answeredAt - sentAt;
+          row.answer = answerOf(result, error);
+          const d = row.answer.delivery;
+          if (d?.postedAt) leads.push(d.postedAt - sentAt);
+          const personDue = at ? startedAt + row.aimMs + 100 : answeredAt;
+          await sleep(Math.max(0, Math.max(answeredAt, personDue) + INHOLD_WATCH_MS - Date.now()));
+          const endAt = Date.now();
+          let personAt = null;
+          if (at) {
+            personAt = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).at(0)?.at ?? null;
+            if (personAt != null && d?.postedAt) {
+              row.offsetMs = Math.round(personAt - d.postedAt);
+              row.inHold = d.releasedAt != null && personAt < d.releasedAt;
+            }
+          }
+          const seen = st.fixtureLog().slice(logFrom);
+          if (cell.person === 'fixture') row.personClickSeen = seen.some(r => r.event === 'mouse' && Math.abs(r.x - at.x) < 3 && Math.abs(r.y - at.y) < 3);
+          row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), active: seen.filter(r => r.event === 'active').map(r => r.state),
+            mice: seen.filter(r => r.event === 'mouse').length};
+          if (at && personAt != null) {
+            row.switch = switchOf(sampler.lines, {from: personAt, to: endAt, kind: cell.person, fixture: fixture.pid, person: st.person, ...windows});
+          }
+          row.end = orderAt(sampler.lines, endAt, placed);
+          const why = inholdVoid(row, cell);
+          if (why) row.void = why;
+          if (!sampler.alive()) throw new Error('the order sampler exited');
+        } catch (error) {
+          row.error = String(error?.message ?? error).slice(0, 300);
+        }
+        if (!row.warmup) report.rows.push(row);
+        console.log(`ROW ${JSON.stringify(row)}`);
+      }
+    }
+    report.cells = summarizeInhold(report.rows);
+    return finish(0, r => `# input-clock (#697) in-hold, ${label} engine ${r.engine?.engineVersion}: ${r.result}\n${r.problem ? `problem: ${r.problem}\n` : ''}`
+      + `${Object.entries(r.cells ?? {}).map(([k, v]) => `- ${k}: ${JSON.stringify(v)}`).join('\n')}\n`);
+  } catch (error) {
+    report.problem = String(error?.stack ?? error).slice(0, 800);
+    report.cells = summarizeInhold(report.rows);
+    return finish(2, r => `# input-clock (#697) in-hold, ${label}: ${r.result}\nproblem: ${r.problem}\n`);
+  } finally {
+    await sampler?.stop();
+    await st?.cleanup();
+  }
+}
+
+/// main's and the branch's in-hold passes judged, the branch's watch ends read from the engine's log.
+function judgeInholdAll({out, logFile}) {
+  const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
+  const ends = (() => { try { return fs.readFileSync(logFile, 'utf8').split('\n').map(watchEnd).filter(Boolean); } catch { return []; } })();
+  const main = read('inhold-main'), branch = read('inhold-branch');
+  const problems = [['main', main], ['branch', branch]].filter(([, r]) => !r || r.result !== 'PASS').map(([l, r]) => `${l}: ${r?.result ?? 'no report'}${r?.problem ? ` (${r.problem.split('\n')[0]})` : ''}`);
+  const mainCells = main ? summarizeInhold(main.rows) : {}, branchCells = branch ? summarizeInhold(branch.rows, ends) : {};
+  const verdict = problems.length ? {result: 'NO VERDICT', why: problems} : judgeInhold(mainCells, branchCells);
+  const lines = [`# input-clock (#697) in-hold: ${verdict.result}`, '', ...verdict.why.map(w => `- ${w}`), '',
+    `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
+    `- the branch's after-action watch ends read from the engine's log: ${ends.length}`, '',
+    'Offsets: the person\'s click from the click\'s events (ms, min / median / max); release: the hold\'s release from the events.', '',
+    '| cell | offset | engine | rows | void/errors | kept | undone | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+  for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
+    for (const offset of cell.offsets) {
+      const key = offset == null ? 'none' : String(offset);
+      for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
+        const c = cells[name]?.[key];
+        if (!c) continue;
+        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} |`);
+      }
+    }
+  }
+  const voids = [['main', mainCells], ['branch', branchCells]].flatMap(([l, cells]) => Object.entries(cells).flatMap(([n, by]) => Object.entries(by)
+    .filter(([, c]) => Object.keys(c.voids).length).map(([k, c]) => `- void, ${l} ${n} @${k}: ${JSON.stringify(c.voids)}`)));
+  const text = `${[...lines, '', ...voids].join('\n')}\n`;
+  fs.writeFileSync(join(out, 'inhold-verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells}, null, 2)}\n`);
+  fs.writeFileSync(join(out, 'inhold-verdict.md'), text);
+  process.stdout.write(text);
+  return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
   const {values} = parseArgs({args: rest, options: {out: {type: 'string'}, only: {type: 'string'}, label: {type: 'string'}, log: {type: 'string'}}});
-  const usage = () => { console.error('usage: input-clock-hosted.mjs diagnose|watches|timing|judge --out <dir> [--label main|branch] [--only <name,name>] [--log <file>]'); return 2; };
+  const usage = () => { console.error('usage: input-clock-hosted.mjs diagnose|watches|timing|inhold|judge|judge-inhold --out <dir> [--label main|branch] [--only <name,name>] [--log <file>]'); return 2; };
   if (!values.out) return usage();
   const only = values.only?.split(',');
   if (command === 'diagnose') return diagnose({out: values.out, only});
   if ((command === 'watches' || command === 'timing') && values.label) return watches({out: values.out, label: values.label, only, timingOnly: command === 'timing'});
+  if (command === 'inhold' && values.label) return inhold({out: values.out, label: values.label, only});
   if (command === 'judge') return judgeAll({out: values.out, logFile: values.log});
+  if (command === 'judge-inhold') return judgeInholdAll({out: values.out, logFile: values.log});
   return usage();
 }
 

@@ -8,7 +8,9 @@
 #             checkout's harness, then the timing cell again on each in turn (#192), then the two judged. The engines
 #             share one bundle id, so each approval takes over the TCC rows: they run one after the other, and each turn
 #             approves its engine again. This checkout's engine's debug lines (why each after-action watch ended) are kept.
-#   sh scripts/native-matrix/input-clock-gate.sh diagnose|watches
+#   inhold    (#697) main's engine and this checkout's, each running the in-hold cells (the person's switch at set moments
+#             after route 3's events) with this checkout's harness, then the two judged; this checkout's watch ends kept
+#   sh scripts/native-matrix/input-clock-gate.sh diagnose|watches|inhold
 set -eu
 PASS="$1"
 BASE=97ac3d7f35983423441b49115371b242ff9bbbc1  # #695's base (main with #470)
@@ -57,5 +59,16 @@ case "$PASS" in
     HOME="$HB" node scripts/native-matrix/input-clock-hosted.mjs timing --label branch-2 --out "$OUT/timing-2-branch" || true
     node scripts/native-matrix/input-clock-hosted.mjs judge --out "$OUT" --log "$OUT/watch-ends.ndjson"
     ;;
-  *) echo "usage: input-clock-gate.sh diagnose|watches" >&2; exit 2 ;;
+  inhold)
+    HM=$(engine "$MAIN" main)
+    HOME="$HM" node scripts/native-matrix/input-clock-hosted.mjs inhold --label main --out "$OUT/inhold-main" || true
+    HB=$(engine "$PWD" branch)
+    sudo log config --subsystem io.github.ssfskim.cua.engine --mode "level:debug,persist:debug" || true
+    FROM=$(date '+%Y-%m-%d %H:%M:%S')
+    HOME="$HB" node scripts/native-matrix/input-clock-hosted.mjs inhold --label branch --out "$OUT/inhold-branch" || true
+    log show --debug --style ndjson --start "$FROM" --predicate 'subsystem == "io.github.ssfskim.cua.engine" AND category == "watch"' > "$OUT/watch-ends.ndjson" 2>&1 || true
+    grep -c 'after-action watch ended' "$OUT/watch-ends.ndjson" || true
+    node scripts/native-matrix/input-clock-hosted.mjs judge-inhold --out "$OUT" --log "$OUT/watch-ends.ndjson"
+    ;;
+  *) echo "usage: input-clock-gate.sh diagnose|watches|inhold" >&2; exit 2 ;;
 esac

@@ -103,12 +103,14 @@ test('a row is void when no watch ran, its fixture did nothing, or another sessi
   assert.equal(voidReason({answer: {ok: true, popUp: {}}, fixtureSaw: {...menu, raised: []}}, WATCH_CELLS['popup-activate']), 'the fixture did not activate itself');
   const other = {answer: {ok: true, popUp: {}}, fixtureSaw: menu, ms: 380, other: {ok: true}, nulls: [160]};
   assert.equal(voidReason(other, WATCH_CELLS['popup-other']), null);
-  assert.equal(voidReason({...other, ms: 70}, WATCH_CELLS['popup-other']), 'no null event while the request ran');
-  assert.equal(voidReason({...other, nulls: []}, WATCH_CELLS['popup-other']), 'no null event while the request ran');
+  assert.equal(voidReason({...other, ms: 70}, WATCH_CELLS['popup-other']), 'no null event between the press and the answer');
+  assert.equal(voidReason({...other, nulls: []}, WATCH_CELLS['popup-other']), 'no null event between the press and the answer');
+  assert.equal(voidReason({...other, nulls: [15]}, WATCH_CELLS['popup-other']), 'no null event between the press and the answer',
+    'the engine\'s own early null, before the press, tests nothing');
   assert.match(voidReason({...other, other: {ok: false, errorName: 'userIntervened'}}, WATCH_CELLS['popup-other']), /other session's request failed/);
-  const post = {answer: {ok: true, popUp: {}}, fixtureSaw: {...menu, raised: [], activateCall: true}, ms: 90, nulls: [40]};
+  const post = {answer: {ok: true, popUp: {}}, fixtureSaw: {...menu, raised: [], activateCall: true}, clickAt: 61, ms: 150, nulls: [75, 110]};
   assert.equal(voidReason(post, WATCH_CELLS['popup-activate-post']), null);
-  assert.equal(voidReason({...post, nulls: [120]}, WATCH_CELLS['popup-activate-post']), 'no null event while the request ran');
+  assert.equal(voidReason({...post, nulls: [75, 160]}, WATCH_CELLS['popup-activate-post']), 'no null event between the press and the answer');
 });
 
 test('popup-key FAILs only on a restore that ran past the person\'s keys, and notes how many stopped on them', () => {

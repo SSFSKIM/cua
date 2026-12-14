@@ -151,17 +151,24 @@ test('a switch to the person\'s second window: undone when the first comes back 
 
 test('an in-hold row is void with no delivery, a click before the events, or a switch that never took', () => {
   const cell = INHOLD_CELLS['switch-app'];
-  const ok = {answer: {ok: true, delivery: {postedAt: 5}}, offsetMs: 22, switch: {switched: true}};
+  const ok = {answer: {ok: true, delivery: {postedAt: 5}, activationClickKind: 'activationPoint'}, offsetMs: 22, switch: {switched: true}};
   assert.equal(inholdVoid(ok, cell), null);
   assert.match(inholdVoid({answer: {ok: false, errorName: 'userIntervened'}}, cell), /userIntervened/);
+  assert.equal(inholdVoid({...ok, answer: {...ok.answer, activationClickKind: 'inertOutside'}}, cell), 'the activation\'s click was inertOutside, not activationPoint',
+    'a cell runs the hold it names');
   assert.equal(inholdVoid({...ok, offsetMs: -3}, cell), 'the person\'s click landed before the click\'s events');
   assert.equal(inholdVoid({...ok, switch: {switched: false}, personClickSeen: true}, cell), null, 'undone before the sampler saw the front: the fixture saw the click');
   assert.equal(inholdVoid({...ok, switch: {switched: false}, personClickSeen: false}, cell), 'the person\'s click never reached the fixture');
-  assert.equal(inholdVoid({...ok, switch: {switched: false}}, INHOLD_CELLS['switch-window']), 'the second window never came over the first');
-  assert.equal(inholdVoid({answer: {ok: true, delivery: {postedAt: 5}}}, INHOLD_CELLS['no-person']), null);
-  const typed = {answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: true}}}, offsetMs: 6};
+  const raised = {raised: [30]};
+  assert.equal(inholdVoid({...ok, fixtureSaw: raised, switch: {switched: false}}, INHOLD_CELLS['switch-window']), 'the second window never came over the first');
+  assert.equal(inholdVoid({...ok, fixtureSaw: {raised: [0]}}, INHOLD_CELLS['switch-window']), 'the fixture did not raise');
+  const none = {answer: ok.answer, fixtureSaw: raised, end: {front: 1, fixtureAbove: false}};
+  assert.equal(inholdVoid(none, INHOLD_CELLS['no-person']), null);
+  assert.equal(inholdVoid({...none, fixtureSaw: {raised: []}}, INHOLD_CELLS['no-person']), 'the fixture did not raise');
+  assert.equal(inholdVoid({...none, end: null}, INHOLD_CELLS['no-person']), 'no window order read at the end');
+  const typed = {answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: true}}, activationClickKind: 'activationPoint'}, offsetMs: 6};
   assert.equal(inholdVoid(typed, INHOLD_CELLS['type-key']), null);
-  assert.equal(inholdVoid({...typed, answer: {ok: true, delivery: {postedAt: 5, transientRaise: {seen: false}}}}, INHOLD_CELLS['type-key']), 'the click raised nothing');
+  assert.equal(inholdVoid({...typed, answer: {...typed.answer, delivery: {postedAt: 5, transientRaise: {seen: false}}}}, INHOLD_CELLS['type-key']), 'the click raised nothing');
 });
 
 // One engine's in-hold rows, each as the fix should answer it.
@@ -197,6 +204,9 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   assert.equal(judgeInhold({}, left).why[0], 'no-person: the fixture left over TextEdit in 1 of 8 rows');
   const own = summarizeInhold(inholdRows({spoil: r => (r.cell === 'no-person' && r.rep === 1 ? {...r, answer: {ok: true, delivery: {postedAt: 1, personInput: true}}} : r)}));
   assert.equal(judgeInhold({}, own).result, 'FAIL');
+  const late = judgeInhold({}, summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-app' && r.offset === 20 ? {...r, inHold: false} : r)})));
+  assert.equal(late.result, 'NO VERDICT', 'every switch kept, but none of the 20 ms clicks inside the hold: the guard\'s hold untested');
+  assert.equal(late.why[0], 'switch-app @20: the person\'s click landed inside the hold in 0 of 8 rows (6 needed)');
   const thin = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-app-short' && r.offset === 20 && r.rep <= 10 ? {...r, void: 'the person\'s click landed before the click\'s events'} : r)}));
   const unsure = judgeInhold({}, thin);
   assert.equal(unsure.result, 'NO VERDICT');

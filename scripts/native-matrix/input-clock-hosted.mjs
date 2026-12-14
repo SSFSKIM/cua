@@ -163,6 +163,7 @@ export function answerOf(result, error) {
       frontmostRestored: d.frontmostRestored, otherAppFront: d.otherAppFront, restoreLatencyMs: d.restoreLatencyMs ?? null,
       repairAfterReleaseLatencyMs: d.repairAfterReleaseLatencyMs ?? null, transientRaise: d.transientRaise ?? null}} : {}),
     ...(p ? {popUp: {kind: p.kind ?? null, effect: p.effect ?? null, activated: p.activated ?? false, restored: p.restored ?? null, kept: p.kept ?? null}} : {}),
+    ...(meta.activationClickKind ? {activationClickKind: meta.activationClickKind.kind ?? null} : {}),
     ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}),
     ...(meta.afterActionRepairs ? {afterActionRepairs: meta.afterActionRepairs.repairs} : {}),
   };
@@ -745,15 +746,18 @@ export const fixtureClick = frame => ({x: frame.x + frame.width - 40, y: frame.y
 /// the activation's click goes outside the frame and main's 100 ms cap from the hold's start applies), where the person's
 /// click lands (`fixture`, `second`, or none), the moments after the events it is aimed at (each `perOffset` rows,
 /// cycled) and the quiet before each row (the person's click into the driven app makes the engine refuse requests until
-/// an observation completes after its 5 s debounce). `type-key` (`cost`, reported and never judged): the person typing,
+/// an observation completes after its 5 s debounce). `hold`: the activation's click each row must have made (its kind in
+/// the meta), so the cell runs the hold it names; `inHoldAt`: the offsets whose clicks must land inside the hold (the
+/// hold's release, from the events) in enough rows for a verdict, so a pass exercises the guard inside its hold and not
+/// only the after-action watch after it. `type-key` (`cost`, reported and never judged): the person typing,
 /// a key into TextEdit just after the events, before the click's own raise of the fixture's window is repaired: whether
 /// that raise is left over TextEdit's window.
 export const INHOLD_CELLS = Object.freeze({
-  'switch-app': {fixture: ['plain', INERT_POINT], person: 'fixture', offsets: INHOLD_OFFSETS, perOffset: 8, quietMs: 8_000},
-  'switch-app-short': {fixture: ['plain', {}], person: 'fixture', offsets: [20, 50], perOffset: 8, quietMs: 8_000},
-  'no-person': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], person: null, offsets: [null], perOffset: 8, quietMs: 3_000},
-  'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], person: 'second', offsets: INHOLD_OFFSETS, perOffset: 8, quietMs: 3_000},
-  'type-key': {fixture: ['plain', INERT_POINT], person: 'key', offsets: [5, 15, 30], perOffset: 8, quietMs: 3_000, cost: true},
+  'switch-app': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'fixture', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 8_000},
+  'switch-app-short': {fixture: ['plain', {}], hold: 'inertOutside', person: 'fixture', offsets: [20, 50], inHoldAt: [20], perOffset: 8, quietMs: 8_000},
+  'no-person': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: null, offsets: [null], perOffset: 8, quietMs: 3_000},
+  'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: 'second', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 3_000},
+  'type-key': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30], perOffset: 8, quietMs: 3_000, cost: true},
 });
 const INHOLD_WATCH_MS = 3_000;
 /// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it, as they
@@ -792,7 +796,10 @@ export function switchOf(lines, {from, to, kind, fixture, person, first, second}
 export function inholdVoid(row, cell) {
   const d = row.answer?.delivery;
   if (!d) return `no delivery record in the answer (${row.answer?.ok ? 'ok' : row.answer?.errorName ?? 'an error'})`;
-  if (!cell.person) return null;
+  if (cell.hold && row.answer.activationClickKind !== cell.hold) return `the activation's click was ${row.answer.activationClickKind ?? 'not recorded'}, not ${cell.hold}`;
+  // A raise-hold fixture's raises are what the guard repairs: a row in which it never raised tests nothing.
+  if (cell.fixture[0] === 'raise-hold' && !(row.fixtureSaw?.raised ?? []).some(n => n > 0)) return 'the fixture did not raise';
+  if (!cell.person) return row.end ? null : 'no window order read at the end';
   if (row.offsetMs == null) return 'the person\'s click was not posted';
   if (row.offsetMs < 0) return 'the person\'s click landed before the click\'s events';
   if (cell.person === 'fixture' && !row.switch?.switched && !row.personClickSeen) return 'the person\'s click never reached the fixture';
@@ -851,6 +858,7 @@ export function judgeInhold(main, branch) {
         continue;
       }
       if (!b || b.rows < need) { unsure.push(`${name} @${key}: ${b?.rows ?? 0} rows carried a decision (${need} needed; ${b?.voided ?? 0} void, ${b?.errors ?? 0} errors)`); continue; }
+      if (cell.inHoldAt?.includes(offset) && b.inHold < need) unsure.push(`${name} @${key}: the person's click landed inside the hold in ${b.inHold} of ${b.rows} rows (${need} needed)`);
       if (cell.person && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
       if (!cell.person && b.leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
       if (!cell.person && b.guardPersonInput) fails.push(`${name}: the engine's own click read as the person's in ${b.guardPersonInput} of ${b.rows} rows`);
@@ -923,7 +931,7 @@ async function inhold({out, label, only}) {
           const startedAt = Date.now();
           if (at) {
             row.aimMs = Math.max(0, Math.round(row.lead + offset - row.late));
-            await tool.ask({op: 'post', kind: cell.person === 'key' ? 'key' : 'click', afterMs: row.aimMs, x: at.x, y: at.y});
+            await tool.ask({op: 'post', kind: cell.person === 'key' ? 'key' : 'click', afterMs: row.aimMs, x: at.x, y: at.y, strict: true});
           }
           const sentAt = Date.now();
           const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);

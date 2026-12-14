@@ -10,8 +10,9 @@
 //
 //   {"op":"events","from":<unix ms>,"to":<unix ms>}  the movements with an event time inside [from, to]
 //   {"op":"stats"}                                    the sampler's samples and its read cost per sample (ms)
-//   {"op":"post","kind":"key|click|move|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n}  the person's
-//       input stood in for:
+//   {"op":"post","kind":"key|click|move|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n,"strict":b}  the
+//       person's input stood in for (`strict`, #697: by a strict timer, on time; else `asyncAfter`, which came 60 to 100 ms
+//       late on the hosted runner):
 //       posted at the HID event tap `afterMs` from now on a thread of its own, `count` times (1) `everyMs` apart (a key:
 //       "x" down and up; a click: a left down and up at x,y, which moves the cursor there; a move: the cursor moved 40 pt
 //       right of x,y by mouse-moved events); answers at once. `pid`: no person's input, but another process's post, an
@@ -114,9 +115,9 @@ func stats() -> [String: Any] {
 var posts: [[String: Any]] = []
 let postLock = NSLock()
 let postQueue = DispatchQueue(label: "post", qos: .userInteractive)
-/// Runs `work` `ms` from now by a strict one-shot dispatch timer with no leeway (#697): `asyncAfter` in this process,
-/// which has no UI, fired 60 to 100 ms late (run 49354860058), as the engine's hold timers did before #324 made them
-/// strict.
+/// Runs `work` `ms` from now by a strict one-shot dispatch timer with no leeway (#697's `strict` posts): `asyncAfter` in
+/// this process, which has no UI, fired 60 to 100 ms late (run 49354860058), as the engine's hold timers did before #324
+/// made them strict. #695's cells keep `asyncAfter`, which their timings were measured on (`popup-activate-post`'s lead).
 var timers: [DispatchSourceTimer] = []
 func strictly(after ms: Double, _ work: @escaping () -> Void) {
   let timer = DispatchSource.makeTimerSource(flags: .strict, queue: postQueue)
@@ -136,8 +137,12 @@ func post(_ q: [String: Any]) -> [String: Any] {
   let x = (q["x"] as? NSNumber)?.doubleValue ?? 0, y = (q["y"] as? NSNumber)?.doubleValue ?? 0
   let count = max(1, (q["count"] as? NSNumber)?.intValue ?? 1), every = (q["everyMs"] as? NSNumber)?.doubleValue ?? 0
   let hold = (q["holdMs"] as? NSNumber)?.doubleValue
+  let strict = (q["strict"] as? Bool) ?? false
+  let schedule: (Double, @escaping () -> Void) -> Void = strict ? { strictly(after: $0, $1) } : { ms, work in
+    postQueue.asyncAfter(deadline: .now() + .microseconds(Int(max(0, ms) * 1000)), execute: work)
+  }
   for i in 0..<count {
-  strictly(after: after + Double(i) * every) {
+  schedule(after + Double(i) * every) {
     let source = CGEventSource(stateID: .hidSystemState)
     let at = Date().timeIntervalSince1970 * 1000
     switch kind {

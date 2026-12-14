@@ -1,10 +1,11 @@
 #!/bin/sh
 # The overlay-element gate (#470; ./overlay-element-hosted.mjs): on a GitHub-hosted runner, the ordinary element click
 # timed on main's engine and on this checkout's in turn, twice (main, branch, main, branch, so the runner's drift falls
-# on both), then this checkout's cells, then the cells judged and the timings compared. Main's engine is built by main's
-# own checkout (a worktree at BASE, the commit this fix branched from) and approved in a home of its own; the timing runs
-# with this checkout's harness against it. The engines share one bundle id, so each approval takes over the TCC rows:
-# they run one after the other, never side by side, and each turn approves its engine again.
+# on both; main's second turn also runs the dedicated toolbar clicks as a control), then this checkout's cells, then the
+# cells judged and the timings compared. Main's engine is built by main's own checkout (a worktree at BASE, the commit
+# this fix branched from) and approved in a home of its own; the timing runs with this checkout's harness against it.
+# The engines share one bundle id, so each approval takes over the TCC rows: they run one after the other, never side by
+# side, and each turn approves its engine again.
 #   sh scripts/native-matrix/overlay-element-gate.sh
 set -eu
 BASE=6c0acc11e0684a184641f75223737e3e42af77a2  # #470's base (main with #420)
@@ -43,6 +44,7 @@ HB=$(engine "$PWD" branch)
 timing "$HB" branch-1
 approve "$MAIN" "$HM"
 timing "$HM" main-2
+HOME="$HM" node scripts/native-matrix/overlay-element-hosted.mjs control --out "$OUT/control-main" || true
 approve "$PWD" "$HB"
 timing "$HB" branch-2
 HOME="$HB" node scripts/native-matrix/overlay-element-hosted.mjs cells --out "$OUT/cells" || true

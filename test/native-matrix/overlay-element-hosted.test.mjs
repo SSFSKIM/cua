@@ -2,7 +2,7 @@
 // what every counted row needs of the run's readings, on rows shaped as the live run records them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FRONT_NOTE, cells, chromeFront, judgeCells, measured, routeKey, rowFailures} from '../../scripts/native-matrix/overlay-element-hosted.mjs';
+import {FRONT_NOTE, cells, chromeFront, controlCells, judgeCells, measured, routeKey, rowFailures} from '../../scripts/native-matrix/overlay-element-hosted.mjs';
 
 const still = {windows: {firstAbove: null, aboveAtEnd: false, appFirstAbove: null, appAboveAtEnd: false}, front: {transient: false, endChanged: false}, key: {changed: false}};
 const raised = {windows: {firstAbove: 30, aboveAtEnd: true, appFirstAbove: 30, appAboveAtEnd: true}, front: {transient: false, endChanged: false}, key: {changed: false}};
@@ -63,6 +63,19 @@ test('a dedicated toolbar row passes delivered with Chrome\'s coming to the fron
   const finder = {...stated, front: {before: 'com.apple.TextEdit', transient: true, endChanged: true, off: [[90, 'com.apple.finder']], end: 'com.apple.finder'}};
   assert.equal(chromeFront(finder), false);
   assert.deepEqual(rowFailures(finder, 'frontStated'), ['stated, Chrome not seen in front']);
+  // Nothing opened (run 49255340996's coordinate click on site information): only clickUnconfirmed with the front change
+  // in its sentence passes; the ok whose note says the bubble is open does not.
+  const unconfirmed = {...fronted, effect: 'nothing', answer: {ok: false, errorName: 'clickUnconfirmed', route: 3,
+    message: 'The click could not be confirmed: it reached Google Chrome\'s button, and no menu or panel was seen to open at it. The click brought Google Chrome to the front over the person\'s window, and cua does not take the front back from an app.',
+    popUpClick: {role: 'AXPopUpButton', kept: 'browserView', activated: true}}};
+  assert.deepEqual(rowFailures(unconfirmed, 'frontStated'), []);
+  assert.deepEqual(rowFailures({...stated, effect: 'nothing'}, 'frontStated'), ['answered ok r3, effect nothing']);
+  assert.deepEqual(rowFailures({...unconfirmed, effect: 'taken'}, 'frontStated').slice(0, 1), ['answered clickUnconfirmed r3, the bubble open']);
+});
+
+test('main\'s control runs only the dedicated toolbar clicks, reported under no bar', () => {
+  assert.deepEqual(controlCells().map(c => [c.name, c.bar, c.need]),
+    [['siteinfo/dedicated-behind/click', 'timing', 6], ['tabsearch/dedicated-behind/click', 'timing', 6]]);
 });
 
 test('an ordinary row passes taken by main\'s route, with neither overlay nor pop-up record', () => {

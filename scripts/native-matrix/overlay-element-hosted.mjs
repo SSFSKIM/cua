@@ -216,6 +216,10 @@ export function cells() {
   return out.map(c => ({...c, name: `${c.kind}/${c.mode}/${c.how}`}));
 }
 const timingCells = () => MODES.map(mode => ({kind: 'ordinary', mode, how: 'element', need: TIMING_SAMPLES, bar: 'timing', name: `ordinary/${mode}/element`}));
+/// Main's engine on the dedicated-mode coordinate clicks on the toolbar's bubble buttons, which this fix only reports on:
+/// what main's delivery opens and raises there, beside this engine's cells (reported, never gated).
+export const controlCells = () => cells().filter(c => c.mode === 'dedicated-behind' && c.how === 'click' && ['siteinfo', 'tabsearch'].includes(c.kind))
+  .map(c => ({...c, bar: 'timing'}));
 
 // ---- the verdict -----------------------------------------------------------------------------------------------------
 const answerKey = a => (a ? (a.ok ? `ok r${a.route ?? '-'}` : `${a.errorName ?? 'error'}${a.route != null ? ` r${a.route}` : ''}`) : 'none');
@@ -256,9 +260,11 @@ export function rowFailures(row, bar, mainRoutes = null) {
       break;
     }
     case 'frontStated': {
-      if (!a.ok) f.push(`answered ${answerKey(a)}`);
-      if (row.effect !== 'taken') f.push(`effect ${row.effect}`);
-      const stated = a.popUpClick?.kept === 'browserView' && a.popUpClick?.activated === true && FRONT_NOTE.test(a.note ?? '');
+      // The answer true to what happened: the bubble taken, a success; nothing open, `clickUnconfirmed`, never a success.
+      // Either way Chrome's front change stated, in the note or in the unconfirmed sentence.
+      if (row.effect === 'taken' && !a.ok) f.push(`answered ${answerKey(a)}, the bubble open`);
+      if (row.effect !== 'taken' && (a.ok || a.errorName !== 'clickUnconfirmed')) f.push(`answered ${answerKey(a)}, effect ${row.effect}`);
+      const stated = a.popUpClick?.kept === 'browserView' && a.popUpClick?.activated === true && FRONT_NOTE.test(a.ok ? (a.note ?? '') : (a.message ?? ''));
       if (chromeFront(row) && !stated) f.push(`Chrome came to the front, not stated (popUpClick ${JSON.stringify(a.popUpClick ?? null)}, note ${JSON.stringify(a.note ?? null)})`);
       if (!chromeFront(row) && stated) f.push('stated, Chrome not seen in front');
       if (!chromeFront(row) && !stated) f.push('Chrome not seen in front (the stage did not show the raise)');
@@ -294,7 +300,7 @@ export function judgeCells(rows, cellList, mainRoutes = {}) {
       clickMs: `${p50(counted.map(r => r.clickMs))} / ${p90(counted.map(r => r.clickMs))}`,
       meta: tally(counted.map(r => (r.answer?.overlayClick ? `overlayClick ${r.answer.overlayClick.by}:${r.answer.overlayClick.kind}:${r.answer.overlayClick.confirmed ?? r.answer.overlayClick.refused}`
         : r.answer?.popUpClick ? `popUpClick ${r.answer.popUpClick.refused ?? r.answer.popUpClick.kept}${r.answer.popUpClick.activated ? '+activated' : ''}` : routeKey(r)))),
-      noted: `${counted.filter(r => FRONT_NOTE.test(r.answer?.note ?? '')).length}/${counted.length}`};
+      noted: `${counted.filter(r => FRONT_NOTE.test(`${r.answer?.note ?? ''} ${r.answer?.message ?? ''}`)).length}/${counted.length}`};
   });
 }
 
@@ -641,6 +647,8 @@ function judge(out) {
   const turns = Object.fromEntries(TIMING_TURNS.map(t => [t, read(`timing-${t}`)]));
   const mainRoutes = mainRoutesFrom(turns);
   const judged = cellsReport ? judgeCells(cellsReport.rows ?? [], cells(), mainRoutes) : [];
+  const controlReport = read('control-main');
+  const control = controlReport ? judgeCells(controlReport.rows ?? [], controlCells()) : [];
   const timing = {};
   for (const mode of MODES) {
     const ms = who => TIMING_TURNS.filter(t => t.startsWith(who)).flatMap(t => (turns[t]?.rows ?? []).filter(r => r.mode === mode && measured(r) && r.effect === 'taken').map(r => r.clickMs));
@@ -655,7 +663,7 @@ function judge(out) {
   for (const s of judged) if (!s.pass) failures.push(`${s.cell}: ${s.counted < s.need ? `counted ${s.counted} of ${s.need}` : s.failing}`);
   for (const mode of MODES) if (!mainRoutes[mode]?.size) failures.push(`no ordinary click measured on main's engine in ${mode}`);
   const report = {issue: 470, engine: cellsReport?.engine ?? null, chrome: cellsReport?.chrome ?? null, macOS: cellsReport?.macOS ?? null, image: cellsReport?.image ?? null,
-    commit: cellsReport?.commit ?? null, mainEngine: turns['main-1']?.engine ?? null, cells: judged, timing, failures, result: failures.length ? 'FAIL' : 'PASS'};
+    commit: cellsReport?.commit ?? null, mainEngine: turns['main-1']?.engine ?? null, cells: judged, control, timing, failures, result: failures.length ? 'FAIL' : 'PASS'};
   const lines = [`# overlay-element (#470): ${report.result}`, '',
     `- engine: ${report.engine?.engineVersion ?? '?'} build ${String(report.engine?.build ?? '?').slice(0, 12)}; main's: ${report.mainEngine?.engineVersion ?? '?'} build ${String(report.mainEngine?.build ?? '?').slice(0, 12)}`,
     `- ${report.chrome ?? 'Chrome ?'}; ${report.macOS ?? ''}; image ${report.image ?? '?'}; commit ${report.commit ?? '?'}`, '',
@@ -669,6 +677,8 @@ function judge(out) {
     const eng = v => (Number.isFinite(v) ? Math.round(v * 10) / 10 : '-');
     lines.push(`| ${mode} | ${t.main.clickMs ?? '-'} (${t.main.n}) | ${t.branch.clickMs ?? '-'} (${t.branch.n}) | ${diff} | ${eng(t.main.engineMs)} / ${eng(t.branch.engineMs)} | ${TIMING_TURNS.map(x => `${x} ${t.turns[x] ?? '-'}`).join(', ')} | ${t.mainRoutes.join('; ') || '-'} |`);
   }
+  lines.push('', '## Main\'s engine on the dedicated-mode coordinate clicks on the toolbar\'s bubble buttons (reported, never gated)', '',
+    ...(control.length ? renderCells(control) : ['- not run']));
   if (failures.length) lines.push('', '## Failures', '', ...failures.map(f => `- ${f}`));
   const text = `${lines.join('\n')}\n`;
   fs.writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -680,15 +690,15 @@ function judge(out) {
 export async function main(argv = process.argv.slice(2)) {
   const {values, positionals} = parseArgs({args: argv, allowPositionals: true, options: {out: {type: 'string'}, label: {type: 'string'}, only: {type: 'string'}}});
   const mode = positionals[0];
-  if (!['cells', 'timing', 'judge'].includes(mode) || !values.out || (mode === 'timing' && !values.label)) {
-    console.error('usage: overlay-element-hosted.mjs cells|timing|judge --out <dir> [--label main-<n>|branch-<n>] [--only <re,re>]');
+  if (!['cells', 'timing', 'control', 'judge'].includes(mode) || !values.out || (mode === 'timing' && !values.label)) {
+    console.error('usage: overlay-element-hosted.mjs cells|timing|control|judge --out <dir> [--label main-<n>|branch-<n>] [--only <re,re>]');
     return 2;
   }
   if (mode === 'judge') return judge(values.out);
   assertGithubHosted(process.env, process.platform, 'the overlay-element cells');
   const only = values.only?.split(',').map(s => s.trim()).filter(Boolean).map(s => new RegExp(s));
-  const label = mode === 'timing' ? values.label : 'cells';
-  const cellList = mode === 'timing' ? timingCells() : cells();
+  const label = mode === 'timing' ? values.label : mode === 'control' ? 'control-main' : 'cells';
+  const cellList = mode === 'timing' ? timingCells() : mode === 'control' ? controlCells() : cells();
   const render = rep => `# overlay-element (#470) ${label}: ${rep.result ?? '?'}\n\n${renderCells(judgeCells(rep.rows ?? [], cellList)).join('\n')}\n`;
   const ran = await session({label, cellList, out: values.out, only});
   if (ran.failed) console.error(`overlay-element ${label}: ${ran.report.problem}`);

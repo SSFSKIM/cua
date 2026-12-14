@@ -60,12 +60,13 @@ case "$PASS" in
     node scripts/native-matrix/input-clock-hosted.mjs judge --out "$OUT" --log "$OUT/watch-ends.ndjson"
     ;;
   inhold)
+    ONLY="--only switch-before,switch-before-short"  # #701's measurement pass: the cells before the events alone
     HM=$(engine "$MAIN" main)
-    HOME="$HM" node scripts/native-matrix/input-clock-hosted.mjs inhold --label main --out "$OUT/inhold-main" || true
+    HOME="$HM" node scripts/native-matrix/input-clock-hosted.mjs inhold --label main --out "$OUT/inhold-main" $ONLY || true
     HB=$(engine "$PWD" branch)
     sudo log config --subsystem io.github.ssfskim.cua.engine --mode "level:debug,persist:debug" || true
     FROM=$(date '+%Y-%m-%d %H:%M:%S')
-    HOME="$HB" node scripts/native-matrix/input-clock-hosted.mjs inhold --label branch --out "$OUT/inhold-branch" || true
+    HOME="$HB" node scripts/native-matrix/input-clock-hosted.mjs inhold --label branch --out "$OUT/inhold-branch" $ONLY || true
     log show --debug --style ndjson --start "$FROM" --predicate 'subsystem == "io.github.ssfskim.cua.engine" AND category == "watch"' > "$OUT/watch-ends.ndjson" 2>&1 || true
     grep -c 'after-action watch ended' "$OUT/watch-ends.ndjson" || true
     node scripts/native-matrix/input-clock-hosted.mjs judge-inhold --out "$OUT" --log "$OUT/watch-ends.ndjson"

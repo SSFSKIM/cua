@@ -166,6 +166,11 @@ export function answerOf(result, error) {
     ...(meta.activationClickKind ? {activationClickKind: meta.activationClickKind.kind ?? null} : {}),
     ...(meta.foregroundIdle ? {foregroundIdle: meta.foregroundIdle} : {}),
     ...(meta.afterActionRepairs ? {afterActionRepairs: meta.afterActionRepairs.repairs} : {}),
+    // #701: where a refusal before the events came from, and when the request reached the engine (Unix ms).
+    ...(meta.receivedAt ? {receivedAt: meta.receivedAt} : {}),
+    ...(meta.interruption ? {interruption: meta.interruption.phase ?? null} : {}),
+    ...(meta.activationGuardMs != null ? {activationGuardMs: meta.activationGuardMs} : {}),
+    ...(meta.intervention === 'off' ? {interventionOff: true} : {}),
   };
 }
 
@@ -764,6 +769,8 @@ export const INHOLD_CELLS = Object.freeze({
   'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: 'second', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 3_000},
   'type-key': {fixture: ['raise-hold', {'raise-from-ms': 80, 'raise-ms': 60, ...INERT_POINT}], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30],
     inHoldAt: [5, 15, 30], repairAfterInput: true, perOffset: 8, quietMs: 3_000},
+  'switch-before': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'fixture', before: true, offsets: [-150, -100, -60, -30, -10], perOffset: 5, quietMs: 8_000},
+  'switch-before-short': {fixture: ['plain', {}], hold: 'action', person: 'fixture', before: true, offsets: [-100, -60, -30, -10], perOffset: 5, quietMs: 8_000},
 });
 const INHOLD_WATCH_MS = 3_000;
 /// A first guess of how long after the click's send its events go (ms); each cell's own rows replace it, as they
@@ -815,6 +822,11 @@ export function repairsAfter(lines, {from, to, fixture, person, first}) {
 /// before the click's events, or it never took (the fixture never saw it and never came to the front; the second window
 /// never came over the first).
 export function inholdVoid(row, cell) {
+  if (cell.before) {
+    if (row.fromSendMs == null) return 'the person\'s click was not posted';
+    if (!row.switch?.switched && !row.personClickSeen) return 'the person\'s click never reached the fixture';
+    return null;
+  }
   const d = row.answer?.delivery;
   if (!d) return `no delivery record in the answer (${row.answer?.ok ? 'ok' : row.answer?.errorName ?? 'an error'})`;
   if (cell.hold && row.answer.activationClickKind !== cell.hold) return `the activation's click was ${row.answer.activationClickKind ?? 'not recorded'}, not ${cell.hold}`;
@@ -830,10 +842,53 @@ export function inholdVoid(row, cell) {
   return null;
 }
 
+/// #701: what a click before the events met. The request's answer (`delivered`, `refusedFront`: route 3's refusal because
+/// the app came to the front, `userIntervened:<phase>`, another error) and, when the person's switch was undone, by what:
+/// the refusal's re-activation (`refusal`), the delivery guard's (`delivery`), the after-action watch's (`watch`, its
+/// repairs read on the connection after the row), else `unknown`.
+export function beforeOutcome(row) {
+  const a = row.answer ?? {}, d = a.delivery;
+  const answer = d ? 'delivered' : a.ok ? 'ok' : a.errorName === 'userIntervened' ? `userIntervened:${a.interruption ?? '?'}`
+    : a.errorName === 'activationFailed' && /came to the front/.test(a.message ?? '') ? 'refusedFront' : a.errorName ?? 'error';
+  const undoneBy = !row.switch?.undone ? null : answer === 'refusedFront' && /was restored/.test(a.message ?? '') ? 'refusal'
+    : d?.frontmostRestored ? 'delivery' : row.watchRepairs > 0 ? 'watch' : 'unknown';
+  return {answer, undoneBy, kept: Boolean(row.switch?.kept), neverTook: Boolean(row.switch && !row.switch.switched && !row.switch.undone)};
+}
+
+/// #701: one engine's rows of the cells before the events, by aimed offset.
+export function summarizeBefore(rows) {
+  const cells = {};
+  for (const row of rows) {
+    if (!INHOLD_CELLS[row.cell]?.before) continue;
+    const c = (cells[row.cell] ??= {})[String(row.offset)] ??= {rows: 0, voided: 0, errors: 0, kept: 0, undone: 0, neverTook: 0, answers: {}, undoneBy: {},
+      fromSend: [], fromHold: [], voids: {}};
+    if (row.error) { c.errors++; continue; }
+    if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
+    c.rows++;
+    const o = beforeOutcome(row);
+    c.answers[o.answer] = (c.answers[o.answer] ?? 0) + 1;
+    if (o.kept) c.kept++;
+    else if (o.neverTook) c.neverTook++;
+    else c.undone++;
+    if (o.undoneBy) c.undoneBy[o.undoneBy] = (c.undoneBy[o.undoneBy] ?? 0) + 1;
+    if (row.fromSendMs != null) c.fromSend.push(row.fromSendMs);
+    if (row.fromHoldMs != null) c.fromHold.push(row.fromHoldMs);
+  }
+  for (const byOffset of Object.values(cells)) {
+    for (const c of Object.values(byOffset)) {
+      const range = v => (v.length ? [Math.min(...v), median(v), Math.max(...v)] : null);
+      c.fromSend = range(c.fromSend);
+      c.fromHold = range(c.fromHold);
+    }
+  }
+  return cells;
+}
+
 /// One engine's in-hold rows summarized by cell and aimed offset.
 export function summarizeInhold(rows, ends = []) {
   const cells = {};
   for (const row of rows) {
+    if (INHOLD_CELLS[row.cell]?.before) continue;
     const key = row.offset == null ? 'none' : String(row.offset);
     const c = (cells[row.cell] ??= {})[key] ??= {rows: 0, voided: 0, errors: 0, kept: 0, undone: 0, reverted: 0, notSwitched: 0, inHold: 0,
       guardPersonInput: 0, leftAbove: 0, repairAfterInput: 0, neverTook: 0, watchEnds: {}, offsets: [], releases: [], firstRepairs: [], voids: {}};
@@ -877,6 +932,7 @@ export function summarizeInhold(rows, ends = []) {
 export function judgeInhold(main, branch) {
   const fails = [], unsure = [], notes = [];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
+    if (cell.before) continue;
     for (const offset of cell.offsets) {
       const key = offset == null ? 'none' : String(offset);
       const b = branch?.[name]?.[key];
@@ -933,6 +989,7 @@ async function inhold({out, label, only}) {
       await sleep(300);
       // The events' lead over the click's send, and the tool's post's lateness behind its aim, in the cell's rows so far.
       const leads = [], lates = [];
+      let repairsSoFar = 0;
       const reps = cell.offsets.length * cell.perOffset;
       for (let rep = 0; rep <= reps; rep++) {  // rep 0 warms up (its own aim from the first guess) and is not counted
         const offset = cell.offsets[Math.max(0, rep - 1) % cell.offsets.length];
@@ -956,10 +1013,16 @@ async function inhold({out, label, only}) {
           row.lead = median(leads) ?? INHOLD_LEAD_MS;
           row.late = median(lates) ?? 0;
           const startedAt = Date.now();
+          // #701: an aim before the click's send (an offset before its events larger than their lead) posts the
+          // person's click first and sends the click that long after it.
+          let preMs = 0;
           if (at) {
-            row.aimMs = Math.max(0, Math.round(row.lead + offset - row.late));
-            await tool.ask({op: 'post', kind: cell.person === 'key' ? 'key' : 'click', afterMs: row.aimMs, x: at.x, y: at.y, strict: true});
+            row.aimMs = Math.round(row.lead + offset - row.late);
+            row.postAfterMs = Math.max(0, row.aimMs);
+            preMs = Math.max(0, -row.aimMs);
+            await tool.ask({op: 'post', kind: cell.person === 'key' ? 'key' : 'click', afterMs: row.postAfterMs, x: at.x, y: at.y, strict: true});
           }
+          if (preMs) await sleep(preMs);
           const sentAt = Date.now();
           const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
           const answeredAt = Date.now();
@@ -967,17 +1030,29 @@ async function inhold({out, label, only}) {
           row.answer = answerOf(result, error);
           const d = row.answer.delivery;
           if (d?.postedAt) leads.push(d.postedAt - sentAt);
-          const personDue = at ? startedAt + row.aimMs + 100 : answeredAt;
+          const personDue = at ? startedAt + row.postAfterMs + 100 : answeredAt;
           await sleep(Math.max(0, Math.max(answeredAt, personDue) + INHOLD_WATCH_MS - Date.now()));
           const endAt = Date.now();
           let personAt = null;
           if (at) {
             personAt = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).at(0)?.at ?? null;
-            if (personAt != null) lates.push(personAt - startedAt - row.aimMs);
+            if (personAt != null) lates.push(personAt - startedAt - row.postAfterMs);
             if (personAt != null && d?.postedAt) {
               row.offsetMs = Math.round(personAt - d.postedAt);
               row.inHold = d.releasedAt != null && personAt < d.releasedAt;
             }
+            if (personAt != null) {
+              row.fromSendMs = Math.round(personAt - sentAt);
+              if (row.answer.receivedAt) row.fromReceivedMs = Math.round(personAt - row.answer.receivedAt);
+              if (d?.holdStartedAt) row.fromHoldMs = Math.round(personAt - d.holdStartedAt);
+            }
+          }
+          // #701: the after-action watch's repairs for this row (a refusal's watch has no delivery record to name them),
+          // read from the connection's running count on an observation once the watch has ended.
+          if (cell.before) {
+            const repairsNow = (await st.observe('shared', app))?.afterActionRepairs?.repairs ?? 0;
+            row.watchRepairs = repairsNow - repairsSoFar;
+            repairsSoFar = repairsNow;
           }
           const seen = st.fixtureLog().slice(logFrom);
           if (cell.person === 'fixture') row.personClickSeen = seen.some(r => r.event === 'mouse' && Math.abs(r.x - at.x) < 3 && Math.abs(r.y - at.y) < 3);
@@ -1001,11 +1076,13 @@ async function inhold({out, label, only}) {
       }
     }
     report.cells = summarizeInhold(report.rows);
+    report.before = summarizeBefore(report.rows);
     return finish(0, r => `# input-clock (#697) in-hold, ${label} engine ${r.engine?.engineVersion}: ${r.result}\n${r.problem ? `problem: ${r.problem}\n` : ''}`
       + `${Object.entries(r.cells ?? {}).map(([k, v]) => `- ${k}: ${JSON.stringify(v)}`).join('\n')}\n`);
   } catch (error) {
     report.problem = String(error?.stack ?? error).slice(0, 800);
     report.cells = summarizeInhold(report.rows);
+    report.before = summarizeBefore(report.rows);
     return finish(2, r => `# input-clock (#697) in-hold, ${label}: ${r.result}\nproblem: ${r.problem}\n`);
   } finally {
     await sampler?.stop();
@@ -1028,6 +1105,7 @@ function judgeInholdAll({out, logFile}) {
     '| cell | offset | engine | rows | void/errors | kept | undone | never took | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair | repaired after the input |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
+    if (cell.before) continue;
     for (const offset of cell.offsets) {
       const key = offset == null ? 'none' : String(offset);
       for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
@@ -1037,10 +1115,23 @@ function judgeInholdAll({out, logFile}) {
       }
     }
   }
-  const voids = [['main', mainCells], ['branch', branchCells]].flatMap(([l, cells]) => Object.entries(cells).flatMap(([n, by]) => Object.entries(by)
+  const mainBefore = main ? summarizeBefore(main.rows) : {}, branchBefore = branch ? summarizeBefore(branch.rows) : {};
+  lines.push('', 'Before the events (#701): offsets aimed from the click\'s events; from send / from hold: the person\'s click from the click\'s send and from the hold\'s start (ms, min / median / max).', '',
+    '| cell | offset | engine | rows | void/errors | kept | undone | never took | answers | undone by | from send | from hold |', '|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
+    if (!cell.before) continue;
+    for (const offset of cell.offsets) {
+      for (const [l, cells] of [['main', mainBefore], ['branch', branchBefore]]) {
+        const c = cells[name]?.[String(offset)];
+        if (!c) continue;
+        lines.push(`| ${name} | ${offset} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.neverTook} | ${JSON.stringify(c.answers)} | ${JSON.stringify(c.undoneBy)} | ${c.fromSend?.join(' / ') ?? '-'} | ${c.fromHold?.join(' / ') ?? '-'} |`);
+      }
+    }
+  }
+  const voids = [['main', {...mainCells, ...mainBefore}], ['branch', {...branchCells, ...branchBefore}]].flatMap(([l, cells]) => Object.entries(cells).flatMap(([n, by]) => Object.entries(by)
     .filter(([, c]) => Object.keys(c.voids).length).map(([k, c]) => `- void, ${l} ${n} @${k}: ${JSON.stringify(c.voids)}`)));
   const text = `${[...lines, '', ...voids].join('\n')}\n`;
-  fs.writeFileSync(join(out, 'inhold-verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells}, null, 2)}\n`);
+  fs.writeFileSync(join(out, 'inhold-verdict.json'), `${JSON.stringify({...verdict, main: mainCells, branch: branchCells, mainBefore, branchBefore}, null, 2)}\n`);
   fs.writeFileSync(join(out, 'inhold-verdict.md'), text);
   process.stdout.write(text);
   return {PASS: 0, FAIL: 1, 'NO VERDICT': 3}[verdict.result];

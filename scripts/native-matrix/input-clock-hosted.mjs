@@ -404,8 +404,9 @@ const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
 const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
 // #701: raises every 5 ms from 40 ms after the activation (past its guard, about 13 ms) for 700 ms, so the delivery guard
 // never settles and repairs past its 100 ms cap until they stop (RAISE_GUARD's 20 ms let it settle before 250 ms in most
-// rows, the watch taking the person's input: #695's run 49331494274).
-const RAISE_PAST_CAP = Object.freeze(['raise-hold', {'raise-from-ms': 40, 'raise-ms': 700, 'raise-every-ms': 5}]);
+// rows, the watch taking the person's input: #695's run 49331494274), the fixture's timer kept from coalescing in the
+// background (`latency-critical`: without it the guard settled in 7 of 8 rows, run 49411880272).
+const RAISE_PAST_CAP = Object.freeze(['raise-hold', {'raise-from-ms': 40, 'raise-ms': 700, 'raise-every-ms': 5, 'latency-critical': 1}]);
 // The pop-up's window raised 10 ms after its menu opens: inside the 60 ms #458's press waits for the crossing once it sees
 // the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
 const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
@@ -830,18 +831,25 @@ export const INHOLD_CELLS = Object.freeze({
   'switch-window': {fixture: ['raise-hold', {'raise-ms': 700, ...INERT_POINT}], hold: 'activationPoint', person: 'second', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 3_000},
   'type-key': {fixture: ['raise-hold', {'raise-from-ms': 80, 'raise-ms': 60, ...INERT_POINT}], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30],
     inHoldAt: [5, 15, 30], repairAfterInput: true, perOffset: 8, quietMs: 3_000},
+  'tab-guard': {fixture: ['raise-hold', {'raise-ms': 400, 'raise-every-ms': 2, 'latency-critical': 1, ...INERT_POINT}], person: 'tab', aimFrom: 'send',
+    offsets: [30, 50, 70], perOffset: 6, quietMs: 3_000},
   'tab-before': {fixture: ['plain', INERT_POINT], person: 'tab', offsets: [-6, -9, -12], perOffset: 8, quietMs: 3_000},
 });
-/// #701's cell (`person: 'tab'`): the person's ⌘-Tab to the fixture, the app ⌘-Tab goes back to (each row activates it,
-/// then TextEdit over it). Intervention detection never attributes it to the driven app (its keys go to TextEdit), where
-/// a click into the fixture's window before the events is refused or stopped as userIntervened on main and this engine
-/// alike (run 49402071854: 78 of 80 rows; the other two landed after the events). `tab-before`: a chord of about 4 ms
-/// (`TAB_HOLD_MS` apart) begun 6 to 12 ms before the click's events, inside the activation's guard (which begins 13 to
-/// 75 ms before them, its one sample: run 49410578746), its front landing 110 to 330 ms after it, after the events (in
-/// the delivery guard or the after-action watch). Judged only where the rule is tested: begun once the activation's guard
-/// had, over before the delivered click's events, its front after them, so main's reading from the events never sees it;
-/// the rest noted by why. A front landing inside the activation's guard itself (#671's refusal) needs input 110 ms and
-/// more before it, before the guard began, so no cell can make one the refusal reads.
+/// #701's cells (`person: 'tab'`): the person's ⌘-Tab to the fixture, the app ⌘-Tab goes back to (each row activates
+/// it, then TextEdit over it). Intervention detection never attributes it to the driven app (its keys go to TextEdit),
+/// where a click into the fixture's window before the events is refused or stopped as userIntervened on main and this
+/// engine alike (run 49402071854: 78 of 80 rows; the other two landed after the events). A ⌘-Tab's front lands 40 to 330
+/// ms after it (runs 49410578746, 49411880272), and route 3's activation guard settles on one sample, 13 to 75 ms before
+/// the events, so a front meets #671's refusal only while the target keeps the guard busy:
+///   tab-guard   the fixture raising its window from its activation (at once, then every 2 ms for 400 ms, its timer kept
+///               from coalescing) and its activation clicking its in-window point, which keep the guard repairing; the
+///               ⌘-Tab aimed from the click's send (`aimFrom`), so its front lands inside the guard. Judged: a ⌘-Tab
+///               begun once the guard had; a verdict needs enough of them refused because the app came to the front.
+///   tab-before  a chord of about 4 ms (`TAB_HOLD_MS` apart) begun 6 to 12 ms before the click's events, inside the
+///               activation's one-sample guard, its front landing after the events (in the delivery guard or the
+///               after-action watch). Judged: begun once the guard had, over before the delivered click's events, its
+///               front after them, so main's reading from the events never sees it.
+/// The rest are noted by why they did not test the rule.
 export const TAB_KEY = 48;  // kVK_Tab
 export const TAB_HOLD_MS = 1;
 export const TAB_MIN_ROWS = 12;
@@ -933,11 +941,12 @@ export function tabOutcome(row) {
 }
 
 /// #701: why a ⌘-Tab row does not test the rule (null when it does): it began before the activation's guard (or that
-/// could not be read), the click was not delivered, the ⌘-Tab was not over before its events, or its front came before
-/// them.
+/// could not be read); in `tab-before`, the click was not delivered, the ⌘-Tab was not over before its events, or its
+/// front came before them.
 export function tabUntested(row) {
   if (row.fromGuardMs == null) return 'no guard start read';
   if (row.fromGuardMs < 0) return 'begun before the guard';
+  if (row.cell !== 'tab-before') return null;
   const d = row.answer?.delivery;
   if (!d?.postedAt) return 'not delivered';
   if (row.tabEndAt == null || row.tabEndAt >= d.postedAt) return 'not over before the events';
@@ -1044,8 +1053,8 @@ export function poolTab(byOffset = {}) {
   return sum;
 }
 
-/// #701: the ⌘-Tab cell's verdict (`summarizeTab`'s, main's beside): every switch that tested the rule (`tabUntested`)
-/// kept, in enough rows. -> {fails, unsure, notes}.
+/// #701: the ⌘-Tab cells' verdict (`summarizeTab`'s, main's beside): every switch that tested the rule (`tabUntested`)
+/// kept, in enough rows; in `tab-guard` enough of them refused, the app left in front. -> {fails, unsure, notes}.
 export function judgeTab(main = {}, branch = {}) {
   const fails = [], unsure = [], notes = [];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
@@ -1055,6 +1064,9 @@ export function judgeTab(main = {}, branch = {}) {
       unsure.push(`${name}: ${b.judged} rows tested the rule (${TAB_MIN_ROWS} needed; ${b.neverTook} took no front; untested ${JSON.stringify(b.untested)})`);
     }
     if (b.undone) fails.push(`${name}: the person's ⌘-Tab undone in ${b.undone} of ${b.judged} rows`);
+    if (name === 'tab-guard' && b.refusedLeft < TAB_MIN_ROWS / 2) {
+      unsure.push(`tab-guard: ${b.refusedLeft} rows refused with the app left in front (${TAB_MIN_ROWS / 2} needed): #671's refusal not where it bites`);
+    }
     notes.push(`main ${name}: the ⌘-Tab undone in ${m.undone} of ${m.judged} rows (refused with the person's app restored ${m.refusedRestored})`);
     notes.push(`${name}: refused with the app left in front ${b.refusedLeft}, userIntervened ${b.userIntervened}`);
     if (Object.keys(b.untested).length || Object.keys(m.untested).length) notes.push(`${name}: rows that did not test the rule (undone of rows): ${JSON.stringify(b.untested)} | main ${JSON.stringify(m.untested)}`);
@@ -1169,7 +1181,7 @@ async function inhold({out, label, only}) {
           // person's click first and sends the click that long after it.
           let preMs = 0;
           if (at) {
-            row.aimMs = Math.round(row.lead + offset - row.late);
+            row.aimMs = Math.round((cell.aimFrom === 'send' ? 0 : row.lead) + offset - row.late);
             row.postAfterMs = Math.max(0, row.aimMs);
             preMs = Math.max(0, -row.aimMs);
             const kind = {key: 'key', tab: 'chord'}[cell.person] ?? 'click';
@@ -1277,7 +1289,7 @@ function judgeInholdAll({out, logFile}) {
       }
     }
   }
-  lines.push('', '⌘-Tab (#701): offsets aimed from the click\'s events; judged: rows whose ⌘-Tab began once the activation\'s guard had and was over before the events, its front after them; from send / from guard: the ⌘-Tab from the click\'s send and from the guard\'s start; front after: the fixture in front after the ⌘-Tab (ms, min / median / max).', '',
+  lines.push('', '⌘-Tab (#701): offsets aimed from the click\'s events (`tab-before`) or its send (`tab-guard`); judged: rows that tested the rule (`tabUntested`); from send / from guard: the ⌘-Tab from the click\'s send and from the guard\'s start; front after: the fixture in front after the ⌘-Tab (ms, min / median / max).', '',
     '| cell | offset | engine | rows | void/errors | judged | kept | undone | took no front | untested (undone) | answers | undone by | from send | from guard | front after |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {

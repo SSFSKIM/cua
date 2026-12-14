@@ -774,8 +774,9 @@ gates:
   # 3 s watch every time. With no person's input the hold's repair of the fixture's raise leaves nothing over TextEdit.
   # The person typing, a key into TextEdit 5 to 30 ms after the events and the fixture raising its window after it
   # inside the hold: each raise still put behind their window (the owner's ruling), none left over it. #701: the person's
-  # ⌘-Tab to the fixture begun once route 3's activation guard had and over before the click's events, its front landing
-  # after them, is never undone. Dispatch only: `ci-gate <sha> --gates input-clock-inhold`.
+  # ⌘-Tab to the fixture begun once route 3's activation guard had is never undone, whether its front lands inside that
+  # guard (kept busy by the fixture's raises: #671's refusal) or after the click's events (the ⌘-Tab over before them).
+  # Dispatch only: `ci-gate <sha> --gates input-clock-inhold`.
   - name: input-clock-inhold
     on: [dispatch]
     lane: hosted-macos

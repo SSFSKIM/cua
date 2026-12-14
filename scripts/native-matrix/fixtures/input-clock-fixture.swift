@@ -5,6 +5,7 @@
 //
 //   input-clock-fixture --log <file> --mode <mode> [--x <n> --y <n>] [--menu-close-ms <n>] [--raise-from-ms <n>]
 //                       [--raise-ms <n>] [--raise-every-ms <n>] [--raise-after-ms <n>] [--activation-point inert]
+//                       [--latency-critical 1]
 //
 // The window holds a target view that accepts first mouse (route 3's coordinate click; its AXActivationPoint is its
 // centre, so route 3 posts its inert click outside the frame, as the guard-layer fixture's), an NSButton "Press" (the
@@ -46,6 +47,12 @@ let raiseMs = Double(options["raise-ms"] ?? "") ?? 1_500
 let raiseEveryMs = Double(options["raise-every-ms"] ?? "") ?? 20
 let raiseAfterMs = Double(options["raise-after-ms"] ?? "") ?? 60
 let inertActivationPoint = options["activation-point"] == "inert"
+// #701: `--latency-critical 1` holds a latency-critical activity for the app's life, so its raise timer is not coalesced
+// while it is in the background (run 49411880272: raises meant every 5 ms let the delivery guard settle in 7 of 8 rows),
+// with no tolerance, and a raise from 0 goes at once.
+let latencyCritical = options["latency-critical"] == "1"
+let activity = latencyCritical
+  ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "input-clock raises") : nil
 let logPath = options["log"] ?? "/tmp/input-clock-fixture.jsonl"
 FileManager.default.createFile(atPath: logPath, contents: nil)
 let logHandle = FileHandle(forWritingAtPath: logPath)!
@@ -145,6 +152,12 @@ center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: n
   let from = Date().addingTimeInterval(raiseFromMs / 1000), until = from.addingTimeInterval(raiseMs / 1000)
   raiseTimer?.invalidate()
   var raises = 0
+  // Under `--latency-critical`, a raise from 0 goes at once as well, so route 3's activation guard meets it at its first
+  // sample rather than settling on it before the timer's first raise.
+  if latencyCritical && raiseFromMs == 0 {
+    window.orderFrontRegardless()
+    raises += 1
+  }
   let timer = Timer(timeInterval: raiseEveryMs / 1000, repeats: true) { timer in
     let now = Date()
     if now > until { timer.invalidate(); log(["event": "raised", "count": raises]); return }
@@ -152,6 +165,7 @@ center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: n
     window.orderFrontRegardless()
     raises += 1
   }
+  if latencyCritical { timer.tolerance = 0 }
   RunLoop.main.add(timer, forMode: .common)
   raiseTimer = timer
 }

@@ -764,3 +764,19 @@ gates:
     timeout: 90
     run: sh scripts/native-matrix/input-clock-gate.sh watches
     artifacts: ["input-clock-out/**"]
+  # #697: route 3's delivery guard never undoes the person's switch, inside its hold as well
+  # (scripts/native-matrix/input-clock-hosted.mjs inhold, ./input-clock-gate.sh): main's engine and this checkout's, each
+  # built and approved in a disposable home, the person's TextEdit in front and the AppKit fixture behind it. The kit's
+  # click at the HID tap lands 20, 50, 100, 200 and 300 ms after route 3's click's events, 8 rows each: into the fixture's
+  # window under #321's hold (held until the order reads back) and under main's 100 ms cap (20 and 50 ms), and into the
+  # person's second TextEdit window while the fixture keeps raising its own; the person's choice stands at the end of a
+  # 3 s watch every time. With no person's input the hold's repair of the fixture's raise leaves nothing over TextEdit.
+  # The person typing, a key into TextEdit 5 to 30 ms after the events and the fixture raising its window after it
+  # inside the hold: each raise still put behind their window (the owner's ruling), none left over it. Dispatch only:
+  # `ci-gate <sha> --gates input-clock-inhold`.
+  - name: input-clock-inhold
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 100
+    run: sh scripts/native-matrix/input-clock-gate.sh inhold
+    artifacts: ["input-clock-out/**"]

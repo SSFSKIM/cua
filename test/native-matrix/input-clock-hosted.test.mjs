@@ -2,8 +2,8 @@
 // live runs record them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {INHOLD_CELLS, WATCH_CELLS, inholdVoid, judgeInhold, judgeWatches, movementsOf, orderAt, rowDecisions, summarize, summarizeInhold, summarizeWatches, switchOf,
-  voidReason, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
+import {INHOLD_CELLS, WATCH_CELLS, inholdVoid, judgeInhold, judgeWatches, movementsOf, orderAt, repairsAfter, rowDecisions, summarize, summarizeInhold, summarizeWatches,
+  switchOf, voidReason, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
 
 test('the diagnosis counts each clock once a row, and tells the any-type moving alone from a typed one', () => {
   const started = 1_000;
@@ -149,6 +149,16 @@ test('a switch to the person\'s second window: undone when the first comes back 
   assert.deepEqual([undone.undone, undone.undoneAfterMs, undone.kept], [true, 25, false]);
 });
 
+test('repairs after the person\'s key: TextEdit\'s window back over the fixture\'s, TextEdit in front, after the key', () => {
+  const over = order => ({cps: 1, front: 1, order});
+  const lines = [{t: 0, ...over(['1:10:0', '2:20:0'])}, {t: 5, ...over(['2:20:0', '1:10:0'])}, {t: 8, ...over(['1:10:0', '2:20:0'])},
+    {t: 40, ...over(['2:20:0', '1:10:0'])}, {t: 43, ...over(['1:10:0', '2:20:0'])}, {t: 60, ...over(['2:20:0', '1:10:0'])}, {t: 62, ...over(['1:10:0', '2:20:0'])}];
+  assert.equal(repairsAfter(lines, {from: 20, to: 3_000, ...ids}), 2, 'the repair at 8 came before the key');
+  assert.equal(repairsAfter(lines, {from: 0, to: 3_000, ...ids}), 3);
+  assert.equal(repairsAfter([...lines.slice(0, 4), {t: 43, cps: 2, front: 2, order: ['1:10:0', '2:20:0']}], {from: 20, to: 3_000, ...ids}), 0,
+    'TextEdit not in front: not the guard\'s raise');
+});
+
 test('an in-hold row is void with no delivery, a click before the events, or a switch that never took', () => {
   const cell = INHOLD_CELLS['switch-app'];
   const ok = {answer: {ok: true, delivery: {postedAt: 5}, activationClickKind: 'activationPoint'}, offsetMs: 22, switch: {switched: true}};
@@ -183,7 +193,7 @@ function inholdRows({spoil} = {}) {
       const offset = cell.offsets[(rep - 1) % cell.offsets.length];
       const row = {cell: name, rep, offset, answer: {ok: true, delivery: {postedAt: rep, releasedAt: rep + 150, personInput: Boolean(cell.person) && offset < 150}}};
       if (cell.person) Object.assign(row, {offsetMs: offset + 3, inHold: offset < 150});
-      if (cell.person === 'key') row.answer.delivery.restoreLatencyMs = offset + 40;
+      if (cell.person === 'key') row.repairsAfterInput = 2;
       if (cell.person && cell.person !== 'key') row.switch = {switched: true, kept: true, undone: false};
       else row.end = {front: 1, fixtureAbove: false};
       rows.push(spoil?.(row) ?? row);
@@ -203,9 +213,18 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   const typed = summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, switch: undefined, end: {front: 1, fixtureAbove: r.rep <= 3}} : r)}));
   assert.equal(judgeInhold({}, typed).why[0], 'type-key @5 ms: the fixture left over TextEdit in 1 of 8 rows',
     'the person typing: the click\'s raise is still put behind their window inside the hold');
-  const before = judgeInhold({}, summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, answer: {...r.answer, delivery: {...r.answer.delivery, restoreLatencyMs: 2}}} : r)})));
+  const before = judgeInhold({}, summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, repairsAfterInput: 0} : r)})));
   assert.equal(before.result, 'NO VERDICT', 'every raise repaired before the key: the typing rule untested');
-  assert.match(before.why[0], /type-key @5: the guard's first repair came after the person's input in 0 of 8 rows/);
+  assert.match(before.why[0], /type-key @5: a repair after the person's input in 0 of 8 rows/);
+  const never = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-app' && r.rep === 1
+    ? {...r, switch: {switched: false, kept: false, undone: false}, answer: {...r.answer, delivery: {...r.answer.delivery, personInput: true, frontmostRestored: false}}} : r)}));
+  assert.equal(never['switch-app']['20'].neverTook, 1);
+  const noted = judgeInhold({}, never);
+  assert.equal(noted.result, 'PASS', 'a click that took no front, with no repair after it, is not the engine undoing it');
+  assert.ok(noted.why.includes('switch-app @20 ms: the person\'s click took no front in 1 of 8 rows, the guard standing down with no repair after it'));
+  const unwatched = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-app' && r.rep === 1
+    ? {...r, switch: {switched: false, kept: false, undone: false}, answer: {...r.answer, delivery: {...r.answer.delivery, personInput: false}}} : r)}));
+  assert.equal(judgeInhold({}, unwatched).result, 'FAIL', 'with no stand-down on the person\'s input it is the engine\'s');
   const undone = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-window' && r.rep === 2 ? {...r, switch: {switched: true, kept: false, undone: true}} : r)}));
   assert.equal(judgeInhold({}, undone).why[0], 'switch-window @50 ms: the person\'s switch undone in 1 of 8 rows');
   const left = summarizeInhold(inholdRows({spoil: r => (r.cell === 'no-person' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));

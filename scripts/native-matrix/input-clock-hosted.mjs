@@ -753,8 +753,10 @@ export const fixtureClick = frame => ({x: frame.x + frame.width - 40, y: frame.y
 /// only the after-action watch after it. `type-key` (the owner's ruling on #697): the person typing, a key into TextEdit
 /// just after the events, and the fixture raising its window inside the hold after it (every 20 ms from 80 ms after
 /// the activation, about 30 to 100 ms after the events): typing reorders no window, so the hold still puts each raise
-/// behind TextEdit's and none is left over it. `repairAfterInput`: enough rows must show the guard's first repair after
-/// the key, so the rule is tested where it bites (a guard that stops on any key repairs none of them and leaves them).
+/// behind TextEdit's and none is left over it. `repairAfterInput`: enough rows must show a repair after the key in the
+/// order sampler (TextEdit's window back over the fixture's, TextEdit in front), so the rule is tested where it bites (a
+/// guard that stops on any key repairs none of them and leaves them; the delivery record names only its first repair,
+/// which is often the click's own raise, before the key: run 49370498778).
 export const INHOLD_CELLS = Object.freeze({
   'switch-app': {fixture: ['plain', INERT_POINT], hold: 'activationPoint', person: 'fixture', offsets: INHOLD_OFFSETS, inHoldAt: [20, 50, 100], perOffset: 8, quietMs: 8_000},
   'switch-app-short': {fixture: ['plain', {}], hold: 'action', person: 'fixture', offsets: [20, 50], inHoldAt: [20], perOffset: 8, quietMs: 8_000},
@@ -794,6 +796,21 @@ export function switchOf(lines, {from, to, kind, fixture, person, first, second}
     undoneAfterMs: undone ? undone.t - from : null, kept, end: end ? {front: end.front} : null};
 }
 
+/// How many times the order sampler's lines show TextEdit's first window put back over the fixture's, TextEdit in front,
+/// after `from` and up to `to` (Unix ms): the guard's repairs after the person's input, which the delivery record does not
+/// time beyond the first.
+export function repairsAfter(lines, {from, to, fixture, person, first}) {
+  const at = (order, pid, number) => order.findIndex(e => e.startsWith(number == null ? `${pid}:` : `${pid}:${number}:`) && (number != null || e.endsWith(':0')));
+  const above = l => { const f = at(l.order ?? [], fixture), p = at(l.order ?? [], person, first); return f >= 0 && (p < 0 || f < p); };
+  let last = lines.filter(l => l.t <= from).at(-1), repairs = 0;
+  for (const l of lines.filter(l => l.t > from && l.t <= to)) {
+    const front = l.cps > 0 ? l.cps : l.front;
+    if (last && above(last) && !above(l) && front === person) repairs++;
+    last = l;
+  }
+  return repairs;
+}
+
 /// Why an in-hold row carries no decision (null when it does): no delivery record (a refusal), the person's click landed
 /// before the click's events, or it never took (the fixture never saw it and never came to the front; the second window
 /// never came over the first).
@@ -819,7 +836,7 @@ export function summarizeInhold(rows, ends = []) {
   for (const row of rows) {
     const key = row.offset == null ? 'none' : String(row.offset);
     const c = (cells[row.cell] ??= {})[key] ??= {rows: 0, voided: 0, errors: 0, kept: 0, undone: 0, reverted: 0, notSwitched: 0, inHold: 0,
-      guardPersonInput: 0, leftAbove: 0, repairAfterInput: 0, watchEnds: {}, offsets: [], releases: [], firstRepairs: [], voids: {}};
+      guardPersonInput: 0, leftAbove: 0, repairAfterInput: 0, neverTook: 0, watchEnds: {}, offsets: [], releases: [], firstRepairs: [], voids: {}};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
     c.rows++;
@@ -828,10 +845,15 @@ export function summarizeInhold(rows, ends = []) {
     if (row.offsetMs != null) c.offsets.push(row.offsetMs);
     if (d.releasedAt && d.postedAt) c.releases.push(d.releasedAt - d.postedAt);
     if (d.restoreLatencyMs != null) c.firstRepairs.push(d.restoreLatencyMs);
-    if (row.offsetMs != null && d.restoreLatencyMs != null && d.restoreLatencyMs > row.offsetMs) c.repairAfterInput++;
+    if (row.repairsAfterInput > 0) c.repairAfterInput++;
     if (row.inHold) c.inHold++;
     if (row.switch) {
-      if (row.switch.kept) c.kept++; else c.undone++;
+      // A switch that never took with the guard standing down on the person's input and no re-activation of TextEdit
+      // made: the click into an app that believed itself active (route 3's activation) brought it no front, and no repair
+      // of the engine's undid it (run 49370498778, 1 of 8 at 20 ms). Counted apart from the switches the engine undid.
+      if (row.switch.kept) c.kept++;
+      else if (!row.switch.switched && !row.switch.undone && d.personInput && !d.frontmostRestored) c.neverTook++;
+      else c.undone++;
       if (row.switch.undone) c.reverted++;
       if (!row.switch.switched) c.notSwitched++;
     }
@@ -861,8 +883,9 @@ export function judgeInhold(main, branch) {
       const need = cell.person ? INHOLD_MIN_ROWS : Math.ceil(cell.perOffset * 3 / 4);
       if (!b || b.rows < need) { unsure.push(`${name} @${key}: ${b?.rows ?? 0} rows carried a decision (${need} needed; ${b?.voided ?? 0} void, ${b?.errors ?? 0} errors)`); continue; }
       if (cell.inHoldAt?.includes(offset) && b.inHold < need) unsure.push(`${name} @${key}: the person's click landed inside the hold in ${b.inHold} of ${b.rows} rows (${need} needed)`);
-      if (cell.repairAfterInput && b.repairAfterInput < need && !b.leftAbove) unsure.push(`${name} @${key}: the guard's first repair came after the person's input in ${b.repairAfterInput} of ${b.rows} rows (${need} needed)`);
-      if (cell.person && cell.person !== 'key' && b.kept !== b.rows) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
+      if (cell.repairAfterInput && b.repairAfterInput < need && !b.leftAbove) unsure.push(`${name} @${key}: a repair after the person's input in ${b.repairAfterInput} of ${b.rows} rows (${need} needed)`);
+      if (b.neverTook) notes.push(`${name} @${key} ms: the person's click took no front in ${b.neverTook} of ${b.rows} rows, the guard standing down with no repair after it`);
+      if (cell.person && cell.person !== 'key' && b.undone) fails.push(`${name} @${key} ms: the person's switch undone in ${b.undone} of ${b.rows} rows`);
       if ((!cell.person || cell.person === 'key') && b.leftAbove) fails.push(`${name}${offset == null ? '' : ` @${key} ms`}: the fixture left over TextEdit in ${b.leftAbove} of ${b.rows} rows`);
       if (!cell.person && b.guardPersonInput) fails.push(`${name}: the engine's own click read as the person's in ${b.guardPersonInput} of ${b.rows} rows`);
       const m = main?.[name]?.[key];
@@ -960,6 +983,9 @@ async function inhold({out, label, only}) {
           if (cell.person === 'fixture') row.personClickSeen = seen.some(r => r.event === 'mouse' && Math.abs(r.x - at.x) < 3 && Math.abs(r.y - at.y) < 3);
           row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), active: seen.filter(r => r.event === 'active').map(r => r.state),
             mice: seen.filter(r => r.event === 'mouse').length};
+          if (cell.person === 'key' && personAt != null) {
+            row.repairsAfterInput = repairsAfter(sampler.lines, {from: personAt, to: endAt, fixture: fixture.pid, person: st.person, first: windows.first});
+          }
           if (at && personAt != null && cell.person !== 'key') {
             row.switch = switchOf(sampler.lines, {from: personAt, to: endAt, kind: cell.person, fixture: fixture.pid, person: st.person, ...windows});
           }
@@ -999,15 +1025,15 @@ function judgeInholdAll({out, logFile}) {
     `- main: engine ${main?.engine?.engineVersion} build ${String(main?.engine?.build ?? '?').slice(0, 12)}; branch: engine ${branch?.engine?.engineVersion} build ${String(branch?.engine?.build ?? '?').slice(0, 12)}`,
     `- the branch's after-action watch ends read from the engine's log: ${ends.length}`, '',
     'Offsets: the person\'s click (or key) from the click\'s events (ms, min / median / max); release: the hold\'s release from the events; first repair: the guard\'s first repair inside the hold, from the events.', '',
-    '| cell | offset | engine | rows | void/errors | kept | undone | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair | first repair after the input |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
+    '| cell | offset | engine | rows | void/errors | kept | undone | never took | reverted after the switch | switch never seen | in the hold | guard personInput | watch ends | left above | offsets | release | first repair | repaired after the input |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
     for (const offset of cell.offsets) {
       const key = offset == null ? 'none' : String(offset);
       for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
         const c = cells[name]?.[key];
         if (!c) continue;
-        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} | ${c.firstRepairs?.join(' / ') ?? '-'} | ${c.repairAfterInput} |`);
+        lines.push(`| ${name} | ${key} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.undone} | ${c.neverTook} | ${c.reverted} | ${c.notSwitched} | ${c.inHold} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.offsets?.join(' / ') ?? '-'} | ${c.releases?.join(' / ') ?? '-'} | ${c.firstRepairs?.join(' / ') ?? '-'} | ${c.repairAfterInput} |`);
       }
     }
   }

@@ -138,6 +138,16 @@ let personInputTypes: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMou
 func secondsSinceLatestPersonInput(_ read: (CGEventType) -> Double) -> Double {
   personInputTypes.map(read).min() ?? .infinity
 }
+/// The key presses that type into the person's own app (#697, the owner's ruling of 2026-12-14): no other app's window
+/// moves on them, so inside the hold route 3's delivery guard still puts its own click's raise back behind the person's
+/// window when these are all the person gave since the events. A switch made from the keyboard still counts: ⌘-Tab and
+/// ⌘` bring a modifier (`flagsChanged`), and any switch to the target brings it to the front, which the guard answers
+/// on any of the person's input.
+let personTypingTypes: [CGEventType] = [.keyDown, .keyUp]
+/// The seconds since the latest of `personInputTypes` other than `personTypingTypes`, each read by `read`.
+func secondsSinceLatestPersonInputBesidesTyping(_ read: (CGEventType) -> Double) -> Double {
+  personInputTypes.filter { !personTypingTypes.contains($0) }.map(read).min() ?? .infinity
+}
 /// How far the cursor must be from where it was when a watch began for the watch to count the person's move as theirs
 /// (points): a real move goes further, an event that moves nothing does not.
 let personMoveTolerance: CGFloat = 4
@@ -173,6 +183,13 @@ struct PersonInput: Equatable {
   /// `acted` on `system`'s readings.
   func acted(_ system: ActivationSystem) -> PersonAct? {
     acted(secondsSinceInput: system.secondsSincePersonInput(), now: system.now(), cursorNow: system.cursorLocation)
+  }
+
+  /// `acted` on `system`'s readings without the typing keys (`personTypingTypes`, #697): the person's input that may
+  /// have reordered windows, a move of the cursor included.
+  func actedBesidesTyping(_ system: ActivationSystem) -> PersonAct? {
+    acted(secondsSinceInput: system.secondsSincePersonInputBesidesTyping(), now: system.now(),
+          cursorNow: system.cursorLocation)
   }
 }
 /// A menu press's watch runs longer (#683): Finder's New Finder Window took the front 345 to 872 ms after the press on
@@ -279,6 +296,11 @@ struct ActivationSystem {
   /// (`personInputTypes`): what every watch that stands down for the person reads, with the cursor (`PersonInput`).
   var secondsSincePersonInput: () -> Double = {
     secondsSinceLatestPersonInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
+  }
+  /// The same without the typing keys (`personTypingTypes`, #697): what the delivery guard reads before it raises the
+  /// person's window back inside its hold.
+  var secondsSincePersonInputBesidesTyping: () -> Double = {
+    secondsSinceLatestPersonInputBesidesTyping { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
   }
   /// Where the cursor is now (global, top-left origin); nil when no event can be made: every watch compares it with the
   /// cursor as it began (`PersonInput`, `personMoveTolerance`).
@@ -507,7 +529,9 @@ struct DeliveryGuardOutcome: Equatable {
   var repairedAfterRelease = false
   /// From the action's events to the first repair after the release; nil when none.
   var repairAfterReleaseLatencyMs: Double?
-  /// The guard stopped repairing after the release because the person gave input since the action's events.
+  /// The guard stopped repairing because the person gave input since the action's events (`PersonInput`), inside the
+  /// hold or after its release (#697: inside it too, where typing alone stops no raise), and left the order as it found
+  /// it.
   var personInput = false
   /// What the guard's samples saw of the target's window ordered above the user's (#321), whatever the hold.
   var transientRaise = TransientRaise()
@@ -794,15 +818,20 @@ final class FakeActivation {
   /// else the activation's: a held or shared activation keeps its first holder's window, and a later click may aim at
   /// another window of the process (a dialog). The hold is the activation's own when this action ran it
   /// (`holdsThroughDelivery`), else one of the guard's own inside a held or shared activation: one hold an action.
-  /// Past the hold's cap it repairs on inside the repair window, unless the person acted, reported apart
-  /// (`repairedAfterRelease`), and ends there leaving the order as it is (`capped`, `raiseLeft`); a third app in front is
-  /// the user's and is left alone. Once it returns, the after-action watch (`AfterActionWatch`) runs on to the repair
-  /// window's end under the same rules, on `watches` (the connection's), so a raise after the guard settled is repaired
-  /// too, as a flash a later result reports; the action does not wait for it. Nil, with `post` run alone, when no fake
-  /// activation stands (for a pointer, only when no other app is in front: #538 below) or the user's app is not another
-  /// app in front: nothing to guard. An action whose events go on
-  /// after `post` (the paste route's later lines and Returns) passes its `repairWindow`: the watch then runs while the
-  /// action does and until the repair window after its last event, not after `post`'s.
+  /// Past the hold's cap it repairs on inside the repair window, reported apart (`repairedAfterRelease`), and ends there
+  /// leaving the order as it is (`capped`, `raiseLeft`); a third app in front is the user's and is left alone. No repair
+  /// that could undo a switch of the person's is made once they have given input since the events (`PersonInput`), inside
+  /// the hold as well as past its cap (#697: a switch the person made in the hold's first 100 to 300 ms was undone): the
+  /// user's app is never made frontmost again after any of their input, and their window is never raised back past the
+  /// cap after any of it, nor inside the hold after any but typing (`personTypingTypes`, the owner's ruling: their keys
+  /// into their own app reorder no window, and the raise the hold hides stays hidden while they type). The guard ends
+  /// there, leaves the order as it is (`personInput`, `raiseLeft`) and releases the hold. Once it returns, the
+  /// after-action watch (`AfterActionWatch`) runs on to the repair window's end under the same rules, on `watches` (the
+  /// connection's), so a raise after the guard settled is repaired too, as a flash a later result reports; the action
+  /// does not wait for it. Nil, with `post` run alone, when no fake activation stands (for a pointer, only when no other
+  /// app is in front: #538 below) or the user's app is not another app in front: nothing to guard. An action whose
+  /// events go on after `post` (the paste route's later lines and Returns) passes its `repairWindow`: the watch then
+  /// runs while the action does and until the repair window after its last event, not after `post`'s.
   ///
   /// #321: a shared-mode pointer action (`pointer`) whose activation, its own or the one it shares, clicked its
   /// in-window activation point (`clickKind`) holds until the order reads back: the guard samples for at least
@@ -863,7 +892,8 @@ final class FakeActivation {
     post()
     let posted = system.now()
     // #695: the person's input from the events on (`PersonInput`: their hands on the machine, or the cursor moved from
-    // where it is now), read by the guard after the release and by the after-action watch it hands over to.
+    // where it is now), read by the guard before every repair, inside the hold as well (#697), and by the after-action
+    // watch it hands over to.
     let person = PersonInput(at: posted, cursor: system.cursorLocation())
     // #324: a hold kept until the order reads back is capped from its events, by a timer of its own beside the ceiling's.
     let capMs = hold.capMs(eventsAt: posted)
@@ -874,10 +904,14 @@ final class FakeActivation {
     let round = { (ms: Double) in (ms * 1000).rounded() / 1000 }
     // The cap's timer releases the hold on its own, so the deadline is read again after whatever may block (the poll's
     // sleep, the reads, a restore). Past it a repair shows on the display, so it is made only inside the repair window
-    // after the events, only while the person has given no input since them (their own click into the app is never
-    // undone), and reported apart (`repairedAfterRelease`).
+    // after the events, and reported apart (`repairedAfterRelease`). Inside the hold or past it, no repair is made that
+    // could undo the person's own switch since the events (#697): a click into the app or into another of their windows,
+    // a ⌘-Tab. A re-activation waits on none of their input, and so does a raise past the cap; a raise inside the hold
+    // waits on none but typing, which reorders no window (the owner's ruling). The guard ends on it. Read only when
+    // there is something to repair, so a guard with nothing to repair reads nothing more.
     let capPassed = { system.now() - hold.startedAt >= capMs }
     let personActed = { person.acted(system) != nil }
+    let personActedBesidesTyping = { person.actedBesidesTyping(system) != nil }
     var stable = 0
     // What the last sample saw, after every repair made before it: the report rests on it, not on a call's own answer
     // (a re-activation the system accepts may leave the target in front).
@@ -921,10 +955,15 @@ final class FakeActivation {
       if released {
         outcome.capped = outcome.capped || stable < deliveryGuardStableSamples
         if system.now() - posted >= deliveryRepairWindowMs { break }
-        if (targetFront || targetAbove) && personActed() {
-          outcome.personInput = true
-          break
-        }
+      }
+      // A raise inside the hold waits on none of the person's input but typing; a re-activation, a menu's held
+      // activation's restore (a re-activation too, `restoresByActivationOnly`) and anything past the cap wait on none of
+      // it. The cap read again after the reading: its timer may have released the hold while it was taken.
+      let stands = { (targetFront || released || self.restoresByActivationOnly) ? personActed()
+        : personActedBesidesTyping() || (capPassed() && personActed()) }
+      if targetFront || targetAbove, stands() {
+        outcome.personInput = true
+        break
       }
       let repairedAt = { (latency: Double) in
         if released {

@@ -35,6 +35,18 @@ final class PersonInputTests: XCTestCase {
     XCTAssertEqual(cursorReads, 0, "input answers first")
   }
 
+  /// #697: the reading the delivery guard takes before raising the person's window inside its hold leaves out typing
+  /// (key down and up) and nothing else: a modifier (⌘-Tab, ⌘`), a click, a drag, a scroll, a move, a gesture count.
+  func testTheReadingBesidesTypingLeavesOutKeyDownAndUpAlone() {
+    XCTAssertEqual(personTypingTypes, [.keyDown, .keyUp])
+    let typing = secondsSinceLatestPersonInputBesidesTyping { [.keyDown, .keyUp].contains($0) ? 0.001 : 1_000 }
+    XCTAssertEqual(typing, 1_000, "typing alone: no input besides it")
+    for type in personInputTypes where ![.keyDown, .keyUp].contains(type) {
+      XCTAssertEqual(secondsSinceLatestPersonInputBesidesTyping { $0 == type ? 0.002 : 1_000 }, 0.002, "type \(type.rawValue)")
+    }
+    XCTAssertEqual(secondsSinceLatestPersonInputBesidesTyping { $0.rawValue == 0 ? 0.001 : 1_000 }, 1_000, "never the null event")
+  }
+
   /// The reading over the HID state's types: the person's kinds count, and the null event, AppKit's own (13, the kind
   /// an activation's events are), the any-type reading and the types from 32 up (the any-type reading again) never do.
   func testTheReadingNeverCountsTheNullEventOrTheAnyTypeReading() {

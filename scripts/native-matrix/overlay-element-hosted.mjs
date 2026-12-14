@@ -89,7 +89,7 @@ const p90 = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); 
 const SCRIPT = `<script>(() => { const load = Math.random().toString(36).slice(2, 10);
 const send = (type, extra) => navigator.sendBeacon('/ev', JSON.stringify({load, origin: location.origin, path: location.pathname, type, t: Date.now(), ...extra}));
 const idOf = t => { const e = t && t.closest ? t.closest('[id]') : null; return e ? e.id : (t && t.tagName) || null; };
-for (const k of ['pointerdown', 'mousedown', 'click', 'focusin', 'submit']) document.addEventListener(k, e => send(k, {id: idOf(e.target), trusted: e.isTrusted}), true);
+for (const k of 'pointerdown mousedown click focusin submit'.split(' ')) document.addEventListener(k, e => send(k, {id: idOf(e.target), trusted: e.isTrusted}), true);
 const run = c => { if (c.startsWith('goto:')) location.replace(c.slice(5)); else if (c === 'perm') perm(); };
 (async () => { for (;;) { try { const r = await fetch('/cmd?load=' + load, {cache: 'no-store'}); const j = await r.json(); if (j.cmd) run(j.cmd); } catch (e) { await new Promise(r => setTimeout(r, 500)); } } })();
 document.addEventListener('prerenderingchange', () => send('activated', {}));
@@ -172,8 +172,11 @@ function toPixels(sky, p) {
   const f = sky.window.frame, scale = sky.screenshot.width / f.width;
   return {x: Math.round((p.x - f.x) * scale), y: Math.round((p.y - f.y) * scale)};
 }
-/// Whether an observation's window is the browser window at WIN (not a prompt or popup Chrome made its focused window).
-const browserObserved = sky => Math.abs(sky.window.frame.width - WIN.w) <= 24 && Math.abs(sky.window.frame.height - WIN.h) <= 24;
+/// Whether an observation's window is the browser window (not a prompt or popup Chrome made its focused window). WIN's width
+/// holds; its height does not on a 1024x768 runner, where macOS clamps the window to the visible frame. The prompt and the
+/// omnibox popup are under 480 x 320.
+const browserObserved = sky => { const f = sky.window?.frame; return Boolean(f) && f.width >= WIN.w - 40 && f.height >= 400; };
+const frameOf = sky => (sky.window?.frame ? winArr(sky.window.frame) : null);
 /// The omnibox's rows: the overlay's row-sized nodes below its address strip, one per band, each band's widest with text.
 function omniBands(sky, pr) {
   const xs = nodesIn(sky, pr).filter(n => n.frame.y >= pr.y + 32 && n.frame.height >= 14 && n.frame.height <= 90 && n.frame.width >= pr.width * 0.4 && nodeLabel(n))
@@ -445,6 +448,7 @@ async function session({label, cellList, out, only}) {
           row.reset = await resetChrome();
           const pid = chrome.pid;
           const sky0 = await observe(desktop, pid);
+          row.observed = frameOf(sky0);
           if (!browserObserved(sky0)) { row.problem = 'the first observation is not the browser window'; continue; }
           // The overlay opened through the engine, in the row's own mode.
           if (cell.kind === 'omnibox') {
@@ -471,6 +475,7 @@ async function session({label, cellList, out, only}) {
             await sleep(500);
             sky = await observe(desktop, pid);
           }
+          if (sky !== sky0) row.reobservedFrame = frameOf(sky);
           if (!browserObserved(sky)) { row.problem = 'the re-observation is not the browser window'; continue; }
           const tObs = Date.now();
           const wf = sky.window.frame;
@@ -541,7 +546,7 @@ async function session({label, cellList, out, only}) {
           const watch = await watching;
           const fr = await fronting;
           row.after = {loads: ev.filter(e => (e.type === 'ready' && !e.prerendering) || e.type === 'activated').map(e => `${e.origin}${e.path}`),
-            page: [...new Set(ev.filter(e => ['click', 'pointerdown', 'mousedown'].includes(e.type)).map(e => `${e.type}:${e.id}`))],
+            page: [...new Set(ev.filter(e => /^(click|pointerdown|mousedown)$/.test(e.type)).map(e => `${e.type}:${e.id}`))],
             overlay: after.popup ? {n: after.popup.n, layer: after.popup.layer, bounds: after.popup.bounds} : null};
           row.front = {before: bundleOf(asn0), reads: fr.reads, off: fr.changes.filter(x => x[1] !== asn0).map(x => [x[0] - t0, bundleOf(x[1])]),
             end: bundleOf(fr.changes.at(-1)?.[1] ?? asn0)};

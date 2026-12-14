@@ -507,7 +507,8 @@ struct DeliveryGuardOutcome: Equatable {
   var repairedAfterRelease = false
   /// From the action's events to the first repair after the release; nil when none.
   var repairAfterReleaseLatencyMs: Double?
-  /// The guard stopped repairing after the release because the person gave input since the action's events.
+  /// The guard stopped repairing because the person gave input since the action's events (`PersonInput`), inside the
+  /// hold or after its release (#697: inside it too), and left the order as it found it.
   var personInput = false
   /// What the guard's samples saw of the target's window ordered above the user's (#321), whatever the hold.
   var transientRaise = TransientRaise()
@@ -794,11 +795,13 @@ final class FakeActivation {
   /// else the activation's: a held or shared activation keeps its first holder's window, and a later click may aim at
   /// another window of the process (a dialog). The hold is the activation's own when this action ran it
   /// (`holdsThroughDelivery`), else one of the guard's own inside a held or shared activation: one hold an action.
-  /// Past the hold's cap it repairs on inside the repair window, unless the person acted, reported apart
-  /// (`repairedAfterRelease`), and ends there leaving the order as it is (`capped`, `raiseLeft`); a third app in front is
-  /// the user's and is left alone. Once it returns, the after-action watch (`AfterActionWatch`) runs on to the repair
-  /// window's end under the same rules, on `watches` (the connection's), so a raise after the guard settled is repaired
-  /// too, as a flash a later result reports; the action does not wait for it. Nil, with `post` run alone, when no fake
+  /// Past the hold's cap it repairs on inside the repair window, reported apart (`repairedAfterRelease`), and ends there
+  /// leaving the order as it is (`capped`, `raiseLeft`); a third app in front is the user's and is left alone. No repair
+  /// is ever made once the person has given input since the events (`PersonInput`), inside the hold as well as past its
+  /// cap (#697: a switch the person made in the hold's first 100 to 300 ms was undone): the guard ends there, leaves the
+  /// order as it is (`personInput`, `raiseLeft`) and releases the hold. Once it returns, the after-action watch
+  /// (`AfterActionWatch`) runs on to the repair window's end under the same rules, on `watches` (the connection's), so a
+  /// raise after the guard settled is repaired too, as a flash a later result reports; the action does not wait for it. Nil, with `post` run alone, when no fake
   /// activation stands (for a pointer, only when no other app is in front: #538 below) or the user's app is not another
   /// app in front: nothing to guard. An action whose events go on
   /// after `post` (the paste route's later lines and Returns) passes its `repairWindow`: the watch then runs while the
@@ -863,7 +866,8 @@ final class FakeActivation {
     post()
     let posted = system.now()
     // #695: the person's input from the events on (`PersonInput`: their hands on the machine, or the cursor moved from
-    // where it is now), read by the guard after the release and by the after-action watch it hands over to.
+    // where it is now), read by the guard before every repair, inside the hold as well (#697), and by the after-action
+    // watch it hands over to.
     let person = PersonInput(at: posted, cursor: system.cursorLocation())
     // #324: a hold kept until the order reads back is capped from its events, by a timer of its own beside the ceiling's.
     let capMs = hold.capMs(eventsAt: posted)
@@ -874,8 +878,10 @@ final class FakeActivation {
     let round = { (ms: Double) in (ms * 1000).rounded() / 1000 }
     // The cap's timer releases the hold on its own, so the deadline is read again after whatever may block (the poll's
     // sleep, the reads, a restore). Past it a repair shows on the display, so it is made only inside the repair window
-    // after the events, only while the person has given no input since them (their own click into the app is never
-    // undone), and reported apart (`repairedAfterRelease`).
+    // after the events, and reported apart (`repairedAfterRelease`). Inside the hold or past it, a repair is made only
+    // while the person has given no input since the events (#697): their own switch, a click into the app or into
+    // another of their windows, a ⌘-Tab, is never undone, and the guard ends on it. Read only when there is something
+    // to repair, so a guard with nothing to repair reads nothing more.
     let capPassed = { system.now() - hold.startedAt >= capMs }
     let personActed = { person.acted(system) != nil }
     var stable = 0
@@ -921,10 +927,10 @@ final class FakeActivation {
       if released {
         outcome.capped = outcome.capped || stable < deliveryGuardStableSamples
         if system.now() - posted >= deliveryRepairWindowMs { break }
-        if (targetFront || targetAbove) && personActed() {
-          outcome.personInput = true
-          break
-        }
+      }
+      if (targetFront || targetAbove) && personActed() {
+        outcome.personInput = true
+        break
       }
       let repairedAt = { (latency: Double) in
         if released {

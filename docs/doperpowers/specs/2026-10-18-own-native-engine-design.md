@@ -537,9 +537,10 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     saw, not what its requests answered; transientRaise (#321) is whether a sample saw the target's window above the
     user's, from that sample to the one that read the order back after the last (to the guard's end when none did), and
     whether the order had not read back by the hold's release;
-    past the hold's cap the guard repairs on until 1 s after the events unless the person gave input since them
-    (`PersonInput` since #695: an event of a type their devices produce, or the cursor more than 4 pt from where it was;
-    never the HID state's any-type reading; repairedAfterRelease, personInput); holdStartedAt, releasedAt and postedAt are Unix ms on one clock, the hold's start
+    past the hold's cap the guard repairs on until 1 s after the events (repairedAfterRelease); inside the hold or past
+    it, it makes no repair once the person gave input since the events and ends there (#697; personInput), so a switch
+    they make is never undone (`PersonInput` since #695: an event of a type their devices produce, or the cursor more
+    than 4 pt from where it was; never the HID state's any-type reading); holdStartedAt, releasedAt and postedAt are Unix ms on one clock, the hold's start
     (the activation's when the action ran it, else the guard's own) read as releasedAt less the hold's monotonic span, so
     a sitting can tell a raise before the hold (on the display) from one inside it, and postedAt the events' post;
     afterActionRepairs: on every input result and every observation of a connection once its after-action watch has

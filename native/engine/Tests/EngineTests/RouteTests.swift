@@ -856,6 +856,94 @@ final class ClickDeliveryTests: XCTestCase {
     }
   }
 
+  /// #697: the person's switch inside the hold, their click into the target's window bringing its app forward 25 ms
+  /// after the click's events, is never undone: nothing re-activated, the guard ends there with the hold released, and
+  /// no after-action watch takes over. The same app coming forward with no input of the person's is still answered.
+  func testThePersonsSwitchToTheTargetInsideTheHoldIsNeverUndone() throws {
+    for person in [true, false] {
+      let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+      seam.onFrontmostRead = {
+        guard seam.clock == 40 else { return }
+        if person { seam.personInputAt = 35 }
+        seam.frontmost = self.target
+      }
+      let connection = ConnectionState(id: 7, fd: -1)
+      var meta = InputMeta(ExecutionContext(connection: connection, receivedAt: 1, hidIdleMs: 0, deadline: 2, lineage: nil))
+      try click(seam, meta: &meta)
+      let delivery = try XCTUnwrap(meta.delivery)
+      XCTAssertEqual(delivery.personInput, person)
+      XCTAssertEqual(delivery.capped, false, "inside the hold: the events at 10, main's cap at 100")
+      if person {
+        XCTAssertEqual(seam.reactivated, [], "the person's switch stands")
+        XCTAssertTrue(delivery.raiseLeft, "the order left as the person made it")
+        XCTAssertEqual(seam.releasedAt, 40, "the hold released as the guard ends, not held to its cap")
+        seam.advance(deliveryRepairWindowMs)
+        XCTAssertEqual(seam.reactivated, [], "no watch takes over from it")
+        XCTAssertEqual(seam.frontmost, target)
+      } else {
+        XCTAssertEqual(seam.reactivated, [user], "the engine's own click bringing the app forward is answered as before")
+        XCTAssertTrue(delivery.frontmostRestored)
+        XCTAssertFalse(delivery.raiseLeft)
+      }
+    }
+  }
+
+  /// #697 under #321's hold (held until the order reads back, capped 200 ms after the events): the person's switch 110 ms
+  /// after the events, past main's 100 ms cap and inside this one, stands too.
+  func testThePersonsSwitchInsideAnActivationPointsHoldIsNeverUndone() throws {
+    let seam = GuardSeam(frontmost: user, reactivationTakesFront: true)
+    reordering(seam, until: 60)
+    let reorder = seam.onFrontmostRead
+    seam.onFrontmostRead = {
+      reorder?()
+      if seam.clock == 120 { seam.personInputAt = 118; seam.frontmost = self.target }
+    }
+    var meta = meta()
+    let subject = activation(seam, at: insidePoint)
+    try click(seam, activation: subject, meta: &meta)
+    XCTAssertEqual(subject.clickKind, .activationPoint)
+    let delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertGreaterThan(delivery.restores, 0, "the click's own raise repaired inside the hold, before the person's input")
+    XCTAssertTrue(delivery.personInput)
+    XCTAssertEqual(seam.reactivated, [], "the person's switch stands")
+    XCTAssertFalse(delivery.capped)
+    XCTAssertEqual(seam.releasedAt, 120, "released as the guard ends, before the cap 200 ms after the events")
+    XCTAssertEqual(seam.repairsOutsideHold, 0)
+  }
+
+  /// #697: the person's click into another of their own windows inside the hold, with the target's window still above
+  /// the one the guard keeps: that window is not raised back over the person's choice. A repair made before their input
+  /// stands; none is made after it; and input before the click's events never stops the hold's repair.
+  func testNoRepairInsideTheHoldAfterThePersonsInputAndInputBeforeTheEventsStopsNothing() throws {
+    // The click's own raise at its mouse down (events at 10), repaired at 20; the person's click at 45; the target's
+    // window above the user's again at 50.
+    let after = GuardSeam(frontmost: user)
+    after.targetAbove = false
+    after.onMouseDown = { if after.clock > 0 { after.targetAbove = true } }
+    after.onFrontmostRead = { if after.clock == 50 { after.personInputAt = 45; after.targetAbove = true } }
+    var meta = meta()
+    try click(after, meta: &meta)
+    var delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(after.raises, 1, "the repair before the person's input, none after it")
+    XCTAssertEqual(delivery.restores, 1)
+    XCTAssertTrue(delivery.personInput)
+    XCTAssertTrue(delivery.raiseLeft)
+    XCTAssertEqual(after.releasedAt, 50)
+
+    // The person's key 5 ms before the events: the click's raise is repaired inside the hold as on main.
+    let before = GuardSeam(frontmost: user)
+    before.targetAbove = false
+    before.personInputAt = 5
+    before.onMouseDown = { if before.clock > 0 { before.targetAbove = true } }
+    meta = self.meta()
+    try click(before, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(before.raises, 1)
+    XCTAssertFalse(delivery.personInput)
+    XCTAssertFalse(delivery.raiseLeft)
+    XCTAssertEqual(delivery.guardMs, deliveryGuardMinimumMs)
+  }
+
   /// A restore that blocks past the cap (an AXRaise waiting out its timeout): the guard ends there, on what the order
   /// is after the restore, and repairs nothing more.
   func testARestoreThatBlocksPastTheCapEndsOnTheOrderItLeft() throws {
@@ -2005,8 +2093,11 @@ final class GuardSeam {
   /// user's window puts it back on top.
   var targetAbove: Bool?
   /// Seconds since the person's last hands-on input (`personInputTypes`), as every watch reads it (the delivery guard
-  /// after the hold's release, the after-action watch, a menu press's watch); none by default.
+  /// before each repair, the after-action watch, a menu press's watch); none by default.
   var secondsSincePersonInput: Double = 1_000
+  /// When the person's input came, on the fake clock (#697: a switch at a moment inside the hold); when set, the reading
+  /// is the time since it once the clock has reached it, else none.
+  var personInputAt: Double?
   /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
   var secondsSincePress: Double = 1_000
   /// Where the cursor is (every watch's move, `PersonInput`); none by default.
@@ -2123,7 +2214,10 @@ final class GuardSeam {
       return self.frontmost
     }
     system.keyFocus = { self.keyFocus }
-    system.secondsSincePersonInput = { self.secondsSincePersonInput }
+    system.secondsSincePersonInput = {
+      guard let at = self.personInputAt else { return self.secondsSincePersonInput }
+      return self.clock >= at ? (self.clock - at) / 1000 : 1_000
+    }
     system.secondsSincePress = { self.secondsSincePress }
     system.cursorLocation = { self.cursorLocation }
     system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }

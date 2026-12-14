@@ -510,8 +510,9 @@ let browserViewActivationWatchMs: Double = 500
 /// window of the person's that was over it (`persons`, `appWindowCrossed`). The list is the reading that does not lag:
 /// NSWorkspace's `frontmostApplication` is updated only as the engine's main run loop runs (KeystrokeProbe.swift's
 /// `freshFrontmost`). Neither asks whether the person gave input since, as #463's `PopUpPersonSignals.activated` does:
-/// the HID clock read input during the watch in whole rounds of the gate's rows (runs 49264674642 and 49273075271,
-/// 16 rows), each a raise over the person's window left unsaid, which ruling 1070 forbids; a raise the person made
+/// the HID clock's any-event reading moves during the engine's own click with no mouse, key or scroll event (76 of 200
+/// rows of the gate's run 49283887853, main's engine as this one), which left whole rounds of raises over the person's
+/// window unsaid (runs 49264674642 and 49273075271, 16 rows), as ruling 1070 forbids; a raise the person made
 /// themselves within the same 500 ms is only misattributed. And the on-screen list then (`before`, nil when unread),
 /// against which what the click opened is found, and where it may lie (`near`: the button's frame, or the clicked
 /// point, widened by `popUpMenuMargin`, as #463's `PopUpTarget.near`; the bubbles open against the button's lower edge:

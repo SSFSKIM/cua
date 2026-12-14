@@ -10,11 +10,13 @@
 //
 //   {"op":"events","from":<unix ms>,"to":<unix ms>}  the movements with an event time inside [from, to]
 //   {"op":"stats"}                                    the sampler's samples and its read cost per sample (ms)
-//   {"op":"post","kind":"key|click|move","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n}  the person's input stood in
-//       for:
+//   {"op":"post","kind":"key|click|move|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n}  the person's
+//       input stood in for:
 //       posted at the HID event tap `afterMs` from now on a thread of its own, `count` times (1) `everyMs` apart (a key:
 //       "x" down and up; a click: a left down and up at x,y, which moves the cursor there; a move: the cursor moved 40 pt
-//       right of x,y by mouse-moved events); answers at once
+//       right of x,y by mouse-moved events); answers at once. `pid`: no person's input, but another process's post, an
+//       application-defined event posted to `pid` as `make postToPid` does, which brings the HID state's null event as
+//       another session's request does, at a time the tool keeps
 //   {"op":"posted"}                                   the posts made so far, each with its Unix ms
 //   {"op":"make","what":"hidSource|sessionSource|privateSource|nilEvent|nsAppKit|nsMouse|postToPid","pid":n}  the object
 //       made and dropped, nothing posted (`postToPid`: an application-defined event, which no app acts on, posted to `pid`
@@ -109,7 +111,9 @@ var posts: [[String: Any]] = []
 let postLock = NSLock()
 let postQueue = DispatchQueue(label: "post", qos: .userInteractive)
 func post(_ q: [String: Any]) -> [String: Any] {
-  guard let kind = q["kind"] as? String, ["key", "click", "move"].contains(kind) else { return ["error": "args"] }
+  guard let kind = q["kind"] as? String, ["key", "click", "move", "pid"].contains(kind) else { return ["error": "args"] }
+  let target = (q["pid"] as? NSNumber)?.int32Value
+  if kind == "pid" && target == nil { return ["error": "args"] }
   let after = (q["afterMs"] as? NSNumber)?.doubleValue ?? 0
   let x = (q["x"] as? NSNumber)?.doubleValue ?? 0, y = (q["y"] as? NSNumber)?.doubleValue ?? 0
   let count = max(1, (q["count"] as? NSNumber)?.intValue ?? 1), every = (q["everyMs"] as? NSNumber)?.doubleValue ?? 0
@@ -130,6 +134,9 @@ func post(_ q: [String: Any]) -> [String: Any] {
         CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
         usleep(UInt32((hold ?? 40) * 1000))
       }
+    case "pid":
+      NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                         subtype: 0, data1: 0, data2: 0)?.cgEvent?.postToPid(target!)
     default:
       for dx in [20.0, 40.0] {
         CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: x + dx, y: y), mouseButton: .left)?.post(tap: .cghidEventTap)

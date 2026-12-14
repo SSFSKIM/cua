@@ -209,14 +209,19 @@ async function stageApps({scratch, home, report}) {
   // killed and waited out of LaunchServices' list.
   st.killFixture = async () => {
     if (!st.fixture) return;
-    try { process.kill(st.fixture.pid, 'SIGKILL'); } catch {}
+    // Every registered fixture, not only the pid its log named: a log a launch reused handed the next cell the last
+    // launch's pid, and the live fixture outlived the kill (run 49311203763).
+    for (const pid of new Set([st.fixture.pid, ...runningApps(BUNDLE_ID).map(a => a.pid)])) { try { process.kill(pid, 'SIGKILL'); } catch {} }
     st.fixture = null;
     await waitFor(() => runningApps(BUNDLE_ID).length === 0, 'the last fixture did not go', 15_000);
   };
+  // Each launch logs to its own file, so a cell never reads the last launch's `ready` (and its pid) as its own.
+  let launches = 0;
   st.launchFixture = async (mode, extra = {}) => {
     await st.killFixture();
     const key = `${mode}${Object.entries(extra).map(([k, v]) => `-${k}${v}`).join('')}`;
-    const log = join(scratch, `fixture-${key}.jsonl`);
+    const log = join(scratch, `fixture-${++launches}-${key}.jsonl`);
+    fs.rmSync(log, {force: true});
     execFileSync('/usr/bin/open', ['-n', '-g', '-a', st.app, '--args', '--log', log, '--mode', mode, '--x', String(FIXTURE_AT.x), '--y', String(FIXTURE_AT.y),
       ...Object.entries(extra).flatMap(([k, v]) => [`--${k}`, String(v)])], {stdio: 'ignore', timeout: 15_000});
     const ready = await waitFor(() => readLines(log).find(r => r.event === 'ready'), `the ${mode} fixture did not start`);
@@ -396,9 +401,12 @@ const POPUP_ACTIVATE = Object.freeze(['popup-activate', {'raise-after-ms': 10}])
 /// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
 /// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), another
 /// session's request during it (`other`: a second connection's type_text into TextEdit `afterMs` from the request, a list
-/// cycled by row, whose first event the system marks with its null event; only after the pop-up's press, which posts
-/// nothing of its own, and with `quietMs` before the row, past the null event's 4-5 s rate limit, so that it comes), and
-/// its counted rows.
+/// cycled by row, whose first event the system marks with its null event), or another process's post timed by the side
+/// tool (`post`: an application-defined event to TextEdit `afterMs` from the request, cycled likewise, which brings the
+/// null event as that request does, at a time the harness's event loop does not delay: the type_text went out 90 to 120
+/// ms late in run 49305681752). Both only after the pop-up's press, which posts nothing of its own, and with `quietMs`
+/// before the row, past the null event's 4-5 s rate limit, so that it comes. `reps` counts the rows; `minRows` the rows
+/// that must carry a decision (not void) for a verdict, when a cell sweeps a timing and expects some to miss.
 export const WATCH_CELLS = Object.freeze({
   guard: {fixture: RAISE_GUARD, action: 'click', reps: 12},
   'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, reps: 8},
@@ -413,8 +421,8 @@ export const WATCH_CELLS = Object.freeze({
   // Keys from the request on, a few of them while the menu is open, which takes them as the person's (`userIntervened`).
   'popup-key': {fixture: POPUP_RAISE, action: 'popup', person: {kind: 'key', afterMs: 0, count: 12, everyMs: 40}, quietMs: 6_000, reps: 8},
   'popup-activate': {fixture: POPUP_ACTIVATE, action: 'popup', reps: 12},
-  'popup-other': {fixture: POPUP_RAISE, action: 'popup', other: {afterMs: [30, 60, 90, 120, 150]}, quietMs: 6_000, reps: 12},
-  'popup-activate-other': {fixture: POPUP_ACTIVATE, action: 'popup', other: {afterMs: [10, 25, 40, 55]}, quietMs: 6_000, reps: 12},
+  'popup-other': {fixture: POPUP_RAISE, action: 'popup', other: {afterMs: [30, 60, 90, 120, 150]}, quietMs: 6_000, reps: 15, minRows: 6},
+  'popup-activate-post': {fixture: POPUP_ACTIVATE, action: 'popup', post: {afterMs: [20, 35, 50, 65, 80, 95]}, quietMs: 6_000, reps: 18, minRows: 6},
   timing: {fixture: ['plain', {}], action: 'click', reps: 16},
 });
 const WATCH_SETTLE_MS = 1_500;
@@ -426,6 +434,23 @@ export function watchEnd(line) {
   try { message = JSON.parse(line).eventMessage ?? line; } catch {}
   const m = /after-action watch ended: (\S+).*\(posted (\d+)/.exec(message ?? '');
   return m ? {reason: m[1], postedAt: Number(m[2])} : null;
+}
+
+/// Why a row carries no watch decision (null when it does): the engine's answer carries no record of the watch (a
+/// refusal such as `userIntervened`; a click the engine posted and could not confirm still carries its delivery, as every
+/// click on the fixture's bare view does), its fixture did nothing to repair (the raise or the menu never came, the app
+/// never called to activate itself), or, in a cell with another session's request, that request failed or no null event
+/// landed while this request ran: a row whose null came after the answer tested nothing (run 49305681752's popup-other
+/// rows answered in 65 to 128 ms and their nulls came at 122 to 251 ms).
+export function voidReason(row, cell) {
+  const [mode] = cell.fixture, saw = row.fixtureSaw ?? {}, a = row.answer ?? {};
+  if (!(cell.action === 'popup' ? a.popUp : a.delivery)) return `no watch's record in the answer (${a.ok ? 'ok' : a.errorName ?? 'an error'})`;
+  if ((mode === 'raise-hold' || mode === 'popup-raise') && !(saw.raised ?? []).some(n => n > 0)) return 'the fixture did not raise';
+  if (mode.startsWith('popup') && !(saw.menu ?? []).includes('open')) return 'the menu did not open';
+  if (mode === 'popup-activate' && !saw.activateCall) return 'the fixture did not activate itself';
+  if (cell.other && !row.other?.ok) return `the other session's request failed (${row.other?.errorName ?? 'no answer'})`;
+  if ((cell.other || cell.post) && !(row.nulls ?? []).some(t => t > 0 && t < row.ms)) return 'no null event while the request ran';
+  return null;
 }
 
 /// One row's watch decisions: whether a watch took the engine's action or the person's for the person's input
@@ -449,7 +474,7 @@ export function summarizeWatches(rows, ends = []) {
   const cells = {};
   for (const row of rows) {
     const c = cells[row.cell] ??= {rows: 0, errors: 0, voided: 0, personActed: 0, guardPersonInput: 0, watchPersonActed: 0, watchEnds: {}, leftAbove: 0,
-      restoreStopped: {}, restored: 0, restoredComplete: 0, activated: 0, switchKept: 0, clickMs: []};
+      restoreStopped: {}, restored: 0, restoredComplete: 0, restoredUnstopped: 0, activated: 0, switchKept: 0, clickMs: []};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; continue; }
     c.rows++;
@@ -459,7 +484,7 @@ export function summarizeWatches(rows, ends = []) {
     if (d.watchEnd) { c.watchEnds[d.watchEnd] = (c.watchEnds[d.watchEnd] ?? 0) + 1; if (['personActed', 'personMoved'].includes(d.watchEnd)) c.watchPersonActed++; }
     if (d.leftAbove) c.leftAbove++;
     if (d.restoreStopped) c.restoreStopped[d.restoreStopped] = (c.restoreStopped[d.restoreStopped] ?? 0) + 1;
-    if (d.restored) { c.restored++; if (d.restored.complete) c.restoredComplete++; }
+    if (d.restored) { c.restored++; if (d.restored.complete) c.restoredComplete++; if (d.restored.stopped !== 'personInput') c.restoredUnstopped++; }
     if (d.activated) c.activated++;
     if (d.switchKept) c.switchKept++;
     if (Number.isFinite(row.ms)) c.clickMs.push(row.ms);
@@ -477,10 +502,13 @@ export function judgeWatches(main, branch) {
   for (const name of Object.keys(WATCH_CELLS)) {
     const b = branch[name];
     if (!b || b.rows === 0) { unsure.push(`branch has no rows for ${name}`); continue; }
-    if (b.errors + b.voided > b.rows / 4) unsure.push(`branch ${name}: ${b.errors} rows failed in the harness and ${b.voided} were void`);
+    const need = WATCH_CELLS[name].minRows ?? Math.ceil(WATCH_CELLS[name].reps * 3 / 4);
+    if (b.rows < need || b.errors > WATCH_CELLS[name].reps / 4) {
+      unsure.push(`branch ${name}: ${b.rows} rows carried a decision (${need} needed); ${b.errors} failed in the harness, ${b.voided} were void`);
+    }
   }
   if (unsure.length) return {result: 'NO VERDICT', why: unsure};
-  const own = ['guard', 'watch', 'popup', 'popup-activate', 'popup-other', 'popup-activate-other', 'timing'];
+  const own = ['guard', 'watch', 'popup', 'popup-activate', 'popup-other', 'popup-activate-post', 'timing'];
   for (const name of own) {
     const b = branch[name];
     if (b.personActed) fails.push(`${name}: the engine's own action read as the person's input in ${b.personActed} of ${b.rows} rows`);
@@ -491,15 +519,20 @@ export function judgeWatches(main, branch) {
     if (b.restored === 0) unsure.push(`${name}: no row ran the restore (the fixture never crossed TextEdit's window)`);
     else if (b.restoredComplete !== b.restored) fails.push(`${name}: the restore completed in ${b.restoredComplete} of ${b.restored} rows`);
   }
-  for (const name of ['popup-activate', 'popup-activate-other']) {
+  for (const name of ['popup-activate', 'popup-activate-post']) {
     const b = branch[name];
     if (b.activated !== b.rows) fails.push(`${name}: the app's own activation attributed to the click in ${b.activated} of ${b.rows} rows`);
   }
-  for (const name of ['guard-key', 'guard-click', 'guard-move', 'guard-switch', 'watch-key', 'popup-key']) {
+  for (const name of ['guard-key', 'guard-click', 'guard-move', 'guard-switch', 'watch-key']) {
     const b = branch[name];
-    const ended = name === 'popup-key' ? b.rows - b.restored + (b.restoreStopped.personInput ?? 0) : b.personActed;
-    if (ended !== b.rows) fails.push(`${name}: the person's input ended the watch in ${ended} of ${b.rows} rows`);
+    if (b.personActed !== b.rows) fails.push(`${name}: the person's input ended the watch in ${b.personActed} of ${b.rows} rows`);
   }
+  // The pop-up's restore waits for the crossing and stops on the person's input: with their keys from the request on, a
+  // restore either never runs (the wait stopped, or the crossing came after it) or stops on them. Only a restore that ran
+  // past them is wrong; how many stopped on them is noted, since a row with no restore cannot say which it was.
+  const pk = branch['popup-key'];
+  if (pk.restoredUnstopped) fails.push(`popup-key: a restore ran past the person's keys in ${pk.restoredUnstopped} of ${pk.rows} rows`);
+  notes.push(`popup-key: ${pk.restoreStopped.personInput ?? 0} of ${pk.rows} restores stopped on the person's keys, ${pk.rows - pk.restored} never ran`);
   if (branch['guard-switch'].switchKept !== branch['guard-switch'].rows) fails.push(`guard-switch: the person's switch to the fixture stood in ${branch['guard-switch'].switchKept} of ${branch['guard-switch'].rows} rows`);
   const t = branch.timing.clickMs, m = main?.timing?.clickMs;
   if (m?.p50 != null && t.p50 != null) notes.push(`timing (#192): click p50 ${t.p50} ms, main ${m.p50} ms`);
@@ -577,8 +610,13 @@ async function watches({out, label, only, timingOnly}) {
           const startedAt = Date.now();
           const marked = (await tool.ask({op: 'mark'})).at;
           if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0});
+          const cycled = list => list[rep % list.length];
+          if (cell.post) {
+            row.postAfterMs = cycled(cell.post.afterMs);
+            await tool.ask({op: 'post', kind: 'pid', pid: st.person, afterMs: row.postAfterMs});
+          }
           // Another session's request during this one's watches, on a connection of its own.
-          const otherAfter = [cell.other?.afterMs ?? []].flat()[rep % Math.max(1, [cell.other?.afterMs ?? []].flat().length)];
+          const otherAfter = cell.other ? cycled(cell.other.afterMs) : 0;
           const other = cell.other ? sleep(otherAfter).then(async () => {
             const sent = Date.now() - startedAt;
             const r = await st.call('other', 'type_text', {app: TEXTEDIT_APP, text: 'b'}, otherShot.lineage);
@@ -598,9 +636,8 @@ async function watches({out, label, only, timingOnly}) {
           row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), menu: seen.filter(r => r.event === 'menu').map(r => r.state),
             activateCall: seen.some(r => r.event === 'activateCall'), view: seen.filter(r => r.event === 'view').length};
           if (p) row.posted = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).map(x => Math.round(x.at - startedAt));
-          // A row whose fixture did nothing to repair has no watch decision to read: its raise or its menu never came.
-          if (mode === 'raise-hold' && !row.fixtureSaw.raised.some(n => n > 0)) row.void = 'the fixture did not raise';
-          if (mode.startsWith('popup') && !row.fixtureSaw.menu.includes('open')) row.void = 'the menu did not open';
+          const why = voidReason(row, cell);
+          if (why) row.void = why;
           if (!sampler.alive()) throw new Error('the order sampler exited');
         } catch (error) {
           row.error = String(error?.message ?? error).slice(0, 300);

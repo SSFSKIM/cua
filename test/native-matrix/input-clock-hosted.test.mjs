@@ -2,7 +2,7 @@
 // live runs record them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {WATCH_CELLS, judgeWatches, movementsOf, orderAt, rowDecisions, summarize, summarizeWatches, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
+import {WATCH_CELLS, judgeWatches, movementsOf, orderAt, rowDecisions, summarize, summarizeWatches, voidReason, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
 
 test('the diagnosis counts each clock once a row, and tells the any-type moving alone from a typed one', () => {
   const started = 1_000;
@@ -89,4 +89,33 @@ test('the watches pass has NO VERDICT on void or failed rows, or when no restore
   assert.equal(judgeWatches({}, voided).result, 'NO VERDICT');
   const noRestore = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup' ? {...r, answer: {popUp: {restored: null}}} : r)}));
   assert.equal(judgeWatches({}, noRestore).result, 'NO VERDICT');
+});
+
+test('a row is void when no watch ran, its fixture did nothing, or another session\'s null missed the request', () => {
+  const raised = {raised: [3], menu: [], activateCall: false};
+  assert.equal(voidReason({answer: {ok: false, errorName: 'clickUnconfirmed', delivery: {postedAt: 1}}, fixtureSaw: raised}, WATCH_CELLS.guard), null,
+    'an unconfirmed click still carries its delivery');
+  assert.match(voidReason({answer: {ok: false, errorName: 'userIntervened'}, fixtureSaw: raised}, WATCH_CELLS.guard), /userIntervened/);
+  assert.equal(voidReason({answer: {ok: true, delivery: {}}, fixtureSaw: {raised: [0]}}, WATCH_CELLS.guard), 'the fixture did not raise');
+  const menu = {raised: [1], menu: ['open', 'close'], activateCall: false};
+  assert.equal(voidReason({answer: {ok: true, popUp: {}}, fixtureSaw: menu}, WATCH_CELLS.popup), null);
+  assert.equal(voidReason({answer: {ok: true, popUp: {}}, fixtureSaw: {...menu, raised: []}}, WATCH_CELLS.popup), 'the fixture did not raise');
+  assert.equal(voidReason({answer: {ok: true, popUp: {}}, fixtureSaw: {...menu, raised: []}}, WATCH_CELLS['popup-activate']), 'the fixture did not activate itself');
+  const other = {answer: {ok: true, popUp: {}}, fixtureSaw: menu, ms: 380, other: {ok: true}, nulls: [160]};
+  assert.equal(voidReason(other, WATCH_CELLS['popup-other']), null);
+  assert.equal(voidReason({...other, ms: 70}, WATCH_CELLS['popup-other']), 'no null event while the request ran');
+  assert.equal(voidReason({...other, nulls: []}, WATCH_CELLS['popup-other']), 'no null event while the request ran');
+  assert.match(voidReason({...other, other: {ok: false, errorName: 'userIntervened'}}, WATCH_CELLS['popup-other']), /other session's request failed/);
+  const post = {answer: {ok: true, popUp: {}}, fixtureSaw: {...menu, raised: [], activateCall: true}, ms: 90, nulls: [40]};
+  assert.equal(voidReason(post, WATCH_CELLS['popup-activate-post']), null);
+  assert.equal(voidReason({...post, nulls: [120]}, WATCH_CELLS['popup-activate-post']), 'no null event while the request ran');
+});
+
+test('popup-key FAILs only on a restore that ran past the person\'s keys, and notes how many stopped on them', () => {
+  const none = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup-key' && r.rep <= 3 ? {...r, answer: {popUp: {restored: null}}} : r)}));
+  const verdict = judgeWatches({}, none);
+  assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
+  assert.ok(verdict.why.includes('popup-key: 5 of 8 restores stopped on the person\'s keys, 3 never ran'));
+  const past = summarizeWatches(branchRows({spoil: r => (r.cell === 'popup-key' && r.rep === 2 ? {...r, answer: {popUp: {restored: {complete: true}}}} : r)}));
+  assert.ok(judgeWatches({}, past).why.includes('popup-key: a restore ran past the person\'s keys in 1 of 8 rows'));
 });

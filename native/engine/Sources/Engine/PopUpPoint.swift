@@ -505,22 +505,44 @@ func applyBrowserPopUpElement(_ decision: BrowserPopUpElement, role: String, app
 let browserViewActivationWatchMs: Double = 500
 
 /// #470: the watch armed just before main's delivery of a click on a Chromium view's own pop-up button with the app not
-/// frontmost: whether the app has since brought itself to the front (`activated`, `PopUpPersonSignals.activated`), the
-/// on-screen list then (`before`, nil when unread), against which what the click opened is found, and where it may lie
-/// (`near`: the button's frame, or the clicked point, widened by `popUpMenuMargin`, as #463's `PopUpTarget.near`; the
-/// bubbles open against the button's lower edge: site information's 5 pt below it, tab search's touching it, run
-/// 49255340996). No frame, nothing can be confirmed.
+/// frontmost: whether the app has since brought itself to the front, by either of two readings, each with no input of
+/// the person's since (`quiet`): NSWorkspace naming the app frontmost (`activated`, `PopUpPersonSignals.activated`), or
+/// the app's window (`appWindow`) listed over a window of the person's that was over it (`persons`, `appWindowCrossed`).
+/// The list is the reading that does not lag: NSWorkspace's `frontmostApplication` is updated only as the engine's main
+/// run loop runs (KeystrokeProbe.swift's `freshFrontmost`), and it missed the front change in a whole round of the
+/// gate's rows (4/4, run 49264674642) whose browser window the list showed over the cover. And the on-screen list then
+/// (`before`, nil when unread), against which what the click opened is found, and where it may lie (`near`: the
+/// button's frame, or the clicked point, widened by `popUpMenuMargin`, as #463's `PopUpTarget.near`; the bubbles open
+/// against the button's lower edge: site information's 5 pt below it, tab search's touching it, run 49255340996). No
+/// frame, nothing can be confirmed.
 struct BrowserViewWatch {
   let activated: () -> Bool
+  let quiet: () -> Bool
   let before: [ListedWindow]?
   let pids: Set<pid_t>
   let near: CGRect?
+  let appWindow: CGWindowID?
+  let persons: [ListedWindow]
+
+  init(activated: @escaping () -> Bool, quiet: @escaping () -> Bool, before: [ListedWindow]?, pids: Set<pid_t>, near: CGRect?,
+       appWindow: CGWindowID?, ownPid: pid_t = getpid()) {
+    (self.activated, self.quiet, self.before, self.pids, self.near, self.appWindow) = (activated, quiet, before, pids, near, appWindow)
+    persons = before.map { personWindowsAbove(appWindow, in: $0, pids: pids, ownPid: ownPid) } ?? []
+  }
+
+  /// The app's window listed over a window of the person's that was over it when the watch was armed.
+  func crossed(_ list: [ListedWindow]) -> Bool {
+    guard let appWindow, !persons.isEmpty else { return false }
+    return appWindowCrossed(persons, appWindow: appWindow, in: list) == true
+  }
 }
 
-func armBrowserViewWatch(pids: Set<pid_t>, control: CGRect?, person: PopUpPersonSignals = .live, now: @escaping () -> Double,
-                         windows: () -> [ListedWindow]?) -> BrowserViewWatch {
-  BrowserViewWatch(activated: person.activated(since: now(), pids: pids, now: now), before: windows(), pids: pids,
-                   near: control?.insetBy(dx: -popUpMenuMargin, dy: -popUpMenuMargin))
+func armBrowserViewWatch(pids: Set<pid_t>, control: CGRect?, appWindow: CGWindowID?, person: PopUpPersonSignals = .live,
+                         now: @escaping () -> Double, windows: () -> [ListedWindow]?) -> BrowserViewWatch {
+  let at = now()
+  return BrowserViewWatch(activated: person.activated(since: at, pids: pids, now: now),
+                          quiet: { person.secondsSinceInput() * 1000 > now() - at }, before: windows(), pids: pids,
+                          near: control?.insetBy(dx: -popUpMenuMargin, dy: -popUpMenuMargin), appWindow: appWindow)
 }
 
 /// #470: what a browser view's click opened in one list: a window of the app's new since the watch was armed, showing
@@ -532,7 +554,8 @@ func browserViewOpened(_ list: [ListedWindow], baseline: Set<CGWindowID>, watch:
 
 /// #470 (ruling (a), and ruling 1070: a raise in dedicated mode is recorded, never silent): after main's route delivered
 /// the click, read at once and every `popUpOpenSampleMs` for up to `browserViewActivationWatchMs`, until both are seen:
-/// whether the app brought itself to the front (once seen, it stays seen), and, in the same read, what the press opened
+/// whether the app brought itself to the front (`BrowserViewWatch`'s two readings; once seen, it stays seen), and, in
+/// the same read, what the press opened
 /// showing (`browserViewOpened`; a window that has closed again, or a read that fails, is not). Both seen: success with
 /// `popUpClick.activated` and `menuWindow`, and the note #463's carried press gives (`browserViewActivatedNote`). The
 /// front change seen with nothing opened (the coordinate click on site information came to the front and showed no bubble
@@ -546,8 +569,9 @@ func browserViewOutcome(_ watch: BrowserViewWatch, app: String, windows: () -> [
   var opened: CGWindowID?
   let started = now()
   while true {
-    if !activated { activated = watch.activated() }
-    opened = baseline.flatMap { baseline in windows().flatMap { browserViewOpened($0, baseline: baseline, watch: watch) } }
+    let list = windows()
+    if !activated { activated = watch.activated() || (list.map(watch.crossed) == true && watch.quiet()) }
+    opened = baseline.flatMap { baseline in list.flatMap { browserViewOpened($0, baseline: baseline, watch: watch) } }
     if activated, opened != nil { break }
     let ms = now() - started
     if ms >= browserViewActivationWatchMs { break }

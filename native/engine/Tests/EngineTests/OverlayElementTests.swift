@@ -489,22 +489,44 @@ final class OverlayElementTests: XCTestCase {
     XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary, ["role": kAXPopUpButtonRole, "kept": "browserView"] as NSDictionary)
   }
 
-  /// The watch after main's delivery on a fake clock: Chrome comes to the front at `frontAt` ms (never when nil), and a
-  /// window of Chrome's (`bounds`: site information's bubble by default) is listed from `openAt` ms until `closeAt` ms
-  /// (never when `openAt` is nil); the list before the click holds the browser window and the person's. The watch is
-  /// anchored at site information's button (`near`, nil for no frame); `before: false` is a list that did not read when
-  /// it was armed.
-  private func outcome(frontAt: Double?, openAt: Double?, closeAt: Double? = nil,
+  /// The watch after main's delivery on a fake clock: NSWorkspace names Chrome frontmost from `frontAt` ms (never when
+  /// nil); the browser window is listed over the person's from `crossAt` ms (never when nil); a window of Chrome's
+  /// (`bounds`: site information's bubble by default) is listed from `openAt` ms until `closeAt` ms (never when `openAt`
+  /// is nil); `quiet` false is input of the person's since the watch was armed. The list before the click holds the
+  /// person's window over the browser window. The watch is anchored at site information's button (`near`, nil for no
+  /// frame); `before: false` is a list that did not read when it was armed.
+  private func outcome(frontAt: Double?, openAt: Double?, closeAt: Double? = nil, crossAt: Double? = nil, quiet: Bool = true,
                        bounds: CGRect = CGRect(x: 521, y: 111, width: 320, height: 280), before: Bool = true,
                        near: CGRect? = CGRect(x: 526, y: 82, width: 24, height: 24), meta: inout InputMeta) -> (EngineError?, Double) {
     let bubble = ListedWindow(number: 352, owner: app, layer: 0, bounds: bounds)
     var clock = 0.0
-    let watch = BrowserViewWatch(activated: { frontAt.map { clock >= $0 } ?? false }, before: before ? [cover, browserListed] : nil, pids: [app],
-                                 near: near?.insetBy(dx: -popUpMenuMargin, dy: -popUpMenuMargin))
+    let watch = BrowserViewWatch(activated: { frontAt.map { clock >= $0 } ?? false }, quiet: { quiet }, before: before ? [cover, browserListed] : nil,
+                                 pids: [app], near: near?.insetBy(dx: -popUpMenuMargin, dy: -popUpMenuMargin), appWindow: browserWindow)
     let showing = { (openAt.map { clock >= $0 } ?? false) && (closeAt.map { clock < $0 } ?? true) }
-    let error = browserViewOutcome(watch, app: "Google Chrome", windows: { showing() ? [bubble, cover, browserListed] : [cover, browserListed] },
+    let order = { (crossAt.map { clock >= $0 } ?? false) ? [self.browserListed, self.cover] : [self.cover, self.browserListed] }
+    let error = browserViewOutcome(watch, app: "Google Chrome", windows: { (showing() ? [bubble] : []) + order() },
                                    now: { clock }, sleep: { clock += $0 }, meta: &meta)
     return (error, clock)
+  }
+
+  /// NSWorkspace's frontmost app lags the main run loop (run 49264674642: a whole round's front changes missed, 4/4): the
+  /// browser window listed over the person's is the front change too, unless the person has given input since.
+  func testTheBrowserWindowListedOverThePersonsIsTheFrontChange() {
+    var meta = freshMeta()
+    meta.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+    XCTAssertNil(outcome(frontAt: nil, openAt: 120, crossAt: 100, meta: &meta).0)
+    XCTAssertEqual(meta.note, browserViewActivatedNote(app: "Google Chrome"))
+    XCTAssertEqual(meta.wire["popUpClick"] as? NSDictionary,
+                   ["role": kAXPopUpButtonRole, "kept": "browserView", "activated": true, "menuWindow": 352] as NSDictionary)
+    var nothing = freshMeta()
+    nothing.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+    XCTAssertEqual(outcome(frontAt: nil, openAt: nil, crossAt: 100, meta: &nothing).0?.errorName, "clickUnconfirmed")
+    var person = freshMeta()
+    person.popUpClick = PopUpClickRecord(role: kAXPopUpButtonRole, kept: .browserView)
+    let (error, clock) = outcome(frontAt: nil, openAt: 120, crossAt: 100, quiet: false, meta: &person)
+    XCTAssertNil(error)
+    XCTAssertNil(person.note, "the person's input since: not the click's doing")
+    XCTAssertEqual(clock, browserViewActivationWatchMs)
   }
 
   /// Dedicated mode, Chrome behind: the element click is delivered by main's route, and once Chrome has brought itself to

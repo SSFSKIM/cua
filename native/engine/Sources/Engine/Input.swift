@@ -817,7 +817,7 @@ extension Engine {
                                              frontmost: frontmost)
           if try applyBrowserPopUpElement(decision, role: role, app: app.displayName, meta: &meta) {
             browserViewWatch = armBrowserViewWatch(pids: pids, control: target.entry.frame ?? frame(of: target.element),
-                                                   now: monotonicMilliseconds, windows: onScreenWindowListRead)
+                                                   appWindow: pointing.windowID, now: monotonicMilliseconds, windows: onScreenWindowListRead)
           }
         }
         // #258 (ruling 1170): in the frontmost app, a web page's text field whose point hits the field itself is synthesized
@@ -1133,7 +1133,7 @@ extension Engine {
         let activationPids: Set<pid_t> = [appPid, owner]
         let browserViewWatch = browserViewWatchApplies(meta.popUpClick, frontmost: { frontmostPid().map(activationPids.contains) == true })
           ? armBrowserViewWatch(pids: activationPids, control: pointerHit.flatMap { frame(of: $0) } ?? CGRect(origin: placed.point, size: .zero),
-                                now: monotonicMilliseconds, windows: onScreenWindowListRead) : nil
+                                appWindow: windowID, now: monotonicMilliseconds, windows: onScreenWindowListRead) : nil
         try armingSettle(&meta, acted: { context.connection.markActed(app) }) { meta in
           try recordingRouteAdvice(route, app: app, meta: &meta) { meta in
             try signposted("click.deliver") { try deliverClick(target, route: route, button: button, count: count, activation: activation, activations: heldActivations,

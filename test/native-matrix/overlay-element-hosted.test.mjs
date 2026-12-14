@@ -2,11 +2,11 @@
 // what every counted row needs of the run's readings, on rows shaped as the live run records them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FRONT_NOTE, cells, judgeCells, measured, routeKey, rowFailures} from '../../scripts/native-matrix/overlay-element-hosted.mjs';
+import {FRONT_NOTE, cells, chromeFront, judgeCells, measured, routeKey, rowFailures} from '../../scripts/native-matrix/overlay-element-hosted.mjs';
 
 const still = {windows: {firstAbove: null, aboveAtEnd: false, appFirstAbove: null, appAboveAtEnd: false}, front: {transient: false, endChanged: false}, key: {changed: false}};
 const raised = {windows: {firstAbove: 30, aboveAtEnd: true, appFirstAbove: 30, appAboveAtEnd: true}, front: {transient: false, endChanged: false}, key: {changed: false}};
-const fronted = {...raised, front: {transient: true, endChanged: true}};
+const fronted = {...raised, front: {before: 'com.apple.TextEdit', transient: true, endChanged: true, off: [[90, 'com.google.Chrome']], end: 'com.google.Chrome'}};
 const note = 'Google Chrome\'s menu or panel is open, but opening it brought Google Chrome to the front over the person\'s window, and cua does not take the front back from an app. Tell the person if that is in their way.';
 const overlayRow = (kind, how, over = {}) => ({cell: `${kind}/shared-behind/${how}`, kind, how, mode: 'shared-behind', rep: 1, effect: 'taken', ...still,
   answer: {ok: true, route: 1, posted: true, overlayClick: {kind: kind === 'omnibox' ? 'omniboxPopup' : 'permissionBubble', by: how === 'element' ? 'element' : 'axHit',
@@ -57,8 +57,12 @@ test('a dedicated toolbar row passes delivered with Chrome\'s coming to the fron
   assert.deepEqual(rowFailures(stated, 'frontStated'), []);
   const silent = {...stated, answer: {ok: true, route: 3, popUpClick: {role: 'AXPopUpButton', kept: 'browserView'}}};
   assert.equal(rowFailures(silent, 'frontStated').length, 1, 'main\'s silent ok');
-  assert.match(rowFailures(silent, 'frontStated')[0], /^front changed, not stated/);
-  assert.deepEqual(rowFailures({...stated, ...still}, 'frontStated'), ['stated, front unchanged']);
+  assert.match(rowFailures(silent, 'frontStated')[0], /^Chrome came to the front, not stated/);
+  assert.deepEqual(rowFailures({...stated, ...still}, 'frontStated'), ['stated, Chrome not seen in front']);
+  // Another app in front, or a read that failed, is no evidence that Chrome came forward.
+  const finder = {...stated, front: {before: 'com.apple.TextEdit', transient: true, endChanged: true, off: [[90, 'com.apple.finder']], end: 'com.apple.finder'}};
+  assert.equal(chromeFront(finder), false);
+  assert.deepEqual(rowFailures(finder, 'frontStated'), ['stated, Chrome not seen in front']);
 });
 
 test('an ordinary row passes taken by main\'s route, with neither overlay nor pop-up record', () => {

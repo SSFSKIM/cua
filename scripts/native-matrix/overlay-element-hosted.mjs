@@ -73,9 +73,14 @@ const bundleOf = asn => (sh('/usr/bin/lsappinfo', ['info', '-only', 'bundleid', 
 /// The frontmost app as LaunchServices answers it, read back to back for `ms`: each change as [epoch ms, ASN].
 async function sampleFront(ms) {
   const out = [], start = Date.now();
-  let last = null, reads = 0;
-  while (Date.now() - start < ms) { const a = await frontAsn(); reads++; if (a !== last) { out.push([Date.now(), a]); last = a; } }
-  return {changes: out, reads};
+  let last = null, reads = 0, failed = 0;
+  while (Date.now() - start < ms) {
+    const a = await frontAsn();
+    if (!a) { failed++; continue; }  // a read that failed tells nothing of the front
+    reads++;
+    if (a !== last) { out.push([Date.now(), a]); last = a; }
+  }
+  return {changes: out, reads, failed};
 }
 export const p50 = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const p90 = xs => { const s = xs.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.ceil(s.length * 0.9) - 1)] : null; };
@@ -85,7 +90,7 @@ const SCRIPT = `<script>(() => { const load = Math.random().toString(36).slice(2
 const send = (type, extra) => navigator.sendBeacon('/ev', JSON.stringify({load, origin: location.origin, path: location.pathname, type, t: Date.now(), ...extra}));
 const idOf = t => { const e = t && t.closest ? t.closest('[id]') : null; return e ? e.id : (t && t.tagName) || null; };
 for (const k of ['pointerdown', 'mousedown', 'click', 'focusin', 'submit']) document.addEventListener(k, e => send(k, {id: idOf(e.target), trusted: e.isTrusted}), true);
-const run = c => { if (c.startsWith('goto:')) location.replace(c.slice(5)); };
+const run = c => { if (c.startsWith('goto:')) location.replace(c.slice(5)); else if (c === 'perm') perm(); };
 (async () => { for (;;) { try { const r = await fetch('/cmd?load=' + load, {cache: 'no-store'}); const j = await r.json(); if (j.cmd) run(j.cmd); } catch (e) { await new Promise(r => setTimeout(r, 500)); } } })();
 document.addEventListener('prerenderingchange', () => send('activated', {}));
 const perm = () => navigator.permissions.query({name: 'midi'}).then(p => { send('perm', {state: p.state}); p.onchange = () => send('perm', {state: p.state}); }).catch(e => send('perm', {error: String(e)}));
@@ -216,6 +221,8 @@ const tally = xs => { const m = new Map(); for (const x of xs) m.set(x, (m.get(x
 export const measured = r => !r.problem && !r.exception && Boolean(r.answer);
 const raisedAny = r => r.windows?.firstAbove != null || r.windows?.aboveAtEnd === true || r.windows?.appFirstAbove != null || r.windows?.appAboveAtEnd === true;
 const frontChanged = r => r.front?.transient === true || r.front?.endChanged === true;
+/// Chrome itself seen frontmost after the click (not any change: another app, or a read that failed).
+export const chromeFront = r => (r.front?.off ?? []).some(x => x[1] === 'com.google.Chrome') || r.front?.end === 'com.google.Chrome';
 /// The route an ordinary click took, which must be main's: its route and plan.
 export const routeKey = r => `${answerKey(r.answer)} ${r.answer?.elementClick ? `${r.answer.elementClick.plan}:${r.answer.elementClick.reason}` : '-'}${r.answer?.pressRoute ? ` ${r.answer.pressRoute}` : ''}`;
 
@@ -249,9 +256,9 @@ export function rowFailures(row, bar, mainRoutes = null) {
       if (!a.ok) f.push(`answered ${answerKey(a)}`);
       if (row.effect !== 'taken') f.push(`effect ${row.effect}`);
       const stated = a.popUpClick?.kept === 'browserView' && a.popUpClick?.activated === true && FRONT_NOTE.test(a.note ?? '');
-      if (frontChanged(row) && !stated) f.push(`front changed, not stated (popUpClick ${JSON.stringify(a.popUpClick ?? null)}, note ${JSON.stringify(a.note ?? null)})`);
-      if (!frontChanged(row) && stated) f.push('stated, front unchanged');
-      if (!frontChanged(row) && !stated) f.push('front unchanged (the stage did not show the raise)');
+      if (chromeFront(row) && !stated) f.push(`Chrome came to the front, not stated (popUpClick ${JSON.stringify(a.popUpClick ?? null)}, note ${JSON.stringify(a.note ?? null)})`);
+      if (!chromeFront(row) && stated) f.push('stated, Chrome not seen in front');
+      if (!chromeFront(row) && !stated) f.push('Chrome not seen in front (the stage did not show the raise)');
       break;
     }
     case 'unchanged': {
@@ -496,7 +503,8 @@ async function session({label, cellList, out, only}) {
           } else {
             pick = asPick(toolbarNode(cell.kind === 'siteinfo' ? /^view site information$/i : /^tab search$/i)(sky));
             if (!pick) row.toolbar = sky.nodes.filter(x => big(x.frame) && x.frame.y < wf.y + 130).map(x => [x.role, nodeLabel(x).slice(0, 60)]).slice(0, 40);
-            if (ov.popup) row.overlayBefore = {n: ov.popup.n, layer: ov.popup.layer, bounds: ov.popup.bounds};
+            // A clean start: no window of Chrome's over the browser window, so one after the click is what it opened.
+            if (ov.popup) { row.overlayBefore = {n: ov.popup.n, layer: ov.popup.layer, bounds: ov.popup.bounds}; row.problem = 'a window of Chrome\'s was over the browser window before the click'; continue; }
           }
           if (!pick) { row.problem = 'no item in the observation'; continue; }
           if (cell.how === 'element' && pick.token == null) { row.problem = 'the item has no token'; continue; }
@@ -539,8 +547,16 @@ async function session({label, cellList, out, only}) {
             end: bundleOf(fr.changes.at(-1)?.[1] ?? asn0)};
           row.front.transient = row.front.off.length > 0;
           row.front.endChanged = row.front.end !== row.front.before;
+          row.front.failed = fr.failed;
           if (row.front.before !== 'com.apple.TextEdit') { row.problem = `the cover was not frontmost before the click (${row.front.before})`; continue; }
+          if (fr.reads < 10) { row.problem = `the front read ${fr.reads} times`; continue; }
+          // The watch must have listed the browser window and the cover together, and read the person's windows.
+          const order0 = (watch.samples ?? []).find(x => Array.isArray(x[3]))?.[3] ?? [];
+          if (row.coverWin < 0 || !order0.includes(row.targetWin) || !order0.includes(row.coverWin)) {
+            row.problem = `the watch did not list the browser window and the cover (${row.targetWin}, ${row.coverWin})`; continue;
+          }
           const ps = (watch.personSamples ?? []).filter(x => x[1] !== null || x[2] !== null);
+          if (!ps.length) { row.problem = 'the person\'s windows did not read'; continue; }
           const fk = f => (Array.isArray(f) ? f.map(Math.round).join(',') : String(f));
           row.key = {samples: ps.length, changed: ps.some(x => fk(x[1]) !== fk(ps[0][1]) || fk(x[2]) !== fk(ps[0][2])), changes: ps.slice(1, 6)};
           const offset = t0 - watchT0;
@@ -555,10 +571,19 @@ async function session({label, cellList, out, only}) {
             const l = row.after.loads.find(x => /\/results/.test(x));
             row.effect = l ? (l.replace(/^https?:\/\/[^/]+/, '') === pick.path ? 'taken' : `wrongRow:${l.replace(/^https?:\/\/[^/]+/, '')}`) : row.after.overlay ? 'nothing' : 'dismissed';
           } else if (cell.kind === 'permission') {
-            const st = [...ev].reverse().find(e => e.type === 'perm' && e.state && e.state !== 'prompt')?.state ?? null;
+            // The origin's permission state queried again after the click: a dismissed prompt rejects the request as Block
+            // does, but leaves the state `prompt` (the review of 6c0acc11..0890d9ad, item 5).
+            const pm = page.events.length;
+            page.send('perm');
+            let queried = null;
+            for (let i = 0; i < 30 && queried == null; i++) {
+              queried = page.events.slice(pm).find(e => e.type === 'perm' && (e.state || e.error)) ?? null;
+              if (queried == null) await sleep(100);
+            }
             const req = ev.find(e => e.type === 'req');
-            row.permission = {state: st, request: req ? (req.ok ? 'granted' : req.error) : null};
-            const got = st === 'granted' || req?.ok ? 'allow' : st === 'denied' || req?.error === 'NotAllowedError' ? 'block' : null;
+            row.permission = {state: queried?.state ?? null, queryError: queried?.error ?? null, request: req ? (req.ok ? 'granted' : req.error) : null};
+            if (!queried?.state) { row.problem = 'the permission state did not read after the click'; continue; }
+            const got = queried.state === 'granted' ? 'allow' : queried.state === 'denied' ? 'block' : null;
             row.effect = got == null ? (row.after.overlay ? 'nothing' : 'dismissed') : got === pick.want ? 'taken' : `wrongRow:${got}`;
           } else if (cell.kind === 'ordinary') {
             row.effect = ev.some(e => e.type === 'click' && e.id === 'b1') ? 'taken' : 'nothing';

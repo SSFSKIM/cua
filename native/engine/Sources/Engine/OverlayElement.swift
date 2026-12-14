@@ -22,7 +22,8 @@ import Foundation
 // (`OverlayKind.rowRoles`), never its list or dialog (finding 2); its window must be listed on screen now, the app's, over
 // the observed window at its layer, and read as the same kind (`overlayKind`); its live role, label and frame must be the
 // token's recorded ones (finding 1: the label parts against the lineage's `ElementIdentity`, its type-tagged value
-// decoded, `identityLabel`), and it must not read disabled. Any of these failing refuses with nothing sent. Findings 4
+// decoded, `identityLabel`, and against the screenshot's record of it where that holds it), and it must not read
+// disabled. Any of these failing refuses with nothing sent. Findings 4
 // and 5 (a descendant at the point, the hit-test's budget) do not arise: the press goes to the token's element itself,
 // and no hit-test is taken. Other overlays (a `<datalist>`, tab search's or a bubble's rows) keep main's route.
 
@@ -40,6 +41,10 @@ struct OverlayElementFacts<Element> {
   /// The observed window's number and the app's windows listed with its screenshot (nil when unread).
   let observedWindow: CGWindowID?
   let listedThen: [ListedWindow]?
+  /// The screenshot's record of the element (found by its handle; nil when the record does not hold it): the label the
+  /// observation showed, which a readiness refresh of the token's entry (`Lineage.resolve`'s `refreshFromHandle`, ruling
+  /// 772) does not replace, as it replaces the entry's identity (the review of 6c0acc11..0890d9ad, item 2).
+  var recorded: ScreenshotNode<Element>? = nil
 }
 
 /// #470's first test, in memory: a Chromium-family app's element whose own window is known and is not the observed one.
@@ -93,15 +98,17 @@ func overlayIdentityLabelsAgree<Element>(_ identity: ElementIdentity, element: E
 }
 
 /// The token's element read now against what the token recorded: alive, its recorded role, its recorded label
-/// (`overlayIdentityLabelsAgree`), its frame within `stalePointFrameTolerance` of the recorded one moved by its window's
-/// move (`shift`), and enabled (or no AXEnabled at all); the first that fails, nil when all hold. Read for the decision
-/// and again just before the press (`OverlayTarget.identity`).
+/// (`overlayIdentityLabelsAgree`) and, where the screenshot's record holds it, the label the observation showed
+/// (`overlayLabelsAgree`, #453's strict comparison), its frame within `stalePointFrameTolerance` of the recorded one moved
+/// by its window's move (`shift`), and enabled (or no AXEnabled at all); the first that fails, nil when all hold. Read
+/// for the decision and again just before the press (`OverlayTarget.identity`).
 func overlayElementIdentityRefusal<Element>(_ element: Element, identity: ElementIdentity, frame recorded: CGRect?, shift: CGVector,
-                                            reads: OverlayReads<Element>) -> OverlayRefusal? {
+                                            node: ScreenshotNode<Element>? = nil, reads: OverlayReads<Element>) -> OverlayRefusal? {
   let stale = reads.stale
   guard !stale.isGone(element) else { return .gone }
   guard stale.role(element) == identity.role else { return .roleChanged }
   guard overlayIdentityLabelsAgree(identity, element: element, reads: stale) else { return .labelChanged }
+  if let node, node.role != identity.role || !overlayLabelsAgree(node, reads: stale) { return .labelChanged }
   guard let recorded, let frame = stale.frame(element),
         frameDistance(frame, recorded.offsetBy(dx: shift.dx, dy: shift.dy)) <= stalePointFrameTolerance else { return .frameMoved }
   switch reads.enabled(element) {
@@ -142,14 +149,15 @@ func overlayElementPoint<Element>(_ facts: OverlayElementFacts<Element>, path: [
   }
   let element = facts.element
   let recordedFrame = facts.frame
-  if let why = overlayElementIdentityRefusal(element, identity: identity, frame: recordedFrame, shift: shift, reads: reads) {
+  let node = facts.recorded
+  if let why = overlayElementIdentityRefusal(element, identity: identity, frame: recordedFrame, shift: shift, node: node, reads: reads) {
     return refuse(why)
   }
   let row = ScreenshotNode(element: element, role: identity.role, title: identity.title, description: identity.description,
                            subrole: identity.subrole, value: nil, editableAncestor: nil, labelsUnread: [], frame: recordedFrame ?? .zero,
                            shown: recordedFrame, depth: max(0, path.count - 1), subtreeRecorded: true)
   return .deliver(OverlayTarget(kind: kind, window: window, by: .element, row: row, shift: shift, identity: { reads in
-    overlayElementIdentityRefusal(element, identity: identity, frame: recordedFrame, shift: shift, reads: reads)
+    overlayElementIdentityRefusal(element, identity: identity, frame: recordedFrame, shift: shift, node: node, reads: reads)
   }))
 }
 
@@ -198,7 +206,8 @@ extension Engine {
     guard overlayElementCandidate(path) != nil else { return false }
     let reads = OverlayReads<AXUIElement>.live
     let facts = OverlayElementFacts(element: target.element, identity: target.entry.identity, frame: target.entry.frame, window: pointing.windowID,
-                                    windowFrame: pointing.windowFrame, observedWindow: screenshot?.windowNumber, listedThen: screenshot?.windowsListed)
+                                    windowFrame: pointing.windowFrame, observedWindow: screenshot?.windowNumber, listedThen: screenshot?.windowsListed,
+                                    recorded: screenshot?.nodes.first { CFEqual($0.element, target.element) })
     let decision = signposted("click.overlayElement") {
       overlayElementPoint(facts, path: path, chromium: chromium, pids: [appPid, target.owner], windowsNow: onScreenWindowListRead, reads: reads)
     }

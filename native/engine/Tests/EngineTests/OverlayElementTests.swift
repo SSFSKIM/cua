@@ -312,6 +312,27 @@ final class OverlayElementTests: XCTestCase {
     XCTAssertEqual(refusal(decide(unread)), .labelChanged, "a title recorded as text that reads null now")
   }
 
+  /// The review of 6c0acc11..0890d9ad, item 2: a readiness refresh (`refreshFromHandle`) replaces the token's identity
+  /// with what its handle reads then, so the label the observation showed is read from the screenshot's record of the
+  /// element too: a suggestion relabelled in place since the observation is refused even when the refreshed identity
+  /// agrees with it; the record agreeing delivers.
+  func testARowRelabelledSinceTheObservationIsRefusedThoughTheIdentityWasRefreshed() {
+    let row = omniboxRow()
+    let shown = row.node.value
+    row.node.value = "probe470 page http://127.0.0.1:49186/results-alpha location from history, 4 of 4"
+    let refreshed = identity("AXStaticText", title: "", description: "", value: row.node.value! as CFString)
+    func record(_ value: String?) -> ScreenshotNode<Node> {
+      ScreenshotNode(element: row.node, role: "AXStaticText", title: "", description: "", subrole: nil, value: value, editableAncestor: nil,
+                     labelsUnread: [], frame: rowFrame, shown: rowFrame, depth: 7, subtreeRecorded: true)
+    }
+    var facts = self.facts(row, identity: refreshed)
+    XCTAssertNotNil(deliver(decide(row, facts)), "the refreshed identity alone agrees")
+    facts.recorded = record(shown)
+    XCTAssertEqual(refusal(decide(row, facts)), .labelChanged)
+    facts.recorded = record(row.node.value)
+    XCTAssertNotNil(deliver(decide(row, facts)))
+  }
+
   /// The identity keeps no null (the walk decodes a null slot as none): a part recorded as none that reads null now is
   /// passed over, like with like, and the others still compare; a row with nothing compared is refused.
   func testANullPartRecordedAsNoneIsPassedOver() {

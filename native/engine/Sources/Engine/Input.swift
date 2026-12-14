@@ -135,6 +135,9 @@ struct InputMeta {
   /// #616 (rulings 1291, 1299): an `inputSourceChanged` stop after a key down went out: {0, the whole text}, no number
   /// cua could confirm. `entered` is then absent. Never for a concealed request.
   var enteredRange: (low: Int, high: Int)?
+  /// SPIKE #186 ONLY (branch spike/186-midswitch, never merged): what had been posted when the source check saw the
+  /// switch, for the hosted mid-switch cell to compare with the field. A diagnostic; no answer depends on it.
+  var stopPosted: [String: Any]?
   /// #602 (ruling 1260): the engine's positive record that the request stopped before any of its input went out: no key,
   /// no ⌘V or Return, no value write (a scroll, an activation or a focus step may have run). Set only where the engine
   /// knows it, by the stretch of the request that threw, never inferred from a null `startedAt`, which also reads null on
@@ -272,6 +275,7 @@ struct InputMeta {
     if let entered { wire["entered"] = entered }
     if let concealedRefusal { wire["concealedRefusal"] = concealedRefusal.rawValue }
     if let enteredRange { wire["enteredRange"] = ["low": enteredRange.low, "high": enteredRange.high] }
+    if let stopPosted { wire["stopPosted"] = stopPosted }  // SPIKE #186 only
     if beforeInput { wire["beforeInput"] = true }
     // Only once keys were posted: a refusal before them claims nothing about where keys went.
     if let keyTargetCutOff, startedAt != nil { wire["keyTargetCutOff"] = ["pid": Int(keyTargetCutOff)] }
@@ -623,6 +627,10 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
   var entered = 0
   var downPosted = false  // the current unit's key down went out
   var keyed = false
+  // SPIKE #186 only: the current unit's size, the last event kind posted and how many events went out.
+  var currentConsumed = 0
+  var lastKind: KeyEvent.Kind?
+  var eventsPosted = 0
   var stop: EnteredCount?
   defer {
     if !concealed {
@@ -637,10 +645,13 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
     for (index, unit) in units.enumerated() {
       try beforeUnit(index)
       try checkIntervention()
+      currentConsumed = unit.consumed
       for spec in unit.events {
         try checkSource(entered, total)
         guard meta.posting({ post(spec) }) else { throw EngineError(name: "eventCreationFailed", "A key event could not be created.") }
         keyed = true
+        eventsPosted += 1
+        lastKind = spec.kind
         if spec.kind == .down { downPosted = true }
         pause()
       }
@@ -650,6 +661,17 @@ func keyText(_ units: [TypedUnit], concealed: Bool, checkSource: (_ entered: Int
     try checkSource(entered, total)
   } catch is InputSourceChange {
     if !keyed { meta.beforeInput = true }
+    // SPIKE #186 only: the posting state at the check that saw the switch.
+    let kindName: String
+    switch lastKind {
+    case nil: kindName = "none"
+    case .flags?: kindName = "flags"
+    case .down?: kindName = "down"
+    case .up?: kindName = "up"
+    case .restore?: kindName = "restore"
+    }
+    meta.stopPosted = ["whole": entered, "keyDowns": entered + (downPosted ? currentConsumed : 0), "midUnit": downPosted,
+                       "lastKind": kindName, "events": eventsPosted, "seenAt": Int(unixMilliseconds())]
     stop = entered == 0 && !downPosted ? .nothing : .unconfirmed
     throw inputSourceChanged(stop!, total: total, concealed: concealed)
   } catch {

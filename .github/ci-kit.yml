@@ -520,6 +520,30 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/native-matrix/type-speed-hosted.mjs --out type-speed-out --long 10
     artifacts: ["type-speed-out/**"]
+  # SPIKE #186 (branch spike/186-midswitch only, never merged; scripts/native-matrix/midswitch-hosted.mjs): the input
+  # source switched to Korean 2-Set in the middle of a keyed type_text in TextEdit, the Electron fixture and Chrome for
+  # Testing, the field read back against what the engine had posted when its check saw the switch. No verdict.
+  # Dispatch only: `ci-gate <sha> --gates midswitch-186`.
+  - name: midswitch-186
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 60
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "midswitch-186: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      # A short name: the engine's socket under the home must fit sun_path's 103 characters.
+      H=$(mktemp -d "$RUNNER_TEMP/cua-ms.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/midswitch-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/native-matrix/midswitch-hosted.mjs --out midswitch-out ${MIDSWITCH_SAMPLES:+--samples "$MIDSWITCH_SAMPLES"}
+    artifacts: ["midswitch-out/**"]
   # #664: input to a window on another Space or a minimized page refused, value presses confirmed, live
   # (scripts/native-matrix/space-minimized-hosted.mjs): the Electron fixture's tab row clicked by token on screen (the
   # selected tab, a tab whose click does nothing, an unselected tab), minimized (refused; an AppKit checkbox in a

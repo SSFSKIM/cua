@@ -16,8 +16,11 @@
 //       "x" down and up; a click: a left down and up at x,y, which moves the cursor there; a move: the cursor moved 40 pt
 //       right of x,y by mouse-moved events); answers at once
 //   {"op":"posted"}                                   the posts made so far, each with its Unix ms
-//   {"op":"make","what":"hidSource|sessionSource|privateSource|nilEvent|nsAppKit|nsMouse"}  the object made and dropped,
-//       nothing posted: which of the engine's own calls posts the HID state's null event (#695's diagnosis)
+//   {"op":"make","what":"hidSource|sessionSource|privateSource|nilEvent|nsAppKit|nsMouse|postToPid","pid":n}  the object
+//       made and dropped, nothing posted (`postToPid`: an application-defined event, which no app acts on, posted to `pid`
+//       as the engine posts route 3's events): which of the engine's own calls brings the HID state's null event
+//   {"op":"mark"}                                     now, on the clock the movements are answered on (Unix ms by this
+//       tool's one reading of the offset: the job's wall clock drifts from it by tens of ms over a run)
 //   {"op":"cursor"}                                   the cursor's location
 //   {"op":"window","pid":n}                           the pid's largest on-screen layer-0 window's bounds and number
 //   {"op":"place","pid":n,"frame":[x,y,w,h]}          the pid's focused window moved and sized through accessibility
@@ -150,6 +153,12 @@ func make(_ q: [String: Any]) -> [String: Any] {
   case "nsAppKit":
     made = NSEvent.otherEvent(with: .appKitDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: 0xC0000), timestamp: 0,
                               windowNumber: 0, context: nil, subtype: 1, data1: 0, data2: 0)?.cgEvent != nil
+  case "postToPid":
+    guard let pid = (q["pid"] as? NSNumber)?.int32Value,
+          let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                         subtype: 0, data1: 0, data2: 0)?.cgEvent else { return ["error": "args"] }
+    event.postToPid(pid)
+    made = true
   case "nsMouse":
     made = NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 500, y: 500), modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                               eventNumber: 1, clickCount: 1, pressure: 1)?.cgEvent != nil
@@ -198,6 +207,7 @@ while let line = readLine() {
   case "post": emit(post(q))
   case "posted": emit(["posts": postLock.withLock { posts }])
   case "make": emit(make(q))
+  case "mark": emit(["at": r1(uptimeMs() + unixOffset)])
   case "cursor": emit(cursor())
   case "window": emit(windowOf(q))
   case "place": emit(place(q))

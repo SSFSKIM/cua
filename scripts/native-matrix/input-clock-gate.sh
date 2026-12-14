@@ -1,6 +1,8 @@
 #!/bin/sh
 # The input-clock gates (#695; ./input-clock-hosted.mjs) on a GitHub-hosted runner.
-#   diagnose  this checkout's engine built and approved in a disposable home, then every action's clock movements
+#   diagnose  main's engine (built by main's own checkout, a worktree at BASE) approved in a disposable home, then every
+#             action's clock movements: the engine's own actions as main has them (#695 changes what the watches read,
+#             not what the engine posts)
 #   watches   main's engine (built by main's own checkout, a worktree at BASE, the commit this fix branched from) and this
 #             checkout's, each built and approved in a home of its own, each running the watches' cells with this
 #             checkout's harness, then the timing cell again on each in turn (#192), then the two judged. The engines
@@ -9,7 +11,7 @@
 #   sh scripts/native-matrix/input-clock-gate.sh diagnose|watches
 set -eu
 PASS="$1"
-BASE=6c0acc11e0684a184641f75223737e3e42af77a2  # #695's base (main with #420)
+BASE=97ac3d7f35983423441b49115371b242ff9bbbc1  # #695's base (main with #470)
 OUT="$PWD/input-clock-out"
 node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
 while IFS= read -r line; do
@@ -32,15 +34,15 @@ engine() {
   approve "$1" "$H"
   echo "$H"
 }
+MAIN="$RUNNER_TEMP/ic-main"
+git worktree add --detach "$MAIN" "$BASE"
+ln -s "$PWD/node_modules" "$MAIN/node_modules"
 case "$PASS" in
   diagnose)
-    HB=$(engine "$PWD" branch)
-    HOME="$HB" node scripts/native-matrix/input-clock-hosted.mjs diagnose --out "$OUT/diagnose"
+    HM=$(engine "$MAIN" main)
+    HOME="$HM" node scripts/native-matrix/input-clock-hosted.mjs diagnose --out "$OUT/diagnose"
     ;;
   watches)
-    MAIN="$RUNNER_TEMP/ic-main"
-    git worktree add --detach "$MAIN" "$BASE"
-    ln -s "$PWD/node_modules" "$MAIN/node_modules"
     HM=$(engine "$MAIN" main)
     HOME="$HM" node scripts/native-matrix/input-clock-hosted.mjs watches --label main --out "$OUT/watches-main" || true
     HB=$(engine "$PWD" branch)

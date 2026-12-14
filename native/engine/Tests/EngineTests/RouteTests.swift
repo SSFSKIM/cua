@@ -480,6 +480,25 @@ final class ActivationGuardTests: XCTestCase {
     XCTAssertEqual(seam.reactivated.count, 2, "nothing after the window")
   }
 
+  /// #695: the refusal's watch reads the person's input from the refusal on (`PersonInput`): the cursor moved since ends
+  /// it with nothing put back; the cursor where it was at the refusal, or input before it, leaves it repairing.
+  func testTheRefusalsWatchReadsThePersonFromTheRefusalOn() throws {
+    for (label, movedAfter, ends) in [("moved since the refusal", true, true), ("moved before it", false, false)] {
+      let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
+      seam.cursorLocation = CGPoint(x: 500, y: 400)
+      if !movedAfter { seam.onFrontmostRead = { seam.cursorLocation = CGPoint(x: 560, y: 400) } }  // from the guard's first read on
+      seam.secondsSincePersonInput = 0.5  // a key half a second before: before the refusal
+      let watches = AfterActionWatches()
+      XCTAssertThrowsError(try activation(seam).activate(refusalWatch: watches))
+      XCTAssertTrue(watches.watching, label)
+      if movedAfter { seam.cursorLocation = CGPoint(x: 540, y: 400) }
+      seam.frontmost = target
+      seam.advance(15)
+      XCTAssertEqual(seam.reactivated, ends ? [user] : [user, user], label)
+      XCTAssertEqual(watches.watching, !ends, label)
+    }
+  }
+
   /// The watch after a refusal is the after-action watch, so the next request's cancel ends it before it repairs.
   func testTheNextRequestCancelsTheRefusalsWatch() {
     let seam = GuardSeam(frontmost: user, frontmostAfterPost: target, reactivationTakesFront: true)
@@ -803,7 +822,7 @@ final class ClickDeliveryTests: XCTestCase {
   /// undone. The raise is left, reported.
   func testAPersonsInputSinceTheClickStopsTheRepairsAfterTheRelease() throws {
     let seam = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
-    seam.secondsSinceInput = 0.01
+    seam.secondsSincePersonInput = 0.01
     var meta = meta()
     try click(seam, meta: &meta)
     let delivery = try XCTUnwrap(meta.delivery)
@@ -811,6 +830,30 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertFalse(delivery.repairedAfterRelease)
     XCTAssertTrue(delivery.raiseLeft)
     XCTAssertEqual(seam.repairsOutsideHold, 0)
+  }
+
+  /// #695: the person's move since the click (the cursor more than `personMoveTolerance` from where it was as the
+  /// events went) stops the repairs after the release as their input does; a smaller move, a move before the events,
+  /// and an event of none of the person's kinds (the system's null event at the engine's own request) do not.
+  func testTheCursorMovedSinceTheClickStopsTheRepairsAndNothingElseDoes() throws {
+    let at = CGPoint(x: 500, y: 400)
+    let cases: [(String, (GuardSeam) -> Void, Bool)] = [
+      ("moved since the events", { seam in seam.onFrontmostRead = { if seam.clock >= 100 { seam.cursorLocation = CGPoint(x: 520, y: 400) } } }, true),
+      ("moved under the tolerance", { seam in seam.onFrontmostRead = { if seam.clock >= 100 { seam.cursorLocation = CGPoint(x: 502, y: 402) } } }, false),
+      ("moved before the events", { seam in seam.onFrontmostRead = { if seam.clock < 40 { seam.cursorLocation = CGPoint(x: 560, y: 400) } } }, false),
+      ("the null event", { seam in seam.secondsSincePersonInput = secondsSinceLatestPersonInput { $0.rawValue == 0 ? 0.005 : 1_000 } }, false),
+    ]
+    for (label, scene, stops) in cases {
+      let seam = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample >= 3 })
+      seam.cursorLocation = at
+      scene(seam)
+      var meta = meta()
+      try click(seam, meta: &meta)
+      let delivery = try XCTUnwrap(meta.delivery)
+      XCTAssertEqual(delivery.personInput, stops, label)
+      XCTAssertEqual(delivery.repairedAfterRelease, !stops, label)
+      XCTAssertEqual(seam.repairsOutsideHold > 0, !stops, label)
+    }
   }
 
   /// A restore that blocks past the cap (an AXRaise waiting out its timeout): the guard ends there, on what the order
@@ -1469,7 +1512,7 @@ final class ClickDeliveryTests: XCTestCase {
     input.targetAbove = false
     let inputConnection = ConnectionState(id: 7, fd: -1)
     _ = try click(input, on: inputConnection)
-    input.secondsSinceInput = 0.005
+    input.secondsSincePersonInput = 0.005
     input.targetAbove = true
     input.advance(deliveryRepairWindowMs)
     XCTAssertEqual(input.raises, 0)
@@ -1484,6 +1527,33 @@ final class ClickDeliveryTests: XCTestCase {
     third.advance(deliveryRepairWindowMs)
     XCTAssertEqual(third.reactivated, [])
     XCTAssertNil(thirdConnection.afterAction.wire)
+  }
+
+  /// #695: the person's move since the click ends the watch as their input does (`PersonInput`, the cursor read as the
+  /// events went), with no repair; an event of none of the person's kinds (the system's null event, which the engine's
+  /// next request on another connection makes) leaves the raise repaired.
+  func testTheCursorMovedSinceTheClickEndsTheWatchAndTheNullEventDoesNot() throws {
+    let moved = GuardSeam(frontmost: user)
+    moved.targetAbove = false
+    moved.cursorLocation = CGPoint(x: 500, y: 400)
+    let movedConnection = ConnectionState(id: 7, fd: -1)
+    _ = try click(moved, on: movedConnection)
+    moved.cursorLocation = CGPoint(x: 540, y: 380)
+    moved.targetAbove = true
+    moved.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(moved.raises, 0, "the person's move: their order is theirs")
+    XCTAssertNil(movedConnection.afterAction.wire)
+
+    let null = GuardSeam(frontmost: user)
+    null.targetAbove = false
+    null.cursorLocation = CGPoint(x: 500, y: 400)
+    let nullConnection = ConnectionState(id: 8, fd: -1)
+    _ = try click(null, on: nullConnection)
+    null.secondsSincePersonInput = secondsSinceLatestPersonInput { $0.rawValue == 0 ? 0.001 : 1_000 }
+    null.targetAbove = true
+    null.advance(15)
+    XCTAssertEqual(null.raises, 1, "the null event is not the person's: the raise is repaired")
+    XCTAssertEqual(nullConnection.afterAction.wire?["repairs"] as? Int, 1)
   }
 
   private func lockedEngine() -> Engine {
@@ -1921,14 +1991,12 @@ final class GuardSeam {
   /// When set, the window order the guards read: whether the target's window is above the user's. A raise of the
   /// user's window puts it back on top.
   var targetAbove: Bool?
-  /// Seconds since the last HID input, as the delivery guard reads it after the hold's release (no person's input by
-  /// default).
-  var secondsSinceInput: Double = 1_000
+  /// Seconds since the person's last hands-on input (`personInputTypes`), as every watch reads it (the delivery guard
+  /// after the hold's release, the after-action watch, a menu press's watch); none by default.
+  var secondsSincePersonInput: Double = 1_000
   /// Seconds since the person's last key or button press machine-wide (route 4's idle check, #655); idle by default.
   var secondsSincePress: Double = 1_000
-  /// Seconds since the person's last key, button or modifier change (#683's menu press watch); none by default.
-  var secondsSinceSwitchInput: Double = 1_000
-  /// Where the cursor is (#683's menu press watch); none by default.
+  /// Where the cursor is (every watch's move, `PersonInput`); none by default.
   var cursorLocation: CGPoint?
   /// When the person last pressed a key, and a mouse button, on the fake clock (route 4's readings after its restore,
   /// #654); never by default.
@@ -2042,9 +2110,8 @@ final class GuardSeam {
       return self.frontmost
     }
     system.keyFocus = { self.keyFocus }
-    system.secondsSinceInput = { self.secondsSinceInput }
+    system.secondsSincePersonInput = { self.secondsSincePersonInput }
     system.secondsSincePress = { self.secondsSincePress }
-    system.secondsSinceSwitchInput = { self.secondsSinceSwitchInput }
     system.cursorLocation = { self.cursorLocation }
     system.secondsSinceKeyPress = { self.keyPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }
     system.secondsSinceButtonPress = { self.buttonPressedAt.map { (self.clock - $0) / 1000 } ?? 1_000 }

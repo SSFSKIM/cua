@@ -60,14 +60,18 @@ const CHROME_KEEP_RUNNING = Object.freeze(['--disable-background-timer-throttlin
 export const REPS = 10, PERSON_REPS = 5;
 // Quiet before each action (route 4's idle check needs a second with no press), and the window read after its answer.
 const QUIET_MS = 1_200, SETTLE_MS = 1_300;
-export const ACTIONS = Object.freeze(['idle', 'person-key', 'person-key-hold', 'person-key-fast', 'person-click', 'person-move',
-  'make-hidSource', 'make-sessionSource', 'make-privateSource', 'make-nilEvent', 'make-nsAppKit', 'make-nsMouse', 'gaps-hidSource',
-  'observe', 'r3-shared', 'r3-dedicated', 'r3-raise', 'gaps-click', 'type-text', 'gaps-type-text', 'press-key', 'ax-press', 'popup', 'popup-raise', 'route4']);
+export const ACTIONS = Object.freeze(['idle', 'person-key', 'person-key-hold', 'person-click', 'person-move',
+  'make-hidSource', 'make-nilEvent', 'make-nsAppKit', 'make-nsMouse', 'make-postToPid', 'observe', 'r3-shared', 'r3-dedicated', 'r3-raise',
+  'gaps-click', 'type-text', 'gaps-type-text', 'press-key', 'ax-press', 'popup', 'popup-raise', 'route4']);
+/// The null event comes at most once every 4 to 5 s (run 49302072326's gaps rows): each row but the person's and the
+/// idle ones waits this long first, so whether its action brings one is never hidden by the last.
+const NULL_QUIET_MS = 6_000;
 /// The gaps rows' moments (ms from the row's start): which gap since the last one lets the next post its null event.
 export const GAP_OFFSETS = Object.freeze([0, 500, 1_500, 3_500, 6_500, 10_500, 15_500]);
 const GAPS_WINDOW_MS = 16_500;
 const FIXTURE_MODE = Object.freeze({'r3-raise': 'raise-hold', 'popup-raise': 'popup-raise'});
-/// The input types #683's menu-press watch reads (native/engine Activation.swift `menuPressInputTypes`).
+/// The input types #683's menu-press watch reads (native/engine Activation.swift `personInputTypes`, #683's
+/// `menuPressInputTypes`).
 export const MENU_PRESS_TYPES = Object.freeze([10, 11, 12, 1, 2, 3, 4, 25, 26, 22, 18, 19, 20, 29, 30, 31]);
 
 const r1 = v => (v == null ? null : Math.round(v * 10) / 10);
@@ -186,8 +190,9 @@ async function stageApps({scratch, home, report}) {
     await waitFor(st.personFront, 'TextEdit did not come back to the front', 10_000);
   };
   const open = appPath => execFileSync('/usr/bin/open', st.engine.underHome(['-a', appPath]), {stdio: 'ignore', timeout: 15_000});
-  st.client = desktop => (st.clients[desktop] ??= desktop === 'shared' ? st.engine.newClient()
-    : createEngineClient({nodeRepl: engineNodeRepl({open}), appPath: st.engine.installed.bundlePath, desktop}));
+  // By name: `shared` and `other` (a second session's connection, both in shared mode), `dedicated`.
+  st.client = name => (st.clients[name] ??= name === 'dedicated'
+    ? createEngineClient({nodeRepl: engineNodeRepl({open}), appPath: st.engine.installed.bundlePath, desktop: 'dedicated'}) : st.engine.newClient());
   st.resetClients = () => { for (const k of Object.keys(st.clients)) { try { st.clients[k].close(); } catch {} delete st.clients[k]; } };
   const screenshots = join(scratch, 'screenshots');
   fs.mkdirSync(screenshots, {recursive: true});
@@ -266,9 +271,8 @@ async function diagnose({out, only}) {
         case 'person-key': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0}); await sleep(120); return {result: null}; }};
         case 'person-click': return {run: async () => { await tool.ask({op: 'post', kind: 'click', afterMs: 0, ...PERSON_CLICK}); await sleep(150); return {result: null}; }};
         case 'person-key-hold': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0, holdMs: 150}); await sleep(250); return {result: null}; }};
-        case 'person-key-fast': return {run: async () => { await tool.ask({op: 'post', kind: 'key', afterMs: 0, holdMs: 0.25}); await sleep(100); return {result: null}; }};
-        case 'make-hidSource': case 'make-sessionSource': case 'make-privateSource': case 'make-nilEvent': case 'make-nsAppKit': case 'make-nsMouse':
-          return {run: async () => { await tool.ask({op: 'make', what: action.slice(5)}); return {result: null}; }};
+        case 'make-hidSource': case 'make-nilEvent': case 'make-nsAppKit': case 'make-nsMouse': case 'make-postToPid':
+          return {run: async () => { await tool.ask({op: 'make', what: action.slice(5), pid: st.person}); return {result: null}; }};
         case 'gaps-hidSource': return {window: GAPS_WINDOW_MS, run: async () => {
           const t0 = Date.now();
           for (const at of GAP_OFFSETS) { await sleep(Math.max(0, t0 + at - Date.now())); await tool.ask({op: 'make', what: 'hidSource'}); }
@@ -335,22 +339,22 @@ async function diagnose({out, only}) {
           if (st.fixture && st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
           if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
           const step = await act(action);
-          await sleep(QUIET_MS);
+          await sleep(action === 'idle' || action.startsWith('person-') ? QUIET_MS : NULL_QUIET_MS);
           row.frontBefore = st.personFront();
-          const startedAt = Date.now();
+          // The row's moments on the tool's own clock (`mark`), which the movements are answered on.
+          const startedAt = (await tool.ask({op: 'mark'})).at;
+          const wallStarted = Date.now();
           const {result, error, answers} = await step.run();
-          const answeredAt = Date.now();
-          await sleep(step.window ? Math.max(0, startedAt + step.window - Date.now()) : SETTLE_MS);
-          row.ms = answeredAt - startedAt;
+          const answeredMs = Date.now() - wallStarted;
+          await sleep(step.window ? Math.max(0, wallStarted + step.window - Date.now()) : SETTLE_MS);
+          row.ms = answeredMs;
           if (result !== null || error) row.answer = answerOf(result, error);
           if (answers) row.answers = answers;
-          const to = step.window ? startedAt + step.window : answeredAt + SETTLE_MS - 20;
-          const {events} = await tool.ask({op: 'events', from: startedAt, to});
+          const to = startedAt + (step.window ?? answeredMs + SETTLE_MS - 20);
+          // From a little before the request: a movement stamped as the request began.
+          const {events} = await tool.ask({op: 'events', from: startedAt - 20, to});
           row.moved = movementsOf(events ?? [], startedAt);
-          // The person's rows: every movement the sampler saw in the window, whatever time its clock gives the event.
-          if (action.startsWith('person-')) row.seen = ((await tool.ask({op: 'events', from: startedAt - 50, to, bySeen: true})).events ?? [])
-            .map(e => ({clock: typeName(e.state, e.type), at: r1(e.at - startedAt), previousAt: r1(e.previousAt - startedAt), seenAfterMs: e.seenAfterMs}));
-          if (row.answer?.delivery?.postedAt) row.postedAtMs = row.answer.delivery.postedAt - startedAt;
+          if (row.answer?.delivery?.postedAt) row.postedAtMs = row.answer.delivery.postedAt - wallStarted;
           row.frontAfter = st.personFront();
         } catch (error) {
           row.error = String(error?.message ?? error).slice(0, 300);
@@ -374,10 +378,14 @@ async function diagnose({out, only}) {
 // ---- The watches pass: each watch's decision on the engine's own action, with and without the person's input ----------
 
 const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift', import.meta.url));
+const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
 const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
 const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
 /// The cells, each on its fixture (mode and options), its action, the person's input the kit posts at the HID tap during
-/// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), and
+/// it (none, a key, a click on TextEdit's window or on the fixture's, a mouse move; `afterMs` from the request), another
+/// session's request during it (`other`: a second connection's type_text into TextEdit `afterMs` from the request, a list
+/// cycled by row, whose first event the system marks with its null event; only after the pop-up's press, which posts
+/// nothing of its own, and with `quietMs` before the row, past the null event's 4-5 s rate limit, so that it comes), and
 /// its counted rows.
 export const WATCH_CELLS = Object.freeze({
   guard: {fixture: RAISE_GUARD, action: 'click', reps: 12},
@@ -390,6 +398,8 @@ export const WATCH_CELLS = Object.freeze({
   popup: {fixture: ['popup-raise', {}], action: 'popup', reps: 12},
   'popup-key': {fixture: ['popup-raise', {}], action: 'popup', person: {kind: 'key', afterMs: 0, count: 30, everyMs: 20}, reps: 8},
   'popup-activate': {fixture: ['popup-activate', {}], action: 'popup', reps: 12},
+  'popup-other': {fixture: ['popup-raise', {}], action: 'popup', other: {afterMs: [120, 160, 200, 240]}, quietMs: 6_000, reps: 12},
+  'popup-activate-other': {fixture: ['popup-activate', {}], action: 'popup', other: {afterMs: [40, 70, 100, 130]}, quietMs: 6_000, reps: 12},
   timing: {fixture: ['plain', {}], action: 'click', reps: 16},
 });
 const WATCH_SETTLE_MS = 1_500;
@@ -411,7 +421,7 @@ export function rowDecisions(row, ends = []) {
   const a = row.answer ?? {};
   const watchEnded = a.delivery?.postedAt ? ends.find(e => e.postedAt === a.delivery.postedAt) ?? null : null;
   const restoreStopped = a.popUp?.restored?.stopped ?? null;
-  const personActed = Boolean(a.delivery?.personInput) || watchEnded?.reason === 'personActed' || restoreStopped === 'personInput';
+  const personActed = Boolean(a.delivery?.personInput) || ['personActed', 'personMoved'].includes(watchEnded?.reason) || restoreStopped === 'personInput';
   return {personActed, watchEnd: watchEnded?.reason ?? null, guardPersonInput: Boolean(a.delivery?.personInput), restoreStopped,
     restored: a.popUp?.restored ?? null, activated: a.popUp?.activated ?? null, leftAbove: row.end?.fixtureAbove ?? null,
     switchKept: row.end ? row.end.front === row.fixturePid : null};
@@ -429,7 +439,7 @@ export function summarizeWatches(rows, ends = []) {
     const d = rowDecisions(row, ends);
     if (d.personActed) c.personActed++;
     if (d.guardPersonInput) c.guardPersonInput++;
-    if (d.watchEnd) { c.watchEnds[d.watchEnd] = (c.watchEnds[d.watchEnd] ?? 0) + 1; if (d.watchEnd === 'personActed') c.watchPersonActed++; }
+    if (d.watchEnd) { c.watchEnds[d.watchEnd] = (c.watchEnds[d.watchEnd] ?? 0) + 1; if (['personActed', 'personMoved'].includes(d.watchEnd)) c.watchPersonActed++; }
     if (d.leftAbove) c.leftAbove++;
     if (d.restoreStopped) c.restoreStopped[d.restoreStopped] = (c.restoreStopped[d.restoreStopped] ?? 0) + 1;
     if (d.restored) { c.restored++; if (d.restored.complete) c.restoredComplete++; }
@@ -453,15 +463,21 @@ export function judgeWatches(main, branch) {
     if (b.errors + b.voided > b.rows / 4) unsure.push(`branch ${name}: ${b.errors} rows failed in the harness and ${b.voided} were void`);
   }
   if (unsure.length) return {result: 'NO VERDICT', why: unsure};
-  const own = ['guard', 'watch', 'popup', 'popup-activate', 'timing'];
+  const own = ['guard', 'watch', 'popup', 'popup-activate', 'popup-other', 'popup-activate-other', 'timing'];
   for (const name of own) {
     const b = branch[name];
     if (b.personActed) fails.push(`${name}: the engine's own action read as the person's input in ${b.personActed} of ${b.rows} rows`);
   }
   for (const name of ['guard', 'watch']) if (branch[name].leftAbove) fails.push(`${name}: the fixture left over TextEdit in ${branch[name].leftAbove} of ${branch[name].rows} rows`);
-  if (branch.popup.restored === 0) unsure.push('popup: no row ran the restore (the fixture never crossed TextEdit\'s window)');
-  else if (branch.popup.restoredComplete !== branch.popup.restored) fails.push(`popup: the restore completed in ${branch.popup.restoredComplete} of ${branch.popup.restored} rows`);
-  if (branch['popup-activate'].activated !== branch['popup-activate'].rows) fails.push(`popup-activate: the app's own activation attributed to the click in ${branch['popup-activate'].activated} of ${branch['popup-activate'].rows} rows`);
+  for (const name of ['popup', 'popup-other']) {
+    const b = branch[name];
+    if (b.restored === 0) unsure.push(`${name}: no row ran the restore (the fixture never crossed TextEdit's window)`);
+    else if (b.restoredComplete !== b.restored) fails.push(`${name}: the restore completed in ${b.restoredComplete} of ${b.restored} rows`);
+  }
+  for (const name of ['popup-activate', 'popup-activate-other']) {
+    const b = branch[name];
+    if (b.activated !== b.rows) fails.push(`${name}: the app's own activation attributed to the click in ${b.activated} of ${b.rows} rows`);
+  }
   for (const name of ['guard-key', 'guard-click', 'guard-move', 'guard-switch', 'watch-key', 'popup-key']) {
     const b = branch[name];
     const ended = name === 'popup-key' ? b.rows - b.restored + (b.restoreStopped.personInput ?? 0) : b.personActed;
@@ -531,7 +547,8 @@ async function watches({out, label, only, timingOnly}) {
           if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
           const shot = await st.observe('shared', app);
           const point = imagePoint(shot, centre(cell.action === 'popup' ? fixture.ready.popup : fixture.ready.target));
-          await sleep(QUIET_MS);
+          const otherShot = cell.other ? await st.observe('other', TEXTEDIT_APP) : null;
+          await sleep(cell.quietMs ?? QUIET_MS);
           const logFrom = st.fixtureLog().length;
           const p = cell.person;
           let personAt = null;
@@ -541,12 +558,24 @@ async function watches({out, label, only, timingOnly}) {
             personAt = {x: at.x, y: at.y};
           }
           const startedAt = Date.now();
+          const marked = (await tool.ask({op: 'mark'})).at;
           if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0});
+          // Another session's request during this one's watches, on a connection of its own.
+          const otherAfter = [cell.other?.afterMs ?? []].flat()[rep % Math.max(1, [cell.other?.afterMs ?? []].flat().length)];
+          const other = cell.other ? sleep(otherAfter).then(async () => {
+            const sent = Date.now() - startedAt;
+            const r = await st.call('other', 'type_text', {app: TEXTEDIT_APP, text: 'b'}, otherShot.lineage);
+            return {sent, ok: !r.error, errorName: r.error?.errorName ?? null};
+          }) : null;
           const {result, error} = await st.call('shared', 'click', {app, ...point}, shot.lineage);
           const answeredAt = Date.now();
           await sleep(WATCH_SETTLE_MS);
           row.ms = answeredAt - startedAt;
           row.answer = answerOf(result, error);
+          if (other) row.other = await other;
+          // The HID state's null events from the request on (tool's clock, ms from the request): what main's reading took.
+          row.nulls = ((await tool.ask({op: 'events', from: marked - 20, to: marked + row.ms + WATCH_SETTLE_MS})).events ?? [])
+            .filter(e => e.state === 'hid' && e.type === 0).map(e => r1(e.at - marked));
           row.end = orderAt(sampler.lines, Date.now(), {fixture: fixture.pid, person: st.person});
           const seen = st.fixtureLog().slice(logFrom);
           row.fixtureSaw = {raised: seen.filter(r => r.event === 'raised').map(r => r.count ?? 1), menu: seen.filter(r => r.event === 'menu').map(r => r.state),

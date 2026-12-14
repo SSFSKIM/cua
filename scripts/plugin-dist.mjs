@@ -162,11 +162,19 @@ export function verifyDist(root, commit) {
 }
 
 // A dist tree's (or commit's) files, written under `dir` as Claude Code's clone of it would hold them.
+// The archive goes through a file, not through tar's stdin: tar may stop reading at the end-of-archive marker, before
+// the record padding git archive adds, and a node write still in flight then fails with EPIPE (#698).
 export function exportDist(root, treeish, dir) {
   mkdirSync(dir, {recursive: true});
-  const archive = spawnSync('git', ['archive', '--format=tar', treeish], {cwd: root, maxBuffer: 1 << 28});
-  if (archive.status !== 0) throw new Error(`git archive failed: ${archive.stderr}`);
-  execFileSync('tar', ['-x', '-C', dir], {input: archive.stdout});
+  const scratch = mkdtempSync(join(tmpdir(), 'plugin-dist-archive-'));
+  try {
+    const file = join(scratch, 'dist.tar');
+    const archive = spawnSync('git', ['archive', '--format=tar', '-o', file, treeish], {cwd: root, encoding: 'utf8'});
+    if (archive.status !== 0) throw new Error(`git archive failed: ${archive.stderr}`);
+    execFileSync('tar', ['-x', '-f', file, '-C', dir]);
+  } finally {
+    rmSync(scratch, {recursive: true, force: true});
+  }
 }
 
 function main(argv) {

@@ -412,14 +412,15 @@ export const WATCH_CELLS = Object.freeze({
   'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, reps: 8},
   'guard-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, reps: 8},
   'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, reps: 8},
-  // The person's click on the fixture is input to the driven app: the engine refuses the next request on it for 5 s
-  // (`userIntervened`), so these rows wait longer.
-  'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, quietMs: 6_000, reps: 8},
+  // The person's click on the fixture is input to the driven app: the engine refuses requests on it until an observation
+  // completes after its 5 s debounce (`userIntervened`), so these rows wait longer before observing.
+  'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, quietMs: 8_000, reps: 8},
   watch: {fixture: RAISE_LATE, action: 'click', reps: 12},
   'watch-key': {fixture: RAISE_LATE, action: 'click', person: {kind: 'key', afterMs: 200}, reps: 8},
   popup: {fixture: POPUP_RAISE, action: 'popup', reps: 12},
-  // Keys from the request on, a few of them while the menu is open, which takes them as the person's (`userIntervened`).
-  'popup-key': {fixture: POPUP_RAISE, action: 'popup', person: {kind: 'key', afterMs: 0, count: 12, everyMs: 40}, quietMs: 6_000, reps: 8},
+  // Keys while the restore runs (it takes about 300 ms from the menu's open): the menu takes them as the person's input
+  // to the driven app (`userIntervened`), so these rows wait longer before observing, as guard-switch's do.
+  'popup-key': {fixture: POPUP_RAISE, action: 'popup', person: {kind: 'key', afterMs: 100, count: 3, everyMs: 100}, quietMs: 8_000, reps: 8},
   'popup-activate': {fixture: POPUP_ACTIVATE, action: 'popup', reps: 12},
   'popup-other': {fixture: POPUP_RAISE, action: 'popup', other: {afterMs: [30, 60, 90, 120, 150]}, quietMs: 6_000, reps: 15, minRows: 6},
   'popup-activate-post': {fixture: POPUP_ACTIVATE, action: 'popup', post: {afterMs: [20, 35, 50, 65, 80, 95]}, quietMs: 6_000, reps: 18, minRows: 6},
@@ -595,10 +596,22 @@ async function watches({out, label, only, timingOnly}) {
         try {
           if (st.menuOpen()) await waitFor(() => !st.menuOpen(), 'the fixture\'s menu did not close', 5_000);
           if (!st.personFront()) { await st.bringPerson(); row.personBroughtBack = true; }
+          // The person's window over the fixture's, as every row begins: a repair the last row did not make (the person's
+          // input, or main's restore stopped on another session's null) left the fixture's on top, and the next row had
+          // nothing to restore (run 49314566721).
+          if (orderAt(sampler.lines, Date.now(), {fixture: fixture.pid, person: st.person})?.fixtureAbove) {
+            row.personRaised = (await tool.ask({op: 'raise', pid: st.person})).raised ?? null;
+            await sleep(200);
+          }
+          // The quiet before the observation: one completed once an intervention's debounce has expired clears the
+          // connection's re-query flag (Intervention.swift), so a row after the person's input to the driven app is not
+          // refused (every other guard-switch and popup-key row was, run 49314566721). It posts nothing, so the null
+          // event's rate limit has lapsed by the request all the same.
+          await sleep(Math.max(0, (cell.quietMs ?? QUIET_MS) - QUIET_MS));
           const shot = await st.observe('shared', app);
           const point = imagePoint(shot, centre(cell.action === 'popup' ? fixture.ready.popup : fixture.ready.target));
           const otherShot = cell.other ? await st.observe('other', TEXTEDIT_APP) : null;
-          await sleep(cell.quietMs ?? QUIET_MS);
+          await sleep(QUIET_MS);
           const logFrom = st.fixtureLog().length;
           const p = cell.person;
           let personAt = null;

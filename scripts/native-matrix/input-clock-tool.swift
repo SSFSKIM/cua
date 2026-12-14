@@ -26,6 +26,8 @@
 //   {"op":"cursor"}                                   the cursor's location
 //   {"op":"window","pid":n}                           the pid's largest on-screen layer-0 window's bounds and number
 //   {"op":"place","pid":n,"frame":[x,y,w,h]}          the pid's focused window moved and sized through accessibility
+//   {"op":"raise","pid":n}                            the pid's focused window raised through accessibility (AXRaise, which
+//       posts no event): the person's window put back over the fixture's before a row
 import AppKit
 import ApplicationServices
 import Foundation
@@ -192,14 +194,24 @@ func windowOf(_ q: [String: Any]) -> [String: Any] {
   return ["bounds": best.bounds, "number": best.number]
 }
 
-func place(_ q: [String: Any]) -> [String: Any] {
-  guard let pid = (q["pid"] as? NSNumber)?.int32Value, let f = q["frame"] as? [Double], f.count == 4 else { return ["error": "args"] }
+func focusedWindow(_ pid: pid_t) -> AXUIElement? {
   let app = AXUIElementCreateApplication(pid)
   AXUIElementSetMessagingTimeout(app, 2)
   var value: CFTypeRef?
   guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success, let value,
-        CFGetTypeID(value) == AXUIElementGetTypeID() else { return ["error": "no focused window"] }
-  let window = value as! AXUIElement
+        CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+  return (value as! AXUIElement)
+}
+
+func raise(_ q: [String: Any]) -> [String: Any] {
+  guard let pid = (q["pid"] as? NSNumber)?.int32Value else { return ["error": "args"] }
+  guard let window = focusedWindow(pid) else { return ["error": "no focused window"] }
+  return ["raised": AXUIElementPerformAction(window, kAXRaiseAction as CFString).rawValue]
+}
+
+func place(_ q: [String: Any]) -> [String: Any] {
+  guard let pid = (q["pid"] as? NSNumber)?.int32Value, let f = q["frame"] as? [Double], f.count == 4 else { return ["error": "args"] }
+  guard let window = focusedWindow(pid) else { return ["error": "no focused window"] }
   var point = CGPoint(x: f[0], y: f[1]), size = CGSize(width: f[2], height: f[3])
   let moved = AXValueCreate(.cgPoint, &point).map { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, $0).rawValue } ?? -1
   let sized = AXValueCreate(.cgSize, &size).map { AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, $0).rawValue } ?? -1
@@ -218,6 +230,7 @@ while let line = readLine() {
   case "cursor": emit(cursor())
   case "window": emit(windowOf(q))
   case "place": emit(place(q))
+  case "raise": emit(raise(q))
   default: emit(["error": "unknown op"])
   }
 }

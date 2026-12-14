@@ -35,12 +35,13 @@ final class PersonInputTests: XCTestCase {
     XCTAssertEqual(cursorReads, 0, "input answers first")
   }
 
-  /// The reading over the HID state's types: the person's kinds count, and the null event, the any-type reading and the
-  /// types from 32 up (the any-type reading again) never do.
+  /// The reading over the HID state's types: the person's kinds count, and the null event, AppKit's own (13, the kind
+  /// an activation's events are), the any-type reading and the types from 32 up (the any-type reading again) never do.
   func testTheReadingNeverCountsTheNullEventOrTheAnyTypeReading() {
     XCTAssertEqual(secondsSinceLatestPersonInput { $0 == .leftMouseUp ? 0.01 : 1_000 }, 0.01)
     XCTAssertEqual(secondsSinceLatestPersonInput { $0 == .keyUp ? 0.01 : 1_000 }, 0.01)
-    for raw: UInt32 in [0, 5, 32, 36, 40, ~0] {
+    XCTAssertEqual(secondsSinceLatestPersonInput { $0 == .mouseMoved ? 0.01 : 1_000 }, 0.01, "a move, read by its type too")
+    for raw: UInt32 in [0, 13, 32, 36, 40, ~0] {
       XCTAssertEqual(secondsSinceLatestPersonInput { $0.rawValue == raw ? 0.001 : 1_000 }, 1_000, "type \(raw)")
     }
   }

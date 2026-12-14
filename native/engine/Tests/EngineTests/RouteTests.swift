@@ -1554,6 +1554,19 @@ final class ClickDeliveryTests: XCTestCase {
     null.advance(15)
     XCTAssertEqual(null.raises, 1, "the null event is not the person's: the raise is repaired")
     XCTAssertEqual(nullConnection.afterAction.wire?["repairs"] as? Int, 1)
+
+    // A move away and back leaves the cursor where it was: the move's own type says the person moved.
+    let back = GuardSeam(frontmost: user)
+    back.targetAbove = false
+    back.cursorLocation = CGPoint(x: 500, y: 400)
+    let backConnection = ConnectionState(id: 9, fd: -1)
+    _ = try click(back, on: backConnection)
+    back.advance(100)
+    back.secondsSincePersonInput = secondsSinceLatestPersonInput { $0 == .mouseMoved ? 0.05 : 1_000 }
+    back.targetAbove = true
+    back.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(back.raises, 0, "moved away and back: their order is theirs")
+    XCTAssertNil(backConnection.afterAction.wire)
   }
 
   private func lockedEngine() -> Engine {

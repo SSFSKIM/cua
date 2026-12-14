@@ -203,20 +203,23 @@ final class MenuPressWatchTests: XCTestCase {
   }
 
   /// Each of the person's hands-on inputs ends the menu press's watch, read at the decision point
-  /// (`secondsSinceLatestPersonInput`): a key, a mouse button, a modifier, a scroll, and each trackpad gesture and
-  /// Mission Control swipe; a move reads nothing there (it is the cursor's position's to say).
-  func testEachHandsOnInputKindCountsAndAMoveIsNotOneOfThem() {
+  /// (`secondsSinceLatestPersonInput`): a key, a mouse button, a modifier, a scroll, a move or drag (since #695: a move
+  /// away and back leaves the cursor where it was), a media or power key, a tablet's events, and each trackpad gesture and
+  /// Mission Control swipe.
+  func testEachHandsOnInputKindCounts() {
     let kinds: [(String, UInt32)] = [("key down", CGEventType.keyDown.rawValue), ("key up", CGEventType.keyUp.rawValue),
                                      ("modifier", CGEventType.flagsChanged.rawValue), ("button down", CGEventType.leftMouseDown.rawValue),
                                      ("button up", CGEventType.leftMouseUp.rawValue), ("right button", CGEventType.rightMouseDown.rawValue),
                                      ("other button", CGEventType.otherMouseUp.rawValue), ("scroll wheel", CGEventType.scrollWheel.rawValue),
                                      ("rotate", 18), ("begin gesture", 19), ("end gesture", 20), ("gesture (Dock swipe)", 29),
-                                     ("magnify (Dock control)", 30), ("swipe", 31)]
+                                     ("magnify (Dock control)", 30), ("swipe", 31), ("move", CGEventType.mouseMoved.rawValue),
+                                     ("drag", CGEventType.leftMouseDragged.rawValue), ("right drag", CGEventType.rightMouseDragged.rawValue),
+                                     ("other drag", CGEventType.otherMouseDragged.rawValue), ("media or power key", 14),
+                                     ("tablet point", 23), ("tablet proximity", 24)]
     for (name, raw) in kinds {
       let since = secondsSinceLatestPersonInput { $0.rawValue == raw ? 0.01 : 1_000 }
       XCTAssertEqual(since, 0.01, "\(name) counts as the person's")
     }
-    XCTAssertEqual(secondsSinceLatestPersonInput { $0 == .mouseMoved || $0 == .leftMouseDragged ? 0.01 : 1_000 }, 1_000, "a move is not read by type")
     // #695: the null event (type 0) is the system's at the engine's own requests, and a reading of any type from 32 up is
     // the any-type one again (run 49299478551): none of them is the person's.
     for raw: UInt32 in [0, 32, 33, 40, ~0] {

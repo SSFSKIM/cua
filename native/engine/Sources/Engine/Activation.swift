@@ -119,18 +119,21 @@ let deliveryGuardSampleMs: Double = 2
 let deliveryRepairWindowMs: Double = 1_000
 /// The input types that count as the person's hands on the machine, for every watch that stands down once the person
 /// acts (`PersonInput`; #683's menu press watch first, and since #695 route 3's delivery guard, the after-action watch and
-/// #458/#463's pop-up signals): a key or mouse button going down or up, a modifier changing (a Command released ends a
-/// Command-Tab), a scroll wheel, and the trackpad's gestures and Mission Control's swipes (AppKit's rotate 18, begin and
-/// end gesture 19 and 20, gesture 29, magnify and the Dock's control 30, swipe 31). A mouse move is read by the cursor's
-/// position instead (`personMoveTolerance`). Never the HID state's any-type reading (`~0`): the system posts a null event
+/// #458/#463's pop-up signals): every type a person's devices produce. A key or mouse button going down or up, a modifier
+/// changing (a Command released ends a Command-Tab), a scroll wheel, a mouse move or drag (a move away and back leaves
+/// the cursor where it was), a media or power key (system-defined, 14), a tablet's point and proximity (23, 24), and the
+/// trackpad's gestures and Mission Control's swipes (AppKit's rotate 18, begin and end gesture 19 and 20, gesture 29,
+/// magnify and the Dock's control 30, swipe 31). The cursor's position is read as well (`personMoveTolerance`), for a
+/// move whose event the HID state did not record. Never the HID state's any-type reading (`~0`): the system posts a null event
 /// (type 0) to the HID system state as the engine's own requests begin (#695: route 3's clicks in either mode, keyed
 /// type_text, press_key and route 4's click, run 49299478551), which that reading counts, and the reading of any type
 /// from 32 up is the any-type one again: the "type 32" that fired on an untouched runner as Finder took the front (run
 /// 48546435397, #683) was it, and so was the bare event that ended a watch there (run 48521873306). None of these types
 /// moved on any of the engine's own actions in #695's diagnosis.
 let personInputTypes: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
-                                       .otherMouseDown, .otherMouseUp, .scrollWheel]
-  + [18, 19, 20, 29, 30, 31].compactMap { CGEventType(rawValue: $0) }
+                                       .otherMouseDown, .otherMouseUp, .scrollWheel, .mouseMoved, .leftMouseDragged,
+                                       .rightMouseDragged, .otherMouseDragged, .tabletPointer, .tabletProximity]
+  + [14, 18, 19, 20, 29, 30, 31].compactMap { CGEventType(rawValue: $0) }
 /// The seconds since the latest of `personInputTypes`, each read by `read` (the HID system state's, in the engine).
 func secondsSinceLatestPersonInput(_ read: (CGEventType) -> Double) -> Double {
   personInputTypes.map(read).min() ?? .infinity

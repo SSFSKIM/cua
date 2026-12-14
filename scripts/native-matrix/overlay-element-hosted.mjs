@@ -535,10 +535,13 @@ async function session({label, cellList, out, only}) {
           const watching = watcher.ask({op: 'watch', pid, ms: WATCH_MS, target: row.targetWin, user: row.coverWin, skip: [], person: cover}, 20_000);
           await sleep(120);
           const mark = page.events.length;
+          // The HID clock the engine's person-input checks read, just before the click and as it answers (#470).
+          row.idleBefore = (await ask({op: 'idle'})).hid ?? null;
           const t0 = Date.now();
           row.clickAfterObsMs = t0 - tObs;
           const args = cell.how === 'click' ? {pid, ...toPixels(sky, pick.point)} : {pid, element: pick.token};
           const r = await call(desktop, 'click', args);
+          row.idleAfter = (await ask({op: 'idle'})).hid ?? null;
           const m = r.meta ?? {};
           row.answer = {ok: r.ok, errorName: r.errorName ?? null, message: r.message ?? null, note: r.note ?? null, route: m.inputRoute ?? null, engineMs: r.engineMs,
             posted: m.startedAt != null, elementClick: m.elementClick ?? null, pressRoute: m.pressRoute ?? null, pressRouteDeclined: m.pressRouteDeclined ?? null,

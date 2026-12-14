@@ -5,6 +5,7 @@
 // and the AX action of `pressrow` and `holdpress`, which the gate does not call (the spike's candidates). The ops the gate
 // uses:
 //   {"op":"overlay","pid","window":[x,y,w,h]}   the observed window's record and the app's window over it (no AX)
+//   {"op":"idle"}   milliseconds since the last event of each kind (HID system and combined session states)
 //   {"op":"order","skip":[pid]}                 the on-screen layer-0 windows front to back
 //   {"op":"watch","pid","ms","target","user","person"}  the window list every 5-10 ms: whether `target` (the browser
 //       window) is in front of `user` (the cover), and whether any layer-0 window of the app is, and how many on-screen
@@ -421,6 +422,20 @@ func open(_ q: [String: Any]) -> [String: Any] {
 }
 /// {"op":"hover","x","y"}: the kit's own pointer move (setup, not the engine's): the cursor warped there and a mouse-moved
 /// event posted at the HID tap, twice, so an app's hover state (a link's status bubble, a tab's hover card) follows it.
+/// {"op":"idle"}: milliseconds since the last event of each kind, in the HID system state (the engine's person-input
+/// clock) and the combined session state: what moved that clock around a click.
+func idle() -> [String: Any] {
+  let kinds: [(String, UInt32)] = [("any", ~0), ("mouseMoved", 5), ("leftDown", 1), ("leftUp", 2), ("leftDragged", 6), ("rightDown", 3),
+                                   ("keyDown", 10), ("keyUp", 11), ("flags", 12), ("scroll", 22)]
+  var hid: [String: Int] = [:], session: [String: Int] = [:]
+  for (name, raw) in kinds {
+    guard let type = CGEventType(rawValue: raw) else { continue }
+    hid[name] = Int((CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: type) * 1000).rounded())
+    session[name] = Int((CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: type) * 1000).rounded())
+  }
+  return ["hid": hid, "session": session]
+}
+
 func hover(_ q: [String: Any]) -> [String: Any] {
   guard let x = (q["x"] as? NSNumber)?.doubleValue, let y = (q["y"] as? NSNumber)?.doubleValue else { return ["error": "args"] }
   let p = CGPoint(x: x, y: y)
@@ -1312,6 +1327,7 @@ while let line = readLine() {
   case "opener": emit(openerNow(q))
   case "forget": opener = nil; emit(["ok": true])
   case "hover": emit(hover(q))
+  case "idle": emit(idle())
   case "menu": emit(menu(q))
   case "twowin": emit(twowin(q))
   case "raise": emit(raise(q))

@@ -600,15 +600,19 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     or nothing to read), polls?, ms? (from the action's return to the last read), refused? ("notRecorded" | "notHit" |
     "unobserved" | "relabelled" | "disabled" | "noAction")}; never a title
   popUpClick: #458's coordinate click on a closed pop-up button, on its result and its errors once the guard kept the
-    point and #454's step left it (and on #282's element route when it pressed a `<select>`): {role ("AXPopUpButton" |
+    point and #454's step left it (and on #282's element route when it pressed a `<select>`; #470: on an element click on
+    a Chromium view's own pop-up button, `kept` or `refused` "browserView"): {role ("AXPopUpButton" |
     "AXComboBox"), kept? ("noSignal" | "notRecorded" | "notHit" | "ancestryUnread" | "disabled" | "open" |
     "windowsUnread" | "noAction" | "frontmost" | "browserView" | "viewClassUnread": main's path was kept, and why), refused? ("noAction": a native combo
-    box whose arrow has no AXPress, the app not frontmost), delivery? ("action": the click delivered as the pop-up
+    box whose arrow has no AXPress, the app not frontmost; #463's "browserView" and "rightClick"), activated? (true, #463
+    and #470: the app came to the front by the click's own doing, no input of the person's since; the result's note says
+    so, or, #470, nothing seen to open, its clickUnconfirmed sentence), delivery? ("action": the click delivered as the pop-up
     button's or the combo box's arrow's AXPress, by the element click's route, inputRoute 3 or 1, no pointer event; set
     as the action is dispatched), action? ("AXPress"), arrow? (true: the combo box's arrow was pressed), effect?
     ("confirmed" | "unconfirmed"), actionError?, baselineUnread? (true: the window list did not read just before the
-    press, so the effect could not be confirmed), menuWindow? (the number of the app's new window that opened: a menu
-    window at layer 101 for a pop-up button, a window of any layer above the app's window for a combo box's list),
+    press, so the effect could not be confirmed; #470: when the browser view's watch was armed), menuWindow? (the number
+    of the app's new window that opened: a menu window at layer 101 for a pop-up button, a window of any layer above the
+    app's window for a combo box's list; #470: a Chromium view's bubble, a window of the app's at any layer),
     restored? ({windows, ms, complete, raises, leftCovered, failedRaises?, stopped? ("personInput" | "bound" |
     "unresolved" | "focusUnknown" | "focusRaiseFailed" | "orderUnread")}: windows, the person's windows in front of the
     app's window before the press; once the open had raised the app's over the person's focused window, that one window
@@ -617,7 +621,8 @@ error    {code: number (the vendor's codes where mapped; -10005 otherwise), mess
     note when not complete, unless the person acted), polls?, ms? (from the action's return to the open)}; never a
     title
   note: on a paste result that pasted a line with no channel to see it, read after ⌘V (#187; type_text's paste route
-    since #361 never, its read-back answering instead), on a type_text a password field's length confirmed (#414), on a
+    since #361 never, its read-back answering instead), on a click whose app brought itself to the front (#463, #470:
+    `popUpClick.activated`), on a type_text a password field's length confirmed (#414), on a
     type_text whose focused element is not a text field (#587), and on a
     scroll whose content was already at its end in that direction (#328): the sentence the service adds to the tool
     result's content
@@ -10335,6 +10340,150 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
       and read this one 24 to 27 ms slower in Chrome and Electron; the turns above put that to the runner's drift, the
       posting of keyable text being unchanged.
   Date/Author: 2026-12-13, cursor235's builder for #420.
+
+- Decision (#470, 2026-12-14; the coordinator's brief and ruling (a) of the same day, on the spike's counted run
+  49238486868 on main 6c0acc11e, branch spike/470-overlay; ruling 1066's findings and ruling 1070): **an element click
+  by token on a row of Chrome's omnibox popup or a button of its permission prompt is carried by #453's overlay route,
+  never by route 3 or 4; an element click on a Chromium view's own pop-up button (site information, tab search) is
+  refused in shared mode with the app behind, as the coordinate click on it is, and elsewhere keeps main's route, its
+  answer, and the coordinate click's, saying when the app brought itself to the front, a success only once what it opens
+  is seen.** Engine 0.4.13, plugin 0.33.19.
+  `native/engine/Sources/Engine/` `OverlayElement.swift` (new), `OverlayClick.swift` (`OverlayPathNode`,
+  `OverlayTarget.identity`), `PopUpPoint.swift` (`browserPopUpElement`, `applyBrowserPopUpElement`, `armBrowserViewWatch`,
+  `browserViewOutcome`, `browserViewWatchApplies`, `browserViewActivatedNote`, `browserViewUnconfirmed`), `Input.swift` (`click`), `Lineage.swift`
+  (`Revision.recordedPath`), `StalePoint.swift` (`AppWindowSignal.element`), `Routes.swift` (`ElementClickRecord`'s
+  `overlay`).
+  - The causes (the spike; Chrome 158 behind the person's TextEdit; main's answers in parentheses). The omnibox row's and
+    the prompt button's own AXWindow is the overlay's window, not the browser window the observation walked (the walk
+    records both trees under the browser window, #453's README §Q3), which corrects the ticket's first reading: route 3
+    already stamped the overlay's number.
+    - Omnibox row, shared mode (ok, route 4, 10/10 taken, Chrome in front for 10–100 ms in 5/10): the row's midpoint hits
+      its inner group, so the click is synthesized (Routes.swift:72-74); #282 refuses the web area and its walk stops at
+      the AXList, `roleNotAllowed` (ElementInput.swift:395, the allowlist at Routes.swift:604); the page press declines
+      `nestedHit` (PagePress.swift:286-297); nothing posted, so #654's automatic route 4 carries it (Input.swift:536-542,
+      `fallingBack` at :516).
+    - Omnibox row, dedicated mode (ok, route 3, taken, the browser window over the person's 10/10 from 29 ms): the same
+      synthesized click; route 3 posts with no delivery guard and no after-action watch there (Input.swift:479-480), and
+      its fake activation of the popup's window lists the browser window over the cover. The kit's post stamped to the
+      overlay's window with no activation raised nothing (8/8).
+    - Permission prompt, dedicated mode (ok, route 3, 0/10 taken: a false success): the plan is the button's AXPress
+      (Routes.swift:49), carried inside route 3's held activation because Chrome behind does not believe it has focus
+      (Input.swift:825, FocusHold.swift:114-115, ElementInput.swift:974 `pressAfterFinalCheck(holds:)`), the hold's
+      subtype 1 and inert click stamped with the prompt's own window (FocusHold.swift:130-131); Chrome takes nothing, and
+      nothing confirms a button's press (`checksValue` false for AXButton), so the answer is ok. The same AXPress with no
+      hold took it 6/6, and the coordinate click's overlay route, which hit-tests and presses with no hold, 8/8. **The
+      exact cause of the drop is not pinned**: the kit's replay of the hold's subtype 1 and inert click around a bare
+      AXPress took the prompt 12/12 in shared mode (4/4 each with no inert click, with it at 0 ms and at 700 ms), so the
+      hold alone as replayed does not reproduce it; the engine's activation guard's AXRaise of the person's window and its
+      screen-update hold are untested. The overlay route takes no hold, so the fix does not depend on it.
+    - Site information and tab search (ok, route 3, taken, Chrome frontmost with its bubble over the person's window:
+      dedicated 5/5 each, shared 3/3 each): Chromium activates the app itself to show a views bubble
+      (`components/remote_cocoa/app_shim/native_widget_ns_window_bridge.mm` ~1034-1048, `[NSApp
+      activateIgnoringOtherApps:YES]` for `kShowAndActivateWindow` unless the window sets `activationIndependence`, which
+      only the media picker, glic and omnibox-everywhere do). Every delivery raised it, the kit's bare AXPress with no
+      engine included (26/26 in dedicated mode). In shared mode the element route had no counterpart of #463's
+      `browserPopUpRefused` (PopUpPoint.swift ~:1008), which the coordinate click applies (3/3 refused each).
+  - The route (binds). Only a plain left click (one click, no spike route). Decided first from data in memory: a
+    Chromium-family app, the element's own window number (`ElementPointing.windowID`, which every element click reads)
+    known and not the observed window's (the screenshot's `windowNumber`), then the token's recorded path from the
+    observed window's root (the lineage's tree, `Revision.recordedPath`) naming the omnibox popup (exactly one AXWebArea,
+    titled "Omnibox Popup") or a permission prompt (no web area, an `AXApplicationAlertDialog`). Every other element
+    click, other overlays included (a `<datalist>` list, tab search's rows, a bubble's controls), keeps main's route with
+    no read added. A candidate is then delivered by `overlayClick` (AXPress on the token's own element, nothing posted,
+    nothing activated, success once the overlay's window has left the screen within 500 ms, else `clickUnconfirmed`) or
+    refused with nothing sent, never left to route 3 or 4 (ruling 1066, finding 3), when:
+    - the token names the overlay's list, dialog, page or a group (`notARow`, `invalidArguments`; finding 2: the ID must
+      be the row or button itself, a role of `OverlayKind.rowRoles`);
+    - the on-screen list read now does not hold the overlay's window, the app's, showing, in front of the observed window,
+      at a layer `overlayKind` reads as the same kind (`notOneOverlay`, `unknownKind`; `screenChangedSinceScreenshot`);
+    - the element is gone, reads another role, another label, a frame more than 2 pt from the recorded one after its
+      window's move, or disabled (`screenChangedSinceScreenshot`; `actionFailed` for disabled), read for the decision and
+      again just before the press. The label is compared part by part with the token's `ElementIdentity` (finding 1),
+      whose value is type-tagged by the lineage (`"s:"` and the text for a string): decoded, a string's text compares,
+      any other type is no text and refuses; the identity keeps no null, so a part recorded as none that reads null now
+      is passed over, and a row with no part compared refuses. Where the screenshot's record holds the element by its
+      handle, its label is compared too, #453's strict way (`overlayLabelsAgree`): a readiness refresh
+      (`refreshFromHandle`, ruling 772) replaces the token's identity with what its handle reads then, which alone would
+      let a suggestion relabelled in place since the observation be pressed.
+    Findings 4 and 5 (a descendant on the hit's path, the hit-test's time budget) do not arise: the press goes to the
+    token's own element, and no hit-test is taken. The meta: `elementClick {plan: action, reason: overlay}` and #453's
+    `overlayClick` with `by: "element"`.
+  - The shared refusal (binds). With the app not frontmost in shared mode, an element click on an AXPopUpButton outside
+    every web page whose AXDOMClassList reads (a Chromium view), or on an AXButton there whose AXHasPopup reads true (the
+    profile button), is refused before anything is sent with #463's `backgroundClickRefused` sentence and
+    `popUpClick {role, refused: browserView}`, as the coordinate click is. A button the lineage records inside a page reads
+    nothing more; only a Chromium-family app's AXPopUpButton, or AXButton in shared mode, is looked at.
+  - The dedicated choice (the coordinator's ruling (a), 2026-12-14; ruling 1070: a raise in dedicated mode is recorded,
+    never silent). With the app not frontmost and not refused (dedicated mode), the element click on such a pop-up button
+    keeps main's route, recorded `popUpClick {role, kept: browserView}` as the coordinate click's already is. Just before
+    the delivery the watch is armed (`armBrowserViewWatch`: the person baseline and the on-screen list); after it, the app
+    and the list are read every 20 ms for up to 500 ms (`browserViewActivationWatchMs`; Chrome came to the front 30–330 ms
+    after the click began, its bubble's window 0–60 ms after that) until both are seen (`browserViewOutcome`): the app
+    come to the front (NSWorkspace naming it frontmost, or its window listed over a window of the person's that was over
+    it: NSWorkspace's `frontmostApplication` follows the engine's main run loop; and no person-input clock, as #463's
+    `PopUpPersonSignals.activated` has: the HID clock's any-event reading moves during the engine's own click, with no
+    mouse, key or scroll event (76 of 200 rows of run 49283887853, main's engine as this one), which left whole rounds
+    of raises unsaid in runs 49264674642 and 49273075271, while a raise the person made within the same 500 ms is only
+    misattributed), and, in the same read, a window of
+    the app's new since the watch was armed showing at the button (`browserViewOpened`: within #463's `popUpMenuMargin`
+    of the element's frame, or of the coordinate click's hit or point; the bubbles open against the button's lower
+    edge; no frame, nothing confirms). Both seen,
+    a success in the shape #463's carried press already uses: `popUpClick.activated: true`, the bubble's window as
+    `menuWindow`, and the note `popUpActivatedNote` ("Google Chrome's menu or panel is open, but opening it brought Google
+    Chrome to the front over the person's window, and cua does not take the front back from an app. Tell the person if
+    that is in their way."). The front change with nothing opened is `clickUnconfirmed`, saying the app came to the front
+    (`browserViewUnconfirmed`), never a success: the gate's run 49255340996 found the coordinate click on site information
+    bringing Chrome to the front with no bubble 6/6, where an activation-only watch had said the panel was open, and main's
+    engine does the same and answers a plain ok (6/6, run 49264674642's control; its delivery opening nothing is main's,
+    tech-debt-tracker). No front
+    change, nothing is said, as main. The coordinate click on the same buttons, which main delivered silently, reports
+    identically (`browserViewWatchApplies` on its `kept: browserView` record). The profile button outside shared mode is
+    not recorded by either route (the coordinate click decides it only in shared mode; tech-debt-tracker). Switching to
+    refusing in dedicated mode as well is `browserPopUpElement`'s `.kept(watch: true)` answering `.refuse`, and
+    `popUpPoint`'s `shared` condition dropped for the pop-up button.
+  - The medium review of 6c0acc11..0890d9ad (six findings): item 2 (the refreshed identity, above) fixed; items 3 to 6,
+    the gate's evidence, fixed (Chrome itself seen in front, not any change; a toolbar row starting with no window of
+    Chrome's over the browser window; the prompt's decision read from the origin's permission state queried again, since
+    a dismissal rejects the request as Block does; a row whose watch did not list the browser window and the cover, or
+    did not read the person's windows, void); item 1, the profile button's front change in dedicated mode, logged
+    (main's coordinate click is as silent; tech-debt-tracker).
+  - The medium review of 891b1ce5..6daa1323 (the open-confirming watch, three findings), all fixed: a window of Chrome's
+    far from the button, or one closed again before the front change, no longer confirms the open (the anchor above,
+    and the list read on every poll); the gate's bar no longer passes an unconfirmed answer over a bubble seen and gone
+    (`openedClosed`), and a row whose browser window was not listed after the click is void.
+  - Proven offline (`OverlayElementTests`, 22 tests): the omnibox row and the prompt's button delivered and confirmed by
+    the window closing, unconfirmed while it stays; an ordinary element, a non-Chromium app's, one with no window number
+    or no screenshot, and other overlays decided with no read; a container ID refused before any read; the overlay
+    off screen, behind, another process's, transparent or at another layer refused; the identity's value decoded from a
+    real `ElementIdentity`, relabelled, non-text, null-on-one-side and nothing-compared refused; gone, role, moved and
+    disabled refused, the window's move alone delivered; a row relabelled since the observation refused though its
+    identity was refreshed; the identity read again before the press; the lineage's path;
+    the shared refusal's sentence and meta equal to the coordinate click's; the dedicated report once the front change
+    and the bubble are both seen, `clickUnconfirmed` for the front change with nothing opened (or no list to compare
+    against, a window far from the button, one closed again before the front change, no frame for the button), the
+    browser window listed over the person's taken for the front change, nothing said
+    with no front change, and the coordinate click's answers equal to the element click's field for field.
+  - Hosted proof: the dispatch-only gate `overlay-element` (`scripts/native-matrix/overlay-element-hosted.mjs`,
+    `overlay-element-gate.sh`), the spike's stage with a verdict, the engine's connections ended at every row's reset
+    (the spike's two void cells came from an earlier row's 120 s focus hold, which left Chrome believing it was active,
+    so the observation took the prompt for Chrome's window). Run 49283887853 on 4cf68a1f (Chrome 158.0.8127.108,
+    macOS 26.7.3, image 20261207.0551.1), GREEN, every cell at its N with none void: the omnibox row and the
+    prompt's button, each mode, by element (10 each) and by coordinates (6 each), taken by the overlay route and
+    confirmed, with nothing raised and the front and the person's key window unchanged; site information and tab
+    search in shared mode refused with nothing posted or raised, element and coordinate click alike (6 each); in
+    dedicated mode the element click took both bubbles 6/6 and said Chrome came to the front 6/6, and the coordinate
+    click took tab search's 6/6 with the same note and opened no site-information bubble 6/6, answered
+    `clickUnconfirmed` with the front change (main's engine on the same coordinate clicks, the gate's control: ok
+    6/6 each, site information taken 0/6, tab search 6/6, no front change said); the ordinary element click kept
+    main's route (ok, route 3, `action: advertised`), clickMs p50 main 68 against 64 in shared mode and 75 against
+    61 in dedicated mode (16 each, turns main, branch, main, branch). The runs before it failed for what they fixed:
+    49249390468 and 49250330201 (the harness took a 1024x768 runner's clamped browser window for another),
+    49255340996 (the activation-only watch's note on a site-information click that opened nothing), 49264674642 and
+    49273075271 (front changes missed: NSWorkspace's lag, then the HID clock). The HID clock (each row's
+    `idleBefore` and `idleAfter`): its any-event reading moved during the engine's own click in 76 of 200 rows of
+    run 49283887853, every one in a stage that seeded no history (the timing turns and the control, main's engine as
+    this one), with no mouse, key or scroll event among them.
+  Date/Author: 2026-12-14, cursor235's builder for #470.
 
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background

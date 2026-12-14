@@ -1788,6 +1788,9 @@ enum AppWindowSignal: String, Equatable {
   case axHit
   /// The hit lay in an AXPopover, and the window list holds a window of the app's over the observed one at the point.
   case popover
+  /// #470: an element click's element, whose own AXWindow is another window of the app's than the observed one (the
+  /// stale-point guard never answers it).
+  case element
 }
 
 /// #452 (design ruling 928): the app's topmost window at `point` (global, top-left) when it is not `target`, the observed

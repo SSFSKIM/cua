@@ -238,9 +238,13 @@ func readbackKey(_ unit: TypedUnit) -> Bool {
   unit.press != nil && unit.text.count == 1 && (unit.text[0] < 0x20 || unit.text[0] == 0x7F)
 }
 
-/// What a unit puts in a field that takes it as text: a Return a newline, anything else its own characters.
-func readbackInsertion(_ unit: TypedUnit) -> String {
-  unit.text == [0x0D] ? "\n" : String(utf16CodeUnits: unit.text, count: unit.text.count)
+/// What units put in a field that takes them as text: a Return a newline, anything else its own characters. Joined as
+/// UTF-16 units before one String is made of them (#420): a unit holding half a surrogate pair, made a String of its
+/// own, would read as U+FFFD and refuse text typed exactly.
+func readbackInsertion(_ units: [TypedUnit]) -> String {
+  var joined: [UInt16] = []
+  for unit in units { joined += unit.text == [0x0D] ? [0x0A] : unit.text }
+  return String(utf16CodeUnits: joined, count: joined.count)
 }
 
 /// How the snapshot's field was found (#395), which is how it is asked for again after typing (`readbackStillFocused`).
@@ -1446,7 +1450,7 @@ final class TypeReadback<Element> {
                                caret: candidate == .emptyLine ? emptyLineCaret : range.location + inserted)
       }
     } else {
-      let typed = typedUnits.map(readbackInsertion).joined()
+      let typed = readbackInsertion(typedUnits)
       guard let expected = readbackExpected(before: before, range: range, typed: typed) else { throw unconfirmed(.rangeUnreadable, beforeKey) }
       if readbackMayBeTruncated(expected) { throw unconfirmed(.possiblyTruncated, beforeKey) }
       let unchanged = expected.utf16.elementsEqual(before.utf16)

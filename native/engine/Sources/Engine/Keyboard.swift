@@ -281,15 +281,25 @@ func keyPressEvents(_ press: KeyPress, text: [UInt16]? = nil) -> [KeyEvent] {
   ]
 }
 
-/// One unit of typed text: a press the layout keys, with the character it types attached, or (`press` nil) a run of
-/// characters the layout cannot key, sent as one Unicode-string press with key code 0. `consumed` is how many UTF-16
-/// units of the request it accounts for, so a stopped request can say how much was entered.
+/// One unit of typed text, which a stop never divides (keyText runs no guard, checkpoint or count inside it): a press
+/// the layout keys, with the character it types attached, or (`press` nil) characters the layout cannot key, sent with
+/// key code 0 as one Unicode-string press, or with `pressPerUnit` as one Unicode-string press per UTF-16 unit, the two
+/// halves of a surrogate pair included. `consumed` is how many UTF-16 units of the request it accounts for, so a stopped
+/// request can say how much was entered.
 struct TypedUnit: Equatable {
   let press: KeyPress?
   let text: [UInt16]
   let consumed: Int
+  /// #420: `text` posted as one press per UTF-16 unit (only for a unit with no `press`; `typedUnits`' `pressPerUnit`).
+  var pressPerUnit = false
 
-  var events: [KeyEvent] { keyPressEvents(press ?? KeyPress(keyCode: 0, modifiers: []), text: text) }
+  /// How many presses the unit posts: one, or one per UTF-16 unit of its text under `pressPerUnit`.
+  var presses: Int { press == nil && pressPerUnit ? text.count : 1 }
+
+  var events: [KeyEvent] {
+    guard press == nil, pressPerUnit else { return keyPressEvents(press ?? KeyPress(keyCode: 0, modifiers: []), text: text) }
+    return text.flatMap { keyPressEvents(KeyPress(keyCode: 0, modifiers: []), text: [$0]) }
+  }
 }
 
 /// The most UTF-16 units one Unicode-string event carries (CGEventKeyboardSetUnicodeString's limit).
@@ -299,11 +309,17 @@ let unicodeChunkLimit = 20
 /// layout keys is that press; everything else (an emoji, CJK, a combining sequence) collects into Unicode-string runs
 /// of at most 20 units that never split a character, and a single character longer than that is cut only between
 /// its Unicode scalars, so no surrogate pair is ever split.
-func typedUnits(_ text: String, press: (UInt16) -> KeyPress?) -> [TypedUnit] {
+///
+/// With `pressPerUnit` (#420; type_text passes it for a Chromium-family app, `isChromiumFamily`), each such character
+/// is a unit of its own, posted as one press per UTF-16 unit. Chromium sends a key down whose text is one UTF-16 unit
+/// as a keypress, which the page takes even when its window is behind the person's app, and longer text as an IME
+/// commit, which Blink drops while the page lacks focus. The 20-unit cut between scalars still applies, so a surrogate
+/// pair's two presses are always one unit, and a stop between units leaves only whole characters in the field.
+func typedUnits(_ text: String, press: (UInt16) -> KeyPress?, pressPerUnit: Bool = false) -> [TypedUnit] {
   var units: [TypedUnit] = []
   var pending: [UInt16] = []
   func flush() {
-    if !pending.isEmpty { units.append(TypedUnit(press: nil, text: pending, consumed: pending.count)) }
+    if !pending.isEmpty { units.append(TypedUnit(press: nil, text: pending, consumed: pending.count, pressPerUnit: pressPerUnit)) }
     pending = []
   }
   for character in text {
@@ -323,7 +339,7 @@ func typedUnits(_ text: String, press: (UInt16) -> KeyPress?) -> [TypedUnit] {
       }
       flush()
     } else {
-      if pending.count + utf16.count > unicodeChunkLimit { flush() }
+      if pressPerUnit || pending.count + utf16.count > unicodeChunkLimit { flush() }
       pending.append(contentsOf: utf16)
     }
   }

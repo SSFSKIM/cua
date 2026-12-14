@@ -17,10 +17,10 @@
 //           EMOJI_REPS times on the plain and password fields of each Chromium lane, and SECRET_REPS of a secret holding
 //           emoji typed concealed into each Chromium lane's password field with the pasteboard's change count read
 //           before and after; the change count is read around every lane too.
-//   timing  --label main|branch: TIMING_SAMPLES type_text of the ascii text into the plain field of Chrome for Testing
+//   timing  --label main-<n>|branch-<n>: TIMING_SAMPLES type_text of the ascii text into the plain field of Chrome for Testing
 //           and the default Electron fixture and into TextEdit's document, by the client's wall time, for #192's
 //           comparison with main's engine on the same runner.
-//   judge   the verdict (`verdict`) and the two timings side by side.
+//   judge   the verdict (`verdict`) and the timings side by side, each engine's turns pooled (`TIMING_TURNS`).
 //
 //   node scripts/native-matrix/nonbmp-keys-hosted.mjs cells|timing|judge --out <dir> [--label <name>] [--reps <n>]
 // Writes <dir>/report.json and report.md (printed to the job log too). Exit 0 PASS, 1 FAIL, 2 the stage failed.
@@ -52,6 +52,8 @@ export const REPS = 2;
 export const EMOJI_REPS = 20;
 export const SECRET_REPS = 10;
 export const TIMING_SAMPLES = 15;
+// The timing's turns, in the order the gate runs them (./nonbmp-keys-gate.sh).
+export const TIMING_TURNS = Object.freeze(['main-1', 'branch-1', 'main-2', 'branch-2']);
 export const CHROMIUM_LANES = Object.freeze(['chrome', 'electron', 'electron-maws']);
 export const CONTROL_LANES = Object.freeze(['safari', 'textedit']);
 export const KEYED_ROUTE = "2'";
@@ -561,10 +563,11 @@ export function render(report) {
     for (const [lane, m] of Object.entries(report.medians)) lines.push(`- ${lane}: ${cell(m)} (exact ${(report.samples ?? []).filter(r => r.lane === lane && r.shape === 'exact').length})`);
   }
   if (report.timing) {
-    lines.push('', `## #192: the ascii text's median type_text wall time, ms, ${TIMING_SAMPLES} samples per app on the same runner`, '', '| app | main | branch | branch − main |', '|---|---|---|---|');
+    lines.push('', `## #192: the ascii text's median type_text wall time, ms, on the same runner (turns of ${TIMING_SAMPLES} samples per app, in this order)`, '',
+      `| app | ${TIMING_TURNS.join(' | ')} | main pooled | branch pooled | branch − main |`, `|---|${TIMING_TURNS.map(() => '---').join('|')}|---|---|---|`);
     for (const lane of TIMING_LANES) {
-      const m = report.timing.main?.[lane], b = report.timing.branch?.[lane];
-      lines.push(`| ${lane} | ${cell(m)} | ${cell(b)} | ${Number.isFinite(m) && Number.isFinite(b) ? b - m : '-'} |`);
+      const m = report.timing.pooled?.main?.[lane], b = report.timing.pooled?.branch?.[lane];
+      lines.push(`| ${lane} | ${TIMING_TURNS.map(t => cell(report.timing.turns?.[t]?.[lane])).join(' | ')} | ${cell(m)} | ${cell(b)} | ${Number.isFinite(m) && Number.isFinite(b) ? b - m : '-'} |`);
     }
   }
   if (report.failures?.length) {
@@ -606,10 +609,13 @@ async function phase(mode, values) {
 // comparison is the reader's, against the run-to-run noise the spike measured).
 function judge(out) {
   const read = dir => { try { return JSON.parse(fs.readFileSync(join(out, dir, 'report.json'), 'utf8')); } catch { return null; } };
-  const cellsReport = read('cells'), main = read('timing-main'), branch = read('timing-branch');
+  const cellsReport = read('cells');
+  const turns = Object.fromEntries(TIMING_TURNS.map(t => [t, read(`timing-${t}`)]));
+  const pooled = engine => Object.fromEntries(TIMING_LANES.map(lane => [lane, median(TIMING_TURNS.filter(t => t.startsWith(`${engine}-`))
+    .flatMap(t => (turns[t]?.samples ?? []).filter(r => r.lane === lane && r.shape === 'exact').map(r => r.wallMs)))]));
   const report = {cell: 'nonbmp-keys', issue: 420, versions: cellsReport?.versions, engine: cellsReport?.engine, lanes: cellsReport?.lanes, reps: cellsReport?.reps,
-    rows: cellsReport?.rows ?? [], timing: {main: main?.medians ?? null, branch: branch?.medians ?? null}, mainEngine: main?.engine ?? null,
-    problem: cellsReport ? cellsReport.problem ?? null : 'the cells did not report'};
+    rows: cellsReport?.rows ?? [], timing: {turns: Object.fromEntries(TIMING_TURNS.map(t => [t, turns[t]?.medians ?? null])), pooled: {main: pooled('main'), branch: pooled('branch')}},
+    mainEngine: turns['main-1']?.engine ?? null, problem: cellsReport ? cellsReport.problem ?? null : 'the cells did not report'};
   const judged = cellsReport ? verdict(cellsReport) : {pass: false, failures: ['the cells did not report']};
   report.failures = judged.failures;
   report.result = judged.pass && !report.problem ? 'PASS' : 'FAIL';

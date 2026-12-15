@@ -375,14 +375,6 @@ test('#701: the ⌘-Tab cells PASS on every switch that tested the rule kept, FA
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('main tab-guard: the ⌘-Tab undone in 36 of 36 rows (refused with the person\'s app restored 36)'));
   assert.ok(verdict.why.includes('main tab-before: the ⌘-Tab undone in 36 of 36 rows (refused with the person\'s app restored 0)'));
-  const delivered = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' ? {...r, answer: {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985}}} : r)}));
-  assert.equal(delivered.result, 'NO VERDICT', 'every front past the activation\'s guard: its refusal untested');
-  assert.match(delivered.why[0], /tab-guard: 0 judged rows refused with the app left in front/);
-  // A refusal counts only once its row tested the rule.
-  const unjudged = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' ? (r.rep <= 18
-    ? {...r, answer: {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985}}} : {...r, fromGuardMs: -5}) : r)}));
-  assert.equal(unjudged.result, 'NO VERDICT');
-  assert.match(unjudged.why[0], /tab-guard: 0 judged rows refused with the app left in front/);
   const before = r => r.cell === 'tab-before';
   const undone = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep === 1 ? asMain(r) : r)}));
   assert.equal(undone.result, 'FAIL');
@@ -395,17 +387,13 @@ test('#701: the ⌘-Tab cells PASS on every switch that tested the rule kept, FA
   const late = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 25 ? {...r, personAt: 1_031, tabEndAt: 1_043} : r)}));
   assert.equal(late.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"begun after the events":{"rows":25,"undone":0}})`);
   // Command released before the guard stood down: main stops on the release too, so such a row shows nothing of the rule.
+  // The rule at work (a stand-down on Command's press before the events) is noted, not required: under ruling 1696 the
+  // activation's guard stands down on the ⌘-Tab before the refusal or the delivery guard meets it.
   const released = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep > 5 ? {...r, tabEndAt: 1_035} : r)}));
-  assert.equal(released.result, 'NO VERDICT');
-  assert.match(released.why[0], /tab-before: the delivery guard stood down on a raise before the chord's Command release in 5 judged rows \(6 needed\)/);
-  const noRaise = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep > 5 ? {...r, answer: {...r.answer, delivery: {...r.answer.delivery, transientRaise: null}}} : r)}));
-  assert.equal(noRaise.result, 'NO VERDICT', 'a stand-down on the front waits on any input, which main reads after the events too');
-  const raisedEarlier = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep > 5 ? {...r, answer: {...r.answer, delivery: {...r.answer.delivery, transientRaise: {seen: true, ms: 12}}}} : r)}));
-  assert.equal(raisedEarlier.result, 'NO VERDICT', 'a raise seen samples before the stand-down: it may have been on the front');
-  const close = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep > 5 ? {...r, tabEndAt: 1_042} : r)}));
-  assert.equal(close.result, 'NO VERDICT', 'Command released within the clocks\' margin of the stand-down');
-  const frontFirst2 = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep > 5 ? {...r, switch: {...r.switch, switchedAfterMs: 35}} : r)}));
-  assert.equal(frontFirst2.result, 'NO VERDICT', 'its front came before the stand-down');
+  assert.equal(released.result, 'PASS', released.why.join('; '));
+  assert.ok(released.why.includes('tab-before: refused with the app left in front 0, userIntervened 0; the rule at work in 5 judged rows (main 0 of 0)'));
+  const delivered = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' ? {...r, answer: {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985}}} : r)}));
+  assert.equal(delivered.result, 'PASS', 'every ⌘-Tab kept, the refusal not met: kept is the rule');
   const frontFirst = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 25 ? {...r, switch: {...r.switch, switchedAfterMs: 20}} : r)}));
   assert.match(frontFirst.why[0], /untested \{"its front before the events"/);
   const refused = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 25 ? {...r, answer: {ok: false, errorName: 'activationFailed', message: LEFT, activationGuardMs: 20}} : r)}));

@@ -1012,20 +1012,19 @@ final class ClickDeliveryTests: XCTestCase {
   }
 
   /// #701 (ruling 1696's Return row): the person's key opens a window of their own app inside the hold (their Return, which
-  /// stops no repair): the guard keeps that window on top from then on and never raises the one it first read over it,
-  /// whether the target's window lies between the two or above both (then the new one is raised). With their app's
-  /// front window unchanged, the one the guard read is raised back as ever.
+  /// stops no repair): the guard keeps that window on top from then on, read as their app's focused window, and never
+  /// raises the one it first read over it, whether the target's window lies between the two or above both (then the new
+  /// one is raised). With their app's focused window unchanged, the one the guard read is raised back as ever; with it
+  /// unread, nothing is raised and the raise is reported left.
   func testAWindowThePersonsAppOpensIsKeptOnTopAndNeverCoveredByTheOneTheGuardRead() throws {
-    for (label, front, above, raised) in [("between the new window and the old", 43, [42], [CGWindowID]()),
-                                          ("above both", 43, [42, 43], [43]),
-                                          ("no new window", 42, [42], [42])] as [(String, CGWindowID, [CGWindowID], [CGWindowID])] {
+    for (label, focused, above, raised) in [("between the new window and the old", 43, [42], [CGWindowID]()),
+                                            ("above both", 43, [42, 43], [43]),
+                                            ("no new window", 42, [42], [42])] as [(String, CGWindowID, [CGWindowID], [CGWindowID])] {
       let seam = GuardSeam(frontmost: user)
       seam.personInputAt = 15
       seam.personInputMakesNoSwitch = true  // their Return
       seam.targetAboveWindows = []
-      seam.onFrontmostRead = {
-        if seam.clock == 20 { seam.userFrontWindow = front; seam.keyWindowAfterFirstRead = front; seam.targetAboveWindows = Set(above) }
-      }
+      seam.onFrontmostRead = { if seam.clock == 20 { seam.keyWindowAfterFirstRead = focused; seam.targetAboveWindows = Set(above) } }
       var meta = meta()
       try click(seam, meta: &meta)
       let delivery = try XCTUnwrap(meta.delivery)
@@ -1035,33 +1034,15 @@ final class ClickDeliveryTests: XCTestCase {
       XCTAssertEqual(seam.frontmost, user, label)
     }
 
-    // Their app's focused window lags the window list (still the old one at 20, the new one from 30): the order is read
-    // against the new window all the same, nothing raised until it resolves, then the new one, never the old.
-    let lag = GuardSeam(frontmost: user)
-    lag.personInputAt = 15
-    lag.personInputMakesNoSwitch = true
-    lag.targetAboveWindows = []
-    lag.onFrontmostRead = {
-      if lag.clock == 20 { lag.userFrontWindow = 43; lag.keyWindowAfterFirstRead = 42; lag.targetAboveWindows = [42, 43] }
-      if lag.clock == 30 { lag.keyWindowAfterFirstRead = 43 }
-    }
-    var meta = meta()
-    try click(lag, meta: &meta)
-    var delivery = try XCTUnwrap(meta.delivery)
-    XCTAssertEqual(lag.raisedWindows, [43], "the new window raised once it resolved, the old one never")
-    XCTAssertFalse(delivery.raiseLeft)
-
-    // Their front window unread (the window list not answering): the old window is not raised over what may be their
-    // front now, and the raise is reported left.
     let unread = GuardSeam(frontmost: user)
     unread.personInputAt = 15
     unread.personInputMakesNoSwitch = true
     unread.targetAboveWindows = []
-    unread.onFrontmostRead = { if unread.clock == 20 { unread.userFrontWindow = nil; unread.targetAboveWindows = [42] } }
-    meta = self.meta()
+    unread.onFrontmostRead = { if unread.clock == 20 { unread.keyWindowAfterFirstRead = nil; unread.targetAboveWindows = [42] } }
+    var meta = meta()
     try click(unread, meta: &meta)
-    delivery = try XCTUnwrap(meta.delivery)
-    XCTAssertEqual(unread.raisedWindows, [])
+    let delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(unread.raisedWindows, [], "their front window unread: the old one is not raised over what may be their front now")
     XCTAssertEqual(delivery.restores, 0, "no raise counted that was not made")
     XCTAssertTrue(delivery.raiseLeft)
   }
@@ -2488,7 +2469,7 @@ final class GuardSeam {
   var reactivationRefused: Set<pid_t> = []
   /// The user's key window: 42 at the first read, this one at every later read (route 4's read after the restore).
   var keyWindowAfterFirstRead: CGWindowID? = 42
-  /// The user's app's front window on the window list (#701: their app may open another, on their Return); 42 by default.
+  /// The user's app's front window on the window list (the menu's held activation follows it, #701); 42 by default.
   var userFrontWindow: CGWindowID? = 42
   /// When set, the user's windows the target's is above, by number (#701: the guards compare it with the window they
   /// keep, which follows the app's front window); a raise of one takes it out. The windows raised, in order.

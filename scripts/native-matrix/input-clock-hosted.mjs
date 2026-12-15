@@ -1261,7 +1261,10 @@ export function poolTab(byOffset = {}) {
 }
 
 /// #701: the ⌘-Tab cells' verdict (`summarizeTab`'s, main's beside): every switch that tested the rule (`tabUntested`)
-/// kept, in enough rows, and enough of those showing the rule at work (`tabEvidence`). -> {fails, unsure, notes}.
+/// kept, in enough rows; how many showed the rule at work (`tabEvidence`) is noted beside main's. Under ruling 1696 the
+/// activation's guard stands down on the ⌘-Tab's Command and ends before the switch's front lands, so #671's refusal
+/// is not met in `tab-guard` (0 of 36 rows, where main's refusal undid 8 of 34: run 49461597413), and main's reading
+/// meets `tab-before`'s evidence in a few rows (3 of 27 there): neither holds a verdict. -> {fails, unsure, notes}.
 export function judgeTab(main = {}, branch = {}) {
   const fails = [], unsure = [], notes = [];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
@@ -1271,11 +1274,6 @@ export function judgeTab(main = {}, branch = {}) {
       unsure.push(`${name}: ${b.judged} rows tested the rule (${TAB_MIN_ROWS} needed; ${b.neverTook} took no front; untested ${JSON.stringify(b.untested)})`);
     }
     if (b.undone) fails.push(`${name}: the person's ⌘-Tab undone in ${b.undone} of ${b.judged} rows`);
-    if (b.evidence < TAB_MIN_ROWS / 2) {
-      unsure.push(name === 'tab-guard'
-        ? `tab-guard: ${b.evidence} judged rows refused with the app left in front (${TAB_MIN_ROWS / 2} needed): #671's refusal not where it bites`
-        : `tab-before: the delivery guard stood down on a raise before the chord's Command release in ${b.evidence} judged rows (${TAB_MIN_ROWS / 2} needed): Command's press before the events not what stopped it`);
-    }
     notes.push(`main ${name}: the ⌘-Tab undone in ${m.undone} of ${m.judged} rows (refused with the person's app restored ${m.refusedRestored})`);
     notes.push(`${name}: refused with the app left in front ${b.refusedLeft}, userIntervened ${b.userIntervened}; the rule at work in ${b.evidence} judged rows (main ${m.evidence} of ${m.judged})`);
     if (Object.keys(b.untested).length || Object.keys(m.untested).length) notes.push(`${name}: rows that did not test the rule (undone of rows): ${JSON.stringify(b.untested)} | main ${JSON.stringify(m.untested)}`);

@@ -576,24 +576,23 @@ fileprivate struct GuardedUser {
 
 /// The person's window a guard keeps the target's behind, and how it is brought back on top, followed to their app's
 /// front window (#701, ruling 1696): their typing no longer stops a repair, and a key of theirs may open a window of
-/// their own app (a Return), which the window the guard first read must never be raised over. So once the target's
-/// window reads above the kept one, their app's front window is read from the window list (`front`); when it is another
-/// window now, that one is kept from then on (the guard, the delivery guard and the after-action watch of the action
-/// share it), and the target's is above only if it is above that one. The kept window is raised through `resolve` (its
-/// restore; nil while their app's focused window is not yet that one), read again on every sample until it answers, and
-/// nothing is raised on a sample whose front window could not be read: never a window that may no longer be their front.
+/// their own app (a Return), which the window the guard first read must never be raised over (its AXRaise makes it their
+/// app's front window again: run 49461597413, every row). So once the target's window reads above the kept one, their
+/// app's front window is read again (`front`: its focused window by Accessibility, numbered by the SPI, which a window
+/// opened inside the screen-update hold has before the on-screen list shows it; the menu's held activation, by the window
+/// list alone); when it is another window now, that one is kept from then on (the guard, the delivery guard and the
+/// after-action watch of the action share it), and the target's is above only if it is above that one. Nothing is raised
+/// on a sample whose front window could not be read: never a window that may no longer be their front.
 fileprivate final class GuardedWindow: @unchecked Sendable {
   private let lock = NSLock()
-  private var kept: (id: CGWindowID, restore: (() -> Void)?)
+  private var kept: (id: CGWindowID, restore: () -> Void)
   /// What `restore` raises after the last `targetAbove` that answered true; nil when nothing can be raised safely.
   private var ready: (() -> Void)?
-  private let front: () -> CGWindowID?
-  private let resolve: (CGWindowID) -> (() -> Void)?
+  private let front: () -> (id: CGWindowID, restore: () -> Void)?
 
-  init(_ kept: (id: CGWindowID, restore: () -> Void), front: @escaping () -> CGWindowID?, resolve: @escaping (CGWindowID) -> (() -> Void)?) {
-    self.kept = (kept.id, kept.restore)
+  init(_ kept: (id: CGWindowID, restore: () -> Void), front: @escaping () -> (id: CGWindowID, restore: () -> Void)?) {
+    self.kept = kept
     self.front = front
-    self.resolve = resolve
   }
 
   /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window.
@@ -601,14 +600,11 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
     lock.withLock {
       ready = nil
       guard isInFront(target, kept.id) else { return false }
-      guard let now = front() else { return true }  // above the kept one; their front unknown: nothing raised this sample
-      if now != kept.id {
-        kept = (now, resolve(now))
-        guard isInFront(target, now) else { return false }
-      } else if kept.restore == nil {
-        kept.restore = resolve(now)
-      }
-      ready = kept.restore
+      guard let now = front() else { return true }  // above the kept one; their front unread: nothing raised this sample
+      let moved = now.id != kept.id
+      kept = now
+      if moved, !isInFront(target, now.id) { return false }
+      ready = now.restore
       return true
     }
   }
@@ -866,15 +862,12 @@ final class FakeActivation {
     if restoresByActivationOnly {
       let restore = { _ = system.reactivate(user) }
       return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in
-        GuardedWindow((id, restore), front: { system.userWindowNumber(user) }, resolve: { _ in restore })
+        GuardedWindow((id, restore), front: { system.userWindowNumber(user).map { ($0, restore) } })
       })
     }
+    let raise = { (found: (element: AXUIElement, id: CGWindowID)) in (found.id, { system.raise(found.element) }) }
     return GuardedUser(pid: user, window: system.userWindow(user).map { found in
-      GuardedWindow((found.id, { system.raise(found.element) }), front: { system.userWindowNumber(user) }, resolve: { id in
-        // The front window's element, as the guard first read the kept one: their app's focused window, when it is that one.
-        guard let now = system.userWindow(user), now.id == id else { return nil }
-        return { system.raise(now.element) }
-      })
+      GuardedWindow(raise(found), front: { system.userWindow(user).map(raise) })
     })
   }
 

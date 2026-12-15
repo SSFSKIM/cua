@@ -2,8 +2,8 @@
 // live runs record them.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {INHOLD_CELLS, TAB_MIN_ROWS, WATCH_CELLS, inholdVoid, judgeInhold, judgeWatches, movementsOf, orderAt, repairsAfter, rowDecisions, summarize, summarizeInhold,
-  summarizeTab, summarizeWatches, switchOf, tabOutcome, voidReason, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
+import {INHOLD_CELLS, TAB_MIN_ROWS, WATCH_CELLS, inholdVoid, judgeInhold, judgeReturn, judgeWatches, movementsOf, orderAt, repairsAfter, returnOf, rowDecisions,
+  stealOf, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeWatches, switchOf, tabOutcome, voidReason, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
 
 test('the diagnosis counts each clock once a row, and tells the any-type moving alone from a typed one', () => {
   const started = 1_000;
@@ -52,9 +52,11 @@ function branchRows({spoil} = {}) {
   let posted = 0;
   for (const [name, cell] of Object.entries(WATCH_CELLS)) {
     for (let rep = 1; rep <= cell.reps; rep++) {
-      const person = Boolean(cell.person) && !cell.typing;  // #701: the person's typing stops no raise's repair
+      const person = Boolean(cell.person) && !cell.noSwitch && !cell.steal;  // #701: a key, move or scroll stops no repair
       const row = {cell: name, rep, fixturePid: 8, ms: 100, end: {front: name === 'guard-switch' ? 8 : 1, fixtureAbove: person && name !== 'popup-key'}};
-      if (cell.typing) row.repairsAfterInput = 2;
+      if (cell.noSwitch) row.repairsAfterInput = 2;
+      // #701: the app's steal while the person types, put back.
+      if (cell.steal) row.steal = {calls: 1, keys: 0, stolen: true, steals: 1, putBack: true, leftInFront: false};
       if (cell.action === 'popup') {
         row.answer = {popUp: name.startsWith('popup-activate') ? {activated: true} : {restored: person ? {complete: false, stopped: 'personInput'} : {complete: true}}};
       } else {
@@ -64,7 +66,7 @@ function branchRows({spoil} = {}) {
         if (byWatch) row.watchEnd = 'personActed';
         if (cell.phase) {
           row.inputPhase = cell.phase;
-          if (cell.typing) row[cell.phase === 'cap' ? 'repairsByGuard' : 'repairsByWatch'] = 2;
+          if (cell.noSwitch) row[cell.phase === 'cap' ? 'repairsByGuard' : 'repairsByWatch'] = 2;
         }
       }
       rows.push(spoil?.(row) ?? row);
@@ -88,51 +90,79 @@ test('the watches pass FAILs on the engine\'s action read as the person\'s, a re
   assert.equal(judgeWatches({}, own).result, 'FAIL');
   const left = watchesOf(branchRows({spoil: r => (r.cell === 'guard' && r.rep === 2 ? {...r, end: {front: 1, fixtureAbove: true}} : r)}));
   assert.match(judgeWatches({}, left).why[0], /guard: the fixture left over TextEdit in 1 of 12/);
-  const missed = watchesOf(branchRows({spoil: r => (r.cell === 'guard-move' && r.rep === 3 ? {...r, answer: {delivery: {postedAt: 3, personInput: false}}} : r)}));
-  assert.match(judgeWatches({}, missed).why[0], /guard-move: the person's input ended the watch in 7 of 8/);
+  const missed = watchesOf(branchRows({spoil: r => (r.cell === 'guard-click' && r.rep === 3 ? {...r, answer: {delivery: {postedAt: 3, personInput: false}}} : r)}));
+  assert.match(judgeWatches({}, missed).why[0], /guard-click: the person's input ended the watch in 7 of 8/);
   const undone = watchesOf(branchRows({spoil: r => (r.cell === 'guard-switch' && r.rep === 1 ? {...r, end: {front: 1, fixtureAbove: false}} : r)}));
   assert.ok(judgeWatches({}, undone).why.some(w => /guard-switch: the person's switch to the fixture stood in 7 of 8/.test(w)));
   const unattributed = watchesOf(branchRows({spoil: r => (r.cell === 'popup-activate' && r.rep === 1 ? {...r, answer: {popUp: {activated: false}}} : r)}));
   assert.equal(judgeWatches({}, unattributed).result, 'FAIL');
 });
 
-test('#701: the person\'s typing past the cap and in the watch stops no raise\'s repair; a click or a chord still does', () => {
-  const asMain = r => (WATCH_CELLS[r.cell].typing ? {...r, answer: {delivery: {postedAt: r.answer.delivery.postedAt, personInput: true}}, end: {front: 1, fixtureAbove: true},
+test('#701: the person\'s key, move or scroll past the cap and in the watch stops no raise\'s repair; a click or a chord still does', () => {
+  const asMain = r => (WATCH_CELLS[r.cell].noSwitch ? {...r, answer: {delivery: {postedAt: r.answer.delivery.postedAt, personInput: true}}, end: {front: 1, fixtureAbove: true},
     repairsAfterInput: 0, repairsByGuard: 0, repairsByWatch: 0} : r);
   const verdict = judgeWatches(watchesOf(branchRows({spoil: asMain})), watchesOf(branchRows()));
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
-  assert.ok(verdict.why.includes('main guard-key: the person\'s typing stopped the repair in 8 of 8, left over TextEdit 8, repaired after the key 0'));
-  assert.ok(verdict.why.includes('typing past the cap: repaired after the key in 24 of 24 rows; main stopped in 24 of 24'), verdict.why.join('; '));
+  assert.ok(verdict.why.includes('main guard-move: the person\'s input stopped the repair in 8 of 8, left over TextEdit 8, repaired after it 0'));
+  assert.ok(verdict.why.includes('a key, move or scroll past the cap: repaired after it in 40 of 40 rows; main stopped in 40 of 40'), verdict.why.join('; '));
   const stopped = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-key' && r.rep === 1 ? asMain(r) : r)})));
   assert.equal(stopped.result, 'FAIL');
-  assert.ok(stopped.why.includes('watch-key: the person\'s typing stopped a raise\'s repair in 1 of 8 rows'));
+  assert.ok(stopped.why.includes('watch-key: the person\'s input that makes no switch stopped a raise\'s repair in 1 of 8 rows'));
   assert.ok(stopped.why.includes('watch-key: the fixture left over TextEdit in 1 of 8 rows'));
   const untested = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'guard-key' && r.rep <= 3 ? {...r, repairsAfterInput: 0} : r)})));
   assert.equal(untested.result, 'NO VERDICT', 'nothing repaired after the key: the rule was not where it bites');
-  assert.match(untested.why[0], /guard-key: a repair after the person's key in 5 of 8 rows \(6 needed\)/);
+  assert.match(untested.why[0], /guard-key: a repair after the person's input in 5 of 8 rows \(6 needed\)/);
   const chord = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-chord' && r.rep === 2 ? {...r, watchEnd: 'window'} : r)})));
   assert.ok(chord.why.includes('watch-chord: the person\'s input ended the watch in 7 of 8 rows'), 'a modifier is no typing');
   // Past the cap and in the watch, rows pooled by where the input landed and was answered: a key that landed in the hold
   // (the guard settled late), or whose every repair after it the watch made, tests nothing past the cap.
-  const capOnly = (n, change) => r => (r.cell === 'cap-key' && r.rep > n ? change(r) : r);
+  const capOnly = (n, change) => r => (['cap-key', 'cap-move', 'cap-scroll'].includes(r.cell) && (r.cell !== 'cap-key' || r.rep > n) ? change(r) : r);
   const early = judgeWatches({}, watchesOf(branchRows({spoil: capOnly(5, r => ({...r, inputPhase: 'hold'}))})));
   assert.equal(early.result, 'NO VERDICT');
-  assert.ok(early.why.includes('typing past the cap: answered there in 5 rows (6 needed)'), early.why.join('; '));
+  assert.ok(early.why.includes('a key, move or scroll past the cap: answered there in 5 rows (6 needed)'), early.why.join('; '));
   const byWatch = judgeWatches({}, watchesOf(branchRows({spoil: capOnly(5, r => ({...r, repairsByGuard: 0, repairsByWatch: 2}))})));
   assert.equal(byWatch.result, 'NO VERDICT', 'the guard settled before the raises after the key: the watch repaired them');
   const fewer = judgeWatches({}, watchesOf(branchRows({spoil: capOnly(6, r => ({...r, inputPhase: 'watch', repairsByWatch: 2}))})));
   assert.equal(fewer.result, 'PASS', fewer.why.join('; '));
-  assert.ok(fewer.why.includes('typing past the cap: repaired after the key in 6 of 6 rows; main stopped in 0 of 0'));
+  assert.ok(fewer.why.includes('a key, move or scroll past the cap: repaired after it in 6 of 6 rows; main stopped in 0 of 0'));
   const settled = judgeWatches({}, watchesOf(branchRows({spoil: r => (['watch-click', 'watch-chord'].includes(r.cell) && (r.cell === 'watch-click' || r.rep > 5)
     ? {...r, watchEnd: undefined, answer: {delivery: {...r.answer.delivery, personInput: true}}} : r)})));
   assert.equal(settled.result, 'NO VERDICT', 'a chord the guard took is not the watch\'s');
-  assert.ok(settled.why.includes('a click, move or chord in the watch: stopped there in 5 rows (6 needed)'), settled.why.join('; '));
+  assert.ok(settled.why.includes('a click or chord in the watch: stopped there in 5 rows (6 needed)'), settled.why.join('; '));
   // A click past the cap that the guard repaired after, the watch stopping later: not a stop past the cap.
   const late = judgeWatches({}, watchesOf(branchRows({spoil: r => (['cap-click', 'cap-chord'].includes(r.cell) && (r.cell === 'cap-click' || r.rep > 5)
     ? {...r, watchEnd: 'personActed', repairsByGuard: 2, answer: {delivery: {...r.answer.delivery, personInput: false}}} : r)})));
   assert.equal(late.result, 'NO VERDICT');
-  assert.ok(late.why.includes('a click, move or chord past the cap: stopped there in 5 rows (6 needed)'), late.why.join('; '));
+  assert.ok(late.why.includes('a click or chord past the cap: stopped there in 5 rows (6 needed)'), late.why.join('; '));
   assert.ok(late.why.some(w => /past the cap: stopped there in 5 of 32 rows that landed there \(a repair after it and no stop there in 27\)/.test(w)), late.why.join('; '));
+});
+
+test('#701: a steal row read from the order sampler: seen in front, put back after its last time there, the front at the end', () => {
+  const lines = [{t: 5, front: 1, cps: 1}, {t: 20, front: 8, cps: 8}, {t: 24, front: 1, cps: 1}, {t: 300, front: 8, cps: 8}, {t: 306, front: 1, cps: 1}];
+  assert.deepEqual(stealOf(lines, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 2, keys: 1}),
+    {calls: 2, keys: 1, stolen: true, steals: 2, putBack: true, backAfterMs: 6, leftInFront: false, endFront: 1});
+  const left = stealOf(lines.slice(0, 4), {from: 10, to: 1_000, fixture: 8, person: 1, calls: 2, keys: 9});
+  assert.equal(left.putBack, false, 'not back after its last time in front');
+  assert.equal(left.leftInFront, true);
+  assert.equal(stealOf(lines.slice(0, 1), {from: 10, to: 1_000, fixture: 8, person: 1}).stolen, false);
+  const cell = WATCH_CELLS['steal-hold'];
+  assert.equal(voidReason({answer: {ok: false, errorName: 'userIntervened'}, steal: {calls: 1, stolen: true}}, cell), null, 'whatever the click\'s answer');
+  assert.equal(voidReason({steal: {calls: 0}}, cell), 'the fixture did not activate itself');
+  assert.equal(voidReason({steal: {calls: 1, stolen: false}}, cell), 'the app\'s activation never showed it in front');
+});
+
+test('#701: the app\'s steal while the person types is put back every time on the branch; main\'s left beside it', () => {
+  const steal = r => WATCH_CELLS[r.cell].steal;
+  const asMain = r => (steal(r) ? {...r, steal: {...r.steal, putBack: false, leftInFront: true, keys: 30}} : r);
+  const verdict = judgeWatches(watchesOf(branchRows({spoil: asMain})), watchesOf(branchRows()));
+  assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
+  assert.ok(verdict.why.includes('steal-hold: put back in 8 of 8 rows, keys in the app in 0 (0 keys); main left in front 8 of 8, keys in the app in 8 (240 keys)'));
+  const left = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-watch' && r.rep === 2 ? asMain(r) : r)})));
+  assert.equal(left.result, 'FAIL');
+  assert.ok(left.why.includes('steal-watch: the app\'s steal put back in 7 of 8 rows (left in front 1)'));
+  const unseen = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-refusal' && r.rep <= 3 ? {...r, steal: {...r.steal, stolen: false}} : r)})));
+  assert.equal(unseen.result, 'NO VERDICT');
+  assert.ok(unseen.why.includes('steal-refusal: the app seen taking the front in 5 rows (6 needed)'));
 });
 
 test('the watches pass has NO VERDICT on void or failed rows, or when no restore ran', () => {
@@ -378,4 +408,34 @@ test('#701: the ⌘-Tab cells PASS on every switch that tested the rule kept, FA
   const transient = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep === 1 ? {...r, switch: {switched: true, kept: true, undone: true, switchedAfterMs: 120}} : r)}));
   assert.equal(transient.result, 'FAIL');
   assert.equal(transient.why[0], 'tab-before: the person\'s ⌘-Tab undone in 1 of 36 rows');
+});
+
+test('#701: the Return row: the person\'s app in front, its new window on top and over the target\'s, the old never over it', () => {
+  // The person's app 3 (its old window 30, the new one 31), the target 8 (window 80).
+  const lines = [{t: 10, front: 3, cps: 3, order: ['3:30:0', '8:80:0']}, {t: 20, front: 3, cps: 3, order: ['3:31:0', '8:80:0', '3:30:0']},
+    {t: 30, front: 3, cps: 3, order: ['8:80:0', '3:31:0', '3:30:0']}, {t: 40, front: 3, cps: 3, order: ['3:31:0', '3:30:0', '8:80:0']}];
+  const read = (l, o = {}) => returnOf(l, {from: 15, to: 1_000, person: 3, fixture: 8, oldWindow: 30, newWindow: 31, ...o});
+  assert.deepEqual(read(lines), {opened: true, front: true, newOnTop: true, newOverTarget: true, oldOverNew: false});
+  const halfDone = [...lines, {t: 50, front: 3, cps: 3, order: ['3:30:0', '3:31:0', '8:80:0']}];
+  assert.deepEqual(read(halfDone), {opened: true, front: true, newOnTop: false, newOverTarget: true, oldOverNew: true}, 'the old window raised over the new one');
+  assert.equal(read(lines.slice(0, 3)).newOverTarget, false, 'the target\'s over it at the end');
+  assert.equal(read(lines, {from: null}).opened, false);
+  const cell = INHOLD_CELLS['return-window'];
+  const row = {cell: 'return-window', answer: {activationClickKind: 'activationPoint', delivery: {postedAt: 1}}, fixtureSaw: {raised: [3]}, offsetMs: 10, end: {}, returned: {opened: false}};
+  assert.equal(inholdVoid(row, cell), 'the person\'s app opened no window');
+  assert.equal(inholdVoid({...row, returned: read(lines)}, cell), null);
+});
+
+test('#701: the Return rows PASS when every row kept the new window, FAIL on a half-done repair, NO VERDICT on too few', () => {
+  const kept = {opened: true, front: true, newOnTop: true, newOverTarget: true, oldOverNew: false};
+  const rows = (n, spoil = r => r) => Array.from({length: n}, (_, i) => spoil({cell: 'return-window', rep: i + 1, inHold: true, returned: kept}));
+  const half = r => (r.rep === 1 ? {...r, returned: {...kept, newOnTop: false, oldOverNew: true}} : r);
+  const pass = judgeReturn(summarizeReturn(rows(12, half)), summarizeReturn(rows(12)));
+  assert.deepEqual(pass.fails, []);
+  assert.ok(pass.notes.includes('return-window: kept in 12 of 12 rows, the Return inside the hold in 12; main 11 of 12 (the old window over the new one 1, not in front 0)'));
+  const fail = judgeReturn({}, summarizeReturn(rows(12, half)));
+  assert.equal(fail.fails[0], 'return-window: the person\'s new window kept in 11 of 12 rows (not in front 0, not their app\'s front window 1, under the target\'s 0, the old window over it 1)');
+  assert.match(judgeReturn({}, summarizeReturn(rows(5))).unsure[0], /return-window: 5 rows in which the person's app opened its window \(6 needed\)/);
+  const verdict = judgeInhold({}, {}, null, {main: {}, branch: summarizeReturn(rows(12, half))});
+  assert.ok(verdict.why.some(w => /return-window: the person's new window kept in 11 of 12/.test(w)));
 });

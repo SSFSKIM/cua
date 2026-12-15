@@ -755,10 +755,12 @@ gates:
   # pop-up menu that raises the window or activates the app (#458/#463's restore and `activated`). The engine's own click
   # with no person's input, and with another session's request or another process's post bringing its null during the
   # pop-up's watch: no watch takes it for the person's, every raise is repaired and the app's own activation credited;
-  # a key, a click or a move the kit posts at the HID tap during it: the watch ends on it every time, and a switch to the
-  # fixture stands; #701: the person's key past the hold's cap and in the after-action watch stops no repair of the
-  # fixture's raise (each repaired after it, none left over TextEdit), where a click or ⌘` still ends it. The ordinary
-  # click timed on both engines in turn for #192. Dispatch only: `ci-gate <sha> --gates input-clock-watches`.
+  # a click the kit posts at the HID tap during it: the watch ends on it every time, and a switch to the fixture stands;
+  # #701 (ruling 1696): the person's key, move or scroll, inside the hold, past its cap and in the after-action watch,
+  # stops no repair of the fixture's raise (each repaired after it, none left over TextEdit), where a click or ⌘` still
+  # ends it; and the fixture taking the front by itself while the person types steadily into TextEdit (refused, in the
+  # delivery guard, in the watch) is put back every time, main's count of steals left in front and keys taken beside.
+  # The ordinary click timed on both engines in turn for #192. Dispatch only: `ci-gate <sha> --gates input-clock-watches`.
   - name: input-clock-watches
     on: [dispatch]
     lane: hosted-macos
@@ -775,8 +777,9 @@ gates:
   # The person typing, a key into TextEdit 5 to 30 ms after the events and the fixture raising its window after it
   # inside the hold: each raise still put behind their window (the owner's ruling), none left over it. #701: the person's
   # ⌘-Tab to the fixture begun once route 3's activation guard had is never undone, whether its front lands inside that
-  # guard (kept busy by the fixture's raises: #671's refusal) or after the click's events (the ⌘-Tab over before them).
-  # Dispatch only: `ci-gate <sha> --gates input-clock-inhold`.
+  # guard (kept busy by the fixture's raises: #671's refusal) or after the click's events; and the person's own app
+  # opening its own window on their Return inside the hold keeps it in front and on top, never the old window raised
+  # over it. Dispatch only: `ci-gate <sha> --gates input-clock-inhold`.
   - name: input-clock-inhold
     on: [dispatch]
     lane: hosted-macos

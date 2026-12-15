@@ -10,11 +10,12 @@
 //
 //   {"op":"events","from":<unix ms>,"to":<unix ms>}  the movements with an event time inside [from, to]
 //   {"op":"stats"}                                    the sampler's samples and its read cost per sample (ms)
-//   {"op":"post","kind":"key|chord|click|move|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n,"key":n,"strict":b}  the
+//   {"op":"post","kind":"key|chord|click|move|scroll|pid","afterMs":n,"x":n,"y":n,"count":n,"everyMs":n,"holdMs":n,"pid":n,"key":n,"keyCode":n,"strict":b}  the
 //       person's input stood in for (`strict`, #697: by a strict timer, on time; else `asyncAfter`, which came 60 to 100 ms
 //       late on the hosted runner):
 //       posted at the HID event tap `afterMs` from now on a thread of its own, `count` times (1) `everyMs` apart (a key:
-//       "x" down and up; a chord (#701): Command down, the virtual key `key` (50, the grave accent: ⌘`) down and up with
+//       "x" down and up, or the virtual key `keyCode` (#701: 36, Return); a scroll (#701): one wheel line's worth of pixels
+//       at x,y; a chord (#701): Command down, the virtual key `key` (50, the grave accent: ⌘`) down and up with
 //       Command's flag, Command up, `holdMs` apart (20, 30, 30 by default); a click: a left down and up at x,y, which moves the cursor there; a move: the cursor
 //       moved 40 pt right of x,y by mouse-moved events); answers at once. `pid`: no person's input, but another process's post, an
 //       application-defined event posted to `pid` as `make postToPid` does, which brings the HID state's null event as
@@ -134,7 +135,8 @@ func strictly(after ms: Double, _ work: @escaping () -> Void) {
   timer.resume()
 }
 func post(_ q: [String: Any]) -> [String: Any] {
-  guard let kind = q["kind"] as? String, ["key", "chord", "click", "move", "pid"].contains(kind) else { return ["error": "args"] }
+  guard let kind = q["kind"] as? String, ["key", "chord", "click", "move", "scroll", "pid"].contains(kind) else { return ["error": "args"] }
+  let keyCode = CGKeyCode((q["keyCode"] as? NSNumber)?.intValue ?? 7)  // kVK_ANSI_X
   let chordKey = CGKeyCode((q["key"] as? NSNumber)?.intValue ?? 50)  // kVK_ANSI_Grave
   let target = (q["pid"] as? NSNumber)?.int32Value
   if kind == "pid" && target == nil { return ["error": "args"] }
@@ -153,7 +155,7 @@ func post(_ q: [String: Any]) -> [String: Any] {
     switch kind {
     case "key":
       for down in [true, false] {
-        CGEvent(keyboardEventSource: source, virtualKey: 7, keyDown: down)?.post(tap: .cghidEventTap)  // kVK_ANSI_X
+        CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down)?.post(tap: .cghidEventTap)
         usleep(UInt32((hold ?? 30) * 1000))
       }
     case "chord":
@@ -173,6 +175,10 @@ func post(_ q: [String: Any]) -> [String: Any] {
       release?.type = .flagsChanged
       release?.flags = []
       release?.post(tap: .cghidEventTap)
+    case "scroll":
+      let wheel = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: -12, wheel2: 0, wheel3: 0)
+      wheel?.location = CGPoint(x: x, y: y)
+      wheel?.post(tap: .cghidEventTap)
     case "click":
       let point = CGPoint(x: x, y: y)
       for type in [CGEventType.leftMouseDown, .leftMouseUp] {

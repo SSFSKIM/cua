@@ -402,11 +402,6 @@ const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift',
 const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
 const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
 const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
-// #701: raises every 5 ms from 40 ms after the activation (past its guard, about 13 ms) for 700 ms, so the delivery guard
-// never settles and repairs past its 100 ms cap until they stop (RAISE_GUARD's 20 ms let it settle before 250 ms in most
-// rows, the watch taking the person's input: #695's run 49331494274), the fixture's timer kept from coalescing in the
-// background (`latency-critical`: without it the guard settled in 7 of 8 rows, run 49411880272).
-const RAISE_PAST_CAP = Object.freeze(['raise-hold', {'raise-from-ms': 40, 'raise-ms': 700, 'raise-every-ms': 5, 'latency-critical': 1}]);
 // The pop-up's window raised 10 ms after its menu opens: inside the 60 ms #458's press waits for the crossing once it sees
 // the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
 const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
@@ -423,16 +418,18 @@ const POPUP_ACTIVATE = Object.freeze(['popup-activate', {'raise-after-ms': 10}])
 export const WATCH_CELLS = Object.freeze({
   guard: {fixture: RAISE_GUARD, action: 'click', reps: 12},
   // #701: the person's key reorders no window, so every raise after it is still repaired (`typing`); a click, a move and
-  // a modifier chord (⌘`: Command's flagsChanged, as ⌘-Tab's) still stop the repair. `phase`: where the input must land
-  // and be answered in enough rows for a verdict, read from the delivery record: `cap`, past the hold's cap with the
-  // delivery guard still running (its repairs after the key, or its personInput), `watch`, after the guard ended (the
-  // watch's repairs after the key, or its end on the input in the engine's log).
+  // a modifier chord (⌘`: Command's flagsChanged, as ⌘-Tab's) still stop the repair. `phase`: where the cell's input is
+  // aimed, `cap` past the hold's cap with the delivery guard still running, `watch` after the guard ended. Where a row's
+  // input lands is the guard's to decide, so the verdict pools the rows by where it did land (`answeredIn`): RAISE_GUARD
+  // lets the guard settle 60 to 90 ms after the events in about two rows of three and keep repairing to 700 ms in the
+  // rest, and no fixture kept it busier (raises every 5 ms, its timer kept from coalescing, let it settle in 23 of 24
+  // rows: run 49424558074).
   'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, typing: true, reps: 8},
   'guard-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, reps: 8},
   'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, reps: 8},
-  'cap-key': {fixture: RAISE_PAST_CAP, action: 'click', person: {kind: 'key', afterMs: 250}, typing: true, phase: 'cap', reps: 8},
-  'cap-click': {fixture: RAISE_PAST_CAP, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, phase: 'cap', reps: 8},
-  'cap-chord': {fixture: RAISE_PAST_CAP, action: 'click', person: {kind: 'chord', afterMs: 250}, phase: 'cap', reps: 8},
+  'cap-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 150}, typing: true, phase: 'cap', reps: 20},
+  'cap-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 150}, phase: 'cap', reps: 16},
+  'cap-chord': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'chord', afterMs: 150}, phase: 'cap', reps: 16},
   // The person's click on the fixture is input to the driven app: the engine refuses requests on it until an observation
   // completes after its 5 s debounce (`userIntervened`), so these rows wait longer before observing.
   'guard-switch': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'fixture', afterMs: 250}, quietMs: 8_000, reps: 8},
@@ -500,8 +497,8 @@ export function rowDecisions(row, ends = []) {
   return {personActed, watchEnd: watchEnded?.reason ?? null, guardPersonInput: Boolean(a.delivery?.personInput), restoreStopped,
     restored: a.popUp?.restored ?? null, activated: a.popUp?.activated ?? null, leftAbove: row.end?.fixtureAbove ?? null,
     switchKept: row.end ? row.end.front === row.fixturePid : null, repairedAfterInput: (row.repairsAfterInput ?? 0) > 0,
-    // #701: the input's phase answered as its cell needs: a typing cell's raise repaired after the key in that phase, a
-    // stop cell's stop made there (the delivery guard's personInput past the cap, the watch's end on it after the guard).
+    // #701: the input answered in the phase it landed in: a raise repaired after it there (the delivery guard's repairs
+    // past the cap, the watch's after the guard), or a stop made there (the guard's personInput, the watch's end on it).
     inPhase: row.inputPhase == null ? false : row.inputPhase === 'cap'
       ? ((row.repairsByGuard ?? 0) > 0 || Boolean(a.delivery?.personInput)) : row.inputPhase === 'watch'
         ? ((row.repairsByWatch ?? 0) > 0 || ['personActed', 'personMoved'].includes(watchEnded?.reason)) : false,
@@ -513,7 +510,7 @@ export function summarizeWatches(rows, ends = []) {
   const cells = {};
   for (const row of rows) {
     const c = cells[row.cell] ??= {rows: 0, errors: 0, voided: 0, personActed: 0, guardPersonInput: 0, watchPersonActed: 0, watchEnds: {}, leftAbove: 0,
-      restoreStopped: {}, restored: 0, restoredComplete: 0, restoredUnstopped: 0, activated: 0, switchKept: 0, repairedAfterInput: 0, phases: {}, inPhase: 0,
+      restoreStopped: {}, restored: 0, restoredComplete: 0, restoredUnstopped: 0, activated: 0, switchKept: 0, repairedAfterInput: 0, phases: {}, answeredIn: {}, stoppedIn: {},
       clickMs: []};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; continue; }
@@ -529,7 +526,8 @@ export function summarizeWatches(rows, ends = []) {
     if (d.switchKept) c.switchKept++;
     if (d.repairedAfterInput) c.repairedAfterInput++;
     if (d.inputPhase) c.phases[d.inputPhase] = (c.phases[d.inputPhase] ?? 0) + 1;
-    if (d.inputPhase === WATCH_CELLS[row.cell]?.phase && d.inPhase) c.inPhase++;
+    if (d.inputPhase && d.inPhase) c.answeredIn[d.inputPhase] = (c.answeredIn[d.inputPhase] ?? 0) + 1;
+    if (d.inputPhase && d.personActed) c.stoppedIn[d.inputPhase] = (c.stoppedIn[d.inputPhase] ?? 0) + 1;
     if (Number.isFinite(row.ms)) c.clickMs.push(row.ms - (row.clickAt ?? 0));  // from the click's send: a post's lead is not the click's
   }
   for (const c of Object.values(cells)) {
@@ -540,6 +538,9 @@ export function summarizeWatches(rows, ends = []) {
 }
 
 /// The branch's verdict, main's cells beside it. -> {result: PASS|FAIL|NO VERDICT, why: [...]}.
+/// Rows a verdict needs answered past the cap, and in the watch, for typing and for the stop cells, pooled (#701).
+export const WATCH_PHASE_MIN_ROWS = 6;
+
 export function judgeWatches(main, branch) {
   const fails = [], unsure = [], notes = [];
   for (const name of Object.keys(WATCH_CELLS)) {
@@ -588,11 +589,17 @@ export function judgeWatches(main, branch) {
     if (b.personActed !== b.rows) fails.push(`${name}: the person's input ended the watch in ${b.personActed} of ${b.rows} rows`);
     if (main?.[name] && WATCH_CELLS[name].phase) notes.push(`main ${name}: the person's input ended it in ${main[name].personActed} of ${main[name].rows} (main's watch ends are not logged), left over TextEdit ${main[name].leftAbove}`);
   }
-  // #701: each phased cell answered in its phase in enough rows (else it tested another phase, or none).
-  for (const [name, cell] of Object.entries(WATCH_CELLS)) {
-    if (!cell.phase) continue;
-    const b = branch[name], need = Math.ceil(cell.reps * 3 / 4);
-    if (b.inPhase < need) unsure.push(`${name}: the input landed and was answered ${cell.phase === 'cap' ? 'past the cap by the delivery guard' : 'by the after-action watch'} in ${b.inPhase} of ${b.rows} rows (${need} needed; phases ${JSON.stringify(b.phases)})`);
+  // #701: past the cap and in the watch, enough rows answered there, pooled over the typing cells and over the stop
+  // cells (each cell's every row is judged above, wherever it landed).
+  const stops = ['guard-click', 'guard-move', 'cap-click', 'cap-chord', 'watch-click', 'watch-chord'];
+  const pooled = (engine, names, field, phase) => names.reduce((n, name) => n + (engine?.[name]?.[field]?.[phase] ?? 0), 0);
+  for (const phase of ['cap', 'watch']) {
+    const where = phase === 'cap' ? 'past the cap' : 'in the watch';
+    const keys = pooled(branch, typing, 'answeredIn', phase), stopped = pooled(branch, stops, 'answeredIn', phase);
+    if (keys < WATCH_PHASE_MIN_ROWS) unsure.push(`typing ${where}: answered there in ${keys} rows (${WATCH_PHASE_MIN_ROWS} needed)`);
+    if (stopped < WATCH_PHASE_MIN_ROWS) unsure.push(`a click, move or chord ${where}: answered there in ${stopped} rows (${WATCH_PHASE_MIN_ROWS} needed)`);
+    notes.push(`typing ${where}: repaired after the key in ${keys - pooled(branch, typing, 'stoppedIn', phase)} of ${keys} rows; main stopped in ${pooled(main, typing, 'stoppedIn', phase)} of ${pooled(main, typing, 'answeredIn', phase)}`);
+    notes.push(`a click, move or chord ${where}: stopped in ${pooled(branch, stops, 'stoppedIn', phase)} of ${stopped} rows; main ${pooled(main, stops, 'stoppedIn', phase)} of ${pooled(main, stops, 'answeredIn', phase)}`);
   }
   // The pop-up's restore waits for the crossing and stops on the person's input: with their keys from the request on, a
   // restore either never runs (the wait stopped, or the crossing came after it) or stops on them. Only a restore that ran
@@ -778,7 +785,7 @@ function judgeAll({out, logFile}) {
     for (const [l, cells] of [['main', mainCells], ['branch', branchCells]]) {
       const c = cells[name];
       if (!c) continue;
-      lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.personActed} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.restored} (${c.restoredComplete}) | ${JSON.stringify(c.restoreStopped)} | ${c.activated} | ${c.switchKept} | ${c.repairedAfterInput} | ${JSON.stringify(c.phases)} (${c.inPhase}) | ${c.clickMs.p50} / ${c.clickMs.p90} |`);
+      lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.personActed} | ${c.guardPersonInput} | ${JSON.stringify(c.watchEnds)} | ${c.leftAbove} | ${c.restored} (${c.restoredComplete}) | ${JSON.stringify(c.restoreStopped)} | ${c.activated} | ${c.switchKept} | ${c.repairedAfterInput} | ${JSON.stringify(c.phases)} ${JSON.stringify(c.answeredIn)} | ${c.clickMs.p50} / ${c.clickMs.p90} |`);
     }
   }
   const text = `${lines.join('\n')}\n`;
@@ -832,7 +839,7 @@ export const INHOLD_CELLS = Object.freeze({
   'type-key': {fixture: ['raise-hold', {'raise-from-ms': 80, 'raise-ms': 60, ...INERT_POINT}], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30],
     inHoldAt: [5, 15, 30], repairAfterInput: true, perOffset: 8, quietMs: 3_000},
   'tab-guard': {fixture: ['raise-hold', {'raise-ms': 400, 'raise-every-ms': 2, 'latency-critical': 1, ...INERT_POINT}], person: 'tab', aimFrom: 'send',
-    offsets: [30, 50, 70], perOffset: 6, quietMs: 3_000},
+    offsets: [25, 30, 40], perOffset: 8, quietMs: 3_000},
   'tab-before': {fixture: ['plain', INERT_POINT], person: 'tab', offsets: [-6, -9, -12], perOffset: 8, quietMs: 3_000},
 });
 /// #701's cells (`person: 'tab'`): the person's ⌘-Tab to the fixture, the app ⌘-Tab goes back to (each row activates
@@ -845,10 +852,13 @@ export const INHOLD_CELLS = Object.freeze({
 ///               from coalescing) and its activation clicking its in-window point, which keep the guard repairing; the
 ///               ⌘-Tab aimed from the click's send (`aimFrom`), so its front lands inside the guard. Judged: a ⌘-Tab
 ///               begun once the guard had; a verdict needs enough of them refused because the app came to the front.
-///   tab-before  a chord of about 4 ms (`TAB_HOLD_MS` apart) begun 6 to 12 ms before the click's events, inside the
-///               activation's one-sample guard, its front landing after the events (in the delivery guard or the
-///               after-action watch). Judged: begun once the guard had, over before the delivered click's events, its
-///               front after them, so main's reading from the events never sees it.
+///   tab-before  a chord (`TAB_HOLD_MS` apart, though its posts take 2 to 70 ms on the runner) begun 6 to 12 ms before
+///               the click's events, inside the activation's one-sample guard, its front landing after the events (in the
+///               delivery guard or the after-action watch). Judged: begun once the guard had and before the delivered
+///               click's events, its front after them. Main reads from the events: Command's press before them is lost
+///               to it and the chord's Tab is typing, which stops no raise's repair, so it repairs the click's raise until
+///               Command's release and leaves the fixture in front under TextEdit's window (3 of 8 rows at -12 ms, run
+///               49424558074); a chord over before the events is rarely posted on the runner (2 of 24 rows there).
 /// The rest are noted by why they did not test the rule.
 export const TAB_KEY = 48;  // kVK_Tab
 export const TAB_HOLD_MS = 1;
@@ -941,15 +951,15 @@ export function tabOutcome(row) {
 }
 
 /// #701: why a ⌘-Tab row does not test the rule (null when it does): it began before the activation's guard (or that
-/// could not be read); in `tab-before`, the click was not delivered, the ⌘-Tab was not over before its events, or its
-/// front came before them.
+/// could not be read); in `tab-before`, the click was not delivered, the ⌘-Tab was begun after its events, or its front
+/// came before them.
 export function tabUntested(row) {
   if (row.fromGuardMs == null) return 'no guard start read';
   if (row.fromGuardMs < 0) return 'begun before the guard';
   if (row.cell !== 'tab-before') return null;
   const d = row.answer?.delivery;
   if (!d?.postedAt) return 'not delivered';
-  if (row.tabEndAt == null || row.tabEndAt >= d.postedAt) return 'not over before the events';
+  if (row.personAt == null || row.personAt >= d.postedAt) return 'begun after the events';
   if (row.switch?.switchedAfterMs != null && row.personAt + row.switch.switchedAfterMs < d.postedAt) return 'its front before the events';
   return null;
 }

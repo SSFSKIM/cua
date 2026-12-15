@@ -102,6 +102,7 @@ test('#701: the person\'s typing past the cap and in the watch stops no raise\'s
   const verdict = judgeWatches(watchesOf(branchRows({spoil: asMain})), watchesOf(branchRows()));
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('main guard-key: the person\'s typing stopped the repair in 8 of 8, left over TextEdit 8, repaired after the key 0'));
+  assert.ok(verdict.why.includes('typing past the cap: repaired after the key in 20 of 20 rows; main stopped in 20 of 20'), verdict.why.join('; '));
   const stopped = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-key' && r.rep === 1 ? asMain(r) : r)})));
   assert.equal(stopped.result, 'FAIL');
   assert.ok(stopped.why.includes('watch-key: the person\'s typing stopped a raise\'s repair in 1 of 8 rows'));
@@ -111,15 +112,21 @@ test('#701: the person\'s typing past the cap and in the watch stops no raise\'s
   assert.match(untested.why[0], /guard-key: a repair after the person's key in 5 of 8 rows \(6 needed\)/);
   const chord = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-chord' && r.rep === 2 ? {...r, watchEnd: 'window'} : r)})));
   assert.ok(chord.why.includes('watch-chord: the person\'s input ended the watch in 7 of 8 rows'), 'a modifier is no typing');
-  // The phase each cell names: a key that landed in the hold (the guard settled late) or every repair after it made by
-  // the watch tests nothing past the cap.
-  const early = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'cap-key' && r.rep <= 3 ? {...r, inputPhase: 'hold'} : r)})));
+  // Past the cap and in the watch, rows pooled by where the input landed and was answered: a key that landed in the hold
+  // (the guard settled late), or whose every repair after it the watch made, tests nothing past the cap.
+  const capOnly = (n, change) => r => (r.cell === 'cap-key' && r.rep > n ? change(r) : r);
+  const early = judgeWatches({}, watchesOf(branchRows({spoil: capOnly(5, r => ({...r, inputPhase: 'hold'}))})));
   assert.equal(early.result, 'NO VERDICT');
-  assert.ok(early.why.some(w => /cap-key: the input landed and was answered past the cap by the delivery guard in 5 of 8 rows \(6 needed; phases \{"hold":3,"cap":5\}\)/.test(w)));
-  const byWatch = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'cap-key' && r.rep <= 3 ? {...r, repairsByGuard: 0, repairsByWatch: 2} : r)})));
+  assert.ok(early.why.includes('typing past the cap: answered there in 5 rows (6 needed)'), early.why.join('; '));
+  const byWatch = judgeWatches({}, watchesOf(branchRows({spoil: capOnly(5, r => ({...r, repairsByGuard: 0, repairsByWatch: 2}))})));
   assert.equal(byWatch.result, 'NO VERDICT', 'the guard settled before the raises after the key: the watch repaired them');
-  const settled = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'watch-chord' && r.rep <= 3 ? {...r, watchEnd: undefined, answer: {delivery: {...r.answer.delivery, personInput: true}}} : r)})));
+  const fewer = judgeWatches({}, watchesOf(branchRows({spoil: capOnly(6, r => ({...r, inputPhase: 'watch', repairsByWatch: 2}))})));
+  assert.equal(fewer.result, 'PASS', fewer.why.join('; '));
+  assert.ok(fewer.why.includes('typing past the cap: repaired after the key in 6 of 6 rows; main stopped in 0 of 0'));
+  const settled = judgeWatches({}, watchesOf(branchRows({spoil: r => (['watch-click', 'watch-chord'].includes(r.cell) && (r.cell === 'watch-click' || r.rep > 5)
+    ? {...r, watchEnd: undefined, answer: {delivery: {...r.answer.delivery, personInput: true}}} : r)})));
   assert.equal(settled.result, 'NO VERDICT', 'a chord the guard took is not the watch\'s');
+  assert.ok(settled.why.includes('a click, move or chord in the watch: answered there in 5 rows (6 needed)'), settled.why.join('; '));
 });
 
 test('the watches pass has NO VERDICT on void or failed rows, or when no restore ran', () => {
@@ -323,7 +330,7 @@ test('#701: the ⌘-Tab cells PASS on every switch that tested the rule kept, FA
     switch: {switched: true, kept: false, undone: true}});
   const verdict = tabVerdict(tabRows({spoil: asMain}), tabRows());
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
-  assert.ok(verdict.why.includes('main tab-guard: the ⌘-Tab undone in 18 of 18 rows (refused with the person\'s app restored 18)'));
+  assert.ok(verdict.why.includes('main tab-guard: the ⌘-Tab undone in 24 of 24 rows (refused with the person\'s app restored 24)'));
   assert.ok(verdict.why.includes('main tab-before: the ⌘-Tab undone in 24 of 24 rows (refused with the person\'s app restored 0)'));
   const delivered = tabVerdict([], tabRows({spoil: r => (r.cell === 'tab-guard' ? {...r, answer: {ok: true, delivery: {postedAt: 1_030, holdStartedAt: 985}}} : r)}));
   assert.equal(delivered.result, 'NO VERDICT', 'every front past the activation\'s guard: its refusal untested');
@@ -335,9 +342,11 @@ test('#701: the ⌘-Tab cells PASS on every switch that tested the rule kept, FA
   const early = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 13 ? {...asMain(r), fromGuardMs: -5} : r)}));
   assert.equal(early.result, 'NO VERDICT', 'a ⌘-Tab before the guard began is not read as the person\'s: too few judged');
   assert.equal(early.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"begun before the guard":{"rows":13,"undone":13}})`);
-  // Main's reading from the events sees a ⌘-Tab still going on as they go: such a row tests nothing.
-  const late = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 13 ? {...r, tabEndAt: 1_031} : r)}));
-  assert.equal(late.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"not over before the events":{"rows":13,"undone":0}})`);
+  // A ⌘-Tab begun after the events is read from them by main as well: such a row tests nothing. One still going on as
+  // they go does: its Tab is typing, which stops no repair of main's.
+  const late = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 13 ? {...r, personAt: 1_031, tabEndAt: 1_043} : r)}));
+  assert.equal(late.why[0], `tab-before: 11 rows tested the rule (${TAB_MIN_ROWS} needed; 0 took no front; untested {"begun after the events":{"rows":13,"undone":0}})`);
+  assert.equal(tabVerdict([], tabRows({spoil: r => (before(r) ? {...r, tabEndAt: 1_060} : r)})).result, 'PASS');
   const frontFirst = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 13 ? {...r, switch: {...r.switch, switchedAfterMs: 20}} : r)}));
   assert.match(frontFirst.why[0], /untested \{"its front before the events"/);
   const refused = tabVerdict([], tabRows({spoil: r => (before(r) && r.rep <= 13 ? {...r, answer: {ok: false, errorName: 'activationFailed', message: LEFT, activationGuardMs: 20}} : r)}));

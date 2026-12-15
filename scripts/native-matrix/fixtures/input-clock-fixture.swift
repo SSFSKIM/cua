@@ -48,8 +48,10 @@ let raiseEveryMs = Double(options["raise-every-ms"] ?? "") ?? 20
 let raiseAfterMs = Double(options["raise-after-ms"] ?? "") ?? 60
 let inertActivationPoint = options["activation-point"] == "inert"
 // #701: `--latency-critical 1` holds a latency-critical activity for the app's life, so its raise timer is not coalesced
-// while it is in the background (run 49411880272: raises meant every 5 ms let the delivery guard settle in 7 of 8 rows),
-// with no tolerance, and a raise from 0 goes at once.
+// while it is in the background, with no tolerance, and a raise from 0 goes at once: route 3's activation guard meets it
+// at its first sample and keeps repairing, which a timer's first raise came too late for (tab-guard, run 49410578746).
+// It keeps no delivery guard from settling: raises every 5 ms under it let the guard settle in 23 of 24 rows (run
+// 49424558074).
 let latencyCritical = options["latency-critical"] == "1"
 let activity = latencyCritical
   ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "input-clock raises") : nil

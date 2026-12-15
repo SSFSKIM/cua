@@ -297,11 +297,11 @@ test('the in-hold pass PASSes on every switch kept, FAILs on one undone, has NO 
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
   assert.ok(verdict.why.includes('main switch-app @50 ms: undone 8/8'));
   const typed = summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, switch: undefined, end: {front: 1, fixtureAbove: r.rep <= 3}} : r)}));
-  assert.equal(judgeInhold({}, typed).why[0], 'type-key @5 ms: the fixture left over TextEdit in 1 of 8 rows',
+  assert.equal(judgeInhold({}, typed).why[0], 'type-key @5 ms: the fixture left over TextEdit in 1 of 10 rows',
     'the person typing: the click\'s raise is still put behind their window inside the hold');
   const before = judgeInhold({}, summarizeInhold(inholdRows({spoil: r => (r.cell === 'type-key' ? {...r, repairsAfterInput: 0} : r)})));
   assert.equal(before.result, 'NO VERDICT', 'every raise repaired before the key: the typing rule untested');
-  assert.match(before.why[0], /type-key @5: a repair after the person's input in 0 of 8 rows/);
+  assert.match(before.why[0], /type-key @5: a repair after the person's input in 0 of 10 rows/);
   const never = summarizeInhold(inholdRows({spoil: r => (r.cell === 'switch-app' && r.rep === 1
     ? {...r, switch: {switched: false, kept: false, undone: false}, answer: {...r.answer, delivery: {...r.answer.delivery, personInput: true, frontmostRestored: false}}} : r)}));
   assert.equal(never['switch-app']['20'].neverTook, 1);

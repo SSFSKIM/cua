@@ -266,6 +266,19 @@ struct ActivationSystem {
   /// The user's front window by its number alone, from the window list (no Accessibility call on the user's app): the
   /// menu's held activation, whose restore is by activation only.
   var userWindowNumber: (pid_t) -> CGWindowID? = frontWindowNumber
+  /// The user's app's windows by Accessibility, front to back; nil when unread (#701: a window it opened while a guard
+  /// raised another, `GuardedWindow`).
+  var userWindows: (pid_t) -> [AXUIElement]? = { user in
+    let (value, error) = copyAttribute(prepare(AXUIElementCreateApplication(user)), kAXWindowsAttribute)
+    return error == .success ? elementList(value).map(prepare) : nil
+  }
+  /// A window's number when it is one the person works in (a standard window or a dialog), by the SPI alone; nil for a
+  /// panel, a pop-up or a window it cannot number.
+  var workingWindowNumber: (AXUIElement) -> CGWindowID? = { window in
+    guard let subrole = stringAttribute(window, kAXSubroleAttribute),
+          subrole == kAXStandardWindowSubrole || subrole == kAXDialogSubrole else { return nil }
+    return axWindowNumber(window)
+  }
   /// Whether the target's window is in front of the user's within its layer; the third argument is the target window's
   /// layer as read before the activation (`windowLayer`), nil when it was not read (`windowIsInFront`, #654).
   var isInFront: (CGWindowID, CGWindowID, Int?) -> Bool = { windowIsInFront($0, of: $1, layerBefore: $2) }
@@ -583,16 +596,31 @@ fileprivate struct GuardedUser {
 /// list alone); when it is another window now, that one is kept from then on (the guard, the delivery guard and the
 /// after-action watch of the action share it), and the target's is above only if it is above that one. Nothing is raised
 /// on a sample whose front window could not be read: never a window that may no longer be their front.
+///
+/// The read of their front window and its raise are two messages to their app, and their Return may be handled between
+/// them (run 49471201620: 1 of 16 rows, the old window raised over the new one, which its AXRaise then made their front
+/// window). So their app's windows are read before the first front read and again after each raise (`windows`, by
+/// Accessibility, compared by element): a window there that was not before, one they work in (`opened`), was opened
+/// since, under the one just raised or over it, and is raised back on top and kept. The menu's held activation reads
+/// none: its restore re-activates their app, which keeps its own windows' order.
 fileprivate final class GuardedWindow: @unchecked Sendable {
+  typealias Window = (id: CGWindowID, element: AXUIElement?, restore: () -> Void)
   private let lock = NSLock()
-  private var kept: (id: CGWindowID, restore: () -> Void)
+  private var kept: Window
   /// What `restore` raises after the last `targetAbove` that answered true; nil when nothing can be raised safely.
-  private var ready: (() -> Void)?
-  private let front: () -> (id: CGWindowID, restore: () -> Void)?
+  private var ready: Window?
+  private let front: () -> Window?
+  private let windows: (() -> [AXUIElement]?)?
+  private let opened: (AXUIElement) -> Window?
+  /// Their app's windows as last read; nil until the first read.
+  private var known: Set<ElementKey>?
 
-  init(_ kept: (id: CGWindowID, restore: () -> Void), front: @escaping () -> (id: CGWindowID, restore: () -> Void)?) {
+  init(_ kept: Window, front: @escaping () -> Window?, windows: (() -> [AXUIElement]?)? = nil,
+       opened: @escaping (AXUIElement) -> Window? = { _ in nil }) {
     self.kept = kept
     self.front = front
+    self.windows = windows
+    self.opened = opened
   }
 
   /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window.
@@ -600,21 +628,33 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
     lock.withLock {
       ready = nil
       guard isInFront(target, kept.id) else { return false }
+      if known == nil, let read = windows?() { known = Set(read.map(ElementKey.init)) }  // before the front read
       guard let now = front() else { return true }  // above the kept one; their front unread: nothing raised this sample
+      if let element = now.element { known?.insert(ElementKey(element: element)) }
       let moved = now.id != kept.id
       kept = now
       if moved, !isInFront(target, now.id) { return false }
-      ready = now.restore
+      ready = now
       return true
     }
   }
 
-  /// The kept window brought back on top, as the last `targetAbove` found it; false when nothing could be raised.
+  /// The kept window brought back on top, as the last `targetAbove` found it, and a window their app opened since its
+  /// windows were last read raised over it and kept; false when nothing could be raised.
   @discardableResult
   func restore() -> Bool {
-    guard let raise = lock.withLock({ ready }) else { return false }
-    raise()
-    return true
+    lock.withLock {
+      guard let ready else { return false }
+      ready.restore()
+      guard let windows, let read = windows() else { return true }
+      let fresh = known.map { known in read.filter { !known.contains(ElementKey(element: $0)) } } ?? []
+      known = Set(read.map(ElementKey.init))
+      if let window = fresh.lazy.compactMap(opened).first {
+        window.restore()
+        kept = window
+      }
+      return true
+    }
   }
 }
 
@@ -862,12 +902,15 @@ final class FakeActivation {
     if restoresByActivationOnly {
       let restore = { _ = system.reactivate(user) }
       return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in
-        GuardedWindow((id, restore), front: { system.userWindowNumber(user).map { ($0, restore) } })
+        GuardedWindow((id, nil, restore), front: { system.userWindowNumber(user).map { ($0, nil, restore) } })
       })
     }
-    let raise = { (found: (element: AXUIElement, id: CGWindowID)) in (found.id, { system.raise(found.element) }) }
+    let raise = { (found: (element: AXUIElement, id: CGWindowID)) -> GuardedWindow.Window in
+      (found.id, found.element, { system.raise(found.element) })
+    }
     return GuardedUser(pid: user, window: system.userWindow(user).map { found in
-      GuardedWindow(raise(found), front: { system.userWindow(user).map(raise) })
+      GuardedWindow(raise(found), front: { system.userWindow(user).map(raise) }, windows: { system.userWindows(user) },
+                    opened: { element in system.workingWindowNumber(element).map { raise((element, $0)) } })
     })
   }
 

@@ -1014,8 +1014,9 @@ final class ClickDeliveryTests: XCTestCase {
   /// #701 (ruling 1696's Return row): the person's key opens a window of their own app inside the hold (their Return, which
   /// stops no repair): the guard keeps that window on top from then on, read as their app's focused window, and never
   /// raises the one it first read over it, whether the target's window lies between the two or above both (then the new
-  /// one is raised). With their app's focused window unchanged, the one the guard read is raised back as ever; with it
-  /// unread, nothing is raised and the raise is reported left.
+  /// one is raised), or their Return is handled between the guard's read of their front window and its raise. With their
+  /// app's focused window unchanged, the one the guard read is raised back as ever; with it unread, nothing is raised and
+  /// the raise is reported left.
   func testAWindowThePersonsAppOpensIsKeptOnTopAndNeverCoveredByTheOneTheGuardRead() throws {
     for (label, focused, above, raised) in [("between the new window and the old", 43, [42], [CGWindowID]()),
                                             ("above both", 43, [42, 43], [43]),
@@ -1033,6 +1034,27 @@ final class ClickDeliveryTests: XCTestCase {
       XCTAssertFalse(delivery.raiseLeft, label)
       XCTAssertEqual(seam.frontmost, user, label)
     }
+
+    // Their Return handled between the guard's read of their front window (the old one) and its raise: the window it
+    // opened, under the old one once that is raised, is raised back over it and kept; the old one is never raised again.
+    let between = GuardSeam(frontmost: user)
+    between.personInputAt = 15
+    between.personInputMakesNoSwitch = true
+    between.targetAboveWindows = []
+    between.userWindowList = [42]
+    between.onFrontmostRead = {
+      if between.clock == 20 { between.targetAboveWindows = [42] }
+      if between.clock == 60 { between.targetAboveWindows = [43] }
+    }
+    between.onRaise = { id in
+      if id == 42, between.userWindowList == [42] { between.userWindowList = [43, 42] }
+      between.keyWindowAfterFirstRead = id  // its AXRaise makes the window raised their app's front one
+    }
+    var opened = meta()
+    try click(between, meta: &opened)
+    between.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(between.raisedWindows, [42, 43, 43], "the old window raised once, then the new one over it, and kept")
+    XCTAssertFalse(try XCTUnwrap(opened.delivery).raiseLeft)
 
     let unread = GuardSeam(frontmost: user)
     unread.personInputAt = 15
@@ -2476,6 +2498,12 @@ final class GuardSeam {
   var targetAboveWindows: Set<CGWindowID>?
   var raisedWindows: [CGWindowID] = []
   var userWindowReads = 0
+  /// When set, the user's app's windows by Accessibility, front to back, every one a working window (#701: read before a
+  /// guard's first front read and after each raise); unread by default.
+  var userWindowList: [CGWindowID]?
+  /// Run after each raise of a user's window, with its number, while `targetAboveWindows` is set (#701: their app opening a
+  /// window between a guard's read of its front window and the raise).
+  var onRaise: ((CGWindowID) -> Void)?
 
   init(frontmost: pid_t?, frontmostAfterPost: pid_t? = nil, reactivates: Bool = true, step: Double = 10, raiseCost: Double = 0,
        reactivationTakesFront: Bool = false, targetInFront: @escaping (Int) -> Bool = { _ in false }) {
@@ -2577,6 +2605,14 @@ final class GuardSeam {
       return id.map { (AXUIElementCreateApplication($0 == 42 ? 990_002 : 990_000 + pid_t($0)), $0) }
     }
     system.userWindowNumber = { _ in self.userFrontWindow }
+    let element = { (id: CGWindowID) in AXUIElementCreateApplication(id == 42 ? 990_002 : 990_000 + pid_t(id)) }
+    let number = { (element: AXUIElement) -> CGWindowID in
+      var pid: pid_t = 0
+      _ = AXUIElementGetPid(element, &pid)
+      return pid == 990_002 ? 42 : CGWindowID(pid - 990_000)
+    }
+    system.userWindows = { _ in self.userWindowList?.map(element) }
+    system.workingWindowNumber = { number($0) }
     system.windowLayer = { window in
       self.windowLayerReads.append(self.posts.count)
       self.windowLayerQueries.append(window)
@@ -2593,11 +2629,10 @@ final class GuardSeam {
     system.raise = { element in
       self.raises += 1
       if self.targetAboveWindows != nil {
-        var pid: pid_t = 0
-        _ = AXUIElementGetPid(element, &pid)
-        let id: CGWindowID = pid == 990_002 ? 42 : CGWindowID(pid - 990_000)
+        let id = number(element)
         self.raisedWindows.append(id)
         self.targetAboveWindows?.remove(id)
+        self.onRaise?(id)
       }
       if self.holds == self.releases { self.repairsOutsideHold += 1 }
       if self.targetAbove != nil { self.targetAbove = false }

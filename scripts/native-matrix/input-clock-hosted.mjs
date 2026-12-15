@@ -520,15 +520,16 @@ export function voidReason(row, cell) {
 
 /// #701: one steal row read from the order sampler's lines from the click's send (`from`) to the row's end (`to`): whether
 /// the app was seen in front (`stolen`, how many times it came there: `steals`), whether TextEdit was in front again after
-/// its last time there (`putBack`, how long after: `backAfterMs`), and the front at the row's last sample, read inside the
-/// row (`endFront`, null with none: `leftInFront`, `personAtEnd`); with the app's own activation calls, the person's keys
+/// its last time there (`putBack`, how long after: `backAfterMs`), and the front at the row's end (`endFront`: the
+/// sampler logs a line on each change, so its last line by then, unless the sampler had stopped (`alive`): null, as with
+/// no line at all; `leftInFront`, `personAtEnd`); with the app's own activation calls, the person's keys
 /// it took and whether it logged its own activation taking the front (`becameFront`: `stolen` in its log, which a steal
 /// while the click's activation stands does not make), and whether the engine reported making the person's app frontmost
 /// again (`engineRestored`: the delivery's `frontmostRestored`, the refusal's restore; the after-action watch's
 /// re-activations, read from the engine's log, are added in `summarizeWatches`). `tookFront`: any of them showed the
 /// steal take the front (this engine puts it back within 3 to 11 ms, which the sampler misses in most rows: run
 /// 49461597413). -> {calls, keys, stolen, steals, putBack, backAfterMs, leftInFront, personAtEnd, endFront, tookFront}.
-export function stealOf(lines, {from, to, fixture, person, calls = 0, keys = 0, becameFront = false, engineRestored = false}) {
+export function stealOf(lines, {from, to, fixture, person, calls = 0, keys = 0, becameFront = false, engineRestored = false, alive = true}) {
   const frontOf = l => (l.cps > 0 ? l.cps : l.front);
   const states = lines.filter(l => l.t > from && l.t <= to).map(l => ({t: l.t, front: frontOf(l)}));
   let steals = 0, last = null, previous = lines.filter(l => l.t <= from).map(frontOf).at(-1) ?? null;
@@ -538,7 +539,8 @@ export function stealOf(lines, {from, to, fixture, person, calls = 0, keys = 0, 
     previous = st.front;
   }
   const back = last != null ? states.find(st => st.t > last && st.front === person) ?? null : null;
-  const endFront = states.at(-1)?.front ?? null;
+  const end = alive ? lines.filter(l => l.t <= to).at(-1) : null;
+  const endFront = end ? frontOf(end) : null;
   return {calls, keys, stolen: steals > 0, steals, putBack: Boolean(back), backAfterMs: back ? back.t - last : null,
     leftInFront: endFront === fixture, personAtEnd: endFront === person, endFront, tookFront: steals > 0 || becameFront || engineRestored};
 }
@@ -602,7 +604,7 @@ export function summarizeWatches(rows, ends = [], reactivations = []) {
       if (row.steal.keys > 0) c.keysRows++;
       c.keys += row.steal.keys;
       // A put-back is TextEdit in front after the app's last time there as sampled, or, for a steal the sampler missed,
-      // TextEdit in front at the row's last sample; a row with no sample inside it proves neither (`stealUnread`).
+      // TextEdit in front at the row's end; a row whose sampler had stopped proves neither (`stealUnread`).
       const watchReactivated = reactivated.has(row.answer?.delivery?.postedAt);
       if (row.steal.tookFront || watchReactivated) {
         if (row.steal.endFront == null) c.stealUnread++;
@@ -692,7 +694,7 @@ export function judgeWatches(main, branch) {
     const need = Math.ceil(WATCH_CELLS[name].reps * 3 / 4);
     if (b.stolen < need) unsure.push(`${name}: the app seen taking the front in ${b.stolen} rows (${need} needed)`);
     if (b.stealPutBack !== b.stolen || b.stealLeft) fails.push(`${name}: the app's steal put back in ${b.stealPutBack} of ${b.stolen} rows (left in front ${b.stealLeft} of ${b.rows})`);
-    notes.push(`${name}: put back in ${b.stealPutBack} of ${b.stolen} rows, left in front in ${b.stealLeft} of ${b.rows}, keys in the app in ${b.keysRows} (${b.keys} keys)${b.stealUnread ? `, ${b.stealUnread} with no sample inside the row` : ''}; main left in front in ${m?.stealLeft ?? '?'} of ${m?.rows ?? '?'}, keys in the app in ${m?.keysRows ?? '?'} (${m?.keys ?? '?'} keys)`);
+    notes.push(`${name}: put back in ${b.stealPutBack} of ${b.stolen} rows, left in front in ${b.stealLeft} of ${b.rows}, keys in the app in ${b.keysRows} (${b.keys} keys)${b.stealUnread ? `, ${b.stealUnread} with the order sampler stopped` : ''}; main left in front in ${m?.stealLeft ?? '?'} of ${m?.rows ?? '?'}, keys in the app in ${m?.keysRows ?? '?'} (${m?.keys ?? '?'} keys)`);
   }
   // The pop-up's restore waits for the crossing and stops on the person's input: with their keys from the request on, a
   // restore either never runs (the wait stopped, or the crossing came after it) or stops on them. Only a restore that ran
@@ -836,7 +838,8 @@ async function watches({out, label, only, timingOnly}) {
           if (cell.steal) row.steal = stealOf(sampler.lines, {from: startedAt, to: Date.now(), fixture: fixture.pid, person: st.person,
             calls: seen.filter(r => r.event === 'activateCall').length, keys: seen.filter(r => r.event === 'key').length,
             becameFront: seen.some(r => r.event === 'active' && r.state === 'stolen'),
-            engineRestored: Boolean(row.answer?.delivery?.frontmostRestored) || /frontmost app was restored/.test(row.answer?.message ?? '')});
+            engineRestored: Boolean(row.answer?.delivery?.frontmostRestored) || /frontmost app was restored/.test(row.answer?.message ?? ''),
+            alive: sampler.alive()});
           if (p) {
             const posts = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt);
             row.posted = posts.map(x => Math.round(x.at - startedAt));

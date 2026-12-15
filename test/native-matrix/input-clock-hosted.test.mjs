@@ -150,8 +150,10 @@ test('#701: a steal row read from the order sampler: seen in front, put back aft
   assert.equal(left.putBack, false, 'not back after its last time in front');
   assert.equal(left.leftInFront, true);
   assert.equal(stealOf(lines.slice(0, 1), {from: 10, to: 1_000, fixture: 8, person: 1}).stolen, false);
-  // The front at the end is read inside the row only: a sample from before the click says nothing of it.
-  assert.equal(quick[0].t < 10 && stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1}).endFront, null);
+  // The sampler logs on change: its line from before the click stands at the end while it runs, and says nothing once
+  // it has stopped.
+  assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1}).endFront, 1);
+  assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1, alive: false}).endFront, null);
   const cell = WATCH_CELLS['steal-hold'];
   assert.equal(voidReason({answer: {ok: false, errorName: 'userIntervened'}, steal: {calls: 1, stolen: true}}, cell), null, 'whatever the click\'s answer');
   assert.equal(voidReason({steal: {calls: 0}}, cell), 'the fixture did not activate itself');

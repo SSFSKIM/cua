@@ -427,7 +427,7 @@ export const WATCH_CELLS = Object.freeze({
   'guard-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 250}, typing: true, reps: 8},
   'guard-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 250}, reps: 8},
   'guard-move': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'move', afterMs: 250}, reps: 8},
-  'cap-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 150}, typing: true, phase: 'cap', reps: 20},
+  'cap-key': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'key', afterMs: 150}, typing: true, phase: 'cap', reps: 24},
   'cap-click': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'click', at: 'person', afterMs: 150}, phase: 'cap', reps: 16},
   'cap-chord': {fixture: RAISE_GUARD, action: 'click', person: {kind: 'chord', afterMs: 150}, phase: 'cap', reps: 16},
   // The person's click on the fixture is input to the driven app: the engine refuses requests on it until an observation
@@ -497,11 +497,12 @@ export function rowDecisions(row, ends = []) {
   return {personActed, watchEnd: watchEnded?.reason ?? null, guardPersonInput: Boolean(a.delivery?.personInput), restoreStopped,
     restored: a.popUp?.restored ?? null, activated: a.popUp?.activated ?? null, leftAbove: row.end?.fixtureAbove ?? null,
     switchKept: row.end ? row.end.front === row.fixturePid : null, repairedAfterInput: (row.repairsAfterInput ?? 0) > 0,
-    // #701: the input answered in the phase it landed in: a raise repaired after it there (the delivery guard's repairs
-    // past the cap, the watch's after the guard), or a stop made there (the guard's personInput, the watch's end on it).
-    inPhase: row.inputPhase == null ? false : row.inputPhase === 'cap'
-      ? ((row.repairsByGuard ?? 0) > 0 || Boolean(a.delivery?.personInput)) : row.inputPhase === 'watch'
-        ? ((row.repairsByWatch ?? 0) > 0 || ['personActed', 'personMoved'].includes(watchEnded?.reason)) : false,
+    // #701: what the phase the input landed in did after it: repaired a raise (the delivery guard's repairs past the cap,
+    // the watch's after the guard), or stopped on it there (the guard's personInput past the cap, the watch's end on it
+    // after the guard; a later phase's stop is not this one's).
+    repairedInPhase: row.inputPhase === 'cap' ? (row.repairsByGuard ?? 0) > 0 : row.inputPhase === 'watch' ? (row.repairsByWatch ?? 0) > 0 : false,
+    stoppedInPhase: row.inputPhase === 'cap' ? Boolean(a.delivery?.personInput)
+      : row.inputPhase === 'watch' ? ['personActed', 'personMoved'].includes(watchEnded?.reason) : false,
     inputPhase: row.inputPhase ?? null};
 }
 
@@ -510,7 +511,7 @@ export function summarizeWatches(rows, ends = []) {
   const cells = {};
   for (const row of rows) {
     const c = cells[row.cell] ??= {rows: 0, errors: 0, voided: 0, personActed: 0, guardPersonInput: 0, watchPersonActed: 0, watchEnds: {}, leftAbove: 0,
-      restoreStopped: {}, restored: 0, restoredComplete: 0, restoredUnstopped: 0, activated: 0, switchKept: 0, repairedAfterInput: 0, phases: {}, answeredIn: {}, stoppedIn: {},
+      restoreStopped: {}, restored: 0, restoredComplete: 0, restoredUnstopped: 0, activated: 0, switchKept: 0, repairedAfterInput: 0, phases: {}, answeredIn: {}, stoppedIn: {}, repairedPastStop: {},
       clickMs: []};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; continue; }
@@ -526,8 +527,11 @@ export function summarizeWatches(rows, ends = []) {
     if (d.switchKept) c.switchKept++;
     if (d.repairedAfterInput) c.repairedAfterInput++;
     if (d.inputPhase) c.phases[d.inputPhase] = (c.phases[d.inputPhase] ?? 0) + 1;
-    if (d.inputPhase && d.inPhase) c.answeredIn[d.inputPhase] = (c.answeredIn[d.inputPhase] ?? 0) + 1;
-    if (d.inputPhase && d.personActed) c.stoppedIn[d.inputPhase] = (c.stoppedIn[d.inputPhase] ?? 0) + 1;
+    // #701: a typing row answered in its phase by a repair after the key or a stop on it; any other row by its stop alone.
+    const bump = (map, key) => { map[key] = (map[key] ?? 0) + 1; };
+    if (d.inputPhase && (d.stoppedInPhase || (WATCH_CELLS[row.cell]?.typing && d.repairedInPhase))) bump(c.answeredIn, d.inputPhase);
+    if (d.inputPhase && d.stoppedInPhase) bump(c.stoppedIn, d.inputPhase);
+    if (d.inputPhase && !WATCH_CELLS[row.cell]?.typing && d.repairedInPhase && !d.stoppedInPhase) bump(c.repairedPastStop, d.inputPhase);
     if (Number.isFinite(row.ms)) c.clickMs.push(row.ms - (row.clickAt ?? 0));  // from the click's send: a post's lead is not the click's
   }
   for (const c of Object.values(cells)) {
@@ -595,11 +599,11 @@ export function judgeWatches(main, branch) {
   const pooled = (engine, names, field, phase) => names.reduce((n, name) => n + (engine?.[name]?.[field]?.[phase] ?? 0), 0);
   for (const phase of ['cap', 'watch']) {
     const where = phase === 'cap' ? 'past the cap' : 'in the watch';
-    const keys = pooled(branch, typing, 'answeredIn', phase), stopped = pooled(branch, stops, 'answeredIn', phase);
+    const keys = pooled(branch, typing, 'answeredIn', phase), stopped = pooled(branch, stops, 'stoppedIn', phase);
     if (keys < WATCH_PHASE_MIN_ROWS) unsure.push(`typing ${where}: answered there in ${keys} rows (${WATCH_PHASE_MIN_ROWS} needed)`);
-    if (stopped < WATCH_PHASE_MIN_ROWS) unsure.push(`a click, move or chord ${where}: answered there in ${stopped} rows (${WATCH_PHASE_MIN_ROWS} needed)`);
+    if (stopped < WATCH_PHASE_MIN_ROWS) unsure.push(`a click, move or chord ${where}: stopped there in ${stopped} rows (${WATCH_PHASE_MIN_ROWS} needed)`);
     notes.push(`typing ${where}: repaired after the key in ${keys - pooled(branch, typing, 'stoppedIn', phase)} of ${keys} rows; main stopped in ${pooled(main, typing, 'stoppedIn', phase)} of ${pooled(main, typing, 'answeredIn', phase)}`);
-    notes.push(`a click, move or chord ${where}: stopped in ${pooled(branch, stops, 'stoppedIn', phase)} of ${stopped} rows; main ${pooled(main, stops, 'stoppedIn', phase)} of ${pooled(main, stops, 'answeredIn', phase)}`);
+    notes.push(`a click, move or chord ${where}: stopped there in ${stopped} of ${pooled(branch, stops, 'phases', phase)} rows that landed there (a repair after it and no stop there in ${pooled(branch, stops, 'repairedPastStop', phase)}); main ${pooled(main, stops, 'stoppedIn', phase)} of ${pooled(main, stops, 'phases', phase)}`);
   }
   // The pop-up's restore waits for the crossing and stops on the person's input: with their keys from the request on, a
   // restore either never runs (the wait stopped, or the crossing came after it) or stops on them. Only a restore that ran
@@ -859,6 +863,9 @@ export const INHOLD_CELLS = Object.freeze({
 ///               to it and the chord's Tab is typing, which stops no raise's repair, so it repairs the click's raise until
 ///               Command's release and leaves the fixture in front under TextEdit's window (3 of 8 rows at -12 ms, run
 ///               49424558074); a chord over before the events is rarely posted on the runner (2 of 24 rows there).
+///               A judged row with Command released before the guard's first repair proves nothing (main stops on the
+///               release too), so a verdict also needs rows in which the guard stood down before it (`tabEvidence`: 10
+///               of 17 judged rows on this engine, 0 of 14 on main, run 49424558074).
 /// The rest are noted by why they did not test the rule.
 export const TAB_KEY = 48;  // kVK_Tab
 export const TAB_HOLD_MS = 1;
@@ -964,13 +971,25 @@ export function tabUntested(row) {
   return null;
 }
 
+/// #701: whether a judged ⌘-Tab row shows the rule at work, not only a switch kept: in `tab-guard`, the refusal left the
+/// app in front; in `tab-before`, the delivery guard stood down on a raise (`personInput` with `transientRaise` seen)
+/// before the chord's Command release and before its front, which only Command's press before the events can have
+/// stopped (the chord's Tab is typing, which stops no raise's repair), and which main, reading from the events, never sees.
+export function tabEvidence(row) {
+  const a = row.answer ?? {}, d = a.delivery;
+  if (row.cell === 'tab-guard') return tabOutcome(row).answer === 'refusedLeft';
+  if (!d?.postedAt || d.guardMs == null || !d.personInput || !d.transientRaise?.seen || row.tabEndAt == null) return false;
+  const end = d.postedAt + d.guardMs, front = row.switch?.switchedAfterMs != null ? row.personAt + row.switch.switchedAfterMs : null;
+  return end < row.tabEndAt && (front == null || end < front);
+}
+
 /// #701: one engine's ⌘-Tab rows by cell and aimed offset; `judged` the rows whose ⌘-Tab came once the activation's guard
 /// had begun (`fromGuardMs` at 0 or more), where the engine reads it as the person's.
 export function summarizeTab(rows) {
   const cells = {};
   for (const row of rows) {
     if (INHOLD_CELLS[row.cell]?.person !== 'tab') continue;
-    const c = (cells[row.cell] ??= {})[String(row.offset)] ??= {rows: 0, voided: 0, errors: 0, judged: 0, kept: 0, undone: 0, neverTook: 0,
+    const c = (cells[row.cell] ??= {})[String(row.offset)] ??= {rows: 0, voided: 0, errors: 0, judged: 0, kept: 0, undone: 0, neverTook: 0, evidence: 0,
       untested: {}, answers: {}, undoneBy: {}, fromSend: [], fromGuard: [], switchMs: [], voids: {}};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
@@ -991,6 +1010,7 @@ export function summarizeTab(rows) {
     }
     c.judged++;
     if (o.kept) c.kept++; else c.undone++;
+    if (tabEvidence(row)) c.evidence++;
   }
   for (const byOffset of Object.values(cells)) {
     for (const c of Object.values(byOffset)) {
@@ -1048,9 +1068,9 @@ export function summarizeInhold(rows, ends = []) {
 
 /// #701: a ⌘-Tab cell's offsets pooled.
 export function poolTab(byOffset = {}) {
-  const sum = {rows: 0, judged: 0, kept: 0, undone: 0, neverTook: 0, untested: {}, refusedLeft: 0, refusedRestored: 0, userIntervened: 0};
+  const sum = {rows: 0, judged: 0, kept: 0, undone: 0, neverTook: 0, evidence: 0, untested: {}, refusedLeft: 0, refusedRestored: 0, userIntervened: 0};
   for (const c of Object.values(byOffset)) {
-    for (const k of ['rows', 'judged', 'kept', 'undone', 'neverTook']) sum[k] += c[k];
+    for (const k of ['rows', 'judged', 'kept', 'undone', 'neverTook', 'evidence']) sum[k] += c[k];
     for (const [why, u] of Object.entries(c.untested)) {
       const t = sum.untested[why] ??= {rows: 0, undone: 0};
       t.rows += u.rows;
@@ -1064,7 +1084,7 @@ export function poolTab(byOffset = {}) {
 }
 
 /// #701: the ⌘-Tab cells' verdict (`summarizeTab`'s, main's beside): every switch that tested the rule (`tabUntested`)
-/// kept, in enough rows; in `tab-guard` enough of them refused, the app left in front. -> {fails, unsure, notes}.
+/// kept, in enough rows, and enough of those showing the rule at work (`tabEvidence`). -> {fails, unsure, notes}.
 export function judgeTab(main = {}, branch = {}) {
   const fails = [], unsure = [], notes = [];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
@@ -1074,11 +1094,13 @@ export function judgeTab(main = {}, branch = {}) {
       unsure.push(`${name}: ${b.judged} rows tested the rule (${TAB_MIN_ROWS} needed; ${b.neverTook} took no front; untested ${JSON.stringify(b.untested)})`);
     }
     if (b.undone) fails.push(`${name}: the person's ⌘-Tab undone in ${b.undone} of ${b.judged} rows`);
-    if (name === 'tab-guard' && b.refusedLeft < TAB_MIN_ROWS / 2) {
-      unsure.push(`tab-guard: ${b.refusedLeft} rows refused with the app left in front (${TAB_MIN_ROWS / 2} needed): #671's refusal not where it bites`);
+    if (b.evidence < TAB_MIN_ROWS / 2) {
+      unsure.push(name === 'tab-guard'
+        ? `tab-guard: ${b.evidence} judged rows refused with the app left in front (${TAB_MIN_ROWS / 2} needed): #671's refusal not where it bites`
+        : `tab-before: the delivery guard stood down on a raise before the chord's Command release in ${b.evidence} judged rows (${TAB_MIN_ROWS / 2} needed): Command's press before the events not what stopped it`);
     }
     notes.push(`main ${name}: the ⌘-Tab undone in ${m.undone} of ${m.judged} rows (refused with the person's app restored ${m.refusedRestored})`);
-    notes.push(`${name}: refused with the app left in front ${b.refusedLeft}, userIntervened ${b.userIntervened}`);
+    notes.push(`${name}: refused with the app left in front ${b.refusedLeft}, userIntervened ${b.userIntervened}; the rule at work in ${b.evidence} judged rows (main ${m.evidence} of ${m.judged})`);
     if (Object.keys(b.untested).length || Object.keys(m.untested).length) notes.push(`${name}: rows that did not test the rule (undone of rows): ${JSON.stringify(b.untested)} | main ${JSON.stringify(m.untested)}`);
     if (b.neverTook) notes.push(`${name}: the ⌘-Tab took no front in ${b.neverTook} rows`);
   }

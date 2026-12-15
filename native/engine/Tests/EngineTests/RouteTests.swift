@@ -1107,8 +1107,8 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(delivery.restores, 0, "no raise counted that was not made")
     XCTAssertTrue(delivery.raiseLeft)
 
-    // No key of theirs since the guard began (a move, or nothing): their front window is not read again, nor their app's
-    // windows, and the window first read is raised back, as before #701.
+    // No key of theirs since the guard began (a move, or nothing): their front window is not read again, their app's
+    // windows once (before the first reading of their keys), and the window first read is raised back, as before #701.
     let still = GuardSeam(frontmost: user)
     still.personInputAt = 15
     still.personInputMakesNoSwitch = true  // a move
@@ -1119,7 +1119,37 @@ final class ClickDeliveryTests: XCTestCase {
     try click(still, meta: &moved)
     XCTAssertEqual(still.raisedWindows, [42])
     XCTAssertEqual(still.userWindowReads, 1, "the window read once, at the guard's start")
-    XCTAssertEqual(still.userWindowListReads, 0)
+    XCTAssertEqual(still.userWindowListReads, 1)
+
+    // Their Return pressed and handled just before a raise made without a follow (its key reading before it): the window
+    // it opened is raised back over the one raised, and kept (review of e09e5795d).
+    let late = GuardSeam(frontmost: user)
+    late.personInputAt = 15
+    late.personInputMakesNoSwitch = true
+    late.targetAboveWindows = []
+    late.userWindowList = [42]
+    late.onFrontmostRead = { if late.clock == 20 { late.targetAboveWindows = [42] } }
+    late.onRaise = { id in
+      if id == 42, late.userWindowList == [42] { late.keyPressedAt = late.clock; late.userWindowList = [43, 42] }
+    }
+    var typedLate = self.meta()
+    try click(late, meta: &typedLate)
+    XCTAssertEqual(late.raisedWindows, [42, 43])
+
+    // Their Return opening a window in front and their app another behind it, both between the read of its windows and of
+    // its front window: the new front one is raised, the one behind never over it (review of e09e5795d).
+    let two = GuardSeam(frontmost: user)
+    two.personInputAt = 15
+    two.personInputMakesNoSwitch = true
+    two.keyPressedAt = 15
+    two.targetAboveWindows = []
+    two.userWindowList = [42]
+    two.onFrontmostRead = { if two.clock == 20 { two.keyWindowAfterFirstRead = 43; two.targetAboveWindows = [42, 43] } }
+    two.onUserWindowRead = { if two.clock >= 20, two.userWindowList == [42] { two.userWindowList = [43, 44, 42] } }
+    var both = self.meta()
+    try click(two, meta: &both)
+    XCTAssertEqual(two.userWindowList, [43, 44, 42])
+    XCTAssertEqual(two.raisedWindows, [43])
   }
 
   /// #701: the person's switch to the target made while the activation was guarded, its front landing only after the
@@ -2555,6 +2585,8 @@ final class GuardSeam {
   /// guard's first front read and after each raise); unread by default.
   var userWindowList: [CGWindowID]?
   var userWindowListReads = 0
+  /// Run as each read of the user's focused window begins (#701: their app opening windows between a guard's reads).
+  var onUserWindowRead: (() -> Void)?
   /// Run after each raise of a user's window, with its number, while `targetAboveWindows` is set (#701: their app opening a
   /// window between a guard's read of its front window and the raise).
   var onRaise: ((CGWindowID) -> Void)?
@@ -2655,6 +2687,7 @@ final class GuardSeam {
     }
     system.userWindow = { _ in
       self.userWindowReads += 1
+      self.onUserWindowRead?()
       let id: CGWindowID? = self.userWindowReads == 1 ? 42 : self.keyWindowAfterFirstRead
       return id.map { (AXUIElementCreateApplication($0 == 42 ? 990_002 : 990_000 + pid_t($0)), $0) }
     }

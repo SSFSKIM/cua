@@ -178,6 +178,9 @@ test('#701: the app\'s steal while the person types is put back every time on th
   const third = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep === 1 ? {...r, steal: {...r.steal, personAtEnd: false, endFront: 99}} : r)})));
   assert.equal(third.result, 'FAIL');
   assert.ok(third.why.includes('steal-hold: the app\'s steal put back in 7 of 8 rows (left in front 0 of 8)'), third.why.join('; '));
+  const away = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep === 1
+    ? {...r, steal: {...r.steal, stolen: true, steals: 1, putBack: true, personAtEnd: false, endFront: 99}} : r)})));
+  assert.equal(away.result, 'FAIL', 'seen put back, then a third app in front at the end');
   const unread = summarizeWatches(branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep <= 2 ? {...r, steal: {...r.steal, personAtEnd: false, endFront: null}} : r)}));
   assert.equal(unread['steal-hold'].stealUnread, 2);
   assert.equal(unread['steal-hold'].stolen, 6);

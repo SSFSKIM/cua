@@ -602,53 +602,69 @@ fileprivate struct GuardedUser {
 /// list alone); when it is another window now, that one is kept from then on (the guard, the delivery guard and the
 /// after-action watch of the action share it), and the target's is above only if it is above that one. Nothing is raised
 /// on a sample whose front window could not be read: never a window that may no longer be their front. It is followed
-/// only once the person has pressed a key since the reading's start (`following`, `PersonInput.typed`): nothing else of
-/// theirs that stops no repair opens a window of their app, and each follow's Accessibility calls on their app slow the
-/// guard's samples (with them on every repair sample, the hosted `guard` cell's delivery guard missed its hold's cap,
-/// answering at about 750 ms instead of 80, in 26 of 48 rows against main's 11 of 48: runs 49461597413 to 49540878504).
-/// Without such a key the window kept is raised, as it was first read.
+/// only once the person has pressed a key since the kept window was first read (`typed`, `PersonInput.typed` from then,
+/// whichever guard or watch reads it): nothing else of theirs that stops no repair opens a window of their app, and each
+/// follow's Accessibility calls on their app slow the guard's samples (with them on every repair sample, the hosted
+/// `guard` cell's delivery guard missed its hold's cap, answering at about 750 ms instead of 80, in 26 of 48 rows against
+/// main's 11 of 48: runs 49461597413 to 49540878504). Without such a key the window kept is raised, as it was first read.
 ///
 /// The read of their front window and its raise are two messages to their app, and their Return may be handled between
 /// them (run 49471201620: 1 of 16 rows, the old window raised over the new one, which its AXRaise then made their front
-/// window). So their app's windows are read just before each front read and again after the raise (`windows`, by
-/// Accessibility, compared by element): a window there that was in neither, one they work in (`opened`), was opened
-/// between the two, under the one just raised or over it, and is raised back on top and kept, unless the person's input
-/// that stops a repair came meanwhile (`stopped`). The menu's held activation reads none: its restore re-activates their
-/// app, which keeps its own windows' order.
+/// window); so may the key that the raise of the window kept without a follow came just before. So their app's windows
+/// are read just before each front read, once before a repair's first reading of their keys (`initial`), and after a
+/// raise (`windows`, by Accessibility, compared by element): when the window raised was there before, a window there now
+/// that was not, one they work in (`opened`), was opened since, under the one just raised or over it, and is raised back
+/// on top and kept, unless the person's input that stops a repair came meanwhile (`stopped`); after a raise made without
+/// a follow, only when a key of theirs has come by then. The menu's held activation reads none: its restore re-activates
+/// their app, which keeps its own windows' order.
 fileprivate final class GuardedWindow: @unchecked Sendable {
   typealias Window = (id: CGWindowID, element: AXUIElement?, restore: () -> Void)
   private let lock = NSLock()
   private var kept: Window
-  /// What `restore` raises after the last `targetAbove` that answered true, with their app's windows read just before
-  /// its front read (nil when unread); nil when nothing can be raised safely.
-  private var ready: (window: Window, before: Set<ElementKey>?)?
+  /// What `restore` raises after the last `targetAbove` that answered true, with their app's windows read before it was
+  /// chosen (nil when unread) and whether it was followed; nil when nothing can be raised safely.
+  private var ready: (window: Window, before: Set<ElementKey>?, followed: Bool)?
   private let front: () -> Window?
   private let windows: (() -> [AXUIElement]?)?
   private let opened: (AXUIElement) -> Window?
+  private let typed: () -> Bool
+  /// Their app's windows as read once, before the first reading of their keys on a sample that would repair.
+  private var initial: Set<ElementKey>?
+  private var initialRead = false
 
   init(_ kept: Window, front: @escaping () -> Window?, windows: (() -> [AXUIElement]?)? = nil,
-       opened: @escaping (AXUIElement) -> Window? = { _ in nil }) {
+       opened: @escaping (AXUIElement) -> Window? = { _ in nil }, typed: @escaping () -> Bool) {
     self.kept = kept
     self.front = front
     self.windows = windows
     self.opened = opened
+    self.typed = typed
   }
 
-  /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window.
-  func targetAbove(_ target: CGWindowID, following: Bool, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
+  private func windowSet() -> Set<ElementKey>? { windows?().map { Set($0.map(ElementKey.init)) } }
+
+  /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window
+  /// once they have typed.
+  func targetAbove(_ target: CGWindowID, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
     lock.withLock {
       ready = nil
       guard isInFront(target, kept.id) else { return false }
+      var following = typed()
+      if !following, !initialRead {
+        initialRead = true
+        initial = windowSet()
+        following = typed()  // a key before that read: followed; after it, the raise's check sees its window
+      }
       guard following else {
-        ready = (kept, nil)
+        ready = (kept, initial, false)
         return true
       }
-      let before = windows?().map { Set($0.map(ElementKey.init)) }
+      let before = windowSet()
       guard let now = front() else { return true }  // above the kept one; their front unread: nothing raised this sample
       let moved = now.id != kept.id
       kept = now
       if moved, !isInFront(target, now.id) { return false }
-      ready = (now, before)
+      ready = (now, before, true)
       return true
     }
   }
@@ -658,10 +674,10 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
   @discardableResult
   func restore(unless stopped: () -> Bool = { false }) -> Bool {
     lock.withLock {
-      guard let (window, before) = ready else { return false }
+      guard let (window, before, followed) = ready else { return false }
       window.restore()
-      guard let before, let after = windows?() else { return true }
-      let raised = window.element.map(ElementKey.init)
+      guard let before, let raised = window.element.map(ElementKey.init), before.contains(raised), followed || typed(),
+            let after = windows?() else { return true }
       let fresh = after.filter { let key = ElementKey(element: $0); return key != raised && !before.contains(key) }
       if let opened = fresh.lazy.compactMap(opened).first, !stopped() {
         opened.restore()
@@ -888,7 +904,7 @@ final class FakeActivation {
         }
         throw activationFailed("another app came to the front")
       }
-      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { userWindow.targetAbove(windowID, following: person.typed(system)) { system.isInFront($0, $1, layerBefore) } }) {
+      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { userWindow.targetAbove(windowID) { system.isInFront($0, $1, layerBefore) } }) {
         // #701 (ruling 1696): the person's own switch since the guard began (a click into another window of theirs) is
         // not undone by raising the window it read back; the wait ends with the order as it is.
         if person.stops(system) { break }
@@ -913,10 +929,13 @@ final class FakeActivation {
   /// The user's app and its window the target's must stay behind, read as the guard reads them.
   private func guardedUser(_ user: pid_t) -> GuardedUser {
     let system = system
+    // #701: the person's keys from before the window is read, whichever guard or watch later reads them.
+    let readFrom = PersonInput(at: system.now(), cursor: nil)
+    let typed = { readFrom.typed(system) }
     if restoresByActivationOnly {
       let restore = { _ = system.reactivate(user) }
       return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in
-        GuardedWindow((id, nil, restore), front: { system.userWindowNumber(user).map { ($0, nil, restore) } })
+        GuardedWindow((id, nil, restore), front: { system.userWindowNumber(user).map { ($0, nil, restore) } }, typed: typed)
       })
     }
     let raise = { (found: (element: AXUIElement, id: CGWindowID)) -> GuardedWindow.Window in
@@ -924,7 +943,7 @@ final class FakeActivation {
     }
     return GuardedUser(pid: user, window: system.userWindow(user).map { found in
       GuardedWindow(raise(found), front: { system.userWindow(user).map(raise) }, windows: { system.userWindows(user) },
-                    opened: { element in system.workingWindowNumber(element).map { raise((element, $0)) } })
+                    opened: { element in system.workingWindowNumber(element).map { raise((element, $0)) } }, typed: typed)
     })
   }
 
@@ -1070,7 +1089,7 @@ final class FakeActivation {
         if reactivationPending { outcome.frontmostRestored = true }
         reactivationPending = false
         if let targetWindow, let window = hold.user.window {
-          targetAbove = signposted("route3.delivery.windowOrder") { window.targetAbove(targetWindow, following: person.typed(system)) { system.isInFront($0, $1, targetLayerBefore) } }
+          targetAbove = signposted("route3.delivery.windowOrder") { window.targetAbove(targetWindow) { system.isInFront($0, $1, targetLayerBefore) } }
           let at = system.now()
           if targetAbove {
             if raiseSeen == nil { raiseSeen = at }
@@ -1380,7 +1399,7 @@ final class AfterActionWatch: @unchecked Sendable {
       if front == nil && afterMenuPress { return true }  // no app in front for a moment: sampled again
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
-    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { userWindow.targetAbove(window, following: person.typed(system)) { system.isInFront($0, $1, layerBefore) } }) {
+    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { userWindow.targetAbove(window) { system.isInFront($0, $1, layerBefore) } }) {
       targetFront = false
     } else {
       return true

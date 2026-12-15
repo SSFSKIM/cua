@@ -603,14 +603,14 @@ export function summarizeWatches(rows, ends = [], reactivations = []) {
       if (row.steal.leftInFront) c.stealLeft++;
       if (row.steal.keys > 0) c.keysRows++;
       c.keys += row.steal.keys;
-      // A put-back is TextEdit in front after the app's last time there as sampled, or, for a steal the sampler missed,
-      // TextEdit in front at the row's end; a row whose sampler had stopped proves neither (`stealUnread`).
+      // A put-back is TextEdit in front at the row's end, and after the app's last time there when the sampler saw it
+      // there; a row whose sampler had stopped proves neither (`stealUnread`).
       const watchReactivated = reactivated.has(row.answer?.delivery?.postedAt);
       if (row.steal.tookFront || watchReactivated) {
         if (row.steal.endFront == null) c.stealUnread++;
         else {
           c.stolen++;
-          if (!row.steal.leftInFront && (row.steal.putBack || (!row.steal.stolen && row.steal.personAtEnd))) c.stealPutBack++;
+          if (row.steal.personAtEnd && (row.steal.putBack || !row.steal.stolen)) c.stealPutBack++;
         }
       }
     }

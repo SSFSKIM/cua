@@ -843,8 +843,8 @@ export const INHOLD_CELLS = Object.freeze({
   'type-key': {fixture: ['raise-hold', {'raise-from-ms': 80, 'raise-ms': 60, ...INERT_POINT}], hold: 'activationPoint', person: 'key', offsets: [5, 15, 30],
     inHoldAt: [5, 15, 30], repairAfterInput: true, perOffset: 8, quietMs: 3_000},
   'tab-guard': {fixture: ['raise-hold', {'raise-ms': 400, 'raise-every-ms': 2, 'latency-critical': 1, ...INERT_POINT}], person: 'tab', aimFrom: 'send',
-    offsets: [25, 30, 40], perOffset: 8, quietMs: 3_000},
-  'tab-before': {fixture: ['plain', INERT_POINT], person: 'tab', offsets: [-6, -9, -12], perOffset: 8, quietMs: 3_000},
+    offsets: [25, 30, 40], perOffset: 12, quietMs: 3_000},
+  'tab-before': {fixture: ['plain', INERT_POINT], person: 'tab', offsets: [-6, -9, -12], perOffset: 12, quietMs: 3_000},
 });
 /// #701's cells (`person: 'tab'`): the person's ⌘-Tab to the fixture, the app ⌘-Tab goes back to (each row activates
 /// it, then TextEdit over it). Intervention detection never attributes it to the driven app (its keys go to TextEdit),
@@ -864,8 +864,10 @@ export const INHOLD_CELLS = Object.freeze({
 ///               Command's release and leaves the fixture in front under TextEdit's window (3 of 8 rows at -12 ms, run
 ///               49424558074); a chord over before the events is rarely posted on the runner (2 of 24 rows there).
 ///               A judged row with Command released before the guard's first repair proves nothing (main stops on the
-///               release too), so a verdict also needs rows in which the guard stood down before it (`tabEvidence`: 10
-///               of 17 judged rows on this engine, 0 of 14 on main, run 49424558074).
+///               release too), so a verdict also needs rows in which the guard stood down before it on a raise
+///               (`tabEvidence`: 9 of 17 and 5 of 13 judged rows on this engine, 0 of 13 and 0 of 12 on main, runs
+///               49424558074 and 49436409098; without the raise's first sight and the clocks' margin main met it in 4 of
+///               12, standing down on the front, or past the cap where its typing stops a raise's repair).
 /// The rest are noted by why they did not test the rule.
 export const TAB_KEY = 48;  // kVK_Tab
 export const TAB_HOLD_MS = 1;
@@ -972,16 +974,20 @@ export function tabUntested(row) {
 }
 
 /// #701: whether a judged ⌘-Tab row shows the rule at work, not only a switch kept: in `tab-guard`, the refusal left the
-/// app in front; in `tab-before`, the delivery guard stood down on a raise (`personInput` with `transientRaise` seen)
-/// before the chord's Command release and before its front, which only Command's press before the events can have
-/// stopped (the chord's Tab is typing, which stops no raise's repair), and which main, reading from the events, never sees.
+/// app in front; in `tab-before`, the delivery guard stood down (`personInput`) at the sample that first saw a raise
+/// (`transientRaise.ms` under 1 ms: on a raise, which no typing stops, not on the front, which any input does), Command
+/// pressed before the events and the guard down before its release, each by `TAB_CLOCK_MARGIN_MS` (the tool's clock
+/// against the engine's), and before the switch's front. Only Command's press can have stopped it there, and main,
+/// reading from the events, never sees that press.
 export function tabEvidence(row) {
   const a = row.answer ?? {}, d = a.delivery;
   if (row.cell === 'tab-guard') return tabOutcome(row).answer === 'refusedLeft';
-  if (!d?.postedAt || d.guardMs == null || !d.personInput || !d.transientRaise?.seen || row.tabEndAt == null) return false;
+  if (!d?.postedAt || d.guardMs == null || !d.personInput || !(d.transientRaise?.seen && d.transientRaise.ms < 1)) return false;
+  if (row.personAt == null || row.tabEndAt == null) return false;
   const end = d.postedAt + d.guardMs, front = row.switch?.switchedAfterMs != null ? row.personAt + row.switch.switchedAfterMs : null;
-  return end < row.tabEndAt && (front == null || end < front);
+  return row.personAt <= d.postedAt - TAB_CLOCK_MARGIN_MS && end <= row.tabEndAt - TAB_CLOCK_MARGIN_MS && (front == null || end < front);
 }
+export const TAB_CLOCK_MARGIN_MS = 3;
 
 /// #701: one engine's ⌘-Tab rows by cell and aimed offset; `judged` the rows whose ⌘-Tab came once the activation's guard
 /// had begun (`fromGuardMs` at 0 or more), where the engine reads it as the person's.

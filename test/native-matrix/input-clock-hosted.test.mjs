@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {INHOLD_CELLS, TAB_MIN_ROWS, WATCH_CELLS, inholdVoid, judgeInhold, judgeReturn, judgeWatches, movementsOf, orderAt, repairsAfter, returnOf, rowDecisions,
-  stealOf, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeWatches, switchOf, tabOutcome, voidReason, watchEnd, watchReactivation} from '../../scripts/native-matrix/input-clock-hosted.mjs';
+  STEAL_TYPING_AFTER_MS, stealOf, stealTypingVoid, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeWatches, switchOf, tabOutcome, voidReason, watchEnd, watchReactivation} from '../../scripts/native-matrix/input-clock-hosted.mjs';
 
 test('the diagnosis counts each clock once a row, and tells the any-type moving alone from a typed one', () => {
   const started = 1_000;
@@ -137,6 +137,10 @@ test('#701: the person\'s key, move or scroll past the cap and in the watch stop
   assert.ok(late.why.some(w => /past the cap: stopped there in 5 of 32 rows that landed there \(a repair after it and no stop there in 27\)/.test(w)), late.why.join('; '));
 });
 
+// The person's key train as the tool records it, ms from the row's start: `count` keys `everyMs` apart from `from`, each
+// going out over 10 ms.
+const typing = ({from = 1, count = 30, everyMs = 40} = {}) => Array.from({length: count}, (_, i) => ({at: from + i * everyMs, end: from + i * everyMs + 10}));
+
 test('#701: a steal row read from the order sampler: seen in front, put back after its last time there, the front at the end', () => {
   const lines = [{t: 5, front: 1, cps: 1}, {t: 20, front: 8, cps: 8}, {t: 24, front: 1, cps: 1}, {t: 300, front: 8, cps: 8}, {t: 306, front: 1, cps: 1}];
   assert.deepEqual(stealOf(lines, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 2, keys: 1}),
@@ -155,9 +159,33 @@ test('#701: a steal row read from the order sampler: seen in front, put back aft
   assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1}).endFront, 1);
   assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1, alive: false}).endFront, null);
   const cell = WATCH_CELLS['steal-hold'];
-  assert.equal(voidReason({answer: {ok: false, errorName: 'userIntervened'}, steal: {calls: 1, stolen: true}}, cell), null, 'whatever the click\'s answer');
-  assert.equal(voidReason({steal: {calls: 0}}, cell), 'the fixture did not activate itself');
-  assert.equal(voidReason({steal: {calls: 1, stolen: false}}, cell), null, 'a steal put back unseen still counts its left and its keys');
+  const typed = {keyPosts: typing(), stealCalls: [45], clickAt: 3};
+  assert.equal(voidReason({...typed, answer: {ok: false, errorName: 'userIntervened'}, steal: {calls: 1, stolen: true}}, cell), null, 'whatever the click\'s answer');
+  assert.equal(voidReason({...typed, steal: {calls: 0}}, cell), 'the fixture did not activate itself');
+  assert.equal(voidReason({...typed, steal: {calls: 1, stolen: false}}, cell), null, 'a steal put back unseen still counts its left and its keys');
+  assert.match(voidReason({steal: {calls: 1, stolen: true}}, cell) ?? '', /keys incomplete: 0 of 30/, 'no key of the person\'s posted');
+});
+
+test('#701 (high review of 7f53f16f7): a steal row counts only when the person typed through the app\'s steal', () => {
+  const person = WATCH_CELLS['steal-refusal'].person;
+  assert.equal(stealTypingVoid({keyPosts: typing(), stealCalls: [20, 270], clickAt: 3}, person), null);
+  assert.match(stealTypingVoid({keyPosts: [], stealCalls: [20, 270], clickAt: 3}, person), /keys incomplete: 0 of 30/);
+  assert.match(stealTypingVoid({keyPosts: typing({count: 12}), stealCalls: [20, 270], clickAt: 3}, person), /keys incomplete: 12 of 30/);
+  // A whole train delayed past the steal: the steal met no typing, as with none.
+  assert.match(stealTypingVoid({keyPosts: typing({from: 300}), stealCalls: [20, 270], clickAt: 3}, person),
+    /no key of the person's between the click's send \(3 ms\) and the app's last activation \(270 ms\)/);
+  // Keys only before the click's send: none the engine reads as the person's.
+  assert.match(stealTypingVoid({keyPosts: typing({everyMs: 0.1}), stealCalls: [20, 270], clickAt: 5}, person), /no key of the person's between/);
+  // A train over before the steal's put-back could take any key.
+  const short = typing({everyMs: 8});
+  assert.match(stealTypingVoid({keyPosts: short, stealCalls: [200], clickAt: 3}, person),
+    new RegExp(`keys ended at ${short.at(-1).end} ms, under ${STEAL_TYPING_AFTER_MS} ms after the app's last activation \\(200 ms\\)`));
+  assert.equal(stealTypingVoid({keyPosts: typing(), stealCalls: [], clickAt: 3}, person), 'the app\'s activation calls unread');
+  // Rows voided so leave too few for a verdict.
+  const rows = branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep <= 3 ? {...r, void: 'the person\'s keys incomplete: 0 of 30 posted'} : r)});
+  const verdict = judgeWatches({}, watchesOf(rows));
+  assert.equal(verdict.result, 'NO VERDICT');
+  assert.ok(verdict.why.some(w => /branch steal-hold: 5 rows carried a decision \(6 needed\); 0 failed in the harness, 3 were void/.test(w)), verdict.why.join('; '));
 });
 
 test('#701: the app\'s steal while the person types is put back every time on the branch; main\'s left beside it', () => {
@@ -172,7 +200,7 @@ test('#701: the app\'s steal while the person types is put back every time on th
   assert.ok(left.why.includes('steal-watch: the app\'s steal put back in 7 of 8 rows (left in front 1 of 8)'), left.why.join('; '));
   const unseen = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-refusal' && r.rep <= 3 ? {...r, steal: {...r.steal, tookFront: false}} : r)})));
   assert.equal(unseen.result, 'NO VERDICT');
-  assert.ok(unseen.why.includes('steal-refusal: the app seen taking the front in 5 rows (6 needed)'));
+  assert.ok(unseen.why.includes('steal-refusal: the app seen taking the front, the person typing through it, in 5 rows (6 needed; 0 void)'), unseen.why.join('; '));
   // A steal put back unseen is a put-back only with TextEdit in front at the row's last sample: a third app there fails,
   // and a row with no sample inside it counts for neither.
   const third = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep === 1 ? {...r, steal: {...r.steal, personAtEnd: false, endFront: 99}} : r)})));

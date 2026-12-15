@@ -407,6 +407,9 @@ const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms
 // #701: the person's steady typing in the steal cells: a key every 40 ms for 1.2 s, each held 5 ms (the tool posts its
 // keys one after another, holding each down and up `holdMs`: 30 by default would stretch 30 keys to 1.8 s).
 const STEAL_TYPING = Object.freeze({kind: 'key', afterMs: 0, count: 30, everyMs: 40, holdMs: 5});
+/// #701 (the high review of 7f53f16f7): how long the person's keys must go on past the app's last activation call for a
+/// steal row to count: a steal left in front would take them, and the put-back is made while they type.
+export const STEAL_TYPING_AFTER_MS = 100;
 // The pop-up's window raised 10 ms after its menu opens: inside the 60 ms #458's press waits for the crossing once it sees
 // the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
 const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
@@ -505,8 +508,8 @@ export function watchReactivation(line) {
 export function voidReason(row, cell) {
   const [mode] = cell.fixture, saw = row.fixtureSaw ?? {}, a = row.answer ?? {};
   // #701: a steal row stands on what the app and the order sampler did, whatever the click's answer (a refusal, or
-  // userIntervened once the person's keys reached the app).
-  if (cell.steal) return row.steal?.calls ? null : 'the fixture did not activate itself';
+  // userIntervened once the person's keys reached the app), once the person's typing went through its steal.
+  if (cell.steal) return row.steal?.calls ? stealTypingVoid(row, cell.person) : 'the fixture did not activate itself';
   if (!(cell.action === 'popup' ? a.popUp : a.delivery)) return `no watch's record in the answer (${a.ok ? 'ok' : a.errorName ?? 'an error'})`;
   if ((mode === 'raise-hold' || mode === 'popup-raise') && !(saw.raised ?? []).some(n => n > 0)) return 'the fixture did not raise';
   if (mode.startsWith('popup') && !(saw.menu ?? []).includes('open')) return 'the menu did not open';
@@ -514,6 +517,26 @@ export function voidReason(row, cell) {
   if (cell.other && !row.other?.ok) return `the other session's request failed (${row.other?.errorName ?? 'no answer'})`;
   if ((cell.other || cell.post) && !(row.nulls ?? []).some(t => t >= (row.clickAt ?? 0) + PRESS_AFTER_MS && t < row.ms)) {
     return 'no null event between the press and the answer';
+  }
+  return null;
+}
+
+/// #701 (the high review of 7f53f16f7): why a steal row did not test the person's typing (null when it did). A steal put
+/// back with no input of theirs is main's behaviour too, so a row counts only when they typed through it: their whole key
+/// train posted (`count` keys, `keyPosts`), one of its keys between the click's send (`clickAt`) and the app's last
+/// activation call (`stealCalls`: the engine's guards and watches read the person's input from the click's activation
+/// on), and their keys going on `STEAL_TYPING_AFTER_MS` past that call. All in ms from the row's start.
+export function stealTypingVoid({keyPosts, stealCalls, clickAt}, {count}) {
+  const keys = keyPosts ?? [], calls = stealCalls ?? [];
+  if (keys.length < count) return `the person's keys incomplete: ${keys.length} of ${count} posted`;
+  if (!calls.length) return 'the app\'s activation calls unread';
+  const last = Math.max(...calls);
+  if (!keys.some(k => k.at > (clickAt ?? 0) && k.at < last)) {
+    return `no key of the person's between the click's send (${clickAt} ms) and the app's last activation (${last} ms)`;
+  }
+  const end = Math.max(...keys.map(k => k.end ?? k.at));
+  if (end < last + STEAL_TYPING_AFTER_MS) {
+    return `the person's keys ended at ${end} ms, under ${STEAL_TYPING_AFTER_MS} ms after the app's last activation (${last} ms)`;
   }
   return null;
 }
@@ -692,7 +715,7 @@ export function judgeWatches(main, branch) {
   for (const name of Object.keys(WATCH_CELLS).filter(n => WATCH_CELLS[n].steal)) {
     const b = branch[name], m = main?.[name];
     const need = Math.ceil(WATCH_CELLS[name].reps * 3 / 4);
-    if (b.stolen < need) unsure.push(`${name}: the app seen taking the front in ${b.stolen} rows (${need} needed)`);
+    if (b.stolen < need) unsure.push(`${name}: the app seen taking the front, the person typing through it, in ${b.stolen} rows (${need} needed; ${b.voided} void)`);
     if (b.stealPutBack !== b.stolen || b.stealLeft) fails.push(`${name}: the app's steal put back in ${b.stealPutBack} of ${b.stolen} rows (left in front ${b.stealLeft} of ${b.rows})`);
     notes.push(`${name}: put back in ${b.stealPutBack} of ${b.stolen} rows, left in front in ${b.stealLeft} of ${b.rows}, keys in the app in ${b.keysRows} (${b.keys} keys)${b.stealUnread ? `, ${b.stealUnread} with the order sampler stopped` : ''}; main left in front in ${m?.stealLeft ?? '?'} of ${m?.rows ?? '?'}, keys in the app in ${m?.keysRows ?? '?'} (${m?.keys ?? '?'} keys)`);
   }
@@ -820,7 +843,7 @@ async function watches({out, label, only, timingOnly}) {
             const due = startedAt + p.afterMs + (p.count - 1) * p.everyMs + 4 * (p.holdMs ?? 30) + 200;
             await sleep(Math.max(0, due - Date.now()));
             for (let i = 0; i < 30; i++) {
-              const done = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).length;
+              const done = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt && x.kind === 'key').length;
               row.keysPosted = done;
               if (done >= p.count) break;
               await sleep(100);
@@ -835,6 +858,9 @@ async function watches({out, label, only, timingOnly}) {
             activateCall: seen.some(r => r.event === 'activateCall'), view: seen.filter(r => r.event === 'view').length};
           // #701: the app's steals of the front while the person typed: whether the order sampler saw it in front, whether
           // TextEdit was in front again after its last time there, and the person's keys the app took.
+          // #701 (the high review of 7f53f16f7): when the app called to activate itself, from the row's start, which the
+          // person's keys must have gone through for the row to count (`stealTypingVoid`).
+          if (cell.steal) row.stealCalls = seen.filter(r => r.event === 'activateCall').map(r => r.t - startedAt);
           if (cell.steal) row.steal = stealOf(sampler.lines, {from: startedAt, to: Date.now(), fixture: fixture.pid, person: st.person,
             calls: seen.filter(r => r.event === 'activateCall').length, keys: seen.filter(r => r.event === 'key').length,
             becameFront: seen.some(r => r.event === 'active' && r.state === 'stolen'),
@@ -843,6 +869,8 @@ async function watches({out, label, only, timingOnly}) {
           if (p) {
             const posts = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt);
             row.posted = posts.map(x => Math.round(x.at - startedAt));
+            // #701: each of the person's keys in a steal row, as it began and once it went (`stealTypingVoid`).
+            if (cell.steal) row.keyPosts = posts.filter(x => x.kind === 'key').map(x => ({at: r1(x.at - startedAt), end: r1(x.end - startedAt)}));
             // #701: the repairs the order sampler saw after the person's input (TextEdit's window back over the fixture's),
             // and where the input landed: inside the hold, past its cap with the delivery guard still running, or after
             // it (the watch), with the repairs made in each phase after it.

@@ -634,6 +634,25 @@ final class ActivationGuardTests: XCTestCase {
     XCTAssertEqual(seam.releasedAt, 100)
   }
 
+  /// #701's high review: a sample whose follow reads (the person typing, their app slow) carry it past the guard's 1 s is
+  /// its last; no sample begins after the timeout.
+  func testAGuardWhoseReadsRunPastItsTimeoutTakesNoFurtherSample() {
+    let seam = GuardSeam(frontmost: user)
+    seam.personInputAt = 5
+    seam.personInputMakesNoSwitch = true
+    seam.keyPressedAt = 5
+    seam.userWindowList = [42]
+    seam.followReadCost = 20
+    var began: [Double] = []
+    seam.onFrontmostRead = { began.append(seam.clock); seam.targetAboveWindows = [42] }  // raised over again every sample
+    XCTAssertThrowsError(try activation(seam).activate()) { error in
+      XCTAssertEqual((error as? EngineError)?.errorName, "activationFailed")
+    }
+    XCTAssertGreaterThan(seam.raisedWindows.count, 1)
+    XCTAssertLessThan(began.last ?? .infinity, activationGuardTimeoutMs, "every sample began inside the guard's time")
+    XCTAssertGreaterThanOrEqual(seam.clock, activationGuardTimeoutMs)
+  }
+
   func testTheScreenUpdateHoldIsReleasedWellBeforeASlowGuardEnds() throws {
     // The target's window orders above the user's for the first five samples, so the guard runs eight 40 ms samples.
     let seam = GuardSeam(frontmost: user, step: 40, targetInFront: { sample in sample <= 5 })
@@ -1094,6 +1113,29 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(behind.userWindowList, [42, 43], "the window opened between the samples")
     XCTAssertEqual(behind.raisedWindows, [42, 42], "only the focused window raised, each time")
 
+    // The same, with their first key arriving during the second raise (the high review of 7f53f16f7): no repair read
+    // their app's windows (no key when each read), and the window opened between the samples is never taken for one
+    // opened during that raise on what an earlier repair saw.
+    let behindTyped = GuardSeam(frontmost: user)
+    behindTyped.personInputAt = 15
+    behindTyped.personInputMakesNoSwitch = true  // a move: no key yet
+    behindTyped.targetAboveWindows = []
+    behindTyped.userWindowList = [42]
+    behindTyped.onFrontmostRead = {
+      if behindTyped.clock == 20 { behindTyped.targetAboveWindows = [42] }
+      if behindTyped.clock == 40 { behindTyped.userWindowList = [42, 43] }
+      if behindTyped.clock == 60 { behindTyped.targetAboveWindows = [42] }
+    }
+    behindTyped.onRaise = { _ in
+      if behindTyped.raisedWindows.count == 2 { behindTyped.keyPressedAt = behindTyped.clock }  // their first key
+    }
+    var laterTyped = meta()
+    try click(behindTyped, meta: &laterTyped)
+    behindTyped.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(behindTyped.keyPressedAt, 60, "their first key during the second raise")
+    XCTAssertEqual(behindTyped.raisedWindows, [42, 42], "the window behind never raised over the one kept")
+    XCTAssertEqual(behindTyped.userWindowListReads, 0)
+
     let unread = GuardSeam(frontmost: user)
     unread.personInputAt = 15
     unread.personInputMakesNoSwitch = true
@@ -1107,8 +1149,8 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(delivery.restores, 0, "no raise counted that was not made")
     XCTAssertTrue(delivery.raiseLeft)
 
-    // No key of theirs since the guard began (a move, or nothing): their front window is not read again, their app's
-    // windows once (before the first reading of their keys), and the window first read is raised back, as before #701.
+    // No key of theirs since the guard began (a move, or nothing): nothing of their app is read again (the high review of
+    // 7f53f16f7), and the window first read is raised back, as before #701.
     let still = GuardSeam(frontmost: user)
     still.personInputAt = 15
     still.personInputMakesNoSwitch = true  // a move
@@ -1119,10 +1161,12 @@ final class ClickDeliveryTests: XCTestCase {
     try click(still, meta: &moved)
     XCTAssertEqual(still.raisedWindows, [42])
     XCTAssertEqual(still.userWindowReads, 1, "the window read once, at the guard's start")
-    XCTAssertEqual(still.userWindowListReads, 1)
+    XCTAssertEqual(still.userWindowListReads, 0)
+    XCTAssertEqual(still.followReadsGiven, [])
 
-    // Their Return pressed and handled just before a raise made without a follow (its key reading before it): the window
-    // it opened is raised back over the one raised, and kept (review of e09e5795d).
+    // Their Return pressed and handled during a raise made without a follow (no key when that repair read): nothing of
+    // their app was read before that raise, so the window it opened is left under the one raised (logged: the cost of no
+    // follow without a key, the high review of 7f53f16f7; review of e09e5795d had it raised from an earlier repair's read).
     let late = GuardSeam(frontmost: user)
     late.personInputAt = 15
     late.personInputMakesNoSwitch = true
@@ -1134,7 +1178,9 @@ final class ClickDeliveryTests: XCTestCase {
     }
     var typedLate = self.meta()
     try click(late, meta: &typedLate)
-    XCTAssertEqual(late.raisedWindows, [42, 43])
+    XCTAssertEqual(late.userWindowList, [43, 42], "the window opened at the raise")
+    XCTAssertEqual(late.raisedWindows, [42])
+    XCTAssertEqual(late.userWindowListReads, 0)
 
     // Their Return opening a window in front and their app another behind it, both between the read of its windows and of
     // its front window: the new front one is raised, the one behind never over it (review of e09e5795d).
@@ -1150,6 +1196,100 @@ final class ClickDeliveryTests: XCTestCase {
     try click(two, meta: &both)
     XCTAssertEqual(two.userWindowList, [43, 44, 42])
     XCTAssertEqual(two.raisedWindows, [43])
+  }
+
+  /// #701's window follow on a busy or hung app (the high review of 7f53f16f7): its reads of one repair share
+  /// `windowFollowBudgetMs`, each given what is left as its timeout, none sent once it is spent; a repair whose front read
+  /// it cut off raises the window kept, as without a follow; and nothing is read once the person's input that stops the
+  /// repair has come.
+  func testTheWindowFollowsReadsShareOneBudgetARepairAndStopOnTheInputThatStopsIt() throws {
+    // A hung app: the windows read waits out the whole budget, the front read is never sent, and the window kept is raised
+    // as before #701, one budget after the sample began.
+    let hung = GuardSeam(frontmost: user)
+    hung.personInputAt = 15
+    hung.personInputMakesNoSwitch = true
+    hung.keyPressedAt = 15
+    hung.targetAboveWindows = []
+    hung.userWindowList = [42]
+    hung.followReadCost = 1_000
+    hung.onFrontmostRead = { if hung.clock == 20 { hung.targetAboveWindows = [42] } }
+    var meta = meta()
+    try click(hung, meta: &meta)
+    var delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(hung.followReadsGiven, [windowFollowBudgetMs], "one read, given the whole budget")
+    XCTAssertEqual(hung.userWindowReads, 1, "the front read never sent")
+    XCTAssertEqual(hung.raisedWindows, [42], "the window kept raised")
+    XCTAssertEqual(hung.raisedAt, [20 + windowFollowBudgetMs])
+    XCTAssertEqual(delivery.restores, 1)
+    XCTAssertFalse(delivery.raiseLeft)
+
+    // A slow app inside the budget: their Return's window is followed and raised; the read after the raise gets what is
+    // left of the same budget and times out unanswered, so nothing more is raised.
+    let slow = GuardSeam(frontmost: user)
+    slow.personInputAt = 15
+    slow.personInputMakesNoSwitch = true
+    slow.keyPressedAt = 15
+    slow.targetAboveWindows = []
+    slow.userWindowList = [42]
+    slow.followReadCost = 20
+    slow.onFrontmostRead = { if slow.clock == 20 { slow.keyWindowAfterFirstRead = 43; slow.targetAboveWindows = [42, 43]; slow.userWindowList = [43, 42] } }
+    meta = self.meta()
+    try click(slow, meta: &meta)
+    XCTAssertEqual(slow.followReadsGiven, [windowFollowBudgetMs, windowFollowBudgetMs - 20, windowFollowBudgetMs - 40])
+    XCTAssertEqual(slow.raisedWindows, [43])
+    XCTAssertEqual(slow.raisedAt, [60])
+
+    // Their click after their key, before the repair: nothing of their app read, nothing raised, the guard ends on it.
+    let clicked = GuardSeam(frontmost: user)
+    clicked.personInputAt = 18
+    clicked.keyPressedAt = 15
+    clicked.targetAboveWindows = []
+    clicked.userWindowList = [42]
+    clicked.onFrontmostRead = { if clicked.clock == 20 { clicked.targetAboveWindows = [42] } }
+    meta = self.meta()
+    try click(clicked, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(clicked.followReadsGiven, [])
+    XCTAssertEqual(clicked.userWindowReads, 1)
+    XCTAssertEqual(clicked.raisedWindows, [])
+    XCTAssertTrue(delivery.personInput)
+    XCTAssertTrue(delivery.raiseLeft)
+  }
+
+  /// The after-action watch makes no raise once its window has closed, however late in it the sample began (the high
+  /// review of 7f53f16f7): the follow's reads may carry a sample begun inside the window past its end, so its raise, and
+  /// the raise of a window their app opened during it, are each made only inside the window just before them.
+  func testTheWatchRaisesNothingPastItsWindowWhateverItsReadsTook() throws {
+    for (label, readsPast, raised) in [("the reads before the raise past the window", true, [CGWindowID]()),
+                                       ("the read after the raise past the window", false, [42])] as [(String, Bool, [CGWindowID])] {
+      let seam = GuardSeam(frontmost: user)
+      seam.personInputAt = 15
+      seam.personInputMakesNoSwitch = true
+      seam.keyPressedAt = 15
+      seam.targetAboveWindows = []
+      seam.userWindowList = [42]
+      let connection = ConnectionState(id: 7, fd: -1)
+      let delivery = try XCTUnwrap(click(seam, on: connection).delivery)
+      let posted = Double(delivery.postedAt - GuardSeam.unixEpoch)
+      var armedAt: Double?
+      seam.onFrontmostRead = {
+        guard armedAt == nil, seam.clock >= posted + deliveryRepairWindowMs - 20 else { return }
+        armedAt = seam.clock
+        seam.targetAboveWindows = [42]
+        // The two reads before the raise end just past the window's end, or take nothing.
+        if readsPast { seam.followReadCost = (posted + deliveryRepairWindowMs - seam.clock) / 2 + 1 }
+      }
+      seam.onRaise = { id in
+        guard id == 42 else { return }
+        seam.userWindowList = [43, 42]  // their Return's window, opened during the raise
+        seam.followReadCost = posted + deliveryRepairWindowMs - seam.clock  // the read after it ends at the window's end
+      }
+      seam.advance(deliveryRepairWindowMs)
+      XCTAssertNotNil(armedAt, label)
+      XCTAssertLessThan(try XCTUnwrap(armedAt, label), posted + deliveryRepairWindowMs, label)
+      XCTAssertEqual(seam.raisedWindows, raised, label)
+      XCTAssertEqual(connection.afterAction.wire?["repairs"] as? Int, raised.isEmpty ? nil : 1, label)
+    }
   }
 
   /// #701: the person's switch to the target made while the activation was guarded, its front landing only after the
@@ -2590,6 +2730,13 @@ final class GuardSeam {
   /// Run after each raise of a user's window, with its number, while `targetAboveWindows` is set (#701: their app opening a
   /// window between a guard's read of its front window and the raise).
   var onRaise: ((CGWindowID) -> Void)?
+  /// How long each of the window follow's reads takes their app on the fake clock (#701's high review: a busy or hung
+  /// app); a read given less than that (its budget's time left, as its messaging timeout) times out then, unanswered.
+  var followReadCost: Double = 0
+  /// The follow's reads sent, and the time each was given (ms).
+  var followReadsGiven: [Double] = []
+  /// When each raise of a user's window was made, on the fake clock, while `targetAboveWindows` is set.
+  var raisedAt: [Double] = []
 
   init(frontmost: pid_t?, frontmostAfterPost: pid_t? = nil, reactivates: Bool = true, step: Double = 10, raiseCost: Double = 0,
        reactivationTakesFront: Bool = false, targetInFront: @escaping (Int) -> Bool = { _ in false }) {
@@ -2611,6 +2758,16 @@ final class GuardSeam {
       timer.work()
     }
     clock = end
+  }
+
+  /// A follow's read as the live one answers it: given `left()` as its timeout, it takes `followReadCost` and answers, or
+  /// times out at what it was given, unanswered (its app sees it all the same).
+  private func followRead<T>(_ left: () -> Double, _ read: () -> T?) -> T? {
+    let given = left()
+    followReadsGiven.append(given)
+    let answer = read()
+    advance(min(followReadCost, given))
+    return followReadCost > given ? nil : answer
   }
 
   var system: ActivationSystem {
@@ -2685,12 +2842,14 @@ final class GuardSeam {
       if reactivates && self.reactivationTakesFront { self.frontmost = pid }
       return reactivates
     }
-    system.userWindow = { _ in
+    let focused = { () -> (element: AXUIElement, id: CGWindowID)? in
       self.userWindowReads += 1
       self.onUserWindowRead?()
       let id: CGWindowID? = self.userWindowReads == 1 ? 42 : self.keyWindowAfterFirstRead
       return id.map { (AXUIElementCreateApplication($0 == 42 ? 990_002 : 990_000 + pid_t($0)), $0) }
     }
+    system.userWindow = { _ in focused() }
+    system.followedWindow = { _, left in self.followRead(left) { focused() } }
     system.userWindowNumber = { _ in self.userFrontWindow }
     let element = { (id: CGWindowID) in AXUIElementCreateApplication(id == 42 ? 990_002 : 990_000 + pid_t(id)) }
     let number = { (element: AXUIElement) -> CGWindowID in
@@ -2698,11 +2857,13 @@ final class GuardSeam {
       _ = AXUIElementGetPid(element, &pid)
       return pid == 990_002 ? 42 : CGWindowID(pid - 990_000)
     }
-    system.userWindows = { _ in
-      self.userWindowListReads += 1
-      return self.userWindowList?.map(element)
+    system.userWindows = { _, left in
+      self.followRead(left) {
+        self.userWindowListReads += 1
+        return self.userWindowList?.map(element)
+      }
     }
-    system.workingWindowNumber = { number($0) }
+    system.workingWindowNumber = { window, left in self.followRead(left) { number(window) } }
     system.windowLayer = { window in
       self.windowLayerReads.append(self.posts.count)
       self.windowLayerQueries.append(window)
@@ -2721,6 +2882,7 @@ final class GuardSeam {
       if self.targetAboveWindows != nil {
         let id = number(element)
         self.raisedWindows.append(id)
+        self.raisedAt.append(self.clock)
         self.targetAboveWindows?.remove(id)
         self.onRaise?(id)
       }

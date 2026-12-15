@@ -154,16 +154,26 @@ actions.window = window
 window.initialFirstResponder = field
 
 var raiseTimer: Timer?
+/// #701: when the steal mode last activated the app itself; a become right after it is that activation's own.
+var lastStealAt: Date?
 let center = NotificationCenter.default
 center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
   let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
   log(["event": "active", "state": "become", "front": front.map { Int($0) } ?? -1])
-  if front != getpid(), mode == "steal" {
-    // #701: the app's own activations, the first `raiseAfterMs` after this one, then every `raiseEveryMs` to `raiseMs`.
+  if mode == "steal" {
+    // #701: a become just after the app's own activation is that activation taking the front (logged `stolen`), which
+    // the workspace may still report as the person's app: it schedules nothing, or each steal would set off the next.
+    if let at = lastStealAt, Date().timeIntervalSince(at) < 0.2 {
+      log(["event": "active", "state": "stolen"])
+      return
+    }
+    guard front != getpid() else { return }
+    // The app's own activations, the first `raiseAfterMs` after the click's, then every `raiseEveryMs` to `raiseMs`.
     var at = raiseAfterMs
     while at <= raiseAfterMs + raiseMs {
       let steal = Timer(timeInterval: at / 1000, repeats: false) { _ in
         log(["event": "activateCall"])
+        lastStealAt = Date()
         NSApp.activate(ignoringOtherApps: true)
       }
       steal.tolerance = 0

@@ -56,7 +56,7 @@ function branchRows({spoil} = {}) {
       const row = {cell: name, rep, fixturePid: 8, ms: 100, end: {front: name === 'guard-switch' ? 8 : 1, fixtureAbove: person && name !== 'popup-key'}};
       if (cell.noSwitch) row.repairsAfterInput = 2;
       // #701: the app's steal while the person types, put back.
-      if (cell.steal) row.steal = {calls: 1, keys: 0, stolen: true, steals: 1, putBack: true, leftInFront: false};
+      if (cell.steal) row.steal = {calls: 1, keys: 0, stolen: false, steals: 0, putBack: false, leftInFront: false, tookFront: true};
       if (cell.action === 'popup') {
         row.answer = {popUp: name.startsWith('popup-activate') ? {activated: true} : {restored: person ? {complete: false, stopped: 'personInput'} : {complete: true}}};
       } else {
@@ -140,7 +140,12 @@ test('#701: the person\'s key, move or scroll past the cap and in the watch stop
 test('#701: a steal row read from the order sampler: seen in front, put back after its last time there, the front at the end', () => {
   const lines = [{t: 5, front: 1, cps: 1}, {t: 20, front: 8, cps: 8}, {t: 24, front: 1, cps: 1}, {t: 300, front: 8, cps: 8}, {t: 306, front: 1, cps: 1}];
   assert.deepEqual(stealOf(lines, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 2, keys: 1}),
-    {calls: 2, keys: 1, stolen: true, steals: 2, putBack: true, backAfterMs: 6, leftInFront: false, endFront: 1});
+    {calls: 2, keys: 1, stolen: true, steals: 2, putBack: true, backAfterMs: 6, leftInFront: false, endFront: 1, tookFront: true});
+  // Put back faster than the sampler reads: the engine's report, or the app's own log, shows the steal took the front.
+  const quick = lines.slice(0, 1);
+  assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 1}).tookFront, false);
+  assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 1, engineRestored: true}).tookFront, true);
+  assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 1, becameFront: true}).tookFront, true);
   const left = stealOf(lines.slice(0, 4), {from: 10, to: 1_000, fixture: 8, person: 1, calls: 2, keys: 9});
   assert.equal(left.putBack, false, 'not back after its last time in front');
   assert.equal(left.leftInFront, true);
@@ -148,19 +153,20 @@ test('#701: a steal row read from the order sampler: seen in front, put back aft
   const cell = WATCH_CELLS['steal-hold'];
   assert.equal(voidReason({answer: {ok: false, errorName: 'userIntervened'}, steal: {calls: 1, stolen: true}}, cell), null, 'whatever the click\'s answer');
   assert.equal(voidReason({steal: {calls: 0}}, cell), 'the fixture did not activate itself');
-  assert.equal(voidReason({steal: {calls: 1, stolen: false}}, cell), 'the app\'s activation never showed it in front');
+  assert.equal(voidReason({steal: {calls: 1, stolen: false}}, cell), null, 'a steal put back unseen still counts its left and its keys');
 });
 
 test('#701: the app\'s steal while the person types is put back every time on the branch; main\'s left beside it', () => {
   const steal = r => WATCH_CELLS[r.cell].steal;
-  const asMain = r => (steal(r) ? {...r, steal: {...r.steal, putBack: false, leftInFront: true, keys: 30}} : r);
+  const asMain = r => (steal(r) ? {...r, steal: {...r.steal, stolen: true, putBack: false, leftInFront: true, keys: 30}} : r);
   const verdict = judgeWatches(watchesOf(branchRows({spoil: asMain})), watchesOf(branchRows()));
   assert.equal(verdict.result, 'PASS', verdict.why.join('; '));
-  assert.ok(verdict.why.includes('steal-hold: put back in 8 of 8 rows, keys in the app in 0 (0 keys); main left in front 8 of 8, keys in the app in 8 (240 keys)'));
+  assert.ok(verdict.why.includes('steal-hold: put back in 8 of 8 rows, left in front in 0 of 8, keys in the app in 0 (0 keys); main left in front in 8 of 8, keys in the app in 8 (240 keys)'),
+    verdict.why.join('; '));
   const left = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-watch' && r.rep === 2 ? asMain(r) : r)})));
   assert.equal(left.result, 'FAIL');
-  assert.ok(left.why.includes('steal-watch: the app\'s steal put back in 7 of 8 rows (left in front 1)'));
-  const unseen = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-refusal' && r.rep <= 3 ? {...r, steal: {...r.steal, stolen: false}} : r)})));
+  assert.ok(left.why.includes('steal-watch: the app\'s steal put back in 7 of 8 rows (left in front 1 of 8)'), left.why.join('; '));
+  const unseen = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-refusal' && r.rep <= 3 ? {...r, steal: {...r.steal, tookFront: false}} : r)})));
   assert.equal(unseen.result, 'NO VERDICT');
   assert.ok(unseen.why.includes('steal-refusal: the app seen taking the front in 5 rows (6 needed)'));
 });

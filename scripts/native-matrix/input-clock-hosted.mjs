@@ -471,6 +471,8 @@ export const WATCH_CELLS = Object.freeze({
   timing: {fixture: ['plain', {}], action: 'click', reps: 16},
 });
 const WATCH_SETTLE_MS = 1_500;
+/// The engine's repair window after an action's events or a refusal (`deliveryRepairWindowMs`): its after-action watch's span.
+const DELIVERY_REPAIR_WINDOW_MS = 1_000;
 /// How long after its send a pop-up click's press has surely gone: the engine's own null in such a request came 6 to 23
 /// ms after it, before its press (popup-activate, run 49323331858), and main read none of those as the person's.
 const PRESS_AFTER_MS = 25;
@@ -495,7 +497,7 @@ export function voidReason(row, cell) {
   const [mode] = cell.fixture, saw = row.fixtureSaw ?? {}, a = row.answer ?? {};
   // #701: a steal row stands on what the app and the order sampler did, whatever the click's answer (a refusal, or
   // userIntervened once the person's keys reached the app).
-  if (cell.steal) return row.steal?.calls ? (row.steal.stolen ? null : 'the app\'s activation never showed it in front') : 'the fixture did not activate itself';
+  if (cell.steal) return row.steal?.calls ? null : 'the fixture did not activate itself';
   if (!(cell.action === 'popup' ? a.popUp : a.delivery)) return `no watch's record in the answer (${a.ok ? 'ok' : a.errorName ?? 'an error'})`;
   if ((mode === 'raise-hold' || mode === 'popup-raise') && !(saw.raised ?? []).some(n => n > 0)) return 'the fixture did not raise';
   if (mode.startsWith('popup') && !(saw.menu ?? []).includes('open')) return 'the menu did not open';
@@ -510,9 +512,13 @@ export function voidReason(row, cell) {
 /// #701: one steal row read from the order sampler's lines from the click's send (`from`) to the row's end (`to`): whether
 /// the app was seen in front (`stolen`, how many times it came there: `steals`), whether TextEdit was in front again after
 /// its last time there (`putBack`, how long after: `backAfterMs`), and the front at the end (`leftInFront`); with the app's
-/// own activation calls and the person's keys it took (its log). -> {calls, keys, stolen, steals, putBack, backAfterMs,
-/// leftInFront, endFront}.
-export function stealOf(lines, {from, to, fixture, person, calls = 0, keys = 0}) {
+/// own activation calls, the person's keys it took and whether it logged its own activation taking the front
+/// (`becameFront`: `stolen` in its log, which a steal while the click's activation stands does not make), and whether the engine
+/// reported making the person's app frontmost again (`engineRestored`: the delivery's `frontmostRestored`, the refusal's
+/// restore, the after-action watch's repairs). `tookFront`: any of them showed the steal take the front (this engine
+/// puts it back within 3 to 11 ms, which the sampler misses in most rows: run 49461597413). -> {calls, keys, stolen,
+/// steals, putBack, backAfterMs, leftInFront, endFront, tookFront}.
+export function stealOf(lines, {from, to, fixture, person, calls = 0, keys = 0, becameFront = false, engineRestored = false}) {
   const frontOf = l => (l.cps > 0 ? l.cps : l.front);
   const states = lines.filter(l => l.t > from && l.t <= to).map(l => ({t: l.t, front: frontOf(l)}));
   let steals = 0, last = null, previous = lines.filter(l => l.t <= from).map(frontOf).at(-1) ?? null;
@@ -525,7 +531,7 @@ export function stealOf(lines, {from, to, fixture, person, calls = 0, keys = 0})
   const end = lines.filter(l => l.t <= to).at(-1);
   const endFront = end ? frontOf(end) : null;
   return {calls, keys, stolen: steals > 0, steals, putBack: Boolean(back), backAfterMs: back ? back.t - last : null,
-    leftInFront: endFront === fixture, endFront};
+    leftInFront: endFront === fixture, endFront, tookFront: steals > 0 || becameFront || engineRestored};
 }
 
 /// One row's watch decisions: whether a watch took the engine's action or the person's for the person's input
@@ -579,12 +585,16 @@ export function summarizeWatches(rows, ends = []) {
     if (d.inputPhase && (d.stoppedInPhase || (WATCH_CELLS[row.cell]?.noSwitch && d.repairedInPhase))) bump(c.answeredIn, d.inputPhase);
     if (d.inputPhase && d.stoppedInPhase) bump(c.stoppedIn, d.inputPhase);
     if (d.inputPhase && !WATCH_CELLS[row.cell]?.noSwitch && d.repairedInPhase && !d.stoppedInPhase) bump(c.repairedPastStop, d.inputPhase);
-    if (row.steal?.stolen) {
-      c.stolen++;
+    if (row.steal) {
+      // Every row whose app tried to take the front counts what it left and the keys it took; the put-backs are counted
+      // over the rows in which it took the front (`tookFront`), the rule's test.
       if (row.steal.leftInFront) c.stealLeft++;
-      if (row.steal.putBack && !row.steal.leftInFront) c.stealPutBack++;
       if (row.steal.keys > 0) c.keysRows++;
       c.keys += row.steal.keys;
+      if (row.steal.tookFront) {
+        c.stolen++;
+        if (!row.steal.leftInFront && (row.steal.putBack || !row.steal.stolen)) c.stealPutBack++;
+      }
     }
     if (Number.isFinite(row.ms)) c.clickMs.push(row.ms - (row.clickAt ?? 0));  // from the click's send: a post's lead is not the click's
   }
@@ -665,8 +675,8 @@ export function judgeWatches(main, branch) {
     const b = branch[name], m = main?.[name];
     const need = Math.ceil(WATCH_CELLS[name].reps * 3 / 4);
     if (b.stolen < need) unsure.push(`${name}: the app seen taking the front in ${b.stolen} rows (${need} needed)`);
-    if (b.stealPutBack !== b.stolen) fails.push(`${name}: the app's steal put back in ${b.stealPutBack} of ${b.stolen} rows (left in front ${b.stealLeft})`);
-    notes.push(`${name}: put back in ${b.stealPutBack} of ${b.stolen} rows, keys in the app in ${b.keysRows} (${b.keys} keys); main left in front ${m?.stealLeft ?? '?'} of ${m?.stolen ?? '?'}, keys in the app in ${m?.keysRows ?? '?'} (${m?.keys ?? '?'} keys)`);
+    if (b.stealPutBack !== b.stolen || b.stealLeft) fails.push(`${name}: the app's steal put back in ${b.stealPutBack} of ${b.stolen} rows (left in front ${b.stealLeft} of ${b.rows})`);
+    notes.push(`${name}: put back in ${b.stealPutBack} of ${b.stolen} rows, left in front in ${b.stealLeft} of ${b.rows}, keys in the app in ${b.keysRows} (${b.keys} keys); main left in front in ${m?.stealLeft ?? '?'} of ${m?.rows ?? '?'}, keys in the app in ${m?.keysRows ?? '?'} (${m?.keys ?? '?'} keys)`);
   }
   // The pop-up's restore waits for the crossing and stops on the person's input: with their keys from the request on, a
   // restore either never runs (the wait stopped, or the crossing came after it) or stops on them. Only a restore that ran
@@ -726,6 +736,7 @@ async function watches({out, label, only, timingOnly}) {
     for (const name of names) {
       const cell = WATCH_CELLS[name];
       st.resetClients();
+      let repairsSoFar = 0;  // #701: the connection's after-action repairs, for the steal rows
       const [mode, extra] = cell.fixture;
       const fixture = await st.launchFixture(mode, extra);
       await sampler?.stop();
@@ -785,6 +796,14 @@ async function watches({out, label, only, timingOnly}) {
           row.answer = answerOf(result, error);
           if (other) row.other = await other;
           if (cell.steal) {
+            // #701: the after-action watch's repairs for this row (re-activations: the steal fixture raises no window),
+            // from the connection's running count on an observation once the watch has ended.
+            await sleep(Math.max(0, answeredAt + DELIVERY_REPAIR_WINDOW_MS + 200 - Date.now()));
+            try {
+              const repairsNow = (await st.observe('shared', app))?.afterActionRepairs?.repairs ?? 0;
+              row.watchRepairs = repairsNow - repairsSoFar;
+              repairsSoFar = repairsNow;
+            } catch (error) { row.watchRepairs = null; }
             // #701: every key of the person's gone before the keys the app took are read and TextEdit is brought back.
             const due = startedAt + p.afterMs + (p.count - 1) * p.everyMs + 4 * (p.holdMs ?? 30) + 200;
             await sleep(Math.max(0, due - Date.now()));
@@ -805,7 +824,9 @@ async function watches({out, label, only, timingOnly}) {
           // #701: the app's steals of the front while the person typed: whether the order sampler saw it in front, whether
           // TextEdit was in front again after its last time there, and the person's keys the app took.
           if (cell.steal) row.steal = stealOf(sampler.lines, {from: startedAt, to: Date.now(), fixture: fixture.pid, person: st.person,
-            calls: seen.filter(r => r.event === 'activateCall').length, keys: seen.filter(r => r.event === 'key').length});
+            calls: seen.filter(r => r.event === 'activateCall').length, keys: seen.filter(r => r.event === 'key').length,
+            becameFront: seen.some(r => r.event === 'active' && r.state === 'stolen'),
+            engineRestored: Boolean(row.answer?.delivery?.frontmostRestored) || /frontmost app was restored/.test(row.answer?.message ?? '') || row.watchRepairs > 0});
           if (p) {
             const posts = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt);
             row.posted = posts.map(x => Math.round(x.at - startedAt));

@@ -599,21 +599,21 @@ fileprivate struct GuardedUser {
 ///
 /// The read of their front window and its raise are two messages to their app, and their Return may be handled between
 /// them (run 49471201620: 1 of 16 rows, the old window raised over the new one, which its AXRaise then made their front
-/// window). So their app's windows are read before the first front read and again after each raise (`windows`, by
-/// Accessibility, compared by element): a window there that was not before, one they work in (`opened`), was opened
-/// since, under the one just raised or over it, and is raised back on top and kept. The menu's held activation reads
-/// none: its restore re-activates their app, which keeps its own windows' order.
+/// window). So their app's windows are read just before each front read and again after the raise (`windows`, by
+/// Accessibility, compared by element): a window there that was in neither, one they work in (`opened`), was opened
+/// between the two, under the one just raised or over it, and is raised back on top and kept, unless the person's input
+/// that stops a repair came meanwhile (`stopped`). The menu's held activation reads none: its restore re-activates their
+/// app, which keeps its own windows' order.
 fileprivate final class GuardedWindow: @unchecked Sendable {
   typealias Window = (id: CGWindowID, element: AXUIElement?, restore: () -> Void)
   private let lock = NSLock()
   private var kept: Window
-  /// What `restore` raises after the last `targetAbove` that answered true; nil when nothing can be raised safely.
-  private var ready: Window?
+  /// What `restore` raises after the last `targetAbove` that answered true, with their app's windows read just before
+  /// its front read (nil when unread); nil when nothing can be raised safely.
+  private var ready: (window: Window, before: Set<ElementKey>?)?
   private let front: () -> Window?
   private let windows: (() -> [AXUIElement]?)?
   private let opened: (AXUIElement) -> Window?
-  /// Their app's windows as last read; nil until the first read.
-  private var known: Set<ElementKey>?
 
   init(_ kept: Window, front: @escaping () -> Window?, windows: (() -> [AXUIElement]?)? = nil,
        opened: @escaping (AXUIElement) -> Window? = { _ in nil }) {
@@ -628,30 +628,29 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
     lock.withLock {
       ready = nil
       guard isInFront(target, kept.id) else { return false }
-      if known == nil, let read = windows?() { known = Set(read.map(ElementKey.init)) }  // before the front read
+      let before = windows?().map { Set($0.map(ElementKey.init)) }
       guard let now = front() else { return true }  // above the kept one; their front unread: nothing raised this sample
-      if let element = now.element { known?.insert(ElementKey(element: element)) }
       let moved = now.id != kept.id
       kept = now
       if moved, !isInFront(target, now.id) { return false }
-      ready = now
+      ready = (now, before)
       return true
     }
   }
 
-  /// The kept window brought back on top, as the last `targetAbove` found it, and a window their app opened since its
-  /// windows were last read raised over it and kept; false when nothing could be raised.
+  /// The kept window brought back on top, as the last `targetAbove` found it, and a window their app opened between that
+  /// read and this raise raised over it and kept, unless `stopped` answers true by then; false when nothing was raised.
   @discardableResult
-  func restore() -> Bool {
+  func restore(unless stopped: () -> Bool = { false }) -> Bool {
     lock.withLock {
-      guard let ready else { return false }
-      ready.restore()
-      guard let windows, let read = windows() else { return true }
-      let fresh = known.map { known in read.filter { !known.contains(ElementKey(element: $0)) } } ?? []
-      known = Set(read.map(ElementKey.init))
-      if let window = fresh.lazy.compactMap(opened).first {
-        window.restore()
-        kept = window
+      guard let (window, before) = ready else { return false }
+      window.restore()
+      guard let before, let after = windows?() else { return true }
+      let raised = window.element.map(ElementKey.init)
+      let fresh = after.filter { let key = ElementKey(element: $0); return key != raised && !before.contains(key) }
+      if let opened = fresh.lazy.compactMap(opened).first, !stopped() {
+        opened.restore()
+        kept = opened
       }
       return true
     }
@@ -879,7 +878,7 @@ final class FakeActivation {
         // not undone by raising the window it read back; the wait ends with the order as it is.
         if person.stops(system) { break }
         stable = 0
-        userWindow.restore()
+        userWindow.restore(unless: { person.stops(system) })
       } else {
         stable += 1
       }
@@ -1093,7 +1092,7 @@ final class FakeActivation {
         reactivationPending = true
       } else if targetAbove, let window = hold.user.window {
         // Nothing raised (their front window unread, or not yet resolved): sampled again, the raise not counted.
-        if window.restore() {
+        if window.restore(unless: { person.stops(system) }) {
           if !released { outcome.restores += 1 }
           repairedAt(round(system.now() - posted))
         }
@@ -1396,9 +1395,11 @@ final class AfterActionWatch: @unchecked Sendable {
         return afterMenuPress
       }
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
+      // #701: which repairs were re-activations, for the hosted gates (`input-clock-watches`' steal cells), keyed as the end.
+      if !afterMenuPress { afterActionLog.debug("after-action watch re-activated the person's app (posted \(self.postedAt))") }
       return true
     }
-    if user.window?.restore() == true { sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window") }
+    if user.window?.restore(unless: { afterMenuPress ? person.acted(system) != nil : person.stops(system) }) == true { sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window") }
     return true
   }
 }

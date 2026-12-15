@@ -1056,6 +1056,40 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(between.raisedWindows, [42, 43, 43], "the old window raised once, then the new one over it, and kept")
     XCTAssertFalse(try XCTUnwrap(opened.delivery).raiseLeft)
 
+    // The same, with their click between the raise and the window read after it: the window opened is not raised over
+    // what they chose (review of d08abe233).
+    let clicked = GuardSeam(frontmost: user)
+    clicked.personInputAt = 15
+    clicked.personInputMakesNoSwitch = true
+    clicked.targetAboveWindows = []
+    clicked.userWindowList = [42]
+    clicked.onFrontmostRead = { if clicked.clock == 20 { clicked.targetAboveWindows = [42] } }
+    clicked.onRaise = { id in
+      if id == 42, clicked.userWindowList == [42] { clicked.userWindowList = [43, 42]; clicked.personInputMakesNoSwitch = false }
+    }
+    var stopped = meta()
+    try click(clicked, meta: &stopped)
+    XCTAssertEqual(clicked.userWindowList, [43, 42], "the window opened at the raise")
+    XCTAssertEqual(clicked.raisedWindows, [42], "their click since: the window opened is left where it is")
+
+    // A window their app opened behind between two samples, not in a raise's read and raise: never raised over the one
+    // it keeps focused (review of d08abe233).
+    let behind = GuardSeam(frontmost: user)
+    behind.personInputAt = 15
+    behind.personInputMakesNoSwitch = true
+    behind.targetAboveWindows = []
+    behind.userWindowList = [42]
+    behind.onFrontmostRead = {
+      if behind.clock == 20 { behind.targetAboveWindows = [42] }
+      if behind.clock == 40 { behind.userWindowList = [42, 43] }
+      if behind.clock == 60 { behind.targetAboveWindows = [42] }
+    }
+    var later = meta()
+    try click(behind, meta: &later)
+    behind.advance(deliveryRepairWindowMs)
+    XCTAssertEqual(behind.userWindowList, [42, 43], "the window opened between the samples")
+    XCTAssertEqual(behind.raisedWindows, [42, 42], "only the focused window raised, each time")
+
     let unread = GuardSeam(frontmost: user)
     unread.personInputAt = 15
     unread.personInputMakesNoSwitch = true

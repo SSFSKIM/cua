@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {INHOLD_CELLS, TAB_MIN_ROWS, WATCH_CELLS, inholdVoid, judgeInhold, judgeReturn, judgeWatches, movementsOf, orderAt, repairsAfter, returnOf, rowDecisions,
-  stealOf, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeWatches, switchOf, tabOutcome, voidReason, watchEnd} from '../../scripts/native-matrix/input-clock-hosted.mjs';
+  stealOf, summarize, summarizeInhold, summarizeReturn, summarizeTab, summarizeWatches, switchOf, tabOutcome, voidReason, watchEnd, watchReactivation} from '../../scripts/native-matrix/input-clock-hosted.mjs';
 
 test('the diagnosis counts each clock once a row, and tells the any-type moving alone from a typed one', () => {
   const started = 1_000;
@@ -56,7 +56,7 @@ function branchRows({spoil} = {}) {
       const row = {cell: name, rep, fixturePid: 8, ms: 100, end: {front: name === 'guard-switch' ? 8 : 1, fixtureAbove: person && name !== 'popup-key'}};
       if (cell.noSwitch) row.repairsAfterInput = 2;
       // #701: the app's steal while the person types, put back.
-      if (cell.steal) row.steal = {calls: 1, keys: 0, stolen: false, steals: 0, putBack: false, leftInFront: false, tookFront: true};
+      if (cell.steal) row.steal = {calls: 1, keys: 0, stolen: false, steals: 0, putBack: false, leftInFront: false, personAtEnd: true, endFront: 1, tookFront: true};
       if (cell.action === 'popup') {
         row.answer = {popUp: name.startsWith('popup-activate') ? {activated: true} : {restored: person ? {complete: false, stopped: 'personInput'} : {complete: true}}};
       } else {
@@ -140,7 +140,7 @@ test('#701: the person\'s key, move or scroll past the cap and in the watch stop
 test('#701: a steal row read from the order sampler: seen in front, put back after its last time there, the front at the end', () => {
   const lines = [{t: 5, front: 1, cps: 1}, {t: 20, front: 8, cps: 8}, {t: 24, front: 1, cps: 1}, {t: 300, front: 8, cps: 8}, {t: 306, front: 1, cps: 1}];
   assert.deepEqual(stealOf(lines, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 2, keys: 1}),
-    {calls: 2, keys: 1, stolen: true, steals: 2, putBack: true, backAfterMs: 6, leftInFront: false, endFront: 1, tookFront: true});
+    {calls: 2, keys: 1, stolen: true, steals: 2, putBack: true, backAfterMs: 6, leftInFront: false, personAtEnd: true, endFront: 1, tookFront: true});
   // Put back faster than the sampler reads: the engine's report, or the app's own log, shows the steal took the front.
   const quick = lines.slice(0, 1);
   assert.equal(stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1, calls: 1}).tookFront, false);
@@ -150,6 +150,8 @@ test('#701: a steal row read from the order sampler: seen in front, put back aft
   assert.equal(left.putBack, false, 'not back after its last time in front');
   assert.equal(left.leftInFront, true);
   assert.equal(stealOf(lines.slice(0, 1), {from: 10, to: 1_000, fixture: 8, person: 1}).stolen, false);
+  // The front at the end is read inside the row only: a sample from before the click says nothing of it.
+  assert.equal(quick[0].t < 10 && stealOf(quick, {from: 10, to: 1_000, fixture: 8, person: 1}).endFront, null);
   const cell = WATCH_CELLS['steal-hold'];
   assert.equal(voidReason({answer: {ok: false, errorName: 'userIntervened'}, steal: {calls: 1, stolen: true}}, cell), null, 'whatever the click\'s answer');
   assert.equal(voidReason({steal: {calls: 0}}, cell), 'the fixture did not activate itself');
@@ -169,6 +171,23 @@ test('#701: the app\'s steal while the person types is put back every time on th
   const unseen = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-refusal' && r.rep <= 3 ? {...r, steal: {...r.steal, tookFront: false}} : r)})));
   assert.equal(unseen.result, 'NO VERDICT');
   assert.ok(unseen.why.includes('steal-refusal: the app seen taking the front in 5 rows (6 needed)'));
+  // A steal put back unseen is a put-back only with TextEdit in front at the row's last sample: a third app there fails,
+  // and a row with no sample inside it counts for neither.
+  const third = judgeWatches({}, watchesOf(branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep === 1 ? {...r, steal: {...r.steal, personAtEnd: false, endFront: 99}} : r)})));
+  assert.equal(third.result, 'FAIL');
+  assert.ok(third.why.includes('steal-hold: the app\'s steal put back in 7 of 8 rows (left in front 0 of 8)'), third.why.join('; '));
+  const unread = summarizeWatches(branchRows({spoil: r => (r.cell === 'steal-hold' && r.rep <= 2 ? {...r, steal: {...r.steal, personAtEnd: false, endFront: null}} : r)}));
+  assert.equal(unread['steal-hold'].stealUnread, 2);
+  assert.equal(unread['steal-hold'].stolen, 6);
+  // The after-action watch's re-activation, read from the engine's log by the delivery's postedAt, shows the steal took
+  // the front where nothing else did; a window raise does not.
+  assert.equal(watchReactivation(JSON.stringify({eventMessage: "after-action watch re-activated the person's app (posted 1797)"})), 1797);
+  assert.equal(watchReactivation('after-action watch ended: window after 1001.0 ms (posted 1797, user 1, target 8)'), null);
+  const hidden = branchRows({spoil: r => (r.cell === 'steal-watch' ? {...r, steal: {...r.steal, tookFront: false}} : r)});
+  assert.equal(summarizeWatches(hidden)['steal-watch'].stolen, 0);
+  const posted = hidden.filter(r => r.cell === 'steal-watch').map(r => r.answer.delivery.postedAt);
+  assert.equal(new Set(posted).size, posted.length, 'each row its own postedAt');
+  assert.equal(summarizeWatches(hidden, [], posted)['steal-watch'].stolen, 8);
 });
 
 test('the watches pass has NO VERDICT on void or failed rows, or when no restore ran', () => {

@@ -10711,8 +10711,8 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
     undone in `switch-app`, `switch-app-short` or `switch-window`; nothing left over TextEdit by `type-key` or
     `no-person`).
     `input-clock-watches`: with the fixture raising over TextEdit, a key, a move or a scroll got the raise repaired past
-    the cap in 15 of 15 rows (main stopped in 10 of 10) and in the after-action watch in 65 of 65 (main left all 19 it
-    answered); a click or a chord stopped it past the cap in 7 of 7 and in the watch in 49 of 49; `guard-switch` (the
+    the cap in 15 of 15 rows (main stopped in 10 of 10) and in the after-action watch in 65 of 65; over the eight such
+    cells the fixture was left over TextEdit in 0 of 80 rows, main 80 of 80; a click or a chord stopped it past the cap in 7 of 7 and in the watch in 49 of 49; `guard-switch` (the
     person's click switching to the fixture) kept. Steal-while-typing (the person typing 30 keys into TextEdit, 40 ms
     apart, while the app the click went to activates itself: at the click, `steal-refusal`; inside the hold,
     `steal-hold`; in the after-action watch, `steal-watch`): TextEdit made frontmost again in 8 of 8 rows of each, none

@@ -579,16 +579,19 @@ fileprivate struct GuardedUser {
 /// their own app (a Return), which the window the guard first read must never be raised over. So once the target's
 /// window reads above the kept one, their app's front window is read from the window list (`front`); when it is another
 /// window now, that one is kept from then on (the guard, the delivery guard and the after-action watch of the action
-/// share it) and the target's is above only if it is above that one, which is then the window raised (`resolve`: its
-/// restore, nil when it cannot be had, and then nothing is raised over it).
+/// share it), and the target's is above only if it is above that one. The kept window is raised through `resolve` (its
+/// restore; nil while their app's focused window is not yet that one), read again on every sample until it answers, and
+/// nothing is raised on a sample whose front window could not be read: never a window that may no longer be their front.
 fileprivate final class GuardedWindow: @unchecked Sendable {
   private let lock = NSLock()
-  private var kept: (id: CGWindowID, restore: () -> Void)
+  private var kept: (id: CGWindowID, restore: (() -> Void)?)
+  /// What `restore` raises after the last `targetAbove` that answered true; nil when nothing can be raised safely.
+  private var ready: (() -> Void)?
   private let front: () -> CGWindowID?
   private let resolve: (CGWindowID) -> (() -> Void)?
 
   init(_ kept: (id: CGWindowID, restore: () -> Void), front: @escaping () -> CGWindowID?, resolve: @escaping (CGWindowID) -> (() -> Void)?) {
-    self.kept = kept
+    self.kept = (kept.id, kept.restore)
     self.front = front
     self.resolve = resolve
   }
@@ -596,16 +599,27 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
   /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window.
   func targetAbove(_ target: CGWindowID, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
     lock.withLock {
+      ready = nil
       guard isInFront(target, kept.id) else { return false }
-      guard let now = front(), now != kept.id else { return true }
-      guard let restore = resolve(now) else { return false }
-      kept = (now, restore)
-      return isInFront(target, now)
+      guard let now = front() else { return true }  // above the kept one; their front unknown: nothing raised this sample
+      if now != kept.id {
+        kept = (now, resolve(now))
+        guard isInFront(target, now) else { return false }
+      } else if kept.restore == nil {
+        kept.restore = resolve(now)
+      }
+      ready = kept.restore
+      return true
     }
   }
 
-  /// The kept window brought back on top.
-  func restore() { lock.withLock { kept.restore }() }
+  /// The kept window brought back on top, as the last `targetAbove` found it; false when nothing could be raised.
+  @discardableResult
+  func restore() -> Bool {
+    guard let raise = lock.withLock({ ready }) else { return false }
+    raise()
+    return true
+  }
 }
 
 /// A screen-update hold kept open for a delivery guard: its release (once, by the guard or the cap's timer), when it
@@ -1042,9 +1056,11 @@ final class FakeActivation {
         guard accepted else { refused = true; break }  // refused: the target stays in front, reported
         reactivationPending = true
       } else if targetAbove, let window = hold.user.window {
-        window.restore()
-        if !released { outcome.restores += 1 }
-        repairedAt(round(system.now() - posted))
+        // Nothing raised (their front window unread, or not yet resolved): sampled again, the raise not counted.
+        if window.restore() {
+          if !released { outcome.restores += 1 }
+          repairedAt(round(system.now() - posted))
+        }
         stable = 0
       } else {
         stable += 1
@@ -1346,8 +1362,7 @@ final class AfterActionWatch: @unchecked Sendable {
       sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "frontmost")
       return true
     }
-    user.window?.restore()
-    sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window")
+    if user.window?.restore() == true { sink?.record(postedAt: postedAt, latencyMs: system.now() - posted, kind: "window") }
     return true
   }
 }

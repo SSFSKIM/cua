@@ -404,6 +404,9 @@ const ORDER_WATCH = fileURLToPath(new URL('./fixtures/window-order-watch.swift',
 const TEXTEDIT_APP = '/System/Applications/TextEdit.app';
 const RAISE_GUARD = Object.freeze(['raise-hold', {'raise-ms': 700}]);
 const RAISE_LATE = Object.freeze(['raise-hold', {'raise-from-ms': 300, 'raise-ms': 500, 'raise-every-ms': 50}]);
+// #701: the person's steady typing in the steal cells: a key every 40 ms for 1.2 s, each held 5 ms (the tool posts its
+// keys one after another, holding each down and up `holdMs`: 30 by default would stretch 30 keys to 1.8 s).
+const STEAL_TYPING = Object.freeze({kind: 'key', afterMs: 0, count: 30, everyMs: 40, holdMs: 5});
 // The pop-up's window raised 10 ms after its menu opens: inside the 60 ms #458's press waits for the crossing once it sees
 // the open (`deliveryGuardMinimumMs`; 60 ms after missed it in 11 of 12 rows, run 49305681752).
 const POPUP_RAISE = Object.freeze(['popup-raise', {'raise-after-ms': 10}]);
@@ -443,18 +446,18 @@ export const WATCH_CELLS = Object.freeze({
   'watch-scroll': {fixture: RAISE_LATE, action: 'click', person: {kind: 'scroll', at: 'person', afterMs: 200}, noSwitch: true, phase: 'watch', reps: 8},
   'watch-click': {fixture: RAISE_LATE, action: 'click', person: {kind: 'click', at: 'person', afterMs: 200}, phase: 'watch', reps: 8},
   'watch-chord': {fixture: RAISE_LATE, action: 'click', person: {kind: 'chord', afterMs: 200}, phase: 'watch', reps: 8},
-  // #701 (ruling 1696): the person types steadily into TextEdit (a key every 40 ms from the click's send for 1.6 s) while
+  // #701 (ruling 1696): the person types steadily into TextEdit (`STEAL_TYPING`, from the click's send for 1.2 s) while
   // the clicked app takes the front by itself (`steal`): at once and again 250 ms later (the activation's guard refuses
   // the click, its watch answers the second), 30 ms after its activation (the delivery guard), or 300 ms after it (the
   // after-action watch). Each steal is put back, the person's keys going on into their app; main's guards and watches
   // stand down on their keys and leave the app in front, taking them. Their keys in the app make it the person's
   // interaction with the driven app (`userIntervened`), so these rows wait longer before observing.
   'steal-refusal': {fixture: ['steal', {'raise-after-ms': 0, 'raise-every-ms': 250, 'raise-ms': 250}], action: 'click', steal: true,
-    person: {kind: 'key', afterMs: 0, count: 40, everyMs: 40}, quietMs: 8_000, reps: 8},
+    person: STEAL_TYPING, quietMs: 8_000, reps: 8},
   'steal-hold': {fixture: ['steal', {'raise-after-ms': 30, 'raise-ms': 0}], action: 'click', steal: true,
-    person: {kind: 'key', afterMs: 0, count: 40, everyMs: 40}, quietMs: 8_000, reps: 8},
+    person: STEAL_TYPING, quietMs: 8_000, reps: 8},
   'steal-watch': {fixture: ['steal', {'raise-after-ms': 300, 'raise-ms': 0}], action: 'click', steal: true,
-    person: {kind: 'key', afterMs: 0, count: 40, everyMs: 40}, quietMs: 8_000, reps: 8},
+    person: STEAL_TYPING, quietMs: 8_000, reps: 8},
   popup: {fixture: POPUP_RAISE, action: 'popup', reps: 12},
   // Keys while the restore runs (it takes about 300 ms from the menu's open): the menu takes them as the person's input
   // to the driven app (`userIntervened`), so these rows wait longer before observing, as guard-switch's do.
@@ -759,7 +762,8 @@ async function watches({out, label, only, timingOnly}) {
           }
           const startedAt = Date.now();
           const marked = (await tool.ask({op: 'mark'})).at;
-          if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0, strict: Boolean(cell.steal)});
+          if (p) await tool.ask({op: 'post', kind: p.kind, afterMs: p.afterMs, x: personAt.x, y: personAt.y, count: p.count ?? 1, everyMs: p.everyMs ?? 0,
+            ...(p.holdMs != null ? {holdMs: p.holdMs} : {}), strict: Boolean(cell.steal)});
           const cycled = list => list[rep % list.length];
           if (cell.post) {
             row.postAfterMs = cycled(cell.post.afterMs);
@@ -780,6 +784,17 @@ async function watches({out, label, only, timingOnly}) {
           row.ms = answeredAt - startedAt;
           row.answer = answerOf(result, error);
           if (other) row.other = await other;
+          if (cell.steal) {
+            // #701: every key of the person's gone before the keys the app took are read and TextEdit is brought back.
+            const due = startedAt + p.afterMs + (p.count - 1) * p.everyMs + 4 * (p.holdMs ?? 30) + 200;
+            await sleep(Math.max(0, due - Date.now()));
+            for (let i = 0; i < 30; i++) {
+              const done = ((await tool.ask({op: 'posted'})).posts ?? []).filter(x => x.at >= startedAt).length;
+              row.keysPosted = done;
+              if (done >= p.count) break;
+              await sleep(100);
+            }
+          }
           // The HID state's null events from the request on (tool's clock, ms from the request): what main's reading took.
           row.nulls = ((await tool.ask({op: 'events', from: marked - 20, to: marked + row.ms + WATCH_SETTLE_MS})).events ?? [])
             .filter(e => e.state === 'hid' && e.type === 0).map(e => r1(e.at - marked));
@@ -915,7 +930,7 @@ export const INHOLD_CELLS = Object.freeze({
   // raised over it (a half-done repair). Judged (`returnOf`): their app in front at the end, its front window the one it
   // opened and over the target's, and the old window never over the new one once it opened.
   'return-window': {fixture: ['raise-hold', {'raise-from-ms': 60, 'raise-ms': 160, ...INERT_POINT}], hold: 'activationPoint', person: 'return',
-    offsets: [5, 15, 30], perOffset: 4, quietMs: 3_000},
+    offsets: [5, 15, 30], perOffset: 6, quietMs: 3_000},
 });
 /// #701's cells (`person: 'tab'`): the person's ⌘-Tab to the fixture, the app ⌘-Tab goes back to (each row activates
 /// it, then TextEdit over it). Intervention detection never attributes it to the driven app (its keys go to TextEdit),
@@ -1105,7 +1120,8 @@ export function summarizeTab(rows) {
 /// #701: the Return row read from the order sampler's lines (each {t, front, cps, order front to back}): from the person's
 /// app's new window opening (`from`, Unix ms; null when it opened none) to the row's end (`to`). -> {opened, front: their
 /// app in front at the end, newOnTop: its front window the new one, newOverTarget: over the target's window, oldOverNew:
-/// the old window seen over the new one after it opened (a half-done repair)}.
+/// the old window seen over the new one after it opened (a half-done repair), crossed: the target's window seen over
+/// the new one after it opened, putBack: the new one over it again after that (the repair the row is there to test)}.
 export function returnOf(lines, {from, to, person, fixture, oldWindow, newWindow}) {
   if (from == null || newWindow == null) return {opened: false};
   const at = (order, pid, number) => order.findIndex(e => (number == null ? e.startsWith(`${pid}:`) && e.endsWith(':0') : e.startsWith(`${pid}:${number}:`)));
@@ -1115,8 +1131,12 @@ export function returnOf(lines, {from, to, person, fixture, oldWindow, newWindow
   const order = end?.order ?? [];
   const first = order.find(e => e.startsWith(`${person}:`) && e.endsWith(':0'));
   const n = at(order, person, newWindow), f = at(order, fixture);
+  const over = (l, a, b) => { const i = a(l.order ?? []), j = b(l.order ?? []); return i >= 0 && j >= 0 && i < j; };
+  const fixtureAt = o => at(o, fixture), newAt = o => at(o, person, newWindow);
+  const crossedAt = after.find(l => over(l, fixtureAt, newAt))?.t ?? null;
+  const putBack = crossedAt != null && after.some(l => l.t > crossedAt && over(l, newAt, fixtureAt));
   return {opened: true, front: Boolean(end && (end.cps > 0 ? end.cps : end.front) === person), newOnTop: first?.startsWith(`${person}:${newWindow}:`) ?? false,
-    newOverTarget: n >= 0 && (f < 0 || n < f), oldOverNew};
+    newOverTarget: n >= 0 && (f < 0 || n < f), oldOverNew, crossed: crossedAt != null, putBack};
 }
 
 /// #701: one engine's Return rows (`returnOf`) by cell: `kept` the rows whose person's app kept its new window, in front
@@ -1125,7 +1145,7 @@ export function summarizeReturn(rows) {
   const cells = {};
   for (const row of rows) {
     if (INHOLD_CELLS[row.cell]?.person !== 'return') continue;
-    const c = cells[row.cell] ??= {rows: 0, voided: 0, errors: 0, kept: 0, notFront: 0, newNotOnTop: 0, newUnderTarget: 0, oldOverNew: 0, inHold: 0, voids: {}};
+    const c = cells[row.cell] ??= {rows: 0, voided: 0, errors: 0, kept: 0, notFront: 0, newNotOnTop: 0, newUnderTarget: 0, oldOverNew: 0, inHold: 0, tested: 0, voids: {}};
     if (row.error) { c.errors++; continue; }
     if (row.void) { c.voided++; c.voids[row.void] = (c.voids[row.void] ?? 0) + 1; continue; }
     c.rows++;
@@ -1136,21 +1156,25 @@ export function summarizeReturn(rows) {
     if (!r.newOverTarget) c.newUnderTarget++;
     if (r.oldOverNew) c.oldOverNew++;
     if (r.front && r.newOnTop && r.newOverTarget && !r.oldOverNew) c.kept++;
+    // The rule tested: the Return inside the hold, and the target's window over the new one after it opened, put back.
+    if (row.inHold && r.crossed && r.putBack) c.tested++;
   }
   return cells;
 }
 
-/// #701: the Return rows' verdict, main's beside: every row kept its new window (`summarizeReturn`), in enough rows.
+/// #701: the Return rows' verdict, main's beside: every row kept its new window (`summarizeReturn`), and enough of them
+/// tested the rule: the Return inside the hold, the target's window over the new one after it opened and put back.
 export function judgeReturn(main = {}, branch = {}) {
   const fails = [], unsure = [], notes = [];
   for (const [name, cell] of Object.entries(INHOLD_CELLS)) {
     if (cell.person !== 'return') continue;
     const b = branch[name] ?? {rows: 0}, m = main[name];
     if (b.rows < INHOLD_MIN_ROWS) unsure.push(`${name}: ${b.rows} rows in which the person's app opened its window (${INHOLD_MIN_ROWS} needed)`);
+    else if ((b.tested ?? 0) < INHOLD_MIN_ROWS) unsure.push(`${name}: ${b.tested ?? 0} rows with the Return inside the hold and the target's window over the new one, put back (${INHOLD_MIN_ROWS} needed)`);
     if (b.rows && b.kept !== b.rows) {
       fails.push(`${name}: the person's new window kept in ${b.kept} of ${b.rows} rows (not in front ${b.notFront}, not their app's front window ${b.newNotOnTop}, under the target's ${b.newUnderTarget}, the old window over it ${b.oldOverNew})`);
     }
-    notes.push(`${name}: kept in ${b.kept ?? 0} of ${b.rows} rows, the Return inside the hold in ${b.inHold ?? 0}; main ${m?.kept ?? '?'} of ${m?.rows ?? '?'} (the old window over the new one ${m?.oldOverNew ?? '?'}, not in front ${m?.notFront ?? '?'})`);
+    notes.push(`${name}: kept in ${b.kept ?? 0} of ${b.rows} rows, the Return inside the hold in ${b.inHold ?? 0}, the rule tested in ${b.tested ?? 0}; main ${m?.kept ?? '?'} of ${m?.rows ?? '?'} (the old window over the new one ${m?.oldOverNew ?? '?'}, not in front ${m?.notFront ?? '?'})`);
   }
   return {fails, unsure, notes};
 }
@@ -1509,9 +1533,9 @@ function judgeInholdAll({out, logFile}) {
     }
   }
   lines.push('', 'Return (#701): the person\'s app opening its own window on their Return inside the hold; kept: in front, its front window the new one, over the target\'s, the old never over it.', '',
-    '| cell | engine | rows | void/errors | kept | not in front | new not on top | under the target | old over new | Return in the hold |', '|---|---|---|---|---|---|---|---|---|---|');
+    '| cell | engine | rows | void/errors | kept | not in front | new not on top | under the target | old over new | Return in the hold | tested |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const [l, cells] of [['main', mainReturn], ['branch', branchReturn]]) {
-    for (const [name, c] of Object.entries(cells)) lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.notFront} | ${c.newNotOnTop} | ${c.newUnderTarget} | ${c.oldOverNew} | ${c.inHold} |`);
+    for (const [name, c] of Object.entries(cells)) lines.push(`| ${name} | ${l} | ${c.rows} | ${c.voided}/${c.errors} | ${c.kept} | ${c.notFront} | ${c.newNotOnTop} | ${c.newUnderTarget} | ${c.oldOverNew} | ${c.inHold} | ${c.tested} |`);
   }
   const voids = [['main', {...mainCells, ...mainTab}], ['branch', {...branchCells, ...branchTab}]].flatMap(([l, cells]) => Object.entries(cells).flatMap(([n, by]) => Object.entries(by)
     .filter(([, c]) => Object.keys(c.voids).length).map(([k, c]) => `- void, ${l} ${n} @${k}: ${JSON.stringify(c.voids)}`)));

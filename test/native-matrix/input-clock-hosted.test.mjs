@@ -415,9 +415,11 @@ test('#701: the Return row: the person\'s app in front, its new window on top an
   const lines = [{t: 10, front: 3, cps: 3, order: ['3:30:0', '8:80:0']}, {t: 20, front: 3, cps: 3, order: ['3:31:0', '8:80:0', '3:30:0']},
     {t: 30, front: 3, cps: 3, order: ['8:80:0', '3:31:0', '3:30:0']}, {t: 40, front: 3, cps: 3, order: ['3:31:0', '3:30:0', '8:80:0']}];
   const read = (l, o = {}) => returnOf(l, {from: 15, to: 1_000, person: 3, fixture: 8, oldWindow: 30, newWindow: 31, ...o});
-  assert.deepEqual(read(lines), {opened: true, front: true, newOnTop: true, newOverTarget: true, oldOverNew: false});
+  assert.deepEqual(read(lines), {opened: true, front: true, newOnTop: true, newOverTarget: true, oldOverNew: false, crossed: true, putBack: true});
+  assert.equal(read(lines.slice(0, 2)).crossed, false, 'the target never over the new window: the rule untested');
   const halfDone = [...lines, {t: 50, front: 3, cps: 3, order: ['3:30:0', '3:31:0', '8:80:0']}];
-  assert.deepEqual(read(halfDone), {opened: true, front: true, newOnTop: false, newOverTarget: true, oldOverNew: true}, 'the old window raised over the new one');
+  assert.deepEqual(read(halfDone), {opened: true, front: true, newOnTop: false, newOverTarget: true, oldOverNew: true, crossed: true, putBack: true},
+    'the old window raised over the new one');
   assert.equal(read(lines.slice(0, 3)).newOverTarget, false, 'the target\'s over it at the end');
   assert.equal(read(lines, {from: null}).opened, false);
   const cell = INHOLD_CELLS['return-window'];
@@ -427,12 +429,17 @@ test('#701: the Return row: the person\'s app in front, its new window on top an
 });
 
 test('#701: the Return rows PASS when every row kept the new window, FAIL on a half-done repair, NO VERDICT on too few', () => {
-  const kept = {opened: true, front: true, newOnTop: true, newOverTarget: true, oldOverNew: false};
+  const kept = {opened: true, front: true, newOnTop: true, newOverTarget: true, oldOverNew: false, crossed: true, putBack: true};
   const rows = (n, spoil = r => r) => Array.from({length: n}, (_, i) => spoil({cell: 'return-window', rep: i + 1, inHold: true, returned: kept}));
   const half = r => (r.rep === 1 ? {...r, returned: {...kept, newOnTop: false, oldOverNew: true}} : r);
   const pass = judgeReturn(summarizeReturn(rows(12, half)), summarizeReturn(rows(12)));
   assert.deepEqual(pass.fails, []);
-  assert.ok(pass.notes.includes('return-window: kept in 12 of 12 rows, the Return inside the hold in 12; main 11 of 12 (the old window over the new one 1, not in front 0)'));
+  assert.ok(pass.notes.includes('return-window: kept in 12 of 12 rows, the Return inside the hold in 12, the rule tested in 12; main 11 of 12 (the old window over the new one 1, not in front 0)'));
+  const untested = judgeReturn({}, summarizeReturn(rows(12, r => (r.rep > 5 ? {...r, returned: {...kept, crossed: false, putBack: false}} : r))));
+  assert.deepEqual(untested.fails, []);
+  assert.match(untested.unsure[0], /return-window: 5 rows with the Return inside the hold and the target's window over the new one, put back \(6 needed\)/);
+  const late = judgeReturn({}, summarizeReturn(rows(12, r => (r.rep > 5 ? {...r, inHold: false} : r))));
+  assert.match(late.unsure[0], /return-window: 5 rows with the Return inside the hold/, 'a Return after the hold tests nothing of it');
   const fail = judgeReturn({}, summarizeReturn(rows(12, half)));
   assert.equal(fail.fails[0], 'return-window: the person\'s new window kept in 11 of 12 rows (not in front 0, not their app\'s front window 1, under the target\'s 0, the old window over it 1)');
   assert.match(judgeReturn({}, summarizeReturn(rows(5))).unsure[0], /return-window: 5 rows in which the person's app opened its window \(6 needed\)/);

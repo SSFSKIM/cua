@@ -1034,6 +1034,36 @@ final class ClickDeliveryTests: XCTestCase {
       XCTAssertFalse(delivery.raiseLeft, label)
       XCTAssertEqual(seam.frontmost, user, label)
     }
+
+    // Their app's focused window lags the window list (still the old one at 20, the new one from 30): the order is read
+    // against the new window all the same, nothing raised until it resolves, then the new one, never the old.
+    let lag = GuardSeam(frontmost: user)
+    lag.personInputAt = 15
+    lag.personInputMakesNoSwitch = true
+    lag.targetAboveWindows = []
+    lag.onFrontmostRead = {
+      if lag.clock == 20 { lag.userFrontWindow = 43; lag.keyWindowAfterFirstRead = 42; lag.targetAboveWindows = [42, 43] }
+      if lag.clock == 30 { lag.keyWindowAfterFirstRead = 43 }
+    }
+    var meta = meta()
+    try click(lag, meta: &meta)
+    var delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(lag.raisedWindows, [43], "the new window raised once it resolved, the old one never")
+    XCTAssertFalse(delivery.raiseLeft)
+
+    // Their front window unread (the window list not answering): the old window is not raised over what may be their
+    // front now, and the raise is reported left.
+    let unread = GuardSeam(frontmost: user)
+    unread.personInputAt = 15
+    unread.personInputMakesNoSwitch = true
+    unread.targetAboveWindows = []
+    unread.onFrontmostRead = { if unread.clock == 20 { unread.userFrontWindow = nil; unread.targetAboveWindows = [42] } }
+    meta = self.meta()
+    try click(unread, meta: &meta)
+    delivery = try XCTUnwrap(meta.delivery)
+    XCTAssertEqual(unread.raisedWindows, [])
+    XCTAssertEqual(delivery.restores, 0, "no raise counted that was not made")
+    XCTAssertTrue(delivery.raiseLeft)
   }
 
   /// #701: the person's switch to the target made while the activation was guarded, its front landing only after the

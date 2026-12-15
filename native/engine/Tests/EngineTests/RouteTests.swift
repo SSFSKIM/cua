@@ -1023,7 +1023,8 @@ final class ClickDeliveryTests: XCTestCase {
                                             ("no new window", 42, [42], [42])] as [(String, CGWindowID, [CGWindowID], [CGWindowID])] {
       let seam = GuardSeam(frontmost: user)
       seam.personInputAt = 15
-      seam.personInputMakesNoSwitch = true  // their Return
+      seam.personInputMakesNoSwitch = true
+      seam.keyPressedAt = 15  // their Return
       seam.targetAboveWindows = []
       seam.onFrontmostRead = { if seam.clock == 20 { seam.keyWindowAfterFirstRead = focused; seam.targetAboveWindows = Set(above) } }
       var meta = meta()
@@ -1040,6 +1041,7 @@ final class ClickDeliveryTests: XCTestCase {
     let between = GuardSeam(frontmost: user)
     between.personInputAt = 15
     between.personInputMakesNoSwitch = true
+    between.keyPressedAt = 15  // their Return
     between.targetAboveWindows = []
     between.userWindowList = [42]
     between.onFrontmostRead = {
@@ -1061,6 +1063,7 @@ final class ClickDeliveryTests: XCTestCase {
     let clicked = GuardSeam(frontmost: user)
     clicked.personInputAt = 15
     clicked.personInputMakesNoSwitch = true
+    clicked.keyPressedAt = 15  // their Return
     clicked.targetAboveWindows = []
     clicked.userWindowList = [42]
     clicked.onFrontmostRead = { if clicked.clock == 20 { clicked.targetAboveWindows = [42] } }
@@ -1077,6 +1080,7 @@ final class ClickDeliveryTests: XCTestCase {
     let behind = GuardSeam(frontmost: user)
     behind.personInputAt = 15
     behind.personInputMakesNoSwitch = true
+    behind.keyPressedAt = 15  // their Return
     behind.targetAboveWindows = []
     behind.userWindowList = [42]
     behind.onFrontmostRead = {
@@ -1093,6 +1097,7 @@ final class ClickDeliveryTests: XCTestCase {
     let unread = GuardSeam(frontmost: user)
     unread.personInputAt = 15
     unread.personInputMakesNoSwitch = true
+    unread.keyPressedAt = 15  // their Return
     unread.targetAboveWindows = []
     unread.onFrontmostRead = { if unread.clock == 20 { unread.keyWindowAfterFirstRead = nil; unread.targetAboveWindows = [42] } }
     var meta = meta()
@@ -1101,6 +1106,20 @@ final class ClickDeliveryTests: XCTestCase {
     XCTAssertEqual(unread.raisedWindows, [], "their front window unread: the old one is not raised over what may be their front now")
     XCTAssertEqual(delivery.restores, 0, "no raise counted that was not made")
     XCTAssertTrue(delivery.raiseLeft)
+
+    // No key of theirs since the guard began (a move, or nothing): their front window is not read again, nor their app's
+    // windows, and the window first read is raised back, as before #701.
+    let still = GuardSeam(frontmost: user)
+    still.personInputAt = 15
+    still.personInputMakesNoSwitch = true  // a move
+    still.targetAboveWindows = []
+    still.userWindowList = [42]
+    still.onFrontmostRead = { if still.clock == 20 { still.keyWindowAfterFirstRead = 43; still.targetAboveWindows = [42] } }
+    var moved = self.meta()
+    try click(still, meta: &moved)
+    XCTAssertEqual(still.raisedWindows, [42])
+    XCTAssertEqual(still.userWindowReads, 1, "the window read once, at the guard's start")
+    XCTAssertEqual(still.userWindowListReads, 0)
   }
 
   /// #701: the person's switch to the target made while the activation was guarded, its front landing only after the
@@ -2535,6 +2554,7 @@ final class GuardSeam {
   /// When set, the user's app's windows by Accessibility, front to back, every one a working window (#701: read before a
   /// guard's first front read and after each raise); unread by default.
   var userWindowList: [CGWindowID]?
+  var userWindowListReads = 0
   /// Run after each raise of a user's window, with its number, while `targetAboveWindows` is set (#701: their app opening a
   /// window between a guard's read of its front window and the raise).
   var onRaise: ((CGWindowID) -> Void)?
@@ -2645,7 +2665,10 @@ final class GuardSeam {
       _ = AXUIElementGetPid(element, &pid)
       return pid == 990_002 ? 42 : CGWindowID(pid - 990_000)
     }
-    system.userWindows = { _ in self.userWindowList?.map(element) }
+    system.userWindows = { _ in
+      self.userWindowListReads += 1
+      return self.userWindowList?.map(element)
+    }
     system.workingWindowNumber = { number($0) }
     system.windowLayer = { window in
       self.windowLayerReads.append(self.posts.count)

@@ -193,6 +193,12 @@ struct PersonInput: Equatable {
   func stops(_ system: ActivationSystem) -> Bool {
     acted(secondsSinceInput: system.secondsSincePersonSwitchInput(), now: system.now(), cursorNow: { nil }) != nil
   }
+
+  /// Whether the person pressed a key since `at` (#701): what alone, among input that stops no repair, may open a window
+  /// of their own app (their Return), so what a guard reads before following their app's front window (`GuardedWindow`).
+  func typed(_ system: ActivationSystem) -> Bool {
+    acted(secondsSinceInput: system.secondsSinceKeyPress(), now: system.now(), cursorNow: { nil }) != nil
+  }
 }
 
 /// A menu press's watch runs longer (#683): Finder's New Finder Window took the front 345 to 872 ms after the press on
@@ -595,7 +601,12 @@ fileprivate struct GuardedUser {
 /// opened inside the screen-update hold has before the on-screen list shows it; the menu's held activation, by the window
 /// list alone); when it is another window now, that one is kept from then on (the guard, the delivery guard and the
 /// after-action watch of the action share it), and the target's is above only if it is above that one. Nothing is raised
-/// on a sample whose front window could not be read: never a window that may no longer be their front.
+/// on a sample whose front window could not be read: never a window that may no longer be their front. It is followed
+/// only once the person has pressed a key since the reading's start (`following`, `PersonInput.typed`): nothing else of
+/// theirs that stops no repair opens a window of their app, and each follow's Accessibility calls on their app slow the
+/// guard's samples (with them on every repair sample, the hosted `guard` cell's delivery guard missed its hold's cap,
+/// answering at about 750 ms instead of 80, in 26 of 48 rows against main's 11 of 48: runs 49461597413 to 49540878504).
+/// Without such a key the window kept is raised, as it was first read.
 ///
 /// The read of their front window and its raise are two messages to their app, and their Return may be handled between
 /// them (run 49471201620: 1 of 16 rows, the old window raised over the new one, which its AXRaise then made their front
@@ -624,10 +635,14 @@ fileprivate final class GuardedWindow: @unchecked Sendable {
   }
 
   /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window.
-  func targetAbove(_ target: CGWindowID, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
+  func targetAbove(_ target: CGWindowID, following: Bool, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
     lock.withLock {
       ready = nil
       guard isInFront(target, kept.id) else { return false }
+      guard following else {
+        ready = (kept, nil)
+        return true
+      }
       let before = windows?().map { Set($0.map(ElementKey.init)) }
       guard let now = front() else { return true }  // above the kept one; their front unread: nothing raised this sample
       let moved = now.id != kept.id
@@ -873,7 +888,7 @@ final class FakeActivation {
         }
         throw activationFailed("another app came to the front")
       }
-      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { userWindow.targetAbove(windowID) { system.isInFront($0, $1, layerBefore) } }) {
+      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { userWindow.targetAbove(windowID, following: person.typed(system)) { system.isInFront($0, $1, layerBefore) } }) {
         // #701 (ruling 1696): the person's own switch since the guard began (a click into another window of theirs) is
         // not undone by raising the window it read back; the wait ends with the order as it is.
         if person.stops(system) { break }
@@ -1055,7 +1070,7 @@ final class FakeActivation {
         if reactivationPending { outcome.frontmostRestored = true }
         reactivationPending = false
         if let targetWindow, let window = hold.user.window {
-          targetAbove = signposted("route3.delivery.windowOrder") { window.targetAbove(targetWindow) { system.isInFront($0, $1, targetLayerBefore) } }
+          targetAbove = signposted("route3.delivery.windowOrder") { window.targetAbove(targetWindow, following: person.typed(system)) { system.isInFront($0, $1, targetLayerBefore) } }
           let at = system.now()
           if targetAbove {
             if raiseSeen == nil { raiseSeen = at }
@@ -1365,7 +1380,7 @@ final class AfterActionWatch: @unchecked Sendable {
       if front == nil && afterMenuPress { return true }  // no app in front for a moment: sampled again
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
-    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { userWindow.targetAbove(window) { system.isInFront($0, $1, layerBefore) } }) {
+    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { userWindow.targetAbove(window, following: person.typed(system)) { system.isInFront($0, $1, layerBefore) } }) {
       targetFront = false
     } else {
       return true

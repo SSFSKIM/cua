@@ -35,42 +35,45 @@ final class PersonInputTests: XCTestCase {
     XCTAssertEqual(cursorReads, 0, "input answers first")
   }
 
-  /// #697: the reading the delivery guard takes before raising the person's window inside its hold leaves out typing
-  /// (key down and up) and nothing else: a modifier (⌘-Tab, ⌘`), a click, a drag, a scroll, a move, a gesture count.
-  func testTheReadingBesidesTypingLeavesOutKeyDownAndUpAlone() {
-    XCTAssertEqual(personTypingTypes, [.keyDown, .keyUp])
-    let typing = secondsSinceLatestPersonInputBesidesTyping { [.keyDown, .keyUp].contains($0) ? 0.001 : 1_000 }
-    XCTAssertEqual(typing, 1_000, "typing alone: no input besides it")
-    for type in personInputTypes where ![.keyDown, .keyUp].contains(type) {
-      XCTAssertEqual(secondsSinceLatestPersonInputBesidesTyping { $0 == type ? 0.002 : 1_000 }, 0.002, "type \(type.rawValue)")
+  /// #701 (ruling 1696): the reading route 3's guards and watches take before every repair and re-activation counts the
+  /// input that can make a switch, and leaves out a key down or up, a move and a scroll, which cannot.
+  func testTheSwitchReadingLeavesOutKeysMovesAndScrollAlone() {
+    for type: CGEventType in [.keyDown, .keyUp, .mouseMoved, .scrollWheel] {
+      XCTAssertFalse(personSwitchTypes.contains(type), "type \(type.rawValue)")
+      XCTAssertEqual(secondsSinceLatestPersonSwitchInput { $0 == type ? 0.001 : 1_000 }, 1_000, "type \(type.rawValue) alone: no switch")
     }
-    XCTAssertEqual(secondsSinceLatestPersonInputBesidesTyping { $0.rawValue == 0 ? 0.001 : 1_000 }, 1_000, "never the null event")
+    XCTAssertEqual(personSwitchTypes.count, personInputTypes.count - 4, "every other type of the person's counts")
+    for type in personSwitchTypes {
+      XCTAssertEqual(secondsSinceLatestPersonSwitchInput { $0 == type ? 0.002 : 1_000 }, 0.002, "type \(type.rawValue)")
+    }
+    XCTAssertEqual(secondsSinceLatestPersonSwitchInput { $0.rawValue == 0 ? 0.001 : 1_000 }, 1_000, "never the null event")
   }
 
-  /// #701: the one rule every repair of route 3's reads (`PersonInput.stops`): typing stops a re-activation and no raise;
-  /// a modifier (⌘-Tab, ⌘`), a click and a move stop both; nothing since the moment stops neither.
-  func testTypingStopsAReactivationAndNoRaiseAndAnythingElseStopsBoth() {
+  /// #701 (ruling 1696): the one rule every repair and re-activation of route 3's reads (`PersonInput.stops`): a
+  /// system-defined key (14: Mission Control, Launchpad, the media row), fn (a modifier change, as ⌘-Tab's), a click and
+  /// a drag stop it; typing, a move (its event, or the cursor gone far from where it was) and a scroll stop nothing.
+  func testInputThatCanMakeASwitchStopsARepairAndKeysMovesAndScrollDoNot() {
     let person = PersonInput(at: 1_000, cursor: at)
-    func system(typing: Bool, besides: Bool, cursor: CGPoint? = nil) -> ActivationSystem {
+    func system(_ type: CGEventType?, cursor: CGPoint? = nil) -> ActivationSystem {
       var system = ActivationSystem()
       system.now = { 1_050 }
-      system.secondsSincePersonInput = { typing || besides ? 0.01 : 1_000 }
-      system.secondsSincePersonInputBesidesTyping = { besides ? 0.01 : 1_000 }
+      let read: (CGEventType) -> Double = { $0 == type ? 0.01 : 1_000 }
+      system.secondsSincePersonInput = { secondsSinceLatestPersonInput(read) }
+      system.secondsSincePersonSwitchInput = { secondsSinceLatestPersonSwitchInput(read) }
       system.cursorLocation = { cursor ?? self.at }
       return system
     }
-    let typed = system(typing: true, besides: false)
-    XCTAssertEqual(person.stops(.reactivation, typed), .input, "a re-activation waits on any input")
-    XCTAssertNil(person.stops(.raise, typed), "a raise is repaired while the person types")
-    let chord = system(typing: true, besides: true)  // ⌘-Tab: its modifier is no typing
-    XCTAssertEqual(person.stops(.reactivation, chord), .input)
-    XCTAssertEqual(person.stops(.raise, chord), .input)
-    let moved = system(typing: false, besides: false, cursor: CGPoint(x: 540, y: 400))
-    XCTAssertEqual(person.stops(.reactivation, moved), .moved)
-    XCTAssertEqual(person.stops(.raise, moved), .moved)
-    let none = system(typing: false, besides: false)
-    XCTAssertNil(person.stops(.reactivation, none))
-    XCTAssertNil(person.stops(.raise, none))
+    for (name, type) in [("a system-defined key", CGEventType(rawValue: 14)), ("fn, a modifier change", .flagsChanged),
+                         ("a click", .leftMouseDown), ("a drag", .leftMouseDragged), ("a swipe", CGEventType(rawValue: 31))] {
+      XCTAssertTrue(person.stops(system(type)), name)
+    }
+    for (name, type) in [("a key down", CGEventType.keyDown), ("a key up", .keyUp), ("a move", .mouseMoved), ("a scroll", .scrollWheel)] {
+      XCTAssertFalse(person.stops(system(type)), name)
+      XCTAssertEqual(person.acted(system(type)), .input, "\(name): still the person's input to every other watch")
+    }
+    XCTAssertFalse(person.stops(system(nil, cursor: CGPoint(x: 540, y: 400))), "the cursor moved: no switch")
+    XCTAssertFalse(person.stops(system(nil)))
+    XCTAssertFalse(PersonInput(at: 1_045, cursor: at).stops(system(.leftMouseDown)), "a click before the moment")
   }
 
   /// The reading over the HID state's types: the person's kinds count, and the null event, AppKit's own (13, the kind

@@ -118,8 +118,8 @@ let deliveryGuardMinimumMs: Double = 60
 let deliveryGuardSampleMs: Double = 2
 let deliveryRepairWindowMs: Double = 1_000
 /// The input types that count as the person's hands on the machine, for every watch that stands down once the person
-/// acts (`PersonInput`; #683's menu press watch first, and since #695 route 3's delivery guard, the after-action watch and
-/// #458/#463's pop-up signals): every type a person's devices produce. A key or mouse button going down or up, a modifier
+/// acts (`PersonInput.acted`: #683's menu press watch first, and since #695 #458/#463's pop-up signals; route 3's guards
+/// and watches read those that can make a switch, `personSwitchTypes`, since #701): every type a person's devices produce. A key or mouse button going down or up, a modifier
 /// changing (a Command released ends a Command-Tab), a scroll wheel, a mouse move or drag (a move away and back leaves
 /// the cursor where it was), a media or power key (system-defined, 14), a tablet's point and proximity (23, 24), and the
 /// trackpad's gestures and Mission Control's swipes (AppKit's rotate 18, begin and end gesture 19 and 20, gesture 29,
@@ -138,17 +138,16 @@ let personInputTypes: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .leftMou
 func secondsSinceLatestPersonInput(_ read: (CGEventType) -> Double) -> Double {
   personInputTypes.map(read).min() ?? .infinity
 }
-/// The key presses that type into the person's own app (#697, the owner's ruling of 2026-12-14; #701 everywhere a raise
-/// is repaired): no other app's window moves on them, so route 3's guards and watches still put the target's raise back
-/// behind the person's window when these are all the person gave (`PersonRepair.raise`). A switch made from the keyboard
-/// still counts: ⌘-Tab and ⌘` bring a modifier (`flagsChanged`), and any switch to the target brings it to the front,
-/// which is answered on any of the person's input (`PersonRepair.reactivation`).
-let personTypingTypes: [CGEventType] = [.keyDown, .keyUp]
-/// `personInputTypes` without `personTypingTypes`: what stops the repair of a raise.
-let personInputTypesBesidesTyping: [CGEventType] = personInputTypes.filter { !personTypingTypes.contains($0) }
-/// The seconds since the latest of `personInputTypesBesidesTyping`, each read by `read`.
-func secondsSinceLatestPersonInputBesidesTyping(_ read: (CGEventType) -> Double) -> Double {
-  personInputTypesBesidesTyping.map(read).min() ?? .infinity
+/// The person's input that can make a switch of theirs, and so stops every repair and re-activation route 3's guards and
+/// watches make (#701, the coordinator's ruling 1696): a mouse button going down or up, a drag, a modifier changing
+/// (⌘-Tab, ⌘`, ⌘-Space, fn), a tablet's point and proximity, a system-defined key (14: Mission Control, Launchpad, the
+/// media and function row), the trackpad's gestures and Mission Control's swipes. Never a key down or up, a move or a
+/// scroll: none of them switches an app or reorders a window, so the target's steal or raise is still put back while
+/// the person types, moves the pointer or scrolls, and a self-activating app does not keep the front and their keys.
+let personSwitchTypes: [CGEventType] = personInputTypes.filter { ![.keyDown, .keyUp, .mouseMoved, .scrollWheel].contains($0) }
+/// The seconds since the latest of `personSwitchTypes`, each read by `read`.
+func secondsSinceLatestPersonSwitchInput(_ read: (CGEventType) -> Double) -> Double {
+  personSwitchTypes.map(read).min() ?? .infinity
 }
 /// How far the cursor must be from where it was when a watch began for the watch to count the person's move as theirs
 /// (points): a real move goes further, an event that moves nothing does not.
@@ -187,29 +186,15 @@ struct PersonInput: Equatable {
     acted(secondsSinceInput: system.secondsSincePersonInput(), now: system.now(), cursorNow: system.cursorLocation)
   }
 
-  /// `acted` on `system`'s readings without the typing keys (`personTypingTypes`, #697): the person's input that may
-  /// have reordered windows, a move of the cursor included.
-  func actedBesidesTyping(_ system: ActivationSystem) -> PersonAct? {
-    acted(secondsSinceInput: system.secondsSincePersonInputBesidesTyping(), now: system.now(),
-          cursorNow: system.cursorLocation)
-  }
-
-  /// What the person did since `at` that stops `repair`, nil when nothing: the one rule of every repair route 3's guards
-  /// and watches make (#697's, made one by #701). Any of their input stops a re-activation of their app, since a switch
-  /// to the target may come from any of their devices (a launcher's Return included); a raise of their window waits on
-  /// none of it but typing (`personTypingTypes`), since their keys into their own app reorder no window, inside the
-  /// screen-update hold, past its cap and in the after-action watch alike. A move of the cursor stops either.
-  func stops(_ repair: PersonRepair, _ system: ActivationSystem) -> PersonAct? {
-    switch repair {
-    case .reactivation: return acted(system)
-    case .raise: return actedBesidesTyping(system)
-    }
+  /// Whether the person gave input that can make a switch since `at` (`personSwitchTypes`, on `system`'s reading): the one
+  /// rule of every repair and re-activation route 3's guards and watches make (#701, ruling 1696), so a switch the person
+  /// made is never undone, and their typing, moves and scrolls never leave a steal or a raise in place. The cursor is not
+  /// read: a move makes no switch. #683's menu press watch and the pop-up's signals read `acted`, any input at all.
+  func stops(_ system: ActivationSystem) -> Bool {
+    acted(secondsSinceInput: system.secondsSincePersonSwitchInput(), now: system.now(), cursorNow: { nil }) != nil
   }
 }
 
-/// A repair of route 3's that could undo a switch of the person's (`PersonInput.stops`): making their app frontmost
-/// again, or raising their window back over the target's.
-enum PersonRepair: Equatable { case reactivation, raise }
 /// A menu press's watch runs longer (#683): Finder's New Finder Window took the front 345 to 872 ms after the press on
 /// GitHub's hosted runners, and a slower app or machine shows its window later still; the watch costs the press
 /// nothing, and the person's own input ends it.
@@ -315,10 +300,10 @@ struct ActivationSystem {
   var secondsSincePersonInput: () -> Double = {
     secondsSinceLatestPersonInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
   }
-  /// The same without the typing keys (`personTypingTypes`, #697): what route 3's guards and watches read before they
-  /// raise the person's window back (`PersonInput.stops`, #701).
-  var secondsSincePersonInputBesidesTyping: () -> Double = {
-    secondsSinceLatestPersonInputBesidesTyping { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
+  /// The same for the input that can make a switch (`personSwitchTypes`): what route 3's guards and watches read before
+  /// every repair and re-activation (`PersonInput.stops`, #701).
+  var secondsSincePersonSwitchInput: () -> Double = {
+    secondsSinceLatestPersonSwitchInput { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
   }
   /// Where the cursor is now (global, top-left origin); nil when no event can be made: every watch compares it with the
   /// cursor as it began (`PersonInput`, `personMoveTolerance`).
@@ -547,9 +532,9 @@ struct DeliveryGuardOutcome: Equatable {
   var repairedAfterRelease = false
   /// From the action's events to the first repair after the release; nil when none.
   var repairAfterReleaseLatencyMs: Double?
-  /// The guard stopped repairing because the person gave input since the action's events (`PersonInput`), inside the
-  /// hold or after its release (#697: inside it too, where typing alone stops no raise), and left the order as it found
-  /// it.
+  /// The guard stopped repairing because the person gave input that can make a switch since the action's events, or its
+  /// activation's guard when it ran it (`PersonInput.stops`, #701), inside the hold or after its release (#697), and left
+  /// the order as it found it.
   var personInput = false
   /// What the guard's samples saw of the target's window ordered above the user's (#321), whatever the hold.
   var transientRaise = TransientRaise()
@@ -583,15 +568,44 @@ struct TransientRaise: Equatable {
   }
 }
 
-/// The user a guard keeps in front: the frontmost app, and its window the target's must stay behind with how that
-/// window is brought back on top. `restoresByActivation`: that window comes back by re-activating the user's app (the
-/// menu's held activation, `restoresByActivationOnly`), so its restore is a re-activation for the person's input.
+/// The user a guard keeps in front: the frontmost app, and its window the target's must stay behind (`GuardedWindow`).
 fileprivate struct GuardedUser {
   let pid: pid_t
-  let window: (id: CGWindowID, restore: () -> Void)?
-  var restoresByActivation = false
-  /// What restoring the window does, as the person's input reads it (`PersonInput.stops`).
-  var windowRepair: PersonRepair { restoresByActivation ? .reactivation : .raise }
+  let window: GuardedWindow?
+}
+
+/// The person's window a guard keeps the target's behind, and how it is brought back on top, followed to their app's
+/// front window (#701, ruling 1696): their typing no longer stops a repair, and a key of theirs may open a window of
+/// their own app (a Return), which the window the guard first read must never be raised over. So once the target's
+/// window reads above the kept one, their app's front window is read from the window list (`front`); when it is another
+/// window now, that one is kept from then on (the guard, the delivery guard and the after-action watch of the action
+/// share it) and the target's is above only if it is above that one, which is then the window raised (`resolve`: its
+/// restore, nil when it cannot be had, and then nothing is raised over it).
+fileprivate final class GuardedWindow: @unchecked Sendable {
+  private let lock = NSLock()
+  private var kept: (id: CGWindowID, restore: () -> Void)
+  private let front: () -> CGWindowID?
+  private let resolve: (CGWindowID) -> (() -> Void)?
+
+  init(_ kept: (id: CGWindowID, restore: () -> Void), front: @escaping () -> CGWindowID?, resolve: @escaping (CGWindowID) -> (() -> Void)?) {
+    self.kept = kept
+    self.front = front
+    self.resolve = resolve
+  }
+
+  /// Whether `target` is above the window kept (`isInFront(target, kept)`), following the person's app's front window.
+  func targetAbove(_ target: CGWindowID, _ isInFront: (CGWindowID, CGWindowID) -> Bool) -> Bool {
+    lock.withLock {
+      guard isInFront(target, kept.id) else { return false }
+      guard let now = front(), now != kept.id else { return true }
+      guard let restore = resolve(now) else { return false }
+      kept = (now, restore)
+      return isInFront(target, now)
+    }
+  }
+
+  /// The kept window brought back on top.
+  func restore() { lock.withLock { kept.restore }() }
 }
 
 /// A screen-update hold kept open for a delivery guard: its release (once, by the guard or the cap's timer), when it
@@ -747,9 +761,11 @@ final class FakeActivation {
   /// `deliveryRepairWindowMs` after the refusal or until the next request cancels it. Not after a refused re-activation
   /// (the watch ends on one), nor on the other refusals: a third app's front is the user's, and the guard's timeout has
   /// just raised the user's window back. Nil (a dedicated-mode pointer): the one re-activation alone, as before.
-  /// #701: not after the person's input either, read from the moment the guard read the user's front (`PersonInput`, any
-  /// of it, as every re-activation reads it: `PersonInput.stops`): the target's front may be their own switch, so it is
-  /// left, nothing watches, and the refusal says so.
+  /// #701: not after the person's input that can make a switch, read from the moment the guard read the user's front
+  /// (`PersonInput.stops`, ruling 1696): the target's front may be their own switch, so it is left, nothing watches, and
+  /// the refusal says so; their typing, moves and scrolls make none, and the refusal restores and watches through them.
+  /// On the same input the guard raises the user's window back no more: its wait ends with the order as it is, and the
+  /// delivery guard that follows reads that input too.
   func activate(refusalWatch watches: AfterActionWatches? = nil) throws {
     guard !system.believesItHasFocus(pid) else {
       epoch = realEpoch?()
@@ -790,10 +806,10 @@ final class FakeActivation {
       let front = signposted("route3.guard.frontmost") { system.frontmost() }
       if front != user {
         if let front, front == pid || front == appPid {
-          // #701: after the person's input the target's front may be their own switch (a click into its window, ⌘-Tab, a
-          // launcher's Return), so their app is not made frontmost again and nothing watches; the click is refused all
-          // the same, nothing of it posted.
-          if person.stops(.reactivation, system) != nil {
+          // #701: after the person's input that can make a switch the target's front may be their own (a click into its
+          // window, ⌘-Tab, a swipe), so their app is not made frontmost again and nothing watches; the click is refused
+          // all the same, nothing of it posted.
+          if person.stops(system) {
             throw activationFailed("the app came to the front after the person's own input, and was left in front")
           }
           let restored = system.reactivate(user)
@@ -808,7 +824,10 @@ final class FakeActivation {
         }
         throw activationFailed("another app came to the front")
       }
-      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { system.isInFront(windowID, userWindow.id, layerBefore) }) {
+      if let windowID, let userWindow, signposted("route3.guard.windowOrder", { userWindow.targetAbove(windowID) { system.isInFront($0, $1, layerBefore) } }) {
+        // #701 (ruling 1696): the person's own switch since the guard began (a click into another window of theirs) is
+        // not undone by raising the window it read back; the wait ends with the order as it is.
+        if person.stops(system) { break }
         stable = 0
         userWindow.restore()
       } else {
@@ -831,10 +850,18 @@ final class FakeActivation {
   private func guardedUser(_ user: pid_t) -> GuardedUser {
     let system = system
     if restoresByActivationOnly {
-      return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in (id, { _ = system.reactivate(user) }) },
-                         restoresByActivation: true)
+      let restore = { _ = system.reactivate(user) }
+      return GuardedUser(pid: user, window: system.userWindowNumber(user).map { id in
+        GuardedWindow((id, restore), front: { system.userWindowNumber(user) }, resolve: { _ in restore })
+      })
     }
-    return GuardedUser(pid: user, window: system.userWindow(user).map { found in (found.id, { system.raise(found.element) }) })
+    return GuardedUser(pid: user, window: system.userWindow(user).map { found in
+      GuardedWindow((found.id, { system.raise(found.element) }), front: { system.userWindowNumber(user) }, resolve: { id in
+        // The front window's element, as the guard first read the kept one: their app's focused window, when it is that one.
+        guard let now = system.userWindow(user), now.id == id else { return nil }
+        return { system.raise(now.element) }
+      })
+    })
   }
 
   /// The hold this activation's guard left open for its delivery (`holdsThroughDelivery`), taken once.
@@ -861,12 +888,12 @@ final class FakeActivation {
   /// (`holdsThroughDelivery`), else one of the guard's own inside a held or shared activation: one hold an action.
   /// Past the hold's cap it repairs on inside the repair window, reported apart (`repairedAfterRelease`), and ends there
   /// leaving the order as it is (`capped`, `raiseLeft`); a third app in front is the user's and is left alone. No repair
-  /// that could undo a switch of the person's is made once they have given input since the events (`PersonInput`), inside
-  /// the hold as well as past its cap (#697: a switch the person made in the hold's first 100 to 300 ms was undone): the
-  /// user's app is never made frontmost again after any of their input, and their window is never raised back after any
-  /// but typing (`PersonInput.stops`: the owner's ruling inside the hold, #701 past its cap: their keys into their own
-  /// app reorder no window). The guard ends there, leaves the order as it is (`personInput`, `raiseLeft`) and releases
-  /// the hold. Once it returns, the
+  /// that could undo a switch of the person's is made once they have given input that can make one since the events
+  /// (since the activation's guard began, when this action ran it), inside the hold as well as past its cap (#697: a
+  /// switch the person made in the hold's first 100 to 300 ms was undone): neither their app made frontmost again nor
+  /// their window raised back (`PersonInput.stops`, #701, ruling 1696); their typing, moves and scrolls make no switch
+  /// and stop neither. The guard ends there, leaves the order as it is (`personInput`, `raiseLeft`) and releases the
+  /// hold. Once it returns, the
   /// after-action watch (`AfterActionWatch`) runs on to the repair window's end under the same rules, on `watches` (the
   /// connection's), so a raise after the guard settled is repaired too, as a flash a later result reports; the action
   /// does not wait for it. Nil, with `post` run alone, when no fake activation stands (for a pointer, only when no other
@@ -932,9 +959,8 @@ final class FakeActivation {
     var outcome = DeliveryGuardOutcome()
     post()
     let posted = system.now()
-    // #695: the person's input from the events on (`PersonInput`: their hands on the machine, or the cursor moved from
-    // where it is now), read by the guard before every repair, inside the hold as well (#697), and by the after-action
-    // watch it hands over to. #701: from the activation's guard on when this action ran it, as its refusal reads it, so
+    // #695: the person's input from the events on (`PersonInput`; #701: what can make a switch, `stops`), read by the
+    // guard before every repair, inside the hold as well (#697), and by the after-action watch it hands over to. #701: from the activation's guard on when this action ran it, as its refusal reads it, so
     // a switch the person made while it was guarded counts after the events too: its front lands tens of ms after their
     // input (a click's 60 to 270 ms on the hosted runners, #697's and #701's runs).
     let person = hold.person ?? PersonInput(at: posted, cursor: system.cursorLocation())
@@ -949,9 +975,9 @@ final class FakeActivation {
     // sleep, the reads, a restore). Past it a repair shows on the display, so it is made only inside the repair window
     // after the events, and reported apart (`repairedAfterRelease`). Inside the hold or past it, no repair is made that
     // could undo the person's own switch since the events (#697): a click into the app or into another of their windows,
-    // a ⌘-Tab. A re-activation waits on none of their input; a raise waits on none but typing, which reorders no window
-    // (`PersonInput.stops`: the owner's ruling inside the hold, #701 past its cap). The guard ends on it. Read only when
-    // there is something to repair, so a guard with nothing to repair reads nothing more.
+    // a ⌘-Tab. A re-activation and a raise alike wait on their input that can make a switch, and on nothing else
+    // (`PersonInput.stops`, #701, ruling 1696). The guard ends on it. Read only when there is something to repair, so a
+    // guard with nothing to repair reads nothing more.
     let capPassed = { system.now() - hold.startedAt >= capMs }
     var stable = 0
     // What the last sample saw, after every repair made before it: the report rests on it, not on a call's own answer
@@ -980,7 +1006,7 @@ final class FakeActivation {
         if reactivationPending { outcome.frontmostRestored = true }
         reactivationPending = false
         if let targetWindow, let window = hold.user.window {
-          targetAbove = signposted("route3.delivery.windowOrder") { system.isInFront(targetWindow, window.id, targetLayerBefore) }
+          targetAbove = signposted("route3.delivery.windowOrder") { window.targetAbove(targetWindow) { system.isInFront($0, $1, targetLayerBefore) } }
           let at = system.now()
           if targetAbove {
             if raiseSeen == nil { raiseSeen = at }
@@ -997,9 +1023,7 @@ final class FakeActivation {
         outcome.capped = outcome.capped || stable < deliveryGuardStableSamples
         if system.now() - posted >= deliveryRepairWindowMs { break }
       }
-      // A raise waits on none of the person's input but typing; a re-activation, a menu's held activation's restore
-      // included (`GuardedUser.windowRepair`), waits on none of it.
-      if targetFront || targetAbove, person.stops(targetFront ? .reactivation : hold.user.windowRepair, system) != nil {
+      if targetFront || targetAbove, person.stops(system) {
         outcome.personInput = true
         break
       }
@@ -1206,8 +1230,8 @@ final class RepairWindow: @unchecked Sendable {
 /// `activationGuardSampleMs` on `schedule`'s thread, under the guard's rules: the target's window above the user's is
 /// answered with the user's window raised back, the target's process (or the bound app's) in front with the user's app
 /// made frontmost again; it ends at the window's end, at the person's input since the events that stops the repair it
-/// would make (`person`: their hands on the machine or a move of the cursor, #695; any of it before a re-activation, any
-/// but typing before a raise, #701's `PersonInput.stops`), when a third app is in front (theirs), when a re-activation
+/// would make (`person`: their input that can make a switch, #701's `PersonInput.stops`; a menu press's watch, #683, any
+/// of their input or a move of the cursor, #695's `acted`), when a third app is in front (theirs), when a re-activation
 /// is refused, or when cancelled. A sample runs under the
 /// watch's lock, which `cancel` takes: once `cancel` returns no repair starts. Each repair is a flash (no hold is open),
 /// recorded on the connection (`AfterActionWatches.record`), which the watch holds weakly: the connection holds its live
@@ -1290,15 +1314,14 @@ final class AfterActionWatch: @unchecked Sendable {
       if front == nil && afterMenuPress { return true }  // no app in front for a moment: sampled again
       guard let front, front == pid || front == appPid else { return false }  // a third app: the person's front
       targetFront = true
-    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { system.isInFront(window, userWindow.id, layerBefore) }) {
+    } else if let window, let userWindow = user.window, signposted("route3.afterAction.windowOrder", { userWindow.targetAbove(window) { system.isInFront($0, $1, layerBefore) } }) {
       targetFront = false
     } else {
       return true
     }
-    // The person acted: their input since, or their move. A raise waits on none of it but typing (#701, as the delivery
-    // guard's), a re-activation on none of it (`PersonInput.stops`).
-    let repair: PersonRepair = targetFront ? .reactivation : user.windowRepair
-    switch person.stops(repair, system) {
+    // The person acted: a menu press's watch stands down on any of their input or their move (#683, kept by ruling 1696),
+    // every other on their input that can make a switch (#701, `PersonInput.stops`).
+    switch afterMenuPress ? person.acted(system) : person.stops(system) ? .input : nil {
     case .moved?:
       endReason = "personMoved"
       return false
@@ -1306,7 +1329,7 @@ final class AfterActionWatch: @unchecked Sendable {
       endReason = "personActed"
       if afterMenuPress ? watchLog.isEnabled(type: .debug) : afterActionLog.isEnabled(type: .debug) {  // which kinds, for the gates
         let since = system.now() - person.at
-        let kinds = (repair == .raise ? personInputTypesBesidesTyping : personInputTypes)
+        let kinds = (afterMenuPress ? personInputTypes : personSwitchTypes)
           .filter { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) * 1000 < since }
         endReason = "personActed \(kinds.map { String($0.rawValue) }.joined(separator: ","))"
       }

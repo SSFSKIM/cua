@@ -1326,3 +1326,14 @@ levels, and a tree past 30,000 characters is shown as an outline;", and "or a tr
 it. `linux-engine.md` ends with a paragraph of its own:
 
 > To read less of a busy window, `getAXState({root: <ID>, depth: <n>})` shows a view: `root` the element with that ID and what it holds, `depth` the levels shown below it or the window. A view leaves out unnamed containers, which count for no level, ends a line cut at the depth with `(+k)` for the k elements under it, and cuts every line but the root's at 300 characters; its IDs are the tree's own. A `root` the window no longer holds answers `Unknown element ID <n> for this window; observe it again with getAXState() for its current IDs.`, and nothing is shown. When a window's state would be longer than 30,000 characters, it is shown as an outline in its place, the view to the deepest depth that fits about 12,000 characters, with a line beginning `[outline:` that says how to read the rest; `getAXState()` still returns the whole state, so code can search it. `cua.getApp({ windowId }, options)` takes the same `root` and `depth`, and `{emit: false}` to show nothing.
+
+### Table 3 amendment (2026-12-16, #708)
+
+#708 (the own native engine spec's Decision Log, the #708 entry) keeps an element's ID across a full read, and never
+gives an ID to another element, on cua's macOS engine (the vendor-engine rollback runs the vendor's facade and documents
+and gets neither). `macos/accessibility-tree` now ends, after #658's sentences:
+
+> An element ID stays with its element across every observation of the app, a full one included (`cua.getApp(...)` again, or `getAXState({disableDiffing: true})`), so an ID from an earlier read still clicks that element while the app shows it. No ID is ever given to another element: once its element is gone, or after the app relaunches or the task ends (`end_task`), an earlier ID fails with `The element ID is no longer valid…` and nothing is sent; observe again for the current IDs.
+
+and its pointer in `agent-cursor.md` adds, before "read when": "an element ID keeps its element across reads, full ones
+included, and once that element is gone it is refused, never given to another;".

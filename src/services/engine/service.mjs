@@ -331,10 +331,10 @@ export function createService({nodeRepl, client = null}) {
 
   async function getAppState(given, input, target, outputDirectory) {
     // disableDiff is the service's (#708): it prints the whole tree in place of the diff, and never reaches the engine,
-    // where it would end the app's lineage and every index with it (an index the model kept from getApp would then
-    // name nothing, or with the old renumbering from 0, another element). The engine re-reads the whole window on every
-    // observation, so a full read on the kept lineage is as fresh as one on a new lineage. A view (#658: `root` or
-    // `depth`) prints its full scope on the observation's own numbering, so disableDiff has nothing to do there.
+    // where it would end the app's lineage and with it every index the model holds, so an index kept from getApp keeps
+    // its element across the next getApp. The engine re-reads the whole window on every observation, so a full read
+    // on the kept lineage is as fresh as one on a new lineage. A view (#658: `root` or `depth`) prints its full scope
+    // on the observation's own numbering, so disableDiff has nothing to do there.
     const {root, depth, view} = viewOptions(input);
     // A root the latest observation already refuses is refused before the engine observes anything (#658).
     if (root !== undefined) observations.checkRoot(target.appPath, root);

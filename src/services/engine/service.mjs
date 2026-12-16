@@ -8,8 +8,9 @@
 //
 // get_app_state takes cua's two view options beside the vendor's disableDiff (#658): `root` (an element index) and
 // `depth` (levels below it or the window), which ./observations.mjs `read` renders over the observation's own
-// numbering, with no disableDiff sent; and its answer carries `outline` when a plain observation's text is past
-// OUTLINE_CAP (./view.mjs): what the facade shows the model in its place, while `text` stays the whole.
+// numbering; and its answer carries `outline` when a plain observation's text is past OUTLINE_CAP (./view.mjs): what the
+// facade shows the model in its place, while `text` stays the whole. disableDiff asks the service for the whole tree in
+// place of the diff and is never sent to the engine (#708), so a full read keeps the lineage and its indexes.
 //
 // by forwarding to cua's engine (./client.mjs) at the bundle CUA_ENGINE_APP names. Every method but list_apps runs under
 // the policy (./policy.mjs): the app resolved, refused when forbidden, approved by an elicitation on every call (the
@@ -329,12 +330,15 @@ export function createService({nodeRepl, client = null}) {
   }
 
   async function getAppState(given, input, target, outputDirectory) {
-    // A view (#658: `root` or `depth`) never sends disableDiff, which would start a new lineage and renumber from 0: it
-    // prints its full scope on the observation's own numbering, so disableDiff has nothing left to do there.
+    // disableDiff is the service's (#708): it prints the whole tree in place of the diff, and never reaches the engine,
+    // where it would end the app's lineage and every index with it (an index the model kept from getApp would then
+    // name nothing, or with the old renumbering from 0, another element). The engine re-reads the whole window on every
+    // observation, so a full read on the kept lineage is as fresh as one on a new lineage. A view (#658: `root` or
+    // `depth`) prints its full scope on the observation's own numbering, so disableDiff has nothing to do there.
     const {root, depth, view} = viewOptions(input);
     // A root the latest observation already refuses is refused before the engine observes anything (#658).
     if (root !== undefined) observations.checkRoot(target.appPath, root);
-    const args = {app: target.appPath, includeScreenshot: true, outputDirectory, ...(!view && input.disableDiff !== undefined ? {disableDiff: input.disableDiff} : {})};
+    const args = {app: target.appPath, includeScreenshot: true, outputDirectory};
     const skyshot = await call('get_app_state', args);
     const seen = skyshot.app ?? {};
     if ((seen.bundleIdentifier ?? null) !== (target.bundleIdentifier ?? null) || (seen.pid ?? null) !== (target.pid ?? null)) {

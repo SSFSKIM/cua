@@ -143,7 +143,8 @@ test('getApp: resolved once, approved, observed by path with a screenshot, rende
   assert.match(state.screenshot.url, /^file:/);
   const [resolve, observe] = engine.executes();
   assert.deepEqual([resolve.method, resolve.args, 'lineage' in resolve], ['resolve_app', {app: 'TextEdit'}, false]);
-  assert.deepEqual(observe.args, {app: APPS.TextEdit.appPath, includeScreenshot: true, outputDirectory: join(dir, 'screenshots'), disableDiff: true});
+  assert.deepEqual(observe.args, {app: APPS.TextEdit.appPath, includeScreenshot: true, outputDirectory: join(dir, 'screenshots')},
+    'getApp\'s disableDiff stays in the service (#708): the engine keeps the lineage');
   assert.equal(existsSync(observe.args.outputDirectory), false, 'the directory the launcher names is the engine\'s to create: the worker writes nothing');
   assert.deepEqual(record.suspendedAt, {resolve_app: [false], get_app_state: [true]}, 'the observation, its settle and any launch wait run under the suspended budget; the policy round trip does not');
   assert.equal(record.asked.length, 1);
@@ -173,7 +174,7 @@ test('every call asks; the host\'s memory answers the repeats; resolution is kep
   assert.deepEqual(engine.executes().filter(p => p.method === 'resolve_app').map(p => p.args.app), ['TextEdit', APPS.TextEdit.appPath, 'com.apple.TextEdit']);
 });
 
-test('the diff per app: a repeat answers the no-change sentence; a screenshot-only observation advances the baseline; disableDiff renumbers from 0', async t => {
+test('the diff per app: a repeat answers the no-change sentence; a screenshot-only observation advances the baseline; disableDiff prints the whole tree on the kept numbering', async t => {
   const {getApp, call, trees, engine} = await session(t);
   const {app} = await getApp('TextEdit');
   assert.equal(await call(() => app.getAXState({emit: false})), 'There has been no change in the accessibility tree for Window: "Untitled".');
@@ -184,12 +185,42 @@ test('the diff per app: a repeat answers the no-change sentence; a screenshot-on
     'the screenshot\'s observation was the baseline');
   tree.nodes = [win('Untitled'), button('t2', 'Cancel'), button('t3', 'Help'), button('t4', 'More')];
   assert.match(await call(() => app.getAXState({emit: false})), /^The following is a diff from the previous accessibility tree for Window: "Untitled" .*\n\+\t4 button More$/);
+  assert.equal(await call(() => app.getAXState({disableDiffing: true, emit: false})),
+    'Window: "Untitled", App: TextEdit.\n0 standard window Untitled, Secondary Actions: Raise\n\t2 button Cancel\n\t3 button Help\n\t4 button More\n');
+  // The engine reopened its lineage (a turn's end, a restart): the whole tree, numbered on from the last index issued.
   tree.lineage = 'L-TextEdit-2';
   tree.nodes = [win('Untitled'), button('t1', 'Help'), button('t2', 'More')];
-  assert.equal(await call(() => app.getAXState({disableDiffing: true, emit: false})),
-    'Window: "Untitled", App: TextEdit.\n0 standard window Untitled, Secondary Actions: Raise\n\t1 button Help\n\t2 button More\n');
-  assert.equal(appStates(engine).at(-1).args.disableDiff, true);
-  assert.equal('disableDiff' in appStates(engine)[1].args, false, 'disableDiff is sent only when the caller passed it');
+  assert.equal(await call(() => app.getAXState({emit: false})),
+    'Window: "Untitled", App: TextEdit.\n5 standard window Untitled, Secondary Actions: Raise\n\t6 button Help\n\t7 button More\n');
+  assert.ok(appStates(engine).every(observe => !('disableDiff' in observe.args)), 'disableDiff never reaches the engine (#708)');
+});
+
+// #708: an index cached from getApp, the view changed, getApp again: the click by the cached index sends the element it
+// named, on the same lineage; once the engine's lineage changes, the cached index is refused and nothing is sent.
+test('#708: an index cached before a full read presses the same element after it, or is refused, never another', async t => {
+  const {getApp, call, trees, engine} = await session(t);
+  const tree = trees.get(APPS.TextEdit.appPath);
+  Object.assign(tree, {window: {...tree.window, title: 'Calc'}, nodes: [win('Calc'), button('t1', 'Seven'), button('t2', 'Eight'), button('t3', 'Nine')]});
+  const {state, app} = await getApp('TextEdit');
+  assert.equal(state.text, 'Window: "Calc", App: TextEdit.\n0 standard window Calc, Secondary Actions: Raise\n\t1 button Seven\n\t2 button Eight\n\t3 button Nine\n',
+    'a fresh bind prints as it always has');
+  const seven = 1;
+  // The view changes: a result line appears above the keys (the engine keeps the keys' tokens on its lineage).
+  tree.revision = 2;
+  tree.nodes = [win('Calc'), node('t4', 1, 'AXStaticText', {roleDescription: 'text', value: '3', valueType: 'string'}), ...tree.nodes.slice(1)];
+  const again = await getApp('TextEdit');
+  assert.equal(again.state.text, 'Window: "Calc", App: TextEdit.\n0 standard window Calc, Secondary Actions: Raise\n\t4 text 3\n\t1 button Seven\n\t2 button Eight\n\t3 button Nine\n');
+  await call(() => again.app.click(seven));
+  assert.deepEqual([engine.executes().at(-1).args.element, engine.executes().at(-1).lineage], ['t1', 'L-TextEdit'], 'the cached index pressed Seven');
+  // The engine's lineage ends (here as at a turn's end); its new walk hands out the same token strings to other elements.
+  tree.lineage = 'L-TextEdit-2';
+  tree.nodes = [win('Calc'), node('t1', 1, 'AXStaticText', {roleDescription: 'text', value: '3', valueType: 'string'}), button('t2', 'Seven'), button('t3', 'Eight'), button('t4', 'Nine')];
+  const renewed = await getApp('TextEdit');
+  assert.match(renewed.state.text, /^Window: "Calc", App: TextEdit\.\n5 standard window Calc, Secondary Actions: Raise\n\t6 text 3\n\t7 button Seven\n/);
+  const sent = engine.executes().length;
+  await assert.rejects(call(() => app.click(seven)), {message: `Computer Use server error -10005: ${NO_LONGER_VALID}`});
+  assert.equal(engine.executes().length, sent, 'nothing sent');
+  assert.ok(appStates(engine).every(observe => !('disableDiff' in observe.args)), 'getApp sends no disableDiff to the engine');
 });
 
 test('an element index becomes the lineage\'s token, every execute carrying its lineage; input results carry the engine\'s meta and return nothing', async t => {
@@ -1010,7 +1041,8 @@ test('the kept identity: a new pid drops it so the next call resolves again; a n
   await call(() => app.getAXState({emit: false}));
   assert.equal(resolves(), 2, 'one resolution per app string: the name, then the bound path');
   pid = 777;   // the app relaunched: the same bundle at the same path, a new process
-  assert.ok((await call(() => app.getAXState({emit: false}))).startsWith('Window: "Untitled", App: TextEdit.\n0 '), 'the observation stands, a new lineage in full');
+  assert.ok((await call(() => app.getAXState({emit: false}))).startsWith('Window: "Untitled", App: TextEdit.\n3 '),
+    'the observation stands, a new lineage in full, numbered on from the last index issued (#708)');
   assert.equal(resolves(), 2);
   await call(() => app.getAXState({emit: false}));
   assert.equal(resolves(), 3, 'the pid moved, so the kept identity was dropped and the path resolved again');
@@ -1022,7 +1054,9 @@ test('the kept identity: a new pid drops it so the next call resolves again; a n
   bundle = 'com.apple.TextEdit';
   await call(() => app.getAXState({emit: false}));
   const before = resolves();
-  await assert.rejects(call(() => app.click(1)), /Running application not found/);
+  // The relaunched app's lineage numbered on from 3 (#708): the first process's index 1 names nothing now.
+  await assert.rejects(call(() => app.click(1)), {message: `Computer Use server error -10005: ${NO_LONGER_VALID}`});
+  await assert.rejects(call(() => app.click(4)), /Running application not found/);
   await call(() => app.getAXState({emit: false}));
   assert.equal(resolves(), before + 1, 'the engine reported the app gone: resolved again');
   assert.ok(record.elicitations.length >= 9, 'and every call asked');

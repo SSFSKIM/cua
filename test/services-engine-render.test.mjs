@@ -47,11 +47,63 @@ test('a kept token keeps its index, a new one takes the next never issued, a van
   assert.deepEqual(indexState(third, 1.5), {state: 'invalid'});
 });
 
-test('another lineage (disableDiff, a new connection) starts again from 0', () => {
+// #708: the engine's tokens are its lineage's own ("t<n>" from 0 in each), so the same token string in another lineage
+// may be another element. A new lineage (the engine connection reopened at a turn's end, an engine restart, the app
+// relaunched) keeps no index and reissues none: it numbers from where the last numbering stopped.
+test('another lineage keeps no index and reissues none: it starts at the previous numbering\'s next, so an earlier index is refused', () => {
   const first = advanceNumbering(null, skyshot(win([button('a', 1, 'A'), button('b', 1, 'B')])));
   const fresh = advanceNumbering(first, skyshot(win([button('b', 1, 'B')]), {lineage: 'L2'}));
-  assert.deepEqual([...fresh.indexes], [['w', 0], ['b', 1]]);
-  assert.equal(fresh.next, 2);
+  assert.deepEqual([...fresh.indexes], [['w', 3], ['b', 4]], 'the same token strings, a new lineage: new indexes');
+  assert.equal(fresh.next, 5);
+  for (const index of [0, 1, 2]) assert.deepEqual(indexState(fresh, index), {state: 'retired'}, `index ${index} of the first lineage`);
+  assert.deepEqual(indexState(fresh, 5), {state: 'invalid'});
+  // Only an app's first numbering on the connection starts at 0: a fresh bind's text is as it was.
+  assert.deepEqual([...advanceNumbering(null, skyshot(win([button('b', 1, 'B')]), {lineage: 'L2'})).indexes], [['w', 0], ['b', 1]]);
+});
+
+test('#708: Calculator\'s case: an index cached before a full read names the same element after it, or is refused, never its neighbour', () => {
+  const keys = ['Seven', 'Eight', 'Nine'].map((title, i) => button(`k${i}`, 1, title));
+  const first = advanceNumbering(null, skyshot(win(keys)));
+  const seven = first.indexes.get('k0');
+  // The view changes (a result line appears above the keys): on the kept lineage the key keeps its index.
+  const kept = advanceNumbering(first, skyshot(win([text('r', 1, '3'), ...keys]), {revision: 2}));
+  assert.deepEqual(indexState(kept, seven), {state: 'live', token: 'k0'});
+  // On a new lineage whose walk hands out the same token strings in another order, the old index names nothing.
+  const renewed = advanceNumbering(kept, skyshot(win([text('k0', 1, '3'), ...['Seven', 'Eight', 'Nine'].map((title, i) => button(`k${i + 1}`, 1, title))]), {lineage: 'L2'}));
+  assert.deepEqual(indexState(renewed, seven), {state: 'retired'});
+});
+
+// Over many observations with lineage changes and token strings reused across lineages, every index ever issued, at
+// every later observation, names the very (lineage, token) it was issued for or is refused as retired.
+test('#708: an index from any earlier observation names the same element or is refused, across kept and new lineages', () => {
+  let seed = 708;
+  const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+  const issued = new Map();   // index -> `${lineage} ${token}`
+  let numbering = null, lineage = 1, revision = 1, tokens = ['t1', 't2', 't3'], counter = 4;
+  let reissued = 0, refused = 0, kept = 0;
+  for (let step = 0; step < 400; step++) {
+    if (step > 0 && random() < 0.15) {
+      // A new lineage: the engine counts its tokens from 0 again, so old strings come back naming other elements.
+      lineage++; counter = 0;
+      tokens = Array.from({length: 2 + Math.floor(random() * 6)}, () => `t${counter++}`);
+    } else if (step > 0) {
+      tokens = tokens.filter(() => random() > 0.2);
+      for (let i = Math.floor(random() * 3); i > 0; i--) tokens.splice(Math.floor(random() * (tokens.length + 1)), 0, `t${counter++}`);
+    }
+    numbering = advanceNumbering(numbering, skyshot(win(tokens.map(token => button(token, 1, token))), {lineage: `L${lineage}`, revision: revision++}));
+    for (const [index, owner] of issued) {
+      const state = indexState(numbering, index);
+      if (state.state === 'live') { assert.equal(`${numbering.lineage} ${state.token}`, owner, `step ${step}: index ${index} re-aimed`); kept++; }
+      else { assert.equal(state.state, 'retired', `step ${step}: index ${index}`); refused++; }
+    }
+    for (const [token, index] of numbering.indexes) {
+      const owner = `${numbering.lineage} ${token}`;
+      if (issued.has(index)) assert.equal(issued.get(index), owner, `step ${step}: index ${index} reissued`);
+      else issued.set(index, owner);
+      if (/^t[0-2]$/.test(token) && lineage > 1) reissued++;
+    }
+  }
+  assert.ok(lineage > 20 && kept > 1000 && refused > 1000 && reissued > 0, 'the walk crossed lineages, kept and retired indexes, and met token strings again');
 });
 
 test('pruned elements take no index; a trailer element outside the tree takes one after it', () => {

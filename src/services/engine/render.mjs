@@ -13,28 +13,35 @@
 //      diff against the previous observation (`./diff.mjs`).
 //
 // THE NUMBERING (the shape the service keeps per (connection, app) and passes in; decided in the spec's M1a pre-flight
-// entry, item 3):
+// entry, item 3, and its #708 entry of 2026-12-16):
 //
 //   Numbering = {lineage: string, indexes: Map<token, index>, next: number}   (frozen; never mutated)
 //
-//   lineage  the Skyshot lineage it numbers. A Skyshot of another lineage (a new connection, `disableDiff`, an engine
-//            restart) starts a fresh numbering from 0.
+//   lineage  the Skyshot lineage it numbers. The engine's tokens are its lineage's own ("t<n>", counted from 0 in each),
+//            so a Skyshot of another lineage (the engine connection closed and opened again, as at a turn's end; an
+//            engine restart; the app relaunched) keeps no index: each of its tokens takes a new one.
 //   indexes  the index of every token the latest observation rendered (live tokens only). The model's index i names
 //            the token t with indexes.get(t) === i.
-//   next     the next index never issued in this lineage. An index below `next` that no live token holds is retired:
-//            it is never issued again in the lineage (cua's departure from the vendor's reuse above the surviving
-//            maximum [B §8]), so the service answers it "The element ID is no longer valid…", and an index at or above
-//            `next` "<n> is an invalid element ID" (`indexState`).
+//   next     the next index never issued for this (connection, app), across lineages too (#708). An index below `next`
+//            that no live token holds is retired: it is never issued again (cua's departure from the vendor's reuse
+//            above the surviving maximum [B §8], and from its numbering a new lineage from 0), so the service answers it
+//            "The element ID is no longer valid…", and an index at or above `next` "<n> is an invalid element ID"
+//            (`indexState`). So an index the model kept from any earlier observation names the element it named then,
+//            or is refused; it never names another.
 //
 //   advanceNumbering(previous | null, skyshot) → the numbering of `skyshot`: in preorder over the rendered tree (then
 //   the trailer's elements that the tree does not print), a token the previous numbering of the same lineage held
 //   keeps its index; every other token takes `next`, `next + 1`, …; a token absent from this observation is retired
-//   with its index. A token retired and seen again later is a new element to the model and takes a new index.
+//   with its index. A token retired and seen again later is a new element to the model and takes a new index. Only an
+//   app's first numbering on the connection (`previous` null) starts at 0.
 //
 // The service's sequence per observation (M1a.5):
 //   const numbering = advanceNumbering(state?.numbering ?? null, skyshot);
 //   const text = state && !disableDiff ? diff(state, {skyshot, numbering}) : render(skyshot, numbering);
 //   state = {skyshot, numbering};   // every observation advances the baseline [B §9]
+// `disableDiff` is the service's alone (#708): it asks for the whole tree in place of the diff and is never sent to the
+// engine, where it would end the lineage. So a full read (getApp, `disableDiffing: true`) keeps every index the
+// engine's lineage keeps, as a diff does.
 //
 // A view (#658; `renderView`, over ./view.mjs) prints the same numbering's lines for one element's subtree or to a
 // depth, and an outline (`renderOutline`) is the view a plain observation prints past OUTLINE_CAP: neither changes the
@@ -96,7 +103,8 @@ export function screenshotUnavailable(skyshot) {
 export function advanceNumbering(previous, skyshot) {
   const continuing = previous != null && previous.lineage === skyshot.lineage;
   const indexes = new Map();
-  let next = continuing ? previous.next : 0;
+  // Another lineage keeps no index, and reissues none either (#708): its numbering starts where the last one stopped.
+  let next = previous?.next ?? 0;
   for (const token of presentedTokens(present(skyshot))) {
     if (indexes.has(token)) continue;
     const kept = continuing ? previous.indexes.get(token) : undefined;

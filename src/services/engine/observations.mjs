@@ -2,12 +2,13 @@
 // Design "Indexes, tokens and handles" and "The service", Diff; the Decision Log's M1a pre-flight item 3 and M1a.3 item
 // 3): per (connection, app) the latest observation as the renderer and the diff take it, {skyshot, numbering}, where the
 // numbering is ./render.mjs's over the engine's tokens (a kept token keeps its index, a new one takes the next never
-// issued, a vanished one's index is retired for good, a new lineage starts at 0).
+// issued, a vanished one's index is retired for good, and a new lineage keeps no index but reissues none either, #708).
 //
-//   observe(app, skyshot, {disableDiff}) -> the text the model reads: the full tree with disableDiff (whose observation
-//       the engine starts on a new lineage), else the diff against the previous observation of the app (the full tree
-//       when there is none, it was of another lineage, or the diff would be longer). Every observation advances the
-//       baseline, including one whose text the caller discards (a screenshot's).
+//   observe(app, skyshot, {disableDiff}) -> the text the model reads: the full tree with disableDiff (the service's
+//       alone: the engine is never sent it, so its lineage and the indexes go on, #708), else the diff against the
+//       previous observation of the app (the full tree when there is none, it was of another lineage, or the diff would
+//       be longer). Every observation advances the baseline, including one whose text the caller discards (a
+//       screenshot's).
 //   read(app, skyshot, {disableDiff, root, depth}) -> {text, outline}: what observe answers, and the outline the model is
 //       shown in its place when that text is longer than OUTLINE_CAP (#658; ./view.mjs), else outline null. With `root`
 //       or `depth` it is a view (render.mjs renderView): the full text of its scope, never a diff and never outlined, on
@@ -19,9 +20,10 @@
 //   checkRoot(app, root): the refusal a view's `root` meets against the latest observation, before the engine is asked.
 //   ready(app): throws observationRequired while a refused view stands for the app.
 //   element(app, index) -> {token, lineage}: the token the latest observation numbered `index`, and the lineage it
-//       belongs to, which the action carries. An index never issued in the lineage answers the vendor's `<n> is an
-//       invalid element ID`; one issued and retired since, or any index for an app this connection has not observed,
-//       answers the vendor's "no longer valid" sentence (cua never reuses an index, so a stale one is always refused).
+//       belongs to, which the action carries. An index never issued for the app on this connection answers the vendor's
+//       `<n> is an invalid element ID`; one issued and retired since (in this lineage or an earlier one), or any index
+//       for an app this connection has not observed, answers the vendor's "no longer valid" sentence (cua never reuses
+//       an index, so a stale one is always refused).
 //   lineage(app) -> the lineage of the app's latest observation, which every action carries (a coordinate's too).
 //   focus(app) -> {focusedIndex, focusedRole?}: the index the latest observation gave the app's focused element and its
 //       role, or focusedIndex null when the observation named none (#188: the focus a selection in the trailer cannot

@@ -10799,6 +10799,71 @@ to T7. Where M4's code met a later decision on main, the later decision won; eac
   Date/Author: 2026-12-14, cursor235's builder for #701; revised 2026-12-15 under ruling 1696, and 2026-12-16 by the
   high review's fix round.
 
+- Decision (#521, 2026-12-16; the coordinator's ruling 1ea561bc:1701 on issue #521, from its spike): **a control
+  re-created in place counts as the recorded node only where its label verified it. `recreatedLabelVerified` (title,
+  then description, then an AXStaticText's value by its words, each read strictly on both sides as 1146's reads are, a
+  part null on both passing to the next as 1131's) wants the first part either side carries to be the same text on
+  both; a part that differs, one that only one side carries (a name moved from the title to the description among
+  them), one unknown on either side (failed, null on one side, non-text, a withheld value) and no label at all do not
+  verify. It is a veto on the match main picked, at exactly two sites: #305's re-created identity in
+  `recordedHitAtPoint` (`recordedHitMatch`: the hit-test path's `interactiveHit`, the press gate's `pressedOther`) and
+  #296's match in `recordedNodeVerdict` (`nodeGone`, judged on as #431's veto is). Never a filter on `recreatedHandle`'s
+  candidates or its `refused` flag, so no other candidate is ever taken in its place; #431's `recreatedRefused`, its
+  twin search and `recreatedLabelsAgree` are main's. #298's edited-in-place exemption is kept: a text re-created in its
+  recorded editable region (`editedInPlace`) is judged on its title and description alone, where none on both also
+  passes.** Engine 0.4.17, plugin 0.33.23. `StalePoint.swift` (`recreatedLabelCheck`, `recreatedLabelVerified`,
+  `RecordedHitMatch`, `StalePointVerdict.labelUnverified`).
+  - What it fixes: main's label rule (`stalePointLabelsAgree`) lets a label only refuse, so a replacement it could not
+    tell apart was taken on its role, its frame and the record alone, pressed, and answered ok. The spike (branch
+    spike/521-unverified-replacement, runs 49881077648 to 49887150822) pressed the replacement in every row of the
+    one-sided and no-label cells on both paths in an AppKit window, and in the web fixture's toolbar a text button
+    re-rendered as an icon button named by aria-label (Chromium maps a name from contents to AXTitle, aria-label to
+    AXDescription).
+  - No label at all refuses too, the ruling's deliberate exception to "an unknown read proceeds as main": a wrong press
+    can be destructive and cannot be undone, a refusal costs one observation, and the spike's no-label rows were real
+    wrong presses. Its cost is a nameless control re-rendered as itself, which now refuses where main pressed it
+    (measured below).
+  - The refusal is the stale-point guard's own: the error `screenChangedSinceScreenshot`, the reason's sentence (`nodeGone`:
+    the node is gone; `interactiveHit`, `pressedOther`: the point no longer reaches it) and its instruction to take a new
+    screenshot and give the coordinates in its pixels, so recovery is one step. No new error name; the meta's
+    `stalePoint.labelUnverified: true` marks the veto's refusals.
+  - Left as main has them: #433's `underlyingRefusal`, which takes the control beneath an inert layer by main's lenient
+    rule (the known third door, #709, after #214), and #442's named branch (`movedOverPoint` takes only a recorded
+    handle). A replacement made through the legacy accessibility protocol answers as the original's own handle and is
+    never reached by this match (#710). In a window with close and minimize buttons #431's `recreatedRefused` refuses
+    every re-created match, a verified one included (#711), so the live cells use windows without them.
+  - Unit proof: `RecreatedLabelVerifiedTests`, the ticket's repro on both paths (its exact sentence and wire), and a
+    per-line differential over 14,302 label shapes in six scenes (the direct match, a shifted window, #305's hit over
+    an overlay, the press gate with #433's beneath path, a static text's value, the edited-in-place exemption) against
+    main's verdicts frozen in `Fixtures/recreated-label-main.txt` (recorded on 1dbcf4ee's unchanged source): every
+    changed line is a re-created keep of main's own node turned into a refusal in an unverified class, the meta flag set
+    on exactly those lines, and no verified line changes. `LabelMonotonicityTests` unchanged. Six earlier assertions in
+    unverified classes now refuse, or their scene was given a verifying label.
+  - Hosted proof, main = 1dbcf4eee (engine 0.4.16) against this engine in the same job (run 49892788069, GREEN):
+    `recreated-label` (an AppKit control behind TextEdit, replaced in place in a window without close and minimize
+    buttons): with no label on either side or a title on one side only, by #296's path and #305's, a checkbox among
+    them, main pressed the replacement in 40 of 40 rows and this engine refused all 40, each `labelUnverified`; the
+    same title kept and pressed on both, 16 of 16; another title refused by both, none by the veto.
+    `recreated-label-web` (the frameless Electron fixture's toolbar re-rendering a button): its name moved from text
+    to aria-label, or dropped, pressed by main in 16 of 16 rows, refused here in 16, each by the veto; the same text,
+    the same aria-label on a lone icon button, and a label arriving 30 ms after mount kept on both, 24 of 24; another
+    text refused by both. #431's keep set (`qual-431-keep-cft`, `-safari`, `-electron`, the probe/431-qual kit's
+    genuine re-renders, run 49893047511, GREEN): 468 of 468 rows kept and landed as main's, none refused, ten of its 13
+    units kept through the re-created match in CfT and Safari and nine in Electron (identity read in run 49897433787).
+  - The none rule's cost, measured: a nameless icon button re-rendered as itself, alone on the page, main pressed 8 of
+    8 and this engine refuses 8 of 8; among labelled siblings main already refused it (#431's twin search). A label
+    arriving 2.5 s after the button mounts, clicked before it lands, main pressed 8 of 8, refused here 8 of 8 (one
+    side carries the label). Each is one re-observation.
+  - #192: the plain click p50 177.5 ms against main's 177.8, its guard 1.0 | 1.0 ms (run 49900766964; 175.4 | 179.8
+    and 0.9 | 0.9 in 49892788069). On the path the veto reads on, 30 verified swaps per engine: the guard
+    (`stalePoint.ms`, the verdict whole) p50 3.3 ms against main's 2.4 by #296's match and 3.1 against 2.9 by #305's.
+    The clicks' p50 there were 188.8 | 179.3 and 190.1 | 187.9; the first gap lies outside the guard (the click less
+    its guard, p50 185 | 178) and the 8-row cell of the same swap went the other way (186.1 | 195.2), the engines
+    running one after the other, so the gate judges that path by its guard p50 and reports the click's. That run's
+    FAIL was the first click p50 alone, 0.5 ms past its allowance. #431's lanes, guard p50: CfT 14.2 | 13.6, Safari
+    5.8 | 5.5, Electron 5.8 | 5.9 ms.
+  Date/Author: 2026-12-16, cursor235's builder for #521.
+
 - Decision (#654 phase 2(b), 2026-12-07; the coordinator's rulings 1646 and 1647 on the hosted spike, branch
   probe/654-noraise, runs 47986470934 to 47992610295): **in shared mode a click's plain left click into a background
   Chromium or Electron page whose target carries its own click handler is pressed by Chromium's own AXPress on that

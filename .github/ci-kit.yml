@@ -786,3 +786,28 @@ gates:
     timeout: 120
     run: sh scripts/native-matrix/input-clock-gate.sh inhold
     artifacts: ["input-clock-out/**"]
+  # #193: TextEdit's launch row under the engine (textedit/background/launch@finder, an owner option the full matrix leaves
+  # out on the shared Mac; this probe branch adds it to the launch plan), with the Electron fixture's launch row as the
+  # control. Sitting C's setup (the run's own engine built and approved, loopback device, TCC rows) and run job 1 filtered
+  # to the launch section: both lanes, no judge. Dispatch only: `ci-gate --gates textedit-launch`.
+  - name: textedit-launch
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 90
+    run: |
+      set -eu
+      OUT="$PWD/textedit-launch-out"
+      mkdir -p "$OUT"
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "textedit-launch: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      node scripts/hosted-sittings.mjs setup --report "$OUT/setup.json"
+      code=0
+      node scripts/hosted-sittings.mjs run c --out "$OUT/sitting" --split-run 1 --only launch || code=$?
+      [ -f "$OUT/sitting/sitting.md" ] && cat "$OUT/sitting/sitting.md"
+      exit $code
+    artifacts: ["textedit-launch-out/**"]

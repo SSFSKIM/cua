@@ -183,7 +183,7 @@ const PANEL_AX_SCRIPT = fileURLToPath(new URL('./panel-ax.swift', import.meta.ur
 // The scenes whose launch path the matrix runs: the Electron fixture alone. TextEdit's is not run on a shared Mac (the
 // spec's Decision Log, M2b.2 review): its first observation would capture the owner's restored windows or its iCloud
 // Open panel, and isolating it would mean changing the owner's TextEdit state.
-export const LAUNCHABLE = Object.freeze(['electron']);
+export const LAUNCHABLE = Object.freeze(['textedit', 'electron']);
 export const LAUNCHED_FILE = 'matrix-launched.json';
 const ALERT_BASELINE_FILE = 'matrix-alert-baseline.json';
 const LAUNCH_QUIT_MS = 5_000;

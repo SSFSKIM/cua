@@ -103,7 +103,7 @@ export const FULL_PLAN = Object.freeze({
   // The probe cells (./probe-run.mjs) and the Korean and Unicode matrix (./unicode-run.mjs), between the background
   // regime and the launch path (which leaves its scene down).
   concurrent: CONCURRENT_USE.driven, sheet: true, intervention: ['fires', 'firesPaste', 'preAction'], unicode: UNICODE_PLAN,
-  launch: [{scene: 'electron', user: 'finder'}],
+  launch: [{scene: 'textedit', user: 'finder'}, {scene: 'electron', user: 'finder'}],
 });
 const EMPTY_PLAN = {frontmost: [], speed: false, finding: false, background: [], concurrent: [], sheet: false, intervention: [], unicode: null, launch: []};
 // The speed-extra cell's rows (ruling 1228, F; ./plan.mjs SPEED_EXTRA): the timings the judge judges those ops on alone

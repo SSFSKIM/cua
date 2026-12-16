@@ -811,3 +811,25 @@ gates:
       HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
       HOME="$H" node scripts/spike-521/hosted.mjs --out spike-521-out
     artifacts: ["spike-521-out/**"]
+  # Spike #521's web cell (not for merge; scripts/spike-521/web-hosted.mjs): the frameless Electron fixture's page
+  # replaces a toolbar button in place after the engine's observation (its name moved from text to aria-label, gone, the
+  # same, or another text), then the engine clicks its point. Dispatch only: `ci-gate <sha> --gates spike-521-web`.
+  - name: spike-521-web
+    on: [dispatch]
+    lane: hosted-macos
+    timeout: 40
+    run: |
+      set -eu
+      node scripts/hosted-sittings.mjs pin-decision --decision-env "$RUNNER_TEMP/decision.env"
+      while IFS= read -r line; do
+        case "$line" in
+          CUA_HOSTED_DECISION_FILE=*|CUA_HOSTED_DECISION_SHA=*) export "${line%%=*}=${line#*=}" ;;
+          *) echo "spike-521-web: the decision pin holds a line it does not name" >&2; exit 1 ;;
+        esac
+      done < "$RUNNER_TEMP/decision.env"
+      H=$(mktemp -d "$RUNNER_TEMP/cua-s6.XXXXXX")
+      H=$(cd "$H" && pwd -P)
+      HOME="$H" node bin/cua.mjs engine build --sign adhoc --json > "$RUNNER_TEMP/spike-521-web-build.json"
+      HOME="$H" node scripts/hosted-sittings.mjs approve || { sh scripts/native-matrix/approve-diagnostics.sh "$H"; exit 2; }
+      HOME="$H" node scripts/spike-521/web-hosted.mjs --out spike-521-web-out
+    artifacts: ["spike-521-web-out/**"]

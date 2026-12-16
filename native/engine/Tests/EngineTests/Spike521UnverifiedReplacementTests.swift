@@ -176,21 +176,26 @@ private struct Scene {
 /// How the label compares under 1146's three-valued reads (strict reads, like with like): the first part either side
 /// carries decides. `verified`: both texts, equal. `differ`: both texts, unequal. `unknown`: failed, non-text, or null on
 /// one side only. `oneSided`: a text on one side, known absent on the other. `none`: known absent (or null both) on every part.
-private enum Strict: String, CaseIterable { case verified, differ, unknown, oneSided, none }
+/// `unknownThenVerified`: unknown at a part, and a later part both texts and equal (main's encoding falls past the unknown
+/// part to it); `unknown` covers the rest of the unknown shapes.
+private enum Strict: String, CaseIterable { case verified, differ, unknown, unknownThenVerified, oneSided, none }
 
 private func strictCompare(_ node: ScreenshotNode<El>, _ now: El) -> Strict {
+  var sawUnknown = false
   for part in [StalePointLabelPart.title, .description] {
     switch stalePointLabelPair(node.strictLabel(part), reads.readStrictLabel(now, part)) {
     case .next: continue
-    case .unknown: return .unknown
+    case .unknown:
+      if sawUnknown { return .unknown }
+      sawUnknown = true
     case let .texts(a, b):
       let (x, y) = (a.flatMap { $0.isEmpty ? nil : $0 }, b.flatMap { $0.isEmpty ? nil : $0 })
-      if let x, let y { return x == y ? .verified : .differ }
+      if let x, let y { return x == y ? (sawUnknown ? .unknownThenVerified : .verified) : (sawUnknown ? .unknown : .differ) }
       if x == nil, y == nil { continue }
-      return .oneSided
+      return sawUnknown ? .unknown : .oneSided
     }
   }
-  return .none
+  return sawUnknown ? .unknown : .none
 }
 
 final class Spike521UnverifiedReplacementTests: XCTestCase {
@@ -305,6 +310,54 @@ final class Spike521UnverifiedReplacementTests: XCTestCase {
     for path in table.keys {
       XCTAssertGreaterThan(table[path]?[.unknown]?.kept ?? 0, 0, "\(path) keeps an unknown label")
       XCTAssertGreaterThan(table[path]?[.oneSided]?.kept ?? 0, 0, "\(path) keeps a one-sided label")
+    }
+  }
+
+  /// Adjacent (not #521's two paths): #433's control beneath an inert layer is matched by the same `recreatedHandle`
+  /// (`underlyingRefusal`). A transparent overlay group over the button, the hit on the overlay (Chromium's first answer,
+  /// or a layer without pointer-events), the button re-created with the same unverified label: main keeps the point with
+  /// the control beneath `recreated`, and the click passes through the layer to the replacement.
+  func testTheControlBeneathAnInertLayerIsMatchedTheSameWay() {
+    let scene = Scene(overGroup: false)
+    scene.button.set(.title, .nonText)
+    let layer = El("AXGroup", buttonFrame)
+    scene.bar.add(layer)
+    let record = Record(scene.window)
+    XCTAssertTrue(deepestScreenshotNode(at: point, in: record.nodes)?.element === layer)
+    _ = scene.recreate(title: .absent, desc: .absent)
+    let verdict = record.verdict(at: point, hit: layer)
+    XCTAssertFalse(verdict.refused, "\(verdict.reason)")
+    XCTAssertEqual(verdict.reason, .sameElement, "the hit is the layer itself; #433 judges the control beneath")
+    XCTAssertTrue(verdict.underlying?.element === scene.button)
+    XCTAssertEqual(verdict.underlyingIdentity, .recreated)
+  }
+
+  /// The trap a veto inside the candidate loops would fall into (#519's P1-1): #433's loop moves to the next control
+  /// beneath when the first refuses. Two controls beneath the layer: the first re-created with an unverified label, the
+  /// second alive. Main keeps on the first (`underlying` the first); a veto that marked the first's match refused would make
+  /// the loop keep on the second, a target change (MenuItemPoint and PopUpPoint read `underlying`), not a refusal.
+  func testAVetoInsideTheLoopWouldPromoteTheNextControl() {
+    let scene = Scene(overGroup: false)
+    scene.button.set(.title, .nonText)
+    let second = El("AXCheckBox", buttonFrame.insetBy(dx: -4, dy: -4), title: "Other", actions: ["AXPress"])
+    second.parent = scene.bar
+    scene.bar.children.insert(second, at: 0)  // earlier in the walk than the button, so the button is judged first
+    let layer = El("AXGroup", buttonFrame)
+    scene.bar.add(layer)
+    let record = Record(scene.window)
+    let targets = underlyingTargets(of: record.nodes.first { $0.element === layer }!, current: layer, at: point, in: record.nodes, reads)
+    XCTAssertEqual(targets.map(\.role), ["AXButton", "AXCheckBox"])
+    _ = scene.recreate(title: .absent, desc: .absent)
+    let verdict = record.verdict(at: point, hit: layer)
+    print("SPIKE521 trap: targets \(targets.map(\.role)) verdict \(verdict.reason) underlying \(verdict.underlying?.role ?? "-") \(verdict.underlyingIdentity?.rawValue ?? "-")")
+    XCTAssertFalse(verdict.refused)
+    // Main's choice: the first target that keeps. With the button first, it is the re-created button.
+    if targets.first?.element === scene.button {
+      XCTAssertTrue(verdict.underlying?.element === scene.button, "main keeps on the re-created button")
+      // The loop's next candidate keeps on its own handle: what a veto inside the match would promote.
+      let next = underlyingRefusal(targets[1], at: point, windowShift: .zero, hit: layer, nodes: record.nodes, frameless: record.frameless,
+                                   recorded: record.members, reads)
+      XCTAssertNil(next.refusal, "the second control would keep, so a vetoed first would promote it")
     }
   }
 }
